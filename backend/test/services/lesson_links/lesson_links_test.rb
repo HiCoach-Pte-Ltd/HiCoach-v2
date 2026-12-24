@@ -33,7 +33,7 @@ module LessonLinks
     end
 
     test "a free time inside the coach's hours: no refusal, no warnings, the price" do
-      assert_equal({ refusal: nil, warnings: [], price: "S$80", price_line: "No distance charge.",
+      assert_equal({ refusal: nil, warnings: [], price: "S$80", price_line: "No distance charge.", price_line_opens: nil,
                      hourly_rate_cents: 8000, usual_hourly_rate_cents: 8000, ends_on: nil }, check)
     end
 
@@ -127,6 +127,38 @@ module LessonLinks
                    "Check the details and confirm here: hicoach.app/l/#{link.display_code}", share[:message]
     end
 
+    def told = Notification.where(kind: "lesson_link_sent")
+
+    test "whoever pays is told at once of a lesson sent to them, and it opens the link's page" do
+      link = create
+      notice = told.sole
+      assert_equal [ users(:lisa), link.lesson, nil, "student" ], [ notice.user, notice.lesson, notice.recurring_series, notice.side ]
+      message = Push::Words.new(notice).message
+      assert_equal [ "Daniel sent you a lesson to accept", "Chloe's lesson on Wed 16 Dec, 8:00 am isn't booked until you accept it.",
+                     link.url, "requests", false, t("2026-12-16 08:00") ],
+                   [ message.title, message.body, message.address, message.channel, message.alarm, message.expires_at ]
+      assert_not_includes "#{message.title} #{message.body}", link.display_code
+    end
+
+    test "a student who pays for themselves reads \"your\", and a weekly lesson is told once, with its day and first date" do
+      create(student: { learner_id: learners(:marcus).id, payer_id: users(:marcus).id })
+      assert_equal "Your lesson on Wed 16 Dec, 8:00 am isn't booked until you accept it.", Push::Words.new(told.sole).message.body
+
+      link = create(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+      notice = told.where(user: users(:lisa)).sole
+      assert_equal [ link.first_lesson, link.recurring_series ], [ notice.lesson, notice.recurring_series ]
+      message = Push::Words.new(notice).message
+      assert_equal [ "Daniel sent you a weekly lesson to accept",
+                     "Chloe's weekly lesson, Thursdays at 9:00 am from Thu 17 Dec, isn't booked until you accept it.", link.url ],
+                   [ message.title, message.body, message.address ]
+    end
+
+    test "nobody is told of a link for a new student, nor of one that is refused" do
+      create(student: { new: true })
+      assert_equal "time_taken", refusal_code { create(starts_at: "2026-12-12T09:00:00+08:00") }
+      assert_empty told
+    end
+
     test "a link for a new student has no payer until it is claimed" do
       link = create(student: { new: true }, place_chosen_by: "student", location_name: "")
       lesson = link.lesson
@@ -135,9 +167,26 @@ module LessonLinks
       assert_nil lesson.payer
       assert_nil lesson.location_name
       assert_equal "student", link.place_chosen_by
-      assert_equal "Hi, here's your next lesson with me: Wed 16 Dec, 8:00 am. Check the details and confirm here: " \
+      assert_equal "Hi, here's your lesson with me: Wed 16 Dec, 8:00 am. Check the details and confirm here: " \
                    "hicoach.app/l/#{link.display_code}", Share.call(link)[:message]
       assert_nil Coach::LessonCard.call(lesson)[:payer_name]
+    end
+
+    test "the message says next lesson only to a student who has had or booked one before it" do
+      message = -> { Share.call(create(starts_at: "2026-12-16T08:00:00+08:00"))[:message][/here's .* me/] }
+      assert_equal "here's Chloe's next lesson with me", message.call
+      Lesson.where(learner: learners(:chloe)).update_all(status: "declined")
+      assert_equal "here's Chloe's lesson with me", message.call
+    end
+
+    test "somebody new is told apart on the coach's lists by the title typed, until they have a name" do
+      title = ->(link) { Coach::LessonCard.call(link.first_lesson)[:new_student_title] }
+      link = create(student: { new: true }, title: "Tall man from Tuesday")
+      assert_equal "Tall man from Tuesday", title.(link)
+      assert_nil title.(create(student: { new: true }, title: "", starts_at: "2026-12-16T10:00:00+08:00"))
+      assert_nil title.(create(title: "Chloe's serve", starts_at: "2026-12-16T12:00:00+08:00")), "a student with a name"
+      link.first_lesson.learner.update!(name: "Tom Lee")
+      assert_nil title.(link.reload)
     end
 
     test "a series link waits with its first 4 weeks, skipping one that is taken" do

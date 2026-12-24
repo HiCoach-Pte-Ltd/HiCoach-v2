@@ -17,7 +17,9 @@ module Api
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           now = Time.current
-          ::Payments::AnswerLostHold.new(lesson, teach: teach, by: coach_profile.user, now: now).call
+          once(done: -> { sent_again.lost_hold?(lesson, teach: teach) }) do
+            ::Payments::AnswerLostHold.new(lesson, teach: teach, by: coach_profile.user, now: now).call
+          end
           render json: ::Coach::LessonDetails.new(coach_profile, lesson.reload, now: now).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

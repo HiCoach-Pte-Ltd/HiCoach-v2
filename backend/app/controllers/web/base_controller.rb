@@ -7,25 +7,39 @@ module Web
   class BaseController < ActionController::Base
     include TextParams
     include RequestConnection
+    include SentAgainOnce
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
-    # (RequestConnection: an IPv4 address, or an IPv6 /64).
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
+
+    # The pages people open before they sign in. Signed in, each person has the usual count. Signed out, everybody
+    # behind a phone network's one address shares one, so it is wider.
+    def self.limit_open_pages(**options)
+      rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, if: -> { session[:user_id] }, **options
+      rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, unless: -> { session[:user_id] }, **options
+    end
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
     # (layouts/web). A page reached from a tab keeps that tab marked.
     class_attribute :tab, default: :home
 
+    prepend_around_action :leave_unchanged_session
     before_action :keep_private
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
-                  :unread_messages
+                  :unread_messages, :told_on_phone?
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
     rescue_from ::Identity::Access::Refused do |e|
       flash[:sign_in_error] = e.message
       redirect_to return_path_or_home, status: :see_other
+    end
+
+    # A parent removed as they pressed a button of a child's lesson. Its page isn't theirs any more, so Home says it.
+    rescue_from ::Family::NotTheirs do |e|
+      flash[:error] = e.message
+      redirect_to "/home", status: :see_other
     end
 
     # Said when a page was drawn for another sign-in: they signed in or out in another tab since, so its token is
@@ -51,6 +65,24 @@ module Web
 
     private
 
+    def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
+
+    # The session is in a cookie, so an answer that writes it writes all of it, as it was when that request was sent.
+    # One that changes nothing leaves the cookie alone: a page asks for several things at once, and one answered late
+    # would put back the session from before a sign-in or a booking.
+    # shortcut: an answer to a refused request (rescue_from) still writes it, add it there if one is found to come late.
+    def leave_unchanged_session
+      before = session.to_hash.deep_dup
+      yield
+      commit_csrf_token(request) # Rails puts a new page's form token in the session only after this
+      return if session.to_hash != before || session.key?("flash") || request.flash_hash.present? || cookie_renewed?
+
+      request.session_options[:skip] = true
+    end
+
+    # Rails read a cookie of an old secret or format, and has today's ready to send in its place.
+    def cookie_renewed? = Rails.application.config.session_options[:key].then { |name| request.cookie_jar[name] != request.cookies[name] }
+
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
 
@@ -68,23 +100,31 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
+    # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
+    def visitor = session[:user_id] || connection
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
     def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
 
+    # Whether a notice to the signed-in person reaches a phone. With none, what is only pushed never reaches them.
+    def told_on_phone? = ::Push.phones(current_user).exists?
+
     def current_user
       return @current_user if defined?(@current_user)
 
-      @current_user = session[:user_id] && User.find_by(id: session[:user_id])
-      # Signed in before the password was changed (a forgotten-password reset): signed out now.
-      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
-      # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
+      @current_user = session[:user_id] && EndedWebSignIn.person(session[:user_id], session)
+      # Signed in before the account was switched off or closed: signed out now, and told why by the sign-in buttons.
+      # Before the password is looked at, which closing an account takes away.
       if @current_user && ::Identity::Access.refused?(@current_user)
         sentence = ::Identity::Access.sentence(@current_user)
         sign_out
         flash.now[:sign_in_error] = sentence
       end
+      # Signed in before the password was changed (a forgotten-password reset): signed out now.
+      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
       @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)
       @current_user&.seen!
@@ -97,6 +137,7 @@ module Web
       ::Identity::Access.check!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
       find_from = session[:find_from]
+      EndedWebSignIn.add(session)
       reset_session
       # The way back to Find a coach from a coach's page (BookingPagesController), found before signing in.
       session[:find_from] = find_from if find_from
@@ -141,6 +182,12 @@ module Web
     # words: other words than a coach's link's (web/shared/not_found).
     def not_found(**words)
       render "web/shared/not_found", status: :not_found, locals: words
+    end
+
+    # A coach's page at an address nobody has, or of a coach whose account was switched off, also since the page was
+    # opened. One sentence for all, so nobody is told which. Recommended: Claude's choice, 24 Dec 2026.
+    def no_coach_here
+      not_found(title: "This link doesn't work", line: "It may be mistyped, or not open any more.", way_on: [ "/explore", ::Explore::Words::TITLE ])
     end
 
     # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message

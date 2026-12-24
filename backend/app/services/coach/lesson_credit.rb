@@ -149,20 +149,51 @@ module Coach
         purchase = use.credit_batch.package_purchase
         next 0 if purchase.upfront? || purchase.settled? || !purchase.paid?
 
-        batch_rows = (rows[use.credit_batch_id] || []).reject { _1.lesson_id == lesson.id }
-        ahead = batch_rows.select { _1.status == "used" || before?(_1, lesson) }
-        last = ahead.sum(&:minutes) + purchase.expired_minutes + use.minutes >= purchase.minutes
-        next purchase.hour_cents * use.minutes / 60 unless last
+        unpaid = use.minutes - paid_already(lesson, use)
+        next 0 if unpaid.zero?
 
-        still_to_come = ahead.reject { _1.status == "used" }.sum { purchase.hour_cents * _1.minutes / 60 }
-        [ purchase.coach_cents - purchase.paid_out_cents - still_to_come, 0 ].max
+        still_to_pay = unpaid_before(lesson, use)
+        # Credit taken for a dispute, or paid back as a coach is removed, brings nothing more.
+        done = purchase.earned_minutes + use.credit_batch.paid_back_minutes
+        next purchase.hour_cents * unpaid / 60 if done + still_to_pay.sum + unpaid < purchase.minutes
+
+        [ purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
       end
+    end
+
+    # The minutes each lesson before this one will still bring, the soonest first.
+    def unpaid_before(lesson, use)
+      paid = paid_as_expired(use)
+      booked_before(lesson, use).sort_by { [ _1.starts_at, _1.lesson_id ] }.map do |row|
+        covered = [ row.minutes, paid ].min
+        paid -= covered
+        row.minutes - covered
+      end
+    end
+
+    # The other lessons before this one that hold credit of the batch.
+    def booked_before(lesson, use)
+      (rows[use.credit_batch_id] || []).select { _1.lesson_id != lesson.id && _1.status == "reserved" && before?(_1, lesson) }
+    end
+
+    # The batch's minutes that booked lessons hold and the coach was paid for as expired while a holiday had cancelled one
+    # of them. The first to be taught brings nothing more (Packages::Earn.paid_as_expired).
+    def paid_as_expired(use)
+      taken = (rows[use.credit_batch_id] || []).sum(&:minutes) + use.credit_batch.paid_back_minutes
+      [ use.credit_batch.package_purchase.expired_minutes - [ use.credit_batch.minutes - taken, 0 ].max, 0 ].max
+    end
+
+    def paid_already(lesson, use)
+      (paid_as_expired(use) - booked_before(lesson, use).sum(&:minutes)).clamp(0, use.minutes)
     end
 
     def wallet_line(lesson, cents)
       return "#{Copy.money(cents)} to your wallet" if cents.positive?
+      return "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase.upfront? }
 
-      "Paid upfront" if package_uses(lesson).any? { _1.credit_batch.package_purchase.upfront? }
+      paid = package_uses(lesson).find { paid_already(lesson, _1).positive? } or return
+      on = CoachEarning.where(package_purchase_id: paid.credit_batch.package_purchase_id, source: "package_credit_expired").maximum(:earned_at)
+      "Paid to your wallet on #{Copy.day(on)}" if on
     end
 
     # Whether the payer has other package credit to book with once this batch is finished: then
@@ -178,11 +209,15 @@ module Coach
     # isn't told that it does: the offer is only left out.
     def renews?(lesson)
       @renews ||= {}
-      whose = { payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id }
-      @renews.fetch(whose) do
-        packages = CreditBatch.where(whose).where.not(package_purchase_id: nil).includes(:package_purchase)
-        @renews[whose] = !::Packages::Renew.next_cents(packages, now: @now).nil?
-      end
+      whose = [ lesson.payer_id, lesson.coach_profile_id, lesson.sport_id ]
+      @renews.fetch(whose) { @renews[whose] = !::Packages::Renew.next_cents(packages.fetch(whose, []), now: @now).nil? }
+    end
+
+    # Every package the lessons' payers bought from their coach, by payer, coach and sport.
+    def packages
+      @packages ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
+                               .where.not(package_purchase_id: nil).includes(package_purchase: [ :package, :payer, :card_disputes ])
+                               .group_by { [ _1.payer_id, _1.coach_profile_id, _1.sport_id ] }
     end
 
     def payer_first_name(lesson)

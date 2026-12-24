@@ -62,7 +62,7 @@ module Disagreements
     # "S$80 couldn't be sent back to your card.", for the notice of a refund that failed; nil when none has.
     def refund_failed_line
       why = not_sent("your")
-      "#{Copy.money(@disagreement.refunded_cents)} #{why}" if why
+      bank_gave_it_back || "#{Copy.money(@disagreement.refunded_cents)} #{why}" if why
     end
 
     # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
@@ -102,12 +102,21 @@ module Disagreements
     def decided_line
       case @disagreement.outcome
       when "refunded" then [ "HiCoach looked into it.", *(@side == "coach" ? given_back_for_coach : given_back_for_student) ].join(" ")
-      when "charged"
-        paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
-        charged = nothing_to_pay? ? ". There is nothing to pay for it." : ", so #{Copy.full_charge(@lesson, now: @now)}."
-        "HiCoach looked into it and decided the lesson went ahead#{charged}#{paid}"
-      else "HiCoach looked into it and the lesson stays as it is."
+      when "charged" then "HiCoach looked into it and decided the lesson went ahead#{how_charged}"
+      else [ "HiCoach looked into it and the lesson stays as it is.", already_back ].compact.join(" ")
       end
+    end
+
+    def how_charged
+      return ". There is nothing to pay for it." if nothing_to_pay?
+
+      # The account of whoever pays is switched off or closed. It doesn't say so: another parent reads this too.
+      cents = ChargeAfterAll.new(@lesson, now: @now).not_charged_cents if @lesson.status == "confirmed"
+      return ". #{Copy.money(cents)} for it can't be charged right now#{", so you aren't paid for it yet" if @side == "coach"}." if cents
+      return ". HiCoach has paid you for it." if @side == "coach" && still_to_pay? && @lesson.unpaid_charge&.covered?
+
+      paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
+      ", so #{Copy.full_charge(@lesson, now: @now)}.#{paid}"
     end
 
     # A lesson charged after all waits for its charge, or is owed when the card said no.
@@ -119,15 +128,32 @@ module Disagreements
 
     def nothing_to_pay? = Lessons::Payment.new(@lesson, now: @now).nothing_to_pay?
 
+    # What somebody at HiCoach had given back at Airwallex before the decision.
+    def already_back
+      cents = @disagreement.by_hand_cents
+      "#{Copy.money(cents)} already went back to #{@lesson.payer_id == @viewer.id ? 'your' : "#{payer_name}'s"} card." if cents.positive?
+    end
+
     # "S$80 goes back to your card. The bank can take some days to show it."; "went back" once it has.
     def given_back_for_student
       yours = @lesson.payer_id == @viewer.id
       cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
       whose = yours ? "your" : "#{payer_name}'s"
-      [ ("#{Copy.money(cents)} #{not_sent(whose) || "#{sent_back? ? 'went' : 'goes'} back to #{whose} card. The bank can take some days to show it."}" if cents.positive?),
+      [ (bank_gave_it_back || "#{Copy.money(cents)} #{not_sent(whose) || "#{sent_back? ? 'went' : 'goes'} back to #{whose} card. The bank can take some days to show it."}" if cents.positive?),
+        already_back,
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
-        ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))} for booked or new lessons with #{other_name}." if credit.positive?),
+        ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # Nobody books a coach whose account is switched off or closed (Identity::Access.bookable?), or with the credit of a
+    # payer whose own is: the other parent reads this then.
+    def for_lessons_with
+      if !Identity::Access.bookable?(@lesson.coach_profile)
+        ". #{other_name} isn't taking bookings on HiCoach right now, so write to #{Emails::HELP} about it."
+      elsif Identity::Access.refused?(@lesson.payer) then "."
+      else " for booked or new lessons with #{other_name}."
+      end
     end
 
     # "S$80 goes back to Lisa's card and comes off your wallet."
@@ -135,10 +161,18 @@ module Disagreements
       cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
       moved = sent_back? ? "went back to #{payer_name}'s card and came off your wallet." : "goes back to #{payer_name}'s card and comes off your wallet."
       [ ("#{Copy.money(cents)} #{not_sent("#{payer_name}'s") || moved}" if cents.positive?),
+        already_back,
         (let_go_for_coach if let_go?),
-        ("#{Credits::Said.refunded(credit)} to #{payer_name} for booked or new lessons with you. You keep what you were paid for it, " \
-         "so the new lesson pays nothing more." if credit.positive?),
+        (credit_for_coach(credit) if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # It doesn't say why no new lesson comes when the payer's account is switched off or closed.
+    def credit_for_coach(credit)
+      given = "#{Credits::Said.refunded(credit)} to #{payer_name}"
+      return "#{given}. You keep what you were paid for it." if Identity::Access.refused?(@lesson.payer)
+
+      "#{given} for booked or new lessons with you. You keep what you were paid for it, so the new lesson pays nothing more."
     end
 
     # The card has all of what HiCoach gave back (CardRefund, done).
@@ -146,11 +180,23 @@ module Disagreements
 
     def refunds = @lesson.card_payments.flat_map(&:card_refunds)
 
+    # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
+    # (Push::Words::Money); nil for any other.
+    def bank_gave_it_back
+      payment = @lesson.card_payments.find(&:charged_cents) or return
+      bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+      failed = refunds.select(&:failed?)
+      return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents
+
+      who, whom = @lesson.payer_id == @viewer.id ? %w[Your you] : [ "#{payer_name}'s", "them" ]
+      "#{who} bank gave #{whom} back the #{Copy.money(bank)} #{whom == 'you' ? 'you' : 'they'} paid, so the #{Copy.money(@disagreement.refunded_cents)} isn't sent as well."
+    end
+
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
     def not_sent(whose)
-      refund = refunds.find(&:failed?) or return
+      why = CardRefund.not_sent(refunds, to: "#{whose} card") or return
 
-      refund.settled_by_hand? ? "was settled another way." : "couldn't be sent back to #{whose} card."
+      "#{why}.#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
     end
 
     # An unpaid lesson HiCoach let go.

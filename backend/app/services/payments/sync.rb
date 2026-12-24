@@ -22,6 +22,8 @@ module Payments
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
   #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
   #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
+  #   Money the student disputes pays for nothing that is owed until the bank has decided: it stays owed (CardPayment#with_the_bank?).
+  #   When less is owed for the lesson or class by then than was taken, it pays what is owed, and staff settle the rest.
   #
   # HiCoach never takes money here, and no charge is undone.
   class Sync
@@ -89,12 +91,21 @@ module Payments
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 
-        @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
+        # The bank's screen asked for what the lesson cost when it was opened, or for the most a class could cost: less can be owed.
+        due = [ owed.amount_cents, intent.amount_cents ].min
+        left = intent.amount_cents - due
+        @payment.update!(status: "charged", charged_cents: intent.amount_cents, settled_at: @now)
+        # Heard of before it was owed, or while it was disputed, all of it was left over.
+        @payment.left_over_payment&.destroy!
+        LeftOverPayment.record(@payment, left, subject.is_a?(GroupClassPlace) ? LeftOverPayment::CLASS_COST_LESS : LeftOverPayment::OWED_LESS)
         owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
+        Charge.earn(subject, due, now: @now) unless owed.covered?
       end
-      return false unless why_not
+      unless why_not
+        Charge.tell_of_less(subject, intent.amount_cents, owed.amount_cents)
+        return false
+      end
 
       LeftOverPayment.record(@payment, intent.amount_cents, why_not)
       Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
@@ -105,6 +116,8 @@ module Payments
     # Why money Airwallex took for something owed can't be recorded as its payment; nil when it can.
     def not_paid_because(owed, subject, intent)
       if owed.paid? then "what was owed is paid already"
+      elsif @payment.left_over_payment&.lock!&.settled? then "staff have settled it"
+      elsif @payment.with_the_bank? then "the student disputes it with their bank"
       elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
       elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"
       end

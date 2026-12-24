@@ -30,7 +30,8 @@ module Coach
     test "a coach who has just started" do
       page = stats
       assert_equal [ "2026-12", "December 2026", nil, nil ], page.values_at(:period, :title, :earlier, :later)
-      assert_equal({ title: "Your open hours, December so far", line: nil, parts: [], note: "Set your weekly hours in Settings to see how full they are." },
+      assert_equal({ title: "Your open hours, December so far", line: nil, parts: [], note: "Set your weekly hours in Settings to see how full they are.",
+                     opens: "weekly_hours" },
                    page[:hours])
       assert_nil page[:rest]
       assert_nil page[:busy_hours]
@@ -89,6 +90,14 @@ module Coach
       assert_nil page[:rest]
       assert_equal "Your open hours in the last 3 months", stats("3m")[:hours][:title]
       assert_equal "Your open hours in total", stats("all")[:hours][:title]
+    end
+
+    test "an afternoon ends at 5 pm in busy and empty hours, as in lost to weather" do
+      coach.weekly_availabilities.create!(weekday: 1, start_minute: 960, end_minute: 1080) # Mondays, 4 pm to 6 pm
+      lesson("2026-12-07 17:00")
+      busy = stats[:busy_hours]
+      assert_equal "Fullest on Monday evenings, emptiest on Monday afternoons.", busy[:summary]
+      assert_equal [ [ "4 pm" ], "Monday, 4 pm to 6 pm: booked 50% of the time" ], [ busy[:rows].map { _1[:label] }, busy[:rows][0][:cells][0][:line] ]
     end
 
     test "busy and empty hours, over 12 weeks for a month" do
@@ -152,6 +161,19 @@ module Coach
       assert_equal [ "Stopped by weather", "0" ], stats("2026-10")[:lessons][:rows].last.values, "no row for a month with none recorded"
     end
 
+    test "a coach with a group class in the period reads where classes count" do
+      lesson("2026-11-10 17:00") # so that November can be picked
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"),
+                                       location_name: "Farrer Park", capacity: 4, rates: { "1" => 5_000 }, status: "cancelled", cancelled_reason: "coach",
+                                       cancelled_at: t("2026-12-04 09:00"))
+      assert_equal "Group classes count in your open hours and in busy and empty hours, but not in the other numbers on this page.", stats[:lessons][:note]
+      assert_equal %w[0 0 0], stats[:lessons][:rows].map { _1[:line] }
+      assert_nil stats("2026-11")[:lessons][:note]
+
+      group_class.update!(coach_profile: coach_profiles(:daniel))
+      assert_nil stats[:lessons][:note], "another coach's class"
+    end
+
     test "how quickly requests were answered" do
       [ 15, 45, 120 ].each_with_index do |minutes, i|
         asked = create_request(learner: :marcus, starts_at: t("2027-01-0#{i + 5} 07:00"), ends_at: t("2027-01-0#{i + 5} 08:00"), coach_profile: coach,
@@ -165,6 +187,10 @@ module Coach
       page = stats
       assert_equal [ [ "You usually answer requests in", "45 min" ], [ "Requests not answered in time", "1" ] ], page[:lessons][:rows].first(2).map(&:values)
       assert_equal "10 pm to 10 am doesn't count in your answer time, unless you answer at night.", page[:lessons][:note]
+
+      GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"),
+                         location_name: "Farrer Park", capacity: 4, rates: { "1" => 5_000 })
+      assert_equal "Group classes count in your open hours and in busy and empty hours, but not in the other numbers on this page. 10 pm to 10 am doesn't count in your answer time, unless you answer at night.", stats[:lessons][:note]
     end
 
     test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do

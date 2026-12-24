@@ -9,39 +9,79 @@ module Push
 
       # "Daniel is away Mon 14 – Thu 17 Dec. Cancelled Mon 14 Dec. Lessons resume Mon 21 Dec."
       def coach_holiday
-        return unless coach_profile
+        lessons = Lesson.where(id: @data["cancelled_lessons"]).includes(:learner).order(:starts_at).to_a
+        off = lessons.select { _1.status == "cancelled" }
+        weeks = Array(@data["cancelled_weeks"])
+        weeks_off = weeks.any? ? still_skipped(weeks) : []
+        return still_cancelled(off, weeks_off) if @notification.coach_holiday.nil? || off != lessons || weeks_off != weeks
 
         [ "#{coach_first} is away",
           [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
             ("#{holiday_dates_line(cancelled: 'skipped_dates')} Nothing is charged." if @data["skipped_dates"].present?),
-            *resume_lines ].join(" ").then { holiday_money(_1) }.then { [ _1, *holiday_classes ].join(" ") }, "/my/lessons" ]
+            holiday_credit_gone(dates("skipped_dates")),
+            *resume_lines ].compact.join(" ").then { holiday_money(_1) }.then { [ _1, *holiday_classes ].join(" ") }, "/my/lessons" ]
+      end
+
+      # Credit past its last day for the lessons the holiday cancelled on these days.
+      def holiday_credit_gone(days)
+        Credits.gone_line(holiday_lessons(days), now: Time.current)
+      end
+
+      # The coach took the holiday away, or made it shorter, before this was sent. Weekly lessons are then back on, but a
+      # lesson that isn't weekly, one within 24 hours and a group class stay cancelled, and nothing else tells them so.
+      # weeks: those whose lesson wasn't made yet.
+      def still_cancelled(lessons, weeks)
+        lines = lessons.map { |lesson| Payments::TakenEarly.said("#{named(lesson.learner.name).upcase_first} lesson on #{Copy.day_time(lesson.starts_at)} is cancelled. Nothing is charged.", lesson) }
+        lines += weeks.group_by { _1["learner_name"] }.map do |name, theirs|
+          "#{lessons_line({ 'name' => name, 'off' => theirs.map { |week| Time.zone.parse(week['starts_at']).to_date.iso8601 } }, 'off', 'cancelled')} Nothing is charged."
+        end
+        lines += holiday_classes
+        return if lines.empty? || holiday_coach.nil?
+
+        [ lines.one? && weeks.size < 2 ? "A lesson with #{holiday_coach} is cancelled" : "Lessons with #{holiday_coach} are cancelled", lines.join(" "), "/my/lessons" ]
+      end
+
+      def still_skipped(weeks)
+        skipped = SeriesWeek.where(status: "skipped", recurring_series_id: weeks.map { _1["series_id"] }.uniq).pluck(:recurring_series_id, :usual_starts_at)
+        weeks.select { skipped.include?([ _1["series_id"], Time.zone.parse(_1["usual_starts_at"]) ]) }
       end
 
       # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
       # "Nothing is charged.", as a notice about one lesson says it (Words#message). days: only the lessons on these, for a
       # holiday that was changed: the others were told of before.
       def holiday_money(body, days: nil)
-        holiday = @notification.coach_holiday_id or return body # removed since
+        holiday_lessons(days).reduce(body) { |words, lesson| Payments::TakenEarly.said(words, lesson) }
+      end
 
-        Lesson.where(payer: user, id: Cancellation.where(coach_holiday_id: holiday).select(:lesson_id)).order(:starts_at)
+      # Their lessons the holiday cancelled; none once it is removed.
+      def holiday_lessons(days)
+        return [] unless @notification.coach_holiday_id
+
+        Lesson.where(payer: user, id: Cancellation.where(coach_holiday_id: @notification.coach_holiday_id).select(:lesson_id)).order(:starts_at)
               .select { days.nil? || days.include?(_1.starts_at.in_time_zone.to_date) }
-              .reduce(body) { |words, lesson| Payments::TakenEarly.said(words, lesson) }
       end
 
       # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
       def coach_holiday_removed
         coach = holiday_coach or return
-        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line, back_paid_line ].compact_blank.join(" "),
           "/my/lessons" ]
       end
 
       def coach_holiday_changed
         coach = holiday_coach or return
         [ "#{coach}'s holiday dates changed",
-          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" ")
+          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line,
+            holiday_credit_gone(dates("cancelled_dates")), back_paid_line ].compact_blank.join(" ")
             .then { holiday_money(_1, days: dates("cancelled_dates")) }
             .then { [ _1, *holiday_classes ].join(" ") },
           "/my/lessons" ]
+      end
+
+      # How the lessons that are back on are paid, for the one who pays.
+      def back_paid_line
+        lessons = Lesson.where(id: Array(@data["back_lessons"]), payer: user).order(:starts_at).to_a unless coach?
+        ::Lessons::Payment.paid_with_line(lessons, now: Time.current) if lessons.present?
       end
 
       # The group classes it took too, in their own notice's words, which needn't say again that the coach is away.
@@ -82,13 +122,37 @@ module Push
 
       def holiday_children? = Array(@data["learners"]).any? { _1["name"] != user.name }
 
-      # Google stopped HiCoach's access (GoogleCalendar::Access). It opens the screen with "Connect again".
+      # Google stopped HiCoach's access (GoogleCalendar::Access), or the iPhone's sign-in ended (PhoneCalendars.tell_ended).
+      # It opens the calendar screen, where it is connected or turned on again.
       def calendar_access_lost
         stops = if coach? then "Busy times there no longer block bookings, and new lessons don't go into it."
         else "\"Busy for you\" no longer shows when you book, and new lessons don't go into it."
         end
-        [ "Google Calendar is disconnected", "Google stopped HiCoach's access. #{stops} Connect it again to fix this.",
+        title, line = if @data["iphone"]
+          [ "Apple Calendar is off", "Your iPhone was signed out of HiCoach. #{stops} Turn it on again on your iPhone to fix this." ]
+        else
+          [ "Google Calendar is disconnected", "Google stopped HiCoach's access. #{stops} Connect it again to fix this." ]
+        end
+        [ title, line, coach? ? "/settings/calendar" : "/my/account/calendar" ]
+      end
+
+      # The coach's iPhone has sent nothing for 3 days (PhoneCalendars.tell_quiet). Opening HiCoach there is enough when it
+      # only wasn't opened; with calendar access taken away, or on a new iPhone, the screen it opens says what to do.
+      def calendar_quiet
+        [ "Open HiCoach on your iPhone", "Your iPhone last sent your busy times on #{Copy.day(on('sent_on'))}. Times you've added " \
+                                         "to its calendar since can still be booked. Open HiCoach there, then check under Calendar that they were sent today.", "/settings/calendar" ]
+      end
+
+      # The notices keep no Google account and no number: the screen each opens shows it.
+      def google_calendar_connected
+        [ @data["another"] ? "Another Google Calendar is connected" : "Google Calendar is connected",
+          "Your lessons go into it now#{', and busy times there block bookings' if coach?}. Open this to see which Google account it is, or to disconnect it.",
           coach? ? "/settings/calendar" : "/my/account/calendar" ]
+      end
+
+      def whatsapp_number_changed
+        [ "Your WhatsApp number was changed", "#{coach? ? 'Students' : 'Coaches'} now reach you at the new one. Open this to check the number, or to change it.",
+          coach? ? "/settings/whatsapp-number" : "/my/account/whatsapp-number" ]
       end
 
       # A student's holiday, set by the student, a parent or the coach. The coach's address is Students
@@ -104,13 +168,13 @@ module Push
       def student_holiday_changed
         [ "Holiday dates changed", [ "#{holiday_changer} changed #{holiday_whose} holiday to " \
                                      "#{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                                     holiday_changes_line(back: back_dates), late_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
+                                     holiday_changes_line(back: back_dates), late_line, back_paid_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_removed
         [ "Holiday removed", [ "#{holiday_changer} removed #{holiday_whose} holiday, " \
                                "#{Coach::HolidayLines.range(on('was_starts_on'), on('was_ends_on'))}.",
-                               holiday_changes_line(back: back_dates) ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
+                               holiday_changes_line(back: back_dates), back_paid_line ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
       end
 
       def holiday_screen(first_day) = coach? ? "/holiday/students-away?period=#{on(first_day).strftime('%Y-%m')}" : "/my/account/holidays"
@@ -140,15 +204,19 @@ module Push
       end
 
       # The lessons the holiday cancelled late, which are charged: "The lesson on Wed 23 Dec is a late cancellation,
-      # so it is charged." A class place given up late has its own notice (class_late_charge).
+      # so it is charged.", or that a promo code took off the whole price. A class place given up late has its own
+      # notice (class_late_charge).
       def late_line
         return waived_line if @data["waived"]
 
-        late = Array(@data["lessons"]).select { _1["charged"] }.map { Time.zone.parse(_1.fetch("starts_at")).to_date }.sort
-        return if late.empty?
-        return "The lesson on #{Copy.day(late.first)} is a late cancellation, so it is charged." if late.one?
+        free, charged = Array(@data["lessons"]).select { _1["charged"] }.partition { _1["free_code"] }
+        [ (late_lessons(charged, ", so #{charged.one? ? 'it is' : 'they are'} charged.") if charged.any?),
+          (late_lessons(free, ". #{Copy.code_paid_all(*free.map { _1['free_code'] }.uniq)}") if free.any?) ].compact.join(" ").presence
+      end
 
-        "The lessons on #{late.map { Copy.day(_1) }.uniq.to_sentence} are late cancellations, so they are charged."
+      def late_lessons(lessons, then_what)
+        days = lessons.map { Time.zone.parse(_1.fetch("starts_at")).to_date }.sort.map { Copy.day(_1) }.uniq.to_sentence
+        lessons.one? ? "The lesson on #{days} is a late cancellation#{then_what}" : "The lessons on #{days} are late cancellations#{then_what}"
       end
 
       # A coach's holiday for a student that waived the late cancellations (StudentHolidays::Set.waive_all).
@@ -170,7 +238,7 @@ module Push
 
       def parent_removed
         [ "Removed as a parent", "#{Copy.first_name(@data.fetch('parent_name'))} removed you as a parent of " \
-                                 "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons you booked stay yours.", "/my/home" ]
+                                 "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons and class places you booked stay yours.", "/my/home" ]
       end
 
       # Reviews (slice 11, piece 4): the coach told of a new review, "Lisa rated you 5 stars.", from the

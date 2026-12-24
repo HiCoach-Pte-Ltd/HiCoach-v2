@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 
+import '../support/browser_history.dart';
 import '../support/fake_api.dart';
 
 ResponseBody _meAs(RequestOptions o, List<String> sides) =>
@@ -49,6 +50,113 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    "a refresh adds nothing to the browser's history, so Back goes to "
+    'the screen before',
+    (t) async {
+      t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+      addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+      final told = browserHistory(t);
+      final app = TestApp(
+        token: 'tok',
+        web: true,
+        reply: (o) => _meAs(o, ['coach']),
+      );
+      await app.pump(t);
+      expect(told.last, (Routes.schedule, true));
+      expect(told.where((move) => !move.$2), isEmpty);
+    },
+  );
+
+  testWidgets("signing in leaves no sign-in page in the browser's history", (
+    t,
+  ) async {
+    final told = browserHistory(t);
+    final app = TestApp(
+      web: true,
+      reply: (o) => o.path == '/api/v1/sessions'
+          ? jsonReply(201, sessionJson())
+          : _meAs(o, ['coach']),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).push(Routes.signInEmail).ignore();
+    await t.pumpAndSettle();
+    expect(told.last, (Routes.signInEmail, false));
+    unawaited(
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .signInWithEmail('daniel@example.sg', 'password'),
+    );
+    await t.pumpAndSettle();
+    expect(told.last, (Routes.home, true));
+  });
+
+  testWidgets(
+    'in a browser the address is the screen opened over another, so a '
+    'refresh opens it',
+    (t) async {
+      final told = browserHistory(t);
+      final app = TestApp(
+        token: 'tok',
+        web: true,
+        reply: (o) => _meAs(o, ['coach']),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).push(Routes.settings).ignore();
+      await t.pumpAndSettle();
+      expect(told.last, (Routes.settings, false));
+    },
+  );
+
+  testWidgets("Back from a lesson's chat goes to the lesson, not to the page "
+      'that opens the chat', (t) async {
+    final told = browserHistory(t);
+    final app = TestApp(
+      token: 'tok',
+      web: true,
+      reply: (o) => o.path == '/api/v1/coach/conversations'
+          ? jsonReply(200, {
+              'conversation': {'id': 'c1'},
+            })
+          : _meAs(o, ['coach']),
+    );
+    await app.pump(t);
+    app.container
+        .read(routerProvider)
+        .push(Routes.chatFromLesson('l1'))
+        .ignore();
+    await t.pumpAndSettle();
+    expect(told.last, (Routes.chat('c1'), true));
+  });
+
+  testWidgets(
+    "a refresh while HiCoach can't be reached still knows the screen",
+    (t) async {
+      addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+      final told = browserHistory(t);
+      var down = true;
+      TestApp open(String at) {
+        t.platformDispatcher.defaultRouteNameTestValue = at;
+        return TestApp(
+          token: 'tok',
+          web: true,
+          reply: (o) => down ? errorReply(503, 'down') : _meAs(o, ['coach']),
+        );
+      }
+
+      await open('/wallet?show=stats').pump(t);
+      expect(find.text('Try again'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      down = false;
+      final app = open(told.last.$1);
+      await app.pump(t);
+      expect(
+        '${app.container.read(routerProvider).state.uri}',
+        '/wallet?show=stats',
+      );
+    },
+  );
 
   testWidgets('a refresh that finds nobody signed in keeps no screen for the '
       'next person', (t) async {

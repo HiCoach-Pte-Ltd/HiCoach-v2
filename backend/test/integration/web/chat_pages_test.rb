@@ -68,6 +68,21 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_response :moved_permanently
   end
 
+  # Joshua, 22 Dec 2026: a new chat message is a push only, with no email.
+  test "with no phone to tell them, the page says a message sends no email; with one, it doesn't" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_select ".web-chat-foot .web-hint", "HiCoach doesn't email you about new messages. Daniel's replies show here. " \
+                                                "To be told at once, get the HiCoach app."
+      assert_select ".web-chat-foot .web-hint a[href='https://hicoach.app/get']"
+
+      give_phone(lisa)
+      get PATH
+      assert_select ".web-chat-foot .web-hint", false
+    end
+  end
+
   test "someone without a WhatsApp number is asked for it before the chat" do
     lisa.update!(whatsapp_number: nil)
     at_sample_time do
@@ -198,7 +213,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       post "#{PATH}/messages", params: { text: "a" * 2001 }
     end
     assert_select ".web-chat-foot #chat-error[role=alert]", text: "Keep a message to 2,000 characters."
-    assert_select "textarea#chat-text[aria-describedby=chat-error]", text: "a" * 2001
+    assert_select "textarea#chat-text[aria-invalid=true][aria-describedby=chat-error]", text: "a" * 2001
   end
 
   test "Report and Block sit in a menu at the top once there is a chat, and what a report came to shows above the box" do
@@ -429,6 +444,20 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       assert_broadcast_on("action_cable/#{lisa.to_gid_param}", type: "disconnect", reconnect: true) { delete "/auth" }
       post "#{PATH}/live_ticket"
       assert_response :forbidden
+    end
+  end
+
+  test "what the open chat asks for in the background leaves the session cookie alone" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      sign_in_as(:lisa)
+      get PATH
+      get "#{PATH}/messages"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      post "#{PATH}/live_ticket"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
     end
   end
 

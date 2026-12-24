@@ -23,7 +23,8 @@ import 'date_range_grid.dart';
 import 'holiday_change.dart';
 import 'holiday_change_controller.dart';
 import 'holiday_dates_screen.dart' show HolidayRangePill, holidayBand;
-import 'holiday_done_screen.dart' show backToSchedule, seeYourHolidays;
+import 'holiday_done_screen.dart'
+    show backToSchedule, leaveOnceSent, seeYourHolidays;
 
 /// New dates for a holiday: the month with its days picked; tap a new first
 /// day, then a last. A holiday that has started keeps its first day.
@@ -46,6 +47,7 @@ class _HolidayChangeDatesScreenState
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayChangeControllerProvider);
     if (draft.holiday == null) return _NotPicked(id: widget.id);
+    leaveOnceSent(context, sent: draft.done != null);
     final controller = ref.read(holidayChangeControllerProvider.notifier);
     final first = draft.from ?? today;
     final shown = first.isBefore(today) ? today : first;
@@ -138,7 +140,7 @@ class _HolidayChangeReviewScreenState
         controller.send,
       );
       if (mounted && stillOpen(this)) {
-        context.pushReplacement(Routes.holidayChangeDone(widget.id));
+        replacePage(context, Routes.holidayChangeDone(widget.id));
       } else {
         messenger
           ..hideCurrentSnackBar()
@@ -451,7 +453,9 @@ class HolidayChangeDoneScreen extends ConsumerWidget {
 }
 
 /// The lessons the change brought back or cancelled, then who was told. The
-/// API's own lines stand in when it sent no lessons.
+/// API's own lines stand in when it sent no lessons; beside lessons only the
+/// one about classes that stay cancelled is shown, which the review said in
+/// the same words and no list says.
 List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
   final lessons = [
     if (change.back.isNotEmpty)
@@ -500,14 +504,16 @@ List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
         ],
       ),
   ];
+  final lines = [
+    for (final line in done.lines)
+      if (lessons.isEmpty || change.whatHappens.contains(line)) line,
+  ];
   return [
-    if (lessons.isNotEmpty)
-      ...lessons
-    else if (done.lines.isNotEmpty)
+    ...lessons,
+    if (lines.isNotEmpty)
       HcList(
         children: [
-          for (final line in done.lines)
-            _DoneRow(kind: _Kind.note, title: line),
+          for (final line in lines) _DoneRow(kind: _Kind.note, title: line),
         ],
       ),
     if (done.told != null)

@@ -35,6 +35,25 @@ module Push
           "/my/lessons/#{@lesson.id}" ]
       end
 
+      # The coach sent a lesson or a weekly lesson to accept (LessonLinks::Create), or a week of a weekly lesson
+      # went to them that way because nothing pays for it (Series::WeekAsLink). It opens the link's page, as its reminders do.
+      def lesson_link_sent
+        link = @lesson&.lesson_link || series&.lesson_link or return
+
+        if link.recurring_series_id
+          return [ "#{coach_first} sent you a weekly lesson to accept",
+                   "#{whose.upcase_first} weekly lesson, #{Prices::Lines.series_when(series)} from #{Copy.day(@lesson.starts_at)}, " \
+                   "isn't booked until you accept it.", link.url ]
+        end
+        when_line = "lesson on #{Copy.day_time(@lesson.starts_at)}"
+        body = if series
+          "Your credit doesn't cover #{whose} #{when_line}, and you have no saved card. Accept it and pay to keep it."
+        else
+          "#{whose.upcase_first} #{when_line} isn't booked until you accept it."
+        end
+        [ "#{coach_first} sent you a lesson to accept", body, link.url ]
+      end
+
       # A week of a weekly lesson the coach booked as confirmed went to the student as a lesson link:
       # the credit doesn't cover it and they have no saved card (Series::WeekAsLink).
       def week_sent_as_link
@@ -52,7 +71,7 @@ module Push
         return unless @lesson
 
         again, address = pick_again("another", @lesson.starts_at)
-        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
+        [ "#{noun_asked.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{noun_asked} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
@@ -74,9 +93,11 @@ module Push
         return unless coach_profile
 
         again, address = pick_again("another", at("starts_at"))
-        what = series && !@lesson ? "weekly lessons from #{Copy.day(at('starts_at'))} aren't" : "lesson on #{Copy.day_time(at('starts_at'))} isn't"
-        [ series && !@lesson ? "Weekly lessons not booked" : "Lesson not booked",
-          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. #{again}", address ]
+        weekly = series && !@lesson
+        what = weekly ? asked_for_weekly : noun_asked
+        time = weekly ? "from #{Copy.day(at('starts_at'))}" : "on #{Copy.day_time(at('starts_at'))}"
+        [ "#{what.upcase_first} not booked",
+          "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. #{again}", address ]
       end
 
       # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken
@@ -101,9 +122,13 @@ module Push
       def series_declined
         return unless series
 
-        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. Nothing is charged. " \
+        [ "#{asked_for_weekly.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{asked_for_weekly}, #{Prices::Lines.series_when(series)}. Nothing is charged. " \
                                        "Pick another time on #{coach_first}'s booking page.", booking_page(series.first_starts_at) ]
       end
+
+      # What the student asked for: a lesson or a group class, or one every week.
+      def noun_asked = @lesson&.for_class? ? "class" : "lesson"
+      def asked_for_weekly = series.for_class? ? "weekly class" : "weekly lessons"
 
       # Home's card for a skipped week: "Daniel is away. Pick another time by Sat 23 Jan."
       def week_skipped
@@ -250,8 +275,11 @@ module Push
 
       def parent_cancelled(parent, child, lesson)
         what = @data["scope"] == "all_later" ? "#{child}'s weekly lessons from #{Copy.day(at('starts_at'))} on" : lesson
-        charged = " #{@data["cost_line"] || "It was a late cancellation, so the lesson is charged."}" if Array(@data["lessons"]).any? { _1["charged"] }
-        "#{parent} cancelled #{what}.#{charged}"
+        # One late lesson has its cost_line (Lessons::CancelByStudent), but not in a notice from before 24 Dec 2026.
+        late = if Array(@data["lessons"]).one? { _1["charged"] } then @data["cost_line"] || "It was a late cancellation, so the lesson is charged."
+        else late_line
+        end
+        [ "#{parent} cancelled #{what}.", late ].compact.join(" ")
       end
     end
   end

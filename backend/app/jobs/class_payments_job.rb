@@ -17,8 +17,11 @@
 #
 # Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals).
 #
-# What Airwallex can't be reached for is left for the next run.
+# What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
+# reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -30,7 +33,7 @@ class ClassPaymentsJob < ApplicationJob
     finish_late_payments(now)
     subscriptions = GroupClasses::Subscriptions.new(now: now)
     subscriptions.tell_before_first_hold
-    hold(now)
+    hold(now, subscriptions)
     finish_joining(now)
     subscriptions.call
     release(now)
@@ -45,6 +48,8 @@ class ClassPaymentsJob < ApplicationJob
       next if group_class.places.any? { @asked.wait?(_1, since: group_class.cancelled_at || group_class.ends_at) }
 
       trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { class_not_charged: "GroupClass #{group_class.id}" })
     end
   end
 
@@ -52,15 +57,19 @@ class ClassPaymentsJob < ApplicationJob
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
     UnpaidCharge.owing.where(group_class_place_id: held).find_each do |charge|
       trying("unpaid place #{charge.group_class_place_id} not charged yet") { Payments::Unpaid.settle(charge, now: now) }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { late_payment_not_taken: "GroupClassPlace #{charge.group_class_place_id}" })
     end
   end
 
-  def hold(now)
+  def hold(now, subscriptions)
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
     due = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where.not(id: held)
                          .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
     due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
+      # Its payer couldn't be told that it is held from now on, after a month paid in one payment.
+      next if subscriptions.untold?(place)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
       next if Identity::Access.refused_now?(place.payer)
       next if @asked.wait?(place, since: Payments::ClassHold.deadline(place.group_class))
@@ -69,22 +78,24 @@ class ClassPaymentsJob < ApplicationJob
       next if payment&.held?
 
       if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
-        GroupClasses::PlaceLost.new(place, now: now).call
-      elsif payment&.status == "needs_action"
+        GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(place),
+                                          unsure: @asked.unsure?(place)).call
+      elsif payment&.status == "needs_action" && !LeftOverPayment.taken_for(place)
         ask_to_approve(place, payment)
       end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { place_not_held: "GroupClassPlace #{place.id}" })
     end
   end
 
   # Told once for each payment that needs them, also by two runs at once (as CardHoldsJob#ask_to_approve).
   def ask_to_approve(place, payment)
     place.with_lock("FOR NO KEY UPDATE") do
-      asked = Notification.where(user: place.payer, kind: "class_needs_approval", created_at: payment.asked_since..).where("data->>'place_id' = ?", place.id)
-      next if asked.exists?
+      next if Notification.where(user: place.payer, kind: "class_needs_approval").exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
 
       Notify.record(user: place.payer, kind: "class_needs_approval",
                     data: GroupClasses.place_data(place).merge(
-                      amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
+                      payment_id: payment.first_asked_id, amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
                       approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
                     ))
     end
@@ -100,6 +111,8 @@ class ClassPaymentsJob < ApplicationJob
       GroupClasses::Join.let_go(group_class, payer, now: now) if latest < now - CardHoldsJob::LEFT_BEHIND_AFTER
     rescue Requests::Refused => e
       Rails.logger.info("ClassPaymentsJob: #{payer.id} didn't join class #{group_class.id}: #{e.code}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { joining_not_finished: "GroupClass #{group_class.id}, User #{payer.id}" })
     end
   end
 
@@ -111,14 +124,22 @@ class ClassPaymentsJob < ApplicationJob
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { hold_not_released: "Payment #{payment.id}" })
     end
   end
 
-  # nil, with a line in the log, when Airwallex can't be reached.
+  # nil, with a line in the log, when Airwallex can't be reached. @out_of_reach: whether this try failed for that, not
+  # because Airwallex refused it.
   def trying(what)
+    @out_of_reach = false
     yield
   rescue Payments::Unavailable => e
     Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
+    @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
+  ensure
+    take_up(what)
+    not_done(what, e) if e
   end
 end

@@ -30,6 +30,10 @@ enum StatusChipKind {
   rescheduleSent('Reschedule requested', Symbols.edit_calendar_rounded),
   cancelled('Cancelled', Symbols.cancel_rounded),
   cancelledLate('Cancelled late', Symbols.schedule_rounded),
+
+  /// Nobody answered the request, or the lesson link, in time: it was never
+  /// booked, so it wasn't cancelled either.
+  expired('Expired', Symbols.timer_off_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
   /// Weather stopped play: shown from the stop on, also once the lesson is
@@ -61,6 +65,7 @@ enum StatusChipKind {
       case LessonStatus.completed:
         return lesson.weatherStopped ? stoppedByWeather : completed;
       case LessonStatus.cancelled:
+        if (lesson.expired) return expired;
         return lesson.lateCancellation ? cancelledLate : cancelled;
       case LessonStatus.declined:
         return declined;
@@ -72,6 +77,7 @@ enum StatusChipKind {
       switch (groupClass.ended) {
         null => null,
         'stopped_by_weather' => stoppedByWeather,
+        'cancelled' => cancelled,
         _ => completed,
       };
 }
@@ -126,6 +132,7 @@ class HcStatusChip extends StatelessWidget {
       ),
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
+      StatusChipKind.expired ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
       // How a lesson ended is outlined, in the colour of the ending: green for
       // done, red for cancelled (Joshua, 21 Dec 2026: Completed read as one

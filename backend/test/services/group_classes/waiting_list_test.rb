@@ -99,6 +99,23 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "the email about a place, sent hours late, says what cancelling costs by then and names no time that has passed" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      five = t("2026-12-16 05:00")
+      leave(group_class, :marcus, at: five)
+      give(group_class, at: five)
+      last_lines = ->(at) { travel_to(at) { Emails::Urgent.message(told(:lisa, "class_place_given").sole).lines.last } }
+
+      assert_equal "If it doesn't suit any more, cancel it on the class's page. That's free until Wed 16 Dec, 6:00 am.", last_lines.(t("2026-12-16 05:30"))
+      late = t("2026-12-16 07:00")
+      assert_equal 5000, GroupClasses::LateCancel.cost_cents(place_of(group_class, :lisa), now: late)
+      assert_equal "If it doesn't suit any more, cancel it on the class's page. It's too late to cancel the class on Wed 16 Dec for free, " \
+                   "so you still pay for that one.", last_lines.(late)
+    end
+  end
+
   test "while someone is in line a place that opens isn't there for anyone else" do
     with_payments do
       group_class = full_class
@@ -389,8 +406,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       note = told(:lisa, "class_place_missed").sole
       assert_equal "no_card", note.data["reason"]
       message = Emails::Urgent.message(note)
-      assert_equal "Your place in the class on Wed 16 Dec went to the next in line", message.subject
-      assert_includes message.lines.first, "There's no card on your account that can be charged, so it went to the next in line."
+      assert_equal "You didn't get the place in the class on Wed 16 Dec", message.subject
+      assert_includes message.lines.first, "There's no card on your account that can be charged, so you didn't get it."
     end
   end
 
@@ -413,6 +430,23 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_empty Notification.where(user: users(:lisa))
       assert_empty CardPayment.where(payer: users(:lisa))
       assert_equal [ users(:nina) ], CardPayment.where(status: "held", created_at: at..).map(&:payer)
+    end
+  end
+
+  test "the first in line has a card Airwallex refuses: tried again at each run with a new payment, told to staff once" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      no = ->(*, **) { raise Payments::Unavailable.new("refused", status: 404, code: "resource_not_found") }
+      fake.stub(:confirm_hold, no) do
+        report = assert_error_reported(Payments::Unavailable) { leave(group_class, :marcus, at: now + 1.hour); give(group_class, at: now + 1.hour) }
+        assert_match(/refuses the saved card for class/, report.context[:what_it_means])
+        assert_no_error_reported { give(group_class, at: now + 70.minutes) }
+      end
+      assert_equal [ [ "released", "resource_not_found" ] ] * 2, place_of(group_class, :lisa).card_payments.pluck(:status, :failure_code)
+
+      give(group_class, at: now + 80.minutes)
+      assert_equal "confirmed", place_of(group_class, :lisa).status
     end
   end
 

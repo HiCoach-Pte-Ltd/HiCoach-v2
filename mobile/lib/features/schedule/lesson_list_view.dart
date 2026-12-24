@@ -7,15 +7,18 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/day_item.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/told.dart';
 import '../rain/rain.dart';
 import 'schedule_controller.dart';
 import 'week_view.dart';
 
-/// A paged list of lessons (Completed or Cancelled), grouped by day, newest
-/// first as the API sends them, with "Show more lessons" for the next page.
+/// A paged list of lessons and group classes (Completed or Cancelled), grouped
+/// by day, newest first, with "Show more lessons" for the next page.
 class LessonListView extends StatelessWidget {
   const LessonListView({
     super.key,
@@ -34,10 +37,14 @@ class LessonListView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final lessons = state.page.lessons;
+    final items = DayItem.sorted(
+      lessons,
+      state.page.groupClasses,
+    ).reversed.toList();
     final children = <Widget>[];
     DateTime? lastDay;
-    for (final lesson in lessons) {
-      final day = sgDay(lesson.startsAt);
+    for (final item in items) {
+      final day = sgDay(item.startsAt);
       if (day != lastDay) {
         if (lastDay != null) {
           children.add(const SizedBox(height: HiCoachShape.space12));
@@ -48,19 +55,29 @@ class LessonListView extends StatelessWidget {
       } else {
         children.add(const SizedBox(height: HiCoachShape.space8));
       }
-      children.add(
-        HcLessonCard(
-          lesson: lesson,
-          onTap: () => context.push(Routes.lesson(lesson.id)),
-          onAskAboutRain: () => askAboutRain(context, lesson),
-          onOfferPackage: switch (lesson.credit?.offer) {
-            final offer? => () => context.push(
-              Routes.packageSendTo(offer.learnerId, offer.payerId),
-            ),
-            null => null,
-          },
-        ),
-      );
+      if (item.lesson case final lesson?) {
+        children.add(
+          HcLessonCard(
+            lesson: lesson,
+            onTap: () => context.push(Routes.lesson(lesson.id)),
+            onAskAboutRain: () => askAboutRain(context, lesson),
+            onOfferPackage: switch (lesson.credit?.offer) {
+              final offer? => () => context.push(
+                Routes.packageSendTo(offer.learnerId, offer.payerId),
+              ),
+              null => null,
+            },
+          ),
+        );
+      } else if (item.groupClass case final groupClass?) {
+        children.add(
+          HcClassCard(
+            groupClass: groupClass,
+            over: true,
+            onTap: () => context.push(Routes.groupClass(groupClass.id)),
+          ),
+        );
+      }
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -71,7 +88,7 @@ class LessonListView extends StatelessWidget {
         HiCoachShape.space20,
       ),
       children: [
-        if (lessons.isEmpty)
+        if (items.isEmpty)
           if (kind == LessonListKind.completed)
             HcEmptyStateCard(
               title: 'Lessons you teach show here',
@@ -87,10 +104,12 @@ class LessonListView extends StatelessWidget {
         if (state.moreFailed)
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space12),
-            child: Text(
-              "Couldn't load more lessons.",
-              textAlign: TextAlign.center,
-              style: HiCoachText.caption.copyWith(color: c.grey),
+            child: HcTold(
+              child: Text(
+                "Couldn't load more lessons.",
+                textAlign: TextAlign.center,
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
             ),
           ),
         if (state.page.nextPage != null)

@@ -76,10 +76,8 @@ module Lessons
 
     # The lessons cancelled.
     def call
-      raise ArgumentError, "only the lesson's family cancels it as the student" unless Family.member?(@user, @lesson)
-
       CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
+        Family.member!(@user, @lesson.reload)
         done = cancelled_already
         next done if done
 
@@ -87,6 +85,7 @@ module Lessons
         if @note && @note.length > NOTE_MAX_LENGTH
           raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long"))
         end
+        BlockedWords.check!(@note, code: "reason_needed")
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
         if @shown_cost && @shown_cost != self.class.cost(lessons, now: @now)
@@ -135,7 +134,8 @@ module Lessons
     def notify(lessons, decisions, cost_line)
       data = { starts_at: iso(@lesson.starts_at), ends_at: iso(@lesson.ends_at), scope: @scope,
                lessons: lessons.zip(decisions).map { |lesson, decision|
-                 { starts_at: iso(lesson.starts_at), ends_at: iso(lesson.ends_at), charged: decision.charged }
+                 { starts_at: iso(lesson.starts_at), ends_at: iso(lesson.ends_at), charged: decision.charged,
+                   free_code: (Payment.new(lesson, now: @now).late_free_code if decision.charged) }.compact
                } }
       data[:note] = @note if @note
       series = @lesson.recurring_series

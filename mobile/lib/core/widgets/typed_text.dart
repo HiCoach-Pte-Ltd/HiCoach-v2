@@ -1,7 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'dialogs.dart';
+import 'leave_page_stub.dart'
+    if (dart.library.js_interop) 'leave_page_web.dart';
 
 /// How many boxes of a page or sheet hold something typed that isn't sent.
 /// Each [HcTextField] counts itself; [HcPhoneBack] and [HcTypedSheet] ask
@@ -21,6 +26,9 @@ class TypedText extends ChangeNotifier {
   /// Every page and sheet that holds something typed.
   static final _all = <TypedText>{};
 
+  /// Whether any of them does.
+  static bool get anywhere => _all.isNotEmpty;
+
   /// Whether the app may go elsewhere from outside the page, by the side menu
   /// or a tapped notice: asked over [context]'s screens with something typed
   /// on any of them. Answers at once with nothing typed.
@@ -35,6 +43,42 @@ class TypedText extends ChangeNotifier {
     );
   }
 
+  /// The path in the browser's address, which a test sets.
+  @visibleForTesting
+  static String? Function() address = browserPath;
+
+  /// The `onExit` of a page with boxes on it, or on a sheet over it, for the
+  /// browser's own Back and Forward. They change the address first; a move of
+  /// the app's changes it last, and has asked by then where it should.
+  static FutureOr<bool> mayExit(BuildContext context, GoRouterState state) {
+    final path = address();
+    // In the middle of a build nobody is leaving (mayLeaveUnsaved).
+    if (path == null ||
+        path == state.uri.path ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
+      return true;
+    }
+    return mayGo(context);
+  }
+
+  /// What else would be lost with the browser's page, besides what the boxes
+  /// hold: changed hours, a note, chat messages.
+  static final _alsoLost = <Object>{};
+
+  /// Whether a browser asks before a refresh or a closed tab.
+  static bool get asksBeforeRefresh => _all.isNotEmpty || _alsoLost.isNotEmpty;
+
+  static void _askBrowser() => askBeforeClosing(asksBeforeRefresh);
+
+  /// Has the browser ask before a refresh or a closed tab while [who] holds
+  /// something [unsaved]. Going to another page of the app isn't asked about
+  /// here: these pages do it themselves, or keep what they hold.
+  static void askBeforeRefresh(Object who, {required bool unsaved}) {
+    unsaved ? _alsoLost.add(who) : _alsoLost.remove(who);
+    _askBrowser();
+  }
+
   int _boxes = 0;
   bool _asking = false;
 
@@ -43,6 +87,7 @@ class TypedText extends ChangeNotifier {
   void _count(int by) {
     _boxes += by;
     any ? _all.add(this) : _all.remove(this);
+    _askBrowser();
     // A box can come or go in the middle of a build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
@@ -79,17 +124,15 @@ Future<bool> askLeaveUnsaved(
       context: context,
       routeSettings: routeSettings,
       builder: (context) => AlertDialog(
-        title: const Text('Leave without saving?'),
+        scrollable: true,
+        title: const HcDialogTitle('Leave without saving?'),
         content: Text(what),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(stay),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
-          ),
+          const HcDangerAnswer('Leave'),
         ],
       ),
     ) ??

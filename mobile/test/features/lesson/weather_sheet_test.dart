@@ -330,6 +330,18 @@ void main() {
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$marcusId').length, 2);
   });
 
+  testPhone('a refused load says why, with no "Try again", and reads the '
+      'lesson again', (t) async {
+    final app = await openWeatherSheet(
+      t,
+      optionsReply: (_) => errorReply(409, 'not_reportable'),
+    );
+    expect(find.text('test message for not_reportable'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Go back'), findsOneWidget);
+    expect(app.requestsTo('GET', '/api/v1/coach/lessons/$marcusId').length, 2);
+  });
+
   testPhone('a failed load says so, and "Try again" asks once more', (t) async {
     var calls = 0;
     final app = await openWeatherSheet(

@@ -32,19 +32,22 @@
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
         <p class="admin-note"><%= why %></p>
-      <% elsif @approver %>
+      <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
+        <p class="admin-note"><%= late %></p>
+      <% end %>
+      <% if !why && @approver %>
         <% payer = (month || refund.package_purchase || refund.lesson).payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
-                                       end, class: "admin-button", form: { onsubmit: "return confirm('#{j ask}')" } %>
+                                       end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>
       <% if @approver && Payments::Chargeback.can_settle?(refund) %>
         <details>
           <summary>Settled another way?</summary>
           <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form",
-                        html: { onsubmit: "return confirm('#{j "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later."}')" } do %>
+                        data: { ask: "Mark #{Copy.money(refund.amount_cents)} as settled by hand? HiCoach sends no money for it, now or later." } do %>
             <label class="admin-field">
               <span class="admin-label">What did you check at Airwallex, and how was it settled? Only staff read this.</span>
               <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
@@ -59,16 +62,20 @@
 
 <% if @open.empty? %>
   <p class="admin-empty">No open disagreements.</p>
+<% elsif @approver %>
+  <p class="admin-hint">Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks
+    Airwallex too, but may not see a refund made there.</p>
 <% end %>
 <% @open.each do |disagreement| %>
   <% lesson = disagreement.lesson %>
   <% coach = lesson.coach_profile.user.name %>
   <% charged = lesson.card_payments.select { _1.status == "charged" }.sum(&:charged_cents) %>
+  <% early = Payments::TakenEarly.payment(lesson) %>
   <section class="admin-card" id="disagreement-<%= disagreement.id %>">
     <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %>, <%= sg_time(lesson.starts_at) %></h2>
     <p class="admin-muted">
       <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
-      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || "nothing charged to a card" %> ·
+      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : early&.status == "credited" ? Payments::TakenEarly.came_back_line(early, whose: "#{lesson.payer.name}'s").downcase_first.chomp(".") : "nothing charged to a card") %> ·
       <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
       <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
     </p>
@@ -92,15 +99,20 @@
 
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                    html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final, and both sides are told.')" } do %>
-        <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id)) %>
+                    data: { ask: "{choice}? This is final. #{told_words(lesson)}" } do %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
+        <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
+        <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
+        <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% if (note = back.problem || back.credit_note) %><p class="admin-muted"><%= note %></p><% end %>
+        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+          <p class="admin-muted"><%= note %></p>
+        <% end %>
         <label class="admin-field">
           <span class="admin-label">Why? Both sides read this.</span>
           <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"><%= typed[:decision] %></textarea>
@@ -131,7 +143,9 @@
     </tbody>
   </table>
   </div>
-  <% if @decided_count > @decided.size %>
+  <% if params[:decided] == "all" %>
+    <%= page_links(@decided) { |page| admin_disagreements_path(decided: "all", page: page, anchor: "decided") } %>
+  <% elsif @decided_count > @decided.size %>
     <p class="admin-hint">The last <%= @decided.size %> are shown. <%= link_to "All #{@decided_count} decided", admin_disagreements_path(decided: "all", anchor: "decided") %></p>
   <% end %>
 <% end %>

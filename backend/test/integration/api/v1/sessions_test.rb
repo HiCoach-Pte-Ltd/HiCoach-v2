@@ -89,7 +89,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: bearer(sign_in(:daniel))
     assert_response :success
     assert_equal({ "id" => users(:daniel).id, "name" => "Daniel Reyes", "roles" => [ "coach" ], "sides" => [ "coach" ], "whatsapp_number" => "+6591230001",
-                   "name_needed" => false },
+                   "name_needed" => false, "has_password" => true },
                  response.parsed_body["user"])
   end
 
@@ -101,6 +101,29 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: bearer("not-a-token")
     assert_response :unauthorized
     assert_equal "unauthorized", response.parsed_body.dig("error", "code")
+  end
+
+  # Signs Daniel in, with `meanwhile` done once his password has been found right.
+  def sign_in_while(&meanwhile)
+    check = Identity::PasswordLogin.method(:call)
+    Identity::PasswordLogin.stub(:call, ->(**given) { check.call(**given).tap { meanwhile.call(User.find(_1.id)) } }) do
+      post "/api/v1/sessions", params: { email: users(:daniel).email, password: "correct-horse" }, as: :json
+    end
+  end
+
+  test "a sign-in under way while the password changes makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| daniel.update!(password: "new-horse-battery") }
+    assert_response :conflict
+    assert_equal({ "code" => "password_just_changed", "message" => "Your password has just changed. Sign in again." }, response.parsed_body["error"])
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
+  test "a sign-in under way while staff switch the account off makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| Identity::Access.shut!(daniel, :switched_off_at, now: Time.current) }
+    assert_equal "account_switched_off", response.parsed_body.dig("error", "code")
+    assert_empty users(:daniel).allowlisted_jwts
   end
 
   test "a token somebody made up from a real one is refused: another key, no signature, another person or a later end" do
@@ -121,24 +144,77 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "a token that has expired is refused, and says why" do
-    token = sign_in(:daniel)
-    travel 31.days do
-      get "/api/v1/me", headers: bearer(token)
-      assert_response :unauthorized
-      assert_equal({ "code" => "sign_in_ran_out",
-                     "message" => "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on " \
-                                  "and to get notices on your phone." }, response.parsed_body["error"])
+  NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and to " \
+             "get notices on your phone.".freeze
 
+  def me(token)
+    get "/api/v1/me", headers: bearer(token)
+    [ response.status, response.parsed_body.dig("error", "code") ].compact
+  end
+
+  test "a sign-in ends after 30 days without use, and says why, before and after its row is deleted at night" do
+    token = sign_in(:daniel)
+    assert_equal [ 200 ], me(token)
+    travel 30.days + 1.minute do
+      assert_equal [ 401, "sign_in_ran_out" ], me(token)
+      assert_equal NOT_USED, response.parsed_body.dig("error", "message")
+
+      AllowlistedJwt.sweep
+      assert_equal [ 401, "sign_in_ran_out" ], me(token)
       # Not one that HiCoach never signed.
-      get "/api/v1/me", headers: bearer("#{token[0..-6]}AAAAA")
-      assert_equal "unauthorized", response.parsed_body.dig("error", "code")
+      assert_equal [ 401, "unauthorized" ], me("#{token[0..-6]}AAAAA")
+    end
+  end
+
+  test "a phone left alone for 30 days ends, while the one in use stays signed in" do
+    left, used = sign_in(:daniel), sign_in(:daniel)
+    travel 20.days
+    assert_equal [ 200 ], me(used)
+    travel 11.days
+    assert_equal [ 401, "sign_in_ran_out" ], me(left)
+    assert_equal [ 200 ], me(used)
+    AllowlistedJwt.sweep
+    assert_equal [ 401, "unauthorized" ], me(left), "its row is gone, and it can't be told from a sign-in ended another way"
+  end
+
+  test "using the app keeps the sign-in, for a year at most" do
+    token = sign_in(:daniel)
+    16.times do
+      travel 22.days
+      assert_equal [ 200 ], me(token)
+    end
+    travel 14.days
+    assert_operator users(:daniel).allowlisted_jwts.sole.exp, :<=, Time.current, "the row ends with the token"
+    assert_equal [ 401, "sign_in_ran_out" ], me(token)
+    assert_match "a long time since you signed in", response.parsed_body.dig("error", "message")
+  end
+
+  test "the date moves at most once a day" do
+    token = sign_in(:daniel)
+    row = users(:daniel).allowlisted_jwts.sole
+    travel(23.hours) { assert_no_changes(-> { row.reload.exp }) { me(token) } }
+    travel(25.hours) { assert_changes(-> { row.reload.exp }) { me(token) } }
+  end
+
+  test "a kept sign-in still ends at once with signing out and switching off, and stays ended" do
+    ends = { "signed out" => ->(token) { delete "/api/v1/session", headers: bearer(token) },
+             "switched off" => ->(_) { users(:daniel).with_lock { Identity::Access.shut!(users(:daniel), :switched_off_at, now: Time.current) } } }
+    ends.each do |name, ending|
+      token = sign_in(:daniel)
+      travel 20.days
+      assert_equal [ 200 ], me(token), name
+      # Read before it ended, written after: the deleted row doesn't come back.
+      row = users(:daniel).allowlisted_jwts.order(:created_at).last
+      ending.call(token)
+      row.used!(1.year.from_now, now: 2.days.from_now)
+      assert_equal 401, me(token).first, name
+      assert_empty users(:daniel).allowlisted_jwts.reload, name
     end
   end
 
   test "Google sign-in creates a login with no role the first time, and finds it the next" do
     Identity::GoogleToken.stub(:verify, { uid: "g-1", email: "new@gmail.com", name: "New Coach" }) do
-      post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+      post "/api/v1/sessions/google", params: { id_token: "x", adult: true }, as: :json
       assert_response :created
       assert_equal [], response.parsed_body.dig("user", "roles")
       assert_equal "New Coach", response.parsed_body.dig("user", "name")
@@ -287,8 +363,37 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   end
 
   test "a brand-new email on another domain still creates a user" do
-    assert_difference("User.count", 1) { google_sign_in(uid: "g-4", email: "new@example.sg") }
+    assert_difference("User.count", 1) { google_sign_in({ uid: "g-4", email: "new@example.sg" }, adult: true) }
     assert_response :created
+  end
+
+  # Spec, "Sign-in": the youngest age for your own sign-in is 18.
+  test "someone new is asked if they are 18 or over, and nothing about them is kept until they say so" do
+    asked = { "error" => { "code" => "adult_needed", "message" => "Only people of 18 and over have their own sign-in. " \
+                           "Under 18? A parent makes the account and adds you as their child." } }
+    assert_no_difference([ "User.count", "SecurityEvent.count", "AppleLink.count" ]) do
+      [ { adult: false }, { adult: nil }, { adult: "true" }, { adult: false, password: "guess-1234" } ].each do |sent|
+        google_sign_in({ uid: "g-new", email: "new@gmail.com" }, sent)
+        assert_response :conflict
+        assert_equal asked, response.parsed_body
+      end
+      Identity::AppleToken.stub(:verify, { uid: "a-new", email: "new@example.sg" }) do
+        post "/api/v1/sessions/apple", params: { identity_token: "x", authorization_code: "one", adult: false }, as: :json
+        assert_equal asked, response.parsed_body
+      end
+    end
+  end
+
+  # Build 28, on the test phones, doesn't know the question. Goes with the first store release (docs/deploy/releases.md).
+  test "an app that can't ask, and so sends no `adult`, still makes an account" do
+    assert_difference("User.count", 2) do
+      google_sign_in({ uid: "g-28", email: "new@gmail.com" })
+      assert_response :created
+      Identity::AppleToken.stub(:verify, { uid: "a-28", email: "new@example.sg" }) do
+        post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim" }, as: :json
+        assert_response :created
+      end
+    end
   end
 
   test "a Google token that fails the check is refused" do
@@ -302,18 +407,18 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   test "a new Apple or Google sign-in that gives no name is asked for one; one that gives a name isn't" do
     { "Mei Lim" => false, "  " => true, nil => true }.each_with_index do |(name, asked), i|
       Identity::AppleToken.stub(:verify, { uid: "a-#{i}", email: "x7k2m9#{i}@privaterelay.appleid.com" }) do
-        post "/api/v1/sessions/apple", params: { identity_token: "x", name: name }, as: :json
+        post "/api/v1/sessions/apple", params: { identity_token: "x", name: name, adult: true }, as: :json
         assert_response :created
         assert_equal asked, response.parsed_body.dig("user", "name_needed"), name.inspect
       end
     end
-    google_sign_in({ uid: "g-77", email: "ana.lim1990@gmail.com", name: nil })
+    google_sign_in({ uid: "g-77", email: "ana.lim1990@gmail.com", name: nil }, adult: true)
     assert response.parsed_body.dig("user", "name_needed")
   end
 
   test "Apple sign-in creates a login with the name the app sends, and finds it the next time without an email" do
     Identity::AppleToken.stub(:verify, { uid: "a-1", email: "relay@privaterelay.appleid.com" }) do
-      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim" }, as: :json
+      post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim", adult: true }, as: :json
       assert_response :created
       assert_equal "Mei Lim", response.parsed_body.dig("user", "name")
       assert_equal [], response.parsed_body.dig("user", "roles")

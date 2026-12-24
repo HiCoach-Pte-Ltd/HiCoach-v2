@@ -12,6 +12,8 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
+import '../../core/widgets/whole_text.dart';
 import 'booking_steps.dart';
 import 'card_form.dart';
 import 'card_models.dart';
@@ -35,6 +37,7 @@ const _approvalGone = {
   'class_full',
   'class_closed',
   'amount_changed',
+  'money_taken',
 };
 
 /// The same for "Your card": some of it may have been paid, payments were
@@ -143,19 +146,26 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
       if (!stillOpen(this)) return;
-      if (await form.open(session) == CardFormEnd.closed) return;
-      _unanswered = session.intentId;
+      if (session != null) {
+        if (await form.open(session) == CardFormEnd.closed) return;
+        _unanswered = session.intentId;
+      }
     }
-    if (mounted) setState(() => _saving = true);
-    try {
-      await control.save(_unanswered!, shownCents: shown);
-      _unanswered = null;
-    } on ApiError catch (e) {
-      if (_turnedDown(e)) _unanswered = null;
-      rethrow;
+    // Null: a card added before was found, and no form was needed.
+    if (_unanswered case final intent?) {
+      if (mounted) setState(() => _saving = true);
+      try {
+        await control.save(intent, shownCents: shown);
+        _unanswered = null;
+      } on ApiError catch (e) {
+        if (_turnedDown(e)) _unanswered = null;
+        rethrow;
+      }
     }
     if (!mounted || !stillOpen(this) || !widget.closes) return;
-    if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
+    if (ref.read(cardScreenProvider).value?.owed == null) {
+      leaveSaved(context, Routes.studentAccount, true);
+    }
   });
 
   Future<void> _refresh() async {
@@ -338,7 +348,7 @@ class _OwedBox extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 owed.title,
                 style: HiCoachText.title2.copyWith(color: c.amberDeep),
               ),
@@ -354,7 +364,10 @@ class _OwedBox extends StatelessWidget {
                       ? null
                       : () => onApprove(approve),
                   style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-                  child: Text(approve.label, textAlign: TextAlign.center),
+                  child: HcWholeWords(
+                    approve.label,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
             ],
             if (owed.hint case final hint?)
@@ -398,7 +411,7 @@ class _LastFailed extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(
+                child: HcWholeWords(
                   failed.title,
                   style: HiCoachText.title2.copyWith(color: c.ink),
                 ),
@@ -409,7 +422,7 @@ class _LastFailed extends StatelessWidget {
               ),
               OutlinedButton(
                 onPressed: () => context.push(failed.address),
-                child: Text(failed.button, textAlign: TextAlign.center),
+                child: HcWholeWords(failed.button, textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -612,8 +625,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
   AsyncNotifierProvider<PaymentScreenController, PaymentScreen> get _provider =>
       paymentScreenProvider(widget.path);
 
-  void _back() =>
-      context.canPop() ? context.pop() : context.go(Routes.studentCard);
+  void _back() => leavePage(context, Routes.studentCard);
 
   Future<void> _approve(PaymentScreen screen, CardForm form) async {
     if (_busy) return;
@@ -660,7 +672,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
     // Another lesson or place waits for the bank: its approval first, then
     // back from both.
     if (next != null && mounted && stillOpen(this)) await context.push(next);
-    if (stillOpen(this)) _back();
+    if (mounted && stillOpen(this)) leaveSaved(context, Routes.studentCard);
   }
 
   @override
@@ -741,7 +753,6 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
               if (screen.button != null)
                 TextButton(
                   onPressed: _busy ? null : _back,
-                  style: TextButton.styleFrom(foregroundColor: c.ink),
                   child: Text(screen.notNowLabel),
                 ),
               Text(

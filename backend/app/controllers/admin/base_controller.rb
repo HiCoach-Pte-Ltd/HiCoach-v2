@@ -9,17 +9,21 @@ module Admin
     include TextParams
     layout "admin"
 
-    # Sign-in attempts are slowed down: this many a minute from one address.
+    # Sign-in attempts are slowed down: this many a minute from one connection.
     REQUESTS_A_MINUTE = 30
 
     # What someone else removed, merged or sent while this page was open.
     GONE = "Nothing was done: this isn't there to change any more. Someone may have dealt with it already.".freeze
 
+    # A form of a page whose sign-in is gone (the browser was closed since, or somebody signed out in another tab).
+    OUT_OF_DATE = "This page was out of date, so nothing was sent.".freeze
+
     rescue_from ActiveRecord::RecordNotFound, with: :gone
+    rescue_from ActionController::InvalidAuthenticityToken, with: :out_of_date
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :list_as_left
+    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :out_of_reach, :list_as_left
 
     # The card holds check runs every 5 minutes; this late, staff are warned on every page.
     HOLDS_LATE_AFTER = 30.minutes
@@ -35,7 +39,7 @@ module Admin
     def current_staff
       return @current_staff if defined?(@current_staff)
 
-      user = session[:staff_user_id] && User.find_by(id: session[:staff_user_id])
+      user = session[:staff_user_id] && EndedWebSignIn.person(session[:staff_user_id], session)
       @current_staff = StaffMember.active_user?(user) && !::Identity::Access.refused?(user) && current_sign_in?(user) ? user : nil
     end
 
@@ -43,7 +47,24 @@ module Admin
       return if current_staff
 
       session.delete(:staff_user_id)
-      redirect_to admin_sign_in_path
+      return redirect_to(admin_sign_in_path) if request.get? || request.head?
+
+      sign_in_again
+    end
+
+    # The page again, or the sign-in first; what was typed is put back once the form is there (admin/shared/_keep_typed).
+    def out_of_date(error)
+      raise error unless request.format.html?
+      return sign_in_again unless current_staff
+
+      redirect_back_or_to admin_root_path, allow_other_host: false, alert: "#{OUT_OF_DATE} Check it, then send it again."
+    end
+
+    # SessionsController opens the page they were on.
+    def sign_in_again
+      from = url_from(request.referer)
+      session[:staff_back_to] = URI(from).request_uri if from
+      redirect_to admin_sign_in_path, alert: "#{OUT_OF_DATE} Sign in, then send it again."
     end
 
     # Not a sign-in from before the account was switched off and on again: that one ended for good.
@@ -51,6 +72,7 @@ module Admin
 
     def sign_in_staff(user)
       SecurityEvent.signed_in(user, way: "google", place: "admin")
+      EndedWebSignIn.add(session)
       reset_session
       session[:staff_user_id] = user.id
       session[:staff_access_stamp] = ::Identity::Access.stamp(user)
@@ -58,6 +80,7 @@ module Admin
     end
 
     def sign_out_staff
+      EndedWebSignIn.add(session)
       reset_session
       @current_staff = nil
     end
@@ -86,6 +109,9 @@ module Admin
       end
       "Card holds last checked #{ago} ago: lessons may go unheld."
     end
+
+    # What was cancelled lately because Airwallex couldn't be reached.
+    def out_of_reach = @out_of_reach ||= OutOfReach.new(now: Time.current)
 
     # A button on a page that is out of date: back to that page, as it is now, saying so. An address that was
     # never on a page of the panel is still "not found".
@@ -120,6 +146,15 @@ module Admin
 
     # ?as_left=1 opens the list as it was left without what staff typed being in the address.
     def reopen_list = (params.merge!(list_as_left(controller_name)) if params[:as_left])
+
+    # A list opened in full comes this many rows at a time: ?page=2 is the next ones (AdminListsHelper#page_links).
+    # Its order must end in the id, so that no row is on two pages.
+    ROWS_A_PAGE = 100
+
+    def in_pages(list)
+      last = [ (list.unscope(:includes, :order).count / ROWS_A_PAGE.to_f).ceil, 1 ].max
+      list.limit(ROWS_A_PAGE).offset((text_param(:page).to_i.clamp(1, last) - 1) * ROWS_A_PAGE)
+    end
 
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)

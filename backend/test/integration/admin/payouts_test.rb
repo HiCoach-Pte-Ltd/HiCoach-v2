@@ -124,6 +124,23 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a check that couldn't ask about every payout says so, whatever was wrong" do
+    with_payments do |fake|
+      asked
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        approve(count: 1, total_cents: 139_956)
+        perform_enqueued_jobs
+        [ Payments::OutOfReach, Payments::Unavailable, KeyError ].each do |fault|
+          fake.stub(:payout, ->(*) { raise fault, "no" }) { capture_error_reports { post check_admin_payouts_path } }
+          shown = CGI.unescapeHTML(back_on_the_page)
+          assert_includes shown, "HiCoach couldn't check every payout with Airwallex. It asks again by itself every 5 minutes.", fault.name
+          assert_not_includes shown, "Checked with Airwallex."
+        end
+      end
+    end
+  end
+
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked
@@ -222,6 +239,9 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs
         assert_equal %w[requested sending], [ daniels.reload.status, meis.reload.status ]
         assert_equal [ "ben_mei" ], fake.payouts.values.pluck(:recipient_id)
+        body = page
+        assert_includes body, "Every payout below is held back, so there is nothing to send until one is released."
+        assert_not_includes body, "This list comes to"
 
         # One already with Airwallex can't be held any more.
         post hold_admin_payout_path(meis), params: { reason: "Too late" }
@@ -234,6 +254,26 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal [ nil, nil, nil ], daniels.reload.values_at(:held_by_id, :held_reason, :held_at)
       end
     end
+  end
+
+  test "Release on a page from before another hold leaves that one: nobody read its reason" do
+    travel_to t(SUNDAY)
+    withdrawal = asked
+    hold = ->(reason) { Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current).hold!(reason) }
+    hold.call("Bank account to check")
+    sign_in_staff
+    page
+    seen = css_select("form[action='#{hold_admin_payout_path(withdrawal)}'] input[name=held_at]").sole["value"]
+    travel 5.minutes
+    Payouts::Hold.new(withdrawal, by: users(:priya), now: Time.current).release!
+    hold.call("The bank asked us to wait")
+
+    delete hold_admin_payout_path(withdrawal), params: { held_at: seen }
+    assert_includes back_on_the_page, "That payout was held back again while the page was open, so it stays held. Read why before you release it."
+    assert_equal "The bank asked us to wait", withdrawal.reload.held_reason
+
+    delete hold_admin_payout_path(withdrawal), params: { held_at: css_select("input[name=held_at]").sole["value"] }
+    assert_not withdrawal.reload.held?
   end
 
   test "a payout that fails stays out of the wallet and is sent again, to the coach's new bank account" do
@@ -270,8 +310,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         # It asks first, with the amount and the account, and sends only the amount it asked about.
         assert_not_includes page, "changed their bank account since"
         again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
-        assert_includes again["onsubmit"].delete("\\"), "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
-        assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["onsubmit"].delete("\\"), "Send S$1,399.56 in 1 payout?"
+        assert_includes again["data-ask"], "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
+        assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["data-ask"], "Send S$1,399.56 in 1 payout?"
         asked = again.css("input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
         # Another amount, or the account the coach had before, is not what was asked about.
         [ { "total_cents" => 100_000 }, { "bank_account_id" => old_account.id } ].each do |stale|

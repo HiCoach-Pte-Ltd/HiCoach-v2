@@ -20,7 +20,7 @@
                      "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait_way" } }
   ],
   "approvals": [
-    { "line": "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
+    { "line": "Your bank wants you to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
       "button": "Approve the payment", "web_url": "https://hicoach.app/account/pay/class/00000000-0000-4000-8000-000000000601" }
   ],
   "description": "Grips, rallying and serving.",
@@ -83,7 +83,7 @@
     "one_week_class": "00000000-0000-4000-8000-000000000501",
     "who": {
       "label": "Who is joining?",
-      "myself": { "label": "Me, Lisa Moh", "ticked": true, "in": false },
+      "myself": { "label": "Me, Lisa Moh", "ticked": false, "in": false },
       "children": [ { "name": "Chloe", "in": false } ],
       "new_child": {
         "button": "Add a child",

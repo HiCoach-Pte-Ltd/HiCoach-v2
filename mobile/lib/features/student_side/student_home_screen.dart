@@ -8,9 +8,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/settling.dart';
+import '../../core/widgets/whole_text.dart';
 import '../notices/notice_bell.dart';
 import 'agenda_card.dart';
 import 'student_models.dart';
@@ -47,7 +50,7 @@ class StudentHomeScreen extends ConsumerWidget {
           ),
         ]),
     ];
-    return StudentBandPage(
+    final page = StudentBandPage(
       tab: 0,
       onRefresh: () => ref.refresh(studentHomeProvider.future),
       band: _Band(
@@ -97,6 +100,10 @@ class StudentHomeScreen extends ConsumerWidget {
                   cards: [for (final coach in home.coaches) _Coach(coach)],
                 ),
             ],
+    );
+    return HcSettling(
+      shown: ref.watch(studentHomeOfflineSinceProvider) == null,
+      child: page,
     );
   }
 }
@@ -275,7 +282,7 @@ class _Coach extends StatelessWidget {
                 );
                 final message = OutlinedButton(
                   onPressed: () => context.push(Routes.studentChat(coach.slug)),
-                  child: Text(
+                  child: HcWholeWords(
                     'Message',
                     semanticsLabel: 'Message ${coach.name}',
                   ),

@@ -10,6 +10,7 @@ import 'package:hi_coach/features/holiday/holiday_preview.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import 'holiday_support.dart';
@@ -514,8 +515,10 @@ void main() {
     final app = await openReview(t);
     expect(app.requestsTo('GET', '/api/v1/coach/schedule'), hasLength(1));
     expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(1));
+    final told = browserHistory(t);
     await t.tap(setButton());
     await t.pumpAndSettle();
+    expect(told.single.$2, isTrue, reason: "takes the form's place");
     final posted = app.requestsTo('POST', '/api/v1/coach/holidays').single;
     expect(posted.data, {'starts_on': '2026-12-24', 'ends_on': '2026-12-27'});
     for (final s in [
@@ -542,6 +545,17 @@ void main() {
     await t.tap(find.text('Home'));
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', '/api/v1/coach/home'), hasLength(2));
+  });
+
+  testPhone("the browser's Back from a holiday that is set goes to Schedule, "
+      'never to where it could be set again', (t) async {
+    final app = await openReview(t);
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Set a holiday'), findsOneWidget, reason: 'Week view');
+    expect(app.requestsTo('POST', '/api/v1/coach/holidays'), hasLength(1));
   });
 
   testPhone('a holiday that cancels nothing says so', (t) async {
@@ -624,6 +638,33 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
       hasLength(3), // dates, review opening, after the refusal
     );
+  });
+
+  testPhone('set with the answer lost: the review stays, and pressing again '
+      'says it is set', (t) async {
+    var set = false;
+    final app = await openReview(
+      t,
+      previewReply: (_) => set
+          ? errorReply(409, 'holiday_overlaps')
+          : jsonReply(200, example('coach_holiday_preview')),
+      setReply: (o) {
+        if (set) return jsonReply(201, doneBody());
+        set = true;
+        return noAnswer(o);
+      },
+    );
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    expect(find.text('test message for holiday_overlaps'), findsNothing);
+    // The message covers the button for a few seconds.
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.text('Holiday set'), findsOneWidget);
+    expect(app.requestsTo('POST', '/api/v1/coach/holidays'), hasLength(2));
   });
 
   testPhone('the review reads the preview again as it opens and shows the new '

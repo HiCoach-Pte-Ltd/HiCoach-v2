@@ -12,15 +12,14 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
+import '../../core/widgets/whole_text.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart' show MoveFooter;
 import 'student_page.dart';
 import 'student_providers.dart';
-
-/// The way back when the screen couldn't be read, so the server sent no
-/// `back_label`. The same words the server uses.
-const _backToLesson = 'Back to the lesson';
 
 /// Back to lesson [id]'s page, which opened the report.
 void leaveReport(BuildContext context, String id) =>
@@ -44,7 +43,7 @@ void showReportedLesson(
 ) {
   final messenger = ScaffoldMessenger.of(context);
   refreshReportedLesson(ref, id);
-  leaveReport(context, id);
+  leaveSaved(context, Routes.studentLesson(id));
   messenger.hideCurrentSnackBar();
   if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
 }
@@ -88,7 +87,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     this.below,
     this.refusal,
     this.closedCode = notReportable,
-    this.backLabel = _backToLesson,
+    this.backLabel = backToLesson,
   });
 
   final AsyncValue<S> state;
@@ -135,14 +134,29 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
+            child: HcPageFoot(
+              foot: closed != null
+                  ? MoveFooter(
+                      keepLabel: screen?.backLabel ?? backLabel,
+                      button: null,
+                      onKeep: onBack,
+                      onSend: null,
+                    )
+                  : screen == null
+                  ? null
+                  : MoveFooter(
+                      keepLabel: screen.backLabel,
+                      button: screen.button,
+                      refusal: refusal,
+                      sending: sending,
+                      onKeep: sending ? null : onBack,
+                      onSend: onSend(screen),
+                    ),
               // The band scrolls away with the rest, so large text keeps
               // room for what is below it. Everything is built, not only
               // what is in view, so a refusal far down (beside a field) can
               // be scrolled to.
-              child: SingleChildScrollView(
+              page: (end) => SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -190,27 +204,12 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
                               ],
                             ),
                     ),
+                    ?end,
                   ],
                 ),
               ),
             ),
           ),
-          if (closed != null)
-            MoveFooter(
-              keepLabel: screen?.backLabel ?? backLabel,
-              button: null,
-              onKeep: onBack,
-              onSend: null,
-            )
-          else if (screen != null)
-            MoveFooter(
-              keepLabel: screen.backLabel,
-              button: screen.button,
-              refusal: refusal,
-              sending: sending,
-              onKeep: sending ? null : onBack,
-              onSend: onSend(screen),
-            ),
         ],
       ),
     );
@@ -258,7 +257,7 @@ class _Band extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeWords(
                     screen.title,
                     style: HiCoachText.title2.copyWith(color: c.paper),
                   ),

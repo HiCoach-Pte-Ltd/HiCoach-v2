@@ -161,6 +161,7 @@ module SkippedWeeks
       times = free_times(3)
       assert_equal "book_times", refusal([]).code
       assert_equal "book_times", refusal([ nil ]).code
+      assert_equal [ "Pick at least one time.", "Pick no more than 12 times." ], [ refusal([]), refusal([ t("2026-12-15 07:00") ] * 13) ].map(&:message)
       assert_equal "slot_not_offered", refusal([ t("2026-12-15 03:00") ]).code
       assert_equal "slot_not_offered", refusal([ times.first, times.first ]).code
       assert_equal "slot_not_offered", refusal([ t("2027-01-20 07:00") ]).code, "more than 4 weeks ahead"
@@ -168,6 +169,9 @@ module SkippedWeeks
       error = refusal(times)
       assert_equal [ "too_many_times", Copy.too_many_times(2) ], [ error.code, error.message ]
       assert_equal "text_too_long", refusal(times.first(1), note: "x" * 301).code
+      BlockedWords.stub(:found_in, ->(text) { text[/banana/] }) do
+        assert_includes refusal(times.first(1), note: "You banana").message, "“banana”"
+      end
       assert_equal 0, Lesson.where(created_via: "skipped_week").count
 
       week = boxing_day

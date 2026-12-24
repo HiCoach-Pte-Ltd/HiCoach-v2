@@ -290,6 +290,28 @@ void main() {
     expect(_button('Turn on'), findsOneWidget);
   });
 
+  testPhone('Turn off on a screen read before it renewed: the bar says what '
+      'was charged', (t) async {
+    const said =
+        "Your 10 hours of tennis won't renew again. It had already renewed on "
+        'Wed 30 Dec: S\$750 was charged to your card.';
+    await _onPackages(
+      t,
+      _app(
+        reply: (o) => o.path == _off
+            ? jsonReply(200, {
+                'notice': said,
+                'renewed': true,
+                'screen': _isOff,
+              })
+            : null,
+      ),
+    );
+    await _tap(t, _button('Turn off'));
+    expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+    expect(_button('Turn on'), findsOneWidget);
+  });
+
   testPhone('Turn on with credit left sends at once, asking nothing', (
     t,
   ) async {

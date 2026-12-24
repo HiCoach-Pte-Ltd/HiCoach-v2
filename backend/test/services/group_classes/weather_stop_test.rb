@@ -59,16 +59,34 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
   test "once it has started the page stops filling the class, and once it has ended says what each student pays" do
     group_class = class_of_three
     page = ->(at) { GroupClasses::Details.call(group_class.reload, now: at).values_at(:lines, :can_share) }
+    prices = ->(at) { GroupClasses::Details.call(group_class.reload, now: at)[:rates].pluck(:price) }
     assert_match(/\ANeeds at least 2 students/, page.(now).first.sole)
     assert page.(now).last
-    assert_equal [ [], false ], page.(t("2026-12-16 08:00"))
+    assert_equal [ "S$60", "S$50", "S$55" ], prices.(now)
+    assert_equal [ [ "Each student pays S$50." ], false ], page.(t("2026-12-16 08:00"))
+    assert_empty prices.(t("2026-12-16 08:00")), "the one price it came to, not every size's"
     assert_equal [ [ "This class has ended. Each student pays S$50." ], false ], page.(t("2026-12-16 09:00"))
 
     report(group_class)
+    assert_empty page.(t("2026-12-16 08:45")).first, "weather_line says what they pay"
     assert_equal [ "This class has ended." ], page.(t("2026-12-16 09:00")).first, "weather_line says what they pay"
     group_class.update_columns(weather_stopped_at: nil, weather_played_minutes: nil)
     group_class.places.destroy_all
     assert_equal [ "This class has ended. Nobody joined." ], page.(t("2026-12-16 09:00")).first
+  end
+
+  test "a class whose last student cancelled late doesn't say nobody joined, as that student pays" do
+    with_payments do
+      group_class = class_of_three
+      leave = lambda do |name, at|
+        travel_to(at) { GroupClasses::Leave.new(group_class, users(name), learner_id: learners(name).id, scope: "this_class", now: at).call }
+      end
+      leave.(:marcus, now)
+      leave.(:priya, now)
+      leave.(:sarah_koh, t("2026-12-16 07:00"))
+      assert_equal [ "This class has ended. Everyone who joined cancelled." ],
+                   GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 09:00"))[:lines]
+    end
   end
 
   test "nothing played: nobody is charged or owes anything, and the holds are let go" do
@@ -130,6 +148,10 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 2500, 3000, 3000 ], fake.captured.map(&:last).sort
       assert_equal 2500, place.card_payments.sole.charged_cents
+      # Each is told what they pay: the late one's own price, not the one those who stayed pay.
+      words = ->(who) { Push::Words.for(Notification.find_by!(kind: "class_weather_stopped", user: users(who))).body }
+      assert_includes words.(:priya), "so you pay S$25."
+      assert_includes words.(:marcus), "so you pay S$30."
     end
   end
 

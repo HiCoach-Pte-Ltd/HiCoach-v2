@@ -1,22 +1,28 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
-    show packageLiveDelay, packageWorkingOut;
+    show packageLiveDelay;
 import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
+import '../../support/button_look.dart';
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
+import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 
 const _package = '0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10';
+const _list = '/api/v1/coach/packages';
 const _tennis = '5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45';
 const _padel = '2d4f6a8c-0e1b-4c3d-9a5f-7b8c9d0e1f22';
 
@@ -102,8 +108,10 @@ TestApp packagesApp({
       replies =
       const {},
   Sharing? sharing,
+  bool web = false,
 }) => TestApp(
   token: 'tok',
+  web: web,
   now: _saturdayMorning,
   overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
   reply: (o) {
@@ -224,7 +232,7 @@ void main() {
     expect(links.map((l) => l.id), [_waitingLink, _boughtLink]);
     expect(links.map((l) => l.student), ['New student', 'Lisa Moh, for Chloe']);
     expect(links.map((l) => l.bought), [false, true]);
-    expect(links.first.line, 'Sent Sat 12 Dec · not bought yet');
+    expect(links.first.line, 'Sent Sat 12 Dec, 9:00 am · not bought yet');
     expect(links.first.share!.shown, 'hicoach.app/p/K7QM4-XP2RD');
     expect(links.last.share, isNull);
     final sent = PackageLinkSent.fromJson(
@@ -337,7 +345,10 @@ void main() {
         },
       ),
     );
-    expect(find.textContaining('No packages yet.'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No packages yet'),
+      findsOneWidget,
+    );
     expect(find.text('Add a package'), findsOneWidget);
   });
 
@@ -354,7 +365,10 @@ void main() {
       ),
     );
     expect(
-      find.text('Add the sport you teach first, then its packages.'),
+      find.widgetWithText(
+        HcEmptyStateCard,
+        'Add the sport you teach first, then its packages.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Add a package'), findsNothing);
@@ -399,6 +413,101 @@ void main() {
     expect(find.text('New package'), findsNothing);
   });
 
+  testPhone('a package whose answer is lost is made once', (t) async {
+    var made = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          made ? packagesWith() : packagesWith({'packages': <Object?>[]}),
+        ),
+        ('POST', '/api/v1/coach/packages'): (o) {
+          made = true;
+          return noAnswer(o);
+        },
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', '/api/v1/coach/packages'), hasLength(1));
+    // Back on the list, with it.
+    expect(find.text('New package'), findsNothing);
+    expect(find.text('10 hours of tennis'), findsOneWidget);
+  });
+
+  testPhone('a package link whose answer is lost is made once, and can be '
+      'shared', (t) async {
+    var made = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          packagesWith({
+            'links': [if (made) _links.first],
+          }),
+        ),
+        ('POST', '/api/v1/coach/package_links'): (o) {
+          made = true;
+          return noAnswer(o);
+        },
+      },
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-l1');
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links'), hasLength(1));
+    expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+  });
+
+  testPhone('with the keyboard, Continue hands the focus to Add package, and '
+      "the list takes the form's place in the browser's history", (t) async {
+    final told = browserHistory(t);
+    final check = Completer<void>();
+    final app = packagesApp(
+      web: true,
+      replies: {
+        ('GET', '$_list/preview'): (_) async {
+          await check.future;
+          return jsonReply(200, _preview());
+        },
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await t.pumpAndSettle();
+    while (focusedWords() != 'Continue') {
+      await pressTab(t);
+    }
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    // Off while it checks, so Flutter moves the focus.
+    await t.pump();
+    await t.pump();
+    expect(focusedWords(), isNot('Continue'));
+    check.complete();
+    await t.pump();
+    await t.pump();
+    // Enter pressed twice doesn't add a package nobody has read.
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(focusedWords(), 'Add package');
+    expect(app.requestsTo('POST', _list), isEmpty);
+
+    // Moved away and back, the next Enter is meant.
+    do {
+      await pressTab(t);
+    } while (focusedWords() != 'Add package');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _list), hasLength(1));
+    expect(find.text('New package'), findsNothing);
+    expect(told.last, (Routes.settingsPackages, true));
+  });
+
   testPhone('on a phone, Continue scrolls to what the package says', (t) async {
     await openNew(t, packagesApp());
     await tapKey(t, 'package-hours-10');
@@ -429,11 +538,11 @@ void main() {
     expect(previews(app), isEmpty);
     await t.pump(packageLiveDelay);
     expect(previews(app).single.queryParameters['price_cents'], '75000');
-    expect(find.text(packageWorkingOut), findsOneWidget);
+    expect(find.text('Working out what you receive…'), findsOneWidget);
 
     answer.complete(jsonReply(200, _preview()));
     await t.pumpAndSettle();
-    expect(find.text(packageWorkingOut), findsNothing);
+    expect(find.text('Working out what you receive…'), findsNothing);
     expect(find.text(_receives), findsOneWidget);
   });
 
@@ -697,6 +806,16 @@ void main() {
   testPhone('pausing a package', (t) async {
     final app = packagesApp();
     await openSaved(t, app);
+    expect(
+      find.textContaining('and for packages that renew by themselves'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Pausing stops new purchases, and packages that renew',
+      ),
+      findsOneWidget,
+    );
     await tapText(t, 'Pause this package');
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/packages/$_package').single.data,
@@ -710,6 +829,9 @@ void main() {
     await openSaved(t, app);
     await tapText(t, 'Delete this package');
     expect(find.text('Delete this package?'), findsOneWidget);
+    expectWayOut(t, 'Keep it');
+    expectDangerButton(t, 'Delete');
+    expect(find.textContaining('it stops renewing by itself'), findsOneWidget);
     await tapText(t, 'Keep it');
     expect(
       app.requestsTo('DELETE', '/api/v1/coach/packages/$_package'),
@@ -722,7 +844,10 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/packages/$_package'),
       hasLength(1),
     );
-    expect(find.textContaining('No packages yet.'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No packages yet'),
+      findsOneWidget,
+    );
   });
 
   testPhone('Settings opens Packages', (t) async {
@@ -819,7 +944,7 @@ void main() {
     await t.enterText(search, 'zoe');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
-    expect(find.text('No student with that name.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
     await t.enterText(search, '9');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
@@ -911,7 +1036,7 @@ void main() {
       await openPackages(t, it);
       await tapKey(t, 'packages-send');
       await type(t, 'qqq');
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       down = true;
       await type(t, 'qq');
       expect(find.text("Couldn't load your students."), findsOneWidget);
@@ -920,7 +1045,7 @@ void main() {
       down = false;
       await tapText(t, 'Try again');
       expect(find.text("Couldn't load your students."), findsNothing);
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
     });
 
     testPhone('opened from the card of a student past the first 50, they are '
@@ -1083,8 +1208,14 @@ void main() {
     expect(find.byKey(const ValueKey('packages-send')), findsNothing);
     app.container.read(routerProvider).push(Routes.packageSend);
     await t.pumpAndSettle();
-    expect(find.textContaining('Your packages are paused.'), findsOneWidget);
     expect(find.byKey(const ValueKey('send-package')), findsNothing);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'Your packages are paused'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Open Packages'));
+    await t.pumpAndSettle();
+    expect(find.text('Add a package'), findsOneWidget);
   });
 
   testPhone('the links sent: one not bought is shared again or cancelled', (
@@ -1101,7 +1232,10 @@ void main() {
     await openPackages(t, app);
     expect(find.text('Links sent'), findsOneWidget);
     expect(find.text('New student'), findsOneWidget);
-    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsOneWidget);
+    expect(
+      find.text('Sent Sat 12 Dec, 9:00 am · not bought yet'),
+      findsOneWidget,
+    );
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
 
     // A bought link has nothing to open.
@@ -1133,7 +1267,10 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/package_links/$_waitingLink'),
       hasLength(1),
     );
-    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsNothing);
+    expect(
+      find.text('Sent Sat 12 Dec, 9:00 am · not bought yet'),
+      findsNothing,
+    );
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
   });
 
@@ -1192,5 +1329,49 @@ void main() {
     await tapKey(t, 'send-package');
     expect(find.text('Choose the student.'), findsOneWidget);
     expect(app.requestsTo('POST', '/api/v1/coach/package_links'), isEmpty);
+  });
+
+  // First week in the browser, 24 Dec 2026: Back threw away what was typed.
+  testPhone('leaving a package typed and not saved asks first', (t) async {
+    final app = packagesApp();
+    await openPackages(t, app);
+    await tapText(t, 'Add a package');
+    // Nothing changed: it closes without asking.
+    await t.tap(find.byTooltip('Back').last);
+    await t.pumpAndSettle();
+    expect(find.text('New package'), findsNothing);
+
+    await tapText(t, 'Add a package');
+    await t.enterText(box('package-price'), '750');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back').last);
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tapText(t, 'Keep writing');
+    expect(find.text('750'), findsOneWidget);
+
+    await t.tap(find.byTooltip('Back').last);
+    await t.pumpAndSettle();
+    await tapText(t, 'Leave');
+    expect(find.text('New package'), findsNothing);
+  });
+
+  testWidgets('on a computer Tab gets to the whole form before Continue', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = packagesApp();
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.packageNew);
+    await t.pumpAndSettle();
+    final stops = <String>[];
+    for (var i = 0; i < 40 && !stops.contains('Continue'); i++) {
+      await pressTab(t);
+      stops.add(focusedWords());
+    }
+    expect(stops, contains('Continue'));
+    expect(stops.join('|'), contains('Paid per lesson'));
   });
 }

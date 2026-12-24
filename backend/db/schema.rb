@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.string "action", null: false
     t.text "note"
     t.datetime "created_at", null: false
+    t.boolean "apple_calendar_was_on", default: false, null: false
     t.index ["staff_id"], name: "index_account_switches_on_staff_id"
     t.index ["user_id"], name: "index_account_switches_on_user_id"
   end
@@ -210,6 +211,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.datetime "updated_at", null: false
     t.uuid "group_class_place_id"
     t.datetime "taken_early_at"
+    t.integer "surcharge_cents"
     t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
     t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
@@ -234,6 +236,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.uuid "settled_by_id"
     t.datetime "settled_at"
     t.string "settled_note"
+    t.integer "by_hand_cents", default: 0, null: false
+    t.string "earlier_ids", default: [], null: false, array: true
+    t.datetime "failed_at"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
@@ -550,6 +555,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.integer "refunded_cents", default: 0, null: false
     t.integer "refunded_credit_minutes", default: 0, null: false
     t.integer "credit_taken_back_minutes", default: 0, null: false
+    t.integer "by_hand_cents", default: 0, null: false
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
@@ -572,6 +578,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.integer "wrong_tries", default: 0, null: false
     t.index ["expires_at"], name: "index_email_codes_on_expires_at"
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
+  end
+
+  create_table "ended_web_sign_ins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "sign_in", null: false
+    t.datetime "created_at", null: false
+    t.index ["sign_in"], name: "index_ended_web_sign_ins_on_sign_in", unique: true
   end
 
   create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -775,6 +788,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.datetime "finished_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "details", default: {}, null: false
     t.index ["name"], name: "index_job_runs_on_name", unique: true
   end
 
@@ -1038,6 +1052,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.uuid "fee_id", null: false
     t.boolean "paynow", default: false, null: false
     t.uuid "card_payment_id"
+    t.datetime "told_at"
     t.index ["card_payment_id"], name: "index_package_purchases_on_card_payment_id", unique: true
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
@@ -1459,6 +1474,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.index ["recurring_series_id", "usual_starts_at"], name: "index_series_weeks_on_recurring_series_id_and_usual_starts_at", unique: true
   end
 
+  create_table "single_date_hours", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.date "on", null: false
+    t.integer "start_minute", null: false
+    t.integer "end_minute", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "on", "start_minute"], name: "idx_on_coach_profile_id_on_start_minute_1f992e40b3", unique: true
+  end
+
   create_table "sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -1587,6 +1612,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.datetime "switched_off_at"
     t.datetime "sign_ins_ended_at"
     t.boolean "name_needed", default: false, null: false
+    t.datetime "card_permissions_ended_at"
     t.datetime "closed_at"
     t.datetime "inactive_told_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
@@ -1888,6 +1914,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
   add_foreign_key "series_weeks", "coach_holidays"
   add_foreign_key "series_weeks", "lessons"
   add_foreign_key "series_weeks", "recurring_series"
+  add_foreign_key "single_date_hours", "coach_profiles", on_delete: :cascade
   add_foreign_key "staff_actions", "coach_profiles"
   add_foreign_key "staff_actions", "users", column: "staff_id"
   add_foreign_key "staff_members", "users"

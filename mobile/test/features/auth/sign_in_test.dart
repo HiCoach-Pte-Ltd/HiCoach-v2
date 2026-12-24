@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'
     show
@@ -45,9 +46,13 @@ class _Pages implements Sharing {
 }
 
 /// The sign-in screen on a phone, signed out, with [pages] for its browser.
-Future<void> _signIn(WidgetTester t, _Pages pages) async {
+Future<void> _signIn(
+  WidgetTester t,
+  _Pages pages, {
+  Size size = const Size(390, 844),
+}) async {
   t.view
-    ..physicalSize = const Size(390, 844)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await TestApp(
@@ -85,6 +90,22 @@ void testOn(
 }
 
 void main() {
+  testWidgets('the headline keeps its words whole on a small phone with text '
+      'twice the size', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _signIn(t, _Pages(), size: const Size(320, 640));
+    for (final line in ['Your lessons.', 'Your business.', 'Full control.']) {
+      final paragraph = t.renderObject<RenderParagraph>(find.text(line));
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: line.length),
+      );
+      expect(boxes.map((b) => b.top).toSet(), hasLength(1), reason: line);
+      expect(t.getRect(find.text(line)).right, lessThanOrEqualTo(320 - 24));
+    }
+    expect(t.takeException(), isNull);
+  });
+
   testOn(TargetPlatform.iOS, 'sign in screen matches the design copy', (
     t,
   ) async {
@@ -278,7 +299,13 @@ void main() {
       await t.tap(find.text('Sign in'));
       await t.pumpAndSettle();
 
-      expect(find.text("That email and password don't match."), findsOneWidget);
+      expect(
+        find.text(
+          "That email and password don't match. If you joined with Google or "
+          'Apple, go back and sign in with that.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Sign in with email'), findsOneWidget); // app bar title
       expect(await app.tokens.read(), isNull);
       expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
@@ -472,6 +499,7 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '/api/v1/sessions/google').single.data, {
         'id_token': 'google-id-token',
+        'adult': false,
       });
       expect(await app.tokens.read(), 'new-token');
       expect(find.text('Home'), findsOneWidget);
@@ -517,9 +545,12 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
         'authorization_code': 'apple-code',
+        'adult': false,
       });
       // A new login is asked first, and made a coach only if they say so.
       expect(find.text('How will you use HiCoach?'), findsOneWidget);
+      // Somebody from the old app who came in with another email.
+      expect(find.textContaining("They aren't in this account."), findsOne);
       expect(app.requestsTo('POST', '/api/v1/coach/profile'), isEmpty);
     });
 
@@ -638,10 +669,14 @@ void main() {
 
         final sent = app.requestsTo('POST', '/api/v1/sessions/google').toList();
         expect(sent.length, 2);
-        expect(sent.first.data, {'id_token': 'google-id-token'});
+        expect(sent.first.data, {
+          'id_token': 'google-id-token',
+          'adult': false,
+        });
         expect(sent.last.data, {
           'id_token': 'google-id-token',
           'password': 'correct-horse',
+          'adult': false,
         });
         expect(await app.tokens.read(), 'new-token');
         expect(find.text('Home'), findsOneWidget);
@@ -765,6 +800,25 @@ void main() {
       expect(app.requestsTo('POST', '/api/v1/sessions/google').length, 2);
     });
 
+    testOn(
+      TargetPlatform.iOS,
+      "who doesn't know the password can set one "
+      'with a code to that email',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => jsonReply(201, sessionJson())),
+        );
+        await openPasswordScreen(t, app);
+        await t.tap(find.text('Forgot password?'));
+        await t.pumpAndSettle();
+        expect(find.text('Email me a code'), findsOneWidget);
+        expect(find.text('daniel@example.sg'), findsOneWidget);
+        await t.tap(find.byTooltip('Back'));
+        await t.pumpAndSettle();
+        expect(find.text('Enter your HiCoach password'), findsOneWidget);
+      },
+    );
+
     testOn(TargetPlatform.iOS, 'back returns to Sign in', (t) async {
       final app = TestApp(
         reply: googleReply(() => jsonReply(201, sessionJson())),
@@ -873,7 +927,7 @@ void main() {
       final app = await open(t);
       await press(t, google);
       final sent = app.requestsTo('POST', '/api/v1/sessions/google').single;
-      expect(sent.data, {'id_token': 'google-id-token'});
+      expect(sent.data, {'id_token': 'google-id-token', 'adult': false});
       expect(await app.tokens.read(), 'new-token');
     });
 
@@ -885,6 +939,7 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
         'authorization_code': 'apple-code',
+        'adult': false,
       });
       expect(await app.tokens.read(), 'new-token');
     });

@@ -7,7 +7,8 @@
 module TextParams
   extend ActiveSupport::Concern
 
-  TAKEN_OUT = "\u0000\u202A-\u202E\u2066-\u2069".freeze
+  # Looked for before anything is copied: String#delete builds a table of about 1 KB for every word it is asked about.
+  TAKEN_OUT = /[\u0000\u202A-\u202E\u2066-\u2069]/
 
   included do
     before_action { self.params = ActionController::Parameters.new(TextParams.tidy(request.parameters)) }
@@ -15,7 +16,7 @@ module TextParams
 
   def self.tidy(value)
     case value
-    when String then value.delete(TAKEN_OUT)
+    when String then value.match?(TAKEN_OUT) ? value.gsub(TAKEN_OUT, "") : value
     when Array then value.map { tidy(_1) }
     when Hash then value.transform_values { tidy(_1) }
     else value

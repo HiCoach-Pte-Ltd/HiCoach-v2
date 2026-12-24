@@ -88,7 +88,7 @@ class PushDevices {
   }
 
   Future<void> _send(String token) async {
-    if (_leaving || _ref.read(sessionControllerProvider) is! SignedIn) return;
+    if (_ref.read(sessionControllerProvider) is! SignedIn) return;
     try {
       final allows = await _phone.permission();
       if (_leaving) return; // Signing out began while the phone answered.
@@ -103,6 +103,7 @@ class PushDevices {
               'allows_alarm': allows.alarm,
               'app_version': appVersion,
             },
+            asks: true,
           );
     } on Object {
       // Silent: it goes again the next time the app comes to the front.

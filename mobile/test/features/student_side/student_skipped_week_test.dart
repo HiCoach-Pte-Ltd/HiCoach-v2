@@ -12,6 +12,7 @@ import 'package:hi_coach/features/student_side/student_move_screen.dart'
     show MoveFooter;
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -214,7 +215,9 @@ void main() {
       await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
       await _tap(t, _time('Sun 13 Dec, 7:00 am'));
       await t.enterText(find.byType(TextField), 'Mornings are best');
+      final told = browserHistory(t);
       await _tap(t, _ask);
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_posts(app).single.data, {
         'times': ['2027-01-02T10:00:00+08:00', '2026-12-13T07:00:00+08:00'],
         'note': 'Mornings are best',
@@ -337,7 +340,7 @@ void main() {
                 ..._example('skipped_week_sent'),
                 'approve': {
                   'lesson_id': _lessonId,
-                  'line': 'Your bank wants to approve the S\$80 hold.',
+                  'line': 'Your bank wants you to approve the S\$80 hold.',
                   'web_url': 'https://hicoach.app/account/pay/$_lessonId',
                 },
               })
@@ -349,7 +352,7 @@ void main() {
     expect(_path(app), Routes.studentLessonPayment(_lessonId));
     expect(sharing.opened, isEmpty);
     expect(
-      find.textContaining('Your bank wants to approve the S\$80 hold.'),
+      find.textContaining('Your bank wants you to approve the S\$80 hold.'),
       findsOneWidget,
     );
 
@@ -530,6 +533,7 @@ void main() {
       (422, 'text_too_long', 'note'),
       (409, 'coach_off', 'button'),
       (409, 'card_declined', 'button'),
+      (409, 'card_still_checked', 'button'),
       (409, 'payment_owed', 'button'),
     ]) {
       testPhone('$code by the $at', (t) async {
@@ -658,6 +662,38 @@ void main() {
     expect(find.text('test message for week_not_open'), findsOneWidget);
     expect(_path(app), Routes.studentLessons);
     expect(app.requestsTo('GET', _lessons).length, greaterThan(lessonsRead));
+  });
+
+  testPhone('the answer is lost and Ask Daniel is pressed again: the request '
+      'the first made opens, with its notice', (t) async {
+    var tries = 0;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == _week && tries++ == 0
+            ? offline(o)
+            : null,
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+    await t.enterText(find.byType(TextField), 'Mornings are best');
+    await _tap(t, _ask);
+    expect(_path(app), Routes.studentSkippedWeek(_cardId));
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    await _tap(t, _ask);
+    final sent = _posts(app).map((o) => o.data).toList();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(_path(app), Routes.studentLesson(_lessonId));
+    expect(
+      find.text(_example('skipped_week_sent')['notice'] as String),
+      findsOneWidget,
+    );
   });
 
   testPhone('opening a week that is no longer open says so too', (t) async {
@@ -794,6 +830,7 @@ void main() {
           -200,
           scrollable: find.byType(Scrollable).first,
         );
+        await t.pumpAndSettle();
         expect(_time('Mon 14 Dec, 7:00 am').hitTestable(), findsOneWidget);
       });
     }

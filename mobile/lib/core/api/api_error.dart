@@ -31,3 +31,12 @@ const unreadableAnswer =
 /// again.
 bool answerLost(Object error) =>
     error is! ApiError || error.status < 400 || error.status >= 500;
+
+/// Whether HiCoach read what was asked and said no (not this login's, the
+/// lesson is cancelled or has started): asked again, it says the same.
+bool refused(Object? error) =>
+    error is ApiError && const {403, 404, 409, 422}.contains(error.status);
+
+/// Whether [error] says that the request never left the phone.
+bool neverSent(Object error) =>
+    error is ApiError && error.code == 'network_error';

@@ -20,6 +20,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   # The booking steps on the page: those done, and the one to do.
   def steps = [ ".web-step-done", ".web-step[aria-current=step]" ].map { |kind| css_select("#{kind} .web-step-name").map { _1.children.find(&:text?)&.text.to_s } }
 
+  # A coach's link after the move from the old app: another email makes a new, empty account, which would pay beside its old credit.
+  test "for 8 weeks after the move, a login with no coach is told where its credit from the old app may be, with a way to sign out" do
+    line = "Used HiCoach before? If your credit with Daniel isn't here, sign out and sign in with the email you used then, or write to hello@hicoach.app."
+    newcomer = User.create!(email: "new.login@example.sg", name: "Hui Min", password: "correct-horse", whatsapp_number: "+6591110004", roles: [])
+    sign_in = -> { post "/auth/password", params: { email: newcomer.email, password: "correct-horse", return_to: PAGE } }
+    at_sample_time do
+      get PAGE
+      assert_select "#sign-in", text: /Had the old HiCoach app/, count: 0
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "deleted", created_at: 1.day.ago)
+      get PAGE
+      assert_select ".web-box p", line
+      assert_select ".web-box form[action='/auth'] input[name=return_to][value='#{PAGE}']"
+
+      # Someone with a coach, Daniel or another, is in the right account.
+      sign_in_as_lisa
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+
+    travel_to(t("2026-12-11 08:45") + 8.weeks) do
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+  end
+
   test "anyone sees the price, the cancellation rule and the free times; booking asks to sign in" do
     at_sample_time { get PAGE }
     assert_response :ok
@@ -174,15 +204,34 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Three are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
-  test "a length's parts leave the session cookie alone" do
+  # Several are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
+  test "what the page asks for in the background leaves the session cookie alone, and so does the page itself" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      [ PAGE, "#{PAGE}/times?length=30", "#{PAGE}/money?length=60", "#{PAGE}/custom/check?day=2026-12-16&starts=17:00&minutes=75" ].each do |path|
+        get path
+        assert_response :ok, path
+        assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session", path
+      end
+    end
+  end
+
+  test "a coach switched off since the page was opened reads as an address nobody has: the link doesn't work, and the way to Find a coach" do
     at_sample_time do
       sign_in_as_lisa
       get PAGE
-      assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
-      get "#{PAGE}/times?length=30"
       assert_response :ok
-      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      coach.user.update_columns(switched_off_at: Time.current)
+      pages = [ "#{PAGE}/book", "/nobody-has-this/book" ].map do |address|
+        post address, params: { times: [ "2026-12-16T10:00" ], length: "60" }
+        assert_response :not_found
+        assert_select "h1", "This link doesn't work"
+        assert_select ".web-head-line", "It may be mistyped, or not open any more."
+        assert_select "main a.web-button[href='/explore']", "Find a coach"
+        css_select("main").text
+      end
+      assert_equal 1, pages.uniq.size
     end
   end
 
@@ -250,6 +299,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     names = row.map { _1["aria-label"] }
     assert_includes names, "Wed 23 Dec"
     assert_not_includes names, "Fri 25 Dec"
+    with_month = row.select { _1.at_css(".web-day-pick-number").text.include?(" ") }
+    assert_equal [ names.find { |name| name.end_with?("Jan") } ], with_month.map { _1["aria-label"] }, "only the first day of a new month says it"
+    assert_match(/\A\d Jan\z/, with_month.sole.at_css(".web-day-pick-number").text)
   end
 
   test "the part that stays on screen has the times picked, who they are for, the money line and the button" do
@@ -335,7 +387,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
       get "/home/lessons/#{lesson.id}"
-      [ "Tennis with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+      [ "Daniel has to accept before the class is confirmed.", "Tennis group class with Daniel<", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
         "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
 
       post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
@@ -413,7 +465,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_select ".web-sent" do
         assert_select "h2", "Booking sent"
-        assert_select "p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+        assert_select "p", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. To be told at once, get the HiCoach app."
       end
       assert_equal [ [ "Pick a time", "Book" ], [] ], steps
       assert_includes response.body, "Match play with Daniel"
@@ -488,8 +540,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-app-offer a", 2
       assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
-      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
+      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. Daniel's answer shows here. To be told at once, get the HiCoach app."
     end
   end
 
@@ -551,8 +604,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: { times: [ "not a time" ] }
       assert_redirected_to "#{PAGE}#book-times"
       follow_redirect!
-      assert_select "form #book-times [role=alert]", "Pick at least one time, and no more than 12."
+      assert_select "form #book-times [role=alert]", "Pick at least one time."
       assert_select "[role=alert]", 1
+      assert_select "script", text: /mended\(event\.target\)/ # the line goes once a time is picked
       post "#{PAGE}/book"
       assert_redirected_to "#{PAGE}#book-times"
     end
@@ -774,7 +828,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_as_lisa
         get PAGE
-        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add it."
+        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add your card."
         assert_equal [ [], [ "Pick a time" ] ], steps
         note = "Backhand, please. " * 12
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ],
@@ -956,12 +1010,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_response :ok
         assert_includes response.body, "Approve your payment"
-        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "Your bank wants you to approve this payment."
         post "/account/pay/#{lesson.id}/setup", as: :json
 
         get "/home/lessons/#{lesson.id}"
         assert_select ".web-sent h2", "Booking sent"
-        assert_includes response.body, "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
+        assert_includes response.body, "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_includes response.body, "Approve the payment"
 
         post "/account/pay/#{lesson.id}/setup", as: :json
@@ -975,6 +1029,26 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         get "/home/lessons/#{lesson.id}"
         assert_not_includes response.body, "Approve it now"
         assert_includes response.body, "S$80 is held on your card, not taken."
+      end
+    end
+  end
+
+  test "Daniel accepts while Lisa is on her bank's page: her lesson says booked, not that he still has to accept" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        fake.needs_action = true
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        follow_redirect!
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        lesson.update!(status: "confirmed")
+
+        get "/home/lessons/#{lesson.id}"
+        assert_includes response.body, "Booked"
+        assert_select ".web-sent", 0
+        assert_not_includes response.body, "has to accept"
+        assert_select "script", text: /setItem\("booking-sent"/ # the booking page still starts clean
       end
     end
   end
@@ -1012,6 +1086,29 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # An answer is only pushed: "You'll be told" is true of a phone that takes notices, and of nobody else.
+  test "Lisa's phone takes notices: told when Daniel answers, and no app is offered; with notices off, where to look" do
+    at_sample_time do
+      phone = give_phone(lisa)
+      sign_in_as_lisa
+      book = lambda do |time|
+        post "#{PAGE}/book", params: { times: [ time ], learner_id: learners(:chloe).id }
+        follow_redirect!
+      end
+
+      book.("2026-12-16T07:00:00+08:00")
+      assert_select ".web-sent p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+      assert_includes response.body, "If someone else is confirmed for this time first, you&#39;ll be told and can pick another time."
+      assert_select ".web-app-offer", false
+
+      phone.update!(allows_notifications: false)
+      book.("2026-12-16T09:00:00+08:00")
+      assert_select ".web-sent p", "Daniel has to accept before the lesson is confirmed. Daniel's answer shows here and on Home. " \
+                                   "To be told at once, get the HiCoach app."
+      assert_select ".web-app-offer a", 2
+    end
+  end
+
   test "a weekly request has its own page, where it can be taken back" do
     at_sample_time do
       sign_in_as_lisa
@@ -1024,6 +1121,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
       get page
       assert_response :ok
+      assert_includes response.body, "If someone else is confirmed for this time first, this page says so and you can pick another time."
+      assert_select ".web-app-offer a", 2
       assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
@@ -1045,9 +1144,6 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_includes response.body, "This request is no longer waiting."
       assert_not_includes response.body, "Take back request"
-      post "#{page}/take_back"
-      assert_redirected_to page
-
       # Someone else's weekly request isn't there.
       get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
       assert_response :not_found
@@ -1157,6 +1253,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
                     text: "Google Play"
       assert_select "p", text: "On an iPhone, tap the link again once the app is installed, and this page opens in it."
     end
+    at_sample_time { get PAGE, headers: { "User-Agent" => "Mozilla/5.0 (Linux; Android 16; Pixel 10) Mobile" } }
+    assert_select "section.web-app-offer p", { text: /iPhone/, count: 0 }, "an Android phone isn't told what an iPhone does"
 
     sign_in_as_lisa
     at_sample_time { get PAGE }

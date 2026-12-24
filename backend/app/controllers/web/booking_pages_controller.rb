@@ -3,20 +3,20 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create place package]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: %i[custom check keep], name: "custom"
     # The money line is asked for again as starts are picked: its own count too.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :money, name: "money"
     # Opening the page asks for the other three lengths, and each change of length asks again: its own count,
     # four for each page a person could open.
-    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :times, name: "times"
     # So the reviews can't be read in bulk, as Find a coach can't.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :reviews, name: "reviews"
 
     before_action :find_coach
@@ -52,8 +52,6 @@ module Web
       state = page.state
       return head(:not_found) unless %i[open signed_out].include?(state)
 
-      # Several of these are on their way at once: none may put back the session cookie from before a sign-in or a booking.
-      request.session_options[:skip] = true
       render partial: "length_parts", locals: { page: page, pick: state == :open }
     end
 
@@ -71,12 +69,15 @@ module Web
     end
 
     # POST /:slug/packages/:id: the package picked. It opens its package link page, hicoach.app/p/CODE, through
-    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController).
+    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController). Its way back
+    # is this list, through a refused Buy or the card page, until the person is on Home again (HomeController).
     def package
       offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
       return redirect_to(offered.path) unless current_user
 
-      redirect_to "/p/#{offered.link_for(params[:id]).display_code}"
+      link = offered.link_for(params[:id])
+      session[:packages_of] = [ link.code, offered.path ]
+      redirect_to "/p/#{link.display_code}"
     rescue Requests::Refused => e
       flash[:package_error] = e.message
       redirect_to offered.path
@@ -162,7 +163,8 @@ module Web
                                                           shown_cents: params[:shown_cents])
       result = book.call
       made = result.lessons + result.series
-      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?)
+      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?,
+                                                                phone: told_on_phone?, at: result.lessons.one? ? "here and on Home" : "here")
       flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       # The bank wants to approve a hold with them: that page first (which keeps the flash), then the lesson's own page.
       if result.approve
@@ -275,13 +277,13 @@ module Web
       @coach = CoachProfile.find_by(slug: params[:slug])
       old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
       # A coach whose account is switched off is not found, by any address and before any forwarding.
-      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
+      return no_coach_here unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
       if request.get? || request.head?
         return redirect_to("/#{old.slug}#{"/reviews" if action_name == "reviews"}", status: :moved_permanently)
       end
 
-      not_found
+      no_coach_here
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.

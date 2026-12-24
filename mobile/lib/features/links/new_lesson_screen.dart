@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,9 +13,12 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/lesson_card.dart' show LessonStatus;
 import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -23,12 +27,14 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
 import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import '../settings/settings_sheets.dart' show PickTripsStart;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -99,6 +105,8 @@ class NewLessonScreen extends ConsumerStatefulWidget {
 }
 
 class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
+  final _once = SendOnce();
+
   final _query = TextEditingController();
   final _place = PlaceFieldController();
   final _title = TextEditingController();
@@ -205,6 +213,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -254,6 +263,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _usualRate = null;
     _sportId = sportId;
     _runCheck();
+  }
+
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
   }
 
   /// A place picked, or a picked place typed over, changes the price.
@@ -469,16 +483,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
-      _setTime(
-        () => _date = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _date = picked);
     }
   }
 
@@ -546,16 +559,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) context.go(Routes.lesson(lessonId));
+      if (mounted) openSaved(context, Routes.lesson(lessonId));
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -596,14 +606,28 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted && stillOpen(this)) {
-          context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
+          leaveSaved(context, Routes.chat(chatId));
         }
         return;
       }
-      final json = await container
-          .read(apiClientProvider)
-          .post('/api/v1/coach/lesson_links', body: form);
-      final lessonId = json['lesson_id'];
+      final api = container.read(apiClientProvider);
+      final lessonId = await _once(
+        jsonEncode(form),
+        before: null,
+        now: () => scheduledAt(
+          api,
+          form['starts_at'] as String,
+          (s) => [
+            for (final l in s.lessons)
+              if (l.status == LessonStatus.waitingForStudent)
+                (l.id, l.startsAt),
+          ],
+        ),
+        send: () async => (await api.post(
+          '/api/v1/coach/lesson_links',
+          body: form,
+        ))['lesson_id'],
+      );
       if (lessonId is! String) {
         throw const FormatException('lesson_id is missing');
       }
@@ -611,7 +635,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
-        context.go(Routes.lessonShare(lessonId));
+        openSaved(context, Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
           const SnackBar(
@@ -625,10 +649,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -832,7 +853,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change'),
+              child: const Text('Change', semanticsLabel: 'Change student'),
             ),
           ),
           if (_newStudent)
@@ -871,12 +892,19 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       spacing: HiCoachShape.space8,
       children: [
         if (chatId == null)
-          TextField(
-            controller: _query,
-            onChanged: _onQuery,
-            decoration: const InputDecoration(
-              hintText: 'Search your students',
-              prefixIcon: Icon(Symbols.search_rounded),
+          // The box's name for a screen reader once something is typed: the
+          // example text, read until then, is gone.
+          Semantics(
+            label: _query.text.isEmpty ? null : 'Search your students',
+            child: TextField(
+              controller: _query,
+              onChanged: _onQuery,
+              decoration: const InputDecoration(
+                hintText: 'Search your students',
+                // Whole with large text, on a second line.
+                hintMaxLines: 2,
+                prefixIcon: Icon(Symbols.search_rounded),
+              ),
             ),
           ),
         if (students.isLoading)
@@ -947,27 +975,22 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         icon: Symbols.calendar_today_rounded,
         onTap: _pickDate,
       ),
-      Row(
-        spacing: HiCoachShape.space12,
+      HcSideBySide(
         children: [
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Start',
-              value: _start,
-              items: {for (final m in linkStartMinutes) m: clock(m)},
-              onChanged: (v) => _setTime(() => _start = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Start',
+            value: _start,
+            items: {for (final m in linkStartMinutes) m: clock(m)},
+            onChanged: (v) => _setTime(() => _start = v),
           ),
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Length',
-              value: _length,
-              items: {
-                for (final m in linkLengths)
-                  m: SgFormat.length(Duration(minutes: m)),
-              },
-              onChanged: (v) => _setTime(() => _length = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Length',
+            value: _length,
+            items: {
+              for (final m in linkLengths)
+                m: SgFormat.length(Duration(minutes: m)),
+            },
+            onChanged: (v) => _setTime(() => _length = v),
           ),
         ],
       ),
@@ -1118,11 +1141,26 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          _repeats ? '${check.price} a lesson' : check.price,
-          style: HiCoachText.price.copyWith(color: c.ink),
+        // Said when the length, the place or the rate changes it.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              Text(
+                _repeats ? '${check.price} a lesson' : check.price,
+                style: HiCoachText.price.copyWith(color: c.ink),
+              ),
+              Text(
+                check.priceLine,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
+          ),
         ),
-        Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
+        if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
               ? 'The student sees the price before they confirm.'
@@ -1214,7 +1252,7 @@ class _ChoiceTile extends StatelessWidget {
         ? tile
         : HcFocusRing(
             radius: BorderRadius.circular(HiCoachShape.radiusMd),
-            child: tile,
+            child: MergeSemantics(child: Semantics(button: true, child: tile)),
           );
   }
 }

@@ -14,6 +14,7 @@ module Emails
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
   #   class_place_open       a place is free in a class whose waiting list they asked to be told by
+  #   class_every_week_open  a place is free every week in a weekly class they waited for one week of, and got none
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
@@ -131,7 +132,9 @@ module Emails
 
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
-        return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        about = notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        owed = Student::CardPage.owed_before_buying(notification.user)
+        return owed ? owed_first(about, owed, notification.data) : about
       end
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
@@ -156,6 +159,13 @@ module Emails
                            "Open the package, pay, and approve it with your bank." ],
                   button: "Approve the payment", url: data.fetch("link_url"))
     end
+
+    # The package's page takes no payment while they owe something, so the email leads to what is owed.
+    def self.owed_first(message, owed, data)
+      Message.new(subject: "Your package with #{Copy.first_name(data.fetch('coach_name'))} didn't renew", lines: [ message.lines.first, owed ],
+                  button: Student::CardPage::OWED_BUTTON, url: WebAddress.url(Student::CardPage::WEB_PATH))
+    end
+    private_class_method :owed_first
 
     def initialize(notification)
       @notification = notification
@@ -184,14 +194,17 @@ module Emails
     def needs_approval
       by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
-                  lines: [ "Your bank wants to approve the payment for #{whose} lesson with #{coach} on #{day_time}.",
+                  lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
                            by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
 
     def hold_failed
-      # Not every failed hold is the card's fault: the bank's approval may be missing, or Airwallex down. Or
-      # there is no card: someone moved from the old app never added one.
+      return out_of_reach if @data["out_of_reach"]
+      return not_approved if @data["not_approved"]
+      return still_checking if @data["checking"]
+
+      # Not every failed hold is the card's fault. Or there is no card: someone moved from the old app never added one.
       why, again, button =
         if @data["card_failed"] then [ "Your card failed", "You can book it again with a new card.", "Add a new card" ]
         elsif @data["no_card"] then [ "You have no card saved", "Add a card, then book again.", "Add a card" ]
@@ -202,6 +215,30 @@ module Emails
       lines << again
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
                   button: button, url: WebAddress.url("account/card"))
+    end
+
+    # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
+    def out_of_reach
+      not_the_card "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
+                   "#{@data["checking"] ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with your card."}"
+    end
+
+    # Airwallex couldn't say whether the bank had approved the payment, so the money may have been taken.
+    def still_checking
+      not_the_card "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. #{CardPayment::STILL_CHECKING}"
+    end
+
+    # The bank asked them to approve the payment, and they hadn't by the deadline.
+    def not_approved
+      not_the_card "You didn't approve the payment in time, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged."
+    end
+
+    def not_the_card(line)
+      lines = [ line ]
+      lines << "It was the third time a payment couldn't be held, so the weekly lessons have stopped too." if @data["series_ended"]
+      lines << "You can book it again."
+      Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
+                  button: "Book again", url: WebAddress.url(@lesson.coach_profile.slug))
     end
 
     def hold_lost
@@ -224,11 +261,10 @@ module Emails
       return cards_missing if @data["lessons"]
       return pay_now if @data["pay_now"]
 
-      by = Time.zone.parse(@data.fetch("add_by"))
       Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
                   lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
                            "with #{coach} on #{day_time} can't be held yet.",
-                           "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
+                           "Add your card #{passed?(@data) ? 'now' : "by #{Copy.day_time(add_by(@data))}"}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
 
@@ -251,8 +287,13 @@ module Emails
       name = "#{whose} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
       return "#{name} goes ahead, and #{Copy.money(ask.fetch('amount_cents'))} is taken when it ends." if ask["pay_now"]
 
-      "#{name} is cancelled if there is no card by #{Copy.day_time(Time.zone.parse(ask.fetch('add_by')))}."
+      by = passed?(ask) ? "unless you add a card now" : "if there is no card by #{Copy.day_time(add_by(ask))}"
+      "#{name} is cancelled #{by}."
     end
+
+    def add_by(ask) = Time.zone.parse(ask.fetch("add_by"))
+    # An email can go hours late, and a lesson is cancelled some minutes after its time.
+    def passed?(ask) = add_by(ask) <= Time.current
 
     # The same, for a lesson too close to the move to be cancelled for its card (Payments::CardGrace.paid_at_once).
     def pay_now

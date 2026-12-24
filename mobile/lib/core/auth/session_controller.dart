@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/json_fields.dart' show jsonString;
 import '../models/short_name.dart';
 import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
@@ -20,6 +21,7 @@ class User {
     required this.sides,
     this.whatsappNumber,
     this.nameNeeded = false,
+    this.hasPassword = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -31,6 +33,7 @@ class User {
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
     nameNeeded: json['name_needed'] == true,
+    hasPassword: json['has_password'] == true,
   );
 
   final String id;
@@ -49,6 +52,10 @@ class User {
   /// signing in, before the WhatsApp number. Read leniently, so an older
   /// server that doesn't send it asks nothing.
   final bool nameNeeded;
+
+  /// False for a login with Google or Apple only, which has no password to
+  /// change.
+  final bool hasPassword;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
   String get firstName => shortName(name);
@@ -90,6 +97,19 @@ class EmailCodeNeeded implements Exception {
 
   @override
   String toString() => 'EmailCodeNeeded($provider)';
+}
+
+/// Google or Apple sign-in found nobody: an account is made only for someone
+/// of 18 or over (docs/requirements.md, "Sign-in"). [make] sends the same
+/// sign-in again, saying so, which makes the account and signs in; it throws
+/// [ApiError]. What it sends is only kept in memory.
+class AdultNeeded implements Exception {
+  const AdultNeeded(this.make);
+
+  final Future<void> Function() make;
+
+  @override
+  String toString() => 'AdultNeeded';
 }
 
 /// What the API says when a sign-in code is asked for: where it went (the
@@ -189,8 +209,8 @@ class SessionController extends Notifier<SessionState> {
 
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
   /// (no connection, server trouble, an answer the app cannot read) keeps it
-  /// and waits for a retry. With no connection a coach still gets in, as the
-  /// login last loaded: their Home and Schedule are kept on the phone
+  /// and waits for a retry. With no connection they still get in, as the
+  /// login last loaded: Home, and a coach's Schedule, are kept on the phone
   /// (docs/requirements.md, "No signal"), also when no answer has come after
   /// [showKeptAfter]. A sign-in the server has ended closes at the first
   /// answer.
@@ -226,7 +246,7 @@ class SessionController extends Notifier<SessionState> {
       final body = await answer.timeout(
         showKeptAfter,
         onTimeout: () async {
-          early = await _keptCoach();
+          early = await _keptLogin();
           return early == null ? answer : const {};
         },
       );
@@ -239,7 +259,7 @@ class SessionController extends Notifier<SessionState> {
       final user = await _keepLogin(body);
       state = SignedIn(user, last: await _lastSide(), restored: true);
     } on ApiError catch (e) {
-      final kept = e.status == 0 ? await _keptCoach() : null;
+      final kept = e.status == 0 ? await _keptLogin() : null;
       if (e.status == 401) {
         // The API client has already reported this 401; wait for that.
         await (_expiry ?? expire(token));
@@ -260,6 +280,11 @@ class SessionController extends Notifier<SessionState> {
     {'email': email.trim(), 'password': password},
   );
 
+  /// The last forgotten-password code asked for, so that someone who left the
+  /// screen to read the email can come back to the box for the code. Gone once
+  /// somebody signs in, and when the app is closed: it isn't kept on the phone.
+  ({String email, PasswordCodeRules rules})? passwordCodeAsked;
+
   /// Asks for a forgotten-password code by email. The API answers the same
   /// whether or not the email has an account. Throws [ApiError]
   /// (`too_many_tries`, `network_error`).
@@ -271,11 +296,13 @@ class SessionController extends Notifier<SessionState> {
           body: {'email': email.trim()},
           asks: true,
         );
-    return (
+    final rules = (
       codeDigits: answer['code_digits'] as int,
       codeLastsMinutes: answer['code_lasts_minutes'] as int,
       passwordMinLength: answer['password_min_length'] as int,
     );
+    passwordCodeAsked = (email: email.trim(), rules: rules);
+    return rules;
   }
 
   /// Sets a new password with the emailed code, which signs in. Throws
@@ -290,17 +317,21 @@ class SessionController extends Notifier<SessionState> {
 
   /// Returns false when the person cancelled the Google sheet. Throws
   /// [GooglePasswordNeeded] when the existing login's password is needed
-  /// first (see [linkGoogleWithPassword]), and [EmailCodeNeeded] when a code
-  /// from the account's email is (see [signInWithCode]); other failures throw
-  /// [ApiError]. In the browser Google's own button has already given
-  /// [answer], its ID token.
+  /// first (see [linkGoogleWithPassword]), [EmailCodeNeeded] when a code from
+  /// the account's email is (see [signInWithCode]) and [AdultNeeded] for
+  /// someone new; other failures throw [ApiError]. In the browser Google's own
+  /// button has already given [answer], its ID token.
   Future<bool> signInWithGoogle({String? answer}) async {
     final idToken =
         answer ?? await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
+    const path = '/api/v1/sessions/google';
+    // `adult`: this app can ask someone new if they are 18 or over.
+    final body = {'id_token': idToken, 'adult': false};
     try {
-      await _signIn('/api/v1/sessions/google', {'id_token': idToken});
+      await _signIn(path, body);
     } on ApiError catch (e) {
+      _askForAdultIfNeeded(e, path, body);
       final email = e.details['email'];
       if (e.code == 'password_needed' && email is String) {
         throw GooglePasswordNeeded(email: email, idToken: idToken);
@@ -309,6 +340,16 @@ class SessionController extends Notifier<SessionState> {
       rethrow;
     }
     return true;
+  }
+
+  /// When the sign-in answered `adult_needed`: throws [AdultNeeded].
+  void _askForAdultIfNeeded(
+    ApiError e,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    if (e.code != 'adult_needed') return;
+    throw AdultNeeded(() => _signIn(path, {...body, 'adult': true}));
   }
 
   /// When the sign-in answered `email_code_needed`: asks for the code and
@@ -357,21 +398,26 @@ class SessionController extends Notifier<SessionState> {
       _signIn('/api/v1/sessions/google', {
         'id_token': idToken,
         'password': password,
+        'adult': false,
       });
 
   /// Returns false when the person cancelled the Apple sheet. Throws
-  /// [EmailCodeNeeded] as [signInWithGoogle] does.
+  /// [EmailCodeNeeded] and [AdultNeeded] as [signInWithGoogle] does.
   Future<bool> signInWithApple() async {
     final result = await ref.read(socialSignInProvider).apple();
     if (result == null) return false;
+    const path = '/api/v1/sessions/apple';
+    final body = {
+      'identity_token': result.identityToken,
+      'name': ?result.name,
+      'authorization_code': ?result.authorizationCode,
+      'redirect_uri': ?result.redirectUri,
+      'adult': false,
+    };
     try {
-      await _signIn('/api/v1/sessions/apple', {
-        'identity_token': result.identityToken,
-        'name': ?result.name,
-        'authorization_code': ?result.authorizationCode,
-        'redirect_uri': ?result.redirectUri,
-      });
+      await _signIn(path, body);
     } on ApiError catch (e) {
+      _askForAdultIfNeeded(e, path, body);
       await _askForCodeIfNeeded(e, 'Apple');
       rethrow;
     }
@@ -387,6 +433,7 @@ class SessionController extends Notifier<SessionState> {
     final user = _userIn(answer);
     await ref.read(tokenStoreProvider).write(token);
     await _keepLogin(answer);
+    passwordCodeAsked = null;
     state = SignedIn(user, last: await _lastSide());
   }
 
@@ -427,7 +474,9 @@ class SessionController extends Notifier<SessionState> {
       _become(Side.student, '/api/v1/student/profile');
 
   Future<void> _become(Side side, String path) async {
-    final user = await _keepLogin(await ref.read(apiClientProvider).post(path));
+    final user = await _keepLogin(
+      await ref.read(apiClientProvider).post(path, asks: true),
+    );
     if (state is SignedIn) _open(user, side);
   }
 
@@ -452,15 +501,15 @@ class SessionController extends Notifier<SessionState> {
     return user;
   }
 
-  /// The login kept from before, when it opens on the coach's side; else null
-  /// (none, unreadable, or the student's side, which keeps no screens).
-  Future<SignedIn?> _keptCoach() async {
+  /// The login kept from before; null when there is none, it can't be read or
+  /// it has no side to open on.
+  Future<SignedIn?> _keptLogin() async {
     try {
       final raw = await ref.read(lastLoginStoreProvider).read();
       if (raw == null) return null;
       final user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       final kept = SignedIn(user, last: await _lastSide(), kept: true);
-      return kept.side == Side.coach ? kept : null;
+      return kept.side == null ? null : kept;
     } on Object {
       return null;
     }
@@ -472,17 +521,54 @@ class SessionController extends Notifier<SessionState> {
   Future<void> saveWhatsappNumber(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
+        .patch(
+          '/api/v1/me',
+          body: {'whatsapp_number': typed.trim()},
+          asks: true,
+        );
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
+  /// Reads the login again when the app comes back from the background: the
+  /// name or the WhatsApp number may have been changed on another phone or
+  /// computer. With no answer the app keeps what it has.
+  Future<void> readAgain() async {
+    final before = state;
+    if (before is! SignedIn) return;
+    try {
+      final answer = await ref.read(apiClientProvider).get('/api/v1/me');
+      final User(:name, :whatsappNumber) = before.user;
+      final user = _userIn(answer);
+      if (user.name == name && user.whatsappNumber == whatsappNumber) return;
+      // Something was changed here meanwhile: that is the newer one.
+      if (!identical(state, before)) return;
+      await _keepLogin(answer);
+      if (identical(state, before)) {
+        state = SignedIn(user, last: before.side, restored: before.restored);
+      }
+    } on Object {
+      // Asked again the next time.
+    }
+  }
+
+  /// Sets a new password with the [current] one. This phone stays signed in
+  /// and every other phone and browser is signed out. Throws [ApiError]
+  /// (`wrong_password`, `invalid_password`, `too_many_tries`). The passwords
+  /// are never logged.
+  Future<void> changePassword(String current, String password) => ref
+      .read(apiClientProvider)
+      .post(
+        '/api/v1/me/password',
+        body: {'current_password': current, 'password': password},
+      );
+
   /// Saves the name asked of a login moved from the old app without one.
   Future<void> saveName(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'name': typed.trim()});
+        .patch('/api/v1/me', body: {'name': typed.trim()}, asks: true);
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
@@ -506,13 +592,24 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Deletes the login and screens kept for no signal, so the next person on this phone
-  /// never sees them.
+  /// "Sign out on all phones": the API ends every sign-in of this login, here
+  /// too. Throws [ApiError] when it couldn't.
+  Future<void> signOutEverywhere() async {
+    final answer = await ref.read(apiClientProvider).delete('/api/v1/sessions');
+    await closed(jsonString(answer, 'notice'));
+  }
+
+  /// Deletes the login and screens kept for no signal, the words of a class
+  /// not made yet and hours not saved, so the next person on this phone never
+  /// sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
       ref.read(lastHomeStoreProvider),
       ref.read(lastScheduleStoreProvider),
+      ref.read(lastStudentHomeStoreProvider),
+      ref.read(classWordsStoreProvider),
+      ref.read(changedHoursStoreProvider),
     ]) {
       try {
         await store.clear();
@@ -535,17 +632,16 @@ class SessionController extends Notifier<SessionState> {
 
   static const _ranOut = 'sign_in_ran_out';
 
-  /// The coach closed their account (`POST /api/v1/coach/account_closure`):
-  /// the API has ended every sign-in, so this phone forgets its token and the
-  /// sign-in screen says the API's [notice].
+  /// The person closed their account (`POST /api/v1/coach/account_closure`) or
+  /// signed out on all phones: the API has ended every sign-in, so this phone
+  /// forgets its token and the sign-in screen says the API's [notice].
   Future<void> closed(String notice) async {
-    String? token;
     try {
-      token = await ref.read(tokenStoreProvider).read();
+      await ref.read(tokenStoreProvider).clear();
     } on Object {
-      // Storage trouble: expire leaves the session all the same.
+      // Storage trouble: still leave the session; the token is refused anyway.
     }
-    await expire(token, notice: notice);
+    await _leave(notice: notice);
   }
 
   /// Forgets the saved token and goes to Sign in, with no error screen, but
@@ -563,8 +659,15 @@ class SessionController extends Notifier<SessionState> {
     } on Object {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
+    await _leave(notice: notice, ranOut: ranOut);
+  }
+
+  Future<void> _leave({String? notice, bool ranOut = false}) async {
     await _forgetKeptScreens();
     final was = state;
+    // Another request refused in the same moment, with no reason to tell: the
+    // sign-in screen keeps the one it already says.
+    if (was is SignedOut && notice == null) return;
     state = SignedOut(
       notice: notice,
       ranOut: ranOut && was is SignedIn ? was.user.id : null,

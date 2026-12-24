@@ -3,10 +3,13 @@
 # push token or message text sits in the job queue.
 class ChatPushJob < ApplicationJob
   queue_as :default
+  queue_with_priority AFTER_THE_OTHERS
+  limits_concurrency(**PUSHES)
 
   # As PushJob: Firebase busy or failing is tried again, 4 tries in all, each one recorded.
   retry_on Push::Busy, wait: :polynomially_longer, attempts: 4 do |job, error|
     Rails.logger.warn("Push for chat message #{job.arguments.first} given up after 4 tries: #{error.message}")
+    Push.given_up(error)
   end
 
   def perform(message_id, reader_id, device_id)

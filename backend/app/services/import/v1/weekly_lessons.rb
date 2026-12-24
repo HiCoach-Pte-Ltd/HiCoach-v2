@@ -30,7 +30,7 @@ module Import
     class WeeklyLessons
       WEEKLY = <<~SQL.freeze
         SELECT r.id, r.coach_id, r.student_id, r.status, r.interval, r.deleted_at, r.recurrence_times::text AS slots, r.created_at,
-               (coalesce(r.start_time, least(r.next_time, first.start_at)) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')::date::text AS starts_on,
+               (least(r.start_time, r.next_time, first.start_at) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')::date::text AS starts_on,
                to_char(r.next_time AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore', 'ID HH24 MI') AS usual,
                extract(epoch FROM r.next_time)::bigint AS next_at
         FROM recurring_lessons r

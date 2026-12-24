@@ -20,6 +20,7 @@
     <% card = @account[:card] %>
     <% [ ([ :card, card, "/account/card" ] if card), [ :children, @account[:children], Student::ChildrenPage::PATH ], [ :holidays, @account[:holidays], Student::HolidaysPage::PATH ],
          ([ :calendar_sync, calendar, Student::CalendarPage::PATH ] if calendar), [ :whatsapp, @account[:whatsapp], Web::AccountsController::WHATSAPP_PATH ],
+         ([ :lock, { label: "Change password" }, change_password_page_path ] if current_user.password_set?),
          [ :person_search, { label: Explore::Words::TITLE }, "/explore" ] ].compact.each do |icon_name, row, path| %>
       <li>
         <a class="web-row-link" href="<%= path %>">
@@ -38,6 +39,7 @@
     <%= hidden_field_tag :return_to, "/home" %>
     <button type="submit" class="web-button web-button-secondary"><%= icon(:sign_out) %>Sign out</button>
   <% end %>
+  <a class="web-keep" href="<%= Web::SignOutsController::PATH %>"><%= Identity::SignOutEverywhere::LABEL %></a>
   <%# Last and quiet, as at the bottom of the coach app's Settings: closing is rare and can't be undone. %>
   <a class="web-keep" href="<%= Web::AccountClosuresController::PATH %>">Close your account</a>
 <% end %>

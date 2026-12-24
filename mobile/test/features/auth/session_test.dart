@@ -7,6 +7,7 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:dio/dio.dart';
 import 'package:hi_coach/core/api/api_error.dart';
+import 'package:material_ui/material_ui.dart' show Scrollable;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -171,6 +172,34 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(store.clears, 1);
   });
+
+  // Every sign-in has just been ended, and a check of the requests that was on
+  // its way comes back refused in the same moment.
+  for (final first in ['the answer', 'the refusal']) {
+    testWidgets('the sign-in screen says why, also when another request is '
+        'refused in the same moment ($first comes first)', (t) async {
+      const notice = 'You are signed out on every phone and in every browser.';
+      final app = TestApp(
+        token: 'tok',
+        reply: (_) => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+      );
+      await app.pump(t);
+      final session = app.container.read(sessionControllerProvider.notifier);
+      void refused() => session.onUnauthorized(
+        'tok',
+        const ApiError('unauthorized', 'Sign in to continue.', 401),
+      );
+      if (first == 'the refusal') refused();
+      final closing = session.closed(notice);
+      if (first == 'the answer') refused();
+      await closing;
+      await t.pumpAndSettle();
+      expect(find.text(notice), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+    });
+  }
 
   testWidgets('a late 401 for an old token does not sign out a newer session', (
     t,
@@ -442,7 +471,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -466,7 +499,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -492,7 +529,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
