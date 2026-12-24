@@ -1,0 +1,14 @@
+<%# Making a copy of the person's data for them (Admin::DataCopy), on a coach's and on a student's page. user: the login
+    the page is about. %>
+<section class="admin-card" id="data-copy">
+  <h2 class="admin-subtitle">A copy of their data</h2>
+  <p class="admin-hint">For when <%= user.name %> asks HiCoach for it: their details, children, lessons, payments and the chat
+    messages they wrote. It names nobody else, but their own messages can. Read the file before you send it, only to
+    <%= user.email %>, then delete it from your computer.</p>
+  <% if StaffMember.approves_payouts?(current_staff) %>
+    <%= button_to "Make a copy", admin_account_data_copy_path(user), class: "admin-button admin-button-secondary",
+                  form: { data: { ask: "Make a copy of #{user.name}'s data? It is saved on this computer, and that you made it is kept. #{user.name} isn't told." } } %>
+  <% else %>
+    <p class="admin-hint">Only staff named to approve payouts can make one.<%= ask_an_approver %></p>
+  <% end %>
+</section>
