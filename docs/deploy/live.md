@@ -343,6 +343,46 @@ What to do then, and what never to do: `bad-days.md`.
 Addresses of personal links are left out of Google's request list: step 1 sets that, and `check` looks at it. HiCoach's own lines ("Started GET") stay, without the code. **To undo it:**
 `gcloud logging sinks update _Default --project hicoach-live --remove-exclusions=link-codes`
 
+### Every timed job
+
+What `backend/config/recurring.yml` starts by itself while the jobs are on, in Singapore time. "Timed work" in the admin panel lists only the seven that
+hold, charge, pay out and pay back; the last column says which. An unexpected error in any other is in "HiCoach: something failed". `disputes`
+isn't on that page: what it can't do comes as the two emails about disputes in the table above.
+
+| Job | When | What it does | On "Timed work" |
+|---|---|---|---|
+| `lapse_requests` | Every minute | Requests, lesson links and reports whose time is up are closed or accepted. Reminders, and urgent emails that couldn't go |  |
+| `card_charges` | Every 5 min | Lessons that ended, and late cancellations, are charged | Yes |
+| `card_holds` | Every 5 min | The price of lessons in the next 6 days is held. A lesson with no card in time is cancelled | Yes |
+| `class_payments` | Every 5 min | The same for classes | Yes |
+| `cancel_small_classes` | Every 5 min | A class with too few students is cancelled |  |
+| `payouts` | Every 5 min | Approved payouts are sent, and asked after | Yes |
+| `refresh_rain` | Every 5 min | Rain on the lesson cards, and rain notices |  |
+| `card_refunds` | Every 10 min | Refunds are sent, and asked after | Yes |
+| `give_class_places` | Every 10 min | Open places go to a class's waiting list | Yes |
+| `lost_jobs` | Every 10 min | Work cut off by a release or a stopped machine is done once more |  |
+| `report_alert` | Every 15 min | Emails staff about something reported, and about a bank's dispute with a day to answer by |  |
+| `calendar_busy_times` | Every 15 min | Google Calendar is read, and lessons are written to it |  |
+| `package_credits` | Hourly, at 9 past | Packages renew. Credit that ended pays the coach. The notice 14 days before credit ends | Yes |
+| `clear_solid_queue_finished_jobs` | Hourly, at 19 past | Finished work is cleared from the list |  |
+| `money_watch` | Hourly, at 21 past | Does Airwallex answer, do its messages come in, is a lesson on with no money held |  |
+| `disputes` | Hourly, at 33 past | Airwallex is asked where each bank dispute stands |  |
+| `clear_ended_sign_ins` | 3:11 am | Ended sign-ins are deleted |  |
+| `clear_old_records` | 3:13 am | What the retention list says is old is deleted. Accounts not used for 3 years are emailed, then closed |  |
+| `extend_series` | 3:17 am | Weekly lessons are booked 4 weeks ahead |  |
+| `extend_weekly_classes` | 3:23 am | The same for weekly classes |  |
+| `clear_email_codes` | 3:29 am | Old email codes are deleted |  |
+| `day_hours` | 3:32 am | Each coach's day is saved, and old busy times are deleted |  |
+| `clear_invited_students` | 3:41 am | Names on invite lists go after 90 days |  |
+| `clear_place_positions` | 3:47 am | Map positions go after 30 days |  |
+| `clear_failed_jobs` | 3:49 am | Old failed work is cleared from the list |  |
+| `clear_disagreement_files` | 3:53 am | Files sent with a disagreement go after 2 years |  |
+| `trip_start_positions` | 3:59 am | Where a listed coach starts from is looked up again |  |
+| `staff_work` | 8:39 am | The morning email to staff: how much waits |  |
+| `stuck_money` | 9:13 am | Looks for money that has stopped moving |  |
+| `books` | 9:43 am | Airwallex's list is compared with HiCoach's records |  |
+| `tell_quiet_iphones` | 10:23 am | A coach whose iPhone calendar has gone quiet is told |  |
+
 ## The night: the pastes for the live server
 
 These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal. **For a rehearsal** use the list in `cutover.md`, "The rehearsal, in clicks":
