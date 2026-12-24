@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_line.dart';
+import '../../app/install_referrer.dart' show isAndroidProvider;
 import '../../app/providers.dart';
 import '../../app/push_opening.dart';
 import '../../app/router.dart';
@@ -22,6 +23,7 @@ import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
 import '../offline/last_loaded.dart';
 import '../push/push_devices.dart';
+import '../sharing/sharing.dart' show forgetWebViewProvider;
 import 'ink_band.dart';
 import 'last_updated_strip.dart';
 import 'lock_screen_cover.dart';
@@ -159,6 +161,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     // when it is on here. Signing out takes the HiCoach calendar off the
     // phone; opening signed out finishes a removal that couldn't happen then.
     ref.listenManual(sessionControllerProvider, (before, now) {
+      _forgetLastLogin(before, now);
       if (now is SignedIn && before is! SignedIn) {
         // Opened without an answer, nothing was read yet.
         _readAt = now.kept ? null : ref.read(clockProvider)();
@@ -179,6 +182,22 @@ class _AppFrameState extends ConsumerState<AppFrame>
         ref.read(unreadNoticesProvider.notifier).refresh();
       }
     }, fireImmediately: true);
+  }
+
+  /// What the phone itself still shows of a login that left: its notices, and
+  /// on Android hicoach.app's pages. A sign-in that ran out leaves them for
+  /// the same person, until somebody else signs in.
+  void _forgetLastLogin(SessionState? before, SessionState now) {
+    final left = switch ((before, now)) {
+      (SignedIn(), SignedOut(:final ranOut)) => ranOut == null,
+      (SignedOut(:final ranOut), SignedIn(:final user)) => ranOut != user.id,
+      _ => false,
+    };
+    if (!left) return;
+    ref.read(pushDevicesProvider).clearNotices();
+    if (ref.read(isAndroidProvider)) {
+      ref.read(forgetWebViewProvider)().ignore();
+    }
   }
 
   static bool _isStudent(SessionState? session) =>

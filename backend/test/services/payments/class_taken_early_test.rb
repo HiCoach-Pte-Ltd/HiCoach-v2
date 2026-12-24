@@ -72,6 +72,18 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_nil UnpaidCharge.find_by(group_class_place: @place)
   end
 
+  test "staff read the S$80 once, before the class and after it, and Sarah's Payments calls it a class" do
+    taken
+    staff = -> { Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map { [ _1.label, _1.value ] } }
+    before = [ "Taken from the card before the class", "S$80" ]
+    assert_equal [ before ], staff.call
+    assert_match(/, taken before the class\z/, Student::PaymentHistory.new(sarah).months.sole.rows.sole.lines.last)
+
+    chloe_comes
+    finish
+    assert_equal [ before, [ "To go back to the card", "S$30, being sent by Airwallex" ], [ "Coach's earning", "S$47.20" ] ], staff.call
+  end
+
   test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
     @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
     told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }
@@ -401,5 +413,27 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_empty @bank.refunds
     assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
     assert_equal 3000, payment.card_refunds.sole.amount_cents
+  end
+
+  test "HiCoach had paid the coach while her account was off, and all S$80 turns out to be taken: the coach isn't paid again, S$30 goes back, once" do
+    held_for_two
+    travel_to @class.starts_at + 5.minutes
+    sarah.update!(switched_off_at: Time.current)
+    finish
+    assert_equal [ [], "held" ], [ earnings, payment.status ]
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    SwitchedOff.cover(GroupClassPlace.find(@place.id), by: staff, now: Time.current)
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 8000 ]
+
+    sarah.update!(switched_off_at: nil)
+    2.times { jobs }
+    hear
+    assert_equal [ [ "class_charge", 4720 ] ], earnings, "what HiCoach paid, no more: the S$50 is HiCoach's"
+    assert_equal [ "charged", 8000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
+    assert_equal [ 5000, true, nil ], @place.reload_unpaid_charge.then { [ _1.amount_cents, _1.paid?, _1.paid_to ] }
+    assert_empty LeftOverPayment.all
   end
 end

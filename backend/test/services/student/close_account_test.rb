@@ -98,7 +98,7 @@ module Student
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
                            "The people you had lessons or chats with still see your name there.",
                            "Chat messages are deleted 2 years after they were sent.",
-                           "Reports and blocks in your chats are deleted 2 years after your account closes." ] },
+                           "Reports, and blocks in your chats, are deleted 2 years after your account closes." ] },
           outstanding: nil,
           confirm: { word: "CLOSE", label: "Type CLOSE to confirm", button: "Close my account", line: "Closing can't be undone." } },
         screen
@@ -115,8 +115,8 @@ module Student
 
       ella
       assert_includes screen(tom).dig(:does, :lines),
-                      "Your children's names and birth years stay with the records of their lessons. A child with another parent linked stays on " \
-                      "that parent's account. Nobody can open the profile of a child without one."
+                      "Your children's names stay with the records of their lessons. A child with another parent linked stays on " \
+                      "that parent's account. Nobody can open the profile of a child without one, and that child's birth year is deleted."
     end
 
     # --- What stops a student or parent closing -------------------------------------------------
@@ -728,6 +728,74 @@ module Student
       assert_equal :closed, ParentLinks.state(invite.reload, may, now: Time.current)
       assert_raises(Requests::Refused) { ParentLinks.accept(invite, may, now: Time.current) }
       assert_empty Children.of(may)
+    end
+
+    # --- A child's birth year (Joshua, P2) ------------------------------------------------------
+
+    def parent(first) = User.create!(email: "#{first.downcase}.lee@example.sg", name: "#{first} Lee", roles: %w[student parent])
+    def also_parent(first) = parent(first).tap { GuardianLink.create!(parent: _1, learner: ella, invited_by: tom) }
+
+    test "when a child's last parent closes, the birth year goes and the name stays with the lessons" do
+      ella_played
+      age = -> { Coach::LessonCard.call(ella_played.reload, now: now)[:learner_age] }
+      assert_equal "10 this year", age.call
+
+      close(tom)
+
+      assert_equal [ "Ella", nil ], ella.reload.values_at(:name, :birth_year)
+      assert_equal ella, ella_played.reload.learner
+      assert_nil age.call, "the coach reads no age, as for any child without a birth year"
+      assert_includes Admin::DataCopy.new(tom.reload, now: now).sections.find { _1.title == "Your children" }.rows, [ "Ella", nil ]
+      assert_equal 2017, learners(:chloe).reload.birth_year, "nobody else's child changes"
+    end
+
+    test "of two parents the first to close leaves the birth year, and the last one takes it along" do
+      may = also_parent("May")
+      close(tom)
+      assert_equal 2016, ella.reload.birth_year
+      close(may)
+      assert_nil ella.reload.birth_year
+    end
+
+    test "a parent whose account is switched off is still a parent: the birth year stays until that account closes too" do
+      may = also_parent("May")
+      may.update!(switched_off_at: now)
+      close(tom)
+      assert_equal 2016, ella.reload.birth_year
+
+      may.update!(closed_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil ella.reload.birth_year
+    end
+
+    test "a child nobody is linked to stays with whoever else pays for them; a removed parent who paid is no parent" do
+      ella_played
+      ella.guardian_links.delete_all
+      may = parent("May")
+      theirs = ella_played.dup.tap { _1.update!(payer: may, starts_at: t("2026-12-02 10:00"), ends_at: t("2026-12-02 11:00")) }
+      close(tom)
+      assert_equal 2016, ella.reload.birth_year, "May books for her"
+
+      GuardianLink.create!(parent: tom, learner: ella)
+      assert_equal may, theirs.reload.payer
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil ella.reload.birth_year, "her one parent has closed, and May only paid"
+    end
+
+    test "someone with their own login keeps their birth year when a person who paid for them closes" do
+      learners(:sarah_koh).update!(birth_year: 1990)
+      lesson("2026-12-01 10:00", status: "completed").update!(payer: tom)
+      close(tom)
+      assert_equal 1990, learners(:sarah_koh).reload.birth_year
+    end
+
+    test "the hourly run does it for parents who closed before, and leaves everybody else's children alone" do
+      ella
+      tom.update!(closed_at: now - 20.days)
+      others = Learner.where.not(id: ella.id).order(:id).pluck(:id, :birth_year)
+      2.times { Identity::CloseAccount.sweep(now: now) }
+      assert_nil ella.reload.birth_year
+      assert_equal others, Learner.where.not(id: ella.id).order(:id).pluck(:id, :birth_year)
     end
 
     # --- What other people see after ------------------------------------------------------------
