@@ -234,7 +234,7 @@ module Student
       return unless approval.bank_waiting?
 
       by = approval.approve_by
-      "Your bank wants to approve the payment for this lesson. " +
+      "Your bank wants you to approve the payment for this lesson. " +
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
@@ -268,7 +268,7 @@ module Student
                "lesson can go ahead when #{coach_first_name} accepts."
       end
 
-      "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
+      "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
         "#{coach_first_name} accepts."
     end
 

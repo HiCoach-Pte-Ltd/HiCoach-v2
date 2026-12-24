@@ -67,7 +67,7 @@ module Emails
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
       Message.new(subject: "Approve the payment for #{whose} class on #{day}",
-                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time}.",
+                  lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time}.",
                            "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
@@ -127,7 +127,7 @@ module Emails
       "declined" => "Your card was declined",
       "no_card" => "There's no card on your account that can be charged",
       "owed" => "You still have something to pay",
-      "approval" => "Your bank wanted to approve the payment, and the class was too close to wait for that"
+      "approval" => "Your bank wanted you to approve the payment, and the class was too close to wait for that"
     }.freeze
 
     def place_missed
@@ -152,7 +152,7 @@ module Emails
       month = @place.name
       money = Copy.money(@data.fetch("amount_cents"))
       why = case @data["reason"]
-      when "approval" then "Your bank wants to approve #{money} for #{month}"
+      when "approval" then "Your bank wants you to approve #{money} for #{month}"
       when "no_card" then "There's no card on your account that can be charged #{money} for #{month}"
       else "Your card was declined, so #{money} for #{month} isn't paid"
       end

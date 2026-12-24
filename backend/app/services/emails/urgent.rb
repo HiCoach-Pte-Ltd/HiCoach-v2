@@ -193,7 +193,7 @@ module Emails
     def needs_approval
       by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
-                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
+                  lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
                            by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end

@@ -119,7 +119,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     with_payments do |fake|
       fake.needs_action = true
       charge = end_unpaid(fake, ended)
-      assert_equal [ "needs_approval", "your bank wanted to approve the payment" ], [ charge.reason, charge.why ]
+      assert_equal [ "needs_approval", "your bank wanted you to approve the payment" ], [ charge.reason, charge.why ]
       waiting = ended.card_payments.sole
       assert_equal "needs_action", waiting.status
 
