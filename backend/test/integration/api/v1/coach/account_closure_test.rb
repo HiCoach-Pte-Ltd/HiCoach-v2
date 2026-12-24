@@ -78,7 +78,7 @@ class CoachAccountClosureApiTest < ActionDispatch::IntegrationTest
     # A sign-in Google has checked starts a new account with nothing in it.
     ben.update_columns(google_uid: "g-ben")
     Identity::GoogleToken.stub(:verify, { uid: "g-ben", email: ben.email, name: "Ben Ong", hd: nil }) do
-      post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+      post "/api/v1/sessions/google", params: { id_token: "x", adult: true }, as: :json
     end
     assert_equal [ 201, [] ], [ response.status, response.parsed_body.dig("user", "roles") ]
     assert_not_equal ben.id, response.parsed_body.dig("user", "id")

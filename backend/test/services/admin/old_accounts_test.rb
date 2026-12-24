@@ -104,7 +104,7 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     move(ready)
     Identity::Access.shut!(@lisa.reload, :closed_at, now: Time.current)
     assert_difference "User.count", 1 do
-      user = Identity::SocialLogin.google({ uid: "g-old", email: old_email, name: "Lisa", hd: "example.sg" })
+      user = Identity::SocialLogin.google({ uid: "g-old", email: old_email, name: "Lisa", hd: "example.sg" }, adult: true)
       assert_not_includes [ @lisa, @new ], user
     end
   end

@@ -130,7 +130,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     # The same Google account starts a new account with nothing in it.
     sarah.update_columns(google_uid: "g-sarah")
     Identity::GoogleToken.stub(:verify, { uid: "g-sarah", email: sarah.email, name: "Sarah Koh", hd: nil }) do
-      post "/auth/google", params: { credential: "x" }, as: :json
+      post "/auth/google", params: { credential: "x", adult: true }, as: :json
     end
     assert_response :ok
     assert_equal [ [], nil ], User.find_by!(google_uid: "g-sarah").then { [ _1.roles, _1.closed_at ] }

@@ -382,14 +382,14 @@ module Student
       assert Learner.exists?(learners(:sarah_koh).id)
     end
 
-    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account is still told it is closed" do
+    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account starts a new one" do
       ids = { google_uid: "g-1", apple_uid: "a-1", v1_google_uid: "g-1", v1_apple_uid: "a-1" }
       sarah.update!(ids)
       close
       assert_equal [ nil ] * 4, sarah.reload.values_at(*ids.keys)
       [ -> { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }) },
         -> { Identity::SocialLogin.apple({ uid: "a-1", email: sarah.email }, name: "Sarah") } ].each do |sign_in|
-        assert_equal Identity::Access::CLOSED, assert_raises(Identity::Access::Refused, &sign_in).message
+        assert_raises(Identity::SocialLogin::AdultNeeded, &sign_in)
       end
 
       sarah.update_columns(ids.merge(whatsapp_number: "+6591230009"))
@@ -407,7 +407,7 @@ module Student
                                  status: "charged", intent_id: "int_back")
       sarah.update!(whatsapp_number: number, google_uid: "g-sarah")
       back = CardRefund.create!(card_payment: paid, amount_cents: 8000, status: "failed", failure_reason: "The card is closed")
-      assert_equal [ gone, stays ], screen[:does][:lines].last(3).first(2)
+      assert_equal [ gone, stays ], screen[:does][:lines].last(4).first(2)
 
       close
       Identity::CloseAccount.sweep(now: now)

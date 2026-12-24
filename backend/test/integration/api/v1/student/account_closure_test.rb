@@ -81,7 +81,7 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     sarah.update_columns(google_uid: "g-sarah")
     assert_difference -> { User.count } do
       Identity::GoogleToken.stub(:verify, { uid: "g-sarah", email: sarah.email, name: "Sarah Koh", hd: nil }) do
-        post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
+        post "/api/v1/sessions/google", params: { id_token: "x", adult: true }, as: :json
       end
     end
     assert_equal [ 201, [] ], [ response.status, response.parsed_body.dig("user", "roles") ]
