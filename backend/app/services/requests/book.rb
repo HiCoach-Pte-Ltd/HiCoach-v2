@@ -13,7 +13,8 @@ module Requests
   #
   # The rate is the coach's hourly rate for the sport, and the coach's settings are kept as they
   # are now (cancellation window, weather step), like any booking. While payments are on the
-  # person needs a saved card, and can't book while a lesson of theirs is still unpaid.
+  # person needs a saved card unless credit pays for all of it (card_needed?), and can't book while a
+  # lesson of theirs is still unpaid.
   #
   # The hold at booking (spec, "Charging and credits", 4: "a lesson booked closer than that is held
   # at booking"): while payments are on, each lesson asked for that starts within 6 days has its
@@ -168,6 +169,7 @@ module Requests
       refuse("book_closed") unless self.class.open?(@coach)
       coach_sport = coach_sport!
       refuse("text_too_long") if [ [ @location_name, PLACE_MAX ], [ @title, LessonLinks::Form::TITLE_MAX ], [ @note, NOTE_MAX ] ].any? { |text, max| text.to_s.length > max }
+      [ @title, @note ].each { BlockedWords.check!(_1, code: "text_too_long") }
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
@@ -203,12 +205,13 @@ module Requests
         code = promo_code!(coach_sport, runs)
         lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
-        refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+        refuse("card_needed", "book_card_needed") if card_needed?
         compare = Payments.on? && @shown
         refuse("book_price_changed") if compare && @shown != shown_cents.to_s
         credit = planned.map(&:reserved_credit_minutes) if compare && !@repeat
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
+        check_credit_taken!(records) if no_card? && !@repeat
         # A lesson takes its credit as it is saved (Credits::Settle). By then the credit's last day can be over, or
         # another lesson have it: the card would pay what the page said credit pays.
         refuse("book_price_changed") if credit && credit != records.map(&:reserved_credit_minutes)
@@ -222,6 +225,12 @@ module Requests
       made.each { tell_coach(_1) }
       @repeat ? Result.new(lessons: [], series: made, approve: nil) : Result.new(lessons: made, series: [], approve: approve)
     end
+
+    # Whether the request waits for a card to be saved: the person has none that can be charged, and credit doesn't pay
+    # for all of it. A lesson link that credit covers needs none either (LessonLinks::Page.card_needed?). The credit is
+    # kept for the lesson from the moment it is asked for (Credits::Settle), so it can't be used up or run out before
+    # the coach answers. A distance charge, a class and a weekly request always need a card, also with credit.
+    def card_needed? = no_card? && !credit_pays?
 
     # What the card pays for what is asked for, in cents: all the lessons together, held now or later, after credit
     # and the promo code and with the distance charge shown; for a weekly request weekly_lesson_cents, as each of its
@@ -402,6 +411,17 @@ module Requests
     def for_self? = @learner_id.nil?
 
     private
+
+    def no_card? = Payments.on? && @user.usable_card(Credits.today(@now)).nil?
+
+    # A lesson takes its credit by the time it is saved (Lesson#settle_credit), and the credit's last day can end after
+    # the request began: then a card is needed after all, and what is said from here on goes by the new day.
+    def check_credit_taken!(lessons)
+      return if lessons.all? { Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+
+      @now = Time.current
+      refuse("card_needed", "book_card_needed")
+    end
 
     def credit_covers?
       return false if @promo

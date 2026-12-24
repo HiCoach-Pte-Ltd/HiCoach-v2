@@ -1069,6 +1069,13 @@ void main() {
       ),
       (
         409,
+        'money_taken',
+        'S\$70 was taken from your card for this class. It was only meant to be '
+            'held. HiCoach is sorting it out, so there is nothing to approve here.',
+        _approval,
+      ),
+      (
+        409,
         'card_needed',
         'Add a card on Your card first.',
         '$_approval/setup',
@@ -1103,6 +1110,7 @@ void main() {
           'nothing_to_approve',
           'class_full',
           'class_closed',
+          'money_taken',
         }.contains(code);
         expect(_count(app, 'GET', _approval), reads + (gone ? 1 : 0));
       });
@@ -1200,7 +1208,7 @@ void main() {
         lesson: {
           ..._example('lesson'),
           'alerts': [
-            'Your bank wants to approve the payment for this lesson. '
+            'Your bank wants you to approve the payment for this lesson. '
                 'Approve it by Mon 14 Dec, 10:00 am, or the lesson is '
                 'cancelled.',
           ],

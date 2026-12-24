@@ -10,7 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/label_and_value.dart';
@@ -233,6 +233,12 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Cancelled or started since: the lesson's page is as old.
+    ref.listen(rescheduleOptionsProvider(_query), (_, next) {
+      if (refused(next.error)) {
+        ref.invalidate(lessonDetailsProvider(widget.lessonId));
+      }
+    });
     final page = ref.watch(rescheduleOptionsProvider(_query));
     final fresh = page.value;
     if (fresh != null) _last = fresh;
@@ -247,7 +253,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
         about: lesson == null || widget.scope != SeriesScope.thisLesson
             ? null
             : 'Pick one time, or several for '
-                  '${shortName(lesson.payerName ?? lesson.learnerName)} to '
+                  '${firstNameOf(lesson.payerName ?? lesson.learnerName)} to '
                   'choose from.',
       ),
       fill: options != null
@@ -310,7 +316,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           return '${SgFormat.day(at)}, ${SgFormat.time(at)}';
         }(),
     ];
-    return '${shortName(payer)} picks one: ${labels.join(' · ')}';
+    return '${sentenceCase(firstNameOf(payer))} picks one: ${labels.join(' · ')}';
   }
 }
 
@@ -328,15 +334,11 @@ class _Failed extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onLeave;
 
-  /// HiCoach answered that this lesson can't be moved (it has started, or a
-  /// new time is already waiting): it would say so again.
-  bool get _refused => switch (error) {
-    ApiError(:final status) => const {403, 404, 409, 422}.contains(status),
-    _ => false,
-  };
-
   @override
   Widget build(BuildContext context) {
+    // The lesson can't be moved: it has started, or a new time is already
+    // waiting.
+    final no = refused(error);
     final message = error is ApiError
         ? (error as ApiError).message
         : "Couldn't load times.";
@@ -358,8 +360,8 @@ class _Failed extends StatelessWidget {
             ),
             const SizedBox(height: HiCoachShape.space16),
             OutlinedButton(
-              onPressed: _refused ? onLeave : onRetry,
-              child: Text(_refused ? 'Back to the lesson' : 'Try again'),
+              onPressed: no ? onLeave : onRetry,
+              child: Text(no ? 'Back to the lesson' : 'Try again'),
             ),
           ],
         ),
@@ -499,7 +501,7 @@ class _Picker extends ConsumerWidget {
               child: TakenWeeksSection(
                 weeks: chosen!.takenWeeks,
                 choices: weeks,
-                payerName: shortName(lesson.payerName ?? lesson.learnerName),
+                payerName: firstNameOf(lesson.payerName ?? lesson.learnerName),
                 onChanged: onWeek,
               ),
             ),
@@ -625,6 +627,7 @@ class _Week extends StatelessWidget {
                 off: d.offWord != null,
                 offWord: d.offWord ?? '',
                 today: d.date == today,
+                newMonth: d.date.day == 1,
               ),
           ],
           selectedIndex: days.indexWhere((d) => d.date == shown.date),
@@ -683,6 +686,8 @@ class _Times extends StatelessWidget {
     final c = context.colors;
     final slots = day.slots;
     final next = day.nextFree;
+    // Half a small phone has no room for "10:00 am" at the largest text.
+    final across = MediaQuery.textScalerOf(context).scale(1) > 2 ? 1 : 2;
     final heading = HcSectionLabel(
       '${SgFormat.day(day.date)} · ${options.lengthLine}',
     );
@@ -723,7 +728,7 @@ class _Times extends StatelessWidget {
               child: Text(next.button),
             ),
           ),
-        for (var i = 0; i < slots.length; i += 2)
+        for (var i = 0; i < slots.length; i += across)
           Padding(
             padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
             child: IntrinsicHeight(
@@ -731,7 +736,7 @@ class _Times extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space8,
                 children: [
-                  for (var j = i; j < i + 2; j++)
+                  for (var j = i; j < i + across; j++)
                     Expanded(
                       child: j < slots.length
                           ? _Slot(

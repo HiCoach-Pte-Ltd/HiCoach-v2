@@ -40,7 +40,11 @@ class _OpenedLinks implements Sharing {
   }
 
   @override
-  Future<void> share(String text, {String? subject}) async {}
+  Future<void> share(
+    String text, {
+    required Object origin,
+    String? subject,
+  }) async {}
 }
 
 Map<String, dynamic> _calendar({

@@ -3,7 +3,9 @@ module Identity
   # Order: the provider uid; else an existing user with the same email (the uid is linked to it,
   # so email and social logins are one account); else a moved account that v1 kept this uid for
   # (the person confirms with an emailed code, Identity::SignInCode); else a new user with no role
-  # and no password.
+  # and no password, once the person has ticked "I'm 18 or over" (adult: true). Without the tick
+  # AdultNeeded is raised and nothing about them is kept: the app or the page asks, and sends the same
+  # sign-in again with it. The account itself is the record that it was ticked.
   #
   # Google links to an existing email only when Google vouches for the inbox (a Gmail address or a
   # Google Workspace account); otherwise the account's password is needed once (docs/requirements.md,
@@ -15,6 +17,9 @@ module Identity
   #
   # A switched-off account raises Access::Refused, at the point where it would otherwise have been
   # opened, linked or sent on to the emailed code. Nothing on it is changed and no account is made.
+  #
+  # An account its own person closed is never opened, linked or named again. The same Google or Apple account, or the
+  # same email, starts a new, empty one. Not one that staff had switched off before HiCoach closed it (Access.found).
   module SocialLogin
     GMAIL_DOMAINS = %w[gmail.com googlemail.com].freeze
     # The last sentence is the way on for someone new whose Google or Apple account v1 held for others.
@@ -40,10 +45,15 @@ module Identity
     # The password sent to link Google is not the account's password.
     class WrongPassword < StandardError; end
 
-    def self.google(claims, password: nil)
-      resolve("google", claims[:uid], claims[:email], claims[:name]) do |user|
+    # Someone new, who hasn't said that they are 18 or over (spec, "Sign-in").
+    class AdultNeeded < StandardError
+      def initialize = super("Only people of 18 and over have their own sign-in. Under 18? A parent makes the account and adds you as their child.")
+    end
+
+    def self.google(claims, password: nil, adult: false)
+      resolve("google", claims[:uid], claims[:email], claims[:name], adult) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
-        # A closed account has no password left to ask for, and no other way in to name.
+        # One HiCoach closed after switching it off has no password left to ask for, and no other way in to name.
         Access.check!(user) if Access.closed?(user)
         if user.encrypted_password.blank?
           raise SignInAnotherWay, "This email already has a HiCoach account. Sign in with Apple, as you did before." if user.apple_uid
@@ -55,8 +65,8 @@ module Identity
       end
     end
 
-    def self.apple(claims, name:)
-      resolve("apple", claims[:uid], claims[:email], name)
+    def self.apple(claims, name:, adult: false)
+      resolve("apple", claims[:uid], claims[:email], name, adult)
     end
 
     def self.google_vouches?(email, hd)
@@ -65,15 +75,20 @@ module Identity
     private_class_method :google_vouches?
 
     # Yields the existing user found by email before linking it, so a caller can refuse the link.
-    def self.resolve(provider, uid, email, name)
+    def self.resolve(provider, uid, email, name, adult)
       raise InvalidToken, "no id in the sign-in" if uid.blank?
 
       uid_column = :"#{provider}_uid"
       kept_column = :"v1_#{provider}_uid"
       user = User.find_by(uid_column => uid)
+      if user && !Access.found.exists?(id: user.id)
+        # One uid opens one account, so the closed one lets go of it.
+        user.update_columns(uid_column => nil)
+        user = nil
+      end
       return Access.check!(user) if user
 
-      user = User.find_by(email: email.strip.downcase) if email.present?
+      user = Access.by_email(email) if email.present?
       if user
         # Never overwrite a uid that is already linked to a different provider account.
         linked_to_another!(user, provider) if user[uid_column].present?
@@ -87,13 +102,15 @@ module Identity
 
       # shortcut: no index on the kept ids, a few thousand moved accounts and one look for each new
       # sign-in; add one if `users` grows past about 100,000 rows.
-      kept = User.where(kept_column => uid).limit(2).to_a
+      kept = Access.found.where(kept_column => uid).limit(2).to_a
       if kept.empty?
         raise InvalidToken, "no email on first sign-in" if email.blank?
 
         Paused.check_new_account!(email)
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
+        raise AdultNeeded unless adult
+
         # Without one, the start of the email stands in until they answer "Your name" (name_needed), asked before anything else.
         return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, name_needed: name.blank?, roles: [])
       end

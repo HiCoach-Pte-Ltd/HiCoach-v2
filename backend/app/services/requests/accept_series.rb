@@ -63,10 +63,18 @@ module Requests
         declined = DeclineCompeting.for_series(@coach, @series, except: [ @series, *@series.lessons ], now: @now)
         ending = Series::Ending.summary(@series, from: @now)
         tell_payer(skipped, ending) unless @from_link
+        tell_other_parents
 
         Result.new(series: @series.reload, lessons: (confirmed + made).sort_by(&:starts_at),
                    skipped_dates: skipped.map { _1.to_date.iso8601 }, declined_names: declined, ending: ending)
       end
+    end
+
+    # One notice, with every week of the first four that is skipped, the holidays' too.
+    def tell_other_parents
+      lesson = @series.lessons.where(status: "confirmed").where("starts_at > ?", @now).order(:starts_at).first or return
+      skipped = @series.series_weeks.where(status: "skipped").where("usual_starts_at > ?", @now).order(:usual_starts_at).pluck(:usual_starts_at)
+      OtherParents.tell_of("booked", lesson, weekly: true, skipped_dates: skipped.map { _1.in_time_zone.to_date.iso8601 })
     end
 
     # The weeks whose lessons accepting makes at once (Series::Extend::AHEAD_DAYS), found by the same steps, with
@@ -98,6 +106,7 @@ module Requests
       skipped = made.skipped_on.map(&:iso8601)
       Notify.record(user: @series.payer, kind: "series_accepted", series: @series,
                     data: { starts_at: made.made.starts_at.in_time_zone.iso8601, skipped_dates: skipped, group_class_id: made.made.id })
+      OtherParents.tell_of_class("booked", made.made, [ OtherParents.place(made.made, learner: @series.learner, payer: @series.payer) ], weekly: true)
       Result.new(series: @series, lessons: [], skipped_dates: skipped, declined_names: made.declined_names, ending: nil)
     end
 

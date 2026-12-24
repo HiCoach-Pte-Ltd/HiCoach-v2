@@ -69,7 +69,7 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 share.heading,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
@@ -121,11 +121,16 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
                   onTap: () =>
                       open(ShareLinks.mail(share.heading, share.message)),
                 ),
-                _ShareTarget(
-                  icon: Symbols.ios_share_rounded,
-                  label: 'More',
-                  onTap: () =>
-                      sharing.share(share.message, subject: share.heading),
+                Builder(
+                  builder: (button) => _ShareTarget(
+                    icon: Symbols.ios_share_rounded,
+                    label: 'More',
+                    onTap: () => sharing.share(
+                      share.message,
+                      origin: placeOf(button),
+                      subject: share.heading,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -157,7 +162,8 @@ class LinkAddressBox extends ConsumerStatefulWidget {
 }
 
 class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
-  bool _copied = false;
+  /// What the last press on Copy did, said under the address.
+  String? _said;
 
   @override
   Widget build(BuildContext context) {
@@ -165,8 +171,10 @@ class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
     final large = HcLayout.largeTextOf(context);
     final copy = TextButton(
       onPressed: () async {
-        await ref.read(sharingProvider).copy(widget.url);
-        if (mounted) setState(() => _copied = true);
+        final copied = await copyText(ref.read(sharingProvider), widget.url);
+        if (mounted) {
+          setState(() => _said = copied ? 'Link copied' : copyRefused);
+        }
       },
       child: const Text('Copy', semanticsLabel: 'Copy link'),
     );
@@ -199,14 +207,14 @@ class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
           ),
           // Beside it, large text would leave the link two letters a line.
           if (large) copy,
-          if (_copied)
+          if (_said case final said?)
             Semantics(
               container: true,
               liveRegion: true,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
                 child: Text(
-                  'Link copied',
+                  said,
                   style: HiCoachText.label.copyWith(color: c.ink),
                 ),
               ),

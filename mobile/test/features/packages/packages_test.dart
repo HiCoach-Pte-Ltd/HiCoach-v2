@@ -98,7 +98,11 @@ class _FakeSharing implements Sharing {
   }
 
   @override
-  Future<void> share(String text, {String? subject}) async => shared.add(text);
+  Future<void> share(
+    String text, {
+    required Object origin,
+    String? subject,
+  }) async => shared.add(text);
 }
 
 /// A signed-in coach: the examples answer, and any of [replies] (by method
@@ -807,7 +811,10 @@ void main() {
     final app = packagesApp();
     await openSaved(t, app);
     expect(
-      find.textContaining('and for packages that renew by themselves'),
+      find.textContaining(
+        'If the price goes up or the credit lasts shorter, those students are '
+        'asked first.',
+      ),
       findsOneWidget,
     );
     expect(

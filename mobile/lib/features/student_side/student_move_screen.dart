@@ -170,6 +170,10 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     ref.listen(moveSheetProvider(_key), (_, next) {
       if (next.error case ApiError(status: 404, :final message)) {
         leaveGoneLesson(context, message);
+      } else if (refused(next.error)) {
+        // Cancelled or started since: the lesson's page under this one is as
+        // old, and is read again.
+        ref.read(studentLessonProvider(widget.id).notifier).readAgain();
       }
     });
     final state = ref.watch(moveSheetProvider(_key));
@@ -217,11 +221,12 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                         HiCoachShape.space32,
                       ),
                       child: sheet == null
-                          ? StudentNotLoaded(
+                          ? StudentNotLoaded.ofLesson(
                               state: state,
                               failed: refusalMessage(state.error ?? ''),
                               onRetry: () =>
                                   ref.invalidate(moveSheetProvider(_key)),
+                              onWayOn: _leave,
                             )
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -534,12 +539,12 @@ class MoveTimesDay extends StatelessWidget {
           builder: (context, box) {
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three to a
-            // row on a phone.
-            final least = MediaQuery.textScalerOf(context)
-                .scale(dated ? 152 : 96);
+            // row on a phone. With their day they stay two to a row on an
+            // iPad, where a third split "8:00 am" over two lines.
+            final least = (dated ? 152 : 96) * HcLayout.textSizeOf(context);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
-                .clamp(1, 3);
+                .clamp(1, dated ? 2 : 3);
             final width = (box.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,

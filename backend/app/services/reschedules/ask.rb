@@ -81,6 +81,7 @@ module Reschedules
       limit = @coach.reschedule_times_limit
       refuse("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
       refuse("reason_needed", Copy.refusal("reason_too_long")) if @note && @note.length > NOTE_MAX_LENGTH
+      BlockedWords.check!(@note, code: "reason_needed")
       refuse("slot_not_offered", Copy.refusal("pick_a_time_first")) if @times.empty?
       Identity::Access.check_coach!(@coach)
 
