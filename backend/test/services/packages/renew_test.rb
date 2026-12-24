@@ -725,20 +725,21 @@ module Packages
         coach = first.coach_profile
         CoachEarning.where(coach_profile: coach).delete_all
         coach.withdrawals.destroy_all
-        lesson = owed_for("2026-12-08", promo_code: PromoCode.create!(code: "FREE", percent_off: 100), surcharge_cents: 1_000)
-        assert_equal 7_712, hicoach_paid(lesson)
-        withdrawal = coach.withdrawals.create!(amount_cents: 7_712, status: "requested", requested_at: now, paid_on: now.to_date + 7)
+        lesson = owed_for("2026-12-08", promo_code: PromoCode.create!(code: "NEARLY", percent_off: 99), surcharge_cents: 1_000)
+        # The S$90 with the trip would bring S$85.76; the S$10.80 the card owes brings S$9.41.
+        assert_equal 7_635, hicoach_paid(lesson)
+        withdrawal = coach.withdrawals.create!(amount_cents: 7_635, status: "requested", requested_at: now, paid_on: now.to_date + 7)
 
         PayOwed.call(first, now: now)
 
         assert_equal [ 0, first.hour_cents ], [ Coach::Wallet.available_cents(coach, now), withdrawal.reload.amount_cents ]
         # No payment went back to anyone, so the wallet doesn't say one did.
         shown = -> { Coach::Wallet.new(coach, now: now).call }
-        assert_match(/, less S\$66\.11 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        assert_match(/, less S\$65\.34 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
         CoachEarning.create!(coach_profile: coach, source: "refund", amount_cents: -8_000, earned_at: now)
         assert_equal "You owe S$80 for a payment a student gets back and HiCoach's part of a promo code. " \
                      "It comes off your next earnings, and you can withdraw again once it's cleared.", shown.call[:owed_line]
-        assert_match(/, less S\$66\.11 for a payment a student gets back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        assert_match(/, less S\$65\.34 for a payment a student gets back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
       end
     end
 

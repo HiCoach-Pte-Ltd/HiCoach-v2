@@ -8,6 +8,8 @@ module LessonLinks
   #            (a series: "Hi Lisa, here's Chloe's weekly lesson with me: Wednesdays at 8:00 am from
   #            Wed 16 Dec, at Condo court, East Coast. ..."; one that stops: "... Wednesdays at 8:00 am
   #            from Wed 16 Dec to Wed 24 Feb, 11 lessons, at Condo court, East Coast. ...")
+  # The coach's "Court or meeting point" follows the place, "at Kallang Tennis Centre · Court 3", because
+  # the message goes to one family (question P25). GroupClasses::Share leaves it out: that one is posted in groups.
   module Share
     def self.call(link)
       lesson = link.first_lesson
@@ -29,7 +31,8 @@ module LessonLinks
 
     def self.when_and_where(link, lesson)
       starts_at = lesson.starts_at.in_time_zone
-      place = lesson.location_name
+      # A place the student chose can hold what they typed, such as a unit number: that stays on the page.
+      place = link.place_chosen_by == "student" ? lesson.location_name : Places.line(lesson)
       if (series = link.recurring_series)
         ending = Series::Ending.summary(series, from: series.first_starts_at)
         run = ending ? Copy.run(ending.first_at, ending.last_at, ending.lessons) : "from #{Copy.day(starts_at)}"
