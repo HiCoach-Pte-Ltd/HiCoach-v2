@@ -32,12 +32,14 @@ module Payments
     def what_for = { group_class_place: @lesson, amount_cents: @amount_cents }
     def name = "class"
 
-    # A child's other parent took the place before and gave it up: their hold is let go.
+    # A child's other parent took the place before and gave it up: their hold is let go. Money Airwallex took from them
+    # can't be: staff have it on their list, and the place gets a payment of its own.
     def open_payment
       payment = super
       return payment if payment.nil? || payment.payer_id == @payer.id
 
-      ReleaseHold.new(payment, now: @now).call
+      ReleaseHold.new(payment, now: @now).call unless payment.left_over_payment
+      payment.left_to_staff!(now: @now) if payment.reload.left_over_payment
       nil
     end
   end
