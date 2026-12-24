@@ -185,3 +185,10 @@ Git joins these without a word, and the result is wrong.
 | #1709 with "1 h of your credit is used" and M159 | the line opens with "Daniel has to accept first." |
 | the five with TakenEarly: `payments/chargeback.rb`, `send_refund.rb` | `covered_cents` and `by_hand!` ask `disputes_of(paid)`; else a refund the bank gave back through the credit's dispute is sent |
 | the five: `packages/chargeback.rb` | `Kept.settle` first, then `never_sent_cents(purchase)` |
+| #1742 with the two rows on #1721 | `gave = hicoach_paid?(paid) ? there.sum(&:amount_cents) : beyond_coach(paid, there)`, then less `used` and never more than the refund less what HiCoach paid |
+| #1724 with the classes nobody pays for | `paid_line` leaves out a place still owed for, but not one of a class the coach missed |
+| #1646 with the same | `owed_to_coach?` in, `missed_by_coach?` stays the class's; the line says "Not paid yet" and leaves out who counts when the coach missed it |
+| #1734 with lessons made longer (#1318) | `needs_card_by`: `waits_for_card?(lesson) \|\| declined?(lesson)`; Home asks for no card, or one declined |
+| #1165 with the class's money that goes back (#1158) | `place_lost.rb`: our one `data` for both, then `OtherParents.tell_of_class` |
+| #1173 | lines that open with `payer_name` or `name` in `lower_price`, `late_cancel`, `book_confirmed`, the disagreements and the disputes: `.upcase_first` |
+| #1566 with Q66's new account | `pay_on`, `bank_account_changed` and `standing` stay |

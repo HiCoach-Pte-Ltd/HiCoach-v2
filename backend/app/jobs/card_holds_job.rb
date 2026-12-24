@@ -8,7 +8,8 @@
 # - No lesson goes ahead without its money held (decided 8 Dec 2026): a lesson still without a hold
 #   at its deadline (Payments::PlaceHold.deadline: 24 hours before it starts, or when its free
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
-#   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
+#   wants an approval the student hasn't given, or there is no card. Only when Airwallex can't be reached it waits:
+#   the hold is tried until 12 hours before the lesson (PlaceHold.last_try), and then the coach decides (AskCoach).
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once for each card (lesson_needs_approval), and again when the lesson is moved or gets
 #   dearer meanwhile (tell_new_terms). The one lesson left alone is one whose payer was never set up
@@ -125,18 +126,22 @@ class CardHoldsJob < ApplicationJob
       next if payment&.held?
 
       if lost
-        Payments::AskCoach.new(lesson, lost).call
+        record = Payments::AskCoach.new(lesson, lost).call
+        ask_to_approve(lesson, payment, coach_decides: record) if payment&.status == "needs_action" && nothing_to_do?(lesson)
       elsif at_once
         if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
-      elsif now >= Payments::PlaceHold.deadline(lesson) || (payment&.status == "failed" && !Payments::CardGrace.moved_card_failed?(lesson))
-        # Not out of reach when the card they have was declined before: then it is the card.
-        unreached = (@out_of_reach && !Payments::CardGrace.declined_payment(lesson)) || @asked.out_of_reach?(lesson)
-        Payments::HoldFailed.new(lesson, now: now, out_of_reach: unreached, unsure: @asked.unsure?(lesson)).call
+      elsif @out_of_reach && !Payments::CardGrace.declined_payment(lesson)
+        # Not when the card they have was declined before: then it is the card.
+        Payments::AskCoach.new(lesson, lesson.card_payments.open.last).call if now >= Payments::PlaceHold.last_try(lesson)
+      elsif never_asked?(lesson, payment, now)
+        Payments::AskCoach.new(lesson, payment).call
+      elsif now >= decided_at(lesson, payment) || (payment&.status == "failed" && !Payments::CardGrace.moved_card_failed?(lesson))
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @asked.out_of_reach?(lesson), unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
-        tell_new_terms(lesson, now)
+        tell_new_terms(lesson, payment, now)
       elsif payment.nil? || payment.status == "failed"
         needs_card[lesson] = Payments::CardGrace.add_by(lesson, now)
       end
@@ -146,12 +151,29 @@ class CardHoldsJob < ApplicationJob
     needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
+  # When a lesson with nothing held is cancelled.
+  def decided_at(lesson, payment)
+    payment&.status == "needs_action" ? Payments::PlaceHold.approve_by(lesson, payment) : Payments::PlaceHold.deadline(lesson)
+  end
+
+  # Airwallex was reached only after the last try, and the bank wants an approval nobody was asked for: the coach decides,
+  # as when it still can't be reached. The student is told to fix it (lesson_hold_lost).
+  def never_asked?(lesson, payment, now)
+    last = Payments::PlaceHold.last_try(lesson)
+    payment&.status == "needs_action" && now >= last && decided_at(lesson, payment) == last && !payment.told_before?(last)
+  end
+
+  # Whether the student read that the coach decides because Airwallex couldn't be reached, with nothing for them to do.
+  def nothing_to_do?(lesson)
+    Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_hold_lost").order(:created_at).last&.data&.dig("out_of_reach")
+  end
+
   # The bank wants to approve the hold with the student, who isn't there: they are told once for each
   # payment that needs them (CardPayment#first_asked_id), with the time to approve it by (lesson_needs_approval;
   # Payments::Approval is where they do it). A lesson that goes ahead whatever happens (at_once) has no such
-  # time. The lesson is locked while it is looked up, so that two runs at once (one still waiting for Airwallex when
-  # the next starts) tell them once.
-  def ask_to_approve(lesson, payment, at_once: false)
+  # time, nor one whose coach decides about it (coach_decides, a LostHold). The lesson is locked while it is looked up,
+  # so that two runs at once (one still waiting for Airwallex when the next starts) tell them once.
+  def ask_to_approve(lesson, payment, at_once: false, coach_decides: nil)
     lesson.with_lock("FOR NO KEY UPDATE") do
       next if Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
                           .exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
@@ -160,17 +182,18 @@ class CardHoldsJob < ApplicationJob
                     data: { payment_id: payment.first_asked_id,
                             starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
-                            approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
+                            approve_by: (Payments::PlaceHold.approve_by(lesson, payment).in_time_zone.iso8601 unless at_once || coach_decides),
+                            coach_decides: coach_decides&.status }.compact)
     end
   end
 
   # The lesson was moved, or came to cost more, since they were told of the payment that still waits: they are told again,
   # once for each change, by when to approve it now and how much. Cheaper needs no notice: the page asks for the new
   # amount. A class can't be moved, and its price is fixed, so only lessons need this.
-  def tell_new_terms(lesson, now)
+  def tell_new_terms(lesson, payment, now)
     lesson.with_lock("FOR NO KEY UPDATE") do
       told = Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval").order(:created_at).last.data
-      by = Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601
+      by = Payments::PlaceHold.approve_by(lesson, payment).in_time_zone.iso8601
       cents = Lessons::Payment.new(lesson, now: now).card_cents
       next if told["approve_by"] == by && told["amount_cents"] >= cents
 
@@ -185,7 +208,7 @@ class CardHoldsJob < ApplicationJob
   # before it is tried again.
   def try_hold(lesson, now, lost, at_once:, again_after: nil)
     @out_of_reach = false
-    since = lost ? lost.settled_at : again_after&.before(now)
+    since = lost ? (lost.settled_at if lost.held_at) : again_after&.before(now)
     return if (lost || at_once || again_after) && !worth_trying?(lesson, now, since: since)
 
     Payments::PlaceHold.new(lesson, now: now).call

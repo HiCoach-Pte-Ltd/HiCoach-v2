@@ -20,6 +20,10 @@ module Payments
         group_class.night_check_at - BEFORE_NIGHT_CHECK ].min
     end
 
+    # A place's last try when Airwallex can't be reached. It never waits past the check for too few students, which counts
+    # only places that are paid for.
+    def self.last_try(group_class) = [ super, group_class.night_check_at - BEFORE_NIGHT_CHECK ].min
+
     # amount_cents: the real price, when the class is over and its price is known.
     def initialize(place, now:, amount_cents: GroupClasses::Price.most_for(place.group_class, place.learner_id))
       super(place, now: now, payer: place.payer)
