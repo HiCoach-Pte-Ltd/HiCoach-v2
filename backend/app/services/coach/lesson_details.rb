@@ -133,7 +133,11 @@ module Coach
       return unless Credits::Settle.gone_back?(@lesson)
       return @payment.credit_minutes unless @cancellation
 
-      Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at)) + kept.select { _1.paid_back_minutes.zero? }.sum(&:minutes)
+      back = Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
+      # A lesson the coach cancelled, that was on again since, can still have what came back that time.
+      return back unless Credits::KEPT_REASONS.include?(@cancellation.reason)
+
+      [ back + kept.select { _1.paid_back_minutes.zero? }.sum(&:minutes), @payment.credit_minutes ].min
     end
 
     # What was past its last day and came back for 4 weeks, as the coach cancelled (Settle#keep_expired).
