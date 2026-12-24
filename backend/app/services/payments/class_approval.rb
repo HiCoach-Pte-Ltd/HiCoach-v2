@@ -37,6 +37,10 @@ module Payments
     # Money taken early can pay for this place all the same (TakenEarly).
     def nothing_line = early_line || super
     def approved_line(payment) = early_line || super
+
+    # Someone joining has no place until they approve, and the class can fill up meanwhile.
+    def deadline_line = (reason == :join ? "You have the place once you approve it. It isn't kept for you until then." : super)
+
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is

@@ -41,7 +41,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Who is joining?"
         assert_includes shown, "Visa ending 4242"
-        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price above for the " \
+        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price for the " \
                                "number of students in it, and the rest goes back to your card."
 
         post "#{path}/join", params: { myself: "1" }
@@ -145,6 +145,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
         assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
+        assert_select "[role=alert]", text: "You have the place once you approve it. It isn't kept for you until then."
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
