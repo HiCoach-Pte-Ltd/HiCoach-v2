@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -10,6 +9,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 
@@ -52,8 +52,6 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
     super.dispose();
   }
 
-  void _leave() => context.canPop() ? context.pop() : context.go(widget.back);
-
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'Type your name.');
@@ -68,11 +66,11 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
     try {
       await ref.read(sessionControllerProvider.notifier).saveName(_name.text);
       if (!edit) return;
-      messenger.showSnackBar(const SnackBar(content: Text('Name saved')));
+      messenger.showSnackBar(const SnackBar(content: Text('Name saved.')));
       // As the WhatsApp number's screen: the router reads the session again
       // first, or leaving can bring this screen back.
       await WidgetsBinding.instance.endOfFrame;
-      if (stillOpen(this)) _leave();
+      if (mounted && stillOpen(this)) leaveSaved(context, widget.back);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -127,6 +125,10 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
     textInputAction: TextInputAction.done,
     maxLength: 80,
     errorText: _error,
+    // Being put right: what Save said no longer holds.
+    onChanged: (_) {
+      if (_error != null) setState(() => _error = null);
+    },
     onSubmitted: (_) => _save(),
   );
 

@@ -692,7 +692,7 @@ void main() {
       'trips_start_from': '238801',
       'surcharge_when_no_trip': true,
     });
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a refusal of the distance surcharges goes once what it was about '
@@ -817,7 +817,7 @@ void main() {
       'trips_start_place_id': 'place-1',
       'surcharge_when_no_trip': false,
     });
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a picked start shows its address, and other words lose the '
@@ -866,7 +866,7 @@ void main() {
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(patchSent(app)!['trips_start_place_id'], 'place-1');
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a set-up step opened from Settings has no step count or Skip', (

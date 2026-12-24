@@ -97,8 +97,8 @@ module Coach
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
-                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
+                (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
+                                                    given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
                                  LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
@@ -394,13 +394,14 @@ module Coach
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
     # lesson. Nothing is charged.", never whose account.
+    # When the money had been taken already and came back as credit, "isn't charged" and "Nothing is charged" are left out.
     def reason_line(cancellation)
       payer = @payment.payer_first_name
-      return SwitchedOff::LINE if cancellation.reason == SwitchedOff::REASON
+      return (came_back? ? SwitchedOff::CANCELLED : SwitchedOff::LINE) if cancellation.reason == SwitchedOff::REASON
 
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       by = cancelled_by(cancellation)
-      return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}") if %w[student_holiday coach_holiday].include?(cancellation.reason)
+      return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}".strip) if %w[student_holiday coach_holiday].include?(cancellation.reason)
       happened = happened_words(cancellation)
       return happened if happened
       if by == "student"
@@ -408,13 +409,13 @@ module Coach
 
         return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
       end
-      return Copy.sentences("#{week_skipped_words(by)} #{charge_words(cancellation)}") if cancellation.reason == "week_skipped"
+      return Copy.sentences("#{week_skipped_words(by)} #{charge_words(cancellation)}".strip) if cancellation.reason == "week_skipped"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)
 
       said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
       else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "
       end
-      Copy.sentences("#{said}#{charge_words(cancellation)}")
+      Copy.sentences("#{said}#{charge_words(cancellation)}".strip).presence
     end
 
     # Nobody cancelled a week whose time something else took.
@@ -435,10 +436,19 @@ module Coach
       end
     end
 
+    # Nil when the money had been taken already and came back as credit: the payment's own line says so. Nil too for a
+    # lesson cancelled in the old app (Cancellation#in_old_app?).
     def charge_words(cancellation)
       payer = @payment.payer_first_name
-      cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
+      return "Counts as #{payer}'s late cancellation." if cancellation.charged?
+
+      "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
     end
+
+    # Cancelled in the old app, with no credit to say anything of.
+    def money_in_old_app? = @cancellation&.in_old_app? && @payment.credit_minutes.zero?
+
+    def came_back? = Payments::TakenEarly.came_back?(@lesson)
 
     # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)

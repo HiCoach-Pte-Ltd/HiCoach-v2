@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -12,8 +11,10 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
@@ -271,7 +272,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     try {
       await call();
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsPackages);
+      leaveSaved(context, Routes.settingsPackages);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -307,7 +308,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this package?'),
+        scrollable: true,
+        title: const HcDialogTitle('Delete this package?'),
         content: Text(
           'No one can buy ${package.title} again, and it stops renewing by '
           'itself. Students who already bought it keep their credit.',
@@ -317,10 +319,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
+          const HcDangerAnswer('Delete'),
         ],
       ),
     );
@@ -430,7 +429,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         const HcSectionLabel('When you are paid'),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: 'When you are paid',
           children: [
             HcRadioRow(
               key: const ValueKey('payout-per_lesson'),
@@ -548,7 +546,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         const HcSectionLabel('Sport'),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: 'Sport',
           children: [
             for (final s in data.sports)
               HcRadioRow(
@@ -561,9 +558,13 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ),
         if (_sportError != null) ...[
           const SizedBox(height: HiCoachShape.space4),
-          Text(
-            _sportError!,
-            style: HiCoachText.label.copyWith(color: c.danger),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              _sportError!,
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
           ),
         ],
         const SizedBox(height: HiCoachShape.space24),
@@ -571,7 +572,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       const HcSectionLabel('Hours'),
       const SizedBox(height: HiCoachShape.space8),
       HcRadioList(
-        label: 'Hours',
         children: [
           for (final h in data.hoursChoices)
             HcRadioRow(
@@ -611,7 +611,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ),
       ] else if (_hoursError != null) ...[
         const SizedBox(height: HiCoachShape.space4),
-        Text(_hoursError!, style: HiCoachText.label.copyWith(color: c.danger)),
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            _hoursError!,
+            style: HiCoachText.label.copyWith(color: c.danger),
+          ),
+        ),
       ],
       const SizedBox(height: HiCoachShape.space24),
     ];

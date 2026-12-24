@@ -36,6 +36,7 @@ Rails.application.routes.draw do
         post :finish, on: :collection
       end
       resource :me, only: %i[show update], controller: "me", format: false do
+        post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
       end
@@ -398,6 +399,8 @@ Rails.application.routes.draw do
       resources :chat_openings, only: :index
       resources :group_classes, only: :show
       get "response_times", to: "response_times#index", as: :response_times
+      # What the last runs of the money jobs couldn't do (Admin::TimedWork).
+      get "timed_work", to: "timed_work#index", as: :timed_work
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -571,6 +574,8 @@ Rails.application.routes.draw do
     # "Your name": asked of a login moved without one, and changed later from Account.
     get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
+    get "account/password", to: "passwords#edit", as: :change_password_page
+    post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"

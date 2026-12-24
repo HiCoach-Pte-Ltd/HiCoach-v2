@@ -23,7 +23,7 @@ module Import
         def initialize(error, step = nil)
           rule = error.cause.try(:result)&.error_field(PG::PG_DIAG_CONSTRAINT_NAME)
           place = error.backtrace_locations&.find { _1.path.start_with?(Rails.root.to_s) }
-          super([ "The v1 import stopped and nothing was written: #{error.class}", ("in the step #{step.class.name.demodulize}" if step&.class&.name), rule, place ].compact.join(", "))
+          super([ "The v1 import stopped and nothing was written: #{[ error.class, error.cause&.class ].compact.join(' from ')}", ("in the step #{step.class.name.demodulize}" if step&.class&.name), rule, place ].compact.join(", "))
         end
       end
 

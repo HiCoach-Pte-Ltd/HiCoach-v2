@@ -41,6 +41,13 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
     assert_not iphone.access_lost?
   end
 
+  test "a time that was going on when the iPhone sent its times again keeps its beginning" do
+    iphone = iphone_beside_google
+    rest = [ { "starts_at" => "2026-12-14T10:30:00+08:00", "ends_at" => "2026-12-14T11:30:00+08:00" } ]
+    PhoneCalendars.busy(iphone.allowlisted_jwt, phone_id: PHONE, spans: rest, now: t("2026-12-14 10:30"))
+    assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:30") ] ], times(iphone)
+  end
+
   test "with Google's keys set, a booking doesn't try to read an iPhone, which never loses its access" do
     google.destroy!
     iphone = CalendarConnection.create!(user: daniel, provider: "iphone", phone_id: PHONE, allowlisted_jwt: sign_in_of(daniel))

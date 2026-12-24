@@ -379,14 +379,28 @@ void main() {
     expect(find.text('Get set up'), findsOneWidget);
   });
 
-  testPhone('Remove photo takes it down', (t) async {
-    final m = MediaApp(picker: FakeMediaPicker(), photo: true);
-    await m.open(t);
-    await t.tap(find.text('Remove photo'));
-    await t.pumpAndSettle();
-    expect(m.requestsTo('DELETE', '/api/v1/coach/media/photo'), hasLength(1));
-    expect(find.text('Add a photo'), findsOneWidget);
-  });
+  for (final what in ['photo', 'video']) {
+    testPhone('Remove $what asks first, then takes it down', (t) async {
+      final m = MediaApp(picker: FakeMediaPicker(), photo: true, video: true);
+      await m.open(t);
+      final path = '/api/v1/coach/media/$what';
+      Future<void> tap(String text) async {
+        await t.ensureVisible(find.text(text).last);
+        await t.tap(find.text(text).last);
+        await t.pumpAndSettle();
+      }
+
+      await tap('Remove $what');
+      expect(find.text('Remove your $what?'), findsOneWidget);
+      await tap('Keep it');
+      expect(m.requestsTo('DELETE', path), isEmpty);
+
+      await tap('Remove $what');
+      await tap('Remove $what');
+      expect(m.requestsTo('DELETE', path), hasLength(1));
+      expect(find.text('Add a $what'), findsOneWidget);
+    });
+  }
 
   group('leaving before the answer', () {
     testPhone('a video is still attached', (t) async {

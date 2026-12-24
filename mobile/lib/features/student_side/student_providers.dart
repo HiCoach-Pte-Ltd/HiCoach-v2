@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
 import '../../core/api/api_client.dart';
 import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
@@ -454,17 +455,24 @@ class ReviewController extends AsyncNotifier<ReviewScreen> {
   );
 
   /// [stars] is null until one is picked: the API says what to pick. Sent
-  /// twice, the API keeps one review.
+  /// twice, the API keeps one review. Only what is in [changed] (`stars`,
+  /// `words`, `anonymous`) is changed: the rest may be newer on the server.
   Future<String> save(
     int? stars,
     String words, {
     required bool anonymous,
+    required List<String> changed,
   }) async {
     final json = await ref
         .read(apiClientProvider)
         .put(
           reviewPath(slug),
-          body: {'stars': stars, 'words': words, 'anonymous': anonymous},
+          body: {
+            'stars': stars,
+            'words': words,
+            'anonymous': anonymous,
+            'changed': changed,
+          },
         );
     return _answer(json).notice;
   }
@@ -721,12 +729,23 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
     (api) => api.post(_children, body: {'name': name, 'birth_year': birthYear}),
   );
 
-  Future<String> change(String id, String name, int? birthYear) => _change(
-    (api) => api.patch(
-      '$_children/$id',
-      body: {'name': name, 'birth_year': birthYear},
-    ),
-  );
+  /// Sends only what was changed on [child]'s card: the rest may be newer on
+  /// the server, changed on another phone or by the other parent.
+  Future<String> change(ChildEntry child, String name, int? birthYear) =>
+      _change(
+        (api) => api.patch(
+          '$_children/${child.id}',
+          body: {
+            // What the card showed: changed since by the other parent, it is
+            // refused, with what it is now.
+            if (name != child.name) ...{'name': name, 'shown_name': child.name},
+            if (birthYear != child.birthYear) ...{
+              'birth_year': birthYear,
+              'shown_birth_year': '${child.birthYear ?? ''}',
+            },
+          },
+        ),
+      );
 
   Future<String> remove(String id) =>
       _change((api) => api.delete('$_children/$id'));
@@ -974,12 +993,16 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
   Future<String> change(String id, MyHolidayReview review) => _change(
     (api) => api.patch(
       '$holidaysPath/$id',
-      body: {'starts_on': review.startsOn, 'ends_on': review.endsOn},
+      body: {
+        'starts_on': review.startsOn,
+        'ends_on': review.endsOn,
+        ...review.seen,
+      },
     ),
   );
 
-  Future<String> remove(String id) =>
-      _change((api) => api.delete('$holidaysPath/$id'));
+  Future<String> remove(String id, MyHolidayReview review) =>
+      _change((api) => api.delete('$holidaysPath/$id', body: review.seen));
 
   Future<MyHolidayReview> _review(
     String path,
@@ -991,7 +1014,14 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
   Future<String> _change(
     Future<Map<String, dynamic>> Function(ApiClient api) send,
   ) async {
-    final json = await send(ref.read(apiClientProvider));
+    final Map<String, dynamic> json;
+    try {
+      json = await send(ref.read(apiClientProvider));
+    } on ApiError catch (e) {
+      // The refusal says the dates there are now: so does the list.
+      if (e.code == 'holiday_changed' && ref.mounted) ref.invalidateSelf();
+      rethrow;
+    }
     final screen = MyHolidays.fromJson(jsonMap(json, 'screen'));
     final notice = jsonString(json, 'notice');
     if (!ref.mounted) return notice;
@@ -1033,13 +1063,18 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   late ApiClient _api;
 
   /// What Airwallex's card screen needs to save a card. Nothing is saved
-  /// until [save].
-  Future<CardSession> setup() async => CardSession.fromJson(
-    jsonMap(
-      await ref.read(apiClientProvider).post('$cardPath/setup', asks: true),
-      'session',
-    ),
-  );
+  /// until [save]. Null when the server found a card added before whose
+  /// answer was lost: it is saved now, and the screen shows it.
+  Future<CardSession?> setup() async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$cardPath/setup', asks: true);
+    if (jsonOptMap(json, 'session') case final session?) {
+      return CardSession.fromJson(session);
+    }
+    _show(CardScreen.fromJson(jsonMap(json, 'screen')));
+    return null;
+  }
 
   /// Airwallex's screen finished: the server checks the card with Airwallex
   /// and keeps it, paying what is owed with it. Sent twice, it answers the

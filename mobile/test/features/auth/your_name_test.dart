@@ -139,6 +139,6 @@ void main() {
     expect(name, 'Mei Lin Tan');
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
     expect(find.text('Mei Lin Tan'), findsWidgets);
-    expect(find.text('Name saved'), findsWidgets);
+    expect(find.text('Name saved.'), findsWidgets);
   });
 }

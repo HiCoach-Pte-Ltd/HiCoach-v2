@@ -11,17 +11,25 @@ module Api
           render json: page
         end
 
-        # PATCH /api/v1/coach/calendar {blocking_ids}: the calendars whose busy times block lesson
-        # times. Busy times are read again at once.
+        # PATCH /api/v1/coach/calendar {blocking_ids, changed}: the calendars whose busy times block lesson
+        # times. changed: the ones the coach ticked or unticked; the others stay as they are now, as another
+        # phone may have changed them since (not sent: all). Busy times are read again at once.
         def update
           connection = current_user.calendar_connections.google.order(:created_at).last
           return render_error(:not_found, "not_found", Copy.refusal("calendar_not_connected")) unless connection
 
           ids = Array(params[:blocking_ids]).map(&:to_s)
-          known = connection.calendars.map { _1["id"] }
-          raise ::Requests::Refused.new("calendar_pick", Copy.refusal("calendar_pick")) unless (ids - known).empty?
+          connection.with_lock do
+            if params[:changed].is_a?(Array)
+              changed = params[:changed].map(&:to_s)
+              kept = connection.blocking_calendar_ids - changed
+              ids = kept | (ids & changed)
+            end
+            known = connection.calendars.map { _1["id"] }
+            raise ::Requests::Refused.new("calendar_pick", Copy.refusal("calendar_pick")) unless (ids - known).empty?
 
-          connection.update!(blocking_ids: ids.uniq)
+            connection.update!(blocking_ids: ids.uniq)
+          end
           read_busy_times(connection)
           render json: page
         rescue ::Requests::Refused => e
