@@ -10,6 +10,7 @@ class NightImportTest < ActiveSupport::TestCase
   GCLOUD = <<~'SH'.freeze
     #!/usr/bin/env bash
     echo "$*" >> "$FAKE/calls"
+    if [ -n "${QUIETLY:-}" ] && [[ "$*" == "$QUIETLY"* ]]; then exit 1; fi
     case "$*" in
       "projects describe"*) echo 222 ;;
       "sql instances describe"*state*) echo RUNNABLE ;;
@@ -55,6 +56,17 @@ class NightImportTest < ActiveSupport::TestCase
     assert_not well
     assert_match(/STOPPED: A step is still running at Google \(the-other\)/, said)
     assert_no_match(/jobs deploy|jobs execute|backups create/, calls)
+  end
+
+  test "a command of Google's that fails without a word doesn't leave a screen that just ends" do
+    said, well, = run_it("live import dry", QUIETLY: "projects describe hicoach-live --format")
+    assert_not well
+    assert_match(/STOPPED: this ended before it was done. Run the same command again/, said)
+    # A check that failed has said so itself.
+    said, well, = run_it("live import check", QUIETLY: "run jobs execute")
+    assert_not well
+    assert_match(/The step ended with an error/, said)
+    assert_no_match(/STOPPED/, said)
   end
 
   test "nothing runs for a word it doesn't know, without the words typed, or with the jobs on" do

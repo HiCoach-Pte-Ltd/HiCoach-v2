@@ -128,15 +128,17 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     assert_equal lesson_json, lesson_screen
   end
 
-  test "sent twice by a bad connection: the second is refused, and nothing is reported or told twice" do
+  test "sent twice by a bad connection: it answers as the first time, and nothing is reported or told twice" do
     reserve_credit
     travel_to t("2026-12-12 11:12")
     report
     assert_response :ok
+    assert_same_when_sent_again(at: t("2026-12-12 11:13"))
+    tom = tom_headers
     before = changed
 
-    travel_to t("2026-12-12 11:13")
-    report
+    # Tom, who didn't report it, reads that it is reported.
+    report(headers: tom)
     assert_equal NOT_REPORTABLE, [ response.status, *error ]
     screen
     assert_equal NOT_REPORTABLE, [ response.status, *error ]
@@ -179,7 +181,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     assert_equal "withdrawn", lesson.no_show_report.status
   end
 
-  test "taken back twice: the second is refused and nothing changes" do
+  test "taken back twice: it answers as the first time and nothing changes" do
     reserve_credit
     travel_to t("2026-12-12 11:12")
     report
@@ -187,11 +189,8 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     take_back
     assert_response :ok
     assert_equal [ [ 60, "reserved" ] ], CreditUse.where(lesson: lesson).pluck(:minutes, :status)
-    before = changed
 
-    take_back
-    assert_equal NOT_WAITING, [ response.status, *error ]
-    assert_equal before, changed
+    assert_same_when_sent_again
     assert_equal 1, Notification.where(user: users(:daniel), kind: "no_show_withdrawn").count
   end
 

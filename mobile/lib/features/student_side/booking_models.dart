@@ -309,8 +309,8 @@ class BookingScreen {
   /// The general one, before a start is picked.
   final String moneyLine;
 
-  /// "You add a card next. Nothing is taken when you add it."; null with a
-  /// card, or while payments are off.
+  /// "You add a card next. Nothing is taken when you add your card."; null
+  /// with a card, or while payments are off.
   final String? cardLine;
 
   /// "Book now", and "Sending your booking" while it is on its way.

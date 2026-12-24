@@ -144,7 +144,6 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
                 onChanged: (i) => setState(() => _nightBefore = i == 1),
               ),
             HcRadioList(
-              label: kind.title,
               children: [
                 for (final choice in choices)
                   HcRadioRow(

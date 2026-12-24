@@ -24,7 +24,9 @@ namespace :v1 do
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
     # Postgres counts its tables by itself now and then. Done while the import was still writing, that count says 0 rows, and
     # v1:check then took minutes instead of seconds (docs/deploy/cutover.md, "How long each step took"). It changes no row.
-    ApplicationRecord.connection.execute("ANALYZE") if ENV["WRITE"] == "1"
+    # HiCoach's own tables by name: for the others Postgres says "permission denied", which on the page means a bad copy.
+    connection = ApplicationRecord.connection
+    connection.execute("ANALYZE #{connection.tables.map { connection.quote_table_name(_1) }.join(', ')}") if ENV["WRITE"] == "1"
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
          Import::V1::ContactScrub::Refused, Import::V1::AboutCoaches::ColumnsNotAsExpected => error
     abort error.message
@@ -42,7 +44,7 @@ namespace :v1 do
     end
     Import::V1::Emptying.new(money_rows: rows, people: people, settled: ENV.fetch("SETTLED", "").split(",")).check!
     Import::V1::Emptying.empty!
-    puts "v2 is empty. Put the staff list back next (bin/rails admin:payout_approver EMAIL=...)."
+    puts "v2 is empty. Put the staff list back next: bash live.sh staff (on another server: bin/rails admin:payout_approver EMAIL=...)."
   rescue Import::V1::Emptying::Refused => error
     abort error.message
   end

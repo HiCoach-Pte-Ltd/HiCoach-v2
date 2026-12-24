@@ -358,7 +358,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   test "with no card, Lisa sees the times and the details; sending the request leads to hicoach.app's card page" do
     with_payments do
       screen = ask
-      assert_equal [ "open", nil, nil, nil, "You add a card next. Nothing is taken when you add it." ],
+      assert_equal [ "open", nil, nil, nil, "You add a card next. Nothing is taken when you add your card." ],
                    screen.values_at("state", "state_line", "web_label", "web_url", "card_line")
 
       send_it(times: [ SUNDAY ])

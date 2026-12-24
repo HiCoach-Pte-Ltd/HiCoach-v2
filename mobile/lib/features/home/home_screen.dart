@@ -656,7 +656,7 @@ class _RequestsState extends ConsumerState<_Requests> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
+          HcTapSemantics(
             button: true,
             expanded: _open,
             label: '$count ${title.toLowerCase()}, $names',
@@ -872,7 +872,8 @@ class _StudentsCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: HiCoachShape.space16),
-                Semantics(
+                HcTapSemantics(
+                  inBuilder: true,
                   button: true,
                   onTap: () => context.go(Routes.earningsStudents),
                   child: _SeeMore('See all rankings', color: c.emerald700),

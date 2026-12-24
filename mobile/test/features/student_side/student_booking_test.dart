@@ -1821,7 +1821,8 @@ void main() {
 
     // Joshua, 22 Dec 2026: "Pick time first".
     group('no card yet:', () {
-      const next = 'You add a card next. Nothing is taken when you add it.';
+      const next =
+          'You add a card next. Nothing is taken when you add your card.';
       const asking = 'Add a card and your booking goes to Daniel.';
       const creditFirst =
           'Lessons are paid by card, after any credit you have with Daniel.';
