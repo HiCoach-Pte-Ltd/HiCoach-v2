@@ -18,11 +18,13 @@ module Student
 
       request = lesson.reschedule_requests.where(status: "waiting", requested_by_id: lesson.coach_profile.user_id)
                       .includes(:reschedule_request_times, :reschedule_request_weeks).first
-      new(request, now: now) if request
+      new(request, user, now: now) if request
     end
 
-    def initialize(request, now:)
+    # user: who reads it, the one who pays or another parent.
+    def initialize(request, user, now:)
       @request = request
+      @user = user
       @lesson = request.lesson
       @now = now
     end
@@ -37,7 +39,7 @@ module Student
 
     # The sentences under the title.
     def lines
-      [ change_line, *week_lines, stays_line, "Moving a lesson is free." ].compact
+      [ change_line, *week_lines, stays_line, "Moving a lesson is free.", late_line ].compact
     end
 
     # The times to pick from, earliest first.
@@ -81,6 +83,10 @@ module Student
       return "New time: #{Copy.day_time(@request.new_starts_at)}." unless series_change?
 
       ChangeLines.change(@request)
+    end
+
+    def late_line
+      LateNewTime.line(@lesson, @user, @request.times.map(&:starts_at), accepts: "you accept", now: @now)
     end
 
     def week_lines = ChangeLines.weeks(@request)

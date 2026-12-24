@@ -8,10 +8,11 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/models/json_fields.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/told.dart';
 
 /// The answer of `GET /api/v1/coach/earnings_trend` (docs/api/README.md),
 /// parsed strictly: a missing key or a wrong type is a [FormatException].
@@ -134,15 +135,7 @@ final earningsTrendProvider = FutureProvider.autoDispose
       final json = await ref
           .watch(apiClientProvider)
           .get('/api/v1/coach/earnings_trend', query: {'period': ?period});
-      try {
-        return EarningsTrend.fromJson(json);
-      } on FormatException {
-        throw const ApiError(
-          'unexpected_response',
-          'The server sent something the app does not understand.',
-          200,
-        );
-      }
+      return readAnswer(() => EarningsTrend.fromJson(json));
     });
 
 /// Home's earnings graph (docs/requirements.md, "An earnings trend graph on
@@ -173,9 +166,11 @@ class _EarningsTrendCardState extends ConsumerState<EarningsTrendCard> {
 
     final Widget body;
     if (trend == null && state.hasError) {
-      final failed = Text(
-        "Couldn't load your earnings.",
-        style: HiCoachText.label.copyWith(color: c.grey),
+      final failed = HcTold(
+        child: Text(
+          "Couldn't load your earnings.",
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
       );
       final reload = TextButton(
         onPressed: () => ref.invalidate(earningsTrendProvider(period)),
@@ -283,6 +278,7 @@ class _TrendBody extends StatelessWidget {
               if (t.totalLine != null)
                 Text(
                   t.totalLine!,
+                  semanticsLabel: SgFormat.spoken(t.totalLine!),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
               EarningsTrendGraph(trend: t),
@@ -330,6 +326,7 @@ class _EarningsTrendGraphState extends State<EarningsTrendGraph> {
               Expanded(
                 child: Text(
                   t.averageLine!,
+                  semanticsLabel: SgFormat.spoken(t.averageLine!),
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ),
@@ -341,6 +338,9 @@ class _EarningsTrendGraphState extends State<EarningsTrendGraph> {
           Text(
             points[_picked ?? points.length - 1].readout,
             key: const ValueKey('trend-readout'),
+            semanticsLabel: SgFormat.spoken(
+              points[_picked ?? points.length - 1].readout,
+            ),
             style: HiCoachText.label.copyWith(
               color: c.emerald800,
               fontWeight: FontWeight.w600,
@@ -486,8 +486,9 @@ class _TrendChart extends StatelessWidget {
                           Expanded(
                             child: Semantics(
                               container: true,
+                              button: true,
                               selected: picked == i,
-                              label: points[i].readout,
+                              label: SgFormat.spoken(points[i].readout),
                               onTap: () => onPick(i),
                               child: const SizedBox.expand(),
                             ),
@@ -574,26 +575,33 @@ class _TrendPainter extends CustomPainter {
     }
 
     // The labels under the graph: about five, spread evenly, always the
-    // first and the last, none crowding the last.
+    // first and the last, none crowding the last. A wide last one ("Jan
+    // 2027") ends where the graph does, clear of the card's edge.
     final lastIndex = points.length - 1;
     final step = math.max(1, (lastIndex / 4).ceil());
-    for (var i = 0; i < points.length; i++) {
+    var nextStart = double.infinity;
+    for (var i = lastIndex; i >= 0; i--) {
       final labelled =
           i == 0 ||
           i == lastIndex ||
           (i % step == 0 && lastIndex - i >= step / 2);
       if (!labelled) continue;
-      _text(
-        canvas,
+      final label = _label(
         points[i].label,
-        Offset(layout.x(i) - 32, plotBottom + 6),
         HiCoachText.caption.copyWith(
           color: picked == i ? c.ink : c.grey,
           fontWeight: picked == i ? FontWeight.w600 : null,
         ),
-        width: 64,
-        align: TextAlign.center,
       );
+      final start = math.min(
+        layout.x(i) - label.width / 2,
+        size.width - label.width,
+      );
+      if (start + label.width + 4 <= nextStart) {
+        label.paint(canvas, Offset(start, plotBottom + 6));
+        nextStart = start;
+      }
+      label.dispose();
     }
 
     // Everything right of the reveal is hidden while the line draws in.
@@ -739,6 +747,13 @@ String _compact(int cents) {
       : k.toStringAsFixed(1);
   return '${dollars < 0 ? '−' : ''}S\$${text.replaceFirst('-', '')}k';
 }
+
+TextPainter _label(String text, TextStyle style) => TextPainter(
+  text: TextSpan(text: text, style: style),
+  textDirection: TextDirection.ltr,
+  maxLines: 1,
+  ellipsis: '…',
+)..layout(maxWidth: 64);
 
 void _text(
   Canvas canvas,

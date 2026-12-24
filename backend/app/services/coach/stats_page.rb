@@ -29,14 +29,14 @@ module Coach
 
     def this_month? = @period.month? && @period.now?
 
-    # {title, line: "64% taken", parts, note: "Your average month is 58%"}; line is nil and note says
-    # why when no hour was open.
+    # {title, line: "64% taken", parts, note: "Your average month is 58%", opens}; line is nil and note says
+    # why when no hour was open. opens: "weekly_hours" when note sends the coach there, else nil.
     def hours
       split = @open_hours.past(@period.from, @period.to)
       title = this_month? ? "Your open hours, #{@now.strftime('%B')} so far" : "Your open hours #{@period.words}"
-      return { title: title, line: nil, parts: [], note: no_hours_note } unless split.open.positive?
+      return { title: title, line: nil, parts: [], note: no_hours_note, opens: ("weekly_hours" if no_weekly_hours?) } unless split.open.positive?
 
-      { title: title, line: "#{split.lessons_percent}% taken", parts: parts(split, free: "Free"), note: average_note }
+      { title: title, line: "#{split.lessons_percent}% taken", parts: parts(split, free: "Free"), note: average_note, opens: nil }
     end
 
     # {title: "Rest of December", parts}, or nil when the month is over or has no open hour left.
@@ -58,10 +58,12 @@ module Coach
     end
 
     def no_hours_note
-      return "Set your weekly hours in Settings to see how full they are." if @coach.weekly_availabilities.empty?
+      return "Set your weekly hours in Settings to see how full they are." if no_weekly_hours?
 
       @taught.first_on ? "No open hours in this time." : "This fills in after your first lesson."
     end
+
+    def no_weekly_hours? = @coach.weekly_availabilities.empty?
 
     # Over the last 12 months that are over, whatever period is shown.
     def average_note

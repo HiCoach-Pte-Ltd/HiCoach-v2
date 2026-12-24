@@ -7,7 +7,9 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
@@ -378,6 +380,7 @@ class _DetailCard extends StatelessWidget {
                 child: Text(
                   d.line,
                   key: const ValueKey('away-line'),
+                  semanticsLabel: SgFormat.spoken(d.line),
                   style: HiCoachText.labelStrong.copyWith(color: color),
                 ),
               ),
@@ -447,33 +450,28 @@ class _Line extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: c.line)),
         ),
-        child: Row(
+        child: HcLabelAndValue(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: HiCoachShape.space12,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
-                  ),
-                  if (sub != null) Text(sub!, style: small),
-                ],
+          label: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              if (sub != null) Text(sub!, style: small),
+            ],
+          ),
+          value: Column(
+            crossAxisAlignment: HcLayout.largeTextOf(context)
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.end,
+            children: [
+              Text(
+                amount,
+                semanticsLabel: SgFormat.spoken(amount),
+                style: HiCoachText.bodyStrong.copyWith(color: color),
               ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  amount,
-                  style: HiCoachText.bodyStrong.copyWith(color: color),
-                ),
-                if (count != null) Text(count!, style: small),
-              ],
-            ),
-          ],
+              if (count != null) Text(count!, style: small),
+            ],
+          ),
         ),
       ),
     );

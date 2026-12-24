@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/app/router.dart';
@@ -9,6 +11,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/small_large.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'schedule_support.dart';
 
 Finder semantic(String label) => find.bySemanticsLabel(label);
@@ -24,7 +28,7 @@ void main() {
     final app = scheduleApp();
     await openSchedule(t, app);
     for (final s in [
-      'This week · Mon 7 – Sun 13 Dec',
+      'This week · Sat 12 – Sun 13 Dec',
       'Mon 14 – Sun 20 Dec',
       'Mon 21 – Sun 27 Dec',
       'Mon 28 Dec – Sun 3 Jan',
@@ -81,6 +85,33 @@ void main() {
     handle.dispose();
   });
 
+  testPhone(
+    'on the first of a month, today is the number alone in its circle',
+    (t) async {
+      final handle = t.ensureSemantics();
+      await openSchedule(t, scheduleApp(now: DateTime.utc(2027, 1, 1, 1)));
+      expect(semantic('Fri 1 Jan, today'), findsOneWidget);
+      expect(find.text('1 Jan'), findsNothing);
+      expect(find.text('1'), findsOneWidget);
+      handle.dispose();
+    },
+  );
+
+  testPhone('with large text the seven days of Day view are one size', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    await openSchedule(t, scheduleApp());
+    await t.tap(find.text('Day'));
+    await t.pumpAndSettle();
+    await smallPhoneLargeText(t);
+    final heights = {
+      for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+        t.getRect(find.text(day)).height.round(),
+    };
+    expect(heights, hasLength(1));
+  });
+
   testPhone('day view shows today and "No more lessons today"', (t) async {
     final handle = t.ensureSemantics();
     await openSchedule(t, scheduleApp());
@@ -99,15 +130,80 @@ void main() {
     expect(find.text('Alex Tan'), findsOneWidget);
     expect(find.text('Reschedule requested'), findsOneWidget);
     expect(find.text('Marcus Tan'), findsNothing);
-    // A day with nothing on.
+    // A past day with nothing on is no time to fill.
     await t.tap(semantic('Mon 7 Dec'));
     await t.pumpAndSettle();
-    expect(find.text('Free day'), findsOneWidget);
-    expect(find.text('No lessons this day'), findsNothing);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons'), findsOneWidget);
+    expect(find.text('Free day'), findsNothing);
+    expect(find.text('Send a lesson link'), findsNothing);
+    // A day to come with nothing on: the link starts on that day.
+    await t.tap(find.byTooltip('Next week'));
+    await t.pumpAndSettle();
+    await t.tap(semantic('Fri 18 Dec'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(HcEmptyStateCard, 'Free day'), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
     await t.pumpAndSettle();
     expect(find.text('Send lesson link'), findsOneWidget); // New lesson
+    expect(find.text('Fri 18 Dec'), findsOneWidget);
     handle.dispose();
+  });
+
+  testPhone('a holiday or busy time is not a free day', (t) async {
+    final handle = t.ensureSemantics();
+    await openSchedule(t, scheduleApp());
+    await t.tap(find.text('Day'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Next week'));
+    await t.pumpAndSettle();
+    // Busy in Google Calendar from 7 to 9 pm, free before it.
+    await t.tap(semantic('Tue 15 Dec'));
+    await t.pumpAndSettle();
+    expect(find.text('Busy · Google Calendar'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons'), findsOneWidget);
+    expect(find.text('Free day'), findsNothing);
+    expect(find.text('Send a lesson link'), findsOneWidget);
+    // On holiday: nothing to send a link for.
+    await t.tap(find.byTooltip('Next week'));
+    await t.pumpAndSettle();
+    await t.tap(semantic('Fri 25 Dec'));
+    await t.pumpAndSettle();
+    expect(find.text('Holiday · Thu 24 – Sun 27 Dec'), findsOneWidget);
+    expect(find.text('Free day'), findsNothing);
+    expect(find.text('Send a lesson link'), findsNothing);
+    handle.dispose();
+  });
+
+  testPhone('this week starts at today, with an earlier lesson that still '
+      'needs an answer', (t) async {
+    final schedule = example('coach_schedule');
+    final lessons = (schedule['lessons'] as List).cast<Map<String, dynamic>>();
+    Map<String, dynamic> past(String who, String status) =>
+        (deepCopy(lessons[0]) as Map<String, dynamic>)
+          ..['learner_name'] = who
+          ..['starts_at'] = '2026-12-10T09:00:00+08:00'
+          ..['ends_at'] = '2026-12-10T10:00:00+08:00'
+          ..['status'] = status;
+    lessons.insertAll(0, [
+      past('Ended Tan', 'completed'),
+      past('Asking Lim', 'waiting_for_coach'),
+    ]);
+    await openSchedule(t, scheduleApp(schedule: schedule));
+    expect(find.text('Marcus Tan'), findsOneWidget); // today
+    expect(find.text('Asking Lim'), findsOneWidget);
+    expect(find.text('Ended Tan'), findsNothing);
+  });
+
+  testPhone('a week with nothing left says so', (t) async {
+    final schedule = example('coach_schedule');
+    final lessons = (schedule['lessons'] as List).cast<Map<String, dynamic>>();
+    lessons.removeRange(0, 4); // Sat 12 and Sun 13 Dec
+    await openSchedule(t, scheduleApp(schedule: schedule));
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'Nothing more this week'),
+      findsOneWidget,
+    );
+    expect(find.text('Free week'), findsNothing);
   });
 
   testPhone('a week with no lessons says Free week and offers a link', (
@@ -115,7 +211,7 @@ void main() {
   ) async {
     final schedule = example('coach_schedule')..['lessons'] = [];
     await openSchedule(t, scheduleApp(schedule: schedule));
-    expect(find.text('Free week'), findsWidgets);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Free week'), findsWidgets);
     expect(find.text('No lessons this week'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link').first);
     await t.pumpAndSettle();
@@ -335,6 +431,11 @@ void main() {
         matching: find.text(text),
       );
       expect(chip('Stopped by weather'), findsOneWidget);
+      // Grey words, as a lesson that is over.
+      expect(
+        t.widget<Text>(find.text("Beginners' clinic").first).style?.color,
+        HiCoachColors.brand.grey,
+      );
       await t.tap(find.text('Day'));
       await t.pumpAndSettle();
       expect(

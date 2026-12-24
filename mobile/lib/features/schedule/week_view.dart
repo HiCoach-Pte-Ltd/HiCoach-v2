@@ -15,6 +15,7 @@ import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/class_card.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/page_list.dart';
@@ -431,13 +432,16 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isToday = _sameDay(day, today);
+    // The first of a month also says the month, as the design draws it ("1 Jan",
+    // in the caption size). Not today: it doesn't fit in the circle.
+    final withMonth = day.day == 1 && !isToday;
     final label = [
       SgFormat.day(day),
       if (isToday) 'today',
       if (holiday) 'holiday',
       ?lessonsAndClasses(lessons, classes),
     ].join(', ');
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,
@@ -464,17 +468,14 @@ class _Cell extends StatelessWidget {
                 // width is too narrow (200% text).
                 child: HcWholeText(
                   alignment: Alignment.center,
-                  // The first of a month also says the month, as the design
-                  // draws it ("1 Jan", in the caption size).
-                  day.day == 1
+                  withMonth
                       ? '1 ${SgFormat.day(day).split(' ').last}'
                       : '${day.day}',
-                  style:
-                      (day.day == 1 ? HiCoachText.caption : HiCoachText.label)
-                          .copyWith(
-                            color: holiday && !isToday ? c.grey : c.ink,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  style: (withMonth ? HiCoachText.caption : HiCoachText.label)
+                      .copyWith(
+                        color: holiday && !isToday ? c.grey : c.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
               const SizedBox(height: 2),
@@ -517,35 +518,35 @@ class _Week extends StatelessWidget {
     final sunday = addDays(monday, 6);
     bool inWeek(DateTime day) => !day.isBefore(monday) && !day.isAfter(sunday);
     final thisWeek = inWeek(today);
-    final title =
-        '${thisWeek ? 'This week · ' : ''}${dayRange(monday, sunday)}';
+    // Upcoming starts at today: the days before it are under Completed and,
+    // from the grid, in Day view.
+    final from = thisWeek ? today : monday;
+    final title = '${thisWeek ? 'This week · ' : ''}${dayRange(from, sunday)}';
+    bool shown(DateTime day) => inWeek(day) && !day.isBefore(from);
 
     final entries = <_Entry>[
       for (final l in data.lessons)
-        if (inWeek(sgDay(l.startsAt)))
+        if (shown(sgDay(l.startsAt)) || (inWeek(sgDay(l.startsAt)) && _asks(l)))
           _Entry(
             SgFormat.toSingapore(l.startsAt),
             _LessonRow(lesson: l, monday: monday, today: today),
           ),
       for (final g in data.groupClasses)
-        if (inWeek(sgDay(g.startsAt)))
+        if (shown(sgDay(g.startsAt)))
           _Entry(
             SgFormat.toSingapore(g.startsAt),
-            _ClassRow(
-              groupClass: g,
-              monday: monday,
-              over: g.ended != null || sgDay(g.startsAt).isBefore(today),
-            ),
+            _ClassRow(groupClass: g, monday: monday, over: g.ended != null),
           ),
       for (final b in data.busy)
-        if (inWeek(sgDay(b.startsAt)))
+        if (shown(sgDay(b.endsAt)) && inWeek(sgDay(b.startsAt)))
           _Entry(
             SgFormat.toSingapore(b.startsAt),
             ScheduleBusyRow(busy: b, label: data.busyLabel, showDay: true),
           ),
       // A holiday shows once, in the first week it reaches in this range.
       for (final h in data.holidays)
-        if (inWeek(h.startsOn.isBefore(data.from) ? data.from : h.startsOn))
+        if (!h.endsOn.isBefore(from) &&
+            inWeek(h.startsOn.isBefore(data.from) ? data.from : h.startsOn))
           _Entry(h.startsOn, ScheduleHolidayRow(holiday: h)),
     ]..sort((a, b) => a.sortKey.compareTo(b.sortKey));
     return Column(
@@ -554,36 +555,18 @@ class _Week extends StatelessWidget {
         HcSectionLabel(title),
         const SizedBox(height: HiCoachShape.space8),
         if (entries.isEmpty)
-          const _NothingBooked()
+          HcEmptyStateCard(
+            // The week began before today, and only the days left are free.
+            title: from != monday ? 'Nothing more this week' : 'Free week',
+            text: '',
+            actionLabel: 'Send a lesson link',
+            onAction: () => context.go(Routes.lessonLinkFrom(1)),
+          )
         else
           HcList(children: [for (final e in entries) e.widget]),
       ],
     );
   }
-}
-
-/// A week with nothing on: a calm line and the next step.
-class _NothingBooked extends StatelessWidget {
-  const _NothingBooked();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          'Free week',
-          style: HiCoachText.caption.copyWith(color: context.colors.grey),
-        ),
-      ),
-      Flexible(
-        child: TextButton(
-          onPressed: () => context.go(Routes.lessonLinkFrom(1)),
-          style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-          child: const Text('Send a lesson link'),
-        ),
-      ),
-    ],
-  );
 }
 
 class _DateAndTime extends StatelessWidget {
@@ -636,6 +619,14 @@ class _DateAndTime extends StatelessWidget {
 /// - none and grey words, a lesson that is over (done, cancelled, declined).
 enum _RowWeight { needsAnswer, today, plain, over }
 
+/// Whether [lesson] waits for the coach's answer.
+bool _asks(LessonCard lesson) => switch (StatusChipKind.forLesson(lesson)) {
+  StatusChipKind.requested ||
+  StatusChipKind.waitingForYou ||
+  StatusChipKind.rescheduleRequested => true,
+  _ => false,
+};
+
 class _LessonRow extends StatelessWidget {
   const _LessonRow({
     required this.lesson,
@@ -655,6 +646,7 @@ class _LessonRow extends StatelessWidget {
     StatusChipKind.stoppedByWeather ||
     StatusChipKind.cancelled ||
     StatusChipKind.cancelledLate ||
+    StatusChipKind.expired ||
     StatusChipKind.declined => _RowWeight.over,
     StatusChipKind.confirmed || StatusChipKind.rescheduleSent =>
       day == today ? _RowWeight.today : _RowWeight.plain,
@@ -670,7 +662,7 @@ class _LessonRow extends StatelessWidget {
         ? _weekdayAndDate(day)
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final large = HcLayout.largeTextOf(context);
     final weight = _weight(kind, day);
     final over = weight == _RowWeight.over;
@@ -791,7 +783,7 @@ class _ClassRow extends StatelessWidget {
             direction: large ? Axis.vertical : Axis.horizontal,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _DateAndTime(date: date, time: SgFormat.time(start)),
+              _DateAndTime(date: date, time: SgFormat.time(start), muted: over),
               const SizedBox(
                 width: HiCoachShape.space12,
                 height: HiCoachShape.space4,
@@ -803,10 +795,12 @@ class _ClassRow extends StatelessWidget {
                   children: [
                     Text(
                       groupClass.title,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      style: HiCoachText.bodyStrong.copyWith(
+                        color: over ? c.grey : c.ink,
+                      ),
                     ),
                     Text(
-                      groupClass.locationName,
+                      groupClass.placeLine,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                     const SizedBox(height: 6),

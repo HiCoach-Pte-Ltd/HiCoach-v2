@@ -143,6 +143,7 @@ void main() {
       );
       await _open(t, app);
       expect(find.text("Couldn't load your reviews."), findsOneWidget);
+      expect(find.text('Reviews'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('reviews-retry')));
       await t.pumpAndSettle();
       expect(find.text('Lisa M.'), findsOneWidget);
@@ -412,7 +413,7 @@ void main() {
       findsOneWidget,
     );
     final report = t.getSemantics(_reportLisa).getSemanticsData();
-    expect(report.label, 'Report');
+    expect(report.label, 'Report the review by Lisa M.');
     expect(report.flagsCollection.isButton, isTrue);
     expect(t.getSize(_reportLisa).height, greaterThanOrEqualTo(48));
 

@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
+import 'typed_text.dart';
 
 /// Design-system TextField: label above (14px medium), a 48px-tall box,
 /// optional error text below in Danger (never colour alone: the text says it).
-class HcTextField extends StatelessWidget {
+class HcTextField extends StatefulWidget {
   const HcTextField({
     super.key,
     required this.label,
@@ -23,6 +24,8 @@ class HcTextField extends StatelessWidget {
     this.textCapitalization = TextCapitalization.none,
     this.inputFormatters = const [],
     this.maxLines = 1,
+    this.search = false,
+    this.saved,
   });
 
   final String label;
@@ -46,8 +49,39 @@ class HcTextField extends StatelessWidget {
   /// How many lines the box grows to as the text wraps (one line by default).
   final int maxLines;
 
+  /// Only finds or confirms something: nothing is lost when the page closes
+  /// over it, so nobody is asked (TypedText).
+  final bool search;
+
+  /// What HiCoach has now, on a page that stays open once it is saved: the
+  /// same words in the box aren't unsaved. Empty when the box starts with words
+  /// HiCoach doesn't have.
+  final String? saved;
+
+  @override
+  State<HcTextField> createState() => _HcTextFieldState();
+}
+
+class _HcTextFieldState extends State<HcTextField>
+    with AutomaticKeepAliveClientMixin, CountsTyped {
+  @override
+  TextEditingController get typedIn => widget.controller;
+
+  @override
+  bool get counts => widget.enabled && !widget.search;
+
+  @override
+  String? get saved => widget.saved;
+
+  @override
+  void didUpdateWidget(HcTextField old) {
+    super.didUpdateWidget(old);
+    follow(old.controller);
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final c = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,37 +89,41 @@ class HcTextField extends StatelessWidget {
         // The label is the box's name for a screen reader, so the words above
         // the box aren't read a second time on their own.
         ExcludeSemantics(
-          child: Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+          child: Text(
+            widget.label,
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
         ),
         const SizedBox(height: 6),
         Semantics(
-          label: label,
+          label: widget.label,
           child: TextField(
-            controller: controller,
+            controller: widget.controller,
+            focusNode: focus,
             minLines: 1,
-            maxLines: maxLines,
-            enabled: enabled,
-            keyboardType: keyboardType,
-            textInputAction: textInputAction,
-            autofillHints: autofillHints,
-            obscureText: obscureText,
+            maxLines: widget.maxLines,
+            enabled: widget.enabled,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            autofillHints: widget.autofillHints,
+            obscureText: widget.obscureText,
             autocorrect: false,
-            enableSuggestions: !obscureText,
+            enableSuggestions: !widget.obscureText,
             smartDashesType: SmartDashesType.disabled,
             smartQuotesType: SmartQuotesType.disabled,
-            textCapitalization: textCapitalization,
+            textCapitalization: widget.textCapitalization,
             inputFormatters: [
-              ...inputFormatters,
-              if (maxLength != null)
-                LengthLimitingTextInputFormatter(maxLength),
+              ...widget.inputFormatters,
+              if (widget.maxLength != null)
+                LengthLimitingTextInputFormatter(widget.maxLength),
             ],
             style: HiCoachText.bodyText.copyWith(color: c.ink),
             cursorColor: c.emerald700,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
+            onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
               isDense: false,
-              errorText: errorText,
+              errorText: widget.errorText,
               // A server's sentence is longer than one line on a phone, and
               // longer still with large text: never cut short.
               errorMaxLines: 10,

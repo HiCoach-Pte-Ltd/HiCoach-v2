@@ -59,6 +59,11 @@ abstract final class SgFormat {
   static String day(DateTime sg) =>
       '${_weekdays[sg.weekday - 1]} ${sg.day} ${_months[sg.month - 1]}';
 
+  /// The same for a day that can be long ago: one of an earlier year than [now]
+  /// (an instant) says its year, "Fri 12 Dec 2025".
+  static String pastDay(DateTime sg, DateTime now) =>
+      sg.year < toSingapore(now).year ? '${day(sg)} ${sg.year}' : day(sg);
+
   /// "1 h", "45 min", "1 h 30 min": the way the server writes credit
   /// ("1 h 30 min of credit"), so a lesson's length and its credit match.
   static String length(Duration d) {
@@ -98,4 +103,10 @@ abstract final class SgFormat {
   /// As [money], and "-S$80" below zero: what a payment that went back leaves.
   static String signedMoney(int cents) =>
       cents < 0 ? '-${money(-cents)}' : money(cents);
+
+  static final _minus = RegExp(r'(?<!\w)[-−](?=S\$)');
+
+  /// [text] for a screen reader, which can pass over the sign of "-S$80":
+  /// "minus S$80".
+  static String spoken(String text) => text.replaceAll(_minus, 'minus ');
 }

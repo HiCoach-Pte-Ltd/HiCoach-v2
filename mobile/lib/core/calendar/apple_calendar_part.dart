@@ -39,7 +39,16 @@ class AppleCalendarPart {
       busyLine: json['busy_line'] as String?,
       otherIphone: other == null
           ? null
-          : (line: other['line'] as String, button: other['button'] as String),
+          : (
+              line: other['line'] as String,
+              button: other['button'] as String,
+              replace: switch (other['replace']) {
+                final Map<String, dynamic> sheet => CalendarSheetWords.fromJson(
+                  sheet,
+                ),
+                _ => null,
+              },
+            ),
       replaceGoogle: CalendarSheetWords.fromJson(
         json['replace_google'] as Map<String, dynamic>,
       ),
@@ -76,8 +85,10 @@ class AppleCalendarPart {
   /// When busy times were last sent; null before the first.
   final String? busyLine;
 
-  /// On, but in another sign-in: the line and "Use this iPhone".
-  final ({String line, String button})? otherIphone;
+  /// On, but in another sign-in: the line, "Use this iPhone" and the
+  /// sheet before it leaves the other one (null from a server without it).
+  final ({String line, String button, CalendarSheetWords? replace})?
+  otherIphone;
 
   /// The sheet before replacing Google Calendar.
   final CalendarSheetWords replaceGoogle;

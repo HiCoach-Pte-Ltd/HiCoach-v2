@@ -1,13 +1,17 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
 import 'package:image/image.dart' as img;
-import 'package:material_ui/material_ui.dart' show Size, SnackBar;
+import 'package:material_ui/material_ui.dart'
+    show FocusManager, InteractiveViewer, Rect, Size, SnackBar;
 
 import '../../support/fake_api.dart';
+import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_answer.dart';
 
@@ -31,6 +35,17 @@ class FakeMediaPicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => null;
+}
+
+/// A photo that is only in iCloud, with no signal.
+class BrokenPicker extends FakeMediaPicker {
+  @override
+  Future<PickedPhoto?> pickPhoto() async =>
+      throw PlatformException(code: 'invalid_image');
+
+  @override
+  Future<PickedVideo?> pickVideo() async =>
+      throw PlatformException(code: 'invalid_image');
 }
 
 /// A 300 by 200 PNG, as the picker would answer.
@@ -151,11 +166,27 @@ void main() {
     expect(find.text('Add a video'), findsOneWidget);
     expect(
       find.text(
-        'Show yourself coaching: up to 60 seconds and 100 MB, MP4 or MOV.',
+        'Show yourself coaching: up to 60 seconds and 100 MB, MP4 or MOV. '
+        'You can add it later.',
       ),
       findsOneWidget,
     );
     expect(find.text('Save and continue'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
+  });
+
+  testPhone('with only the photo added, Continue goes on to the next step', (
+    t,
+  ) async {
+    final m = MediaApp(picker: FakeMediaPicker(), photo: true);
+    await m.app.pump(t);
+    m.app.container.read(routerProvider).go(Routes.setup);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add your photo and video'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('Set your rate'), findsOneWidget);
   });
 
   testPhone('a photo is cropped square, sent to storage, then attached', (
@@ -185,6 +216,23 @@ void main() {
     });
     expect(find.text('Change photo'), findsOneWidget);
     expect(find.text('Remove photo'), findsOneWidget);
+  });
+
+  testPhone('a photo or video the phone can\'t hand over says so', (t) async {
+    final m = MediaApp(picker: BrokenPicker());
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    expect(
+      find.text("Couldn't open that photo. Try again, or pick another one."),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Add a video'));
+    await t.pumpAndSettle();
+    expect(
+      find.text("Couldn't open that video. Try again, or pick another one."),
+      findsOneWidget,
+    );
   });
 
   testPhone('Back on the crop sends nothing', (t) async {
@@ -287,6 +335,34 @@ void main() {
     expect(find.text('Add a video'), findsOneWidget);
   });
 
+  testPhone('with no signal in a browser it says to try again, as nothing was '
+      'added', (t) async {
+    // As a browser says it: never whether the request arrived.
+    final m = MediaApp(
+      picker: FakeMediaPicker(photo: landscapePhoto(), video: video()),
+      uploadsReply: (o) => throw DioException.connectionError(
+        requestOptions: o,
+        reason: 'The XMLHttpRequest onError callback was called.',
+      ),
+    );
+    await m.open(t);
+    final tryAgain = find.text(
+      'Could not reach HiCoach. Check your connection and try again.',
+    );
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use photo'));
+    await t.pumpAndSettle();
+    expect(tryAgain, findsOneWidget);
+    expect(find.text('Add a photo'), findsOneWidget);
+    await t.tap(find.text('Add a video'));
+    // Cleared by the new try, then said again under the video.
+    await t.pumpAndSettle();
+    expect(tryAgain, findsOneWidget);
+    expect(m.requestsTo('POST', '/api/v1/coach/media/uploads'), hasLength(2));
+    expect(find.text('Add a video'), findsOneWidget);
+  });
+
   testPhone('a refused upload shows the API message', (t) async {
     final m = MediaApp(
       picker: FakeMediaPicker(video: video()),
@@ -332,14 +408,28 @@ void main() {
     expect(find.text('Get set up'), findsOneWidget);
   });
 
-  testPhone('Remove photo takes it down', (t) async {
-    final m = MediaApp(picker: FakeMediaPicker(), photo: true);
-    await m.open(t);
-    await t.tap(find.text('Remove photo'));
-    await t.pumpAndSettle();
-    expect(m.requestsTo('DELETE', '/api/v1/coach/media/photo'), hasLength(1));
-    expect(find.text('Add a photo'), findsOneWidget);
-  });
+  for (final what in ['photo', 'video']) {
+    testPhone('Remove $what asks first, then takes it down', (t) async {
+      final m = MediaApp(picker: FakeMediaPicker(), photo: true, video: true);
+      await m.open(t);
+      final path = '/api/v1/coach/media/$what';
+      Future<void> tap(String text) async {
+        await t.ensureVisible(find.text(text).last);
+        await t.tap(find.text(text).last);
+        await t.pumpAndSettle();
+      }
+
+      await tap('Remove $what');
+      expect(find.text('Remove your $what?'), findsOneWidget);
+      await tap('Keep it');
+      expect(m.requestsTo('DELETE', path), isEmpty);
+
+      await tap('Remove $what');
+      await tap('Remove $what');
+      expect(m.requestsTo('DELETE', path), hasLength(1));
+      expect(find.text('Add a $what'), findsOneWidget);
+    });
+  }
 
   group('leaving before the answer', () {
     testPhone('a video is still attached', (t) async {
@@ -369,5 +459,44 @@ void main() {
       );
       expect(find.byType(SnackBar), findsOneWidget);
     });
+  });
+
+  // First week in the browser, 24 Dec 2026: only a mouse or a finger could
+  // move the photo.
+  testPhone('the photo moves and zooms from the keyboard, never past its '
+      'edge', (t) async {
+    final m = MediaApp(picker: FakeMediaPicker(photo: landscapePhoto()));
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    final photo = find.bySemanticsLabel('Your photo').last;
+    Rect at() => t.getRect(photo);
+    final frame = t.getRect(find.byType(InteractiveViewer));
+    final centred = at();
+    for (var i = 0; i < 6; i++) {
+      if ((await pressTab(t)).rect == frame) break;
+    }
+    expect(FocusManager.instance.primaryFocus!.rect, frame);
+    expect(await wearsFocusRing(t), isTrue);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pumpAndSettle();
+    expect(at().left, closeTo(centred.left + 20, 0.1));
+    for (var i = 0; i < 20; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    }
+    await t.pumpAndSettle();
+    expect(at().left, closeTo(frame.left, 0.1));
+
+    await t.sendKeyEvent(LogicalKeyboardKey.equal);
+    await t.pumpAndSettle();
+    expect(at().width, closeTo(centred.width * 1.1, 0.1));
+    for (var i = 0; i < 3; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.minus);
+    }
+    await t.pumpAndSettle();
+    expect(at().width, closeTo(centred.width, 0.1));
+    expect(at().left, lessThanOrEqualTo(frame.left + 0.1));
+    expect(at().right, greaterThanOrEqualTo(frame.right - 0.1));
   });
 }

@@ -4,7 +4,7 @@ module Web
   # person (Emails.stop_url), so the page needs no sign-in. Opening it changes nothing: the button
   # on it does, so a mail app that opens links to check them stops nobody's reminders.
   class EmailsController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     # A mail app's own "unsubscribe" button posts here with no page and no cookie; the signed code
     # is what lets it through.
@@ -30,7 +30,10 @@ module Web
 
     def find_user
       @user = ::Emails.user_for(params[:token])
-      not_found unless @user
+      return not_found(line: "Open it from the email again.") unless @user
+
+      # Opened from an email somebody passed on. Never whose: the page is for anyone with the link.
+      @someone_elses = current_user && current_user.id != @user.id
     end
   end
 end

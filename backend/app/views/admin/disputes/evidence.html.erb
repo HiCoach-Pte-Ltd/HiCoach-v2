@@ -11,7 +11,7 @@
 <p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
   send it with the answer in Airwallex.
   <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
-<p class="admin-no-print"><button type="button" class="admin-button" onclick="window.print()">Print or save as PDF</button></p>
+<p class="admin-no-print"><button type="button" class="admin-button" data-print>Print or save as PDF</button></p>
 
 <section class="admin-card">
   <h2 class="admin-subtitle">The dispute</h2>
@@ -46,7 +46,7 @@
 
 <% if @evidence.refunds.any? %>
 <section class="admin-card" id="refunds">
-  <h2 class="admin-subtitle">Already refunded to the card</h2>
+  <h2 class="admin-subtitle">Refunds sent to the card</h2>
   <dl class="admin-facts">
     <% @evidence.refunds.each do |refund| %>
       <dt><%= Copy.money(refund.amount_cents) %></dt><dd><%= render "refund", refund: refund %></dd>

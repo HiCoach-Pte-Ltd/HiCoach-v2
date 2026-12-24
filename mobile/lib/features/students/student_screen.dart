@@ -11,11 +11,14 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/class_card.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import 'student_card.dart';
@@ -59,7 +62,7 @@ class StudentScreen extends ConsumerWidget {
           : CircularProgressIndicator(color: c.emerald700),
       children: [
         if (page != null)
-          ..._page(context, ref, page, ref.watch(clockProvider)().year),
+          ..._page(context, ref, page, ref.watch(clockProvider)()),
       ],
     );
   }
@@ -68,10 +71,9 @@ class StudentScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     StudentPage page,
-    int thisYear,
+    DateTime now,
   ) {
     final c = context.colors;
-    final empty = HiCoachText.label.copyWith(color: c.grey);
     // The lesson or class may be changed there (moved, cancelled, its charge
     // waived), so the page is read again on the way back.
     Future<void> open(String route) async {
@@ -107,7 +109,8 @@ class StudentScreen extends ConsumerWidget {
       const SizedBox(height: HiCoachShape.space24),
       const HcSectionLabel('Coming up'),
       const SizedBox(height: HiCoachShape.space8),
-      if (comingUp.isEmpty) Text('Nothing booked', style: empty),
+      if (comingUp.isEmpty)
+        const HcEmptyStateCard(title: 'Nothing booked', text: ''),
       // A card shows the time, not the day, so the day goes above.
       for (final (startsAt, card) in comingUp) ...[
         Padding(
@@ -126,11 +129,11 @@ class StudentScreen extends ConsumerWidget {
       const HcSectionLabel('History'),
       const SizedBox(height: HiCoachShape.space8),
       if (page.history.isEmpty)
-        Text('No lessons yet', style: empty)
+        const HcEmptyStateCard(title: 'No lessons yet', text: '')
       else
         _History(
           rows: page.history,
-          thisYear: thisYear,
+          now: now,
           onOpen: (row) => open(
             row.classTitle == null
                 ? Routes.lesson(row.id)
@@ -189,17 +192,32 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   /// The words on their way to the server, or null when none are.
   String? _saving;
 
-  String get _saved => widget.note?.text ?? '';
+  /// Without spaces at its ends, as [_changed] compares it: a note may have
+  /// come from the old app with some.
+  String get _saved => (widget.note?.text ?? '').trim();
   bool get _changed => _text.text.trim() != _saved;
+
+  /// The note the box was filled from. With words typed since, another one on
+  /// the page came from another phone: it is shown under them.
+  late String _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = _saved;
+  }
 
   @override
   void didUpdateWidget(_NoteBox old) {
     super.didUpdateWidget(old);
     // A note read again (pull to refresh, or just saved) replaces the box's
     // text, unless the coach has typed something of their own since.
-    final before = old.note?.text ?? '';
+    final before = (old.note?.text ?? '').trim();
     if (_saved != before && _text.text.trim() == before) {
       _text.text = _saved;
+      _from = _saved;
+    } else if (!_changed || _saved == _saving) {
+      _from = _saved;
     }
   }
 
@@ -216,32 +234,44 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     try {
       await ref
           .read(studentPageProvider(widget.learnerId).notifier)
-          .saveNote(text);
+          .saveNote(text, shown: _saved);
       // Anything typed since Save stays, to be saved next.
       if (mounted && _text.text.trim() == text) _text.text = text;
     } on ApiError catch (e) {
-      if (e.status != 401) _notSaved(messenger, e.message);
+      // Said under the box, with the note there is now.
+      final said = mounted && e.code == noteChanged;
+      if (e.status != 401 && !said) {
+        _notSaved(
+          messenger,
+          e.message,
+          perhaps: const {'no_answer', 'unexpected_response'}.contains(e.code),
+        );
+      }
     } on FormatException {
-      _notSaved(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _notSaved(messenger, unreadableAnswer, perhaps: true);
     } finally {
       if (mounted) setState(() => _saving = null);
     }
   }
 
   /// Says why the note wasn't saved, and which note once the coach has left
-  /// the page.
-  void _notSaved(ScaffoldMessengerState messenger, String why) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          mounted ? why : "Your note about ${widget.name} wasn't saved. $why",
+  /// the page. [perhaps]: the answer was lost, so it may have been saved.
+  void _notSaved(
+    ScaffoldMessengerState messenger,
+    String why, {
+    required bool perhaps,
+  }) {
+    final what = perhaps ? 'may not be saved' : "wasn't saved";
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            mounted ? why : 'Your note about ${widget.name} $what. $why',
+          ),
         ),
-      ),
-    );
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,23 +286,35 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     return PopScope(
       canPop: !unsaved,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) leavePage(context, Routes.students);
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && !nothingUnder(context)) {
+          leavePage(context, Routes.students);
+        }
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _text,
-            onChanged: (_) => setState(() {}),
-            minLines: 4,
-            maxLines: 10,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              hintText: 'Add a note about ${widget.name}. Only you see it.',
-              counterText: '',
+          // The box's name for a screen reader once there are words in it: the
+          // example text, read until then, is gone.
+          Semantics(
+            label: _text.text.isEmpty ? null : 'Your note about ${widget.name}',
+            child: TextField(
+              controller: _text,
+              onChanged: (_) => setState(() {}),
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Add a note about ${widget.name}. Only you see it.',
+                counterText: '',
+              ),
             ),
           ),
+          if (_changed && _saved != _from) ...[
+            const SizedBox(height: HiCoachShape.space8),
+            HcNoteNow(_saved),
+          ],
           const SizedBox(height: HiCoachShape.space8),
           Row(
             children: [
@@ -300,14 +342,10 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
 /// The finished lessons in one card, a row each: when and where on the left,
 /// what happened on the right. Tapping a row opens the lesson.
 class _History extends StatelessWidget {
-  const _History({
-    required this.rows,
-    required this.thisYear,
-    required this.onOpen,
-  });
+  const _History({required this.rows, required this.now, required this.onOpen});
 
   final List<HistoryRow> rows;
-  final int thisYear;
+  final DateTime now;
   final void Function(HistoryRow row) onOpen;
 
   @override
@@ -325,11 +363,7 @@ class _History extends StatelessWidget {
         children: [
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-            _HistoryRowTile(
-              row: row,
-              thisYear: thisYear,
-              onTap: () => onOpen(row),
-            ),
+            _HistoryRowTile(row: row, now: now, onTap: () => onOpen(row)),
           ],
         ],
       ),
@@ -340,15 +374,15 @@ class _History extends StatelessWidget {
 class _HistoryRowTile extends StatelessWidget {
   const _HistoryRowTile({
     required this.row,
-    required this.thisYear,
+    required this.now,
     required this.onTap,
   });
 
   final HistoryRow row;
   final VoidCallback onTap;
 
-  /// The year now: a lesson in another year says its year ("Mon 8 Dec 2025").
-  final int thisYear;
+  /// A lesson of an earlier year says its year ("Mon 8 Dec 2025").
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -358,52 +392,57 @@ class _HistoryRowTile extends StatelessWidget {
     final place = row.locationName;
     return HcPressable(
       onTap: onTap,
-      builder: (context, pressed) => Container(
-        color: pressed ? c.emerald50 : null,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space16,
-          vertical: HiCoachShape.space12,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    start.year == thisYear
-                        ? SgFormat.day(start)
-                        : '${SgFormat.day(start)} ${start.year}',
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                  ),
-                  Text(
-                    SgFormat.times(start, end),
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
-                  if (row.classTitle case final title?)
+      tapInBuilder: true,
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
+        container: true,
+        button: true,
+        onTap: onTap,
+        child: Container(
+          color: pressed ? c.emerald50 : null,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      title,
+                      SgFormat.pastDay(start, now),
+                      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                    ),
+                    Text(
+                      SgFormat.times(start, end),
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
-                  if (place != null)
-                    Text(
-                      place,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                ],
+                    if (row.classTitle case final title?)
+                      Text(
+                        title,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                    if (place != null)
+                      Text(
+                        place,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: HiCoachShape.space12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                row.outcome,
-                textAlign: TextAlign.end,
-                style: HiCoachText.label.copyWith(color: c.ink),
+              const SizedBox(width: HiCoachShape.space12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  row.outcome,
+                  textAlign: TextAlign.end,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -431,7 +470,7 @@ class _ShowMoreState extends ConsumerState<_ShowMore> {
       if (mounted) _say(context, e.message);
     } on FormatException {
       if (mounted) {
-        _say(context, 'The server sent something the app does not understand.');
+        _say(context, unreadableAnswer);
       }
     } finally {
       if (mounted) setState(() => _loading = false);

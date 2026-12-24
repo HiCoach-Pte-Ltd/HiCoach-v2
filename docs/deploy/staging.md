@@ -225,8 +225,8 @@ If it says the bucket name is taken, change `BUCKET=` to another name (for examp
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
 
 **If the bucket was made before 21 Dec 2026**, paste the block below once: it adds
-`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends
-(`docs/deploy/joshua-steps.md`, B). Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
+`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends. Joshua did
+this for the test site on 21 Dec 2026. Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
 a disagreement). Open Cloud Shell and paste this once; change `BUCKET=` if yours has another name:
 
 ```sh
@@ -259,7 +259,7 @@ Get the keys:
    HiCoach's real Airwallex account. If HiCoach has no sandbox account yet, create one yourself at
    `https://www.sandbox.airwallex.com/global/signup`; Airwallex says it is ready straight away.
 2. In the sandbox, open **Account → Developer → API keys** (Airwallex's pages also call the first
-   step **Settings**). Create a key if there is none. You need two values: the **Client ID** and the
+   step **Settings**). Create a key if there is none, with one account and the six boxes in `joshua-steps.md`, U. You need two values: the **Client ID** and the
    **API key**.
 3. Don't paste either into a chat, an email or the repository.
 
@@ -571,24 +571,24 @@ Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and 
 for the two values, which don't show while you paste them:
 
 ```sh
+(
 PROJECT=hicoach-app
 RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
-gcloud config set project $PROJECT
-unset GCAL_ID GCAL_SECRET
 read -r -s -p "Paste the Client ID and press Enter: " GCAL_ID; echo
 read -r -s -p "Paste the Client secret and press Enter: " GCAL_SECRET; echo
 
-# the key, kept in Secret Manager
-printf %s "$GCAL_ID" | gcloud secrets create staging-google-calendar-client-id --data-file=- --replication-policy=automatic
-printf %s "$GCAL_SECRET" | gcloud secrets create staging-google-calendar-client-secret --data-file=- --replication-policy=automatic
-unset GCAL_ID GCAL_SECRET
-
-# the test backend may read it
-for s in staging-google-calendar-client-id staging-google-calendar-client-secret; do
-  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
-done
-
+# the key, kept in Secret Manager, for the test backend to read. Pasted again, the newer one counts
+keep() {
+  gcloud secrets describe "$1" --project $PROJECT > /dev/null 2>&1 ||
+    gcloud secrets create "$1" --project $PROJECT --replication-policy=automatic
+  gcloud secrets versions add "$1" --project $PROJECT --data-file=- &&
+  gcloud secrets add-iam-policy-binding "$1" --project $PROJECT --member="serviceAccount:$RUN_SA" \
+    --role=roles/secretmanager.secretAccessor > /dev/null
+}
+printf %s "$GCAL_ID" | keep staging-google-calendar-client-id &&
+printf %s "$GCAL_SECRET" | keep staging-google-calendar-client-secret &&
 echo "Done."
+)
 ```
 
 Then tell GitHub the key is there: in the HiCoach-v2 repository, **Settings → Secrets and variables →

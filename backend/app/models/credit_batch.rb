@@ -40,6 +40,13 @@ class CreditBatch < ApplicationRecord
   # "Charging and credits", 10).
   scope :bookable, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
 
+  # Lessons haven't used all of it: some can still be booked with, or is held by a lesson. A coach's old packages
+  # are most of what there is, so a screen that needs neither leaves them in the database.
+  scope :not_used_up, -> {
+    where("credit_batches.minutes > (SELECT COALESCE(SUM(uses.minutes), 0) FROM credit_uses uses " \
+          "WHERE uses.credit_batch_id = credit_batches.id AND uses.status = 'used')")
+  }
+
   # Bought in a package, with a purchase on record.
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 

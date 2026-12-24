@@ -83,7 +83,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ask Daniel to cancel for the weather?", true, [], "Ask to cancel", "Back to the lesson" ],
                  body.values_at("title", "before_start", "choices", "button", "back_label")
     assert_equal [ "If Daniel agrees, the lesson is cancelled for the weather. It is still charged, and the whole 1 h comes back as " \
-                   "credit to book with Daniel again.",
+                   "credit for booked or new lessons with Daniel.",
                    "Daniel can agree or say no until 1:00 pm. If Daniel doesn't answer by then, your report is accepted." ], body["intro_lines"]
 
     report
@@ -101,7 +101,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_matches_example "student_weather.json", body
     assert_equal [ "When did weather stop play?", false, "Report weather" ], body.values_at("title", "before_start", "button")
-    assert_equal "The lesson is still charged, and the time not played comes back as credit to book with Daniel again.", body["intro_lines"].first
+    assert_equal "The lesson is still charged, and the time not played comes back as credit for booked or new lessons with Daniel.", body["intro_lines"].first
     assert_equal [ [ "2026-12-12T11:00:00+08:00", "11:00 am · 1 h back" ], [ "2026-12-12T11:05:00+08:00", "11:05 am · 45 min back" ],
                    [ "2026-12-12T11:20:00+08:00", "11:20 am · 30 min back" ], [ "2026-12-12T11:25:00+08:00", "11:25 am · 30 min back" ] ],
                  body["choices"].values_at(0, 1, 4, 5).map { _1.values_at("value", "label") }
@@ -115,13 +115,14 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(user: users(:daniel), kind: "student_weather_reported").count
   end
 
-  test "sent twice by a bad connection: the second is refused, and nothing is reported, told or credited twice" do
+  test "sent twice by a bad connection: it answers as the first time, and nothing is reported, told or credited twice" do
     travel_to t("2026-12-12 11:25")
     report("2026-12-12T11:20:00+08:00")
     assert_response :ok
+    assert_same_when_sent_again
     before = changed
 
-    report("2026-12-12T11:20:00+08:00")
+    report("2026-12-12T11:15:00+08:00")
     assert_equal [ 409, "not_reportable", "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends." ],
                  [ response.status, *error ]
     assert_equal before, changed
@@ -130,6 +131,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/agree", headers: auth(:daniel), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     assert_equal [ [ users(:lisa).id, "weather", 30 ] ], CreditBatch.where(source: "weather").pluck(:payer_id, :source, :minutes)
     before = changed
     report("2026-12-12T11:20:00+08:00")
@@ -151,7 +153,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
 
     travel_to t("2026-12-12 11:40")
-    assert_includes lesson_screen["lines"], "Weather stopped play at 11:20 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel."
+    assert_includes lesson_screen["lines"], "Weather stopped play at 11:20 am: 30 min played. 0.5 credits refunded, 0.5 left for booked or new lessons with Daniel."
     assert_nil body["report_weather"]
     # The lesson is still charged at its end, but nobody plays: it isn't "Booked", or Home's next lesson.
     assert_equal [ "Stopped by weather", false ], body.values_at("status", "booked")
@@ -171,6 +173,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so 1 h of credit is used." \
                                            " If you disagree, you can report it for 48 hours after the lesson."
     assert_nil body["report_weather"]
@@ -194,7 +197,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:35")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report", params: { stopped_at: "2026-12-12T11:30:00+08:00" }, headers: auth(:daniel), as: :json
     assert_response :created
-    assert_includes lesson_screen["lines"], "Weather stopped play at 11:30 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel."
+    assert_includes lesson_screen["lines"], "Weather stopped play at 11:30 am: 30 min played. 0.5 credits refunded, 0.5 left for booked or new lessons with Daniel."
     assert_not_includes body["lines"].join(" "), "credit is used"
   end
 
@@ -216,8 +219,8 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     travel_to t("2026-12-12 10:20")
     assert_equal "Cancelled", lesson_screen["status"]
-    assert_includes body["lines"], "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. " \
-                                   "1 credit refunded, 1 left to book with Daniel."
+    assert_includes body["lines"], "Daniel cancelled this lesson for the weather on Sat 12 Dec. Nothing is charged to your card. " \
+                                   "1 credit refunded, 1 left for booked or new lessons with Daniel."
   end
 
   test "Tom, Chloe's father, can report too, and Lisa's lesson says it was Tom" do

@@ -159,6 +159,15 @@ class Import::V1::FillForwardTest < ActiveSupport::TestCase
     assert_match "dry run. Nothing was written", result.to_s
   end
 
+  test "a run that fails says nothing was written, and repeats no word of the database's own message" do
+    lessons = Lesson.count
+    broken = ->(*) { raise ActiveRecord::StatementInvalid, "Failing row contains (Lisa Moh, 91234567)" }
+    error = Credits::TopUp.stub(:call, broken) { assert_raises(Import::V1::Run::Stopped) { fill(write: true) } }
+    assert_match(/nothing was written: ActiveRecord::StatementInvalid/, error.message)
+    assert_no_match(/Lisa|9123/, error.message)
+    assert_equal lessons, Lesson.count
+  end
+
   test "it refuses a v2 that holds no import" do
     V1Import.delete_all
 

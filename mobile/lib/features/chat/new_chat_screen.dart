@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -15,6 +14,9 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/tab_bar.dart';
+import '../links/link_models.dart' show noStudentFound;
+import '../students/students_screen.dart' show NoStudentsCard;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 
@@ -57,11 +59,11 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
       final id =
           person.chatId ??
           await openChat(ref.read(apiClientProvider), personId: person.id);
-      if (mounted) context.pushReplacement(Routes.chat(id));
+      if (mounted) replacePage(context, Routes.chat(id));
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -89,30 +91,41 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         HcTextField(
           label: 'Find a student or parent',
           controller: _search,
+          search: true,
           textInputAction: TextInputAction.search,
           textCapitalization: TextCapitalization.words,
           maxLength: 60,
           onChanged: _searchSoon,
         ),
-        if (found == null && people.hasError)
+        if (found == null && people.hasError) ...[
           Text(
-            "Couldn't load your students. Check your connection and try "
-            'again.',
-            style: HiCoachText.bodyText.copyWith(color: c.grey),
-          )
-        else if (found == null)
+            "Couldn't load your students.",
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          Center(
+            child: OutlinedButton(
+              onPressed: () => ref.invalidate(chatPeopleProvider(_query)),
+              child: const Text('Try again'),
+            ),
+          ),
+        ] else if (found == null)
           Padding(
             padding: const EdgeInsets.all(HiCoachShape.space24),
             child: Center(
               child: CircularProgressIndicator(color: c.emerald700),
             ),
           )
+        else if (found.isEmpty && _query.isEmpty)
+          const NoStudentsCard(
+            text:
+                'You can write to a student once they have a lesson, a '
+                'lesson link or a package with you.',
+            tabIndex: HcTabBar.messagesIndex,
+          )
         else if (found.isEmpty)
           Text(
-            _query.isEmpty
-                ? 'You can write to a student once they have a lesson, a '
-                      'lesson link or a package with you.'
-                : 'Nobody with that name has a lesson or a package with you.',
+            noStudentFound,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           )
         else
@@ -166,17 +179,12 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
         lessonId: widget.lessonId,
       );
       if (mounted) {
-        context.pushReplacement(Routes.chat(id), extra: widget.draft);
+        replacePage(context, Routes.chat(id), extra: widget.draft);
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (mounted) setState(() => _error = unreadableAnswer);
     }
   }
 

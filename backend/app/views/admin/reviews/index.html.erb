@@ -1,11 +1,11 @@
-<% content_for :title, "Reported reviews" %>
-<h1 class="admin-title">Reported reviews</h1>
+<% content_for :title, "Reviews" %>
+<h1 class="admin-title">Reviews</h1>
 
 <nav class="admin-tabs" aria-label="Review reports">
-  <%= link_to admin_reviews_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_reviews_path(view: "reported"), open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
+  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
 </nav>
 
 <% if @view == "reported" %>
@@ -21,7 +21,7 @@
 <% if @reports.empty? %>
   <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been dealt with yet." %></p>
 <% else %>
-  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported reviews">
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reviews">
   <table class="admin-table">
     <thead><tr><th>Coach</th><th>Review</th><th>Reported</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
     <tbody>
@@ -47,5 +47,5 @@
     </tbody>
   </table>
   </div>
-  <%= cut_short @reports, "last", link_to("Show all", admin_reviews_path(view: @view, all: 1)) if @view == "dealt_with" %>
+  <%= page_links(@reports) { |page| admin_reviews_path(view: @view, page: page) } if @view == "dealt_with" %>
 <% end %>

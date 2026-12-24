@@ -39,6 +39,9 @@ class BookingScreen {
             }
           : null,
       priceLines = jsonStrings(j, 'price_lines'),
+      creditLines = j.containsKey('credit_lines')
+          ? jsonStrings(j, 'credit_lines')
+          : const [],
       classes = _classes(j),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
@@ -179,6 +182,9 @@ class BookingScreen {
   /// "Tennis · S$80 an hour".
   final List<String> priceLines;
 
+  /// The credit left with this coach: "10 h of credit until 22 Dec 2027".
+  final List<String> creditLines;
+
   /// The coach's classes anyone can join, the first [shown] of them open and
   /// the rest behind [moreLabel]; null without any, and from a server older
   /// than 23 Dec 2026.
@@ -290,8 +296,8 @@ class BookingScreen {
   /// The general one, before a start is picked.
   final String moneyLine;
 
-  /// "You add a card next. Nothing is taken when you add it."; null with a
-  /// card, or while payments are off.
+  /// "You add a card next. Nothing is taken when you add your card."; null
+  /// with a card, or while payments are off.
   final String? cardLine;
 
   /// "Book now", and "Sending your booking" while it is on its way.

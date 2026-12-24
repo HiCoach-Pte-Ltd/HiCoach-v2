@@ -167,6 +167,15 @@ List<ChatMessage>? keepEarlier(
   return [...shown.take(at), ...fresh];
 }
 
+/// The ids of a person's own [messages] that [isIt] knows.
+Set<String> ownMessages(
+  List<ChatMessage> messages,
+  bool Function(ChatMessage message) isIt,
+) => {
+  for (final m in messages)
+    if (m.mine && isIt(m)) m.id,
+};
+
 /// One message on the chat screen.
 class ChatMessage {
   const ChatMessage({
@@ -179,10 +188,15 @@ class ChatMessage {
     required this.day,
     required this.seen,
     required this.card,
+    this.parts = const [],
   });
 
   final String id;
   final String text;
+
+  /// [text] cut at its links; empty when it has none. The server says what is
+  /// a link.
+  final List<({String text, bool link})> parts;
   final ChatSender sender;
   final bool mine;
 
@@ -214,6 +228,13 @@ class ChatMessage {
       null => null,
       final card => ChatCard.fromJson(card),
     },
+    parts: [
+      for (final part in j['parts'] as List? ?? const [])
+        (
+          text: jsonString(part as Map<String, dynamic>, 'text'),
+          link: jsonBool(part, 'link'),
+        ),
+    ],
   );
 }
 
