@@ -80,7 +80,7 @@ class ClassPaymentsJob < ApplicationJob
       if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
         GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(place),
                                           unsure: @asked.unsure?(place)).call
-      elsif payment&.status == "needs_action"
+      elsif payment&.status == "needs_action" && !LeftOverPayment.taken_for(place)
         ask_to_approve(place, payment)
       end
     rescue StandardError => e
