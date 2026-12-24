@@ -96,9 +96,9 @@ module Import
         end.to_h { [ _1["id"], "email_shared_in_v1" ] }
       end
 
-      # v1 id => the id of the login v2 already has for that email.
+      # v1 id => the id of the login v2 already has for that email: the one that isn't closed, where it has two (it comes last).
       def existing_logins(people)
-        logins = User.where("lower(email) IN (?)", people.map { _1["email"] }).pluck(Arel.sql("lower(email)"), :id).to_h
+        logins = User.where("lower(email) IN (?)", people.map { _1["email"] }).order(:closed_at).pluck(Arel.sql("lower(email)"), :id).to_h
         people.filter_map { |person| [ person["id"], logins[person["email"]] ] if logins.key?(person["email"]) }.to_h
       end
 

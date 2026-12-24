@@ -33,7 +33,7 @@ module Identity
 
     # The job's work. The test server's sample people have made-up addresses (Emails.sample?).
     def self.send_code(email)
-      user = User.find_by(email: EmailCodes.normal(email))
+      user = Access.by_email(email)
       if user && resettable?(user) && !Access.refused?(user) && !Emails.sample?(user)
         EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
       else
@@ -56,7 +56,7 @@ module Identity
       user = User.transaction do
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
-        user = User.find_by(email: EmailCodes.normal(email)) or next
+        user = Access.by_email(email) or next
         next user if Access.refused?(user)
 
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.

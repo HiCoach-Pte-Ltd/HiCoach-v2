@@ -296,11 +296,45 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_nil apple.reload.google_uid
   end
 
-  test "a closed account is told it is closed, also for an address Google doesn't vouch for" do
-    closed = User.create!(email: "mei@example.sg", name: "Mei", closed_at: Time.current)
-    google_sign_in({ uid: "g-3", email: "mei@example.sg" })
-    assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ]
+  test "someone who closed starts again, empty, with the same Google account and email, and the closed account stays shut" do
+    lisa = users(:lisa)
+    lisa.update_columns(google_uid: "g-3", encrypted_password: nil, closed_at: 1.year.ago)
+
+    google_sign_in({ uid: "g-3", email: lisa.email, name: "Lisa Wong" })
+    assert_response :created
+    again = User.find_by!(google_uid: "g-3")
+    assert_not_equal lisa.id, again.id
+    assert_equal [ lisa.email, [], nil, nil ], [ again.email, again.roles, again.closed_at, again.coach_profile ]
+    assert_empty Lesson.where(payer: again)
+    assert_empty Learner.where(user: again)
+    assert_equal [ lisa.email, nil, true ], [ lisa.reload.email, lisa.google_uid, lisa.closed_at.present? ]
+
+    # Every door opens the new one from now on.
+    assert_no_difference("User.count") { google_sign_in({ uid: "g-3", email: lisa.email }) }
+    again.update!(password: "a-new-password")
+    assert_equal again, Identity::PasswordLogin.call(email: lisa.email, password: "a-new-password")
+    Identity::PasswordReset.send_code(lisa.email)
+    code = ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/]
+    assert_equal again, Identity::PasswordReset.finish(email: lisa.email, code: code, password: "another-password", place: "app")
+    assert_nil lisa.reload.encrypted_password
+  end
+
+  test "someone who closed a moved account starts again with the Google account v1 kept, also for an address Google doesn't vouch for" do
+    closed = User.create!(email: "mei@example.sg", name: "Mei", closed_at: Time.current, v1_google_uid: "g-3")
+    google_sign_in({ uid: "g-3", email: "mei@example.sg", name: "Mei" })
+    assert_response :created
     assert_nil closed.reload.google_uid
+    assert_equal [ "mei@example.sg", nil ], User.find_by!(google_uid: "g-3").then { [ _1.email, _1.closed_at ] }
+  end
+
+  test "somebody staff switched off can't start again with the same email" do
+    User.create!(email: "mei@gmail.com", name: "Mei", google_uid: "g-3", switched_off_at: Time.current)
+    assert_no_difference "User.count" do
+      %w[g-3 g-4].each do |uid|
+        google_sign_in({ uid: uid, email: "mei@gmail.com" })
+        assert_equal [ 403, Identity::Access::SWITCHED_OFF ], [ response.status, response.parsed_body.dig("error", "message") ]
+      end
+    end
   end
 
   test "an Apple-made account with a Gmail address is linked, as Google vouches for the inbox" do

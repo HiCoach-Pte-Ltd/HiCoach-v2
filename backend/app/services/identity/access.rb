@@ -52,6 +52,10 @@ module Identity
     # Every account its own person closed.
     def self.closed = User.where.not(closed_at: nil)
 
+    # The account an email signs in to, or nil. Not a closed one: its email stays on its records, and the same person
+    # may have started again with it.
+    def self.by_email(email) = User.find_by(email: email.to_s.strip.downcase, closed_at: nil)
+
     # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good. Call it holding a
     # lock on the user's row. Not `update!`: an account moved from v1 that breaks some newer rule can
     # still be shut.

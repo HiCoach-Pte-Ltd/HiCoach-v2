@@ -87,7 +87,8 @@ When someone closes their account (a coach can't while a student still holds pac
 1. **At once:** delete the profile picture, showcase video, chat photos and videos, device and calendar
    tokens, sign-in tokens, the password, the WhatsApp number (which stays while HiCoach still has money to give back to the person) and the Google and Apple sign-in ids; remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
-   those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there.
+   those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there. Somebody who comes back with
+   the same email starts a new account with nothing in it, and the closed one stays as it is.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
 4. **Chat reports and blocks** are deleted 2 years after the closing.
 

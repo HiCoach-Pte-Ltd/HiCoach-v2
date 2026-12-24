@@ -23,7 +23,9 @@ class User < ApplicationRecord
   # The record of who switched the account off and on is never deleted with it: deleting the user is refused.
   has_many :account_switches, dependent: :restrict_with_exception
 
-  validates :email, presence: true, uniqueness: { case_sensitive: false }
+  validates :email, presence: true
+  # A closed account keeps its email, and its person may start again with it.
+  validates :email, uniqueness: { case_sensitive: false, conditions: -> { where(closed_at: nil) } }, unless: :closed_at
   validates :name, presence: true
   # A name a person types for themselves.
   NAME_MAX = 80
