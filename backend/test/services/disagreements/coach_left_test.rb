@@ -240,6 +240,21 @@ module Disagreements
       assert_equal [ "failed", 0 ], [ refunds.sole.status, owed ]
     end
 
+    test "Sarah pays for the hour, and then the refund fails after all: the dispute's note says that it wasn't owed" do
+      buy
+      teach
+      leave
+      decide("refunded-60")
+      refunds.sole.update!(status: "sent")
+      bank("REQUIRES_RESPONSE")
+      note = -> { Packages::Chargeback.note(@purchase.reload.card_disputes.sole) }
+      @purchase.unpaid_charges.sole.update!(paid_at: Time.current, paid_to: "hicoach", marked_paid_by: staff)
+      assert_not_includes note[], "didn't go through"
+      @fake.refund_becomes(refunds.sole.airwallex_id, "FAILED")
+      Payments::SendRefund.new(refunds.sole).call
+      assert_includes note[], "the student paid S$134.05 for the credit used; S$134.05 given back for a lesson didn't go through, so that part wasn't owed: settle it by hand"
+    end
+
     test "paid upfront and asked to withdraw: the withdrawal gets smaller at once, so Daniel can't take out what went back" do
       CoachEarning.where(coach_profile: daniel).delete_all
       Withdrawal.where(coach_profile: daniel).delete_all
