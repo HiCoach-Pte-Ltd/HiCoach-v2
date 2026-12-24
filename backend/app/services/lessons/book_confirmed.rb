@@ -149,7 +149,7 @@ module Lessons
         end
         "It is paid with #{Copy.duration(minutes)} of #{credit}#{by_card}."
       end
-      "#{name} sees the price before accepting. #{paid}"
+      "#{name.upcase_first} sees the price before accepting. #{paid}"
     end
     private_class_method :asking, :words, :weekly_words, :sent_note
 
