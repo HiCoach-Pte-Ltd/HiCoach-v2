@@ -73,8 +73,10 @@ charged, a refund or a payout that couldn't be sent, or a bank dispute that Airw
 "Why" says whether it was Airwallex or HiCoach. A failure on that page without a number is usually over by itself.
 
 **A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
-means the money for them couldn't be held in time, and it wasn't the students' cards. **See which** lists them, the
-soonest first, with the classes where a student lost the place. The student and the coach have been told, and nothing was charged. There is
+means the money for them couldn't be held in time, and it wasn't the students' cards. HiCoach tries again every 5 minutes until
+12 hours before a lesson, and then the coach chooses whether to teach it, so a lesson here was mostly called off by its coach. A place in a class is
+given up 12 hours before, or at 7 pm the night before if that is earlier. **See which** lists them, the
+soonest first, with the classes where a student lost the place. The student has been told. There is
 nothing to press: help anyone who writes to book again. The line goes by itself after a day.
 
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
@@ -150,7 +152,8 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 so. If they say they were never paid for those hours, don't argue and don't promise anything: note the student and the
 hours, and ask Joshua (M154).
 
-**What the coach hears.** They get a notice when a withdrawal is paid or fails. A hold gives no notice.
+**What the coach hears.** They get a notice when a withdrawal is paid, fails, is held back or goes on. They also hear when a lesson
+isn't paid for yet, and again when they are paid for it.
 
 ## 2. It is Sunday: the payouts
 
@@ -160,7 +163,8 @@ hours, and ask Joshua (M154).
    "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
    Settings, "Bank account", and it goes with the next list.
 2. If something looks wrong, type why and press "Hold back". The coach's wallet then says "On hold while HiCoach
-   checks it". Nobody is told, so write to the coach. "Release" puts it back on the list.
+   checks it". The coach is told that it is on hold, but not why: your reason is only for staff. "Release" puts
+   it back on the list and tells the coach that it goes on. A coach whose account is switched off is told neither.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
    Joshua, who adds money to Airwallex. If the page says that paying the list leaves less than the S$500 kept for refunds, it
    can be sent, but tell Joshua that day too.
@@ -248,12 +252,16 @@ they never get to.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
 but may not see it. If HiCoach sees it, it says how much and offers only the rest: choose again. Only a refund HiCoach saw when you decided is in the student's History. If what went back is already right, pick the choice
-that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
+that says "nothing more to send": both sides then read how much went back. Whatever you pick, also "Leave it as it is", the page also asks who pays what already went
+back: the coach, as with any money you give back here, or HiCoach. The coach reads your answer. It can't be changed later, so if you
+aren't sure, ask Joshua first. If you said the coach and HiCoach then wins a dispute about the same payment, HiCoach pays it after all. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
    Is it missing, with a line that says the card could pay twice? Then settle that money first, on the **Unpaid** page.
+   For a lesson a package's credit paid for, with a coach whose account is switched off or closed, the choice says
+   "S$134.05 to Lisa's card for the credit used": money, because she can't book that coach any more.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
@@ -274,7 +282,8 @@ coach's wallet. **Can't be undone.** Tell Joshua the same day.
 
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
 again", then opens the page again after a few minutes. Still there? Read the new reason, and don't press it over and over. Give
-Joshua the student's name, the amount and the reason, and tell the student that it isn't forgotten.
+Joshua the student's name, the amount and the reason. For a decided report or a package the student was told that it didn't go through, and is told once
+the money has gone.
 **Paid by PayNow more than 90 days ago?** Airwallex doesn't send that back as a rule, but HiCoach asks. Wait until the
 page says "Airwallex refused this": before that the student could get the money twice. Then tell Joshua: how it is sent
 isn't decided yet (Q15). The student has read that HiCoach is finding out.
@@ -282,7 +291,9 @@ There is no button while the student's bank has the payment, because the student
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
-way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
+way?" under the refund, writes what they checked at Airwallex, and answers whether the student got this money from HiCoach:
+"Yes, HiCoach paid it", or "No, the bank's money covers it". With Yes, check the amount in the box first: only what HiCoach paid. Look before you press: if the bank takes the payment, a student
+who got it from HiCoach too has it twice and is asked for that amount, and one who didn't isn't. It leaves the list,
 and HiCoach never sends it. **Can't be undone.**
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
 dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
@@ -320,7 +331,8 @@ first. The rest is for an approver, one button for each thing that really happen
 | HiCoach pays the coach | The student isn't paying and Joshua agrees the coach shouldn't wait. | The coach is paid now with HiCoach's money. The student still owes all of it. |
 
 **What they hear.** After "Paid to HiCoach" or "Paid the coach directly" the student gets a notice: what was marked as paid, and that they can book
-again or what they still owe. "HiCoach pays the coach" tells nobody. The coach is never told, so tell them in WhatsApp.
+again or what they still owe. "HiCoach pays the coach" doesn't tell the student. The coach was told when the payment didn't go through, and is told once
+that they are paid now, after "Paid to HiCoach" or "HiCoach pays the coach". After "Paid the coach directly" the coach hears nothing.
 
 **After "HiCoach pays the coach"** the lesson stays on the page and in the number, because the student still owes it. When they pay later,
 an approver presses "Paid to HiCoach" on the same line. The coach isn't paid twice.
@@ -346,13 +358,15 @@ the coach didn't come. The student is told that HiCoach gives it back. Joshua re
 there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
-nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex took
-all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken for a
-lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson HiCoach
-charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says which. Ask
-Joshua what to do with it (M127), settle it with the student, and only then press "Settled". The button moves no money. A
-distance charge for a trip nobody made, or for a place that was changed since, goes back to the card by itself. It is on
-this list only when the student's bank was already asked about the payment.
+nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex
+took all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken
+for a lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson
+HiCoach charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says
+which. Ask Joshua what to do with it (M141, or M240 for that lesson), settle it with the student, and only then press
+"Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was changed since,
+goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
+Money for a place in a class leaves the list by itself when the place or the class is cancelled: it goes back to the
+card. If the student's bank is dealing with that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 
@@ -400,6 +414,7 @@ give the money back while the dispute is open, or the student can get it twice: 
 enquiry counts as well. Airwallex may never say how one ends, so for one that was answered or ran out of time the button is back after
 120 days (from the enquiry, if that came later than the money), and the page names the day. Ask Airwallex first. The
 button is back at once when the bank has taken the money in another dispute that is over. Once it is over, the page says what is left to settle.
+When HiCoach has won and the place is cancelled, or was paid for another way, the money goes back to the card by itself and leaves the list.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
@@ -520,7 +535,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
    "Remove coach" when no money goes back.
 
 **What they hear.** The person isn't told by any of the three: write to them in WhatsApp. The people whose lessons
-are cancelled are told in the app. When a coach is removed, each student is also emailed what goes back.
+are cancelled are told in the app. When you switch off a coach's account, a student whose package would have renewed is told that it won't. When a coach is removed, each student is also emailed what goes back.
 
 **Easy to get wrong.** Switching off for an afternoon costs a coach every lesson they have booked. If you only want
 to keep a student from booking, use "Stop booking". If you want to keep a payout back, use "Hold back" on Payouts.
@@ -663,7 +678,7 @@ They get an email about it, and another each day.
 | What you see | What to tell them |
 |---|---|
 | "Moved from the old app" with hours left | It is there, on Home, with the coach's name. |
-| No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. Each one says "1 h of credit". Cancelled in time, it comes back, unless the credit's last day is over by then. |
+| No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. Each one says "1 h of credit". Cancelled in time, it comes back, unless the student cancels and the credit's last day is over by then. If the coach cancels, it comes back for 4 weeks. |
 | "Credit with nothing left to book" | It says what became of the hours: used, kept for booked lessons, or ended on its last day. Ended credit can't be extended. |
 | None of these | It may be credit that doesn't move: with a coach who closed their account, or with no last day. Don't promise anything. Send Joshua their name, the coach and the hours they say they had. |
 

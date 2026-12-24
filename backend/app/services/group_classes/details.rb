@@ -131,9 +131,10 @@ module GroupClasses
     end
 
     # "Lisa disputed this payment and the bank took it back. S$60 is off your wallet, and goes back if the dispute is won."
+    # Nothing for money that paid for nothing and went back (Payments::PlaceMoneyBack): it was never the coach's.
     def self.dispute_line(place)
       charged = CardPayment.taken(place)
-      note, cents = Coach::LessonCardMoney.dispute_note(charged) if charged
+      note, cents = Coach::LessonCardMoney.dispute_note(charged) if charged && charged.status != "returned"
       Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(place.payer.name), cents: cents) if note
     end
 
@@ -304,9 +305,11 @@ module GroupClasses
       pays_line(group_class, joined) unless group_class.status != "open" || joined.zero? || unpriced?(group_class, places)
     end
 
-    # No one price: weather_line says what they pay, a month paid for it, or nobody pays.
+    # No one price: weather_line says what they pay, a month paid for it, nobody pays, or a report the coach is asked
+    # about decides it.
     def self.unpriced?(group_class, places)
-      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach?
+      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach? ||
+        group_class.waiting_weather_report || places.any? { _1.no_show_report&.answerable? }
     end
 
     def self.pays_line(group_class, joined)

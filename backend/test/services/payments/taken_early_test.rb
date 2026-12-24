@@ -68,6 +68,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
+    payment = taken
+    left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
+    assert_not Payments::TakenEarly.too_little?(payment.reload, lesson, now: Time.current)
+    left.update!(card_refund: payment.card_refunds.create!(amount_cents: 2000))
+    assert Payments::TakenEarly.too_little?(CardPayment.find(payment.id), lesson, now: Time.current)
+  end
+
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
@@ -265,6 +273,43 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert Payments::Chargeback.can_settle?(refund)
     dispute.("WON")
     assert_nil Payments::Chargeback.why_no_refund(CardRefund.sole)
+  end
+
+  test "the bank takes S$45 of the S$90 twice once it is credit: that can be the same money, so staff settle the distance charge" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    intent = taken.intent_id
+    cancel
+    @bank.captured << [ intent, 9000 ]
+    %w[dst_1 dst_2].each do |id|
+      @bank.dispute_becomes(id, intent_id: intent, stage: "CHARGEBACK", status: "LOST", amount_cents: 4500)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    CardRefundsJob.perform_now
+    assert_equal "The bank gave Sarah S$45 of this payment back, so S$10 can't be sent from here. Settle by hand what is still Sarah's.",
+                 Payments::Chargeback.why_no_refund(CardRefund.sole)
+  end
+
+  test "staff say the bank's money covers the distance charge, and the dispute about the credit is won: staff read that Sarah is still to be paid" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    intent = taken.intent_id
+    cancel
+    @bank.captured << [ intent, 9000 ]
+    dispute = ->(status) do
+      travel 1.hour
+      @bank.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 9000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    dispute.("REQUIRES_RESPONSE")
+    CardRefundsJob.perform_now
+    dispute.("LOST")
+    refund = CardRefund.sole
+    assert_equal 1000, Payments::Chargeback.still_theirs_cents(refund)
+    travel 1.hour
+    StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
+    Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: 0, by: users(:lisa), now: Time.current)
+    assert_no_match(/pay Sarah/, Payments::Chargeback.note(CardDispute.sole).to_s)
+    dispute.("WON")
+    assert_match(/S\$10 was settled because the bank's money covered it, and the bank gave that back: pay Sarah/, Packages::Chargeback.note(CardDispute.sole))
   end
 
   test "booked again after the distance charge went back: the credit pays for the lesson, and the card only for the trip" do
@@ -1964,7 +2009,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, LeftOverPayment::ONLY_HELD
   end
 
-  test "a place in a class has no credit to give back, so nothing is decided: it isn't recorded, and staff are told" do
+  test "a place in a class has no credit to give back: staff are told, and the money goes back to her card once she gives the place up" do
     group_class, place, intent = place_at_the_bank
     @bank.intent_becomes(intent, "SUCCEEDED")
     logged = []
@@ -1975,14 +2020,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
 
-    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked every 5 minutes, now or once settled.
+    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
     GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
     asked = 0
     @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
-    ClassPaymentsJob.perform_now
-    LeftOverPayment.sole.update!(settled_at: Time.current)
-    ClassPaymentsJob.perform_now
-    assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
+    2.times { ClassPaymentsJob.perform_now }
+    assert_equal [ 0, "returned" ], [ asked, place.card_payments.sole.status ]
+    assert_equal [ place.card_payments.sole.amount_cents ], CardRefund.pluck(:amount_cents)
+    assert_empty batches
   end
 
   # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
@@ -2151,7 +2196,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_not owed.reload.paid?
   end
 
-  test "a place given up while the bank's screen was open, then taken, and no message comes: staff are told by the next run, once" do
+  test "a place given up while the bank's screen was open, then taken, and no message comes: the next run records it, and it goes back to the card, once" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
@@ -2162,7 +2207,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.intent_becomes(intent, "SUCCEEDED")
     2.times { ClassPaymentsJob.perform_now }
     assert_left_over 8000, "nothing was owed for it: the money was only to be held"
-    assert_equal "needs_action", place.card_payments.sole.status
+    assert_equal [ "returned", 8000 ], [ place.card_payments.sole.status, CardRefund.sole.amount_cents ]
   end
 
   test "once staff have settled that money, what is owed is paid another way, once" do

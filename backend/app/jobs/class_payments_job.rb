@@ -14,7 +14,8 @@
 # - Months paid before monthly payments were taken out run to their end (GroupClasses::Subscriptions):
 #   a place a paid month covers is never held or charged for, and every other place is. The payer is
 #   told before the first of those holds (class_month_ending), so that goes before the holds here.
-# - Holds left on places given up in time, and on classes that aren't happening, are let go.
+# - Holds left on places given up in time, and on classes that aren't happening, are let go. Where Airwallex had taken the
+#   money in place of holding it, it goes back to the card (Payments::PlaceMoneyBack).
 #
 # Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals).
 #
@@ -38,6 +39,7 @@ class ClassPaymentsJob < ApplicationJob
     hold(now, subscriptions)
     finish_joining(now)
     subscriptions.call
+    Payments::PlaceMoneyBack.call(now: now)
     let_go(now)
   end
 

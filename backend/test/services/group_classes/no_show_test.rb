@@ -47,6 +47,9 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       missed = "Daniel didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am, so nothing is charged for"
       assert_equal [ [ lisa, "#{missed} Chloe's place." ], [ users(:marcus), "#{missed} your place." ], [ users(:priya), "#{missed} your place." ] ].to_set,
                    words("no_show_accepted").to_set
+      # Marcus and Priya reported nothing, so theirs doesn't speak of a report.
+      titles = Notification.where(kind: "no_show_accepted").to_h { [ _1.user, _1.title ] }
+      assert_equal({ lisa => "No-show report accepted", users(:marcus) => "Daniel didn't show up", users(:priya) => "Daniel didn't show up" }, titles)
 
       run_job(at("09:00"))
       assert_empty charged
@@ -66,20 +69,17 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     payment
   end
 
-  # Staff have the money on their list once, the class is settled, and the student isn't told that nothing was charged.
-  def assert_left_to_staff(payment, cents: payment.amount_cents)
+  # The money goes back to the card once, and the student isn't told that nothing was charged.
+  def assert_goes_back(payment, cents: payment.amount_cents)
     left = LeftOverPayment.sole
     assert_equal [ payment, cents, false ], [ left.card_payment, left.amount_cents, left.settled? ]
-    assert_equal "released", payment.reload.status
-    assert_empty CardRefund.all
-    assert_equal "HiCoach is still checking the payment", line(payment)
-    left.update!(settled_at: Time.current)
-    assert_nil line(payment)
+    assert_equal [ "returned", CardRefund.sole, cents ], [ payment.reload.status, left.card_refund, left.card_refund.amount_cents ]
+    assert_equal "#{Copy.money(cents)} charged to your card, #{Copy.money(cents)} is going back", line(payment)
   end
 
   def line(payment) = Student::PaymentLine.new(payment.group_class_place.reload, payment.payer).call
 
-  test "agreed, and that place's money was taken without HiCoach hearing: staff have it, and the class is settled" do
+  test "agreed, and that place's money was taken without HiCoach hearing: it goes back to the card, and the class is settled" do
     with_payments do |fake|
       everyone_joins
       report(place(:marcus), by: users(:marcus))
@@ -91,7 +91,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert_equal %w[released released], [ place(:priya), place ].map { _1.card_payments.sole.status }
       assert_equal 0, CoachEarning.where(group_class_place: @class.places).count
       assert_equal at("09:00"), @class.reload.settled_at
-      travel_to(at("09:05")) { assert_left_to_staff(payment) }
+      travel_to(at("09:05")) { assert_goes_back(payment) }
     end
   end
 
@@ -107,18 +107,18 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
 
       run_job(at("09:00"))
       assert_equal at("09:00"), @class.reload.settled_at
-      travel_to(at("09:05")) { assert_left_to_staff(payment) }
+      travel_to(at("09:05")) { assert_goes_back(payment) }
     end
   end
 
-  test "a place given up in time whose money was taken goes to staff too" do
+  test "a place given up in time whose money was taken: it goes back too" do
     with_payments do |fake|
       everyone_joins
       payment = money_taken(fake, place(:marcus))
       travel_to(now) { GroupClasses::Leave.new(@class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: now).call }
 
       2.times { run_job(now + 5.minutes) }
-      travel_to(now + 10.minutes) { assert_left_to_staff(payment) }
+      travel_to(now + 10.minutes) { assert_goes_back(payment) }
     end
   end
 
@@ -201,6 +201,17 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "no price is named while Daniel is asked whether anybody pays" do
+    everyone_joins
+    lines = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:lines] }
+    assert_equal [ "Each student pays S$50." ], lines.("08:11")
+    report
+    assert_empty lines.("08:13")
+    assert_equal [ "This class has ended." ], lines.("09:00")
+    answer(false)
+    assert_equal [ "This class has ended. Each student pays S$50." ], lines.("09:00")
+  end
+
   test "Daniel reads about a student who reported for themselves without their name twice" do
     everyone_joins
     settled = -> { travel_to(at("08:40")) { GroupClasses::Details.call(@class.reload) }[:no_show_reports].map { _1[:line] } }
@@ -272,8 +283,10 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       run_job(at("09:15"))
       assert_empty charged
       assert_empty UnpaidCharge.where(group_class_place: @class.places)
-      assert_equal "Nothing charged", Student::PaymentLine.new(late.reload, users(:priya)).short.delete_prefix("Cancelled, ").upcase_first
+      assert_equal "Daniel didn't show up, nothing charged", Student::PaymentLine.new(late.reload, users(:priya)).short
       assert_equal [ "Priya cancelled late, but nobody pays for this class." ], GroupClasses::Details.call(@class.reload, now: at("09:20"))[:late_cancels].map { _1[:line] }
+      page = GroupClasses::Page.new(@class, users(:priya), now: at("09:20"))
+      assert_equal [ "Daniel didn't show up", nil, [ "Daniel didn't show up, so nothing is charged for your place." ] ], [ page.title, page.intro, page.late_lines ]
     end
   end
 
@@ -283,14 +296,13 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       travel_to(at("07:00")) { GroupClasses::Leave.new(@class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: at("07:00")).call }
       report
       answer(true)
-      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).late_lines }
+      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).then { [ *_1.late_lines, *_1.money_back_line ] } }
       assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
       payment = money_taken(fake, place(:priya))
       run_job(at("09:00"))
       travel_to(at("09:05")) do
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. HiCoach is still checking the payment." ], said.call
-        assert_left_to_staff(payment)
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place.", "The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
+        assert_goes_back(payment)
       end
     end
   end
@@ -315,20 +327,39 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
-  test "siblings: each child's place has its own button, and one report is enough" do
+  test "siblings: each child's place has its own button until one report waits, which is enough" do
     with_payments do
       everyone_joins
       travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      page = ->(clock) { GroupClasses::Page.new(@class.reload, lisa, now: at(clock)) }
+      both = [ "My coach didn't show up for Chloe", "My coach didn't show up for Ethan" ]
+      assert_equal both, page.("08:11").no_show_buttons.map(&:label).sort
       report
-      page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:13"))
-      assert_equal [ "My coach didn't show up for Ethan" ], page.no_show_buttons.map(&:label)
-      assert_equal [ "Take back Chloe's report" ], page.no_show_take_backs.map(&:label)
+      assert_empty page.("08:13").no_show_buttons
+      assert_equal [ "Take back Chloe's report" ], page.("08:13").no_show_take_backs.map(&:label)
+      assert_equal [ "You reported that Daniel didn't show up for Chloe. Daniel can answer until midnight. If Daniel doesn't, nobody pays for this class." ],
+                   page.("08:13").no_show_lines
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place, by: lisa, now: at("08:14")).call }
+      assert_equal both, page.("08:14").no_show_buttons.map(&:label).sort
+      report(clock: "08:15")
       answer(true)
       page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:21"))
       assert_empty page.no_show_buttons
       assert_equal %w[Chloe Ethan].map { "Daniel didn't show up for #{_1}, so nothing is charged for #{_1}'s place." }.sort, page.no_show_lines.sort
       run_job(at("09:00"))
       assert_empty charged
+    end
+  end
+
+  test "siblings: the other parent's report doesn't take the button away, as they may take it back too late to report" do
+    with_payments do
+      everyone_joins
+      travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      [ lisa, users(:james_wu) ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }
+      report(by: users(:james_wu))
+      page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:13"))
+      assert_equal [ "My coach didn't show up for Ethan" ], page.no_show_buttons.map(&:label)
+      assert_equal [ "Take back Chloe's report" ], page.no_show_take_backs.map(&:label)
     end
   end
 
