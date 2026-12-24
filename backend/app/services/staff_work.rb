@@ -49,7 +49,9 @@ module StaffWork
   end
 
   def self.unpaid_count
-    UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count +
+    old_app = Lesson.old_app_to_give_back.left_joins(:cancellation)
+    UnpaidCharge.owing.count + LeftOverPayment.open.count +
+      old_app.where("COALESCE(cancellations.cancelled_at, lessons.updated_at) > ?", 14.days.ago).count +
       GroupClasses::WasHeld.to_ask(Time.current).size
   end
 
