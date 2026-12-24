@@ -67,8 +67,7 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     group_class = full
     travel_to(t("2026-12-15 08:00")) { leave(group_class, :marcus, "this_class") }
     group_class.places.create!(learner: Learner.find_by!(user: users(:alex)), payer: users(:alex), status: "confirmed")
-    wait(group_class, :marcus)
-    wait(group_class, :nina)
+    travel_to(t("2026-12-15 08:05")) { %i[marcus nina].each { wait(group_class, _1) } }
     run_at("2026-12-16 08:08")
     assert_equal "You didn't get a place in Clinic on Wed 16 Dec, 8:00 am.", words(told(:marcus, "class_wait_passed").sole)[1]
     assert_match(/We'll tell you/, words(told(:nina, "class_wait_passed").sole)[1])
