@@ -169,6 +169,9 @@ module SkippedWeeks
       error = refusal(times)
       assert_equal [ "too_many_times", Copy.too_many_times(2) ], [ error.code, error.message ]
       assert_equal "text_too_long", refusal(times.first(1), note: "x" * 301).code
+      BlockedWords.stub(:found_in, ->(text) { text[/banana/] }) do
+        assert_includes refusal(times.first(1), note: "You banana").message, "“banana”"
+      end
       assert_equal 0, Lesson.where(created_via: "skipped_week").count
 
       week = boxing_day
