@@ -240,6 +240,44 @@ class HidingStudent {
   );
 }
 
+/// What "Change price or place" starts from, for a weekly class: the change
+/// already planned, else what counts now.
+class ClassTerms {
+  const ClassTerms({
+    required this.rates,
+    required this.locationName,
+    required this.earliestOn,
+    this.placeId,
+    this.locationDetail,
+    this.startsOn,
+    this.line,
+  });
+
+  /// Hourly rates in cents by class size.
+  final Map<int, int> rates;
+  final String locationName;
+  final String? placeId;
+  final String? locationDetail;
+
+  /// The soonest a higher price or another place can start.
+  final DateTime earliestOn;
+
+  /// The day of the planned change, and what it is (the API's sentence); null
+  /// with none planned.
+  final DateTime? startsOn;
+  final String? line;
+
+  factory ClassTerms.fromJson(Map<String, dynamic> j) => ClassTerms(
+    rates: ratesBySize(j, 'rates'),
+    locationName: jsonString(j, 'location_name'),
+    placeId: _text(j, 'place_id'),
+    locationDetail: _text(j, 'location_detail'),
+    earliestOn: jsonDate(j, 'earliest_on'),
+    startsOn: j['starts_on'] == null ? null : jsonDate(j, 'starts_on'),
+    line: _text(j, 'line'),
+  );
+}
+
 /// One group class of the coach (`GET /api/v1/coach/group_classes/:id`, and
 /// the answer to making one).
 class GroupClassDetails {
@@ -266,6 +304,7 @@ class GroupClassDetails {
     this.hiddenFrom = const [],
     this.cancelChoices = const [],
     this.editChoices = const [],
+    this.changeTerms,
     this.cancelLine,
     this.cancelledLine,
     this.calendarFileUrl,
@@ -336,6 +375,10 @@ class GroupClassDetails {
   /// Which classes a new title or description can be for: one for a one-off
   /// class, two for a week of a weekly class; empty once it is over.
   final List<({String scope, String label})> editChoices;
+
+  /// The price and place of a weekly class that can change; null for any
+  /// other class, and from a server from before that.
+  final ClassTerms? changeTerms;
 
   /// Under the choices: "Its 3 students are told, and nobody is charged."
   final String? cancelLine;
@@ -423,6 +466,10 @@ class GroupClassDetails {
               ),
             )
           : const [],
+      changeTerms: switch (j['change_terms']) {
+        final Map<String, dynamic> terms => ClassTerms.fromJson(terms),
+        _ => null,
+      },
       cancelLine: j.containsKey('cancel_line') ? _text(j, 'cancel_line') : null,
       cancelledLine: j.containsKey('cancelled_line')
           ? _text(j, 'cancelled_line')

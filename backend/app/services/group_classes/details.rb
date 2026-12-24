@@ -104,12 +104,13 @@ module GroupClasses
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
-        joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, now),
+        joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, reads, now),
         rates: group_class.to_come?(now) ? Price.rows(group_class) : [],
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
         waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: reads.hidden_from(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, reads, now),
         edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
+        change_terms: change_terms(group_class, reads, now),
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, no_show_reports: no_show_reports(places), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
@@ -149,6 +150,19 @@ module GroupClasses
       return [ cancel_choice(group_class, "this_class", "Cancel this class", reads, now) ] unless group_class.weekly?
 
       %w[this_class all_later].map { cancel_choice(group_class, _1, scope_label(group_class, _1), reads, now) }
+    end
+
+    # What "Change price or place" starts from (ChangeTerms): the change planned already, else today's. nil when the class
+    # can't be changed like that. line: what is planned, or nil.
+    def self.change_terms(group_class, reads, now)
+      return unless ChangeTerms.open?(group_class, now: now)
+
+      series = group_class.group_class_series
+      wanted = series.terms_on(series.next_on || now.in_time_zone.to_date)
+      { rates: Rates.new(wanted[:rates]).rows(from: series.min_students, up_to: series.capacity, minutes: series.duration_minutes),
+        location_name: wanted[:location_name], place_id: wanted[:place_id], location_detail: wanted[:location_detail],
+        starts_on: series.next_on&.iso8601, earliest_on: PriceChange.earliest_rise_on(now).iso8601,
+        line: [ series.change_line, *series.held_lines(reads.coming_weeks(group_class), but: !series.next_on.nil?) ].compact.join(" ").presence }
     end
 
     # Which classes a change is for.
@@ -257,10 +271,10 @@ module GroupClasses
     end
 
     # Once it has started or is cancelled nobody can join, so what is said while it fills goes; once it has ended, only that is said.
-    def self.shown_lines(group_class, joined, places, now)
+    def self.shown_lines(group_class, joined, places, reads, now)
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
-      filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.to_come?(now)
+      filling = [ *lines(group_class, joined, now), group_class.change_line(reads.coming_weeks(group_class)), Price.least_line(group_class) ] if group_class.to_come?(now)
       [ *started_lines(group_class), *(filling || on_line(group_class, joined, places)), starter_note(group_class) ].compact
     end
 
