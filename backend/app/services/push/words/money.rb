@@ -71,7 +71,11 @@ module Push
 
       # The wallet's words for a withdrawal: "Couldn't be paid: check your bank account, and HiCoach will send it again".
       def payout_paid
-        [ "Withdrawal paid", "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}.", "/wallet" ]
+        paid = "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}"
+        # The same withdrawal arrived twice (Payouts::Outcome).
+        return [ "Withdrawal paid twice", "#{paid} a second time. It is off your wallet, and your next earnings make it up.", "/wallet" ] if @data["again"]
+
+        [ "Withdrawal paid", "#{paid}.", "/wallet" ]
       end
 
       def payout_failed
@@ -125,6 +129,7 @@ module Push
       def package_renews_soon
         stops = case @data["reason"]
         when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "shorter_credit" then "Bought again, its credit would last #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}, so you are asked before anything is bought."
         when "no_card" then "It needs a saved card to renew."
         end
         return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
@@ -167,6 +172,7 @@ module Push
         why, address =
           case @data.fetch("reason")
           when "price_changed" then [ "#{coach} has changed it. #{owed_first || 'You can buy it again at the new price.'}", buy_again_address ]
+          when "shorter_credit" then [ "Bought again, its credit lasts #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}. #{owed_first || 'You can buy it again.'}", buy_again_address ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
           when "no_card" then [ "You have no saved card. #{owed_first || 'Add a card, then buy it again.'}", buy_again_address ]
           when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address ]
@@ -200,6 +206,23 @@ module Push
         [ "Credit extended", "Your #{Copy.duration(@data.fetch('minutes_left'))} of #{@data.fetch('sport_name').downcase} credit with " \
                              "#{package_coach} now expires on #{Copy.day_year(on('expires_on'))}. It was " \
                              "#{Copy.day_year(on('previous_expires_on'))}.", "/my/packages" ]
+      end
+
+      # 14 days before credit's last day (Credits::EndsSoon). Only what isn't booked, and "book" only when they can.
+      def credit_ends_soon
+        coach = package_coach
+        day = Copy.day(on("expires_on"))
+        ends = { 0 => "today, #{day}", 1 => "tomorrow, #{day}" }.fetch((on("expires_on") - on("today")).to_i, "on #{day}")
+        fact = "#{Copy.duration(@data.fetch('minutes_left'))} of your #{"#{@data['sport_name'].downcase} " if @data['sport_name']}credit with #{coach} " \
+               "isn't booked yet and expires #{ends}."
+        rest = case @data["why_not"]
+        when nil then "Book by then to use it. The lesson itself can be later."
+        when "coach_off" then "#{coach} isn't taking bookings on HiCoach right now."
+        when "owed" then Copy.refusal("book_payment_owed")
+        when "no_times" then "#{coach} has no free times to book right now. Message #{coach} to set up a lesson."
+        end
+        [ "Your credit expires soon", [ fact, rest ].compact.join(" "),
+          @data["why_not"] ? "/my/packages" : "/my/coaches/#{@data.fetch('coach_slug')}/book" ]
       end
 
       # HiCoach removed the coach: what the unused credit was worth goes back to the card (Packages::PayBack), or waits for

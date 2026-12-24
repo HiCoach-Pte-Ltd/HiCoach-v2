@@ -38,7 +38,7 @@
       <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
     <% end %>
     <%= render "admin/shared/not_charged", user: user %>
-    <p class="admin-hint">A closed account can't be switched on again here.</p>
+    <p class="admin-hint">A closed account can't be switched on again here. <%= off ? "Nobody can start again with its email." : "Signing in with Google or Apple and the same email starts a new, empty account." %></p>
   <% elsif user.switched_off_at %>
     <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
       <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>

@@ -78,6 +78,7 @@ module Lessons
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         LowerPrice.new(@lesson, now: @now).call(@params[:hourly_rate_cents]) if @params.key?(:hourly_rate_cents)
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
+        tell_other_parents(series) if %i[location_name place_id location_detail].any? { @lesson.saved_change_to_attribute?(_1) }
         lessons
       end
     end
@@ -217,6 +218,13 @@ module Lessons
     # The lesson's place, and its court or meeting point, once the changes are saved.
     def place_of(lesson, changes = {})
       %i[location_name location_detail].to_h { |column| [ column, changes.fetch(column, lesson[column]).presence ] }
+    end
+
+    # Not of a lesson link nobody has accepted, nor when staff change it (Admin::ChangeLesson tells every parent).
+    def tell_other_parents(series)
+      return if @by_hicoach || @lesson.status != "confirmed"
+
+      OtherParents.tell_of("place", @lesson, place: Places.words(@lesson.location_name, @lesson.location_detail), weekly: !series.nil? || nil)
     end
 
     def later(series)

@@ -16,7 +16,7 @@ class ExtendSeriesJobTest < ActiveJob::TestCase
   test "a series that fails is reported and the others are still extended" do
     ravi = recurring_series(:ravi_mondays)
     original = Series::Extend.method(:new)
-    failing = ->(series, now:) { series == ravi ? raise(ActiveRecord::RecordInvalid) : original.call(series, now: now) }
+    failing = ->(series, **options) { series == ravi ? raise(ActiveRecord::RecordInvalid) : original.call(series, **options) }
     Series::Extend.stub(:new, failing) do
       assert_error_reported(ActiveRecord::RecordInvalid) do
         travel_to(t("2026-12-15 03:17")) { ExtendSeriesJob.perform_now }
