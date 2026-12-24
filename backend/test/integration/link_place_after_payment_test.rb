@@ -187,8 +187,6 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     assert_every_cent 8000, left: 1000
     assert_goes_back 1000
     assert_equal "S$90 charged to your card, S$10 is going back", Student::LessonPage.new(lesson, sarah, now: now).payment_line
-    coach = Coach::LessonDetails.new(lesson.coach_profile, Lesson.find(lesson.id), now: now).call[:payment].to_s
-    assert_includes coach, "S$10 is going back to Sarah's card."
   end
 
   test "her bank is asked about the money first: the S$10 for the earlier place could go back twice, so staff settle it" do

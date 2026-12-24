@@ -56,13 +56,12 @@ module Coach
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
-      # paid for nothing is named until staff have settled it, or says that it goes back to the card.
+      # paid for nothing is named until staff have settled it. A distance charge going back to the card is no money of the coach's.
       if charged.earned_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
         over = charged.left_over_payment
         note = if charged.held? then :taken_early
         elsif Credits::Settle.gone_back?(@lesson) then part_back(over)
-        elsif over&.card_refund then over.card_refund.status == "done" ? :went_back : :going_back
-        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
+        elsif over && !over.settled? && over.card_refund_id.nil? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
