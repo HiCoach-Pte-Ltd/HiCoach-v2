@@ -9,7 +9,7 @@ module Student
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
                        { card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -98,10 +98,10 @@ module Student
     def short_card
       unpaid = @subject.unpaid_charge
       if charged
-        taken = charged.card_disputes.select(&:money_taken?)
         going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
-        going = going.reject { _1.status == "starting" } if taken.any?
-        back, on_its_way = by_hand_cents + (gone + taken).sum(&:amount_cents), going.sum(&:amount_cents)
+        going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
+        back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+        on_its_way = going.sum(&:amount_cents)
         [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
       elsif unpaid.nil? then []
       elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
@@ -110,8 +110,11 @@ module Student
       end
     end
 
-    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided.
-    def by_hand_cents = lesson? ? @subject.disagreement&.by_hand_cents.to_i : 0
+    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided, or for a bank's enquiry.
+    # shortcut: nobody keeps which refunds a decision was about, so one of each kind counts as the same money; add them up once that is kept (M177).
+    def by_hand_cents
+      [ (@subject.disagreement&.by_hand_cents.to_i if lesson?).to_i, charged.card_disputes.sum(&:newly_refunded_cents) ].max
+    end
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
@@ -193,15 +196,18 @@ module Student
       return [] unless charged
 
       failed, refunds = charged.card_refunds.partition(&:failed?)
+      # What HiCoach refunded at Airwallex instead of one that failed went back too.
+      instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
+      gone = instead + by_hand_cents
       # Said together once all of it has arrived.
       arrived = refunds.all?(&:done?)
-      back, by_hand = refunds.sum(&:amount_cents), by_hand_cents
-      back, by_hand = back + by_hand, 0 if arrived
+      back = refunds.sum(&:amount_cents)
+      back, gone = back + gone, 0 if arrived
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        ("#{Copy.money(by_hand)} went back" if by_hand.positive?),
+        ("#{Copy.money(gone)} went back" if gone.positive?),
         ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?),
-        *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" },
+        *not_sent(failed, instead),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 
@@ -218,6 +224,19 @@ module Student
       else "#{Copy.money(cents)} taken before the lesson"
       end
       @left_over = ("HiCoach is asked to settle #{what}" if cents.positive?)
+    end
+
+    # "S$40 couldn't be sent back", for each reason, less what stands in for those still waiting.
+    def not_sent(failed, instead)
+      failed.group_by { CardRefund.not_sent([ _1 ]) }.filter_map do |why, those|
+        sum = those.sum(&:amount_cents)
+        unless those.first.settled_by_hand?
+          covered = [ sum, instead ].min
+          sum -= covered
+          instead -= covered
+        end
+        "#{Copy.money(sum)} #{why}" if sum.positive?
+      end
     end
 
     def owed

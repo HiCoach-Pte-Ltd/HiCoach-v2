@@ -2,6 +2,7 @@ module Web
   # "Sign out on all phones", hicoach.app/account/sign_out_everywhere (P37): what it does, and the button. The app
   # asks the same in a sheet.
   class SignOutsController < BaseController
+    skip_before_action :ask_parent_first
     self.tab = :account
     PATH = "/account/sign_out_everywhere".freeze
 

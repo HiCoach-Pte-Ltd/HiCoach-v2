@@ -52,6 +52,8 @@ class GroupClass < ApplicationRecord
   # them. Nothing that changes a place loads it, so there the database is always asked.
   has_many :shown_places, -> { paid_for.order(:cancelled_at, :id) }, class_name: "GroupClassPlace", inverse_of: :group_class
   has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
+  # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows).
+  has_many :accepted_no_shows, -> { where(status: "accepted") }, through: :places, source: :no_show_report
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
@@ -165,6 +167,9 @@ class GroupClass < ApplicationRecord
     mine = rows.select { _1.payer_id == payer.id }
     rows.find { _1.status == "confirmed" } || mine.find(&:late?) || mine.last || places.build(learner: learner)
   end
+
+  # The coach didn't come, by one student's report that was accepted: nobody pays for the class.
+  def missed_by_coach? = accepted_no_shows.any?
 
   # How many students have joined.
   def joined = shown_places.loaded? ? shown_places.count { _1.status == "confirmed" } : places.confirmed.count
