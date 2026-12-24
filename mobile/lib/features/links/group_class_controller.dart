@@ -4,6 +4,7 @@ import '../../app/providers.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
+import 'class_no_show.dart';
 import 'group_class_models.dart';
 import 'late_cancel.dart';
 
@@ -58,6 +59,18 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     _show(json);
   }
 
+  /// Agrees that the coach didn't show up for the student whose place it is,
+  /// or says they were there.
+  Future<void> answerNoShow(String placeId, {required bool agree}) async {
+    final json = await sendClassNoShowAnswer(
+      ref.read(apiClientProvider),
+      classId: id,
+      placeId: placeId,
+      agree: agree,
+    );
+    _show(json);
+  }
+
   /// Lets anyone find the class, or only people with the link. For a weekly
   /// class it counts for every week.
   Future<void> list({required bool listed}) async {
@@ -67,13 +80,33 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     _show(json);
   }
 
-  /// Hides the class from these students (learner ids) and nobody else.
-  Future<void> hideFrom(List<String> learnerIds) async {
+  /// Changes what the class is called and what it covers. [scope] is one of its
+  /// `editChoices`; an empty text clears it, and null leaves it as it is.
+  Future<void> editWords({
+    required String scope,
+    String? title,
+    String? description,
+  }) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .patch(
+          '/api/v1/coach/group_classes/$id/words',
+          body: {'scope': scope, 'title': ?title, 'description': ?description},
+        );
+    _show(json);
+  }
+
+  /// Hides the class from these students (learner ids) and nobody else. Only
+  /// the ones in [changed] are changed: the others may be newer on the server.
+  Future<void> hideFrom(
+    List<String> learnerIds, {
+    required List<String> changed,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
         .put(
           '/api/v1/coach/group_classes/$id/hiding',
-          body: {'learner_ids': learnerIds},
+          body: {'learner_ids': learnerIds, 'changed': changed},
         );
     _show(json);
   }

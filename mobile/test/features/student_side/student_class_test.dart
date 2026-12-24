@@ -20,6 +20,8 @@ import '../links/links_test.dart' show FakeSharing;
 // (docs/api/examples/student_group_class.json): Lisa booked Chloe a place in
 // Daniel's class, and Ethan is in line. The app says only the API's words.
 
+/// What `errorReply` says of a refusal, here one that lands late.
+const _late = 'test message for closed';
 const _id = '00000000-0000-4000-8000-000000000501';
 const _chloe = '00000000-0000-4000-8000-000000000104';
 const _ethan = '00000000-0000-4000-8000-000000000105';
@@ -64,6 +66,7 @@ Map<String, dynamic> _closed(String state, String title, List<String> lines) =>
         'join': null,
         'wait': null,
         'message': 'Message Daniel',
+        'coach_page': "Daniel's page",
         'booking_page': null,
       },
     });
@@ -176,6 +179,7 @@ void main() {
       'Bring a racket.',
       'Add to the class',
       'Message Daniel',
+      "Daniel's page",
       "Cancel Chloe's place",
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
@@ -329,6 +333,36 @@ void main() {
     expect(find.text(_cancelled), findsOneWidget);
     expect(find.text('Chloe cancelled her place'), findsOneWidget);
   });
+
+  testPhone(
+    'a refusal that comes once the sheet was closed is said on the page',
+    (t) async {
+      final gate = Completer<void>();
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/leave'
+              ? errorReply(409, 'closed')
+              : null,
+        ),
+      );
+      await _askToCancel(t);
+      app.adapter.hold = gate.future;
+      await t.tap(_yes);
+      await t.pump();
+      // The sheet closed by hand while the answer is on its way.
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text(_late), findsOneWidget);
+      expect(_at(app), Routes.studentClass(_id));
+      // The class is read again.
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    },
+  );
 
   testPhone('a weekly class asks which, and sends the one picked', (t) async {
     final app = await _open(
@@ -542,6 +576,12 @@ void main() {
     expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
   });
 
+  testPhone("the coach's page opens from the class", (t) async {
+    final app = await _open(t, _app());
+    await _tap(t, find.text("Daniel's page"));
+    expect(_at(app), Routes.studentBook('daniel-reyes'));
+  });
+
   testPhone('the place opens its map', (t) async {
     const maps = 'https://www.google.com/maps/search/?api=1&query=Kallang';
     final sharing = FakeSharing();
@@ -704,13 +744,32 @@ void main() {
         expect(inSheet(find.text(text)), findsOneWidget, reason: text);
       }
       expect(send, findsOneWidget);
-      // Me starts ticked, as the API says; Chloe doesn't.
+      // With a child on the login nobody starts ticked, as the API says.
       final ticks = t.widgetList<CheckboxListTile>(
         inSheet(find.byType(CheckboxListTile)),
       );
-      expect([for (final c in ticks) c.value], [true, false]);
+      expect([for (final c in ticks) c.value], [false, false]);
       expect(inSheet(find.text("A child's name")), findsNothing);
       expect(t.takeException(), isNull);
+    });
+
+    testPhone('someone with no children starts ticked', (t) async {
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'myself': {'label': 'Me, Lisa Moh', 'ticked': true, 'in': false},
+              'children': <Object>[],
+            }),
+          }),
+        }),
+      );
+      await _open(t, _app(reply: page));
+      await openSheet(t);
+      final tick = t.widget<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect(tick.value, isTrue);
     });
 
     testPhone('sends who was ticked and each new child with a year, then '
@@ -737,7 +796,6 @@ void main() {
         ),
       );
       await openSheet(t);
-      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
       await _tap(t, inSheet(find.text('Chloe')));
       await _tap(t, inSheet(find.text('Add a child')));
       expect(
@@ -813,10 +871,10 @@ void main() {
       final ticks = t.widgetList<CheckboxListTile>(
         inSheet(find.byType(CheckboxListTile)),
       );
-      expect([for (final c in ticks) c.value], [true, true, true]);
+      expect([for (final c in ticks) c.value], [false, true, true]);
       await _tap(t, send);
       expect(_sent(app, 'join'), {
-        'myself': true,
+        'myself': false,
         'child_names': ['Ethan'],
         'child_birth_years': [null],
       });
@@ -847,7 +905,6 @@ void main() {
       final app = await _open(t, _app(reply: (o) => sent(o) ?? page(o)));
       await openSheet(t);
       expect(inSheet(find.text(line)), findsOneWidget);
-      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
       await _tap(t, inSheet(find.text('Chloe')));
       await _tap(t, send);
       expect(_sent(app, 'join'), {
@@ -948,6 +1005,36 @@ void main() {
       expect(inSheet(find.text("A child's name")), findsOneWidget);
       expect(inSheet(find.text("That child's birth year")), findsOneWidget);
     });
+
+    testPhone(
+      'a refusal that comes once the sheet was closed is said on the page',
+      (t) async {
+        final gate = Completer<void>();
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) => o.method == 'POST' && o.path == joinPath
+                ? errorReply(409, 'closed')
+                : null,
+          ),
+        );
+        await openSheet(t);
+        app.adapter.hold = gate.future;
+        await t.tap(send);
+        await t.pump();
+        // The sheet closed by hand while the answer is on its way.
+        await t.tapAt(const Offset(195, 20));
+        await t.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        app.adapter.hold = null;
+        gate.complete();
+        await t.pumpAndSettle();
+        expect(find.text(_late), findsOneWidget);
+        expect(_at(app), Routes.studentClass(_id));
+        // The class is read again.
+        expect(app.requestsTo('GET', _path), hasLength(2));
+      },
+    );
 
     testPhone('sends once, with a spinner, however often it is tapped', (
       t,
@@ -1180,6 +1267,43 @@ void main() {
       app.container.read(routerProvider).pop();
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testPhone('a card saved to join comes back to the sheet, with the join '
+        'button left to tap', (t) async {
+      var saved = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (options) => _page(
+            _class({
+              'join': step(
+                saved
+                    ? const {}
+                    : {
+                        'blocked': {
+                          'line': 'Classes are paid by card.',
+                          'button': 'Add a card to join',
+                          'web_url': cardUrl,
+                        },
+                      },
+              ),
+            }),
+          )(options),
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, sheetButton('Add a card to join'));
+      expect(_at(app), Routes.studentCard);
+      // As "Your card" does once Airwallex has the card.
+      saved = true;
+      app.container.read(routerProvider).pop(true);
+      await t.pumpAndSettle();
+      expect(send, findsOneWidget);
+      expect(app.requestsTo('POST', joinPath), isEmpty);
+      await _tap(t, send);
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
     });
 
     testPhone('a class that is gone says so and goes to Lessons', (t) async {
@@ -1323,6 +1447,7 @@ void main() {
     ]) {
       testPhone('"$label" is sent as the way, once on a double tap', (t) async {
         final app = await openWaitSheet(t);
+        await _tap(t, inSheet(find.text('Me, Lisa Moh')));
         await _tap(t, inSheet(find.text(label)));
         await t.ensureVisible(waitSend);
         await t.pumpAndSettle();
@@ -1455,7 +1580,7 @@ void main() {
       );
       SemanticsNode tick(String label) =>
           t.getSemantics(inSheet(find.text(label)));
-      expect(tick('Me, Lisa Moh'), ticked('Me, Lisa Moh', true));
+      expect(tick('Me, Lisa Moh'), ticked('Me, Lisa Moh', false));
       expect(tick('Chloe'), ticked('Chloe', false));
       await _tap(t, inSheet(find.text('Chloe')));
       expect(tick('Chloe'), ticked('Chloe', true));
@@ -1771,4 +1896,121 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  group("my coach didn't show up", () {
+    const tile = "My coach didn't show up";
+    const back = 'Daniel is here now';
+    const noShow = '$_path/no_show';
+    const said = "Daniel has your report. You'll be told when Daniel answers.";
+    const waiting =
+        "You reported that Daniel didn't show up for Chloe. Daniel can answer "
+        'until midnight.';
+    const late = 'test message for not_reportable';
+    final open = _class({
+      'report_no_show': [
+        {'learner_id': _chloe, 'label': tile, 'api_path': noShow},
+      ],
+    });
+    final reported = _class({
+      'lines': [waiting],
+      'take_back_no_show': [
+        {'learner_id': _chloe, 'label': back, 'api_path': '$noShow/take_back'},
+      ],
+    });
+
+    /// The class on now: what it reads follows what was sent.
+    TestApp app({ResponseBody Function()? send, ResponseBody Function()? ask}) {
+      var now = open;
+      return _app(
+        reply: (o) {
+          if (o.path == noShow && o.method == 'GET') {
+            return ask?.call() ?? jsonReply(200, _example('class_no_show'));
+          }
+          if (o.path == noShow && send != null) return send();
+          if (o.path == noShow || o.path == '$noShow/take_back') {
+            now = o.path == noShow ? reported : open;
+            return jsonReply(200, {
+              'notice': o.path == noShow ? said : 'The report is taken back.',
+              'group_class': now,
+            });
+          }
+          return o.path == _path ? jsonReply(200, now) : null;
+        },
+      );
+    }
+
+    testPhone('is asked first, reported for that child, and taken back', (
+      t,
+    ) async {
+      final phone = await _open(t, app());
+      await _tap(t, find.text(tile));
+      expect(_at(phone), Routes.studentClassNoShow(_id, _chloe));
+      expect(phone.requestsTo('GET', noShow).single.queryParameters, {
+        'learner_id': _chloe,
+      });
+      for (final words in [
+        "Daniel didn't show up?",
+        "Beginners' clinic with Daniel",
+        "This is about Chloe's place only. The other students report their "
+            'own.',
+        'Back to the class',
+      ]) {
+        expect(find.text(words), findsOneWidget, reason: words);
+      }
+      await _tap(t, find.text('Yes, report it'));
+      expect(phone.requestsTo('POST', noShow).single.data, {
+        'learner_id': _chloe,
+      });
+      expect(_at(phone), Routes.studentClass(_id));
+      expect(find.text(said), findsOneWidget);
+      expect(find.text(waiting), findsOneWidget);
+      expect(find.text(tile), findsNothing);
+
+      await _tap(t, find.text(back));
+      expect(phone.requestsTo('POST', '$noShow/take_back').single.data, {
+        'learner_id': _chloe,
+      });
+      expect(find.text(tile), findsOneWidget);
+      expect(find.text(waiting), findsNothing);
+    });
+
+    testPhone('one that is over by the time it is opened only goes back', (
+      t,
+    ) async {
+      await _open(t, app(ask: () => errorReply(409, 'not_reportable')));
+      await _tap(t, find.text(tile));
+      expect(find.text(late), findsOneWidget);
+      expect(find.text('Yes, report it'), findsNothing);
+      await _tap(t, find.text('Back to the class'));
+      expect(find.text('Your place is booked'), findsOneWidget);
+    });
+
+    testPhone('a report that was refused shows the class again, and one that '
+        "didn't get through can be sent again", (t) async {
+      var answer = errorReply(500, 'internal');
+      final phone = await _open(t, app(send: () => answer));
+      await _tap(t, find.text(tile));
+      await _tap(t, find.text('Yes, report it'));
+      expect(_at(phone), Routes.studentClassNoShow(_id, _chloe));
+      answer = errorReply(409, 'not_reportable');
+      await _tap(t, find.text('Yes, report it'));
+      expect(_at(phone), Routes.studentClass(_id));
+      expect(find.text(late), findsOneWidget);
+    });
+
+    testPhone('a server from before the report offers nothing', (t) async {
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class()
+              ..remove('report_no_show')
+              ..remove('take_back_no_show'),
+          ),
+        ),
+      );
+      expect(find.text('Your place is booked'), findsOneWidget);
+      expect(find.text(tile), findsNothing);
+    });
+  });
 }

@@ -79,6 +79,8 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
                  saved.dig("screen", "review"))
     assert_matches_example "student_review_saved.json", saved
 
+    assert_same_when_sent_again
+    travel 1.minute
     2.times do
       changed = put_review({ stars: 3, words: "" })
       assert_response :ok
@@ -115,10 +117,14 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       review = response.parsed_body["reviews"].sole
       assert_equal [ "A student", 3 ], review.values_at("author", "stars")
-      assert_empty review.keys - %w[id author stars stars_spoken words changed report]
+      assert_empty review.keys - %w[id author stars stars_spoken words changed report can_report reported_line]
       assert_no_match(/Lisa|Moh|#{users(:lisa).id}/, review.to_json)
     end
 
+    # An older phone changes the stars, still showing the name: it stays hidden, and so do the words.
+    older = put_review({ stars: 5, words: "Good.", anonymous: false, changed: %w[stars] })
+    assert_equal [ 5, true ], older.dig("screen", "review").values_at("stars", "anonymous")
+    assert_not_equal "Good.", older.dig("screen", "review", "words")
     assert_equal false, put_review({ stars: 3, anonymous: false }).dig("screen", "review", "anonymous")
     assert_equal "Lisa M.", ask(REVIEWS)["reviews"].sole["author"]
   end
@@ -184,7 +190,8 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "line" => "4.0 (21 reviews)", "spoken" => "Rated 4.0 out of 5 from 21 reviews", "average" => "4.0", "count" => 21 }, first["rating"])
     assert_equal reviews.first(20).map(&:id), first["reviews"].map { _1["id"] }
     assert_equal({ "id" => reviews.first.id, "author" => "Ana1 T.", "stars" => 4, "stars_spoken" => "4 out of 5 stars",
-                   "words" => "Clear drills.", "changed" => "Sat 12 Dec" }, first["reviews"].first)
+                   "words" => "Clear drills.", "changed" => "Sat 12 Dec",
+                   "can_report" => true, "reported_line" => nil }, first["reviews"].first)
 
     last = ask(REVIEWS, params: { page: 2 })
     assert_equal [ [ reviews.last.id ], 2, nil ], [ last["reviews"].map { _1["id"] }, last["page"], last["next_page"] ]

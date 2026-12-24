@@ -11,7 +11,7 @@
 #   declined   the coach declined a booking (user: the coach), or the student declined a lesson link
 #              (data: reason link_declined; user: the student)
 #   back_on    a cancelled lesson came back (a holiday removed or changed)
-#   moved      its time changed (data: from, to)
+#   moved      its time changed (data: from, to; user: who said yes to the new time, or the staff who changed it)
 #   cancelled  cancelled (data: reason, detail; user: who, or none when HiCoach did)
 #   expired    nobody answered in time (data: reason)
 #   taken      another booking took its time (data: reason)

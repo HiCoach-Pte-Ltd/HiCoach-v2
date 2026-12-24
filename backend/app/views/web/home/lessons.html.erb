@@ -9,10 +9,7 @@
   <%= render "web/home/lessons_switch", current: :coming_up %>
 
   <% if @lessons.empty? %>
-    <section class="web-empty">
-      <h2 class="web-empty-title"><%= Student::App::ComingUp::NONE_TITLE %></h2>
-      <p class="web-empty-text"><%= Student::App::ComingUp::NONE_LINE %></p>
-    </section>
+    <%= render "web/home/none", title: Student::App::ComingUp::NONE_TITLE, line: Student::App::ComingUp::NONE_LINE %>
   <% else %>
     <%# What needs their answer first, then everything else by date, as the app's Lessons tab has it. The
         first card is the next lesson only when it is booked. %>

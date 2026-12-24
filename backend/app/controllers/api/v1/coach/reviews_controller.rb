@@ -19,7 +19,7 @@ module Api
           review = Review.find_by(id: params[:id], coach_profile_id: coach_profile.id)
           return render_error(:not_found, "not_found", NOT_FOUND) unless review
 
-          reported = ::Reviews::Report.call(review: review, coach: coach_profile, reason: params[:reason], now: Time.current)
+          reported = ::Reviews::Report.call(review: review, reporter: current_user, reason: params[:reason], now: Time.current)
           render json: { line: reported.line, report: ::Coach::ReviewsScreen::REPORTED }
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

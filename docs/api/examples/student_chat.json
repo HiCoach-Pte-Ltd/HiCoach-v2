@@ -12,6 +12,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c10",
       "text": "Hi both, HiCoach here.",
+      "parts": null,
       "sent_by": "staff",
       "mine": false,
       "from": "HiCoach",
@@ -24,6 +25,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c11",
       "text": "Great, see you at 11.",
+      "parts": null,
       "sent_by": "student",
       "mine": true,
       "from": null,
@@ -36,6 +38,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c12",
       "text": "Booking page",
+      "parts": null,
       "sent_by": "coach",
       "mine": false,
       "from": null,
@@ -60,6 +63,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c13",
       "text": "Lesson: Wed 16 Dec, 8:00 am",
+      "parts": null,
       "sent_by": "coach",
       "mine": false,
       "from": null,
@@ -89,6 +93,7 @@
   "blocked": null,
   "blocked_line": null,
   "can_block": true,
+  "can_book": true,
   "can_write": true,
   "write_line": null,
   "whatsapp_url": "https://wa.me/6591230001",

@@ -89,7 +89,7 @@ module Coach
       return [] if @travel.zero?
 
       day = @date.in_time_zone
-      @diary.commitments(day, day + 1.day).map { |_, ends_at| ends_at + @travel }
+      @diary.commitments(day - @travel, day + 1.day).map { |_, ends_at| ends_at + @travel }
             .select { _1.in_time_zone.to_date == @date && _1 > @now && fits_in_one_block?(blocks, _1, _1 + @length.minutes) }.uniq
     end
 
@@ -139,6 +139,28 @@ module Coach
       [ "free", nil ]
     end
 
+    # [item, starts_at, ends_at] entries, looked up by the day they are on: a booking page asks about hundreds of
+    # starts, and a full coach has hundreds of lessons in its weeks.
+    class ByDay
+      DAY = 1.day.to_i
+
+      def initialize(entries)
+        @entries = entries
+        @on = Hash.new { |days, day| days[day] = [] }
+        entries.each_with_index { |(_, from, to), index| days(from, to).each { @on[_1] << index } }
+      end
+
+      # The entries sharing a minute with the time, in the order given.
+      def overlapping(starts_at, ends_at)
+        near = days(starts_at, ends_at).flat_map { @on.fetch(_1, []) }.uniq.sort
+        @entries.values_at(*near).select { |_, from, to| Overlap.overlaps?(from, to, starts_at, ends_at) }
+      end
+
+      private
+
+      def days(from, to) = (from.to_i / DAY..to.to_i / DAY)
+    end
+
     # Everything that takes time in the coach's diary for a range of Singapore dates (from and to
     # both included), read with a fixed number of queries; each slot is then checked in memory.
     # except_series: a series whose hold takes nothing (one being changed); except_lessons: ids of
@@ -151,10 +173,11 @@ module Coach
         @to = to
         range_start = from.in_time_zone
         range_end = (to + 1).in_time_zone
-        @hours = coach_profile.weekly_availabilities.to_a.group_by(&:weekday)
-        @lessons = Lesson.where(coach_profile: coach_profile, status: LESSON_STATUSES)
-                         .where("starts_at < ? AND ends_at > ?", range_end, range_start).where.not(id: except_lessons).includes(:learner).to_a
-        @classes = GroupClass.holding_time.where(coach_profile: coach_profile).where("starts_at < ? AND ends_at > ?", range_end, range_start)
+        near_start, near_end = around_range
+        lessons = Lesson.where(coach_profile: coach_profile, status: LESSON_STATUSES)
+                        .where("starts_at < ? AND ends_at > ?", near_end, near_start).where.not(id: except_lessons).includes(:learner)
+        @lessons = ByDay.new(lessons.map { [ _1, _1.starts_at, _1.ends_at ] })
+        @classes = GroupClass.holding_time.where(coach_profile: coach_profile).where("starts_at < ? AND ends_at > ?", near_end, near_start)
                              .includes(:sport).to_a
         @holidays = CoachHoliday.where(coach_profile: coach_profile).where("starts_on <= ? AND ends_on >= ?", to, from).to_a
         @busy = coach_profile.user.calendar_connections.exists? ? busy_blocks(range_start, range_end) : []
@@ -162,23 +185,18 @@ module Coach
 
       def covers?(date) = (@from..@to).cover?(date)
 
-      # The weekly hours on that date's weekday, as [start_minute, end_minute] pairs, earliest first.
-      def hours_on(date)
-        @hours.fetch(date.cwday, []).map { [ _1.start_minute, _1.end_minute ] }.sort
-      end
+      def hours_on(date) = @coach.hours_on(date)
 
       def holiday_on?(date)
         @holidays.any? { _1.starts_on <= date && date <= _1.ends_on }
       end
 
-      def lessons_overlapping(starts_at, ends_at)
-        @lessons.select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
-      end
+      def lessons_overlapping(starts_at, ends_at) = @lessons.overlapping(starts_at, ends_at).map(&:first)
 
       # The group class holding that time, or nil: a one-off class with a student in it, a week of
       # a weekly class, or a weekly class in a week not made yet (read once, on first use).
       def class_overlapping(starts_at, ends_at)
-        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } || overlapping(weekly_holds, starts_at, ends_at).first&.first
+        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } || weekly_holds.overlapping(starts_at, ends_at).first&.first
       end
 
       # [starts_at, ends_at] of every lesson, group class and weekly hold sharing a minute with the time.
@@ -186,7 +204,7 @@ module Coach
         lessons = lessons_overlapping(starts_at, ends_at).reject { except_lesson && _1.id == except_lesson.id }
         classes = @classes.select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
         (lessons + classes).map { [ _1.starts_at, _1.ends_at ] } +
-          (overlapping(weekly_holds, starts_at, ends_at) + overlapping(series_holds, starts_at, ends_at)).map { _1.drop(1) }
+          (weekly_holds.overlapping(starts_at, ends_at) + series_holds.overlapping(starts_at, ends_at)).map { _1.drop(1) }
       end
 
       def busy?(starts_at, ends_at)
@@ -194,19 +212,16 @@ module Coach
       end
 
       # The active series holding the time, or nil (read once, on first use).
-      def holder(starts_at, ends_at) = overlapping(series_holds, starts_at, ends_at).first&.first
+      def holder(starts_at, ends_at) = series_holds.overlapping(starts_at, ends_at).first&.first
 
       private
 
       # What the weekly classes and the active series hold over the range, each worked out once: a page asks
-      # about hundreds of starts. The day either side is for a travel gap that reaches over midnight.
-      def weekly_holds = @weekly_holds ||= GroupClasses::WeeklyHolds.checker(@coach).holds(*around_range)
-      def series_holds = @series_holds ||= Series::Holds.checker(@coach, except: @except_series).holds(*around_range)
+      # about hundreds of starts.
+      def weekly_holds = @weekly_holds ||= ByDay.new(GroupClasses::WeeklyHolds.checker(@coach).holds(*around_range))
+      def series_holds = @series_holds ||= ByDay.new(Series::Holds.checker(@coach, except: @except_series).holds(*around_range))
+      # A day either side, for a travel gap that reaches over midnight.
       def around_range = [ (@from - 1).in_time_zone, (@to + 2).in_time_zone ]
-
-      def overlapping(holds, starts_at, ends_at)
-        holds.select { |_, from, to| Overlap.overlaps?(from, to, starts_at, ends_at) }
-      end
 
       def busy_blocks(range_start, range_end)
         @coach.user.calendar_busy_blocks.where("starts_at < ? AND ends_at > ?", range_end, range_start).to_a

@@ -7,8 +7,9 @@ module Import
     # Each v1 booking that is still open (waiting for the coach, or upcoming) and ends after the run becomes a
     # lesson: waiting_for_coach or confirmed, its length the sum of its items, its rate worked out from its
     # price (the coach's rate now where v1 priced it at nothing), v1's one cancellation window, the booking's
-    # own address. v1 kept no record of who paid, so nothing more is said about money here: a card lesson is
-    # charged by v2 at its end, as every v2 lesson is.
+    # own address. v1 takes a card lesson's money 30 minutes after it starts, so a card lesson is charged by v2 at its
+    # end, as every v2 lesson is. One v1 has taken the money for already, such as a lesson under way at the move, says so
+    # (paid_in_old_app, read as PastLessons reads it), and v2 uses no credit and no card for it.
     #
     # A credit lesson reserves exactly its own length (credit rule, step 4), and that much is added to the
     # pair's moved credit, since v1 had already taken it from the wallet (step 2). A pair whose wallet piece 5
@@ -36,11 +37,12 @@ module Import
       BOOKINGS = <<~SQL.freeze
         SELECT b.id, b.coach_id, b.student_id, b.status, b.payment_type, b.sub_total::text AS sub_total, b.weekly_repeat, b.created_at,
                b.start_at, coalesce(i.minutes, 0) AS minutes, coalesce(i.hot, false) AS hot, loc.name AS place,
-               EXISTS (SELECT 1 FROM cancellation_requests r WHERE r.cancellable_type = 'Booking' AND r.cancellable_id = b.id AND r.status = 'pending') AS weather
+               EXISTS (SELECT 1 FROM cancellation_requests r WHERE r.cancellable_type = 'Booking' AND r.cancellable_id = b.id AND r.status = 'pending') AS weather,
+               b.payment_type = 'card' AND NOT (coalesce(b.is_refund, false) OR coalesce(b.wait_refund, false)) AND #{PastLessons::CHARGED} AS charged
         FROM bookings b
         LEFT JOIN LATERAL (SELECT sum(duration_minutes)::integer AS minutes, bool_or(bookable_type = 'HotSlot') AS hot
                            FROM booking_items WHERE booking_id = b.id) i ON true
-        LEFT JOIN LATERAL (SELECT coalesce(nullif(address, ''), display_name) AS name FROM locations
+        LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(address), ''), nullif(btrim(display_name), '')) AS name FROM locations
                            WHERE locationable_type = 'Booking' AND locationable_id = b.id ORDER BY created_at, id LIMIT 1) loc ON true
         WHERE b.lesson_package_id IS NULL AND b.deleted_at IS NULL AND b.status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
         ORDER BY b.start_at, b.id
@@ -145,12 +147,13 @@ module Import
       def lesson(row)
         coach = coach_for(row)
         learner = @learners[row["student_id"]]
+        @notes["paid_in_old_app"] += 1 if truthy?(row["charged"])
         @notes["rate_from_coach"] += 1 unless BigDecimal(row["sub_total"].to_s).positive?
         { id: SecureRandom.uuid, coach_profile_id: coach.id, sport_id: @tennis, learner_id: learner, payer_id: @payers[learner],
           starts_at: row["start_at"], ends_at: ends_at(row), status: STATUSES.fetch(row["status"]), created_via: "student_booking",
           rate_cents: rate(row, coach), **coach.booked_settings, cancellation_window_hours: @window, cancellation_night_before_minute: nil,
           location_name: row["place"], court_booker: "student", recurring_series_id: nil, series_usual_starts_at: nil,
-          original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: credit?(row) ? row["minutes"].to_i : 0,
+          paid_in_old_app: (true if truthy?(row["charged"])), original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: credit?(row) ? row["minutes"].to_i : 0,
           # HiCoach's fee by when it was booked in the old app: the first fee starts before all of v1 (HasFee).
           # shortcut: one small query a lesson; read the fees once if the import is slow.
           fee_id: Fees.at(utc(row["created_at"])).id, created_at: row["created_at"], updated_at: @now }
@@ -240,7 +243,8 @@ module Import
         moved = V1Import.where(v1_table: "wallets", v2_table: "credit_batches").pluck(:v1_id, :v2_id).to_h
         @wallets.each { expected[moved[_1["id"]]] += _1["minutes"].to_i if moved.key?(_1["id"]) }
         reserved = CreditUse.where(status: "reserved").group(:credit_batch_id).sum(:minutes)
-        CreditBatch.where(source: "moved").pluck(:id, :minutes).each do |id, minutes|
+        # Only people from v1: the store reviewers' sample student holds moved credit too, when it was made before the import.
+        CreditBatch.where(source: "moved", payer_id: @payers.values).pluck(:id, :minutes).each do |id, minutes|
           raise CreditCheckFailed, "a moved student's credit left differs from v1's" unless minutes - reserved.fetch(id, 0) == expected[id]
         end
       end

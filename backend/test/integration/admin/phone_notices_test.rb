@@ -33,9 +33,9 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ [ "Android", "2.0.0 (41)", "Turned off on the phone", "Sat 12 Dec 2026, 8:30 am" ],
                    [ "iPhone", "2.0.0 (41)", "Allowed", "Sat 12 Dec 2026, 8:00 am" ] ], cells("#phones")
-    assert_equal [ [ "Sat 12 Dec 2026, 8:50 am", "Rain before lesson", "Rain near Farrer Park Tennis Centre in the last hourBefore your 9:00 am lesson with Marcus Tan.",
+    assert_equal [ [ "Sat 12 Dec 2026, 8:50 am", "Rain in the last hour", "Rain near Farrer Park Tennis Centre in the last hourBefore your 9:00 am lesson with Marcus Tan.",
                      "Failed404 UNREGISTERED Requested entity was not found. That phone is no longer signed in." ],
-                   [ "Sat 12 Dec 2026, 8:45 am", "Booking requestedAlarm", "Booking requestPriya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.",
+                   [ "Sat 12 Dec 2026, 8:45 am", "Booking requestAlarm", "Booking requestPriya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.",
                      "Sentprojects/fake/messages/1" ] ],
                  cells("#pushes")
     assert_not_includes response.body, iphone.token
@@ -65,6 +65,25 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
                  cells("#pushes").sole
     assert_not_includes section.text, "unwell"
     assert_equal "/admin/chats/#{chat.id}", section.at_css("#pushes a")["href"]
+  end
+
+  test "every kind of push has a name in words, the app's own title where it always has the same one" do
+    kinds = Notification::KINDS + PushMessage::TIMED_KINDS + [ Push::ChatWords::KIND ]
+    assert_equal kinds.sort, Admin::NoticeNames::NAMES.keys.sort
+    { "class_left" => "Class place cancelled", "reschedule_lapsed" => "Lesson not moved", "payout_failed" => "Withdrawal not paid",
+      "briefing" => "Daily briefing" }.each { |kind, name| assert_equal name, Admin::NoticeNames.of(kind) }
+    assert_equal "Something new", Admin::NoticeNames.of("something_new")
+  end
+
+  test "a push that was too late to be useful says it wasn't sent" do
+    PushMessage.create!(user: users(:priya), push_device: give_phone(users(:priya)),
+                        notification: Notification.create!(user: users(:priya), kind: "reschedule_proposed"),
+                        kind: "reschedule_proposed", title: "Daniel asked to move a lesson",
+                        body: "Daniel asked to move your lesson.", address: "/my/lessons/1", alarm: false, outcome: "expired")
+
+    get "/admin/students/#{users(:priya).id}"
+
+    assert_equal "Not sent: it was too late to be useful", cells("#pushes").sole.last
   end
 
   test "a push recorded only says nothing left the server" do

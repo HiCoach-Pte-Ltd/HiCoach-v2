@@ -1,0 +1,107 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/links/class_no_show.dart';
+
+import '../../support/fake_api.dart';
+import '../links/group_class_test.dart' show classApp, classExample, classId;
+import 'schedule_support.dart';
+
+// A student's report that the coach didn't show up for a group class, as the
+// coach answers it: in the requests and on the class itself.
+
+const _line =
+    "Lisa reported at 8:12 am that you didn't show up. If you agree, Lisa "
+    "isn't charged for Chloe's place.";
+const _by = "Answer by midnight. If you don't, Lisa isn't charged.";
+const _settled =
+    "You agreed that you didn't show up for Chloe, so Lisa isn't charged.";
+const _report = {
+  'id': 'place-1',
+  'learner_name': 'Chloe',
+  'line': _line,
+  'answer_by_line': _by,
+};
+const _path = '/api/v1/coach/group_classes/$classId/no_show_reports/place-1';
+
+Map<String, dynamic> _requests() => example('coach_requests')
+  ..['requests'] = <Object>[]
+  ..['class_no_show_reports'] = [
+    {
+      ..._report,
+      'learner_photo_url': null,
+      'answer_by': '2026-12-17T00:00:00+08:00',
+      'group_class': {
+        'id': classId,
+        'title': "Beginners' clinic",
+        'starts_at': '2026-12-16T08:00:00+08:00',
+        'ends_at': '2026-12-16T09:00:00+08:00',
+        'location_name': 'Kallang Tennis Centre',
+      },
+    },
+  ];
+
+Map<String, dynamic> _class(Map<String, dynamic> report) {
+  final json = classExample();
+  (json['group_class'] as Map<String, dynamic>)['no_show_reports'] = [report];
+  return json;
+}
+
+void main() {
+  testPhone("waits in the requests with a lesson's two answers", (t) async {
+    final app = scheduleApp(
+      requests: _requests(),
+      answerReply: (_) => jsonReply(200, _class(_report)),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    for (final words in ['Chloe', "Beginners' clinic", _line, _by]) {
+      expect(find.text(words), findsOneWidget, reason: words);
+    }
+    expect(find.text('Cancelled late'), findsNothing);
+    await t.tap(find.text('I was there'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
+    expect(
+      find.text('Saved. The family is told you were there.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('Agree in the requests is sent and said', (t) async {
+    final app = scheduleApp(
+      requests: _requests(),
+      answerReply: (_) => jsonReply(200, _class(_report)),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
+    expect(find.text(classNoShowSaid(agree: true)), findsOneWidget);
+  });
+
+  testPhone('is answered on the class too, which then says how it was '
+      'settled', (t) async {
+    final app = classApp(
+      details: _class(_report),
+      reply: (o) => o.method == 'POST'
+          ? jsonReply(
+              200,
+              _class({..._report, 'line': _settled, 'answer_by_line': null}),
+            )
+          : null,
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.groupClass(classId));
+    await t.pumpAndSettle();
+    expect(find.text(_line), findsOneWidget);
+    await t.ensureVisible(find.text('Agree'));
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
+    expect(find.text(_settled), findsOneWidget);
+    expect(find.text('I was there'), findsNothing);
+  });
+}

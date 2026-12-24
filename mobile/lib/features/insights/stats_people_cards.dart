@@ -16,18 +16,15 @@ class BookingPageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Darker as fewer are left.
-    final colors = [c.emerald300, c.emerald500, c.emerald700];
     return EarningsCard(
       title: 'Your booking page',
       children: [
-        for (final (i, r) in visits.rows.indexed)
+        for (final r in visits.rows)
           FigureBar(
             label: r.label,
             aside: r.note,
             line: r.line,
             share: r.percent / 100,
-            color: colors[i.clamp(0, 2)],
           ),
         SizedBox(
           height: visits.rows.isEmpty
@@ -70,10 +67,7 @@ class StudentMixCard extends StatelessWidget {
                       flex: count,
                       child: Container(
                         height: 12,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
+                        decoration: chartFill(c, color, radius: 4),
                       ),
                     ),
               ],
@@ -100,10 +94,7 @@ class StudentMixCard extends StatelessWidget {
                           Container(
                             width: 10,
                             height: 10,
-                            decoration: BoxDecoration(
-                              color: color,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
+                            decoration: chartFill(c, color),
                           ),
                           Text(
                             label,

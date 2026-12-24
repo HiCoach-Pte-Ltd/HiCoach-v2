@@ -79,6 +79,67 @@ module Requests
       assert_equal "This lesson is S$40 (S$40 off with HICOACH50).", request(t("2026-12-16 07:00"), by: :priya, promo_code: "HICOACH50").promo_line
     end
 
+    # HiCoach pays at most S$80 for each use (Joshua, 23 Dec 2026). Daniel here asks S$1,000 for the hour.
+    def dear = coach.coach_sports.sole.update!(hourly_rate_cents: 100_000)
+    def most = PromoCodes::HICOACH_MOST_CENTS
+    def full = Fees.now.coach_receives_cents(100_000)
+
+    test "one of HiCoach's codes takes at most S$80: the student reads it before asking and pays the rest, and the coach earns the full price" do
+      dear
+      code = PromoCode.create!(code: "FREE100", percent_off: 100)
+      said = "This lesson is S$920 (S$80 off with FREE100). FREE100 takes at most S$80 off a lesson."
+      asked = { promo_code: "free100" }
+      assert_equal said, request(sunday, **asked).promo_line
+      give_card(marcus)
+      with_payments do |fake|
+        assert_equal 92_000, request(sunday, **asked).held_cents
+        lesson = book(sunday, **asked).lessons.sole
+        assert_equal [ code, most, 92_000 ], [ lesson.promo_code, lesson.promo_most_cents, payment(lesson).card_cents ]
+        AcceptBooking.new(coach, lesson, now: now).call
+        travel_to(lesson.ends_at + 2.minutes) { CardChargesJob.perform_now }
+        assert_equal [ 92_000 ], lesson.card_payments.where(status: "charged").map(&:amount_cents)
+        assert_includes fake.captured.map(&:last), 92_000
+        earned = CoachEarning.where(lesson: lesson).pluck(:source, :amount_cents).to_h
+        assert_equal full, earned.values.sum
+        assert_equal full - Fees.now.coach_receives_cents(92_000), earned["promo_code"]
+        assert_operator earned["promo_code"], :<=, most
+      end
+    end
+
+    test "S$80 comes off each lesson of a weekly one, and an amount code made before the most is held to it too" do
+      dear
+      PromoCode.create!(code: "HALF50", percent_off: 50)
+      PromoCode.create!(code: "BIG500", amount_off_cents: 50_000)
+      asked = { repeat: true }
+      assert_equal "Every lesson is S$920 (S$80 off with HALF50). HALF50 takes at most S$80 off a lesson.", request(t("2026-12-16 07:00"), promo_code: "half50", **asked).promo_line
+      assert_equal "This lesson is S$920 (S$80 off with BIG500). BIG500 takes at most S$80 off a lesson.", request(sunday, promo_code: "big500").promo_line
+      series = book(t("2026-12-16 07:00"), promo_code: "half50", **asked).series.sole
+      AcceptSeries.new(coach, series, now: now + 1.minute).call
+      assert_equal [ 92_000 ], series.lessons.map { payment(_1).card_cents }.uniq
+      assert_operator series.lessons.size, :>, 1
+    end
+
+    test "a coach's own code has no such limit, and neither has a HiCoach code that takes less" do
+      dear
+      assert_equal "This lesson is S$500 (S$500 off with SUMMER10).", request(sunday).promo_line
+      coach.coach_sports.sole.update!(hourly_rate_cents: 8000)
+      PromoCode.create!(code: "FREE100", percent_off: 100)
+      assert_equal "This lesson is S$0 (S$80 off with FREE100).", request(sunday, promo_code: "free100").promo_line
+    end
+
+    test "what was booked with a code before there was a limit keeps what was agreed, the later lessons of a weekly one too" do
+      dear
+      PromoCode.create!(code: "HALF50", percent_off: 50)
+      lesson = book(sunday, promo_code: "half50").lessons.sole
+      lesson.update_columns(promo_most_cents: nil)
+      assert_equal [ 50_000, full - Fees.now.coach_receives_cents(50_000) ], [ payment(lesson).card_cents, payment(lesson).hicoach_pays_cents ]
+
+      series = book(t("2026-12-16 07:00"), by: :priya, promo_code: "half50", repeat: true).series.sole
+      series.update_columns(promo_most_cents: nil)
+      AcceptSeries.new(coach, series.reload, now: now + 1.minute).call
+      assert_equal [ 50_000 ], series.lessons.map { payment(_1).card_cents }.uniq
+    end
+
     test "no code typed books as before" do
       lesson = book(sunday, promo_code: "  ").lessons.sole
       assert_nil lesson.promo_code
@@ -122,6 +183,20 @@ module Requests
       assert_equal [ "promo_no_card", 422 ], [ error.code, error.http_status ]
       assert_equal 0, uses
       assert_equal 0, CreditUse.count, "the credit is free again"
+    end
+
+    test "with no card saved, a code that can't be used is said before a card is asked for" do
+      wednesday = t("2026-12-16 08:00")
+      PromoCode.create!(code: "SUNONLY", percent_off: 50, lessons_to: Date.new(2026, 12, 13))
+      with_payments do
+        assert_equal "card_needed", refusal(sunday).code, "the code can be used"
+        give_credit(marcus, 60)
+        assert_equal "promo_no_card", refusal(sunday).code
+        error = refusal(sunday, wednesday, promo_code: "sunonly")
+        assert_equal [ "promo_code", "SUNONLY is for lessons until Sun 13 Dec." ], [ error.code, error.message ]
+        assert_equal "card_needed", refusal(sunday, wednesday).code, "it comes off Wednesday, which a card pays"
+      end
+      assert_equal [ 0, 0 ], [ PromoCodeUse.count, CreditUse.count ]
     end
 
     test "credit that pays part: the code takes its half of what the card pays" do
@@ -190,6 +265,16 @@ module Requests
       assert_empty Student::LessonPage.new(other, users(:priya), now: now + 3.minutes).rows.select { [ "Price", "Promo code" ].include?(_1.first) }
     end
 
+    test "a lesson that is back on after it was cancelled free counts the use again, so the code can't be used on another one" do
+      lesson = book(sunday).lessons.sole
+      AcceptBooking.new(coach, lesson, now: now + 1.minute).call
+      Cancellation.create!(lesson: lesson, reason: "student", inside_window: false, cancelled_by: marcus, cancelled_at: now + 2.minutes)
+      lesson.update!(status: "cancelled")
+      assert_equal 0, uses
+      lesson.update!(status: "confirmed")
+      assert_equal [ 1, "You've already used SUMMER10." ], [ uses, refusal(t("2026-12-16 07:00"), at: now + 3.minutes).message ]
+    end
+
     test "the code stays on a lesson that moves" do
       lesson = book(sunday).lessons.sole
       lesson.move_to!(t("2026-12-16 07:00"), t("2026-12-16 08:30"))
@@ -225,6 +310,13 @@ module Requests
       series = book(t("2026-12-16 07:00"), repeat: true).series.sole
       TakeBack.new(marcus, series, now: now + 2.minutes).call
       assert_equal 0, uses
+    end
+
+    test "weekly: one the coach accepted keeps the use when it ends later" do
+      series = book(t("2026-12-16 07:00"), repeat: true).series.sole
+      AcceptSeries.new(coach, series, now: now + 1.minute).call
+      series.reload.update!(status: "cancelled")
+      assert_equal 1, uses
     end
 
     test "the booking page's line says what the code would do before anything is sent" do

@@ -39,10 +39,36 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_includes first.text, "Last changed Fri 11 Dec 2026"
     assert_includes first.text, "Mon 14 Dec 2026, 5:00 am"
     assert_includes first.text, "Not my student."
+    assert_includes first.text.squish, "5:00 am, by Daniel Reyes"
     assert_includes second.text, "Ben Ong"
     assert_includes second.text, "No reason given"
     assert_not_includes response.body, "Cara Goh"
     assert_select "nav.admin-nav a[href='/admin/reviews']", "Reviews (2)"
+  end
+
+  test "a review's author on the staff list is named with no link, as they have no page" do
+    review = make_review(daniel, name: "Ana Lim", words: "Late twice.")
+    report(review)
+    StaffMember.create!(email: "ana@hicoach.app", user: review.author)
+
+    get "/admin/reviews"
+    assert_includes rows.sole.text, "Ana Lim"
+    assert_select "a[href='/admin/students/#{review.author_id}']", count: 0
+  end
+
+  test "the coach's page shows every open report of a review with who sent it, and Leave it closes them all" do
+    review = make_review(daniel, words: "Rude.")
+    report(review, reason: "Not true.", at: NOW - 2.hours)
+    lisas = ReviewReport.create!(review: review, reporter: users(:lisa), reason: "Bad words.", created_at: NOW - 1.hour)
+
+    get "/admin/coaches/#{daniel.id}"
+    states = css_select("#review-#{review.id} .admin-review-state").map { _1.text.squish }
+    assert_equal [ "Reported Mon 14 Dec 2026, 8:00 am by Daniel Reyes: Not true.",
+                   "Reported Mon 14 Dec 2026, 9:00 am by #{users(:lisa).name}: Bad words." ], states
+    assert_select "#review-#{review.id} a[href='/admin/students/#{users(:lisa).id}']"
+
+    post "/admin/review_reports/#{lisas.id}/leave", params: { from: "coach" }
+    assert_equal 0, ReviewReport.open.count
   end
 
   test "staff see who wrote an anonymous review, marked, in the reported list and on the coach's page" do
@@ -147,7 +173,7 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     first, second = css_select(section, "tbody tr")
     assert_includes first.text, "Ana Lim"
     assert_select first, ".admin-pill", "Shown"
-    assert_includes first.text, "Reported Mon 14 Dec 2026, 9:00 am: Never met them."
+    assert_includes first.text, "Reported Mon 14 Dec 2026, 9:00 am by Daniel Reyes: Never met them."
     assert_select first, "button", text: "Leave it"
     assert_select first, "input[name=reason]"
     assert_includes second.text, "Ben Ong"
@@ -192,7 +218,21 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_equal NOW + 1.minute, review.reload.hidden_at
     2.times { post "/admin/reviews/#{review.id}/show_again" }
     assert_equal "Review shown again.", flash[:notice]
-    assert_equal %w[hidden shown], review.moderations.order(:created_at).pluck(:action)
+    # Once each. Both are made in the same frozen minute, so the time can't put them in order.
+    assert_equal %w[hidden shown], review.moderations.pluck(:action).sort
+  end
+
+  test "on an older page, a review a colleague already hid or showed again says who did, and keeps their reason" do
+    review = make_review(daniel)
+    ana = User.create!(email: "ana@hicoach.app", name: "Ana Ong", password: "correct-horse")
+    ::Reviews::Hide.call(review: review, staff: ana, reason: "Names another student", now: NOW)
+    post "/admin/reviews/#{review.id}/hide", params: { reason: "Spam." }
+    assert_equal "Already hidden by Ana Ong on Mon 14 Dec 2026, 10:00 am: Names another student. The reason you typed wasn't kept.", flash[:alert]
+    assert_equal "Names another student", review.reload.hidden_reason
+
+    ::Reviews::Show.call(review: review, staff: ana, now: NOW)
+    post "/admin/reviews/#{review.id}/show_again"
+    assert_equal "Already shown again by Ana Ong on Mon 14 Dec 2026, 10:00 am.", flash[:notice]
   end
 
   test "the coach's page shows the newest 20 reviews, with a link to all of them" do

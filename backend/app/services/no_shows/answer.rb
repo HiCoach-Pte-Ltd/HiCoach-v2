@@ -6,18 +6,22 @@ module NoShows
   # Agreed, or left unanswered: the lesson is cancelled by the student with the reason coach_no_show.
   # Nothing is charged: the hold is let go and reserved credit goes back. No penalty point.
   # Said no: the lesson stays, and is charged in full at its end; the student can disagree.
+  # In a group class the report is about the student's own place: agreed, or left unanswered, that place isn't
+  # paid for (GroupClassPlace#missed_by_coach?), the money of one a paid month covers goes back to the card
+  # (GroupClasses::Subscriptions.give_back_missed), and the class and everyone else's place stay as they are.
   # A lesson cancelled another way while the report waited is left as it is: the report closes and no
   # one is told.
   #
-  # The student, or both parents of a child (StudentHolidays.told), are told: no_show_accepted or
+  # The student, or both parents of a child (StudentHolidays.told_of), are told: no_show_accepted or
   # no_show_declined. A coach who didn't answer is told it was accepted too.
   #
   # Refused (Requests::Refused): not_waiting (no report waits on the lesson; a second call gets this
   # and changes nothing).
   class Answer
     # by: the coach's login, or nil when the day ended with no answer.
-    def initialize(lesson, agree:, now:, by: nil)
-      @lesson = lesson
+    # subject: the Lesson or the GroupClassPlace.
+    def initialize(subject, agree:, now:, by: nil)
+      @subject = subject
       @agree = agree
       @now = now
       @by = by
@@ -25,14 +29,14 @@ module NoShows
 
     # The NoShowReport.
     def call
-      CoachLock.with(@lesson.coach_profile) do
-        @lesson.reload
-        report = NoShowReport.waiting.find_by(lesson_id: @lesson.id)
+      CoachLock.with(coach) do
+        @subject.reload
+        report = NoShowReport.waiting.about(@subject).first
         raise Requests::Refused.new("not_waiting", Copy.refusal("no_show_answered")) unless report
 
-        if @lesson.status != "confirmed" then report.update!(status: "closed", answered_at: @now)
+        if !report.going? then report.update!(status: "closed", answered_at: @now)
         elsif @agree
-          cancel(report)
+          lesson? ? cancel(report) : GroupClasses::Subscriptions.give_back_missed(@subject, now: @now)
           answer(report, "accepted")
         else answer(report, "declined")
         end
@@ -42,19 +46,23 @@ module NoShows
 
     private
 
+    def lesson? = @subject.is_a?(Lesson)
+    def coach = @coach ||= ForLessonOrClass.occasion(@subject).coach_profile
+
     def cancel(report)
-      decision = Cancellations::Rules.decide(lesson: @lesson, kind: "coach_no_show", now: @now)
-      Cancellation.create!(lesson: @lesson, reason: decision.reason, inside_window: decision.inside_window,
+      decision = Cancellations::Rules.decide(lesson: @subject, kind: "coach_no_show", now: @now)
+      Cancellation.create!(lesson: @subject, reason: decision.reason, inside_window: decision.inside_window,
                            cancelled_at: @now, cancelled_by: report.reported_by)
-      @lesson.update!(status: "cancelled")
-      Reschedules::LapseWaiting.for_lesson(@lesson, now: @now)
+      @subject.update!(status: "cancelled")
+      Reschedules::LapseWaiting.for_lesson(@subject, now: @now)
     end
 
     def answer(report, status)
       report.update!(status: status, answered_at: @now, answered_by: @by)
-      told = StudentHolidays.told(@lesson.learner).to_a
-      told += [ @lesson.coach_profile.user ] unless @by
-      told.each { Notify.record(user: _1, kind: "no_show_#{status}", lesson: @lesson, data: { answered: !@by.nil? }) }
+      told = StudentHolidays.told_of(@subject)
+      told |= [ @subject.payer, @subject.month_payer ].compact unless lesson?
+      told += [ coach.user ] unless @by
+      told.each { NoShows.notify(_1, "no_show_#{status}", @subject, { answered: !@by.nil? }) }
     end
   end
 end

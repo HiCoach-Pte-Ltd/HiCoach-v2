@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart'
     show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/widgets/lesson_action_bar.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/word_split.dart';
@@ -76,8 +80,8 @@ void main() {
       },
     );
     expect(find.text('Times you offered'), findsOneWidget);
-    expect(find.textContaining('Sun 13 Dec, 9:00 am'), findsWidgets);
-    expect(find.textContaining('Wed 16 Dec, 7:00 am'), findsWidgets);
+    expect(find.textContaining('Sun 13 Dec, 9:00 to 10:00 am'), findsWidgets);
+    expect(find.textContaining('Wed 16 Dec, 7:00 to 8:00 am'), findsWidgets);
   });
 
   testPhone('a lesson link for a new student says "The student", not "New"', (
@@ -95,6 +99,25 @@ void main() {
     expect(find.textContaining('New books'), findsNothing);
   });
 
+  testPhone("last year's lesson says its year", (t) async {
+    await pumpLesson(t, now: DateTime.utc(2027, 1, 1, 1));
+    expect(find.text('Sat 12 Dec 2026, 11:00 am to 12:00 pm'), findsOneWidget);
+  });
+
+  testPhone('with no place agreed yet, the page says so and who books the '
+      'court', (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['lesson'] as Map)['location_name'] = null;
+        j['court_booker'] = 'coach';
+      },
+    );
+    expect(find.text('Not agreed yet'), findsOneWidget);
+    expect(find.textContaining('You book the court'), findsOneWidget);
+    expect(find.text('Open in Google Maps'), findsNothing);
+  });
+
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
     await pumpLesson(t);
     for (final s in [
@@ -103,7 +126,7 @@ void main() {
       'Chloe (Lisa Moh)',
       '9 this year',
       'Lisa books the court',
-      "1 h of credit reserved from Lisa's package",
+      "1 h of Lisa's credit reserved",
       'Only you see this',
       'Reschedule',
       'Message',
@@ -119,7 +142,6 @@ void main() {
       'Chloe has school team trials in January.',
       'Confirmed',
       'Every Sat',
-      'Lesson',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -161,6 +183,18 @@ void main() {
     expect(find.text('Note for Lisa'), findsNothing);
   });
 
+  testPhone("a previous note the student's page leaves out says so", (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['notes'] as Map)['for_student_from'] = 'Sat 5 Dec';
+        (j['notes'] as Map)['for_student_hidden'] = true;
+      },
+    );
+    expect(find.text("Sat 5 Dec · Lisa doesn't see this"), findsOneWidget);
+    expect(find.text('Sat 5 Dec · Lisa sees this'), findsNothing);
+  });
+
   testPhone('only the actions the API allows are shown', (t) async {
     await pumpLesson(t, change: (j) => j['actions'] = ['message', 'cancel']);
     expect(find.text('Message'), findsOneWidget);
@@ -193,7 +227,7 @@ void main() {
   });
 
   // Message asks for the chat with whoever pays for the lesson. Here the API
-  // has none to give, so the reason shows and Go back returns to the lesson
+  // has none to give, so the reason shows and Back returns to the lesson
   // (the chat itself is in test/features/chat).
   for (final label in ['Message']) {
     testPhone('$label asks for the chat of the lesson, and back returns', (
@@ -208,7 +242,7 @@ void main() {
       });
       expect(find.text('test message for not_found'), findsOneWidget);
       expect(find.text("Chloe's backhand"), findsNothing);
-      await t.tap(find.text('Go back'));
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text("Chloe's backhand"), findsOneWidget);
     });
@@ -227,7 +261,7 @@ void main() {
     expect(find.text('Accept new time'), findsNothing);
     expect(find.text('Reschedule requested'), findsOneWidget);
     expect(find.text('New time you asked for'), findsOneWidget);
-    expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
+    expect(find.text('Sun 13 Dec, 9:00 to 10:00 am'), findsOneWidget);
     expect(find.text('Booked time'), findsOneWidget);
     // The booked time shows twice: struck through above the new time, and
     // in its own row, because the lesson is still booked for it.
@@ -247,6 +281,38 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
   });
 
+  testPhone('skipping a lesson that costs a penalty point says so first', (
+    t,
+  ) async {
+    await pumpLesson(t);
+    await t.tap(find.text('Skip a week'));
+    await t.pumpAndSettle();
+    const line =
+        'You get 1 penalty point for Sat 12 Dec, because the lesson is less '
+        'than 24 hours away.';
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 19 Dec'));
+    await t.pump();
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 12 Dec'));
+    await t.pump();
+    expect(find.text(line), findsOneWidget);
+  });
+
+  testPhone('a lesson in place of a skipped one says which', (t) async {
+    const line = "Instead of Chloe's Sat 26 Dec lesson, which was skipped.";
+    await pumpLesson(t, change: (j) => j['make_up_line'] = line);
+    expect(find.text(line), findsOneWidget);
+  });
+
+  testPhone('a server from before the line was sent still opens the lesson', (
+    t,
+  ) async {
+    await pumpLesson(t, change: (j) => j.remove('make_up_line'));
+    expect(find.text('When'), findsOneWidget);
+    expect(find.textContaining('Instead of'), findsNothing);
+  });
+
   testPhone('accepted: Lisa accepted, and the lesson moved from its old time', (
     t,
   ) async {
@@ -263,13 +329,85 @@ void main() {
       find.text("Lisa accepted. Chloe's lesson has moved."),
       findsOneWidget,
     );
-    expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
+    expect(find.text('Sun 13 Dec, 9:00 to 10:00 am'), findsOneWidget);
     expect(find.text('Moved from Sat 12 Dec, 11:00 am'), findsOneWidget);
     expect(find.text('What changed'), findsOneWidget);
     expect(find.text('This lesson only.'), findsOneWidget);
     expect(find.text('The series stays on Saturdays.'), findsOneWidget);
     expect(find.text('Reschedule requested'), findsNothing);
     expect(find.text('Confirmed'), findsOneWidget);
+  });
+
+  testPhone('a moved lesson that was cancelled since says only that', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) => j['reschedule'] = rescheduleJson('accepted'),
+    );
+    expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
+    expect(find.textContaining('has moved'), findsNothing);
+    expect(find.text('What changed'), findsNothing);
+  });
+
+  testPhone('a request nobody answered in time expired, and says no cancel', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) {
+        (j['lesson'] as Map)
+          ..['expired'] = true
+          ..['late_cancellation'] = false;
+        (j['cancellation'] as Map)
+          ..['reason'] = 'no_answer_from_coach'
+          ..['cancelled_by'] = null
+          ..['cancelled_by_name'] = null;
+      },
+    );
+    expect(find.text('Expired at 8:30 am today'), findsOneWidget);
+    expect(find.text('Expired'), findsNWidgets(2));
+    expect(find.text('Cancelled'), findsNothing);
+  });
+
+  testPhone("the child's other parent is named: who cancelled, who accepted", (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) => (j['cancellation'] as Map)['cancelled_by_name'] = 'Tom',
+    );
+    expect(find.text('Tom cancelled at 8:30 am today'), findsOneWidget);
+
+    await pumpLesson(
+      t,
+      change: (j) =>
+          j['reschedule'] = rescheduleJson('accepted')
+            ..['answered_by_name'] = 'Tom',
+    );
+    expect(
+      find.text("Tom accepted. Chloe's lesson has moved."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('the other parent asked for a new time: they are named, and told', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        waiting(j, by: 'student');
+        (j['reschedule'] as Map)
+          ..['lines'] = ['This lesson only.']
+          ..['requested_by_name'] = 'Tom';
+      },
+    );
+    expect(find.text('New time Tom asked for'), findsOneWidget);
+    expect(find.textContaining('If you decline, Tom is told'), findsOneWidget);
   });
 
   testPhone('the accepted banner is gone once the lesson has started', (
@@ -374,6 +512,28 @@ void main() {
       expect(find.text('Reschedule'), findsOneWidget);
     });
 
+    testPhone("says the student's note once: on the request while it waits, "
+        'under Notes when the request is not shown', (t) async {
+      void noted(Map<String, dynamic> j) {
+        asked(j);
+        (j['notes'] as Map)['from_student'] = 'First lesson, please.';
+      }
+
+      await pumpLesson(
+        t,
+        change: noted,
+        requestsReply: (_) => jsonReply(200, list([booking()])),
+      );
+      expect(find.text('First lesson, please.'), findsOneWidget);
+
+      await pumpLesson(
+        t,
+        change: noted,
+        requestsReply: (_) => errorReply(500, 'server_error'),
+      );
+      expect(find.text('First lesson, please.'), findsOneWidget);
+    });
+
     testPhone('Decline sends it', (t) async {
       final app = await pumpLesson(
         t,
@@ -391,6 +551,33 @@ void main() {
         app.requestsTo('POST', '/api/v1/coach/bookings/$_chloeLesson/decline'),
         hasLength(1),
       );
+    });
+
+    // Seen in a browser, 23 Dec 2026: the pop-up's list was read before the
+    // booking came, so its lesson opened with nothing to answer it with.
+    testPhone('a booking newer than the list the app holds can be answered '
+        'as soon as its lesson opens', (t) async {
+      var come = false;
+      final app = await pumpLesson(
+        t,
+        lessonReply: (_) {
+          final body = example('coach_lesson');
+          if (come) asked(body);
+          return jsonReply(200, body);
+        },
+        requestsReply: (_) => jsonReply(200, list([if (come) booking()])),
+      );
+      await holdRequests(t, app);
+      expect(find.text('Accept'), findsNothing);
+
+      come = true;
+      app.container.read(routerProvider).go(Routes.home);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).push(Routes.lesson(_chloeLesson));
+      await t.pumpAndSettle();
+      expect(find.text('Requested'), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+      expect(find.text('Decline'), findsOneWidget);
     });
 
     testPhone("a list that can't be read has Try again", (t) async {
@@ -485,6 +672,30 @@ void main() {
       );
     });
 
+    testPhone('"Lesson moved." waits until the page has the new time', (
+      t,
+    ) async {
+      late final TestApp app;
+      final read = Completer<void>();
+      app = await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: (o) {
+          app.adapter.hold = read.future;
+          return answered(o);
+        },
+      );
+      await t.ensureVisible(find.text('Accept new time'));
+      await t.tap(find.text('Accept new time'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Lesson moved.'), findsNothing);
+      read.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(find.text('Lesson moved.'), findsOneWidget);
+    });
+
     testPhone('Decline tells the student the lesson stays', (t) async {
       final app = await pumpLesson(
         t,
@@ -560,7 +771,7 @@ void main() {
     expect(find.text('Tennis lesson'), findsOneWidget);
     expect(find.text('Cancelled late'), findsOneWidget);
     expect(find.text('James Wong'), findsOneWidget);
-    expect(find.text('Sat 12 Dec, 4:00 pm to 5:00 pm'), findsOneWidget);
+    expect(find.text('Sat 12 Dec, 4:00 to 5:00 pm'), findsOneWidget);
     expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
     expect(
       find.text('Inside your 24-hour cancellation window'),
@@ -570,6 +781,8 @@ void main() {
     // The API allows only waive: the picker is on the screen, not a button.
     expect(find.text('Give credit back'), findsNothing);
     expect(find.text('Make an exception for James'), findsOneWidget);
+    // No buttons at all then, and no empty room where they would be.
+    expect(find.byType(HcLessonActionBar), findsNothing);
   });
 
   testPhone('weather and a waiver show the lines the API sends', (t) async {
@@ -656,10 +869,7 @@ void main() {
         ..remove('note')
         ..remove('credit_left'),
     );
-    expect(
-      find.text("1 h of credit reserved from Lisa's package"),
-      findsOneWidget,
-    );
+    expect(find.text("1 h of Lisa's credit reserved"), findsOneWidget);
   });
 
   testPhone('a lesson with a distance charge shows it in its own row', (

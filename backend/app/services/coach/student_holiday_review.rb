@@ -47,9 +47,12 @@ module Coach
     end
 
     def self.told_line(people)
-      names = people.map { Copy.first_name(_1.name) }.uniq
+      names = told_names(people)
       "#{names.to_sentence} #{names.one? ? 'is' : 'are'} told." if names.any?
     end
+
+    # Without anyone whose account is shut: they can't read it, and the coach isn't told why.
+    def self.told_names(people) = people.reject { Identity::Access.refused?(_1) }.map { Copy.first_name(_1.name) }.uniq
 
     private
 
@@ -58,9 +61,14 @@ module Coach
     def with_coach(_coach) = ""
 
     def cost(item)
-      return "Nothing is charged." unless item.decision.charged
+      payment = Lessons::Payment.new(item.lesson, now: @now)
+      unless item.decision.charged
+        back = Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payment.payer_first_name)
+        taken = Payments::TakenEarly.back_clause(item.lesson, now: @now)
+        return [ (taken ? "#{taken.upcase_first} for #{payment.payer_first_name}." : "Nothing is charged."), *back.map { "#{_1.upcase_first}." } ].join(" ")
+      end
 
-      "It's inside your cancellation window, so #{Copy.first_name(item.payer.name)} is charged."
+      "It's inside your cancellation window, so #{Cancellations::OutcomeLines.new(item.lesson, item.decision, payment).charge_clause}."
     end
   end
 end

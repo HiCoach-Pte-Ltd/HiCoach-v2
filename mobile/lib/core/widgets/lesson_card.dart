@@ -10,9 +10,11 @@ import '../models/lesson_card.dart';
 import 'package_progress.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
+import 'time_block.dart';
 
 /// The series mark: a repeat icon plus the rule in words ("Every Sat").
-/// Emerald 700 on light. Shown on every lesson that is part of a series.
+/// Grey on light: it can't be tapped, and Emerald words read as a link.
+/// Shown on every lesson that is part of a series.
 class HcSeriesMark extends StatelessWidget {
   const HcSeriesMark({super.key, required this.weekday});
 
@@ -20,7 +22,7 @@ class HcSeriesMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.colors.emerald700;
+    final color = context.colors.grey;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -50,6 +52,7 @@ class HcLessonCard extends StatelessWidget {
     this.onAskAboutRain,
     this.onOfferPackage,
     this.next = false,
+    this.underWay = false,
     this.quietWhenConfirmed = false,
   });
 
@@ -69,6 +72,9 @@ class HcLessonCard extends StatelessWidget {
   /// "Next" above the time.
   final bool next;
 
+  /// It has started: [next] then says "Now".
+  final bool underWay;
+
   /// Leaves out the "Confirmed" chip, so a list of mostly confirmed lessons
   /// shows a chip only where the status needs a look (as Week view does).
   /// The Emerald 50 time block still marks the lesson as confirmed.
@@ -77,11 +83,10 @@ class HcLessonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final start = SgFormat.toSingapore(lesson.startsAt);
     final note = lesson.privateNote?.split('\n').first.trim();
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final rain = lesson.rain;
     final ask = onAskAboutRain == null ? null : rain?.check?.ask;
     // A lesson weather stopped is still confirmed until its end time, but play
@@ -106,7 +111,8 @@ class HcLessonCard extends StatelessWidget {
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -118,6 +124,12 @@ class HcLessonCard extends StatelessWidget {
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
+          // Drawn again over the time block, whose square corners would hide
+          // the border's round ones.
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
           // With large text the time goes above the lesson, not beside it:
           // beside, on a phone, the big time leaves the rest a column too
           // narrow for a word (coach screens audit, finding 1).
@@ -126,37 +138,16 @@ class HcLessonCard extends StatelessWidget {
               direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
+                HcTimeBlock(
                   key: const ValueKey('lesson-time-block'),
-                  constraints: const BoxConstraints(minWidth: 84),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: HiCoachShape.space12,
-                    vertical: HiCoachShape.space16,
-                  ),
-                  color: blockFill,
-                  child: Wrap(
-                    direction: large ? Axis.horizontal : Axis.vertical,
-                    spacing: large ? HiCoachShape.space8 : 0,
-                    crossAxisAlignment: large
-                        ? WrapCrossAlignment.center
-                        : WrapCrossAlignment.start,
-                    children: [
-                      if (next)
-                        Text(
-                          'Next',
-                          style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                        ),
-                      Text(
-                        SgFormat.time(start),
-                        style: HiCoachText.startTime.copyWith(color: timeColor),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        SgFormat.length(lesson.duration),
-                        style: HiCoachText.caption.copyWith(color: lengthColor),
-                      ),
-                    ],
-                  ),
+                  startsAt: lesson.startsAt,
+                  duration: lesson.duration,
+                  fill: blockFill,
+                  timeColor: timeColor,
+                  lengthColor: lengthColor,
+                  next: next,
+                  underWay: underWay,
+                  above: large,
                 ),
                 // Flex 0 when stacked: under the time it takes its own height.
                 Expanded(
@@ -265,7 +256,7 @@ class _AskButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,

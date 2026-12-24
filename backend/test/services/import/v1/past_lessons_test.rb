@@ -49,6 +49,21 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
     assert_equal "Not paid in the old app", coach_line
   end
 
+  test "a lesson paid with credit in the old app says the credit it used or got back, and no balance" do
+    import
+
+    lisa = moved(:lisa)
+    said = ->(name) { Student::PaymentLine.new(lesson(name), lisa) }
+    coach_says = ->(name) { Coach::LessonDetails.new(lesson(name).coach_profile, lesson(name), now: NOW).call.dig(:payment, :line) }
+    { finished_by_credit: [ "1 credit used", "1 credit used" ], late_no_credits: [ "1 credit used", "Cancelled. 1 credit used" ],
+      rain_given_back: [ "1 credit refunded", "Cancelled. 1 credit refunded" ] }.each do |name, (line, short)|
+      assert_equal [ line, short, line ], [ said.(name).call, said.(name).short, coach_says.(name) ], name
+      assert_not CreditUse.exists?(lesson: lesson(name)), name
+    end
+    assert_equal [ "Cancelled" ] * 3, %i[late_given_back late_no_text late_other_text].map { said.(_1).short },
+                 "another length than the lesson's, nothing or something else says nothing of credit"
+  end
+
   test "a finished week of a weekly lesson joins its series" do
     import
 
@@ -128,7 +143,7 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
       import
     end
 
-    assert_empty Payments::Charge.cancellations_owed
+    travel_to(NOW) { assert_empty Payments::Charge.cancellations_owed }
     lisa = CreditBatch.find_by!(payer: moved(:lisa), coach_profile: moved(:daniel).coach_profile)
     assert_equal 350, lisa.minutes - CreditUse.where(credit_batch: lisa, status: "reserved").sum(:minutes)
   end

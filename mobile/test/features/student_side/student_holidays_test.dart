@@ -37,7 +37,7 @@ Map<String, dynamic> get _holiday =>
 Map<String, dynamic> _screenWith(List<Map<String, dynamic>> holidays) => {
   ..._screen,
   'holidays': holidays,
-  'none_line': holidays.isEmpty ? 'No holidays set.' : null,
+  'none_line': holidays.isEmpty ? 'No holidays set' : null,
   'none_hint': holidays.isEmpty
       ? 'Away soon? Add the first and last day below, and you see what it '
             'changes before anything is set.'
@@ -222,7 +222,7 @@ void main() {
     expect(_inCard(find.text('Chloe')), findsOneWidget);
     expect(_inCard(find.text('Change dates')), findsOneWidget);
     expect(_inCard(find.text('Remove holiday')), findsOneWidget);
-    expect(find.text('No holidays set.'), findsNothing);
+    expect(find.text('No holidays set'), findsNothing);
     // Chloe is the only one who can be away, so nobody is asked.
     expect(find.text('Who is away?'), findsNothing);
     expect(find.byType(CheckboxListTile), findsNothing);
@@ -247,30 +247,35 @@ void main() {
     t,
   ) async {
     await _onHolidays(t, _app(screen: () => _none));
-    expect(find.text('No holidays set.'), findsOneWidget);
+    expect(find.text('No holidays set'), findsOneWidget);
     expect(find.text(_none['none_hint'] as String), findsOneWidget);
     expect(_card(_id), findsNothing);
     expect(find.text('Add a holiday'), findsOneWidget);
+    expect(find.text('Find a coach'), findsNothing);
   });
 
-  testPhone('with nobody to set one for, says why and has no form', (t) async {
-    const nobody =
-        'A holiday is for lessons you have booked. Book a lesson first.';
-    await _onHolidays(
-      t,
-      _app(
+  testPhone(
+    'with nobody to set one for, says why, has no form and finds a coach',
+    (t) async {
+      const nobody =
+          'A holiday is for lessons you have booked. Book a lesson first.';
+      final app = _app(
         screen: () => {
           ..._none,
           'none_hint': null,
           'nobody_line': nobody,
           'add': null,
         },
-      ),
-    );
-    expect(find.text(nobody), findsOneWidget);
-    expect(find.text('Add a holiday'), findsNothing);
-    expect(_see, findsNothing);
-  });
+      );
+      await _onHolidays(t, app);
+      expect(find.text(nobody), findsOneWidget);
+      expect(find.text('Add a holiday'), findsNothing);
+      expect(_see, findsNothing);
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_router(app).state.uri.path, Routes.studentFind);
+    },
+  );
 
   testPhone('shows the wait, then the screen', (t) async {
     final answer = Completer<void>();
@@ -364,9 +369,55 @@ void main() {
       findsOneWidget,
     );
     expect(_card(_id), findsOneWidget);
-    expect(find.text('No holidays set.'), findsNothing);
+    expect(find.text('No holidays set'), findsNothing);
     // Drawn from the answer, with no second read, and the form is empty.
     expect(app.requestsTo('GET', _path), hasLength(1));
+    expect(find.text('Tap a day'), findsNWidgets(2));
+  });
+
+  testPhone('set again after a lost answer: sent as confirmed, without a new '
+      'review, and other days are refused', (t) async {
+    const said = 'Chloe already has a holiday in those dates.';
+    var set = false;
+    final app = await _onHolidays(
+      t,
+      _app(
+        screen: () => _none,
+        reply: (o) {
+          if (o.path == '$_path/preview' && set) {
+            return _refused(409, 'holiday_overlaps', said);
+          }
+          if (o.method == 'POST' && o.path == _path && !set) {
+            set = true;
+            return noAnswer(o);
+          }
+          return null;
+        },
+      ),
+    );
+    await _tap(t, _day('Sat 19 Dec'));
+    await _tap(t, find.byTooltip('Next month'));
+    await _tap(t, _day('Sat 9 Jan'));
+    await _tap(t, _see);
+    await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Set holiday')));
+    expect(app.requestsTo('POST', _path), hasLength(1));
+
+    // Other days than those sent are a holiday of their own.
+    await _pickDays(t, 'Mon 11 Jan', 'Tue 12 Jan');
+    await _tap(t, _see);
+    expect(find.text(said), findsOneWidget);
+    expect(app.requestsTo('POST', _path), hasLength(1));
+
+    await _tap(t, find.byTooltip('Previous month'));
+    await _tap(t, _day('Sat 19 Dec'));
+    await _tap(t, find.byTooltip('Next month'));
+    await _tap(t, _day('Sat 9 Jan'));
+    await _tap(t, _see);
+    expect(_sheet, findsNothing);
+    final sent = app.requestsTo('POST', _path).map((o) => o.data).toList();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(find.textContaining('Sat 19 Dec – Sat 9 Jan, is set.'), findsOne);
     expect(find.text('Tap a day'), findsNWidgets(2));
   });
 
@@ -477,7 +528,7 @@ void main() {
         lessThan(t.getTopLeft(_see).dy),
       );
       _expectDays('Sat 19 Dec', 'Sun 20 Dec');
-      expect(find.text('No holidays set.'), findsOneWidget);
+      expect(find.text('No holidays set'), findsOneWidget);
     });
 
     testPhone('nobody ticked, by "Who is away?"', (t) async {
@@ -575,6 +626,8 @@ void main() {
     expect(app.requestsTo('PATCH', '$_path/$_id').single.data, {
       'starts_on': '2026-12-19',
       'ends_on': '2026-12-26',
+      'seen_starts_on': '2026-12-19',
+      'seen_ends_on': '2027-01-09',
     });
     expect(_at(app), Routes.studentHolidays);
     expect(
@@ -667,7 +720,10 @@ void main() {
       t,
       _inSheet(find.widgetWithText(OutlinedButton, 'Remove holiday')),
     );
-    expect(app.requestsTo('DELETE', '$_path/$_id'), hasLength(1));
+    expect(app.requestsTo('DELETE', '$_path/$_id').single.data, {
+      'seen_starts_on': '2026-12-19',
+      'seen_ends_on': '2027-01-09',
+    });
     expect(
       find.text(
         'The holiday is removed. 3 weekly lessons are back on. Daniel has '
@@ -676,7 +732,7 @@ void main() {
       findsOneWidget,
     );
     expect(_card(_id), findsNothing);
-    expect(find.text('No holidays set.'), findsOneWidget);
+    expect(find.text('No holidays set'), findsOneWidget);
   });
 
   testPhone('a removal the server refuses is said in the holiday\'s card', (
@@ -716,7 +772,38 @@ void main() {
     await _tap(t, _inSheet(find.text('Remove holiday')));
     expect(find.text(gone), findsOneWidget);
     expect(_card(_id), findsNothing);
-    expect(find.text('No holidays set.'), findsOneWidget);
+    expect(find.text('No holidays set'), findsOneWidget);
+  });
+
+  testPhone('removed again after a lost answer: says it is removed', (t) async {
+    // The list can't be read either, so the card stays to press again.
+    var sent = 0;
+    var offline = false;
+    await _onHolidays(
+      t,
+      _app(
+        screen: () => sent > 0 ? _none : _screen,
+        reply: (o) {
+          if (o.method == 'DELETE') {
+            sent++;
+            offline = true;
+            return noAnswer(o);
+          }
+          if (offline && o.path == _path) return noAnswer(o);
+          return o.path.startsWith('$_path/$_id') && sent > 0
+              ? _refused(404, 'not_found', "That holiday isn't there any more.")
+              : null;
+        },
+      ),
+    );
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    await _tap(t, _inSheet(find.text('Remove holiday')));
+    expect(find.text('The holiday is removed.'), findsNothing);
+    offline = false;
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    expect(find.text('The holiday is removed.'), findsOneWidget);
+    expect(_card(_id), findsNothing);
+    expect(sent, 1);
   });
 
   testPhone('a screen reader hears which holiday each button is for', (

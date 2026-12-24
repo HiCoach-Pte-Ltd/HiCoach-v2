@@ -52,7 +52,7 @@ module Student
     def change_label = "Change dates"
     def remove_label = "Remove holiday"
 
-    def none_line = "No holidays set."
+    def none_line = "No holidays set"
     def none_hint = "Away soon? Add the first and last day below, and you see what it changes before anything is set."
 
     # The page's labels.

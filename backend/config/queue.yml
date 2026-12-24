@@ -3,8 +3,11 @@ default: &default
     - polling_interval: 1
       batch_size: 500
   workers:
+    # 10 jobs at a time: most of a job is waiting for Airwallex, Google or the mail server. With 3, a long queue of
+    # card holds took every place and nothing else ran, sign-in codes too (tried 23 Dec 2026). The test site keeps 3:
+    # its jobs share the web server's database connections (config/database.yml).
     - queues: "*"
-      threads: 3
+      threads: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 3 : 10 %>
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 1
 

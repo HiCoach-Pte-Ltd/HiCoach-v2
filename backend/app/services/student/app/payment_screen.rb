@@ -37,7 +37,7 @@ module Student
           coach: { name: @approval.coach_name, photo_url: @approval.coach_photo_url }, about: @approval.who_line,
           deadline_line: @approval.deadline_line, rows: @approval.rows.map { |label, value| { label: label, value: value } },
           nothing_line: (@approval.nothing_line unless waiting), money_line: (@approval.money_line if waiting),
-          button: (@approval.button_label if waiting), opening_label: Payments::PageBand::OPENING,
+          button: (@approval.button_label if waiting), shown_cents: (@approval.amount_cents if waiting), opening_label: Payments::PageBand::OPENING,
           failed_line: Copy.refusal("payment_not_approved"), facts_line: @approval.safe_line, not_now_label: Payments::PageBand::NOT_NOW,
           browser_line: (Payments::PageBand::BROWSER if waiting), web_url: self.class.web_url(@approval.lesson) }
       end

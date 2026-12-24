@@ -1,0 +1,544 @@
+require "test_helper"
+require "support/books"
+
+# Two things at the same moment: a job and the student, two students, the student and staff. Each side has its own
+# database connection and stops for a moment here and there (after a question to the database, while Airwallex
+# answers), so over many tries they meet at every place they can. Then the jobs run until the lesson is well over,
+# and the sums are checked (Books): money moved once, one earning, no credit lost, no time booked twice, nothing left
+# waiting for ever.
+#
+# All of it takes about 3 hours with 15 tries of each, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
+#
+#   bin/rails test test/slow/at_the_same_moment.rb
+#   TRIES=100 bin/rails test test/slow/at_the_same_moment.rb -i /withdraws/
+#   TELL=1 bin/rails test test/slow/at_the_same_moment.rb                       # prints what each side was answered
+#
+# The ones that must never break again, held at the very moment that matters, are in the normal run
+# (test/services/at_the_same_moment_test.rb, and the *_locks_test.rb beside their services).
+class AtTheSameMoment < ActiveSupport::TestCase
+  include Books
+
+  self.use_transactional_tests = false
+
+  TRIES = ENV.fetch("TRIES", "15").to_i
+  # What the app says no with. Any other error is a fault, a deadlock too.
+  REFUSALS = [ Requests::Refused, Admin::Refused, Identity::Access::Refused, Payments::Unavailable ].freeze
+
+  # Airwallex, a little way off: each question takes a moment to get there and its answer a moment to come back.
+  class FarBank < Bank
+    LOCK = Monitor.new
+
+    Payments::Fake.public_instance_methods(false).grep_v(/=|captured|refunds|payouts|held\z|dispute_becomes|complete_setup|approve/).each do |name|
+      define_method(name) do |*args, **options|
+        AtTheSameMoment.pause(0.03)
+        LOCK.synchronize { super(*args, **options) }.tap { AtTheSameMoment.pause(0.03) }
+      end
+    end
+  end
+
+  # A job asked for starts on its own connection, as a worker picks it up.
+  class Workers
+    def initialize(test) = @test = test
+    def enqueue(job) = @test.side("a job (#{job.class.name})") { ActiveJob::Base.execute(job.serialize) }
+    def enqueue_at(*) = nil
+    def enqueue_after_transaction_commit? = false
+    def stopping? = false
+  end
+
+  # Only the sides stop here and there, not the test's own thread.
+  def self.pause(longest) = (sleep(rand * longest) if Thread.current[:at_the_same_moment])
+
+  # A world, and what can happen in it at the same moment. Each pair of those is a test, and each with itself.
+  # ends: when everything about it is over. now: when the pair happens, once `world` is made at `at`.
+  # `world` answers { what happens => something to do }.
+  def self.moments(name, happens:, at:, now: at, ends:, &world)
+    happens.repeated_combination(2).each do |first, second|
+      test "#{name}: #{first} | #{second}" do
+        @told = Hash.new(0)
+        TRIES.times do |i|
+          srand(Minitest.seed + i)
+          try(at, now, ends, [ first, second ], &world)
+          break if @wrong.any?
+        end
+        puts "#{name}: #{first} | #{second}\n#{@told.map { |what, times| "    #{times} x #{what}" }.join("\n")}" if ENV["TELL"]
+        assert_empty @wrong, @wrong.join("\n")
+      end
+    end
+  end
+
+  setup do
+    @wrong = []
+    @queue_was = ActiveJob::Base.queue_adapter
+    Rails.error.subscribe(@errors = Errors.new)
+    @listening = ActiveSupport::Notifications.subscribe("sql.active_record") { self.class.pause(0.01) if rand < 0.4 }
+  end
+
+  teardown do
+    ActiveSupport::Notifications.unsubscribe(@listening)
+    Rails.error.unsubscribe(@errors)
+    Payments.gateway = nil
+    ActiveJob::Base.queue_adapter = @queue_was
+    empty_the_database
+  end
+
+  # Does it on its own connection.
+  def side(name, &work)
+    thread = Thread.new do
+      Thread.current[:at_the_same_moment] = true
+      Rails.application.executor.wrap do
+        work.call
+        @told["#{name} went through"] += 1
+      rescue *REFUSALS => e
+        @told["#{name}: #{e.message}"] += 1
+      end
+    rescue StandardError => e
+      @wrong << "#{name} stopped with #{e.class}: #{e.message.lines.first(3).join} #{e.backtrace.grep(/app\//).first(4).join(' < ')}"
+    end
+    @sides << thread
+  end
+
+
+  # --- a lesson that is still to come ----------------------------------------------------------------
+
+  LESSON = [ "the holds job", "the charging job", "the student cancels", "the coach cancels", "the coach accepts a move", "a new card",
+             "Airwallex's message", "credit is bought", "the account is switched off", "the student closes the account" ].freeze
+
+  # Ann's lesson with Mia, S$80 held if it is within 6 days. Ann has asked to move it 4 hours later.
+  def ann_with_a_lesson(start = "2027-01-07 10:00")
+    @ann = student("Ann")
+    booked(@ann, start)
+    later = t(start) + 4.hours
+    asked = Reschedules::Ask.new(@ann, the_lesson, times: [ later ], now: now).call
+    lesson_acts.merge("the coach accepts a move" => -> { Reschedules::Answer.new(RescheduleRequest.find(asked.id), by: @mia.user, accept: true, now: now, starts_at: later).call })
+  end
+
+  def the_lesson = Lesson.find_by!(payer_id: @ann.id)
+  def ann = User.find(@ann.id)
+  def mia = CoachProfile.find(@mia.id)
+
+  def lesson_acts
+    intent = the_lesson.card_payments.last&.intent_id
+    setup = Payments::StartCard.new(@ann).call[:intent_id]
+    @bank.complete_setup(setup)
+    link = PackageLink.create!(coach_profile: @mia, package: package(2, 16_000))
+    { "the holds job" => -> { CardHoldsJob.perform_now },
+      "the charging job" => -> { CardChargesJob.perform_now },
+      "the student cancels" => -> { Lessons::CancelByStudent.new(ann, the_lesson, scope: "this_lesson", now: now).call },
+      "the coach cancels" => -> { Lessons::CancelByCoach.new(mia, the_lesson, reason: "student_asked", scope: "this_lesson", now: now).call },
+      "a new card" => -> { Student::CardPage.save(ann, intent_id: setup, now: now) },
+      "Airwallex's message" => -> { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call },
+      "credit is bought" => -> { Packages::Buy.new(PackageLink.find(link.id), ann, now: now, auto_renew: false).call },
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "the student closes the account" => -> { Identity::CloseAccount.new(ann, now: now).close!("CLOSE") } }
+  end
+
+  moments("two days before", happens: LESSON, at: "2027-01-05 09:00", ends: "2027-01-07 15:00") { ann_with_a_lesson }
+  moments("an hour before", happens: LESSON, at: "2027-01-05 09:00", now: "2027-01-07 09:00", ends: "2027-01-07 15:00") { ann_with_a_lesson }
+
+  # The holds job asks for the hold for the first time.
+  FIRST_HOLD = (LESSON - [ "Airwallex's message", "the charging job" ]).freeze
+  moments("six days before", happens: FIRST_HOLD, at: "2027-01-05 09:00", now: "2027-01-07 10:00", ends: "2027-01-13 15:00") { ann_with_a_lesson("2027-01-13 10:00") }
+  moments("six days before, and her bank asks first", happens: FIRST_HOLD, at: "2027-01-05 09:00", now: "2027-01-07 10:00", ends: "2027-01-13 15:00") do
+    ann_with_a_lesson("2027-01-13 10:00").tap { @bank.asks_first << @ann.airwallex_customer_id }
+  end
+
+  # --- a lesson that has just ended --------------------------------------------------------------------
+
+  ENDED = [ "the charging job", "the holds job", "the coach didn't turn up", "the coach says rain stopped it", "Airwallex's message", "a new card",
+            "credit is bought", "the account is switched off", "the student disagrees", "the minute's job" ].freeze
+
+  # The report of a second ago gets there as the charging job runs.
+  def ann_after_a_lesson(declined: false)
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    acts = lesson_acts
+    @bank.declines << @ann.airwallex_customer_id if declined
+    acts.merge(
+      "the coach didn't turn up" => -> { NoShows::Report.new(ann, the_lesson, now: now - 1).call },
+      "the coach says rain stopped it" => -> { Weather::Report.new(mia, the_lesson, stopped_at: t("2027-01-07 10:30"), now: now - 1).call },
+      "the student disagrees" => -> { Disagreements::Write.new(the_lesson, user: ann, side: "student", text: "It was half an hour.", now: now).call },
+      "the minute's job" => -> { LapseRequestsJob.perform_now }
+    )
+  end
+
+  moments("as it ends", happens: ENDED, at: "2027-01-05 09:00", now: "2027-01-07 11:00", ends: "2027-01-09 12:00") { ann_after_a_lesson }
+
+  # --- a lesson that is owed for -------------------------------------------------------------------------
+
+  OWED = [ "the charging job", "the holds job", "pay now", "a new card", "Airwallex's message", "she approves it", "staff mark it paid to HiCoach",
+           "staff mark it paid to the coach", "staff cover the coach", "the credit renews", "staff decide for her", "the account is switched off" ].freeze
+
+  def ann_owes
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:00")
+    # The bank drops the hold and wants her to approve the next.
+    @bank.intent_becomes(the_lesson.card_payments.sole.intent_id, "CANCELLED")
+    @bank.asks_first << @ann.airwallex_customer_id
+    CardChargesJob.perform_now
+    owed = UnpaidCharge.find_by!(lesson: the_lesson)
+    Disagreements::Write.new(the_lesson, user: ann, side: "student", text: "The court was shut.", now: now).call
+    travel_to t("2027-01-07 12:00")
+    intent = Payments::Approval.new(the_lesson, @ann, now: now).start[:intent_id]
+    @bank.approve(intent)
+    @bank.asks_first.clear
+    old = PackagePurchase.create!(package: package(2, 16_000), coach_profile: @mia, sport: @tennis, payer: @ann, hours: 2, price_cents: 16_000, expiry_weeks: 52,
+                                  payout: "per_lesson", status: "failed")
+    # That package renews, and its credit pays what is owed.
+    renewal = PackagePurchase.create!(old.attributes.except("id").merge(status: "starting", renewed_from_id: old.id, auto_renew: true,
+                                                                        intent_id: @bank.create_payment(customer_id: @ann.airwallex_customer_id, amount_cents: 16_000, order_id: "x")))
+    @bank.confirm_hold(renewal.intent_id, customer_id: @ann.airwallex_customer_id, consent_id: ann.payment_cards.active.first.consent_id)
+    staff = ->(&act) { -> { act.call(UnpaidCharge.find(owed.id), User.find(@staff.id)) } }
+    lesson_acts.merge(
+      "pay now" => -> { Student::CardPage.pay(ann, now: now) },
+      "Airwallex's message" => -> { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call },
+      "she approves it" => -> { Payments::Approval.new(the_lesson, ann, now: now).finish(intent) },
+      "staff mark it paid to HiCoach" => staff.() { |charge, by| Payments::Unpaid.mark_paid(charge, to: "hicoach", by: by, now: now) },
+      "staff mark it paid to the coach" => staff.() { |charge, by| Payments::Unpaid.mark_paid(charge, to: "coach", by: by, now: now) },
+      "staff cover the coach" => staff.() { |charge, by| Payments::Unpaid.cover(charge, by: by, now: now) },
+      "staff decide for her" => staff.() { |charge, by| Disagreements::Decide.new(charge.lesson.disagreement, choice: "refunded-60", decision: "It was.", by: by, now: now).call },
+      "the credit renews" => -> { Packages::Buy.settle(PackagePurchase.find(renewal.id), now: now) }
+    )
+  end
+
+  moments("while it is owed", happens: OWED, at: "2027-01-05 09:00", now: "2027-01-07 12:00", ends: "2027-01-09 12:00") { ann_owes }
+
+  # --- a late cancellation, being charged ------------------------------------------------------------------
+
+  CANCELLED_LATE = [ "the charging job", "the holds job", "Airwallex's message", "a new card", "the coach gives it back", "credit is bought", "the account is switched off" ].freeze
+
+  def ann_cancelled_late
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    acts = lesson_acts
+    travel_to t("2027-01-07 09:00")
+    acts.fetch("the student cancels").call
+    acts.merge("the coach gives it back" => -> { Waivers::Set.new(mia, the_lesson, minutes: 60, now: now).call })
+  end
+
+  moments("cancelled late", happens: CANCELLED_LATE, at: "2027-01-05 09:00", now: "2027-01-07 09:00", ends: "2027-01-07 15:00") { ann_cancelled_late }
+
+  # --- a request that waits for the coach --------------------------------------------------------------------
+
+  WAITING = [ "the coach accepts", "the coach declines", "the student takes it back", "it runs out", "the coach accepts Ben's", "the coach books Cat then", "the holds job",
+              "a new card", "the account is switched off", "the coach's account is switched off", "Ann asks again", "a class is made then" ].freeze
+
+  def requests_waiting
+    @ann, @ben, @cat = %w[Ann Ben Cat].map { student(_1) }
+    ask(@ann, "2027-01-07 10:00")
+    ask(@ben, "2027-01-07 10:30")
+    given = { minutes: 60, source: "package", added_at: now, expires_on: Date.new(2027, 12, 1) }
+    CreditBatch.create!(payer: @cat, coach_profile: @mia, sport: @tennis, **given)
+    bens = Lesson.find_by!(payer: @ben)
+    lesson_acts.merge(
+      "the coach accepts" => -> { Requests::AcceptBooking.new(mia, the_lesson, now: now - 1).call },
+      "the coach declines" => -> { Requests::DeclineBooking.new(mia, the_lesson, now: now - 1).call },
+      "the student takes it back" => -> { Requests::TakeBack.new(ann, the_lesson, now: now - 1).call },
+      "it runs out" => -> { LapseRequestsJob.perform_now },
+      "the coach accepts Ben's" => -> { Requests::AcceptBooking.new(mia, Lesson.find(bens.id), now: now - 1).call },
+      "the coach books Cat then" => -> { book_for(@cat, "2027-01-07 10:00") },
+      "a class is made then" => -> { class_at("2027-01-07 10:00") },
+      "Ann asks again" => -> { ask(ann, "2027-01-07 10:00") },
+      "the coach's account is switched off" => -> { Admin::AccountSwitches.off(mia.user, reason: "Asked to", by: User.find(@staff.id), now: now) }
+    )
+  end
+
+  # The coach books one hour for a student.
+  def class_at(start, capacity: 4)
+    params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: false, location_name: "Kallang Tennis Centre", capacity: capacity, min_students: 2,
+               rates: (2..capacity).map { { students: _1, hourly_rate_cents: 6000 } } }
+    GroupClasses::Create.new(mia, ActionController::Parameters.new(params), now: now).call
+  end
+
+  moments("a request waits", happens: WAITING, at: "2027-01-05 09:00", now: "2027-01-07 09:00", ends: "2027-01-07 13:00") { requests_waiting }
+
+  # --- a free time ---------------------------------------------------------------------------------------------
+
+  FREE = [ "Ann asks", "Ann asks for half past", "Ben asks", "the coach books Cat", "the coach books Cat weekly", "a class is made", "Dan's move is accepted" ].freeze
+
+  def a_free_time
+    @ann, @ben, @cat, @dan = %w[Ann Ben Cat Dan].map { student(_1) }
+    CreditBatch.create!(payer: @cat, coach_profile: @mia, sport: @tennis, minutes: 60, source: "package", added_at: now, expires_on: Date.new(2027, 12, 1))
+    booked(@dan, "2027-01-08 10:00")
+    move = Reschedules::Ask.new(@dan, Lesson.find_by!(payer: @dan), times: [ t("2027-01-07 10:00") ], now: now).call
+    # What was asked for is accepted, once both sides are done.
+    @after = lambda do
+      Lesson.where(status: "waiting_for_coach").each { |lesson| Requests::AcceptBooking.new(mia, lesson, now: now).call rescue Requests::Refused }
+      []
+    end
+    { "Ann asks" => -> { ask(ann, "2027-01-07 10:00") },
+      "Ann asks for half past" => -> { ask(ann, "2027-01-07 10:30") },
+      "Ben asks" => -> { ask(User.find(@ben.id), "2027-01-07 10:00") },
+      "the coach books Cat" => -> { book_for(@cat, "2027-01-07 10:00") },
+      "the coach books Cat weekly" => -> { book_for(@cat, "2027-01-07 10:30", weekly: true) },
+      "a class is made" => -> { class_at("2027-01-07 10:00") },
+      "Dan's move is accepted" => -> { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: mia.user, accept: true, now: now, starts_at: t("2027-01-07 10:00")).call } }
+  end
+
+  moments("a free time", happens: FREE, at: "2027-01-05 09:00", ends: "2027-01-08 13:00") { a_free_time }
+
+  # --- the last place in a class --------------------------------------------------------------------------------
+
+  CLASS = [ "Ann joins", "Ben joins", "the list gives the place", "Cat leaves the list", "Dan leaves", "the coach cancels the class", "the class job", "the small class check",
+            "the account is switched off", "a new card", "Airwallex's message" ].freeze
+
+  # A class of 3 (on Thu 7 Jan at 10 am unless @on says) with Dan and Eve in it, and Cat waiting for a place that has just opened.
+  def class_with_a_place
+    @ann, @ben, @cat, @dan, @eve, @fay = %w[Ann Ben Cat Dan Eve Fay].map { student(_1) }
+    @class = class_at(@on || "2027-01-07 10:00", capacity: 3)
+    join(@class, @dan, @eve, @fay)
+    GroupClasses::JoinWaitingList.new(@class, @cat, way: "automatic", now: now, myself: true).call if @cats_in_line
+    GroupClassPlace.find_by!(payer: @fay).then do |place|
+      place.card_payments.each { Payments::ReleaseHold.new(_1, now: now).call }
+      place.update_columns(status: "cancelled", cancelled_at: now)
+    end
+    held = GroupClassPlace.find_by!(payer: @dan).card_payments.last
+    setup = Payments::StartCard.new(@ann).call[:intent_id]
+    @bank.complete_setup(setup)
+    group = -> { GroupClass.find(@class.id) }
+    joins = ->(user) { -> { GroupClasses::Join.new(group.call, User.find(user.id), now: now, myself: true).call } }
+    leaves = ->(user) { -> { GroupClasses::Leave.new(group.call, User.find(user.id), learner_id: own(user).id, scope: "this_class", now: now).call } }
+    { "Ann joins" => joins.(@ann), "Ben joins" => joins.(@ben), "Dan leaves" => leaves.(@dan),
+      "the list gives the place" => -> { GiveClassPlacesJob.perform_now(@class.id) },
+      "Cat leaves the list" => -> { GroupClasses::WaitingList.leave(group.call, User.find(@cat.id), own(@cat).id, now: now) },
+      "the coach cancels the class" => -> { GroupClasses::Cancel.new(mia, group.call, scope: "this_class", reason: "other", now: now).call },
+      "the class job" => -> { ClassPaymentsJob.perform_now },
+      "the small class check" => -> { CancelSmallClassesJob.perform_now },
+      "a new card" => -> { Student::CardPage.save(ann, intent_id: setup, now: now) },
+      "Airwallex's message" => -> { Payments::Sync.new(CardPayment.find(held.id), now: now).call },
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) } }
+  end
+
+  moments("the last place", happens: CLASS, at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { class_with_a_place }
+  moments("the last place, with a line", happens: CLASS, at: "2027-01-05 09:00", ends: "2027-01-07 13:00") do
+    @cats_in_line = true
+    class_with_a_place
+  end
+
+  # Three are in it, and their cards are held for the first time.
+  moments("a class, six days before", happens: [ "the class job", "Dan leaves", "the coach cancels the class", "Ann joins", "Dan's account is switched off" ],
+                                      at: "2027-01-01 09:00", now: "2027-01-02 10:00", ends: "2027-01-08 13:00") do
+    @on = "2027-01-08 10:00"
+    class_with_a_place.merge("Dan's account is switched off" => -> { Admin::AccountSwitches.off(User.find(@dan.id), reason: "Asked to", by: User.find(@staff.id), now: now) })
+  end
+
+  moments("a class, six days before, and Dan's bank asks first", happens: [ "the class job", "Dan leaves", "the coach cancels the class", "Ann joins" ],
+                                      at: "2027-01-01 09:00", now: "2027-01-02 10:00", ends: "2027-01-08 13:00") do
+    @on = "2027-01-08 10:00"
+    class_with_a_place.tap { @bank.asks_first << @dan.airwallex_customer_id }
+  end
+
+  # --- a class that has just ended -------------------------------------------------------------------------------
+
+  CLASS_ENDED = [ "the class job", "Airwallex's message", "pay now", "a new card", "the account is switched off", "staff mark it paid to HiCoach", "staff cover the coach" ].freeze
+
+  # Ann's card is refused at the class's end; Ben's and Cat's are taken by the job.
+  def class_ended
+    @ann, @ben, @cat = %w[Ann Ben Cat].map { student(_1) }
+    @class = class_at("2027-01-07 10:00", capacity: 3)
+    join(@class, @ann, @ben, @cat)
+    place = GroupClassPlace.find_by!(payer: @ann)
+    setup = Payments::StartCard.new(@ann).call[:intent_id]
+    @bank.complete_setup(setup)
+    travel_to t("2027-01-07 11:00")
+    @bank.intent_becomes(place.card_payments.sole.intent_id, "CANCELLED")
+    @bank.declines << @ann.airwallex_customer_id
+    GroupClasses::Settle.new(@class.reload, now: now).then { |settle| settle.send(:finish, place) }
+    @bank.declines.clear
+    owed = UnpaidCharge.find_by!(group_class_place: place)
+    held = GroupClassPlace.find_by!(payer: @ben).card_payments.sole
+    { "the class job" => -> { ClassPaymentsJob.perform_now },
+      "Airwallex's message" => -> { Payments::Sync.new(CardPayment.find(held.id), now: now).call },
+      "pay now" => -> { Student::CardPage.pay(ann, now: now) },
+      "a new card" => -> { Student::CardPage.save(ann, intent_id: setup, now: now) },
+      "staff mark it paid to HiCoach" => -> { Payments::Unpaid.mark_paid(UnpaidCharge.find(owed.id), to: "hicoach", by: User.find(@staff.id), now: now) },
+      "staff cover the coach" => -> { Payments::Unpaid.cover(UnpaidCharge.find(owed.id), by: User.find(@staff.id), now: now) },
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) } }
+  end
+
+  moments("a class ends", happens: CLASS_ENDED, at: "2027-01-05 09:00", now: "2027-01-07 11:00", ends: "2027-01-07 13:00") { class_ended }
+
+  # --- the coach's money --------------------------------------------------------------------------------------------
+
+  WALLET = [ "the coach withdraws", "staff send the payouts", "the payouts job", "a bank takes a payment back", "a bank takes a package back", "a bank gives it back", "the charging job",
+             "staff hold the payout", "a new bank account", "the coach's account is switched off", "the coach closes the account" ].freeze
+
+  # Mia asked for what Eve's package brought, and Ann's and Ben's lessons can be withdrawn since. Ben's bank had
+  # taken his payment back, and gives it back.
+  def money_to_pay_out
+    @ann, @ben, @eve = %w[Ann Ben Eve].map { student(_1) }
+    booked(@ann, "2027-01-05 10:00")
+    booked(@ben, "2027-01-06 10:00")
+    link = PackageLink.create!(coach_profile: @mia, package: package(4, 32_000, payout: "upfront"))
+    bought = Packages::Buy.new(link, @eve, now: now, auto_renew: false).call
+    asked = Coach::Withdraw.new(@mia, now: now).call
+    [ "2027-01-05 11:00", "2027-01-06 11:00" ].each do |over|
+      travel_to t(over)
+      CardChargesJob.perform_now
+    end
+    travel_to t("2027-01-10 09:00")
+    @bank.dispute_becomes("dst_ann", intent_id: the_lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    @bank.dispute_becomes("dst_eve", intent_id: bought.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 32_000)
+    @bank.dispute_becomes("dst_ben", intent_id: Lesson.find_by!(payer: @ben).card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    Payments::Chargeback.new("dst_ben", now: now).call
+    @bank.dispute_becomes("dst_ben", intent_id: Lesson.find_by!(payer: @ben).card_payments.sole.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+    { "the coach withdraws" => -> { Coach::Withdraw.new(mia, now: now).call },
+      "staff send the payouts" => -> { Payouts::Approve.new(staff: User.find(@staff.id), now: now).call },
+      "the payouts job" => -> { PayoutsJob.perform_now },
+      "a bank takes a payment back" => -> { Payments::Chargeback.new("dst_ann", now: now).call },
+      "a bank takes a package back" => -> { Payments::Chargeback.new("dst_eve", now: now).call },
+      "a bank gives it back" => -> { Payments::Chargeback.new("dst_ben", now: now).call },
+      "the charging job" => -> { CardChargesJob.perform_now },
+      "staff hold the payout" => -> { Payouts::Hold.new(Withdrawal.find(asked.id), by: User.find(@staff.id), now: now).hold!("Look at this first") },
+      "a new bank account" => -> { Coach::SaveBankAccount.new(mia, bank: "dbs", account_number: "0099887766", account_name: "Mia Seah", now: now).call },
+      "the coach's account is switched off" => -> { Admin::AccountSwitches.off(mia.user, reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "the coach closes the account" => -> { Identity::CloseAccount.new(mia.user, now: now).close!("CLOSE") } }
+  end
+
+  moments("the coach's money", happens: WALLET, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00") { money_to_pay_out }
+
+  # --- the last hour of credit ---------------------------------------------------------------------------------------
+
+  CREDIT = [ "Ann asks for one lesson", "Ann asks for another", "the coach books her", "she cancels a lesson", "the hourly job", "the package renews", "she buys the package by hand", "she buys it on another link",
+             "she turns renewing off", "her bank takes the package back", "the charging job", "the coach moves a lesson", "the account is switched off", "the student closes the account" ].freeze
+
+  # Ann has 2 hours for S$160 which renew, one of them reserved for Fri 8 Jan at 10 am.
+  def an_hour_left
+    @ann = student("Ann")
+    hours = package(2, 16_000)
+    bought = buy(@ann, hours, renew: true)
+    booked(@ann, "2027-01-08 10:00")
+    links = Array.new(2) { PackageLink.create!(coach_profile: @mia, package: hours).id }
+    @bank.dispute_becomes("dst_ann", intent_id: bought.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
+    friday = -> { Lesson.find_by!(payer_id: @ann.id, starts_at: [ t("2027-01-08 10:00"), t("2027-01-08 15:00") ]) }
+    { "Ann asks for one lesson" => -> { ask(ann, "2027-01-07 10:00") },
+      "Ann asks for another" => -> { ask(ann, "2027-01-07 14:00") },
+      "the coach books her" => -> { book_for(@ann, "2027-01-07 17:00") },
+      "she cancels a lesson" => -> { Lessons::CancelByStudent.new(ann, friday.call, scope: "this_lesson", now: now).call },
+      "the hourly job" => -> { PackageCreditsJob.perform_now },
+      "the package renews" => -> { RenewPackageJob.perform_now(bought.id) },
+      "she buys the package by hand" => -> { Packages::Buy.new(PackageLink.find(links.first), ann, now: now).call },
+      "she buys it on another link" => -> { Packages::Buy.new(PackageLink.find(links.last), ann, now: now).call },
+      "she turns renewing off" => -> { Packages::AutoRenew.off(PackagePurchase.find(bought.id)) },
+      "her bank takes the package back" => -> { Payments::Chargeback.new("dst_ann", now: now).call },
+      "the charging job" => -> { CardChargesJob.perform_now },
+      "the coach moves a lesson" => -> { Reschedules::Propose.new(mia, friday.call, starts_at: t("2027-01-08 15:00"), now: now).call },
+      "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "the student closes the account" => -> { Identity::CloseAccount.new(ann, now: now).close!("CLOSE") } }
+  end
+
+  moments("an hour of credit", happens: CREDIT, at: "2027-01-05 09:00", ends: "2027-01-08 17:00") { an_hour_left }
+
+  # The same, with both hours reserved: the package is about to renew.
+  NONE_LEFT = (CREDIT - [ "Ann asks for another" ]).freeze
+  moments("no credit left", happens: NONE_LEFT, at: "2027-01-05 09:00", ends: "2027-01-08 17:00") do
+    an_hour_left.tap do
+      finish
+      # Without the job that booking the last hour asks for: it is one of the sides.
+      workers = ActiveJob::Base.queue_adapter
+      ActiveJob::Base.queue_adapter = :test
+      booked(@ann, "2027-01-08 12:00")
+      ActiveJob::Base.queue_adapter = workers
+    end
+  end
+
+  # --- a weekly lesson -----------------------------------------------------------------------------------------------
+
+  WEEKLY = [ "Ann accepts the new time for all", "the coach takes it back", "Ann ends it", "the coach ends it", "the coach skips a week", "Ann cancels a week",
+             "the coach goes on holiday", "Ann goes on holiday", "four weeks ahead", "the package renews", "the holds job", "Ben books the new time", "the coach books Ben at the usual time",
+             "Ann's account is switched off", "the coach's account is switched off" ].freeze
+
+  moments("a weekly lesson", happens: WEEKLY, at: "2027-01-05 09:00", now: "2027-01-12 09:00", ends: "2027-02-18 18:00") do
+    @ann, @ben = %w[Ann Ben].map { student(_1) }
+    a_weekly_lesson
+  end
+
+  # --- two parents ---------------------------------------------------------------------------------------------------
+
+  PARENTS = [ "Lisa cancels", "Tom cancels", "Lisa accepts the move", "Tom accepts the move", "Tom declines the move", "the coach takes the move back", "the coach cancels", "Tom asks to move it",
+              "the holds job", "Lisa's account is switched off", "Tom's account is switched off" ].freeze
+
+  # Chloe's lesson, which Lisa pays for. Mia asks to move it, and either parent can answer.
+  def two_parents
+    @ann, @tom = %w[Lisa Tom].map { student(_1) }
+    chloe = Learner.create!(name: "Chloe Tan")
+    [ @ann, @tom ].each { GuardianLink.create!(parent: _1, learner: chloe) }
+    Requests::Book.new(@ann, @mia, times: [ t("2027-01-07 10:00") ], learner_id: chloe.id, now: now).call
+    Requests::AcceptBooking.new(@mia, the_lesson, now: now).call
+    move = Reschedules::Propose.new(@mia, the_lesson, starts_at: t("2027-01-07 15:00"), now: now).call
+    tom = -> { User.find(@tom.id) }
+    cancels = ->(who) { -> { Lessons::CancelByStudent.new(who.call, the_lesson, scope: "this_lesson", now: now).call } }
+    answers = ->(who, yes) { -> { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: who.call, accept: yes, now: now, starts_at: (t("2027-01-07 15:00") if yes)).call } }
+    { "Lisa cancels" => cancels.(method(:ann)), "Tom cancels" => cancels.(tom),
+      "Lisa accepts the move" => answers.(method(:ann), true), "Tom accepts the move" => answers.(tom, true), "Tom declines the move" => answers.(tom, false),
+      "the coach takes the move back" => -> { Reschedules::TakeBack.new(RescheduleRequest.find(move.id), by: mia.user, now: now).call },
+      "the coach cancels" => -> { Lessons::CancelByCoach.new(mia, the_lesson, reason: "student_asked", scope: "this_lesson", now: now).call },
+      "Tom asks to move it" => -> { Reschedules::Ask.new(tom.call, the_lesson, times: [ t("2027-01-07 17:00") ], now: now).call },
+      "the holds job" => -> { CardHoldsJob.perform_now },
+      "Lisa's account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) },
+      "Tom's account is switched off" => -> { Admin::AccountSwitches.off(tom.call, reason: "Asked to", by: User.find(@staff.id), now: now) } }
+  end
+
+  moments("two parents, late", happens: PARENTS, at: "2027-01-05 09:00", now: "2027-01-07 08:00", ends: "2027-01-07 18:00") { two_parents }
+  moments("two parents, early", happens: PARENTS, at: "2027-01-05 09:00", ends: "2027-01-07 18:00") { two_parents }
+
+  private
+
+  def try(at, happens_at, ends, pair, &world)
+    empty_the_database(but: [ Sport, Fee ])
+    travel_to t(at)
+    @sides = []
+    @after = nil
+    @wrong_was = @wrong.size
+    @errors.all.clear
+    ActiveJob::Base.queue_adapter = Workers.new(self)
+    Payments.gateway = @bank = FarBank.new
+    @tennis = Sport.find_by!(name: "Tennis")
+    @staff = User.create!(email: "ops@hicoach.app", name: "Ops")
+    StaffMember.create!(email: @staff.email, user: @staff, approves_payouts: true)
+    @mia = coach("Mia Seah", "mia-seah")
+    @ned = coach("Ned Ong", "ned-ong")
+    acts = instance_exec(&world)
+    finish
+    travel_to t(happens_at)
+    pair.shuffle.each { |name| side(name, &acts.fetch(name)) }
+    finish
+    @wrong.concat(Array(@after&.call))
+    # The clock goes on, as the jobs run: 5 and 20 minutes later, then once it is all over.
+    [ 5.minutes, 20.minutes ].each { jobs(Time.current + _1) if Time.current + _1 < t(ends) }
+    [ 0, 5, 65 ].each { jobs(t(ends) + _1.minutes) }
+    check
+  end
+
+  # Waits for both sides, and for whatever jobs they asked for.
+  def finish
+    while (thread = @sides.shift)
+      thread.join(60) || (@wrong << "something waited a minute for a lock")
+    end
+    # What they wrote is read afresh: this thread answers a question it asked before from its cache.
+    ActiveRecord::Base.connection.clear_query_cache
+  end
+
+  def jobs(clock)
+    travel_to clock
+    @bank.settle_transfers
+    [ LapseRequestsJob, ExtendSeriesJob, ClassPaymentsJob, CardChargesJob, CardHoldsJob, PayoutsJob, CardRefundsJob, GiveClassPlacesJob, PackageCreditsJob ].each(&:perform_now)
+    finish
+  end
+
+  def check
+    now = Time.current
+    wrong = @errors.all.map { "an error was reported: #{_1}" } + wrong_money + wrong_lessons(now) + wrong_credit + wrong_wallets(now) + wrong_notices + stuck(now) + twice_booked + wrong_weeks(now)
+    @wrong.concat(wrong)
+    @wrong << "(after: #{@told.keys.join('; ')})" if @wrong.size > @wrong_was
+  end
+
+  def now = Time.current
+
+  # Booked and accepted, and its card held.
+  def booked(user, start)
+    ask(user, start)
+    accept(user, start)
+    lesson(user, start)
+  end
+end

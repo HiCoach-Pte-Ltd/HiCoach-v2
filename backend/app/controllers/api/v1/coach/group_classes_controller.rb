@@ -12,9 +12,8 @@ module Api
 
         # GET /api/v1/coach/group_classes: the classes that haven't ended, soonest first.
         def index
-          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current)
-                                 .includes(:sport, :group_class_series, coach_profile: :user).order(:starts_at)
-          render json: { group_classes: classes.map { ::GroupClasses::Details.call(_1) } }
+          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current).order(:starts_at, :id)
+          render json: { group_classes: ::GroupClasses::Details.list(classes.to_a) }
         end
 
         # GET /api/v1/coach/group_classes/defaults?sport_id=...: what a new class starts with.
@@ -55,19 +54,26 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class) }
         end
 
+        # PATCH /api/v1/coach/group_classes/:id/words {scope, title, description}: what the class is called and what it
+        # covers, for "this_class" (the default) or "all_later" of a weekly class. Answers the class as it is now.
+        def words
+          edited = ::GroupClasses::EditWords.new(group_class, params, now: Time.current).call
+          render json: { group_class: ::GroupClasses::Details.call(edited) }
+        end
+
         # GET /api/v1/coach/group_classes/:id/hiding: the coach's students, and which of them the class is
         # hidden from.
         def hiding
           render json: { students: ::GroupClasses::Hiding.new(group_class, now: Time.current).students }
         end
 
-        # PUT /api/v1/coach/group_classes/:id/hiding {learner_ids: []}: hides the class from these students
-        # and nobody else. Answers the class as it is now.
+        # PUT /api/v1/coach/group_classes/:id/hiding {learner_ids: [], changed: []}: hides the class from these
+        # students and nobody else, or only changes the students in changed. Answers the class as it is now.
         def hide
           ids = params[:learner_ids]
           raise ActionController::ParameterMissing.new(:learner_ids) unless ids.is_a?(Array)
 
-          ::GroupClasses::Hiding.new(group_class, now: Time.current).save(ids)
+          ::GroupClasses::Hiding.new(group_class, now: Time.current).save(ids, changed: params[:changed])
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
 
@@ -77,9 +83,11 @@ module Api
         # nobody is in), and detail, optional, one of that reason's details. Answers the class as it
         # is now, who was told, and the sentence that says so, with any penalty point.
         def cancel
-          result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], reason: text_param(:reason),
-                                                                           detail: text_param(:detail), note: text_param(:note),
-                                                                           now: Time.current).call
+          asked = { scope: params[:scope], reason: text_param(:reason), detail: text_param(:detail), note: text_param(:note) }
+          cancelled = nil
+          result = once(done: -> { cancelled = sent_again.class_cancelled(group_class, **asked) }) do
+            ::GroupClasses::Cancel.new(coach_profile, group_class, **asked, now: Time.current).call
+          end || cancelled
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }
         end
@@ -91,9 +99,18 @@ module Api
           counts = params[:counts]
           raise ActionController::ParameterMissing.new(:counts) unless [ true, false ].include?(counts)
 
-          ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current).call
+          once(done: -> { sent_again.late_cancel?(group_class, params[:place_id], counts: counts) }) do
+            ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current).call
+          end
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
+
+        # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/agree: the coach wasn't there. It is about
+        # that student's place only. Answers the class as it is now.
+        def agree_no_show = answer_no_show(true)
+
+        # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/decline: the class went ahead.
+        def decline_no_show = answer_no_show(false)
 
         # GET /api/v1/coach/group_classes/:id/weather_options: the "Report weather" sheet.
         def weather_options
@@ -105,13 +122,25 @@ module Api
         def weather_report
           stopped_at = params.fetch(:stopped_at)
           stopped_at = (Time.zone.iso8601(stopped_at) rescue nil) if stopped_at.is_a?(String)
-          ::GroupClasses::WeatherStop.new(group_class, now: Time.current).report(stopped_at: stopped_at)
+          once(done: -> { sent_again.class_weather?(group_class, stopped_at: stopped_at) }) do
+            ::GroupClasses::WeatherStop.new(group_class, now: Time.current).report(stopped_at: stopped_at)
+          end
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }, status: :created
         end
 
         private
 
         attr_reader :group_class
+
+        def answer_no_show(agree)
+          place = group_class.places.find_by(id: params[:place_id])
+          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless place
+
+          once(done: -> { sent_again.no_show_answer?(place, agree: agree) }) do
+            ::NoShows::Answer.new(place, agree: agree, now: Time.current, by: current_user).call
+          end
+          render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
+        end
 
         # Another coach's class, or an id that is no class, is not found.
         def find_group_class

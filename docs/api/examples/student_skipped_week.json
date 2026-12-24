@@ -17,32 +17,36 @@
   ],
   "one_time": false,
   "max_times": 12,
+  "busy_line": null,
   "suggested": {
     "label": "Suggested",
     "slots": [
-      { "label": "Sat 2 Jan, 10:00 am", "value": "2027-01-02T10:00:00+08:00", "note": null },
-      { "label": "Sat 2 Jan, 9:00 am", "value": "2027-01-02T09:00:00+08:00", "note": null },
-      { "label": "Sat 2 Jan, 8:00 am", "value": "2027-01-02T08:00:00+08:00", "note": null }
+      { "label": "Sat 2 Jan, 10:00 am", "value": "2027-01-02T10:00:00+08:00", "note": null, "busy_label": null },
+      { "label": "Sat 2 Jan, 9:00 am", "value": "2027-01-02T09:00:00+08:00", "note": null, "busy_label": null },
+      { "label": "Sat 2 Jan, 8:00 am", "value": "2027-01-02T08:00:00+08:00", "note": null, "busy_label": null }
     ]
   },
   "days": [
     {
       "label": "Sun 13 Dec",
       "slots": [
-        { "label": "7:00 am", "value": "2026-12-13T07:00:00+08:00", "note": null },
-        { "label": "9:00 am", "value": "2026-12-13T09:00:00+08:00", "note": null }
+        { "label": "7:00 am", "value": "2026-12-13T07:00:00+08:00", "note": null, "busy_label": null },
+        { "label": "9:00 am", "value": "2026-12-13T09:00:00+08:00", "note": null, "busy_label": null }
       ]
     },
     {
       "label": "Mon 14 Dec",
       "slots": [
-        { "label": "7:00 am", "value": "2026-12-14T07:00:00+08:00", "note": null },
-        { "label": "7:30 am", "value": "2026-12-14T07:30:00+08:00", "note": null }
+        { "label": "7:00 am", "value": "2026-12-14T07:00:00+08:00", "note": null, "busy_label": null },
+        { "label": "7:30 am", "value": "2026-12-14T07:30:00+08:00", "note": null, "busy_label": null }
       ]
     }
   ],
   "fold": {
+    "first_shown": 0,
     "first_days": 3,
+    "earlier_label": null,
+    "later_label": "Show 14 more days",
     "more_label": "Show 14 more days",
     "fewer_label": "Show fewer days"
   },
@@ -50,6 +54,11 @@
   "message_label": null,
   "note_label": "Note for Daniel (optional)",
   "note_max": 300,
+  "amounts": [
+    { "from": "2026-12-13T07:00:00+08:00", "shown_cents": 8000, "line": "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel." },
+    { "from": "2026-12-13T09:00:00+08:00", "shown_cents": 8000, "line": "S$80 is held on your card, not taken." },
+    { "from": "2026-12-19T07:00:00+08:00", "shown_cents": 8000, "line": "S$80 is paid by card." }
+  ],
   "button": "Ask Daniel",
   "back_label": "Back to your lessons"
 }

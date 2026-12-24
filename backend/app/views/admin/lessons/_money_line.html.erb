@@ -1,0 +1,3 @@
+<%# One line of a lesson's money (Admin::LessonMoney), with when it happened and which staff member did it. %>
+<dt><%= line.label %></dt>
+<dd><%= line.value %><% if line.at %> <span class="admin-muted">· <%= [ [ line.word, sg_time(line.at) ].compact.join(" "), line.by ].compact.join(", ") %></span><% end %></dd>

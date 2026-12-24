@@ -4,9 +4,12 @@ module Admin
   # logged before its messages are shown.
   class ChatsController < BaseController
     LIST_SIZE = 100
+    MESSAGES_SHOWN = 200
     VIEWS = %w[not_answering reported dealt_with all].freeze
 
-    # GET /chats?view=not_answering|reported|dealt_with|all&q=
+    before_action :reopen_list, :keep_list, only: :index
+
+    # GET /chats?view=not_answering|reported|dealt_with|all&q=, and ?as_left=1 for the tab and search it was left on
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "not_answering"
       @query = params[:q].to_s.strip
@@ -27,11 +30,12 @@ module Admin
       end
     end
 
-    # GET /chats/:id
+    # GET /chats/:id, and ?all=1 for every message of a long chat
     def show
       @chat = Conversation.includes(:person, coach_profile: :user).find(params[:id])
       ChatOpening.create!(staff: current_staff, conversation: @chat, opened_at: Time.current)
-      @messages = @chat.messages.includes(:sender).order(:created_at, :id)
+      @messages = @chat.messages.includes(:sender).order(created_at: :desc, id: :desc).limit(params[:all] ? nil : MESSAGES_SHOWN).to_a.reverse
+      @count = @chat.messages.count
       @reports = @chat.reports.includes(:reporter, :dealt_with_by).order(created_at: :desc)
       @coach = @chat.coach_profile.user
     end

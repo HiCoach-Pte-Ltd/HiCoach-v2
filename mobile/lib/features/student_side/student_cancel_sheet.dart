@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -52,34 +53,41 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       _refusal = null;
     });
     final note = _note.text.trim();
+    // Taken before the call: the sheet may be closed by hand while it is on
+    // its way, and the student must still hear that nothing was cancelled.
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(studentLessonProvider(widget.id).notifier)
-          .change(
-            'cancel',
-            body: {
-              'scope': ?sheet.scope,
-              'shown_cost': ?sheet.shownCost,
-              if (note.isNotEmpty) 'note': note,
-            },
-          );
-      if (mounted) Navigator.of(context).pop();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change(
+          'cancel',
+          body: {
+            'scope': ?sheet.scope,
+            'shown_cost': ?sheet.shownCost,
+            if (note.isNotEmpty) 'note': note,
+          },
+        ),
+      );
+      if (open && mounted) closeLessonSheet<void>(context);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      if (e is ApiError && e.status == 404) return _gone(e.message);
+      if (e is ApiError && e.status == 401) return;
       // A lost answer may have been a yes, and a second tap is then refused:
       // the lesson's page says how it stands.
       if (answerLost(e) || (e is ApiError && e.status == 409)) {
         final now = await ref
             .read(studentLessonProvider(widget.id).notifier)
             .readAgain();
-        if (!mounted) return;
         if (now != null && now.buttons.cancel == null) {
           // Still booked, so not cancelled: it has started, say.
-          if (now.booked) sayRefusal(context, e);
-          return Navigator.of(context).pop();
+          if (now.booked) sayNotice(messenger, refusalMessage(e));
+          if (mounted) closeLessonSheet<void>(context);
+          return;
         }
       }
+      if (saidOnceClosed(this, messenger, e) || !mounted) return;
+      if (e is ApiError && e.status == 404) return _gone(e.message);
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
@@ -93,7 +101,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final key = (id: widget.id, scope: _scope);
     ref.listen(cancelSheetProvider(key), (_, next) {
       if (next.error case ApiError(status: 404, :final message)) {
@@ -123,13 +130,23 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                 onRetry: () => ref.invalidate(cancelSheetProvider(key)),
               )
             else if (sheet.asksScope)
-              ..._scopeStep(context, sheet)
+              // Large text can make it taller than the phone.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: HiCoachShape.space16,
+                    children: _scopeStep(context, sheet),
+                  ),
+                ),
+              )
             else
               Flexible(child: _costStep(context, sheet)),
             if (sheet != null && !state.isLoading)
               TextButton(
-                onPressed: _sending ? null : () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(foregroundColor: c.ink),
+                onPressed: _sending
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 child: Text(sheet.keepLabel),
               ),
           ],
@@ -146,12 +163,12 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       if (i == 0)
         FilledButton(
           onPressed: () => setState(() => _scope = choice.scope),
-          child: Text(choice.label),
+          child: Text(choice.label, textAlign: TextAlign.center),
         )
       else
         OutlinedButton(
           onPressed: () => setState(() => _scope = choice.scope),
-          child: Text(choice.label),
+          child: Text(choice.label, textAlign: TextAlign.center),
         ),
   ];
 

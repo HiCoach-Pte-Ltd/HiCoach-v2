@@ -29,6 +29,18 @@ module Family
     record.payer if record.payer_id && record.payer_id != user.id
   end
 
+  # Who is told what became of a booking the coach hadn't answered: the one who pays, and the parent who asked
+  # for another time for a skipped week, while they are still a parent.
+  def self.told_of_answer(lesson)
+    asker = asker(lesson)
+    [ lesson.payer, (asker if asker && member?(asker, lesson)) ].compact.uniq
+  end
+
+  # Who asked for a booking: the one who pays, or the parent who asked for another time for a skipped week.
+  def self.asker(lesson)
+    (lesson.events.find_by(kind: "made")&.user if lesson.make_up_series_id) || lesson.payer
+  end
+
   # Tells the parent who pays that another parent changed their lesson or weekly request. Nothing
   # when the one who pays did it themself, or the coach did. change: one of CHANGES.
   def self.tell_payer(record, by:, change:, data: {})

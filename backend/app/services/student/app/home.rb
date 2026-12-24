@@ -22,27 +22,23 @@ module Student
           unread_messages: Chat::Unread.total_for_person(@user), find_coach: find_coach }
       end
 
-      # "No lessons yet" with the "Find a coach" button, for someone with no coach at all (Student::Home.find_coach?);
-      # nil for everyone else, who finds it under Account.
-      def find_coach
-        return unless Student::Home.find_coach?(@user)
-
-        { title: Student::Home::NEW_TITLE, line: Student::Home::FIND_LINE, button: Explore::Words::TITLE }
-      end
+      # "No lessons yet" or "Daniel is no longer on HiCoach", with the "Find a coach" button; nil for someone with a
+      # coach, who finds it under Account.
+      def find_coach = Student::Home.find_coach(@user, now: @now)
 
       private
 
       # hicoach.app's Home, for what both say the same way.
       def web_home = @web_home ||= Student::Home.new(@user, now: @now)
 
-      # The payments their bank wants to approve with them, each with the approval screen it opens (the payments
-      # API), as hicoach.app's Home lists them; nil with none.
+      # The payments their bank wants to approve with them, or whose hold was lost, each with the approval screen it
+      # opens (the payments API), as hicoach.app's Home lists them; nil with none.
       def to_approve
         approvals = web_home.to_approve
         return if approvals.empty?
 
         { title: web_home.to_approve_title,
-          payments: approvals.map { { line: _1.home_line, approve: { label: LessonPage::APPROVE_LABEL, api_path: PaymentScreen.path(_1.lesson) } } } }
+          payments: approvals.map { { line: _1.home_line, approve: { label: web_home.approve_label(_1), api_path: PaymentScreen.path(_1.lesson) } } } }
       end
 
       def waiting_for_you
@@ -59,17 +55,18 @@ module Student
       # "Your packages" while the login has a package with them whose auto-renew can be switched, as hicoach.app's
       # coach card has the switch; else nil.
       def coaches
-        @agenda.coaches.map do |coach|
+        found = @agenda.coaches
+        reviews = ReviewPage.links(@user, found, now: @now)
+        found.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: @agenda.credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
-            # shortcut: three small queries a coach card, as on hicoach.app's Home; batch them if a family ever has many coaches.
-            review: self.class.review(ReviewPage.link(@user, coach, now: @now), coach) }
+            credit_lines: @agenda.coach_credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
+            review: self.class.review(reviews[coach.id], coach) }
         end
       end
 
       def packages(coach)
-        return if web_home.renewals(coach).empty?
+        return unless web_home.renewals?(coach)
 
         { label: PackagesScreen::TITLE, api_path: PackagesScreen::PATH }
       end

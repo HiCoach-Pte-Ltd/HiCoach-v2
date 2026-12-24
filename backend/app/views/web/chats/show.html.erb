@@ -16,6 +16,9 @@
         <h1 class="web-chat-name"><%= name %></h1>
         <% if reply_line %><p class="web-chat-reply"><%= reply_line %></p><% end %>
       </div>
+      <% if @chat.can_book? %>
+        <a class="web-chat-book" href="/<%= @coach.slug %>">Book<span class="web-sr"> a lesson with <%= first %></span></a>
+      <% end %>
       <%# Nothing to report or block until there is a chat. %>
       <% if @chat.conversation %>
         <button type="button" class="web-chat-menu" popovertarget="chat-menu"><%= icon(:more) %><span class="web-sr"><%= Chat::StudentView::MENU_LABEL %></span></button>
@@ -46,11 +49,15 @@
       <% elsif @chat.blocked %>
         <div class="web-chat-blocked"><p><%= @chat.blocked_line %></p></div>
       <% else %>
+        <% unless told_on_phone? %>
+          <p class="web-hint">HiCoach doesn't email you about new messages. <%= first %>'s replies show here. To be told at once, <a href="<%= WebAddress.site("get") %>" target="_blank" rel="noopener"><%= Student::AnswerLine::GET_APP %></a>.</p>
+        <% end %>
         <%# A refused message comes back with what was typed still in the box. %>
-        <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-write", id: "chat-write" do %>
+        <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-write", id: "chat-write", data: { keep_text: current_user.id } do %>
+          <%= press_field %>
           <label class="web-chat-label" for="chat-text"><%= @chat.write_label %></label>
           <div class="web-chat-compose">
-            <textarea class="web-chat-text" id="chat-text" name="text" rows="1" maxlength="<%= Message::MAX_LENGTH %>" required<%= ' aria-describedby="chat-error"'.html_safe if error %>><%= @typed %></textarea>
+            <textarea class="web-chat-text" id="chat-text" name="text" rows="1" maxlength="<%= Message::MAX_LENGTH %>" required<%= ' aria-invalid="true"'.html_safe if @error %><%= ' aria-describedby="chat-error"'.html_safe if error %>><%= @typed %></textarea>
             <button type="submit" class="web-chat-send"><%= icon(:send) %><span class="web-sr">Send</span></button>
           </div>
         <% end %>
@@ -100,7 +107,7 @@
       <% if current_user.nil? %>
         <p>Ask <%= first %> a question, or message about a lesson.</p>
       <% else %>
-        <p>This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
+        <p>This is where students message you. You read and answer in the HiCoach app, under Messages.</p>
       <% end %>
     </div>
     <% if current_user.nil? %>
@@ -129,6 +136,17 @@
       target.scrollIntoView({ block: "end" });
     }
 
+    // Anyone can have sent a link: another site opens once the person has read its address in full and says so.
+    document.addEventListener("click", function (e) {
+      var link = e.target.closest && e.target.closest("a[data-asks]");
+      if (link && !window.confirm("Open this link?\n\n" + link.textContent)) e.preventDefault();
+    });
+
+    // Whether the end of the messages is in view, or nearly. Further up, someone is reading what was said before.
+    function atEnd() {
+      return document.getElementById("chat-end").getBoundingClientRect().top < window.innerHeight + 80;
+    }
+
     if (form) {
       var text = form.querySelector("textarea"), send = form.querySelector("button");
       // The box grows with what is typed where the browser can't do it from the page's style.
@@ -148,11 +166,12 @@
       });
     }
 
-    // A page of earlier messages stays where it is, and isn't refreshed.
+    // A page of older ones opens at its last too: reading goes on upwards from there.
+    toEnd();
+    // A page of earlier messages isn't refreshed.
     <% if @chat.earlier_page? %>
     return;
     <% end %>
-    toEnd();
     if (!window.fetch) return;
     var path = "<%= j page_path %>";
     var token = document.querySelector('meta[name="csrf-token"]');
@@ -176,15 +195,19 @@
         .join(" ");
     }
 
+    // A request on a connection that is gone would wait for minutes, and the page with it.
+    function within() { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined; }
+
     // Asks for the messages again and swaps them in; what is being typed stays.
     function refresh() {
       if (leaving) return;
       if (document.hidden || busy) { again = true; return; }
       busy = true; again = false;
-      fetch(path + "/messages", { credentials: "same-origin", headers: { "Accept": "text/html" } })
+      fetch(path + "/messages", { credentials: "same-origin", headers: { "Accept": "text/html" }, signal: within() })
         .then(function (r) {
           // Sent back to the page: signed out since. The page then shows the sign-in.
-          if (r.redirected) window.location.reload();
+          // Not once something was sent: that press has its own answer.
+          if (r.redirected && !leaving) window.location.reload();
           if (!r.ok || r.redirected) throw new Error();
           return r.text();
         })
@@ -197,9 +220,11 @@
           // Blocked or unblocked: the box to write in changes too.
           if (fresh.getAttribute("data-blocked") !== box.getAttribute("data-blocked")) { window.location.reload(); return; }
           var last = box.getAttribute("data-last"), grew = fresh.getAttribute("data-last") !== last;
+          var follow = grew && atEnd();
           box.parentNode.replaceChild(fresh, box);
           box = fresh;
-          if (grew) { toEnd(); say(last); }
+          if (follow) toEnd();
+          if (grew) say(last);
           // The coach started the chat meanwhile: it can now be listened to.
           if (!started && fresh.getAttribute("data-last")) { started = true; connect(); }
         })
@@ -210,7 +235,7 @@
     // The live connection says when something changed, never what: the page then asks again.
     function connect() {
       if (!window.WebSocket || !token || !started) return;
-      fetch(path + "/live_ticket", { method: "POST", credentials: "same-origin",
+      fetch(path + "/live_ticket", { method: "POST", credentials: "same-origin", signal: within(),
                                      headers: { "X-CSRF-Token": token.content, "Accept": "application/json" } })
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
         .then(function (j) {
@@ -218,7 +243,14 @@
           var socket = new WebSocket(scheme + window.location.host + "/cable?ticket=" + encodeURIComponent(j.ticket),
                                      ["actioncable-v1-json"]);
           var chat = JSON.stringify({ channel: "ChatChannel", id: j.id });
+          // The server says something every 3 seconds. A phone that changes network isn't told that its connection
+          // is gone: one silent for 10 seconds is, and another is made.
+          var quiet;
+          function lost() { clearTimeout(quiet); socket.onmessage = socket.onclose = null; socket.close(); live = false; later(); }
+          function heard() { clearTimeout(quiet); quiet = setTimeout(lost, 10000); }
+          heard();
           socket.onmessage = function (e) {
+            heard();
             var m;
             try { m = JSON.parse(e.data); } catch (x) { return; }
             if (m.type === "welcome") {
@@ -229,7 +261,7 @@
               refresh();
             }
           };
-          socket.onclose = function () { live = false; later(); };
+          socket.onclose = lost;
         })
         .catch(later);
     }
@@ -245,3 +277,4 @@
   })();
 </script>
 <% end %>
+<%= render "web/shared/keep_script" %>

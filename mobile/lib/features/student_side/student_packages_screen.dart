@@ -11,7 +11,9 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
+import 'follows_others.dart';
 import 'package_models.dart';
 import 'student_lesson_screen.dart' show StudentPageBand;
 import 'student_page.dart';
@@ -34,7 +36,8 @@ class StudentPackagesScreen extends ConsumerStatefulWidget {
       _StudentPackagesScreenState();
 }
 
-class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
+class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen>
+    with FollowsOthers {
   bool _busy = false;
 
   /// The package whose switch is on its way; its button shows it.
@@ -87,61 +90,70 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
     }
     setState(() => _sending = package.id);
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final notice = await ref
-          .read(studentPackagesProvider.notifier)
-          .send(path, shownCents: package.shownCents);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
-      if (package.shownCents != null && mounted) _readOnceBought();
-    } on Object catch (e) {
-      // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      // Can't renew any more, gone, or the price wasn't the one shown: the
-      // screen says how it stands now. A lost answer may have been a yes: then
-      // the screen has it, and nothing was refused.
-      if (answerLost(e)) {
-        if (await _switched(package)) return;
-        if (!mounted) return;
-      } else if (e is ApiError &&
-          (e.status == 404 || e.status == 409) &&
-          webUrl == null) {
-        ref.invalidate(studentPackagesProvider);
+    final control = ref.read(studentPackagesProvider.notifier);
+    await keepUntilDone(context, studentPackagesProvider, () async {
+      try {
+        final notice = await control.send(path, shownCents: package.shownCents);
+        // The package's own line says it now is off or on. A purchase, or a
+        // screen that was left, needs the bar.
+        final bought = package.shownCents != null;
+        if (!saidOnceClosed(this, messenger, notice) && bought) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(notice)));
+        }
+        if (bought && mounted) _readOnceBought();
+      } on Object catch (e) {
+        // A 401 is a sign-out the session is already acting on.
+        if (e is ApiError && e.status == 401) return;
+        final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+        // Can't renew any more, gone, or the price wasn't the one shown: the
+        // screen says how it stands now. A lost answer may have been a yes: then
+        // the screen has it, and nothing was refused.
+        if (answerLost(e)) {
+          final now = await _switched(package, control);
+          if (now != null) {
+            if (saidOnceClosed(this, messenger, now.line)) return;
+            if (package.shownCents != null) _readOnceBought();
+            return;
+          }
+        }
+        if (saidOnceClosed(this, messenger, e)) return;
+        if (e is ApiError &&
+            !answerLost(e) &&
+            (e.status == 404 || e.status == 409) &&
+            webUrl == null) {
+          ref.invalidate(studentPackagesProvider);
+        }
+        setState(
+          () => _refusal = (
+            id: package.id,
+            message: refusalMessage(e),
+            webUrl: webUrl,
+          ),
+        );
+      } finally {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _sending = null;
+          });
+        }
       }
-      setState(
-        () => _refusal = (
-          id: package.id,
-          message: refusalMessage(e),
-          webUrl: webUrl,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _sending = null;
-        });
-      }
-    }
+    });
   }
 
-  /// Whether [package] was switched, or renewed, although its answer was lost:
-  /// the packages read again.
-  Future<bool> _switched(PackageEntry package) async {
-    try {
-      final now = await ref.refresh(studentPackagesProvider.future);
-      final same = now.coaches
-          .expand((coach) => coach.packages)
-          .any((p) => p.id == package.id && p.autoRenew == package.autoRenew);
-      if (same || !mounted) return false;
-      ref.invalidate(studentHomeProvider);
-      if (package.shownCents != null) _readOnceBought();
-      return true;
-    } on Object {
-      return false;
-    }
+  /// [package] as it reads now, when it was switched, or renewed, although its
+  /// answer was lost; else null.
+  Future<PackageEntry?> _switched(
+    PackageEntry package,
+    StudentPackagesController control,
+  ) async {
+    final now = await control.readAgain();
+    return now?.coaches
+        .expand((coach) => coach.packages)
+        .where((p) => p.id == package.id && p.autoRenew != package.autoRenew)
+        .firstOrNull;
   }
 
   /// The next package is bought just after the answer, so its credit is read a
@@ -172,8 +184,32 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
       );
 
   @override
+  bool get halfDone => _busy;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(studentPackagesProvider.notifier).follow();
+    if (read == null || !mounted) return;
+    final before = {
+      for (final coach in read.before.coaches)
+        for (final package in coach.packages) package.id: package.shownCents,
+    };
+    for (final package in read.now.coaches.expand((c) => c.packages)) {
+      final (was, price) = (before[package.id], package.shownCents);
+      if (was == null || price == null || was == price) continue;
+      setState(
+        () => _refusal = (
+          id: package.id,
+          message: 'The price changed. Check it before you turn it on.',
+          webUrl: null,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    followOthers();
     final state = ref.watch(studentPackagesProvider);
     final screen = state.value;
     final refusal = _refusal;
@@ -184,6 +220,8 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
           (coach) => coach.packages.any((p) => p.id == refusal?.id),
         ) ??
         false;
+    final next = screen?.next ?? const [];
+    final oneWayOn = next.length == 1 ? next.single : null;
     return StudentBandPage(
       onRefresh: () {
         setState(() => _refusal = null);
@@ -204,7 +242,21 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
           : [
               if (refusal != null && !listed) _refusalBox(refusal),
               if (screen.noneLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                HcEmptyStateCard(
+                  title: line,
+                  text: '',
+                  actionLabel: oneWayOn?.label,
+                  onAction: oneWayOn == null
+                      ? null
+                      : () => context.push(oneWayOn.address),
+                ),
+              // One way on is in the card; of several, each has its button.
+              if (oneWayOn == null)
+                for (final step in screen.next)
+                  OutlinedButton(
+                    onPressed: () => context.push(step.address),
+                    child: Text(step.label, textAlign: TextAlign.center),
+                  ),
               for (final coach in screen.coaches)
                 _CoachPackages(
                   coach: coach,
@@ -288,9 +340,12 @@ class _CoachPackages extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
-                Text(
-                  package.line,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    package.line,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
                 ),
                 if (package.renewNowLine case final line?)
                   Text(

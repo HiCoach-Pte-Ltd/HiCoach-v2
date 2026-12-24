@@ -1,0 +1,42 @@
+<% content_for :title, "Reported coaches" %>
+<h1 class="admin-title">Reported coaches</h1>
+
+<nav class="admin-tabs" aria-label="Coach reports">
+  <%= link_to "All coaches", admin_coaches_path %>
+  <%= link_to admin_profile_reports_path, open_tab(@view == "reported") do %>
+    Reported <span class="admin-count"><%= @reported_count %></span>
+  <% end %>
+  <%= link_to "Dealt with", admin_profile_reports_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
+</nav>
+
+<% if @view == "reported" %>
+  <p class="admin-hint">A student or parent asked HiCoach to look at a coach's profile. The coach isn't told, and their page hasn't changed.
+    Look at the profile, then mark the report as dealt with. Oldest first.</p>
+  <% if @reported_count > Admin::ProfileReportsController::LIST_SIZE %>
+    <p class="admin-hint">Showing the oldest <%= Admin::ProfileReportsController::LIST_SIZE %>. Deal with these to see the rest.</p>
+  <% end %>
+<% else %>
+  <p class="admin-hint">Reports staff have marked as dealt with, most recent first.</p>
+<% end %>
+
+<% if @reports.empty? %>
+  <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been marked as dealt with yet." %></p>
+<% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported coaches">
+  <table class="admin-table">
+    <thead><tr><th>Coach</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
+    <tbody>
+      <% @reports.each do |report| %>
+        <tr>
+          <td><%= link_to report.coach_profile.user.name, admin_coach_path(report.coach_profile), class: "admin-review-author" %></td>
+          <td><%= person_link report.reporter, class: "admin-review-author" %></td>
+          <td class="admin-text"><%= report.reason %></td>
+          <td><%= sg_time(report.created_at) %></td>
+          <td class="admin-actions"><%= render "admin/chat_reports/state", report: report %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+  <%= page_links(@reports) { |page| admin_profile_reports_path(view: @view, page: page) } if @view == "dealt_with" %>
+<% end %>

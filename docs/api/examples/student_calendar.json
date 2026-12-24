@@ -10,7 +10,7 @@
     "line": "Connected to lisa.moh@gmail.example.",
     "keep_line": "Deleting a lesson in Google Calendar doesn't cancel it, and HiCoach won't put it back. Move or cancel lessons here in HiCoach.",
     "apple_line": "Using Apple's Calendar app on an iPhone? Switch the HiCoach calendar on once, on Google's page.",
-    "apple_label": "Google's page",
+    "apple_label": "Open Google's page",
     "apple_url": "https://calendar.google.com/calendar/syncselect",
     "disconnect_line": "Disconnecting takes your coming lessons out of Google Calendar.",
     "disconnect_label": "Disconnect"
@@ -25,6 +25,8 @@
     "use_label": "Use Apple Calendar",
     "row_label": "Calendar",
     "blocks_label": null,
+    "own_events_line": "Any events you added to the HiCoach calendar yourself are deleted too.",
+    "server_time": "2026-12-12T08:45:00+08:00",
     "on": false,
     "on_this_iphone": false,
     "busy_read_at": null,

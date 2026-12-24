@@ -14,8 +14,8 @@ class CoachProfile < ApplicationRecord
   # v1's coach tags (spec, "Student web app") without "Trial Class", which a promo code for new students
   # replaces (Joshua, 21 Dec 2026), in the order students see them.
   TAGS = {
-    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "group_lessons" => "Group Lessons",
-    "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
+    "balls_provided" => "Balls provided", "kid_friendly" => "Kid-friendly", "group_lessons" => "Group lessons",
+    "court_provided" => "Court provided", "court_booking_required" => "Court booking required"
   }.freeze
   MAX_SURCHARGE_TIERS = 5
   # Whole km and whole dollars (spec, 7 Dec 2026); the most of each guards against a typing slip.
@@ -34,6 +34,7 @@ class CoachProfile < ApplicationRecord
   has_many :coach_students, dependent: :destroy
   has_many :student_notes, dependent: :destroy
   has_many :weekly_availabilities, dependent: :destroy
+  has_many :single_date_hours, class_name: "SingleDateHours", dependent: :delete_all
   has_many :coach_holidays, dependent: :destroy
   has_many :day_hours, class_name: "CoachDayHours", dependent: :delete_all
   has_many :coach_earnings, dependent: :destroy
@@ -52,6 +53,7 @@ class CoachProfile < ApplicationRecord
   has_many :conversations, dependent: :destroy
   has_many :reviews, dependent: :delete_all
   has_many :favourites, dependent: :delete_all
+  has_many :profile_reports, dependent: :delete_all
   # The coach's own promo codes (PromoCodes); a code that was used can't go.
   has_many :promo_codes, dependent: :destroy
 
@@ -69,6 +71,13 @@ class CoachProfile < ApplicationRecord
   validates :trips_start_from, length: { maximum: TRIPS_START_FROM_LENGTH }
   validate :tags_are_known
   validate :surcharge_tiers_in_order
+
+  # The coach's hours on that Singapore date, as [start_minute, end_minute] pairs, earliest first: the date's own
+  # (SingleDateHours) when it has any, else the usual ones of its weekday. Holidays are not looked at.
+  def hours_on(date)
+    own = single_date_hours.select { _1.on == date }
+    (own.presence || weekly_availabilities.select { _1.weekday == date.cwday }).map { [ _1.start_minute, _1.end_minute ] }.sort
+  end
 
   # What a lesson or series takes from the coach's settings when it is booked and then keeps (rule 11
   # of the plan review): the cancellation window and the weather step.

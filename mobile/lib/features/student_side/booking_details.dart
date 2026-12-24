@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
@@ -48,6 +49,11 @@ class BookingForm {
   String who = '';
   final childName = TextEditingController();
   int? childYear;
+
+  /// A new child's name or birth year isn't there yet: refused the same way.
+  bool get needsChild =>
+      who == BookingScreen.newChildId &&
+      (childName.text.trim().isEmpty || childYear == null);
   bool repeat = false;
   final place = PlaceFieldController();
 
@@ -60,6 +66,16 @@ class BookingForm {
   /// The promo code as typed; the server reads it and says what it does.
   final promo = TextEditingController();
   String get _promoCode => promo.text.trim();
+
+  /// Whether anything was typed, on whichever step it was.
+  bool get typed => [
+    childName,
+    title,
+    note,
+    promo,
+    place.text,
+    place.detail,
+  ].any((box) => box.text.trim().isNotEmpty);
 
   /// The row open now.
   BookingRow? open;
@@ -87,6 +103,7 @@ class BookingForm {
       'place_charge_cents': '${p.chargeCents}',
     },
     if (_promoCode.isNotEmpty) 'promo_code': _promoCode,
+    if (who.isNotEmpty) 'learner_id': who,
   };
 
   /// Everything but the times and the length, or the custom time, which is
@@ -215,7 +232,7 @@ class BookingDetailsStep extends StatelessWidget {
           onChanged: enabled
               ? (v) {
                   form.who = v;
-                  onChanged();
+                  onRequestChanged();
                 }
               : null,
         ),
@@ -534,7 +551,10 @@ class _Choice extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        // It names the choice below it, so it isn't read twice.
+        ExcludeSemantics(
+          child: Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        ),
         if (choices.length >= 2 && choices.length <= 4)
           Semantics(
             label: label,
@@ -588,7 +608,12 @@ class BookingRowHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    final title = Text(
+      name,
+      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+    );
+    final valueStyle = HiCoachText.label.copyWith(color: set ? c.ink : c.grey);
+    return HcTapSemantics(
       button: true,
       expanded: open,
       label: '$name, $value',
@@ -609,25 +634,33 @@ class BookingRowHead extends StatelessWidget {
             builder: (context, box) => Row(
               spacing: HiCoachShape.space8,
               children: [
-                // Large text wraps the name rather than pushing the row off.
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                  child: Text(
-                    name,
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                // Beside its name, large text would cut the value off.
+                if (HcLayout.largeTextOf(context))
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        Text(value, style: valueStyle),
+                      ],
+                    ),
+                  )
+                else ...[
+                  // A long name wraps rather than pushing the row off.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: title,
                   ),
-                ),
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HiCoachText.label.copyWith(
-                      color: set ? c.ink : c.grey,
+                  Expanded(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: valueStyle,
                     ),
                   ),
-                ),
+                ],
                 Icon(
                   open
                       ? Symbols.expand_less_rounded

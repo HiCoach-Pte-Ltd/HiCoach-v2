@@ -14,23 +14,25 @@ module Coach
 
     # What a lesson's cancellation does for its payer (a Lessons::Payment): credit alone goes back
     # (within 24 hours it reads as the lesson given back as credit); a card is never charged, its hold
-    # is released or nothing was taken; credit with a card goes back too.
+    # is released or nothing was taken; credit with a card goes back too. Credit past its last day doesn't.
     def self.money(payment, within_24_hours:)
       payer = payment.payer_first_name
       card = payment.card_cents.positive?
-      credit = payment.credit_minutes.positive?
-      return credit_only(payment, within_24_hours) if credit && !card
+      return credit_only(payment, within_24_hours) if payment.back_minutes.positive? && payment.expired_minutes.zero? && !card
 
       lines = [ "#{payer} isn't charged." ]
-      lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
-      lines << "#{Copy.credits(payment.credit_minutes)} goes back to #{payer}'s package." if credit
+      if (taken = Payments::TakenEarly.back_clause(payment.lesson, now: Time.current)) then lines = [ "#{taken.upcase_first} for #{payer}." ]
+      elsif card
+        lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
+      end
+      lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer).map { "#{_1.upcase_first}." }
       Copy.sentences(lines.join(" "))
     end
 
     def self.credit_only(payment, within_24_hours)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes)
-      Copy.sentences(within_24_hours ? "#{payer} gets the lesson back as #{credits}." : "#{credits} goes back to #{payer}'s package.")
+      Copy.sentences(within_24_hours ? "#{payer} gets the lesson back as #{credits}." : "#{credits} goes back to #{payer}'s credits.")
     end
     private_class_method :credit_only
 
@@ -55,6 +57,12 @@ module Coach
       return "Cancelled. Nobody has joined yet." if joined.zero?
 
       "Cancelled. #{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged.#{" #{POINT}" if point}"
+    end
+
+    # "Saturday drills has no class on Sat 1 May. Its students are told 4 weeks before."
+    def self.later_classes(title, days)
+      on = days.one? ? "on #{Copy.day(days.first)}" : "from #{Copy.day(days.first)} to #{Copy.day(days.last)}"
+      "#{title} has no class #{on}. Its students are told 4 weeks before."
     end
 
     # "2 requests in these dates are declined: James Wu and Priya Lim."; nil for none.
@@ -165,15 +173,15 @@ module Coach
     end
     private_class_method :who
 
-    # "Sarah isn't charged; Lisa's credit is back in the package"; payers who aren't charged share one
+    # "Sarah isn't charged; Lisa has the credit back"; payers who aren't charged share one
     # clause: "Sarah Koh and Sarah Chen aren't charged".
     def self.payers(lessons)
       by_payer = lessons.group_by { _1[1] }.transform_values { |group| group.map(&:last) }
-      with_credit = by_payer.select { |_, payments| payments.any? { _1.credit_minutes.positive? } }.keys
-      credit_only = with_credit.select { |payer| by_payer[payer].none? { _1.card_cents.positive? } }
+      with_credit = by_payer.select { |_, payments| payments.any? { _1.back_minutes.positive? } }.keys
+      credit_only = with_credit.select { |payer| by_payer[payer].all? { _1.card_cents.zero? && _1.expired_minutes.zero? } }
       not_charged = by_payer.keys - credit_only
       [ ("#{not_charged.to_sentence} #{not_charged.size == 1 ? "isn't" : "aren't"} charged" if not_charged.any?),
-        *with_credit.map { "#{_1}'s credit is back in the package" } ].compact.join("; ")
+        *with_credit.map { "#{_1} has the credit back" } ].compact.join("; ")
     end
     private_class_method :payers
   end

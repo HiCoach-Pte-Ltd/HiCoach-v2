@@ -50,6 +50,37 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_equal %w[confirmed confirmed confirmed], [ near, far, credits ].map { _1.reload.status }
   end
 
+  test "a lesson whose hold fails for no known reason is reported and left for the next run, and the next lesson is held" do
+    give_card(sarah)
+    bad, good = [ lesson, lesson(starts_at: t("2026-12-16 10:00")) ].sort_by(&:id)
+    with_payments do |fake|
+      place = Payments::PlaceHold.method(:new)
+      failing = ->(about, **with) { about == bad ? raise(KeyError) : place.call(about, **with) }
+      reports = Payments::PlaceHold.stub(:new, failing) { capture_error_reports(KeyError) { run_job } }
+      assert_equal [ "Lesson #{bad.id}" ], reports.map { _1.context[:lesson_not_held] }
+      assert_equal [ %w[confirmed confirmed], [ good ] ], [ [ bad, good ].map { _1.reload.status }, CardPayment.all.map(&:lesson) ]
+
+      run_job
+      assert_equal [ "held", 2 ], [ bad.card_payments.sole.status, fake.held.size ], "the next run holds it, and nothing twice"
+    end
+  end
+
+  test "a hold that can't be let go for no known reason is reported, and the next one is let go" do
+    give_card(sarah)
+    booked = [ lesson, lesson(starts_at: t("2026-12-16 10:00")) ]
+    with_payments do |fake|
+      run_job
+      booked.each { _1.update_columns(status: "declined") }
+      bad, good = CardPayment.all.sort_by(&:id)
+      release = Payments::ReleaseHold.method(:new)
+      failing = ->(payment, **with) { payment == bad ? raise(KeyError) : release.call(payment, **with) }
+      reports = Payments::ReleaseHold.stub(:new, failing) { capture_error_reports(KeyError) { run_job } }
+      assert_equal [ "Payment #{bad.id}" ], reports.map { _1.context[:hold_not_released] }
+      assert_equal %w[held released], [ bad, good ].map { _1.reload.status }
+      assert_equal 1, fake.held.size
+    end
+  end
+
   test "a declined card cancels the lesson" do
     give_card(sarah)
     booked = lesson
@@ -98,13 +129,39 @@ class CardHoldsJobTest < ActiveJob::TestCase
       assert_equal "cancelled", booked.reload.status
       assert_equal "failed_hold", booked.cancellation.reason
       assert_not booked.cancellation.charged?
-      assert_equal %w[lesson_hold_failed lesson_hold_failed], Notification.where(lesson: booked).pluck(:kind)
+      told = Notification.where(lesson: booked, kind: "lesson_hold_failed").index_by(&:user)
+      assert_equal 2, Notification.where(lesson: booked).count
+
+      # Nobody is sent to their card for it.
+      ours = "Nothing was charged, and nothing is wrong with"
+      assert_equal "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
+                   "#{ours} your card. You can book it again.", told[sarah].body
+      assert_equal "HiCoach couldn't reach the bank to hold Sarah's payment, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. " \
+                   "#{ours} Sarah's card.", told[booked.coach_profile.user].body
+
+      # Airwallex never answered, but there is a card: neither page says that none was saved.
+      said = [ Student::LessonPage.new(booked, sarah, now: day_before).intro,
+               Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before).call.dig(:payment, :note) ]
+      assert_equal [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{ours} your card.",
+                     "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with Sarah's card." ], said
 
       # The payment that never got its hold is closed, not left waiting.
       fake.down = false
       travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
       assert_equal "released", booked.card_payments.sole.status
       assert_empty fake.held
+    end
+  end
+
+  test "a hold Airwallex answered and refused isn't called Airwallex's fault" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable.new("Airwallex answered 400", code: "validation_error", status: 400) }) do
+        travel_to(day_before) { CardHoldsJob.perform_now }
+      end
+      assert_not booked.reload.cancellation.out_of_reach?
+      assert_match "Check your card", Notification.find_by!(lesson: booked, user: sarah).body
     end
   end
 
@@ -189,6 +246,53 @@ class CardHoldsJobTest < ActiveJob::TestCase
       run_job
       assert_equal "held", booked.card_payments.sole.status
       assert_empty fake.released
+    end
+  end
+
+  def asked_to_approve(booked) = Notification.where(user: sarah, lesson: booked, kind: "lesson_needs_approval").count
+
+  test "a new card whose bank wants an approval too: the student is told again, once, and not for opening the approval page" do
+    travel_to(now - 1.hour) { give_card(sarah) }
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      2.times { run_job }
+      assert_equal 1, asked_to_approve(booked)
+
+      travel_to(now + 1.hour) do
+        sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+        give_card(sarah)
+        2.times { CardHoldsJob.perform_now }
+      end
+      assert_equal 2, asked_to_approve(booked)
+
+      # The page starts a payment of its own on the same card.
+      travel_to(now + 2.hours) do
+        Payments::Approval.new(booked, sarah, now: Time.current).start
+        CardHoldsJob.perform_now
+      end
+      assert_equal [ 2, 3 ], [ asked_to_approve(booked), booked.card_payments.count ]
+    end
+  end
+
+  test "a hold that was approved and is needed again, for more: the student is told again" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      run_job
+      travel_to(now + 1.hour) do
+        approval = Payments::Approval.new(booked, sarah, now: Time.current)
+        intent_id = approval.start[:intent_id]
+        fake.approve(intent_id)
+        assert_equal "held", approval.finish(intent_id).status
+        CardHoldsJob.perform_now
+      end
+      assert_equal 1, asked_to_approve(booked)
+
+      booked.update!(surcharge_cents: 1500)
+      travel_to(now + 2.hours) { 2.times { CardHoldsJob.perform_now } }
+      assert_equal [ 2, "needs_action" ], [ asked_to_approve(booked), booked.card_payments.open.sole.status ]
     end
   end
 
@@ -281,6 +385,24 @@ class CardHoldsJobTest < ActiveJob::TestCase
       # Neither is held again: one needs no card, the other keeps the hold it has.
       assert_equal 2, CardPayment.count
       assert_equal %w[confirmed confirmed], [ part, whole ].map { _1.reload.status }
+    end
+  end
+
+  test "an old hold that can't be renewed is reported to staff, and the next lesson's is renewed all the same" do
+    give_card(sarah)
+    booked = [ lesson, lesson(starts_at: t("2026-12-14 10:00")) ]
+    with_payments do |fake|
+      run_job
+      old = booked.map { _1.card_payments.reload.sole }
+      # Both lessons came to cost more than what is held.
+      booked.each { _1.update!(rate_cents: 9000) }
+      first = old.min_by(&:id)
+      let_go = Payments::ReleaseHold.method(:new)
+      failing = ->(payment, **with) { payment == first ? raise(KeyError) : let_go.call(payment, **with) }
+
+      reports = Payments::ReleaseHold.stub(:new, failing) { capture_error_reports(KeyError) { travel_to(now + 5.minutes) { CardHoldsJob.perform_now } } }
+      assert_equal [ "Payment #{first.id}" ], reports.filter_map { _1.context[:outdated_hold_not_released] }
+      assert_equal [ 8000, 9000 ], fake.held.map(&:last).sort
     end
   end
 

@@ -27,14 +27,38 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     assert_select "nav a.is-current", "Promo codes"
     assert_select "form[action='/admin/promo_codes'] input[name=code]"
     assert_select "th", "Paid to coaches"
-    assert_select "tr", text: /SUMMER10.*50% off.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*S\$38\.56.*Sun 31 Jan 2027.*Can be used/m
+    assert_select ".admin-hint", text: /A code takes at most S\$80 off a lesson, and each lesson of a weekly one counts by itself/
+    assert_select "tr", text: /SUMMER10.*50% off, at most S\$80.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*S\$38\.56.*Sun 31 Jan 2027.*Can be used/m
     assert_select "tr button", "Stop"
+    # A renewed package's credit paid half of the lesson after all, and half of HiCoach's part came off again.
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: "promo_code_returned", amount_cents: -1928, earned_at: Time.current)
+    get "/admin/promo_codes"
+    assert_select "tr", text: /SUMMER10.*S\$19\.28/m
 
     delete "/admin/promo_codes/#{code.id}"
     assert_equal "SUMMER10 is stopped.", flash[:notice]
     get "/admin/promo_codes"
     assert_select "tr", text: /SUMMER10.*Stopped Mon 21 Dec 2026/m
     assert_select "tr button", count: 0
+  end
+
+  test "a longer list asks the database nothing more" do
+    sign_in_approver
+    add = lambda do |name|
+      post "/admin/promo_codes", params: FIELDS.merge(code: name, coaches: "daniel-reyes", sport_ids: [ sports(:tennis).id ])
+      assert_equal "#{name} is saved.", flash[:notice]
+      get "/admin/promo_codes" # the notice is read
+    end
+    queries = lambda do
+      count = 0
+      ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { get "/admin/promo_codes" }
+      count
+    end
+    add.call("SUMMER10")
+    one = queries.call
+    %w[SUMMER20 SUMMER30].each(&add)
+    assert_equal one, queries.call
+    assert_select "td", text: /Coaches: daniel-reyes.*Sports: Tennis/m, count: 3
   end
 
   test "a refused code says why and saves nothing" do
@@ -68,14 +92,14 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     get "/admin/promo_codes"
     assert_response :ok
     assert_select "form[action='/admin/promo_codes']", count: 0
-    assert_select "p", "Only the staff who approve payouts can make or stop a HiCoach code."
+    assert_select "p", "Only staff named to approve payouts can make or stop a HiCoach code."
     assert_select "tr", text: /WELCOME.*S\$10 off.*Every lesson.*Every coach, sport, day and time.*0.*None.*Can be used/m
     assert_select "tr button", count: 0
 
     post "/admin/promo_codes", params: FIELDS
-    assert_equal "Only the staff who approve payouts can make or stop a HiCoach code.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can make or stop a HiCoach code.", flash[:alert]
     delete "/admin/promo_codes/#{code.id}"
-    assert_equal "Only the staff who approve payouts can make or stop a HiCoach code.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can make or stop a HiCoach code.", flash[:alert]
     assert_equal [ "WELCOME" ], PromoCode.pluck(:code)
     assert_nil code.reload.stopped_at
   end
@@ -84,7 +108,7 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     own = PromoCode.create!(code: "DANIEL5", coach_profile: coach_profiles(:daniel), percent_off: 5)
     sign_in_approver
     get "/admin/promo_codes"
-    assert_select "p", "None yet."
+    assert_select ".admin-empty", "No codes yet."
     delete "/admin/promo_codes/#{own.id}"
     assert_response :not_found
     assert_nil own.reload.stopped_at

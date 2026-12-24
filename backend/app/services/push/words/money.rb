@@ -34,8 +34,17 @@ module Push
       end
 
       # The lesson's payment note for the coach (Coach::LessonDetailLines.payment_note).
-      def lesson_charge_disputed = dispute(:dispute_taken, "disputed")
+      def lesson_charge_disputed = dispute(@data["over"] ? :dispute_lost : :dispute_taken, "disputed")
       def lesson_dispute_returned = dispute(:dispute_returned, "back")
+
+      # A dispute the coach read of while it was open, over and not won: what it took stays off.
+      def lesson_dispute_lost
+        [ "Payment for #{Copy.day(at('starts_at'))} isn't coming back",
+          "#{not_won(@lesson&.payer&.name || @data.fetch('student_name'), 'payment')} the #{Copy.money(@data.fetch('amount_cents'))} already off your " \
+          "wallet stays off. It isn't taken again.", @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
+      end
+
+      def not_won(payer, what) = "The dispute of #{Copy.first_name(payer)}'s #{what} wasn't won, so"
 
       def dispute(note, said)
         payer_name = @lesson&.payer&.name || @data.fetch("student_name")
@@ -50,24 +59,30 @@ module Push
       end
 
       def payout_failed
-        [ "Withdrawal not paid", "#{Copy.money(@data.fetch('amount_cents'))} to your #{@data.fetch('bank_account')} couldn't be paid: " \
-                                 "check your bank account, and HiCoach will send it again.", "/wallet" ]
+        cents = @data.fetch("amount_cents")
+        less = @data["less_cents"].to_i
+        what = if less < cents
+          ": check your bank account, and HiCoach will send it again#{", less #{Copy.money(less)} for #{@data.fetch('less_for', 'a payment that went back')}" if less.positive?}."
+        else ". It isn't sent again, because it covers #{@data.fetch('covers', 'a payment that went back to a student')}."
+        end
+        [ "Withdrawal not paid", "#{Copy.money(cents)} to your #{@data.fetch('bank_account')} couldn't be paid#{what}", "/wallet" ]
       end
 
       # HiCoach's fee changes, or a change is off: the email's words (Fees::Told), told to every coach.
       def fee_change = [ Fees::Told.title(@kind, @data), Fees::Told.lines(@kind, @data).join(" "), "/wallet" ]
       def fee_change_cancelled = fee_change
 
-      # The coach moved a lesson to a new place, so its distance charge was worked out again.
+      # The coach moved a lesson to a new place, so its distance charge was worked out again. Staff's own notice says it when
+      # they did (lesson_changed_by_hicoach).
       def distance_charge_changed
         return unless @lesson
 
         old_cents, new_cents, count = @data.values_at("old_cents", "new_cents", "lessons").map(&:to_i)
-        later = " and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1
+        to = " to #{changed_place}" if changed_place
         charge = new_cents.zero? ? "there is no distance charge now" : "the distance charge is now #{Copy.money(new_cents)} a lesson"
         was = " It was #{Copy.money(old_cents)}." if old_cents.positive?
         [ "Distance charge changed", "#{Copy.first_name(@data.fetch('coach_name'))} changed the place of #{whose} lesson on " \
-                                     "#{Copy.day_time(at('starts_at'))}#{later}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
+                                     "#{Copy.day_time(at('starts_at'))}#{later_lessons(count)}#{to}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 
       # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."
@@ -78,8 +93,14 @@ module Push
           "/wallet" ]
       end
 
-      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does.
+      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.
       def package_renews_soon
+        stops = case @data["reason"]
+        when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "no_card" then "It needs a saved card to renew."
+        end
+        return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
+
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
                                       "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
       end
@@ -90,9 +111,13 @@ module Push
         [ "Package renewed",
           [ "Your #{package_title} with #{package_coach} renewed#{cents.positive? ? ": #{Copy.money(cents)} was charged to your card" : ''}.",
             ("It paid for #{paid} #{paid == 1 ? 'lesson' : 'lessons'} you owed." if paid.positive?),
-            ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]) ].compact.join(" "),
+            ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]),
+            ("The new credit lasts until #{Copy.day_year(lasts_until)}." if lasts_until) ].compact.join(" "),
           "/my/packages" ]
       end
+
+      # The coach can have changed how long it lasts since the last time, so the new credit's last day is said.
+      def lasts_until = @lasts_until ||= PackagePurchase.find_by(id: @data["purchase_id"])&.credit_batch&.expires_on
 
       # As the urgent email for a declined renewal says it ("Your package with Daniel didn't renew"), with why.
       # The package's link screen is where it is bought again (at a new price, or with a card added on hicoach.app).
@@ -101,12 +126,33 @@ module Push
         coach = package_coach
         why, address =
           case @data.fetch("reason")
-          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", package_link ]
+          when "price_changed" then [ "#{coach} has changed it. #{owed_first || 'You can buy it again at the new price.'}", buy_again_address ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
-          when "no_card" then [ "You have no saved card. Add a card, then buy it again.", package_link ]
+          when "no_card" then [ "You have no saved card. #{owed_first || 'Add a card, then buy it again.'}", buy_again_address ]
+          when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address ]
           else [ "#{coach} doesn't offer it now.", nil ]
           end
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
+      end
+
+      # The price was held for a package bought by hand, and let go as Airwallex wouldn't take it (Packages::Buy.sweep).
+      def package_not_bought
+        [ "Your package with #{package_coach} wasn't bought",
+          "The payment for your #{package_title} with #{package_coach} didn't go through, and nothing was charged." \
+          "#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address || "/my/home" ]
+      end
+
+      # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
+      # payment they made by hand went through (Packages::Renew.tell_paid).
+      def package_renewal_waiting
+        coach = package_coach
+        if @data.fetch("reason") == "paid"
+          return [ "Your package with #{coach} is paid", "Your payment of #{Copy.money(@data.fetch('price_cents'))} for #{package_title} with #{coach} " \
+                                                         "went through, and you have the credit.", "/my/packages" ]
+        end
+
+        [ "Your package with #{coach} hasn't renewed yet", "A payment for your #{package_title} with #{coach} is still being checked with the bank. " \
+                                                           "Until we know what became of it, nothing more is taken for this package. We tell you then.", "/my/packages" ]
       end
 
       # Staff moved the last day of a batch of credit (Admin::ExtendCredit).
@@ -116,17 +162,52 @@ module Push
                              "#{Copy.day_year(on('previous_expires_on'))}.", "/my/packages" ]
       end
 
-      # HiCoach removed the coach: what the unused credit was worth goes back to the card (Packages::PayBack).
+      # HiCoach removed the coach: what the unused credit was worth goes back to the card (Packages::PayBack), or waits for
+      # the payer's bank or for HiCoach ("stands"). "again": where that money is now, once it changed.
       def package_paid_back
         coach = package_coach
         credit = "#{Copy.duration(@data.fetch('minutes'))} of #{@data.fetch('sport_name').downcase} credit with #{coach}"
-        cents = @data.fetch("amount_cents")
-        back = if cents.positive?
-          "#{Copy.money(cents)} is going back to the #{@data['paynow'] ? 'bank account you paid from' : 'card you paid with'}: " \
-            "what that credit was worth, without HiCoach's fee. It can take a few days to show."
+        sum = Copy.money(@data.fetch("amount_cents"))
+        return [ "Money for your credit with #{coach}", paid_back_now("#{sum} for your #{credit}"), "/my/packages" ] if @data["again"]
+
+        worth = ": what that credit was worth, without HiCoach's fee."
+        back = if @data.fetch("amount_cents").positive?
+          @data["stands"] ? "#{sum} is due to you#{worth} #{paid_back_waits}" : "#{sum} is going back to the #{paid_back_to}#{worth} It can take a few days to show."
         end
         [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back ].compact.join(" "),
           "/my/packages" ]
+      end
+
+      def paid_back_now(money)
+        case @data.fetch("stands")
+        when "going_back" then "#{money} is going back to the #{paid_back_to}. It can take a few days to show."
+        when "bank_paid" then "Your bank gave you back the #{Copy.money(@data.fetch('bank_cents'))} you paid, so the #{money} isn't sent as well."
+        when "settled" then "#{money} was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}."
+        else "#{money} is due to you. #{paid_back_waits}"
+        end
+      end
+
+      def paid_back_waits
+        return "It can't go back to your card while your bank looks at your dispute of this payment. We tell you when that changes." if @data["stands"] == "bank_open"
+
+        if @data["stands"] == "too_late"
+          return "You paid by PayNow more than 90 days ago, so it may not be able to go back to that bank account. HiCoach is finding out how to send it to you. We tell you then."
+        end
+
+        part = @data["bank_cents"].to_i
+        "Your bank #{part.positive? ? "gave you #{Copy.money(part)} of this payment back" : 'asked about this payment'}, so HiCoach first checks what is " \
+          "still due to you. We tell you then."
+      end
+
+      def paid_back_to = @data["paynow"] ? "bank account you paid from" : "card you paid with"
+
+      # The money package_paid_back said is going back, or a payment that became no purchase (Packages::Buy.send_back).
+      def package_not_sent(refund)
+        bought = refund.package_purchase
+        cents = Copy.money(refund.amount_cents)
+        what = "#{bought.title} with #{Copy.first_name(bought.coach_profile.user.name)}"
+        paid = bought.paid? ? "#{cents} for what wasn't used of your #{what}" : "The #{cents} you paid for #{what}, which gave you no credit,"
+        [ "#{paid} couldn't be sent back to the #{bought.paynow? ? 'bank account you paid from' : 'card you paid with'}.", "/my/packages" ]
       end
 
       # The student's bank took a package's payment back, or gave it back (Packages::Chargeback). The coach is
@@ -135,17 +216,28 @@ module Push
       def package_charge_disputed
         credit = Copy.duration(@data.fetch("minutes"))
         cents = @data.fetch("amount_cents")
-        what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used, and goes back if the dispute is won."
-        else "The #{credit} not used can't be booked, and pays you nothing unless the dispute is won."
+        # Nothing comes back once the bank has decided, or HiCoach accepted it, before the coach was told.
+        over = @data["over"]
+        what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used#{', and goes back if the dispute is won' unless over}."
+        else "The #{credit} not used can't be booked, and pays you nothing#{' unless the dispute is won' unless over}."
         end
-        [ "Package payment disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
+        [ "#{package_payment} disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
       end
 
       def package_dispute_returned
         credit = "the #{Copy.duration(@data.fetch('minutes'))} of credit can be booked again"
         cents = @data.fetch("amount_cents")
         what = cents.positive? ? "#{Copy.money(cents)} is back in your wallet, and #{credit}." : "#{credit.upcase_first}."
-        [ "Package payment back", "#{package_disputed} and the bank gave it back. #{what}", "/wallet" ]
+        [ "#{package_payment} back", "#{package_disputed} and the bank gave it back. #{what}", "/wallet" ]
+      end
+
+      def package_dispute_lost
+        credit = Copy.duration(@data.fetch("minutes"))
+        cents = @data.fetch("amount_cents")
+        what = if cents.positive? then "the #{Copy.money(cents)} already off your wallet for the #{credit} not used stays off. It isn't taken again."
+        else "the #{credit} not used can't be booked and pays you nothing. Nothing comes off your wallet."
+        end
+        [ "#{package_payment} isn't coming back", "#{not_won(@data.fetch('payer_name'), "payment for #{package_title}")} #{what}", "/wallet" ]
       end
 
       # "Sarah disputed the payment for 10 hours of tennis"
@@ -154,7 +246,7 @@ module Push
       # The payer: the credit they hadn't used can't be booked, and they owe for what they used (Student::CardPage).
       def package_payment_taken_back
         minutes, owed = @data.values_at("minutes", "owed_cents").map(&:to_i)
-        [ "Package payment taken back",
+        [ "#{package_payment} taken back",
           [ "Your bank took back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
             ("Your #{Copy.duration(minutes)} of unused credit can't be booked." if minutes.positive?),
             ("You owe #{Copy.money(owed)} for the credit you used, and can't book until it is paid. " \
@@ -172,9 +264,15 @@ module Push
           "/my/packages" ]
       end
 
+      # While they owe something no package can be bought: that is said, and opened, instead.
+      def owed_first = Student::CardPage.owed_before_buying(@notification.user)
+      def buy_again_address = package_link && (owed_first ? WebAddress.url(Student::CardPage::WEB_PATH) : package_link)
+
       def package_link = (package_link_screen(@data["link_url"]) if @data["link_url"])
 
-      def package_title = Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
+      # Credit for money taken early (Payments::TakenEarly) has no hours of its own: "1 h of tennis credit".
+      def package_title = @data["credit_title"] || Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
+      def package_payment = @data["credit_title"] ? "Payment" : "Package payment"
       def package_coach = Copy.first_name(@data.fetch("coach_name"))
     end
   end

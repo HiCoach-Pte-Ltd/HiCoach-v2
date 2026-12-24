@@ -55,7 +55,8 @@ class _StudentCoachPackagesScreenState
         await ref.read(apiClientProvider).post(offer.apiPath),
         'code',
       );
-      if (!mounted) return;
+      // Left meanwhile: no package over the page they are on now.
+      if (!stillOpen(this)) return;
       setState(() => _picking = null);
       await router.push(Routes.studentPackageLink(code));
     } on Object catch (e) {
@@ -83,7 +84,7 @@ class _StudentCoachPackagesScreenState
         setState(() => _refusal = null);
         return ref.refresh(provider.future);
       },
-      band: StudentPageBand(when: page?.title, back: back),
+      band: StudentPageBand(when: page?.title ?? 'Buy a package', back: back),
       children: page == null
           ? [
               StudentNotLoaded(
@@ -105,6 +106,7 @@ class _StudentCoachPackagesScreenState
               for (final offer in page.offers)
                 _Offer(
                   offer: offer,
+                  only: page.offers.length == 1,
                   picking: _picking == offer.id,
                   onPick: _picking == null ? () => _pick(offer) : null,
                 ),
@@ -136,38 +138,49 @@ class _StudentCoachPackagesScreenState
 class _Offer extends StatelessWidget {
   const _Offer({
     required this.offer,
+    required this.only,
     required this.picking,
     required this.onPick,
   });
 
   final PackageOffer offer;
+
+  /// The only package has the page's main button; of several, none is.
+  final bool only;
   final bool picking;
   final VoidCallback? onPick;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: HiCoachShape.space8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: HiCoachShape.space12,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            offer.title,
-            style: HiCoachText.title2.copyWith(color: context.colors.ink),
+  Widget build(BuildContext context) {
+    final label = picking
+        ? StudentSending(label: offer.button)
+        : Text(
+            offer.button,
+            // Every button says the same, so it is heard with its package.
+            semanticsLabel: '${offer.button}: ${offer.title}',
+            textAlign: TextAlign.center,
+          );
+    return Padding(
+      padding: const EdgeInsets.only(top: HiCoachShape.space8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              offer.title,
+              style: HiCoachText.title2.copyWith(color: context.colors.ink),
+            ),
           ),
-        ),
-        if (offer.deal case final deal?) PackageDealBox(deal),
-        if (offer.rows.isNotEmpty)
-          HcList(children: [for (final row in offer.rows) StudentFact(row)]),
-        FilledButton(
-          onPressed: onPick,
-          child: picking
-              ? StudentSending(label: offer.button)
-              : Text(offer.button, textAlign: TextAlign.center),
-        ),
-      ],
-    ),
-  );
+          if (offer.deal case final deal?) PackageDealBox(deal),
+          if (offer.rows.isNotEmpty)
+            HcList(children: [for (final row in offer.rows) StudentFact(row)]),
+          only
+              ? FilledButton(onPressed: onPick, child: label)
+              : OutlinedButton(onPressed: onPick, child: label),
+        ],
+      ),
+    );
+  }
 }

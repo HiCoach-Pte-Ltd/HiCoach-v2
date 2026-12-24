@@ -1,0 +1,43 @@
+<%# Every payment asked of their cards, with what went back and what their bank disputes (Admin::StudentPayments). %>
+<% rows = payments.rows %>
+<% shown = params[:payments] == "all" ? rows : rows.first(Admin::StudentPayments::SHOWN) %>
+<section class="admin-card" id="payments">
+  <h2 class="admin-subtitle">Payments</h2>
+  <% if rows.any? %>
+    <p class="admin-hint">Everything HiCoach asked of their cards, and PayNow, newest first. "Held" takes nothing, but a bank can go on
+      showing a hold for some days after it is let go. Payments made in the old app aren't here.</p>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payments">
+    <table class="admin-table">
+      <thead><tr><th>When</th><th>What for</th><th>Amount</th><th>What happened</th><th>Paid with</th><th>Airwallex's id</th></tr></thead>
+      <tbody>
+        <% shown.each do |row| %>
+          <tr>
+            <td><%= sg_time(row.at) %></td>
+            <td class="admin-words"><%= render "admin/students/payment_for", record: row.record %></td>
+            <td><%= Copy.money(row.cents) %></td>
+            <td class="admin-words"><%= row.what %>
+              <% if (left = row.left_over) %>
+                <br><%= Copy.money(left.amount_cents) %> left over (<%= left.why %>):
+                <%= left.settled? ? "settled by #{left.settled_by&.name}, #{sg_time(left.settled_at)}" : link_to("settle it on Unpaid", admin_unpaid_lessons_path) %>
+              <% end %>
+              <% row.card_refunds.sort_by(&:created_at).each do |refund| %>
+                <br><%= refund.done? ? "Given" : "Giving" %> back <%= Copy.money(refund.amount_cents) %>, decided <%= sg_time(refund.created_at) %>: <%= refund.standing %>
+              <% end %>
+              <% row.card_disputes.sort_by(&:opened_at).each do |dispute| %>
+                <br><%= Copy.money(dispute.amount_cents) %> disputed with their bank, <%= sg_time(dispute.opened_at) %>:
+                <%= link_to dispute.standing, admin_disputes_path %>
+              <% end %></td>
+            <td><%= row.card %></td>
+            <td class="admin-text"><%= row.intent_id %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+    <% if shown.size < rows.size %>
+      <p class="admin-hint">The last <%= shown.size %> are shown. <%= link_to "All #{rows.size} payments", admin_student_path(user, payments: "all", anchor: "payments") %></p>
+    <% end %>
+  <% else %>
+    <p class="admin-muted">No payments yet. Payments made in the old app aren't here.</p>
+  <% end %>
+</section>

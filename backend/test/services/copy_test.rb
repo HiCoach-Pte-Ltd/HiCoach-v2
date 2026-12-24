@@ -25,6 +25,13 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal "Sun 13 Dec", Copy.day(DateTime.new(2026, 12, 12, 16, 30)) # 12:30 am on Sunday in Singapore
   end
 
+  test "a past day of an earlier year says its year, from midnight in Singapore on 1 January" do
+    lesson = t("2026-12-31 18:00")
+    assert_equal "Thu 31 Dec", Copy.past_day(lesson, t("2026-12-31 23:59"))
+    assert_equal "Thu 31 Dec 2026", Copy.past_day(lesson, t("2027-01-01 00:00"))
+    assert_equal "Fri 1 Jan", Copy.past_day(t("2027-01-01 00:30"), t("2026-12-31 23:59")), "a day to come needs no year"
+  end
+
   test "weekdays run 1 (Monday) to 7 (Sunday)" do
     assert_equal [ "Mondays", "Saturdays", "Sundays" ], [ 1, 6, 7 ].map { Copy.weekday_plural(_1) }
     assert_equal [ "Mon", "Sat", "Sun" ], [ 1, 6, 7 ].map { Copy.weekday_short(_1) }
@@ -32,6 +39,13 @@ class CopyTest < ActiveSupport::TestCase
 
   test "first names" do
     assert_equal [ "Priya", "Chloe" ], [ Copy.first_name("Priya Lim"), Copy.first_name("Chloe") ]
+  end
+
+  # An older person's name is often typed the way they are called.
+  test "a title keeps the name after it" do
+    assert_equal [ "Mrs Lee", "mr. Ong", "Mdm Goh", "Mr", "Drew" ],
+                 [ "Mrs Lee Hui Min", "mr. Ong", "Mdm Goh", "Mr", "Drew Tan" ].map { Copy.first_name(_1) }
+    assert_equal({ "Mrs Lee" => "Mrs Lee", "Mrs Goh Siew Eng" => "Mrs Goh" }, Copy.line_names([ "Mrs Lee", "Mrs Goh Siew Eng" ]))
   end
 
   test "a lesson link's \"New student\" is the student, not someone called New" do
@@ -97,5 +111,15 @@ class CopyTest < ActiveSupport::TestCase
 
   test "a lesson length as a word before a noun: whole hours in hours, else minutes" do
     assert_equal [ "1-hour", "2-hour", "90-minute", "45-minute", "150-minute" ], [ 60, 120, 90, 45, 150 ].map { Copy.lesson_length(_1) }
+  end
+
+  # Seen in the browser, 23 Dec 2026: a lesson Mei paid for with a package said "it is charged in full".
+  test "what a lesson that went ahead costs names the credit, the card, or both" do
+    said = ->(lesson, **more) { Copy.full_charge(lesson, now: t("2026-12-12 09:15"), **more) }
+    card, credit = lessons(:marcus_today), lessons(:chloe_today)
+    assert_equal [ "it is charged in full", "the lesson is charged in full" ], [ said.(card), said.(card, it: "the lesson") ]
+    assert_equal "1 h of credit is used", said.(credit)
+    credit.reserved_credit_minutes = 30
+    assert_equal "30 min of credit is used and S$40 is charged", said.(credit)
   end
 end

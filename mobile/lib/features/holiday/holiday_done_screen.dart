@@ -13,9 +13,16 @@ import '../schedule/week_view.dart' show dayRange;
 import 'holiday_controller.dart';
 
 /// Leaves the holiday screens, back to Schedule exactly as it was left (its
-/// Week view and sub-tab stay).
-void backToSchedule(BuildContext context) => Navigator.of(context)
-    .popUntil((route) => route.settings.name?.startsWith('/holiday') != true);
+/// Week view and sub-tab stay). An address typed or kept as a bookmark has no
+/// Schedule behind it, so that opens Schedule.
+void backToSchedule(BuildContext context) {
+  var onHoliday = false;
+  Navigator.of(context).popUntil((route) {
+    onHoliday = route.settings.name?.startsWith('/holiday') == true;
+    return !onHoliday || route.isFirst;
+  });
+  if (onHoliday) GoRouter.of(context).go(Routes.schedule);
+}
 
 /// Leaves the holiday screens for "Your holidays", over Schedule. It opens
 /// once the screens have gone, so Back from it is Schedule.
@@ -47,7 +54,7 @@ class HolidayDoneScreen extends ConsumerWidget {
         if (!didPop) backToSchedule(context);
       },
       child: Scaffold(
-        backgroundColor: c.paper,
+        backgroundColor: c.paper2,
         body: SafeArea(
           child: Column(
             children: [

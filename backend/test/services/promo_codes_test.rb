@@ -57,6 +57,7 @@ class PromoCodesTest < ActiveSupport::TestCase
       { value: "101" } => "The percentage is a whole number from 1 to 100.",
       { kind: "amount", value: "ten" } => "The amount is in dollars, like 10 or 10.50.",
       { kind: "amount", value: "0" } => "The amount is in dollars, like 10 or 10.50.",
+      { kind: "amount", value: "80.01" } => "HiCoach pays at most S$80 for each lesson. Type 80 or less.",
       { kind: "both" } => "Pick a percentage or an amount.",
       { weekly: "weeks", weeks: "0" } => "The number of weeks is from 1 to 52.",
       { weekly: nil } => "Pick which lessons of a weekly lesson get the discount.",
@@ -77,7 +78,7 @@ class PromoCodesTest < ActiveSupport::TestCase
   end
 
   test "only the staff who approve payouts make or stop a HiCoach code" do
-    words = "Only the staff who approve payouts can make or stop a HiCoach code."
+    words = "Only staff named to approve payouts can make or stop a HiCoach code."
     code = make
     StaffMember.find_by!(user: sam).update!(approves_payouts: false)
     assert_equal words, assert_raises(Admin::Refused) { make(code: "OTHER10") }.message
@@ -150,6 +151,16 @@ class PromoCodesTest < ActiveSupport::TestCase
     assert code.uses.create!(user: lisa), "a use given back frees the code for that login"
   end
 
+  test "two students book with a code's last use, both told it works: the second to be counted is refused" do
+    code = make(max_uses: "1")
+    first, second = [ [ "10:00", "11:00" ], [ "12:00", "13:00" ] ].map do |from, to|
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-16 #{from}"), ends_at: t("2026-12-16 #{to}"))
+    end
+    PromoCodes::Uses.count!(code, payer: users(:marcus), on: first)
+    error = assert_raises(PromoCodes::Refused) { PromoCodes::Uses.count!(code, payer: users(:alex), on: second) }
+    assert_equal [ "SUMMER10 has been used as many times as it allows.", 1, nil ], [ error.message, code.uses.count, second.reload.promo_code ]
+  end
+
   test "a coach's code for new students refuses someone already on the coach's Students list" do
     PromoCode.create!(code: "WELCOME", coach_profile: daniel, percent_off: 20, new_students_only: true)
     assert find("welcome")
@@ -167,7 +178,10 @@ class PromoCodesTest < ActiveSupport::TestCase
   test "a percentage's part of a cent is dropped, and an amount takes off no more than the price" do
     third = PromoCode.new(percent_off: 33)
     assert_equal [ 2821, 5729 ], [ PromoCodes::Price.off_cents(third, 8550), PromoCodes::Price.after_cents(third, 8550) ]
-    assert_equal 0, PromoCodes::Price.after_cents(PromoCode.new(percent_off: 100), 8550)
+    assert_equal 0, PromoCodes::Price.after_cents(PromoCode.new(percent_off: 100, coach_profile: daniel), 8550)
+    # One of HiCoach's takes at most S$80, unless what was booked keeps no limit.
+    hicoach = PromoCode.new(percent_off: 100)
+    assert_equal [ 550, 0 ], [ PromoCodes::Price.after_cents(hicoach, 8550), PromoCodes::Price.after_cents(hicoach, 8550, most: nil) ]
     ten = PromoCode.new(amount_off_cents: 1000)
     assert_equal [ 7000, 0 ], [ PromoCodes::Price.after_cents(ten, 8000), PromoCodes::Price.after_cents(ten, 500) ]
     assert_equal 500, PromoCodes::Price.off_cents(ten, 500)

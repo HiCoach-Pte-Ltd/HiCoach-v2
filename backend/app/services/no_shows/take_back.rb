@@ -4,21 +4,25 @@ module NoShows
   # charged at its end, or with the next check once it has ended. The coach is told
   # (no_show_withdrawn).
   #
-  # Refused (Requests::Refused): not_waiting (no report waits; a second call gets this).
+  # Taken back already, it answers as the first time and tells nobody again. Refused (Requests::Refused): not_waiting
+  # (none was made, or it was answered).
   class TakeBack
-    def initialize(lesson, now:)
-      @lesson = lesson
+    # subject: the Lesson or the GroupClassPlace.
+    def initialize(subject, now:)
+      @subject = subject
       @now = now
     end
 
     # The NoShowReport.
     def call
-      CoachLock.with(@lesson.coach_profile) do
-        report = NoShowReport.waiting.find_by(lesson_id: @lesson.id)
-        raise Requests::Refused.new("not_waiting", Copy.refusal("no_show_answered")) unless report
+      coach = ForLessonOrClass.occasion(@subject).coach_profile
+      CoachLock.with(coach) do
+        report = NoShowReport.about(@subject).first
+        next report if report&.status == "withdrawn"
+        raise Requests::Refused.new("not_waiting", Copy.refusal("no_show_answered")) unless report&.waiting?
 
         report.update!(status: "withdrawn", answered_at: @now)
-        Notify.record(user: @lesson.coach_profile.user, kind: "no_show_withdrawn", lesson: @lesson)
+        NoShows.notify(coach.user, "no_show_withdrawn", @subject)
         report
       end
     end

@@ -30,9 +30,11 @@
     "cancel_choices": [
       { "scope": "this_class", "label": "Cancel this class", "reasons": [] }
     ],
+    "edit_choices": [{ "scope": "this_class", "label": "This class" }],
     "cancel_line": "Nobody has joined yet, so nobody is told.",
     "cancelled_line": null,
     "late_cancels": [],
+    "no_show_reports": [],
     "waiting_list": [],
     "waiting_line": null,
     "listed": false,

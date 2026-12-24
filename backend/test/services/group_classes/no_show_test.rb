@@ -1,0 +1,260 @@
+require "test_helper"
+
+# A student in a group class reports that the coach didn't show up, by a lesson's rules (Joshua, 9 Dec 2026:
+# "everything else should just follow the same rules as a normal lesson"), about their own place only. Three places
+# in Daniel's 1-hour class on Wed 16 Dec, 8:00 am: Marcus, Priya and Lisa's Chloe, at S$50 each with 3 in it.
+class GroupClasses::NoShowTest < ActiveSupport::TestCase
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:daniel)
+  def daniel = users(:daniel)
+  def lisa = users(:lisa)
+  def at(clock) = t("2026-12-16 #{clock}")
+  def place(learner = :chloe) = @class.places.find_by!(learner: learners(learner))
+
+  setup do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: nil, weather_step_minutes: 15)
+    %i[marcus priya lisa].each { give_card(users(_1)) }
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }
+    travel_to(now) { @class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call }
+  end
+
+  def everyone_joins
+    travel_to(now) do
+      %i[marcus priya].each { GroupClasses::Join.new(@class, users(_1), now: now, myself: true).call }
+      GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Chloe" ]).call
+    end
+  end
+
+  def report(on = place, by: lisa, clock: "08:12") = travel_to(at(clock)) { NoShows::Report.new(by, on, now: at(clock)).call }
+  def answer(agree, on = place, clock: "08:20", by: daniel) = travel_to(at(clock)) { NoShows::Answer.new(on, agree: agree, now: at(clock), by: by).call }
+  def run_job(time) = travel_to(time) { ClassPaymentsJob.perform_now }
+  def refusal(&) = assert_raises(Requests::Refused, &).code
+  def words(kind) = Notification.where(kind: kind).order(:user_id).map { [ _1.user, _1.body ] }
+  # { learner's first name => what their card was charged }
+  def charged = CardPayment.where(status: "charged", group_class_place: @class.places).to_h { [ Copy.first_name(_1.learner.name), _1.charged_cents ] }
+
+  test "agreed: only that place isn't paid for, and the others pay what they would have" do
+    with_payments do |fake|
+      everyone_joins
+      report
+      assert_equal [ [ daniel, "Lisa reported that you didn't show up for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. " \
+                               "Answer by midnight. If you don't, Lisa isn't charged and you aren't paid for Chloe's place." ] ], words("no_show_reported")
+      assert_equal [ "accepted", daniel ], answer(true).then { [ _1.status, _1.answered_by ] }
+      assert_equal [ "confirmed", "open" ], [ place.status, @class.reload.status ]
+      assert_includes words("no_show_accepted"), [ lisa, "Daniel didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am, so nothing is charged for Chloe's place." ]
+
+      run_job(at("09:00"))
+      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      assert_equal 1, fake.released.size
+      assert_equal at("09:00"), @class.reload.settled_at
+      assert_equal 2, CoachEarning.where(group_class_place: @class.places).count
+      assert_empty UnpaidCharge.where(group_class_place: @class.places)
+      assert_empty coach.penalty_points
+    end
+  end
+
+  test "agreed, and that place's hold can't be let go: the others are still charged, once" do
+    with_payments do |fake|
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      answer(true, place(:marcus))
+      fake.intent_becomes(place(:marcus).card_payments.sole.intent_id, "SUCCEEDED")
+
+      2.times { run_job(at("09:00")) }
+      assert_equal({ "Priya" => 5000, "Chloe" => 5000 }, charged)
+      assert_equal 2, CoachEarning.where(group_class_place: @class.places).count
+      assert_nil @class.reload.settled_at
+    end
+  end
+
+  test "while it waits only that place isn't charged; unanswered at midnight it is settled for the family" do
+    with_payments do
+      everyone_joins
+      report
+      run_job(at("09:00"))
+      assert_equal %w[Marcus Priya], charged.keys.sort
+      assert_nil @class.reload.settled_at
+
+      assert_empty NoShows::AcceptUnanswered.new(now: at("23:59")).call
+      travel_to(t("2026-12-17 00:00")) { LapseRequestsJob.perform_now }
+      assert_equal [ "accepted", nil ], place.no_show_report.then { [ _1.status, _1.answered_by ] }
+      assert_includes words("no_show_accepted"), [ daniel, "You didn't answer Lisa's report in time, so you aren't paid for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am." ]
+      run_job(t("2026-12-17 00:05"))
+      assert_equal %w[Marcus Priya], charged.keys.sort
+      assert_equal t("2026-12-17 00:05"), @class.reload.settled_at
+    end
+  end
+
+  test "Daniel was there: the place is charged in full, also when he says so after the class" do
+    with_payments do
+      everyone_joins
+      report
+      run_job(at("09:00"))
+      answer(false, clock: "09:30")
+      assert_includes words("no_show_declined"), [ lisa, "Daniel says Beginners' clinic on Wed 16 Dec, 8:00 am went ahead, so Chloe's place is charged in full. " \
+                                                         "If that's not right, write to hello@hicoach.app." ]
+      run_job(at("09:35"))
+      assert_equal 5000, charged["Chloe"]
+      assert_equal("not_waiting", refusal { answer(true, clock: "09:40") })
+    end
+  end
+
+  test "it can be reported from 10 minutes in until the end, once, and taken back" do
+    everyone_joins
+    assert_equal [ false, true, true, false ], %w[08:09 08:10 08:59 09:00].map { NoShows::Report.open?(place, now: at(_1)) }
+    report
+    assert_equal("not_reportable", refusal { report(clock: "08:13") })
+    travel_to(at("08:14")) { NoShows::TakeBack.new(place, now: at("08:14")).call }
+    assert_equal [ [ daniel, "Lisa took back the report that you didn't show up for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked." ] ],
+                 words("no_show_withdrawn")
+    report(clock: "08:30")
+    assert_equal 1, NoShowReport.count
+  end
+
+  test "two students report the same class: each is a report of its own, answered on its own" do
+    with_payments do
+      everyone_joins
+      report
+      report(place(:marcus), by: users(:marcus), clock: "08:15")
+      requests = travel_to(at("08:16")) { Coach::Requests.new(coach).call }[:class_no_show_reports]
+      assert_equal [ place.id, place(:marcus).id ].sort, requests.map { _1[:id] }.sort
+      travel_to(at("08:16")) { assert_operator Coach::Requests.waiting_count(coach), :>=, 2 }
+      answer(true, place(:marcus))
+      answer(false)
+      run_job(at("09:00"))
+      assert_equal({ "Priya" => 5000, "Chloe" => 5000 }, charged)
+    end
+  end
+
+  test "an adult's own place isn't named after them again, to the coach" do
+    with_payments do
+      everyone_joins
+      priya = users(:priya)
+      line = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:no_show_reports].sole[:line] }
+      report(place(:priya), by: priya)
+      assert_includes words("no_show_reported").sole.last, "Priya reported that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. "
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), now: at("08:14")).call }
+      assert_equal "Priya took back the report that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked.",
+                   words("no_show_withdrawn").sole.last
+      report(place(:priya), by: priya, clock: "08:15")
+      answer(false, place(:priya))
+      assert_equal "Priya reported that you didn't show up. You said the class went ahead.", line.("08:21")
+      place(:priya).no_show_report.update!(status: "accepted")
+      assert_equal "You agreed that you didn't show up, so Priya isn't charged.", line.("08:21")
+      place(:priya).no_show_report.update!(answered_by: nil)
+      assert_equal "You didn't answer Priya's report in time, so Priya isn't charged.", line.("08:21")
+    end
+  end
+
+  test "siblings: each child's place is reported by itself" do
+    with_payments do
+      everyone_joins
+      travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      report
+      page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:13"))
+      assert_equal [ "My coach didn't show up for Ethan" ], page.no_show_buttons.map(&:label)
+      assert_equal [ "Take back Chloe's report" ], page.no_show_take_backs.map(&:label)
+      answer(true)
+      run_job(at("09:00"))
+      assert_equal({ "Marcus" => 5500, "Priya" => 5500, "Ethan" => 5500 }, charged)
+    end
+  end
+
+  test "a place given up, also one paid for late, can't be reported" do
+    with_payments do
+      everyone_joins
+      travel_to(at("07:00")) { GroupClasses::Leave.new(@class, lisa, learner_id: learners(:chloe).id, scope: "this_class", now: at("07:00")).call }
+      assert place.late?
+      assert_equal("not_reportable", refusal { report })
+    end
+  end
+
+  test "once Daniel stopped the class for weather it can't be reported, and a waiting report doesn't stop him" do
+    with_payments do
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      travel_to(at("08:20")) { GroupClasses::WeatherStop.new(@class, now: at("08:20")).report(stopped_at: at("08:20")) }
+      assert_equal("not_reportable", refusal { report(clock: "08:21") })
+      answer(true, place(:marcus), clock: "08:30")
+      run_job(at("09:00"))
+      assert_equal({ "Priya" => 2500, "Chloe" => 2500 }, charged)
+    end
+  end
+
+  test "a month paid before monthly payments were taken out: the class's share waits, then goes back to the card" do
+    with_payments do
+      weekly = travel_to(now) do
+        GroupClasses::Create.new(coach, ActionController::Parameters.new(
+                                          starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+                                          capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } }
+                                        ), now: now).call
+      end
+      weekly.group_class_series.update!(monthly_price_cents: 18_000)
+      travel_to(now) { give_month(weekly.group_class_series, learner: learners(:marcus), payer: users(:marcus), now: now) }
+      place = weekly.places.confirmed.sole
+      assert place.monthly
+      travel_to(t("2026-12-17 08:12")) { NoShows::Report.new(users(:marcus), place, now: Time.current).call }
+      share = ClassMonthShare.find_by!(group_class: weekly)
+      run_job(t("2026-12-17 09:05"))
+      assert_equal "kept", share.reload.status
+      travel_to(t("2026-12-17 09:10")) { NoShows::Answer.new(place, agree: true, now: Time.current, by: daniel).call }
+      run_job(t("2026-12-17 09:15"))
+      assert_equal "back", share.reload.status
+      assert_equal share.cents, share.class_month.card_refunds.sum(:amount_cents)
+      assert_empty CoachEarning.where(source: "class_month")
+    end
+  end
+
+  test "the parent who paid the month hears the answer too, when the place that week is the other parent's" do
+    weekly = travel_to(now) do
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(
+                                        starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+                                        capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } }
+                                      ), now: now).call
+    end
+    weekly.group_class_series.update!(monthly_price_cents: 18_000)
+    travel_to(now) { give_month(weekly.group_class_series, learner: learners(:chloe), payer: users(:priya), now: now) }
+    GuardianLink.find_or_create_by!(parent: lisa, learner: learners(:chloe))
+    place = weekly.places.confirmed.sole
+    place.update!(payer: lisa)
+    travel_to(t("2026-12-17 08:12")) { NoShows::Report.new(lisa, place, now: Time.current).call }
+    travel_to(t("2026-12-17 09:10")) { NoShows::Answer.new(place, agree: true, now: Time.current, by: daniel).call }
+    assert_equal [ lisa, users(:priya) ].map(&:name).sort, Notification.where(kind: "no_show_accepted").map { _1.user.name }.sort
+  end
+
+  test "a family can't close their account while a report waits, and HiCoach can't pay the coach for the place" do
+    with_payments do
+      everyone_joins
+      report
+      items = travel_to(at("09:05")) { Student::CloseAccount.new(lisa, now: at("09:05")).outstanding }
+      assert_equal "A report you sent about a class is waiting for the coach's answer.", items.find { _1.code == "my_reports" }.line
+      lisa.update!(switched_off_at: at("09:06"))
+      staff = StaffMember.first
+      StaffMember.stub(:approves_payouts?, true) do
+        error = travel_to(at("09:10")) { assert_raises(Admin::Refused) { SwitchedOff.cover(place, by: staff, now: at("09:10")) } }
+        assert_match(/waiting for an answer on that class place/, error.message)
+      end
+    end
+  end
+
+  test "the coach's class says how each report stands, and Lisa can't rate the coach for a class he missed" do
+    with_payments do
+      everyone_joins
+      report
+      reports = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:no_show_reports] }
+      assert_equal [ { id: place.id, learner_name: "Chloe",
+                       line: "Lisa reported at 8:12 am that you didn't show up. If you agree, Lisa isn't charged for Chloe's place. " \
+                             "The other students' places don't change. You get no penalty point.",
+                       answer_by_line: "Answer by midnight. If you don't, Lisa isn't charged and you aren't paid for Chloe's place." } ], reports.("08:13")
+      answer(true)
+      assert_equal [ [ "You agreed that you didn't show up for Chloe, so Lisa isn't charged.", nil ] ], reports.("08:21").map { _1.values_at(:line, :answer_by_line) }
+      # Only the class could let them.
+      Lesson.where(payer: [ lisa, users(:priya) ]).update_all(status: "declined")
+      rates = ->(user) { Reviews::Allowed.call(author: users(user), coach: coach, now: at("10:00")) }
+      assert_equal [ false, true ], [ rates.(:lisa), rates.(:priya) ]
+    end
+  end
+end

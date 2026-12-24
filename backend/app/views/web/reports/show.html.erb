@@ -1,0 +1,33 @@
+<% review = @review.present? %>
+<% title = review ? Student::Reports::REVIEW_TITLE : @reports.profile_title %>
+<% content_for :title, "#{title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%# Reporting a coach's profile or one review (Web::ReportsController): what is reported, then a reason. Signed
+    out, the ways to sign in, which come back here. Nothing is hidden by a report, so nothing here says it is. %>
+<%= render "web/shared/head", back_path: @back, back_label: "Back", title: title, sheet: false %>
+
+<div class="web-detail">
+  <% if @shown %>
+    <ul class="web-reviews-list"><%= render "web/shared/review", review: @shown %></ul>
+  <% end %>
+
+  <% if !current_user %>
+    <%= render "web/shared/sign_in", heading: "Sign in to report", return_to: form_path %>
+  <% elsif @state == :reported %>
+    <p><%= review ? Student::Reports::REVIEW_REPORTED : Student::Reports::PROFILE_REPORTED %></p>
+    <a class="web-button web-button-secondary" href="<%= @back %>">Back</a>
+  <% else %>
+    <%= form_with url: "/#{@coach.slug}/report", method: :post, class: "web-box web-form", data: { keep_text: current_user.id } do %>
+      <input type="hidden" name="return_to" value="<%= @back %>">
+      <% if review %><input type="hidden" name="review" value="<%= @review.id %>"><% end %>
+      <label class="web-field">
+        <span class="web-label"><%= review ? Student::Reports::REVIEW_HINT : @reports.profile_hint %></span>
+        <textarea name="reason" rows="5" maxlength="<%= review ? ReviewReport::REASON_MAX : ProfileReport::REASON_MAX %>"<%= " required" unless review %><% if @error %> aria-invalid="true" aria-describedby="report-error"<% end %>><%= @reason %></textarea>
+        <% if @error %><span class="web-error" id="report-error" role="alert"><%= @error %></span><% end %>
+      </label>
+      <button type="submit" class="web-button"><%= Student::Reports::SEND %></button>
+    <% end %>
+  <% end %>
+</div>
+<%= render "web/shared/keep_script" %>

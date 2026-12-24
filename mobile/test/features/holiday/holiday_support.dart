@@ -13,7 +13,7 @@ Map<String, dynamic> doneBody() => example('coach_holiday_preview')
     'title': '2 lessons cancelled',
     'lines': [
       "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; "
-          "Lisa's credit is back in the package.",
+          "Lisa has the credit back.",
     ],
     'told': 'Sarah Chen and Lisa Moh have been told',
     'resume': 'Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.',

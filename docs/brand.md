@@ -59,7 +59,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   weight 600, no tracking. Joshua chose this on 9 Dec 2026, over keeping the 12px size and over
   Ink for section names. Colour: Grey, or Emerald 700 when the label says something is done
   ("Booked", "Bought"). A label on a coloured fill keeps that fill's text colour, as before: Ink
-  on Emerald 500 ("Next" on a lesson card), Emerald 800 on Emerald 50 (an empty-state card).
+  on Emerald 500 ("Next" on a lesson card, "Now" once it has started: Recommended, Claude's choice, 24 Dec 2026), Emerald 800 on Emerald 50 (an empty-state card).
   Admin table headings and the "Admin" tag follow the same rule.
 - **Icons are Material Symbols Rounded, not Lucide.** The guidelines asked for Lucide-style line
   icons; the skill flags that set as a look many AI-made sites share. Joshua compared five styles
@@ -87,7 +87,8 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   a lower silver crown with three points, the 3rd a lower bronze one, and the 4th and 5th an iron
   circlet ("for 4 and 5 i want there to be like iron circlets"). The crowns go by row even when
   students tie ("it should just be a gold silver bronze iron iron even if there are ties"); the tie
-  is still said in words. Silver, bronze and iron are colours for these crowns only (see the
+  is still said in words. The Emerald 50 row and the bolder amount are the first row's alone, also in
+  a tie (Decided, Joshua, 23 Dec 2026). Silver, bronze and iron are colours for these crowns only (see the
   palette); each metal's edge measures at least 3:1 on Paper.
   The place is also said in words to screen readers, so it never rests on the crowns alone.
 - **Boxes to type or pick in have a Grey edge** (audit 001 of the student pages, finding 1). A text
@@ -96,7 +97,10 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   example text inside a box is Grey too, not Grey 2 (3.04:1). Cards keep the Line border. The
   app's boxes have the same Grey edge and Grey example text (coach screens audit, finding 5,
   fixed 20 Dec 2026), and a switch that is off is a Paper 2 track with a Grey edge and a Grey
-  thumb, as on hicoach.app (finding 4).
+  thumb, as on hicoach.app (finding 4). The app's start times and day tiles have it too, and its boxes
+  are filled Paper (23 Dec 2026). So do its two- to four-way switches (Day / Week): Grey in the light, Grey 2 on
+  Ink, as Line was 1.14:1 and Line on dark 1.34:1. A switch that is off while it saves keeps its Grey edge
+  and still shows on or off (23 Dec 2026).
 - **Small text on the student pages** (audit 001, finding 14; Recommended: Claude's choice, 23 Dec 2026).
   A sentence that stands on its own, such as what a card pays or what cancelling costs, is `label` size,
   14/20. The 12px `caption` is for the short help inside a field, times and dates.
@@ -120,7 +124,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   Amber soft fill with Amber deep small words for a lesson that waits for the coach's answer
   (Requested, Reschedule requested); Emerald 50 fill for a booked lesson that is today; no fill
   for a lesson booked for another day; no fill and Grey words for one that is over (completed,
-  cancelled, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
+  cancelled, expired, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
   border and text) because it says something is done; Stopped by weather keeps the grey chip.
   The weight is a fill across the whole row, never a stripe down one side. Which rows get which
   weight is Recommended: Claude's choice, 21 Dec 2026.
@@ -200,7 +204,7 @@ Money lost and nothing lost (Joshua, 11 Dec 2026, for "Students away"): money a 
 | dangerOnDark | #F29A92 | An amount lost on Ink | 8.80:1 on Ink |
 | emerald100 | #CFFCE3 | The fill of a day or week that loses nothing, with emerald800 text | 6.51:1 |
 
-Amber, for "this needs your answer" (Joshua asked for it on 9 Dec 2026, for a reschedule request the coach has to answer; the values are Recommended). It is used only where the coach must act, never as decoration, so it keeps its meaning. It is a clear orange-amber so it is never mistaken for Gold.
+Amber, for "this needs your answer" (Joshua asked for it on 9 Dec 2026, for a reschedule request the coach has to answer; the values are Recommended). It is used only where the coach must act, never as decoration, so it keeps its meaning. A new booking request's "Requested" chip is amber too, as a request to move a lesson is (Decided, Joshua, 23 Dec 2026; it was Ink). It is a clear orange-amber so it is never mistaken for Gold.
 
 | Token | Hex | Role | Measured |
 | --- | --- | --- | --- |
@@ -236,7 +240,13 @@ App scale (proposed, logical px):
 | labelStrong | Plus Jakarta Sans | 14 / 20 | 600 | 0 | Section and status labels, in sentence case (replaced the uppercase eyebrow on 9 Dec 2026; see "Design rules") |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
 
-Support system text scaling; don't clamp text, let containers grow.
+Support system text scaling; don't clamp text, let containers grow. On the student pages the sizes are written
+in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
+phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026), also when the
+phone itself draws text larger. On a narrow screen with large text the edges shrink from 20 to 12px and what stands
+side by side is stacked (`web_large_text.css`; Recommended: Claude's choice, 24 Dec 2026). In the coach
+app the calendar a day is picked from stops growing at 130%: seven days share a phone's width, and at 200% "10"
+broke in two (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Shape, spacing, elevation, icons
 
@@ -262,12 +272,27 @@ above; gradients, glows and stock photos stay out.
 1. **One dark area per screen.** An Ink band at the top holds the screen's most important thing,
    not just a title. Home: this month's money (Month to date in Sora 34 on Emerald 400, the
    wallet, the bar against the best month, when to withdraw). Schedule: the title and both
-   switches. Sign-in: the whole screen is Ink.
-2. **Grey page, light cards.** Screens sit on Paper 2; cards and lists are Paper with a Line
-   border, so they stand out by colour rather than by lines alone.
+   switches. Sign-in: the whole screen is Ink. Students (with how many) and Messages (with New
+   message) have the band on a phone too (Decided, Joshua, 23 Dec 2026), so all five coach tabs do;
+   on a computer their title is on the page (`HcTabBand`).
+   **One kind of page top** (Decided, Joshua, 23 Dec 2026): every page opened from another, in the coach
+   app as in the student app, has the same Ink band: Back, the title, then a line under it. A small word
+   such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
+   choice, 23 Dec 2026. The band scrolls away with the page and the strip behind the phone's clock stays
+   Ink. A step that is given up has a cross (Close) in place of Back. On a computer the side menu is
+   the dark area, so the same top is drawn on the page, in Ink words. The pages opened from Sign in
+   (email, forgotten password, a code to type) have it too. A page with a fixed name shows it while it
+   loads and when it can't load. In code: `HcInnerPage` with `HcPageBand`.
+2. **Grey page, light cards.** Screens sit on Paper 2, the coach's inner pages too (Decided, Joshua,
+   23 Dec 2026); cards and lists are Paper with a Line border, so they stand out by colour rather than
+   by lines alone. A box straight on the page is Paper, not Paper 2. On a computer a page that is one
+   column sits in the middle beside the menu, the Students list and the wallet's Balance included
+   (Decided, Joshua, 23 Dec 2026).
 3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
    the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
-   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. Emerald is
+   confirmed lesson's time block, and the days between a holiday's first and last. Anything waiting, done or cancelled stays Paper 2. The block is as wide
+   at every hour, and a Paper 2 one has a Line edge, as Paper 2 is also the page's colour (Recommended:
+   Claude's choice, 23 Dec 2026). Emerald is
    never decoration.
 4. **Numbers lead.** Money, times and counts use Sora, large enough to be the first thing seen.
 5. **Faces.** People show their photo, or their initial when there is none. Student photos
@@ -286,12 +311,16 @@ above; gradients, glows and stock photos stay out.
 | --- | --- |
 | Primary button | Emerald 500 fill, Ink text 18px semibold, radius 13px, padding 14px |
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
+| Text button | No fill or edge, Emerald 700 semibold text: a quiet way out ("Go back", "Keep the lesson", "Not now") or an action at the top of a page. Never Ink, so it reads as a button |
+| A button that can't be undone | Paper fill, 1.5px Danger edge, Danger text, in a sheet and in a question over a page ("Cancel lesson", "Delete", "Leave" without saving); the way out beside it is a text button. Both as in `design/system/project/components/Button/README.md` |
 | Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7×14px, radius 100px, tap area ≥ 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |
 | "ID checked" badge | The same circle as an outline only: 2px stroke and check in the words' green, no fill; "ID checked" (Recommended: Claude's choice, 22 Dec 2026) |
 | Coach card | White, 1px Line, radius 18–22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
 
-States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, Grey text), loading, focus ring (2px Emerald 700, web only).
+States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, 1px Line border, Grey text), loading, focus ring (2px Emerald 700, web only).
+On Ink the ring is Emerald 400: 9.84:1, where Emerald 700 is 3.64:1. In a browser Tab goes through the screen and then the side menu,
+and what it reaches is scrolled into view (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Accessibility
 
@@ -315,6 +344,10 @@ Emerald text on light uses Emerald 700, never 500. Grey2 only for disabled and p
 text. Gold on light is decoration only; gold text works on Ink (8.26:1). Never signal state
 by colour alone.
 
+A chart colour under 3:1 on its card gets a 1px Emerald 700 edge, in the chart and in its key. What a
+choice will do is at least 14px. The repeat mark ("Every Sat") is Grey, as Emerald words read as a
+link. The bar for the open tab sits under the tab's own name. (Recommended: Claude's choice, 23 Dec 2026.)
+
 ## Voice and UI copy
 
 To coaches, HiCoach sounds like a sharp business partner: practical, data-led and on their side.
@@ -326,6 +359,8 @@ To students and parents it stays welcoming and trustworthy. Never childish, loud
 - Calm on errors: say what happened and the next step ("Payment didn't go through. Try another card.").
 - Sentence case for buttons, titles and labels; no exclamation marks in UI.
 - One name for each thing: coach, student, lesson, package, booking.
+- One way to write a lesson's time: "9:00 to 10:00 am", or "11:00 am to 12:00 pm" across noon
+  (Recommended: Claude's choice, 23 Dec 2026). Weekly hours keep their dash: "7:00 am – 10:00 am".
 - No dead ends (Decided by Joshua, 6 Dec 2026): where a screen would be empty, show the next useful
   fact or one action that changes it, never just "nothing here". Examples: no lessons today shows the
   next lesson, or "Send a lesson link"; no requests says the coach is caught up and offers "Share your

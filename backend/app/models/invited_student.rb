@@ -1,6 +1,6 @@
 # Someone a coach is inviting to their booking page by WhatsApp (spec, "Lesson links and Invite: answers
 # of 7 Dec 2026"). Kept on the server so "Sent" shows on any of the coach's devices; cleared 90 days
-# after being added (InvitedStudent.clear_old!), or when the student joins (slice 7).
+# after being added (InvitedStudent.clear_old!), or when they join the coach's Students (CoachStudent).
 class InvitedStudent < ApplicationRecord
   KEPT_FOR = 90.days
 

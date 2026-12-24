@@ -34,7 +34,7 @@ class Api::V1::Coach::ReviewsTest < ActionDispatch::IntegrationTest
     screen
     assert_equal [], body["reviews"]
     assert_equal "No reviews yet", body.dig("rating", "line")
-    assert_equal "No reviews yet. Students who have had a lesson with you can rate you from their lesson.", body["empty_line"]
+    assert_equal "Students who have had a lesson with you can rate you from their lesson.", body["empty_line"]
   end
 
   test "only reviews about Daniel; one staff hid and one by a switched-off author are left out" do

@@ -34,6 +34,40 @@ module SkippedWeeks
       assert_equal week.id, boxing_day(at: t("2027-01-23 10:59")).id
     end
 
+    # Nothing is booked for the week, so its own page is where to pick again, not a new lesson at the booking page's price.
+    test "another time that came to nothing sends the parent back to the week's page while one can be picked, then to the booking page" do
+      travel_to now
+      CoachSport.create!(coach_profile: coach, sport: series.sport, hourly_rate_cents: 8000)   # his booking page is open
+      time = free_times(1).first
+      lesson = ask([ time ])
+      week, book = "/my/weeks/#{series_weeks(:chloe_dec_26_holiday).id}", "/my/coaches/daniel-reyes/book"
+      note = ->(kind) do
+        said = Push::Words.for(Notify.record(user: lisa, kind: kind, lesson: lesson, data: { starts_at: time.iso8601, ends_at: (time + 1.hour).iso8601 }))
+        [ said.body[/Pick .*/], said.address.split("?").first ]
+      end
+      button = ->(user) do
+        page = Student::LessonPage.new(Lesson.find(lesson.id), user, now: Time.current)
+        Student::App::Changes.other_times(page, week: page.skipped_week)&.fetch(:address)&.split("?")&.first
+      end
+      assert_nil button.(lisa), "it still waits"
+
+      lesson.update!(status: "declined")
+      pick = [ "Pick another time for the skipped week.", week ]
+      assert_equal [ pick, [ "Pick a new time for the skipped week.", week ], pick ], %w[booking_declined time_taken request_expired].map(&note)
+      assert_equal week, button.(lisa)
+
+      # Another time asked for since: the week is taken care of.
+      again = ask([ free_times(2).last ])
+      assert_equal [ "Pick another time on Daniel's booking page.", book ], note.("booking_declined")
+      Requests::TakeBack.new(lisa, again, now: now).call
+      assert_equal pick, note.("booking_declined")
+
+      travel_to t("2027-01-23 11:00")
+      assert_equal [ [ "Pick another time on Daniel's booking page.", book ], [ "Pick a new time on Daniel's booking page.", book ] ],
+                   %w[booking_declined time_taken].map(&note)
+      assert_equal book, button.(lisa)
+    end
+
     test "with travel time, a time next to another lesson is neither shown nor taken" do
       next_to_chloe = t("2027-01-02 10:00")   # Chloe's own lesson is at 11:00 that day
       assert_includes free_times(200), next_to_chloe
@@ -50,6 +84,22 @@ module SkippedWeeks
       assert_equal [ half_past, half_past + 1.hour ], ask([ half_past ]).then { [ _1.starts_at, _1.ends_at ] }
     end
 
+    # The figures in the words are what the lesson asked for then costs.
+    test "the page says the distance charge, and the price of a time after a price rise" do
+      series.update!(surcharge_cents: 1000, surcharge_km: 5, next_rate_cents: 9000, next_rate_from: t("2027-01-01 00:00"))
+      said = Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last
+      assert_includes said, "The lesson costs S$80, or S$90 if every time you pick is on or after Fri 1 Jan, plus a S$10 distance charge, as the weekly lesson does."
+      coach.update!(reschedule_times_limit: 1)
+      said = Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last
+      assert_includes said, "The lesson costs S$80, or S$90 for a time from Fri 1 Jan, plus a S$10 distance charge, as the weekly lesson does."
+      before, after = free_times(200).partition { _1 < series.next_rate_from }.map(&:first)
+      [ [ before, 9000 ], [ after, 10_000 ] ].each do |time, cents|
+        lesson = ask([ time ])
+        assert_equal cents, Lessons::Payment.new(lesson, now: now).card_cents
+        Requests::TakeBack.new(lisa, lesson, now: now).call
+      end
+    end
+
     # Spec, "Promo codes", rule 15: a code stays on a lesson that changes.
     test "another time keeps the weekly lesson's promo code, and the page says the price after it" do
       code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50)
@@ -57,6 +107,15 @@ module SkippedWeeks
       assert_includes Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last, "The lesson costs S$40, as the weekly lesson does."
       lesson = ask(free_times(1))
       assert_equal [ code, 4000 ], [ lesson.promo_code, PromoCodes::Price.after_cents(lesson.promo_code, lesson.price_cents) ]
+    end
+
+    test "another time keeps the most a HiCoach code takes off the weekly lesson, or none when that was agreed" do
+      series.update!(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50), promo_most_cents: nil)
+      lesson = ask(free_times(1))
+      assert_nil lesson.promo_most_cents
+      lesson.update!(status: "declined")
+      series.update!(promo_most_cents: 8000)
+      assert_equal 8000, ask(free_times(1), at: now + 1.minute).promo_most_cents
     end
 
     test "a first-lesson-only code goes on another time only while no lesson has taken it" do
@@ -102,6 +161,7 @@ module SkippedWeeks
       times = free_times(3)
       assert_equal "book_times", refusal([]).code
       assert_equal "book_times", refusal([ nil ]).code
+      assert_equal [ "Pick at least one time.", "Pick no more than 12 times." ], [ refusal([]), refusal([ t("2026-12-15 07:00") ] * 13) ].map(&:message)
       assert_equal "slot_not_offered", refusal([ t("2026-12-15 03:00") ]).code
       assert_equal "slot_not_offered", refusal([ times.first, times.first ]).code
       assert_equal "slot_not_offered", refusal([ t("2027-01-20 07:00") ]).code, "more than 4 weeks ahead"
@@ -142,6 +202,33 @@ module SkippedWeeks
       assert_equal [ "asked_for_another_time", "Tom Lee", "2026-12-26" ], note.data.values_at("change", "parent_name", "skipped_date")
     end
 
+    test "the other parent asks: both are told Daniel's answer, and only Lisa once she removes him" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)
+      time = free_times(1).first
+      told = lambda do |kind, people: [ lisa, tom ], &answer|
+        lesson = ask([ time ], user: tom, week: boxing_day(tom))
+        answer.call(lesson)
+        assert_equal people.to_set, Notification.where(kind: kind, lesson: lesson).map(&:user).to_set, kind
+      end
+      told.call("booking_declined") { ::Requests::DeclineBooking.new(coach, _1, now: now).call }
+      told.call("request_expired") { ::Requests::Lapse.new(now: time - 1.hour).call }
+      told.call("time_taken") do
+        marcus = create_request(learner: :marcus, starts_at: time, ends_at: time + 1.hour, created_at: now)
+        ::Requests::AcceptBooking.new(coach, marcus, now: now).call
+        marcus.update!(status: "declined")
+      end
+      told.call("booking_accepted") do |lesson|
+        ::Requests::AcceptBooking.new(coach, lesson, now: now).call
+        assert_equal tom, lesson.events.first.user, "its history says who asked"
+        Lessons::CancelByStudent.new(lisa, lesson.reload, scope: "this_lesson", now: now).call
+      end
+      told.call("booking_declined", people: [ lisa ]) do |lesson|
+        ParentLinks.remove(lisa, chloe, tom.id)
+        ::Requests::DeclineBooking.new(coach, lesson, now: now).call
+      end
+    end
+
     test "Daniel accepts one of the times: the lesson is booked there" do
       times = free_times(2)
       lesson = ask(times)
@@ -163,6 +250,7 @@ module SkippedWeeks
       marcus = create_request(learner: :marcus, starts_at: first, ends_at: first + 1.hour, created_at: now)
       ::Requests::AcceptBooking.new(coach, marcus, now: now).call
       assert_equal "waiting_for_coach", lesson.reload.status
+      lesson.learner.update!(name: "Chloe Moh")
       entry = ::Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == lesson.id }
       assert_equal [ false, true ], entry[:times].map { _1[:free] }
       assert_equal "Instead of Chloe's Sat 26 Dec lesson, which was skipped.", entry[:make_up_line]

@@ -10,7 +10,6 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
-import '../../core/widgets/new_lesson_button.dart';
 import '../rain/rain.dart';
 import 'schedule_controller.dart';
 import 'week_view.dart';
@@ -22,11 +21,13 @@ class LessonListView extends StatelessWidget {
     super.key,
     required this.kind,
     required this.state,
+    required this.now,
     required this.onMore,
   });
 
   final LessonListKind kind;
   final LessonListState state;
+  final DateTime now;
   final VoidCallback onMore;
 
   @override
@@ -41,7 +42,7 @@ class LessonListView extends StatelessWidget {
         if (lastDay != null) {
           children.add(const SizedBox(height: HiCoachShape.space12));
         }
-        children.add(HcSectionLabel(SgFormat.day(day)));
+        children.add(HcSectionLabel(SgFormat.pastDay(day, now)));
         children.add(const SizedBox(height: HiCoachShape.space8));
         lastDay = day;
       } else {
@@ -67,7 +68,7 @@ class LessonListView extends StatelessWidget {
         HiCoachShape.space20,
         HiCoachShape.space16,
         HiCoachShape.space20,
-        HiCoachShape.space20 + NewLessonButton.clearance,
+        HiCoachShape.space20,
       ),
       children: [
         if (lessons.isEmpty)

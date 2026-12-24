@@ -11,11 +11,21 @@ module Student
     DISCONNECT_PATH = "#{PATH}/disconnect".freeze
     TURN_OFF_PATH = "#{PATH}/turn_off".freeze
     APPLE_SYNC = "https://calendar.google.com/calendar/syncselect".freeze
-    DISCONNECTED = "Google Calendar disconnected.".freeze
+    # After disconnecting, by where the coming lessons are (GoogleCalendar::Disconnect#call).
+    DISCONNECTED = {
+      "gone" => "Google Calendar disconnected.",
+      "soon" => "Google Calendar disconnected. Your coming lessons are still in it for now. HiCoach takes them out once Google answers.",
+      "left" => "Google Calendar disconnected, but your coming lessons may still be in it. To remove them, delete the calendar " \
+                "called HiCoach in Google Calendar, or connect again later and then disconnect."
+    }.freeze
 
     # What happened on Google's page, as Google sends the student back (?calendar=).
     RESULTS = {
       "connected" => "Google Calendar connected. Your lessons appear in it within a minute.",
+      "connected_soon" => "Google Calendar connected. Your coming lessons are also still in the Google account you used before. " \
+                          "HiCoach takes them out once Google answers.",
+      "connected_left" => "Google Calendar connected, but your coming lessons may still be in the Google account you used before too. " \
+                          "To remove them, delete the calendar called HiCoach in that account's Google Calendar.",
       "cancelled" => "Nothing was connected. You can connect any time.",
       "not_allowed" => "HiCoach needs every box ticked on Google's page. Connect again and leave them all ticked.",
       "expired" => "That took too long. Connect again.",
@@ -91,7 +101,7 @@ module Student
         .fetch(state, "Not connected")
     end
 
-    def off_line = "Connecting Google Calendar isn't available yet."
+    def off_line = "Connecting Google Calendar isn't available yet"
     # Switched off, the page still leads somewhere: the lessons, where each one's day and time are.
     def off_next_line = "Until then, your lessons and their times are under Lessons."
     def off_next_label = "See your lessons"
@@ -109,13 +119,14 @@ module Student
     def heading = shown == "apple" ? PhoneCalendars::Section::TITLE : title
     def heading_line = shown == "apple" ? WEB_APPLE_LINE : intro
     # What turning Apple Calendar off does (a coach's words for a login that coaches).
-    def turn_off_line = @user.coach_profile ? WEB_COACH_OFF_LINE : WEB_STUDENT_OFF_LINE
+    # A browser can't see what is in the calendar on the iPhone, so it always says what else goes.
+    def turn_off_line = "#{@user.coach_profile ? WEB_COACH_OFF_LINE : WEB_STUDENT_OFF_LINE} #{PhoneCalendars::Section::OWN_EVENTS_LINE}"
 
     # The page's labels.
     def title = "Google Calendar"
     def connect_label = OFFER_BUTTON
     def disconnect_label = "Disconnect"
-    def apple_link_label = "Google's page"
+    def apple_link_label = "Open Google's page"
     def connected_line = "Connected to #{account}."
     def lost_line = "Google stopped HiCoach's access to your calendar. Connect again to keep your lessons in it."
     def keep_line = "Deleting a lesson in Google Calendar doesn't cancel it, and HiCoach won't put it back. Move or cancel lessons here in HiCoach."

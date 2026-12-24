@@ -1,5 +1,6 @@
 {
   "count_line": "3 students",
+  "invited_line": null,
   "packages_on_offer": true,
   "students": [
     {
@@ -15,7 +16,8 @@
       "last_lesson_on": null,
       "last_lesson": null,
       "next_lesson": "Sat 19 Dec, 9:00 am",
-      "credit": []
+      "credit": [],
+      "shut_line": null
     },
     {
       "learner_id": "5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d02",
@@ -32,7 +34,8 @@
       "next_lesson": "Sat 12 Dec, 11:00 am",
       "credit": [
         { "line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027", "package_used": 0.7 }
-      ]
+      ],
+      "shut_line": null
     },
     {
       "learner_id": "5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d03",
@@ -49,7 +52,8 @@
       "next_lesson": null,
       "credit": [
         { "line": "James has 2 h 30 min of tennis credit left, 1 h expires 31 Dec", "package_used": null }
-      ]
+      ],
+      "shut_line": null
     }
   ]
 }

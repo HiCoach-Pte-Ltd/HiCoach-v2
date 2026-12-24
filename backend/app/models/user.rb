@@ -12,6 +12,7 @@ class User < ApplicationRecord
   has_many :guardian_links, foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy
   has_many :learners, dependent: :nullify
   has_many :calendar_connections, dependent: :destroy
+  has_many :apple_links, dependent: :destroy
   has_many :calendar_busy_blocks, dependent: :destroy
   has_many :notifications, dependent: :delete_all
   has_many :payment_cards, dependent: :destroy
@@ -28,10 +29,23 @@ class User < ApplicationRecord
   NAME_MAX = 80
   NAME_ASK = "Type your name, up to #{NAME_MAX} characters.".freeze
 
-  # The name as typed, tidied, or nil when it is empty or too long.
+  # The name as typed, tidied. Refused (invalid_name) when it is empty, too long or holds a blocked word.
   def self.given_name(text)
     name = text.to_s.squish
-    name if name.present? && name.length <= NAME_MAX
+    raise Requests::Refused.new("invalid_name", NAME_ASK) unless name.present? && name.length <= NAME_MAX
+
+    BlockedWords.check!(name, code: "invalid_name")
+    name
+  end
+
+  # Takes the name the person typed (given_name), for the login and for their own learner, the name their coaches
+  # see on lessons and in the student list. Their children keep theirs.
+  def take_name!(text)
+    name = self.class.given_name(text)
+    transaction do
+      update!(name: name, name_needed: false)
+      learners.each { _1.update!(name: name) }
+    end
   end
   # "+6591234567" (WhatsappNumber.normalize); nil until the person has been asked.
   validates :whatsapp_number, format: { with: WhatsappNumber::FORMAT }, allow_nil: true
@@ -52,8 +66,6 @@ class User < ApplicationRecord
   end
 
   # Brought over from the old app by the v1 import (Import::V1::People records each one).
-  # shortcut: v1_imports has no index on v2_id; this reads the whole table, which holds one row per
-  # moved record. Add an index on (v2_table, v2_id) if a check that calls this becomes slow.
   def moved_from_v1?
     V1Import.exists?(v2_table: "users", v2_id: id)
   end
@@ -61,6 +73,9 @@ class User < ApplicationRecord
   def has_role?(role)
     roles.include?(role.to_s)
   end
+
+  # Whether they can sign in with a password: not with Google or Apple only.
+  def password_set? = encrypted_password.present?
 
   # Passwords are optional (social login), so skip Devise's password presence check.
   def password_required?

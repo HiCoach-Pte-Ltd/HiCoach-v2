@@ -3,6 +3,7 @@ class Learner < ApplicationRecord
   has_many :guardian_links, dependent: :destroy
   has_many :coach_students, dependent: :destroy
   has_many :student_notes, dependent: :destroy
+  has_many :student_holidays, dependent: :destroy
 
   validates :name, presence: true
   # A child's birth year (Children); empty for adults and for children added before it was asked.

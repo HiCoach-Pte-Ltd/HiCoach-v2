@@ -23,14 +23,15 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "Chloe's holiday, Sat 19 Dec – Sat 9 Jan", "Lisa is told.", nil, "Set holiday" ],
                  body.values_at("title", "told_line", "waive", "button")
-    assert_equal [ [ "Sat 19 Dec, 11:00 am", "Cancelled. Nothing is charged." ], [ "Sat 2 Jan, 11:00 am", "Cancelled. Nothing is charged." ],
+    assert_equal [ [ "Sat 19 Dec, 11:00 am", "Cancelled. Nothing is charged. 1 h of credit goes back to Lisa's credits." ],
+                   [ "Sat 2 Jan, 11:00 am", "Cancelled. Nothing is charged. 1 h of credit goes back to Lisa's credits." ],
                    [ "Sat 9 Jan, 11:00 am", "No lesson that week." ] ], body["lines"].map { _1.values_at("title", "detail") }
     assert_equal [ "Chloe's weekly lesson starts again on Sat 16 Jan." ], body["resume_lines"]
   end
 
   test "a late lesson shows its charge and the switch" do
     as_coach(:get, "#{PATH}/preview", dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-12"))
-    assert_equal [ "Cancelled. It's inside your cancellation window, so Lisa is charged.", true ],
+    assert_equal [ "Cancelled. It's inside your cancellation window, so Lisa's 1 h of credit for the lesson is used.", true ],
                  body["lines"].sole.values_at("detail", "charged")
     assert_equal({ "label" => "Waive the late charges", "detail" => "Lisa is still charged and gets each lesson back as credit with you." },
                  body["waive"])
@@ -43,6 +44,11 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal [ coach_profiles(:daniel), 60 ], [ holiday.coach_profile, lessons(:chloe_today).reload.cancellation.waived_minutes ]
     assert_equal "Chloe's holiday, Sat 12 – Sun 13 Dec, is set. Lisa has been told.", body["notice"]
     assert_equal [ holiday.id, "Chloe", "Sat 12 – Sun 13 Dec" ], body["holiday"].values_at("id", "learner_name", "dates")
+
+    assert_same_when_sent_again(at: now + 1.minute)
+    # The late charge was waived, so asking for the holiday without it is something else.
+    as_coach(:post, PATH, dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-13", waive: false))
+    assert_response :conflict
 
     as_coach(:get, PATH)
     assert_equal [ holiday.id ], body["holidays"].map { _1["id"] }
@@ -69,6 +75,34 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     as_coach(:patch, "#{PATH}/#{id}", { starts_on: "2026-12-19", ends_on: "2026-12-26" })
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec. 2 lessons are back on. Lisa has been told.", body["notice"]
     assert_equal "2026-12-26", body.dig("holiday", "ends_on")
+    assert_same_when_sent_again(at: now + 1.minute, except: [ "notice" ])
+    assert_equal "The holiday is now Sat 19 – Sat 26 Dec. Lisa has been told.", body["notice"]
+  end
+
+  test "changed by Lisa since the review: nothing moves, today's late lesson is not charged; read again, it does what the review says" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    longer = { starts_on: "2026-12-12", ends_on: "2026-12-26" }
+    as_coach(:get, "#{PATH}/#{id}/change_preview", longer)
+    seen = body.slice("seen_starts_on", "seen_ends_on")
+    assert_equal %w[2026-12-19 2027-01-09], seen.values
+    travel_to(now) { StudentHolidays::Change.new(StudentHoliday.find(id), by: users(:lisa), now: now, dates: [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ]).call }
+
+    moved = -> { [ Lesson, Cancellation, CreditUse, CardPayment, SeriesWeek, StudentHoliday, Notification ].map { |m| m.order(:id).map(&:attributes) } }
+    assert_no_changes(moved) do
+      as_coach(:patch, "#{PATH}/#{id}", longer.merge(seen, waive: false))
+      assert_equal [ 409, "holiday_changed", "Nothing was done: somebody changed this, after you opened it. The dates now: Sat 19 Dec – Sat 2 Jan." ],
+                   [ response.status, *body["error"].values_at("code", "message") ]
+      as_coach(:delete, "#{PATH}/#{id}", seen)
+      assert_equal "holiday_changed", body.dig("error", "code")
+    end
+
+    as_coach(:get, "#{PATH}/#{id}/change_preview", longer)
+    assert_equal [ [ "Sat 12 Dec, 11:00 am", true ] ], body["lines"].select { _1["charged"] }.map { _1.values_at("title", "charged") }
+    as_coach(:patch, "#{PATH}/#{id}", longer.merge(body.slice("seen_starts_on", "seen_ends_on"), waive: false))
+    assert_response :ok
+    assert_equal [ "cancelled", true, "confirmed" ],
+                 [ lessons(:chloe_today).reload.status, lessons(:chloe_today).cancellation.charged?, lessons(:chloe_jan_2).reload.status ]
   end
 
   test "only Daniel's students and his own holidays for them" do

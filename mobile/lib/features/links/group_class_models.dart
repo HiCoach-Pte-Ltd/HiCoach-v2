@@ -1,6 +1,7 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../places/place_models.dart';
+import 'class_no_show.dart';
 import 'late_cancel.dart';
 import 'link_models.dart';
 
@@ -256,10 +257,12 @@ class GroupClassDetails {
     this.listed,
     this.hiddenFrom = const [],
     this.cancelChoices = const [],
+    this.editChoices = const [],
     this.cancelLine,
     this.cancelledLine,
     this.calendarFileUrl,
     this.lateCancels = const [],
+    this.noShowReports = const [],
     this.canReportWeather = false,
     this.canShare = true,
     this.weatherLine,
@@ -322,6 +325,10 @@ class GroupClassDetails {
   /// of a weekly class; empty when the class can't be cancelled any more.
   final List<CancelChoice> cancelChoices;
 
+  /// Which classes a new title or description can be for: one for a one-off
+  /// class, two for a week of a weekly class; empty once it is over.
+  final List<({String scope, String label})> editChoices;
+
   /// Under the choices: "Its 3 students are told, and nobody is charged."
   final String? cancelLine;
 
@@ -335,6 +342,9 @@ class GroupClassDetails {
   /// The students who cancelled late and pay for their place, with the
   /// coach's choice about each while there is one.
   final List<LateCancel> lateCancels;
+
+  /// Students' reports that the coach didn't show up, waiting and settled.
+  final List<ClassNoShow> noShowReports;
 
   /// The class is on, so the coach can say that weather stopped it.
   final bool canReportWeather;
@@ -394,6 +404,17 @@ class GroupClassDetails {
       cancelChoices: j.containsKey('cancel_choices')
           ? jsonList(j, 'cancel_choices', CancelChoice.fromJson)
           : const [],
+      // Not sent by a server from before a class's words could be changed.
+      editChoices: j.containsKey('edit_choices')
+          ? jsonList(
+              j,
+              'edit_choices',
+              (c) => (
+                scope: jsonString(c, 'scope'),
+                label: jsonString(c, 'label'),
+              ),
+            )
+          : const [],
       cancelLine: j.containsKey('cancel_line') ? _text(j, 'cancel_line') : null,
       cancelledLine: j.containsKey('cancelled_line')
           ? _text(j, 'cancelled_line')
@@ -405,6 +426,10 @@ class GroupClassDetails {
       // Not sent by a server from before cancelling late was charged.
       lateCancels: j.containsKey('late_cancels')
           ? jsonList(j, 'late_cancels', LateCancel.fromJson)
+          : const [],
+      // Not sent by a server of before 23 Dec 2026.
+      noShowReports: j.containsKey('no_show_reports')
+          ? jsonList(j, 'no_show_reports', ClassNoShow.fromJson)
           : const [],
       canReportWeather:
           j.containsKey('can_report_weather') &&

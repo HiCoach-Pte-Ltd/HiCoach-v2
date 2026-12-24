@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -7,16 +8,50 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
+
+/// What was typed in each chat and not sent, by the chat's id, for when the
+/// coach comes back to it. Gone once the app closes or somebody else signs in;
+/// a browser asks before a refresh takes it.
+class _HalfTyped {
+  final _words = <String, String>{};
+  bool _over = false;
+
+  String? operator [](String chat) => _words[chat];
+
+  void operator []=(String chat, String words) {
+    // An open chat closes after the sign-out that ended these.
+    if (_over) return;
+    words.trim().isEmpty ? _words.remove(chat) : _words[chat] = words;
+    TypedText.askBeforeRefresh(this, unsaved: _words.isNotEmpty);
+  }
+
+  void end() {
+    _over = true;
+    TypedText.askBeforeRefresh(this, unsaved: false);
+  }
+}
+
+final _halfTypedProvider = Provider((ref) {
+  ref.watch(
+    sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+  );
+  final halfTyped = _HalfTyped();
+  ref.onDispose(halfTyped.end);
+  return halfTyped;
+});
 
 /// What the "+" beside the box offers.
 enum _Add { lesson, bookingPage, whatsapp }
@@ -44,39 +79,86 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final _text = TextEditingController(text: widget.draft);
+  late final _HalfTyped _halfTyped;
+  late final _text = TextEditingController(
+    text: widget.draft ?? _halfTyped[widget.id],
+  );
   bool _sending = false;
   bool _loadingEarlier = false;
   String? _error;
 
+  /// A message whose answer was lost on the way.
+  ChatSending? _unsure;
+
+  late final _provider = chatThreadProvider(widget.id);
+
+  @override
+  void initState() {
+    super.initState();
+    _halfTyped = ref.read(_halfTypedProvider);
+    _text.addListener(_keep);
+  }
+
+  /// Words the chat opened with come back with the page (`_draft`), so they
+  /// aren't lost by a refresh until they are changed.
+  void _keep() =>
+      _halfTyped[widget.id] = _text.text == widget.draft ? '' : _text.text;
+
   @override
   void dispose() {
+    // One on its way may arrive: kept, it could be sent twice.
+    _halfTyped[widget.id] = _sending ? '' : _text.text;
     _text.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (_text.text.trim().isEmpty || _sending) return;
+    final sending = ChatSending(_text, _shown);
     setState(() {
       _sending = true;
       _error = null;
+      _unsure = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final chat = ref.read(_provider.notifier);
     try {
-      await ref.read(chatThreadProvider(widget.id).notifier).send(text);
-      if (mounted) _text.clear();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+      await keepUntilDone(context, _provider, () => chat.send(sending.text));
+      if (!mounted) return;
+      sending.clear();
+      // The message showing up in the chat isn't read out by itself.
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Sent',
+        TextDirection.ltr,
+      );
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
+      // No answer, or a broken one: the message may be in the chat already, or
+      // show up when the connection is back.
+      if (e is ApiError && (e.status == 0 || e.status >= 500)) {
+        _unsure = sending;
+        _checkUnsure();
       }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  List<ChatMessage> get _shown =>
+      ref.read(_provider).value?.messages ?? const [];
+
+  /// A message that was sent although its answer never came leaves the box,
+  /// so it isn't sent twice.
+  void _checkUnsure() {
+    final unsure = _unsure;
+    if (unsure == null || !unsure.landedIn(_shown)) return;
+    unsure.clear();
+    setState(() {
+      _unsure = null;
+      _error = null;
+    });
   }
 
   Future<void> _earlier() async {
@@ -102,20 +184,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Runs something the API may refuse, showing its reason above the box.
+  /// Runs something the API may refuse, showing its reason above the box, or
+  /// over the page a coach who has left the chat is on.
   Future<void> _try(Future<void> Function() action) async {
     setState(() => _error = null);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      await keepUntilDone(context, _provider, action);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     }
   }
 
@@ -180,6 +258,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final state = ref.watch(chatThreadProvider(widget.id));
+    ref.listen(_provider, (_, _) => _checkUnsure());
     final thread = state.value;
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;
@@ -187,16 +266,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final Widget body;
     if (thread != null) {
       body = ChatMessageList(
+        other: thread.firstName,
         messages: thread.messages,
         hasEarlier: thread.earlier != null,
         loadingEarlier: _loadingEarlier,
         onEarlier: _earlier,
-        emptyLine: 'No messages yet. Say hello to ${thread.firstName}.',
-        card: (card) => ChatCardView(
+        emptyLine: thread.blocked == null
+            ? 'No messages yet. Say hello to ${thread.firstName}.'
+            : 'No messages yet.',
+        card: (card, saidBy) => ChatCardView(
           key: card.lessonId == null
               ? null
               : ValueKey('chat-card-${card.lessonId}'),
           card: card,
+          saidBy: saidBy,
           onTap: switch (card.lessonId) {
             null => null,
             final lessonId => () => context.push(Routes.lesson(lessonId)),
@@ -205,19 +288,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     } else if (state.hasError && !signedOut) {
       body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              "Couldn't load this chat.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-            ),
-            const SizedBox(height: HiCoachShape.space16),
-            OutlinedButton(
-              onPressed: () => ref.invalidate(chatThreadProvider(widget.id)),
-              child: const Text('Try again'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(HiCoachShape.margin),
+          child: HcNotLoaded(
+            error: state.error,
+            failed: "Couldn't load this chat.",
+            onRetry: () => ref.invalidate(chatThreadProvider(widget.id)),
+            wayOnLabel: 'Go to your messages',
+            wayOn: Routes.messages,
+          ),
         ),
       );
     } else {
@@ -227,6 +306,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
+        // The header reaches under the clock itself.
+        top: false,
         child: Column(
           children: [
             ChatHeader(
@@ -236,7 +317,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onBack: _back,
               onMenu: thread == null ? null : () => _menu(thread),
             ),
-            Divider(color: c.line),
             Expanded(child: body),
             if (thread != null && thread.blocked != null)
               ChatBlockedNotice(

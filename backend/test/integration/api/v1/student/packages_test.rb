@@ -49,6 +49,12 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "label" => "Your packages", "api_path" => PACKAGES }, card["packages"])
   end
 
+  test "the credit that booked lessons hold is said beside what is left to book with" do
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:30"))
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ "8 h 30 min of credit until 11 Dec 2027", "Another 1 h 30 min is kept for your coming lessons." ], body["coaches"].sole["credit_lines"]
+  end
+
   test "Lisa turns it off and on again; each sent twice answers the same and changes nothing more" do
     give_card(lisa)
     2.times do
@@ -148,6 +154,9 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
           assert_equal "Your 10 hours of tennis renews automatically. The next package is being bought now for S$955.", body["notice"]
         end
       end
+      # Read again before it is bought, it doesn't promise a later charge as well.
+      get PACKAGES, headers: lisa_headers
+      assert_equal "Your 10 hours of tennis renews automatically.", packages.sole["line"]
       perform_enqueued_jobs(only: RenewPackageJob)
       assert_equal 95_500, PackagePurchase.paid.find_by!(renewed_from: @purchase).price_cents
 
@@ -168,6 +177,11 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
     get PACKAGES, headers: lisa_headers
     assert_nil packages.sole["renew_now_line"]
+    # On, it says what his yes takes: nothing is left to book.
+    @purchase.update!(auto_renew: true)
+    with_payments { get PACKAGES, headers: lisa_headers }
+    assert_match(/All of its credit is booked or asked for: once Daniel accepts what you asked for, S\$955 is taken from your card\.\z/, packages.sole["line"])
+    @purchase.update!(auto_renew: false)
 
     Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")
     with_payments do
@@ -183,17 +197,33 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
   test "a package whose credit has ended has no switch, and can't be turned on" do
     @purchase.update!(auto_renew: false)
     @purchase.credit_batch.update!(expires_on: Date.new(2026, 12, 11))
+    # Daniel's booking page takes bookings, so their packages are on offer there.
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     # With no saved card either, she is told what a card wouldn't change.
     post on_path, headers: lisa_headers, as: :json
     assert_equal "package_renew_closed", body.dig("error", "code")
     give_card(lisa)
 
     get PACKAGES, headers: lisa_headers
-    assert_equal [ [], "You have no packages or credit yet." ], [ body["coaches"], body["none_line"] ]
+    assert_equal [ [], "No credit left to book with" ], [ body["coaches"], body["none_line"] ]
+    assert_equal [ { "label" => "Packages with Daniel Reyes", "address" => "/my/coaches/daniel-reyes/packages" } ], body["next"]
+
+    # Nothing to buy from Daniel: booking a lesson with them is the way on.
+    @package.update!(status: "paused")
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ { "label" => "Book a lesson with Daniel", "address" => "/my/coaches/daniel-reyes/book" } ], body["next"]
     post on_path, headers: lisa_headers, as: :json
     assert_response :conflict
     assert_equal [ "package_renew_closed", "This package can't renew automatically any more.", nil ], error
     assert_not @purchase.reload.auto_renew
+  end
+
+  test "someone with no coach and no package is sent to Find a coach" do
+    newcomer = User.create!(email: "new@example.sg", name: "Nur Aisyah", roles: [ "student" ], password: "correct-horse")
+    post "/api/v1/sessions", params: { email: newcomer.email, password: "correct-horse" }, as: :json
+    get PACKAGES, headers: bearer(body.fetch("token"))
+    assert_equal [ "No packages or credit yet", [ { "label" => "Find a coach", "address" => "/my/find" } ] ],
+                 body.values_at("none_line", "next")
   end
 
   test "Tom, a stranger and the coach don't find Lisa's package, and their screens don't list it" do
@@ -208,7 +238,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
       [ off_path, on_path, "#{PACKAGES}/#{SecureRandom.uuid}/auto_renew_off" ].each do |path|
         post path, headers: headers, as: :json
         assert_response :not_found
-        assert_equal "not_found", body.dig("error", "code")
+        assert_equal [ "not_found", "That package isn't one of yours." ], body["error"].values_at("code", "message")
       end
     end
     assert @purchase.reload.auto_renew

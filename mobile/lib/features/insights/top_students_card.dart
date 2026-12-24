@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/segmented_control.dart';
 import 'earnings_models.dart';
 import 'earnings_screen.dart';
@@ -104,11 +106,10 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
           if (_by == 0 && p.everyoneElse != null)
             Padding(
               padding: const EdgeInsets.only(top: HiCoachShape.space12),
-              child: Row(
-                children: [
-                  Expanded(child: Text(p.everyoneElse!.name, style: grey)),
-                  Text(p.everyoneElse!.line, style: grey),
-                ],
+              child: HcLabelAndValue(
+                gap: 0,
+                label: Text(p.everyoneElse!.name, style: grey),
+                value: Text(p.everyoneElse!.line, style: grey),
               ),
             ),
         ],
@@ -141,6 +142,7 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space12),
@@ -152,19 +154,15 @@ class _Bar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          row.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                        ),
-                      ),
-                      const SizedBox(width: HiCoachShape.space8),
-                      EarningsNumber(row.line),
-                    ],
+                  HcLabelAndValue(
+                    gap: HiCoachShape.space8,
+                    label: Text(
+                      row.name,
+                      maxLines: large ? null : 1,
+                      overflow: large ? null : TextOverflow.ellipsis,
+                      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                    ),
+                    value: EarningsNumber(row.line),
                   ),
                   const SizedBox(height: 6),
                   ShareBar(share: share),
@@ -206,6 +204,7 @@ class _Pie extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     return Column(
       children: [
         const SizedBox(height: HiCoachShape.space16),
@@ -236,17 +235,14 @@ class _Pie extends StatelessWidget {
                           Container(
                             width: 10,
                             height: 10,
-                            decoration: BoxDecoration(
-                              color: _colors(c, i).$1,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
+                            decoration: chartFill(c, _colors(c, i).$1),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               row.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: large ? null : 1,
+                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(color: c.ink),
                             ),
                           ),
@@ -286,6 +282,26 @@ class _PiePainter extends CustomPainter {
       final sweep = row.size / total * 2 * math.pi;
       final (fill, text) = _Pie._colors(colors, i);
       canvas.drawArc(circle, from, sweep, true, Paint()..color = fill);
+      if (chartFill(colors, fill).border != null) {
+        // The same edge as in the list, inside the slice and clear of the gap.
+        final slice = Path()..addArc(circle, from, sweep);
+        if (rows.length > 1) {
+          slice
+            ..lineTo(centre.dx, centre.dy)
+            ..close();
+        }
+        canvas
+          ..save()
+          ..clipPath(slice)
+          ..drawPath(
+            slice,
+            Paint()
+              ..color = colors.emerald700
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4,
+          )
+          ..restore();
+      }
       if (rows.length > 1) canvas.drawArc(circle, from, sweep, true, gap);
       // Too thin a slice has no room for a letter; the list names it.
       if (i < 5 && sweep > 0.35) {

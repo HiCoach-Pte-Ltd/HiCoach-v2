@@ -8,11 +8,14 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../places/open_in_maps.dart';
 import 'booking_steps.dart';
@@ -32,7 +35,7 @@ enum _At { coachRequest, ownRequest, takeBack, takeBackNoShow }
 /// the family's own request, Move, Report weather, "My coach didn't show up",
 /// Report (a disagreement, with what each side wrote), Cancel, taking a
 /// booking back and taking a no-show report back, beside Message, which opens
-/// the chat with the coach. A weekly request's page is shown the same way.
+/// the chat with the coach, and "Daniel's page", their booking page. A weekly request's page is shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
   const StudentLessonScreen({super.key, required this.id})
     : weeklyRequest = false;
@@ -83,8 +86,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
       _sending = button ?? path;
       _refusal = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(_provider.notifier).change(path, body: body);
+      await changeLesson(
+        this,
+        _provider,
+        landsAt,
+        (lesson) => lesson.change(path, body: body),
+      );
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -95,8 +104,8 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
       // this very tap, whose answer was lost. Then its buttons are gone and
       // the page says how it stands.
       final now = await ref.read(_provider.notifier).readAgain();
-      if (!mounted) return;
       if (answerLost(e) && now != null && !_offered(now).contains(at)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _refusal = (message: refusalMessage(e), at: at));
     } finally {
       if (mounted) setState(() => _sending = null);
@@ -119,11 +128,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
 
   /// Opens the cancel sheet or the move screen. Left with the lesson as it was,
   /// it is read once more: the change may have been made and its answer, and
-  /// the read after it, lost.
+  /// the read after it, lost. One still on its way shows its own answer.
   Future<void> _change(Future<void> Function() open) async {
     setState(() => _refusal = null);
     final before = ref.read(_provider).value;
     await open();
+    if (!mounted) return;
+    // Closed by hand with the change on its way: its answer comes first.
+    await ref.read(_provider.notifier).changing;
     if (mounted && identical(ref.read(_provider).value, before)) {
       ref.invalidate(_provider);
     }
@@ -184,7 +196,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               ),
             ]
           : [
-              if (bookingSent case final sent?) BookingSentCard(sent),
+              // Not once the coach has answered, on a page left open: it says
+              // that the coach still has to.
+              if (bookingSent case final sent?
+                  when lesson.chip == StatusChipKind.waitingForConfirmation)
+                BookingSentCard(sent),
               if (calendarOffer case final words?)
                 CalendarOfferCard(words, onPressed: openCalendar),
               if (lesson.notice case final notice?) StudentNotice(notice),
@@ -289,6 +305,13 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                         label: label,
                         onTap: () =>
                             context.push(Routes.studentChat(lesson.coachSlug)),
+                      ),
+                    if (buttons.coachPage case final label?)
+                      HcLessonAction(
+                        icon: Symbols.person_rounded,
+                        label: label,
+                        onTap: () =>
+                            context.push(Routes.studentBook(lesson.coachSlug)),
                       ),
                     if (buttons.move case final label?)
                       HcLessonAction(
@@ -457,6 +480,7 @@ class _CoachRequestBox extends StatelessWidget {
     final paired = free.length == 1 && request.choices.length == 1;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -522,6 +546,7 @@ class _OwnRequestBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -561,20 +586,11 @@ class _Band extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final lesson = this.lesson;
     return StudentPageBand(
-      status: switch (lesson) {
-        null => null,
-        _ when lesson.booked => HcStatusChip(
-          kind: StatusChipKind.confirmed,
-          label: lesson.status,
-        ),
-        _ => Text(
-          lesson.status,
-          style: HiCoachText.labelStrong.copyWith(color: c.paper),
-        ),
-      },
+      status: lesson == null
+          ? null
+          : HcStatusChip(kind: lesson.chip, label: lesson.status),
       when: lesson?.when,
       about: lesson == null ? null : '${lesson.title}\n${lesson.who}',
     );
@@ -618,11 +634,14 @@ class StudentPageBand extends StatelessWidget {
               // The arrow's own space lines it up with the edge.
               Transform.translate(
                 offset: const Offset(-HiCoachShape.space12, 0),
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: () =>
+                child: HcPhoneBack(
+                  onBack: () =>
                       context.canPop() ? context.pop() : context.go(back),
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+                  builder: (back) => IconButton(
+                    tooltip: 'Back',
+                    onPressed: back,
+                    icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+                  ),
                 ),
               ),
               if (status case final status?)
@@ -635,7 +654,7 @@ class StudentPageBand extends StatelessWidget {
             const SizedBox(height: HiCoachShape.space8),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 heading,
                 style: HiCoachText.title1.copyWith(color: c.paper),
               ),
@@ -677,6 +696,7 @@ class _Alert extends StatelessWidget {
     final button = this.button;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -707,7 +727,8 @@ class _Alert extends StatelessWidget {
   }
 }
 
-/// A name at the left and what it is at the right; a place opens its map.
+/// A name at the left and what it is at the right, or under it with large
+/// text; a place opens its map.
 class StudentFact extends ConsumerWidget {
   const StudentFact(this.fact, {super.key});
 
@@ -718,10 +739,23 @@ class StudentFact extends ConsumerWidget {
     final c = context.colors;
     final url = fact.mapsUrl;
     final VoidCallback? open = url == null ? null : () => openInMaps(ref, url);
+    final large = HcLayout.largeTextOf(context);
+    final label = Text(
+      fact.label,
+      style: HiCoachText.label.copyWith(color: c.grey),
+    );
+    final words = HiCoachText.label.copyWith(
+      color: url == null ? c.ink : c.emerald700,
+    );
+    final pin = Padding(
+      padding: const EdgeInsets.only(right: HiCoachShape.space4),
+      child: Icon(Symbols.location_on_rounded, size: 16, color: c.emerald700),
+    );
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: url != null,
         onTap: open,
@@ -733,46 +767,46 @@ class StudentFact extends ConsumerWidget {
             vertical: HiCoachShape.space12,
           ),
           color: pressed ? c.emerald50 : c.paper,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space16,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 128),
-                child: Text(
-                  fact.label,
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-              ),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      if (url != null)
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              right: HiCoachShape.space4,
-                            ),
-                            child: Icon(
-                              Symbols.location_on_rounded,
-                              size: 16,
-                              color: c.emerald700,
-                            ),
-                          ),
+          child: large
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    label,
+                    Row(
+                      children: [
+                        if (url != null) pin,
+                        Expanded(child: Text(fact.value, style: words)),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: HiCoachShape.space16,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 128),
+                      child: label,
+                    ),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            if (url != null)
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: pin,
+                              ),
+                            TextSpan(text: fact.value),
+                          ],
                         ),
-                      TextSpan(text: fact.value),
-                    ],
-                  ),
-                  textAlign: TextAlign.end,
-                  style: HiCoachText.label.copyWith(
-                    color: url == null ? c.ink : c.emerald700,
-                  ),
+                        textAlign: TextAlign.end,
+                        style: words,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

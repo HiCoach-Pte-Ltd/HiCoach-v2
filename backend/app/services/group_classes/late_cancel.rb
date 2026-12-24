@@ -29,12 +29,17 @@ module GroupClasses
     end
 
     # Gives up the place, and tells the payer when it costs them (class_late_charge): another parent,
-    # or a holiday, may have given it up. free: never charged. Run it inside the coach's lock.
-    def self.give_up(place, now:, free: false)
+    # or a holiday, may have given it up. free: never charged. by: the login that gave it up, named in the
+    # notice when someone else pays; nil for a holiday, whose own notice says who set it. Run it inside the
+    # coach's lock.
+    def self.give_up(place, now:, free: false, by: nil)
       cents = cost_cents(place, now: now) unless free
       place.update!(status: "cancelled", cancelled_at: now, late_charge_cents: cents)
       # The student who started the class takes it with them, so nobody else can take the place.
-      tell(place, "class_late_charge", amount_cents: cents, for_everyone: (true if place.starter?)) if cents
+      return unless cents
+
+      tell(place, "class_late_charge", amount_cents: cents, for_everyone: (true if place.starter?),
+                                       parent_name: (by.name if by && by.id != place.payer_id))
     end
 
     # Someone has joined: when the class would now be over its capacity with those who cancelled
@@ -83,7 +88,7 @@ module GroupClasses
     def self.waiting(group_class, now:)
       return [] unless group_class.to_come?(now) && group_class.joined.positive? && choice_matters?(group_class)
 
-      group_class.places.late.where(still_counts: nil).includes(:learner, :payer).order(:cancelled_at, :id).to_a
+      late_places(group_class).select { _1.still_counts.nil? }
     end
 
     # The same for every class of a coach, the soonest class first.
@@ -93,7 +98,7 @@ module GroupClasses
     def self.waiting_in(classes, now:)
       places = GroupClassPlace.late.where(still_counts: nil).select(:group_class_id)
       classes.where(id: places, status: "open").where("starts_at > ?", now)
-             .includes(:sport).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
+             .includes(:sport, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
     end
 
     # What the coach reads about one student who cancelled late:
@@ -114,8 +119,7 @@ module GroupClasses
       return [] unless group_class.status == "open"
 
       asked = waiting(group_class, now: now)
-      group_class.places.late.includes(:learner, :payer, group_class: :coach_profile).order(:cancelled_at, :id)
-                 .map { about(_1, asked: asked.include?(_1), now: now) }
+      late_places(group_class).map { about(_1, asked: asked.include?(_1), now: now) }
     end
 
     def self.choice_matters?(group_class)
@@ -162,6 +166,13 @@ module GroupClasses
       Notify.record(user: place.payer, kind: kind,
                     data: GroupClasses.place_data(place).merge(coach_name: place.group_class.coach_profile.user.name, **data))
     end
-    private_class_method :choice_matters?, :paid_line, :counts_line, :question, :answer_by_line, :choices, :tell
+
+    # The late ones, in the order they cancelled.
+    def self.late_places(group_class)
+      return group_class.places.late.includes(:learner, :payer).order(:cancelled_at, :id).to_a unless group_class.shown_places.loaded?
+
+      group_class.shown_places.select(&:late?)
+    end
+    private_class_method :late_places, :choice_matters?, :paid_line, :counts_line, :question, :answer_by_line, :choices, :tell
   end
 end

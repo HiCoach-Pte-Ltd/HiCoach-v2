@@ -14,18 +14,21 @@
     "Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am. Moving a lesson is free."
   ],
   "one_time": false,
+  "busy_line": null,
   "suggested": {
     "label": "Suggested",
     "slots": [
       {
         "label": "Sun 13 Dec, 9:00 am",
         "value": "2026-12-13T09:00:00+08:00",
-        "note": null
+        "note": null,
+        "busy_label": null
       },
       {
         "label": "Wed 16 Dec, 8:00 am",
         "value": "2026-12-16T08:00:00+08:00",
-        "note": null
+        "note": null,
+        "busy_label": null
       }
     ]
   },
@@ -36,12 +39,14 @@
         {
           "label": "7:00 am",
           "value": "2026-12-13T07:00:00+08:00",
-          "note": null
+          "note": null,
+          "busy_label": null
         },
         {
           "label": "9:00 am",
           "value": "2026-12-13T09:00:00+08:00",
-          "note": null
+          "note": null,
+          "busy_label": null
         }
       ]
     },
@@ -51,23 +56,29 @@
         {
           "label": "7:00 am",
           "value": "2026-12-16T07:00:00+08:00",
-          "note": null
+          "note": null,
+          "busy_label": null
         },
         {
           "label": "7:30 am",
           "value": "2026-12-16T07:30:00+08:00",
-          "note": null
+          "note": null,
+          "busy_label": null
         },
         {
           "label": "8:00 am",
           "value": "2026-12-16T08:00:00+08:00",
-          "note": null
+          "note": null,
+          "busy_label": null
         }
       ]
     }
   ],
   "fold": {
+    "first_shown": 0,
     "first_days": 3,
+    "earlier_label": null,
+    "later_label": "Show 14 more days",
     "more_label": "Show 14 more days",
     "fewer_label": "Show fewer days"
   },

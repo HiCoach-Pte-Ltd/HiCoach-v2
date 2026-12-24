@@ -10,7 +10,8 @@ module GroupClasses
   # it with every_week (Subscriptions.stop). A class they miss isn't refunded.
   # A one-off class is always this_class. Leaving is free until the class's cancellation window closes,
   # and ClassPaymentsJob then lets the card's hold go; after that the place is still paid for
-  # (LateCancel). The coach is told (class_left, with what a late one pays). A one-off class with
+  # (LateCancel). The coach is told (class_left, with what a late one pays), and so is the parent who pays
+  # when another parent did it (class_left_by_parent, or class_late_charge for one given up late). A one-off class with
   # nobody left in it holds no time again. The student who started a class cancels it for everyone
   # (GiveUp), and with every_week the whole weekly class. The student can join again while the class is open.
   # Refused: class_started (started, or not open), class_scope, class_no_place.
@@ -41,9 +42,10 @@ module GroupClasses
         refuse("class_no_place") if places.empty? && member.nil?
         next stop(member) if member&.pays_monthly
 
-        GiveUp.call(places, now: @now, whole: (@series if @scope == "every_week" && @learner_id == @series.started_by_id))
+        GiveUp.call(places, now: @now, by: @user, whole: (@series if @scope == "every_week" && @learner_id == @series.started_by_id))
         member&.update!(status: "cancelled", cancelled_at: @now)
-        tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum)
+        tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum, about: first_class(places))
+        tell_payers(places, member)
         places
       end
     end
@@ -65,14 +67,16 @@ module GroupClasses
     end
 
     # What the student is told once it is done, on hicoach.app and in the app: "The place is cancelled. Daniel
-    # has been told." left: the places call gave up.
+    # has been told." The second sentence is left out when the class's page, which shows under it, says it
+    # already: the family still has a place. left: the places call gave up.
     def notice(left)
       what =
         if @learner_id == @class.started_by_id then started_class_notice(left)
         elsif @scope == "every_week" then "The entire series is cancelled."
         else "The place is cancelled."
         end
-      "#{what} #{Copy.first_name(@coach.user.name)} has been told."
+      told = "#{Copy.first_name(@coach.user.name)} has been told."
+      Page.new(@class, @user, now: @now).intro.to_s.include?(told) ? what : "#{what} #{told}"
     end
 
     private
@@ -103,16 +107,40 @@ module GroupClasses
                      .where(id: Family.places(@user).select(:id)).includes(:learner, :payer).to_a
     end
 
+    # The class the coach is told about: for the entire series the nearest week given up, whichever week the student
+    # did it from.
+    def first_class(places) = places.map(&:group_class).min_by(&:starts_at) || @class
+
     # given: the place or the membership given up, which names the learner and who pays.
     # for_everyone: the student who started the class gave up their place, so there is no class.
     # last_day: until when someone with a paid month who cancelled the entire series keeps their place.
-    def tell_coach(given, late_cents, last_day: nil)
+    def tell_coach(given, late_cents, about: @class, last_day: nil)
       Notify.record(user: @coach.user, kind: "class_left",
-                    data: { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,
+                    data: { group_class_id: about.id, title: @scope == "every_week" ? about.every_week_title : about.shown_title, starts_at: about.starts_at.in_time_zone.iso8601,
                             learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
-                            joined: @class.joined, capacity: @class.capacity,
+                            joined: about.joined, capacity: about.capacity,
                             for_everyone: (true if given.learner_id == @class.started_by_id),
                             late_charge_cents: (late_cents if late_cents.positive?), last_day: last_day&.iso8601 })
+    end
+
+    # Whoever pays for what another parent gave up is told once (spec, "Parents and children": "The parent who
+    # pays is told each time the other parent changes their lesson"). Nobody is told of their own, and one place
+    # given up late has its own notice, which names the parent (LateCancel.give_up). A week each parent pays
+    # for tells each of theirs. every_week: the weekly class is theirs, so no later week comes either.
+    # shortcut: nothing for someone with a paid month (stop), since monthly payments were taken out; add it if they return.
+    def tell_payers(places, member)
+      ([ member&.payer ] + places.map(&:payer)).compact.uniq.without(@user).each do |payer|
+        theirs = places.select { _1.payer_id == payer.id }
+        every_week = member&.payer_id == payer.id
+        late = theirs.any?(&:late_charge_cents)
+        next if late && theirs.one? && !every_week
+
+        starts = theirs.map { _1.group_class.starts_at }.sort.presence || [ @class.starts_at ]
+        Notify.record(user: payer, kind: "class_left_by_parent",
+                      data: { group_class_id: @class.id, title: every_week ? @class.every_week_title : @class.shown_title, starts_at: starts.map { _1.in_time_zone.iso8601 },
+                              learner_name: (theirs.first || member).learner.name, parent_name: @user.name, every_week: every_week,
+                              for_everyone: (true if @learner_id == @class.started_by_id), charged: late })
+      end
     end
 
     def refuse(code)

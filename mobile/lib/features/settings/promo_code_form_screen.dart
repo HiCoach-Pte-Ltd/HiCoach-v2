@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,10 +10,14 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/section_label.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
@@ -26,8 +29,6 @@ import '../schedule/week_view.dart' show sgDay;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
-
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 /// The whole number typed in [text], or the text itself when it isn't one:
 /// the API then refuses it in its own words.
@@ -132,7 +133,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
     } on ApiError catch (e) {
       refusal = e.message;
     } on FormatException {
-      refusal = _notUnderstood;
+      refusal = unreadableAnswer;
     }
     if (!mounted || ask != _previewAsk) return;
     setState(() {
@@ -147,9 +148,11 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
     final today = sgDay(ref.read(clockProvider)());
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _endsOn ?? today,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -164,6 +167,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(promoCodesProvider.notifier).add({
         'code': _code.text,
@@ -175,12 +179,11 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         if (_maxUses.text.trim().isNotEmpty) 'max_uses': _typed(_maxUses.text),
         if (_endsOn case final day?) 'ends_on': isoDate(day),
       });
-      if (!mounted) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsPromoCodes);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = _notUnderstood);
+      if (!mounted || !stillOpen(this)) return;
+      leaveSaved(context, Routes.settingsPromoCodes);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

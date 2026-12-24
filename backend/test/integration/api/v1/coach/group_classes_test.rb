@@ -24,6 +24,10 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { post "/api/v1/coach/group_classes", params: class_body(**overrides), headers: auth(:daniel), as: :json }
   end
 
+  def edit_words(id, at: t("2026-12-12 08:45"), as: :daniel, **words)
+    travel_to(at) { patch "/api/v1/coach/group_classes/#{id}/words", params: words, headers: auth(as), as: :json }
+  end
+
   test "creating a class answers 201 with its details, each size's price and what to share" do
     create_class
     assert_response :created
@@ -73,6 +77,65 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "class_started", error_code
   end
 
+  test "the coach changes a class's title and description until it is over, and nobody is told" do
+    create_class
+    id = response.parsed_body.dig("group_class", "id")
+    before = GroupClass.find(id)
+    before.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+
+    assert_no_difference -> { Notification.count } do
+      edit_words(id, title: " Serve clinic ", description: "")
+    end
+    assert_response :ok
+    body = response.parsed_body["group_class"]
+    assert_equal [ "Serve clinic", nil, "Bring a racket." ], body.values_at("title", "description", "prerequisite")
+    assert_equal [ { "scope" => "this_class", "label" => "This class" } ], body["edit_choices"]
+    assert_equal before.attributes.except("title", "description", "updated_at"), before.reload.attributes.except("title", "description", "updated_at")
+
+    edit_words(id, title: nil)
+    assert_equal "Tennis group class", response.parsed_body.dig("group_class", "title")
+    edit_words(id, title: "a" * 61)
+    assert_equal [ 422, "class_text" ], [ response.status, error_code ]
+    edit_words(id, description: "a" * 601)
+    assert_equal "class_text", error_code
+    edit_words(id, scope: "all_later", title: "Every week")
+    assert_equal [ 422, "class_scope" ], [ response.status, error_code ]
+    edit_words(id, as: :other_coach, title: "Mine")
+    assert_response :not_found
+
+    edit_words(id, at: before.ends_at - 1.minute, title: "Still on")
+    assert_response :ok
+    edit_words(id, at: before.ends_at, title: "Over")
+    assert_equal [ 409, "class_over" ], [ response.status, error_code ]
+    travel_to(before.ends_at) { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
+    assert_equal [ "Still on", [] ], response.parsed_body["group_class"].values_at("title", "edit_choices")
+  end
+
+  test "a weekly class's new title is for that week, or for it and every later week, those not made yet included" do
+    create_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00")
+    series = GroupClass.find(response.parsed_body.dig("group_class", "id")).group_class_series
+    titles = -> { series.group_classes.order(:starts_at).pluck(:title) }
+    _, second, third = series.group_classes.order(:starts_at).to_a
+    old = "Beginners' clinic"
+    assert_equal [ old ] * 3, titles.call
+
+    edit_words(third.id, title: "Christmas special")
+    assert_equal [ "Just this class (Thu 7 Jan)", "This and all future classes" ],
+                 response.parsed_body.dig("group_class", "edit_choices").pluck("label")
+    assert_equal [ [ old, old, "Christmas special" ], old ], [ titles.call, series.reload.title ]
+
+    edit_words(second.id, scope: "all_later", title: "Serve clinic")
+    assert_response :ok
+    assert_equal [ old, "Serve clinic", "Serve clinic" ], titles.call
+    GroupClasses::ExtendWeekly.new(series.reload, now: t("2026-12-20 09:00")).call
+    made = series.group_classes.order(:starts_at).last
+    assert_equal [ "2027-01-14", "Serve clinic", "Grips, rallying and serving." ], [ made.starts_at.in_time_zone.to_date.iso8601, made.title, made.description ]
+
+    series.reload.update!(status: "cancelled")
+    edit_words(second.id, scope: "all_later", title: "Late")
+    assert_equal "class_scope", error_code
+  end
+
   test "the coach hides a class from their own students" do
     CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
     create_class
@@ -91,6 +154,23 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :bad_request
     at_sample_time { get path, headers: auth(:other_coach) }
     assert_response :not_found
+  end
+
+  test "a student hidden on another phone stays hidden when an older screen changes someone else" do
+    [ :chloe, :alex ].each do |who|
+      CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(who), joined_on: Date.new(2026, 9, 1))
+    end
+    create_class
+    path = "/api/v1/coach/group_classes/#{response.parsed_body.dig('group_class', 'id')}/hiding"
+    chloe, alex = learners(:chloe).id, learners(:alex).id
+    names = -> { response.parsed_body.dig("group_class", "hidden_from") }
+    at_sample_time do
+      put path, params: { learner_ids: [ chloe ] }, headers: auth(:daniel), as: :json
+      put path, params: { learner_ids: [ alex ], changed: [ alex ] }, headers: auth(:daniel), as: :json
+      assert_equal [ learners(:alex).name, "Chloe" ].sort, names.call
+      put path, params: { learner_ids: [], changed: [ chloe ] }, headers: auth(:daniel), as: :json
+      assert_equal [ learners(:alex).name ], names.call
+    end
   end
 
   test "Add to calendar: the class's calendar file opens without signing in, until the class is cancelled" do
@@ -131,6 +211,15 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
     assert_equal 4, response.parsed_body["group_classes"].size
     assert_equal [ link["code"] ], response.parsed_body["group_classes"].map { _1.dig("link", "code") }.uniq
+  end
+
+  test "classes at the same moment keep one order, however they are stored" do
+    create_class
+    first = GroupClass.find(response.parsed_body.dig("group_class", "id"))
+    ids = [ "ffffffff-ffff-4fff-8fff-ffffffffffff", "00000000-0000-4000-8000-000000000000" ]
+    ids.each_with_index { |id, n| first.dup.tap { _1.assign_attributes(id: id, code: "same#{n}") }.save!(validate: false) }
+    at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
+    assert_equal [ ids.last, first.id, ids.first ], response.parsed_body["group_classes"].pluck("id")
   end
 
   test "a weekly class can end on a date on or after its first class; a one-off class has no end date" do
@@ -258,8 +347,9 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ [ "Marcus Tan" ], 0, "Class cancelled. Marcus Tan has been told." ], response.parsed_body.values_at("told_names", "points", "said")
     assert_equal [ "cancelled", false, [],
-                   "You cancelled this class. The students were told, and nobody was charged. Your reason: Sick." ],
+                   "You cancelled this class. Its student was told, and nobody was charged. Your reason: Sick." ],
                  response.parsed_body["group_class"].values_at("status", "can_cancel", "cancel_choices", "cancelled_line")
+    at_sample_time { assert_same_when_sent_again }
     at_sample_time { get "/api/v1/coach/group_classes", headers: auth(:daniel) }
     assert_equal [], response.parsed_body["group_classes"]
 
@@ -279,6 +369,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "This class and all future ones are cancelled.", response.parsed_body["said"]
     assert_equal "cancelled", GroupClassSeries.sole.status
     assert_equal [ "cancelled" ], GroupClass.distinct.pluck(:status)
+    at_sample_time { assert_same_when_sent_again }
   end
 
   test "another coach's class, or an id that is no class, is not found" do
@@ -345,6 +436,26 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_empty response.parsed_body["sports"].sole["class_rates"]
     assert_equal [ 4, [ 2, 6000 ] ], [ defaults["capacity"], defaults["rates"].second ]
+  end
+
+  test "an older screen saves only the usual rates changed on it" do
+    row = ->(size, cents) { { students: size, hourly_rate_cents: cents } }
+    # what is saved now (cents from 2 students up), what the older screen shows once changed, the sizes changed on it, and what is saved then
+    [
+      [ [ 7000, 5000 ], [ 6000, 4500 ], [ 3 ], [ 7000, 4500 ] ],                   # the other size was changed elsewhere
+      [ [ 6000, 5000, 4000 ], [ 6500, 5000 ], [ 2 ], [ 6500, 5000, 4000 ] ],       # a larger class was added elsewhere
+      [ [ 7000, 5000, 4000 ], [ 6000 ], [ 3, 4 ], [ 7000 ] ],                      # larger classes are taken away here
+      [ [ 7000 ], [ 6000, 5000, 4500 ], [ 4 ], [ 7000, 5000, 4500 ] ],             # they were taken away elsewhere: no size is missed
+      [ [], [ 6000, 4500 ], [ 3 ], [ 6000, 4500 ] ],                               # all were removed elsewhere
+      [ [ 7000, 5000 ], [ 6000, 5000 ], [], [ 7000, 5000 ] ]                       # nothing was changed
+    ].each do |saved, shown, changed, after|
+      put_usual_rates(saved.each_with_index.map { |cents, i| row.(i + 2, cents) })
+      put "/api/v1/coach/sports/#{daniel_tennis.id}/class_rates",
+          params: { rates: shown.each_with_index.map { |cents, i| row.(i + 2, cents) }, changed: changed }, headers: auth(:daniel), as: :json
+      assert_response :ok
+      assert_equal after.each_with_index.map { |cents, i| [ i + 2, cents ] },
+                   response.parsed_body["sports"].sole["class_rates"].map { _1.values_at("students", "hourly_rate_cents") }, changed.inspect
+    end
   end
 
   test "usual rates run from 2 students up with no size missed, each within the limits" do
@@ -484,6 +595,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_equal "Priya cancelled late and pays S$50. You chose that Priya doesn't count towards the class size.",
                      response.parsed_body.dig("group_class", "late_cancels").sole["line"]
+        assert_same_when_sent_again
         post answer, params: { counts: true }, headers: auth(:daniel), as: :json
         assert_response :conflict
         assert_equal "not_waiting", error_code
@@ -512,6 +624,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
         assert_response :created
         assert_equal [ "Weather stopped the class at 8:20 am. 30 min counts as played, so each student pays S$25.", false ],
                      response.parsed_body["group_class"].values_at("weather_line", "can_report_weather")
+        assert_same_when_sent_again
       end
     end
   end

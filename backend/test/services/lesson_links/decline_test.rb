@@ -65,7 +65,8 @@ module LessonLinks
       assert_equal [ :declined, "You declined this lesson", "Nothing is charged. If another time suits you better, message Daniel." ],
                    [ lisa.state, lisa.title, lisa.intro ]
       assert_equal "Message Daniel", lisa.message_label
-      assert_equal "Lisa declined this lesson", page(link, users(:daniel)).title
+      daniel = page(link, users(:daniel))
+      assert_equal [ "Lisa declined this lesson", "You can send a new lesson for another time." ], [ daniel.title, daniel.intro ]
       assert_equal [ :declined, "This link has closed" ], [ page(link, nil).state, page(link, nil).title ]
     end
 

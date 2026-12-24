@@ -5,7 +5,7 @@ module Payments
   # running, or the hold was lost close to the lesson and the coach taught it: LostHold) and a card
   # that then said no. A late cancellation that is charged can be unpaid the same way.
   #
-  # - HiCoach's staff see it in the admin panel (Unpaid lessons).
+  # - HiCoach's staff see it in the admin panel (Unpaid).
   # - The payer is told (lesson_unpaid) and can't book again until it is paid.
   # - The coach's earning is recorded when the money arrives, not before (Payments::Charge).
   #
@@ -54,11 +54,16 @@ module Payments
     # Tries every lesson this payer still owes again on the card they have now, oldest first.
     # Returns the UnpaidCharges tried; paid? says which went through. Raises Unavailable when
     # Airwallex can't be reached: what was paid before that stays paid.
+    # shown_cents: what the page said is owed in all (Student::CardPage#shown_cents). When it isn't that any more, nil
+    # and nothing is tried. Only the charges added up here are tried, and none of them grows, so a lesson that comes to
+    # be owed a moment later waits for the next press. nil from an app build that doesn't send it: not compared.
     # shortcut: what is owed for a disputed package's used credit is never tried on a card (the same
     # login's bank has just taken a payment back); staff mark it paid. Charge it here if Joshua decides so.
-    def self.pay(user, now:)
-      UnpaidCharge.owing.for_card.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a
-                  .each { settle(_1, now: now) }
+    def self.pay(user, now:, shown_cents: nil)
+      charges = UnpaidCharge.owing.for_card.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a
+      return if charges.any? && shown_cents.present? && shown_cents.to_s != charges.sum(&:amount_cents).to_s
+
+      charges.each { settle(_1, now: now) }
     end
 
     # Tries one unpaid lesson, or place in a class, again. Returns the UnpaidCharge.

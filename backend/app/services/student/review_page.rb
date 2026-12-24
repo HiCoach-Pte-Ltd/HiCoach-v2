@@ -24,11 +24,17 @@ module Student
     def self.path(coach) = "#{PATH}/#{coach.slug}"
 
     # "Rate Daniel", or "Change your review" once there is one; nil while the login can't rate the coach.
-    def self.link(user, coach, now:)
-      return unless Reviews::Allowed.call(author: user, coach: coach, now: now)
+    def self.link(user, coach, now:) = links(user, [ coach ], now: now)[coach.id]
 
-      written = Review.exists?(author_id: user.id, coach_profile_id: coach.id)
-      Link.new(path: path(coach), label: written ? CHANGE_LABEL : "Rate #{Copy.first_name(coach.user.name)}")
+    # The same for each of these coaches, { coach id => Link }, without the ones the login can't rate.
+    def self.links(user, coaches, now:)
+      ids = Reviews::Allowed.coach_ids(author: user, coaches: coaches, now: now)
+      return {} if ids.empty?
+
+      written = Review.where(author_id: user.id, coach_profile_id: ids).pluck(:coach_profile_id)
+      coaches.select { ids.include?(_1.id) }.to_h do |coach|
+        [ coach.id, Link.new(path: path(coach), label: written.include?(coach.id) ? CHANGE_LABEL : "Rate #{Copy.first_name(coach.user.name)}") ]
+      end
     end
 
     # The coach of the address, if other people can reach them; else nil, read as "not found".
@@ -74,7 +80,7 @@ module Student
     def written_line
       return unless review
 
-      "You rated #{coach_first_name} #{Reviews.stars(review.stars)}. Last changed #{Copy.day(review.updated_at)}."
+      "You rated #{coach_first_name} #{Reviews.stars(review.stars)}. Last changed #{Copy.past_day(review.updated_at, @now)}."
     end
 
     # Under "Post anonymously": who still sees the name. On a review that shows it now, that the coach may have

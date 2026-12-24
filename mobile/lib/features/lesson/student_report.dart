@@ -101,6 +101,7 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     String message;
     try {
       message = await answerStudentReport(
@@ -113,19 +114,18 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-    if (!mounted) return;
     // Answered or refused, the lesson as it now stands comes from the API.
-    ref
+    container
       ..invalidate(lessonDetailsProvider(widget.lessonId))
       ..invalidate(requestsProvider)
       ..invalidate(scheduleProvider)
       ..invalidate(homeControllerProvider);
-    setState(() => _sending = false);
+    if (mounted) setState(() => _sending = false);
   }
 
   @override

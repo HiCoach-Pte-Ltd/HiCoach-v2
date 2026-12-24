@@ -14,22 +14,22 @@ module Explore
 
     # shortcut: every class shows, with no "Show more"; page them as Search pages the coaches once Find a
     # coach lists more than about 50 classes.
-    def self.call(user, sport: nil, area: nil, now: Time.current)
+    # coaches: Listed.coaches, for a screen that has read them.
+    def self.call(user, sport: nil, area: nil, now: Time.current, coaches: Listed.coaches(now: now))
       area = Areas.find(area)
       ids = with_classes(now)
-      rows = Listed.coaches(now: now).select { ids.include?(_1.id) }.flat_map do |coach|
-        GroupClasses::Listed.classes(coach, user, now: now)
-                            .select { sport.blank? || Sports.key(_1.sport) == sport.to_s }
-                            .map { [ _1, kilometres(_1, area, now) ] }
-      end
-      rows.sort_by { |group_class, km| [ km ? 0 : 1, km || 0, group_class.starts_at ] }.map do |group_class, km|
-        Row.new(item: GroupClasses::Listed.item(GroupClasses::Page.new(group_class, user, now: now)),
-                coach_line: "With #{group_class.coach_profile.user.name}", distance_line: km && Areas.distance_line(km.round, area))
+      rows = GroupClasses::Listed.classes(coaches.select { ids.include?(_1.id) }, user, now: now)
+                                 .select { sport.blank? || Sports.key(_1.sport) == sport.to_s }
+                                 .map { [ _1, kilometres(_1, area, now) ] }
+                                 .sort_by { |group_class, km| [ km ? 0 : 1, km || 0, group_class.starts_at ] }
+      items = GroupClasses::Listed.items(rows.map(&:first), user, now: now)
+      rows.zip(items).map do |(group_class, km), item|
+        Row.new(item: item, coach_line: "With #{group_class.coach_profile.user.name}", distance_line: km && Areas.distance_line(km.round, area))
       end
     end
 
     # The coaches with a class to come open to "Anyone", one query, so the coaches without one cost nothing.
-    # Search finds them by the "Group Lessons" tag too.
+    # Search finds them by the "Group lessons" tag too.
     def self.with_classes(now)
       to_come = GroupClass.where(status: "open").where("starts_at > ?", now)
       to_come.where(listed: true).or(to_come.where(group_class_series_id: GroupClassSeries.where(listed: true).select(:id)))

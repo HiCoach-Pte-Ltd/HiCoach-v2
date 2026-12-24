@@ -45,11 +45,12 @@ class _FavouriteHeartState extends ConsumerState<FavouriteHeart> {
   Future<void> _press(bool on) async {
     if (_sending) return;
     setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(favouriteHeartsProvider.notifier).set(widget.slug, on: on);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      ScaffoldMessenger.of(context)
+      if (e is ApiError && e.status == 401) return;
+      messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(refusalMessage(e))));
     } finally {

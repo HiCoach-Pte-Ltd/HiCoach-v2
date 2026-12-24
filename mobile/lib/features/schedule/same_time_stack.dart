@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/models/line_names.dart';
+import '../../core/models/short_name.dart';
+import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'schedule_controller.dart' show joinNames;
 import 'schedule_models.dart';
@@ -18,11 +22,15 @@ class SameTimeStack extends StatefulWidget {
   const SameTimeStack({
     super.key,
     required this.requests,
+    required this.nameOf,
     required this.cardFor,
   });
 
   /// The competing requests, oldest first.
   final List<CoachRequest> requests;
+
+  /// How a screen reader names a student: in short over the lock screen.
+  final String Function(String name) nameOf;
 
   /// The request card for one of them.
   final Widget Function(CoachRequest request) cardFor;
@@ -109,18 +117,11 @@ class _SameTimeStackState extends State<SameTimeStack>
     }
   }
 
-  /// A first name fits a phone; two students with one first name keep their
-  /// whole names.
-  String _chipName(int i) {
-    final name = widget.requests[i].learnerName;
-    final first = _first(name);
-    final shared = widget.requests.where((r) => _first(r.learnerName) == first);
-    return shared.length > 1 ? name : first;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // A first name fits a phone.
+    final names = lineNames([for (final r in widget.requests) r.learnerName]);
     final behind = math.min(_count - 1, 2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,8 +150,8 @@ class _SameTimeStackState extends State<SameTimeStack>
                   for (var i = 0; i < _count; i++)
                     _NameChip(
                       key: ValueKey('stack-name-${widget.requests[i].id}'),
-                      name: _chipName(i),
-                      fullName: widget.requests[i].learnerName,
+                      name: names[widget.requests[i].learnerName]!,
+                      fullName: widget.nameOf(widget.requests[i].learnerName),
                       selected: i == _front,
                       onTap: () => _show(i),
                     ),
@@ -275,32 +276,35 @@ class _NameChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       label: 'Show $fullName',
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: selected ? c.emerald50 : c.paper,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? c.emerald700 : c.line),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: HiCoachShape.space16,
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  name,
-                  style: HiCoachText.label.copyWith(
-                    color: selected ? c.emerald800 : c.ink,
+      child: HcFocusRing(
+        radius: BorderRadius.circular(HiCoachShape.radiusPill),
+        child: Material(
+          color: selected ? c.emerald50 : c.paper,
+          shape: StadiumBorder(
+            side: BorderSide(color: selected ? c.emerald700 : c.line),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space16,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    name,
+                    style: HiCoachText.label.copyWith(
+                      color: selected ? c.emerald800 : c.ink,
+                    ),
                   ),
                 ),
               ),
@@ -326,8 +330,6 @@ Future<SameTimeAnswer?> showSameTimeConfirm(
   (_) => _SameTimeConfirm(request: request),
 );
 
-String _first(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 class _SameTimeConfirm extends StatefulWidget {
   const _SameTimeConfirm({required this.request});
 
@@ -347,7 +349,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
         '${joinNames(others)} also asked for this time. You don\'t '
         'need to do anything else: HiCoach';
     if (others.length == 1) {
-      final other = _first(others.first);
+      final other = shortName(others.first);
       return "$also declines $other's request, tells $other the time is "
           'taken and suggests your other open times.';
     }
@@ -358,9 +360,9 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final first = _first(widget.request.learnerName);
+    final first = shortName(widget.request.learnerName);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,

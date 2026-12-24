@@ -12,7 +12,7 @@ module Student
       # The booking screen for one coach at one length.
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
-          price_lines: page.price_lines, **state(page), **classes(page),
+          price_lines: page.price_lines, credit_lines: page.credit_lines, **state(page), **classes(page),
           packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
@@ -69,21 +69,24 @@ module Student
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
       # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
-      # why it can't be used (null with no code, or no time picked).
+      # why it can't be used (null with no code, or no time picked). shown_cents is what the card pays as this says it,
+      # which the app sends back with the request; the weekly question has its own, for a yes.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
-        return { money_line: money_line, promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
+        return { money_line: money_line, promo_line: book.promo_line, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
         size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
+        on_credit = page.weekly_credit_line(book)
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: money_line, promo_line: book.promo_line,
+        { money_line: money_line, promo_line: book.promo_line, shown_cents: book.shown_cents,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
-          weekly: (weekly(page, runs, price, book.promo_line_if_weekly, book.late_to_cancel) unless repeat || custom) }
+          weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
+                     .merge(shown_cents: book.weekly_lesson_cents) unless repeat || custom) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
@@ -105,9 +108,10 @@ module Student
       # a skipped week answers the same; there the hold is on the weekly lesson's payer, so the other parent gets the
       # line with no page (nil).
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
-      def self.asking(page, book, weekly:)
-        { steps: page.steps, line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
-          money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" ") }
+      # none_line: in place of the card screen's own.
+      def self.asking(page, book, weekly:, card:)
+        { steps: page.steps, line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with(book)), times: page.asking_times(book.asked, weekly: weekly),
+          money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" "), shown_cents: book.shown_cents }
       end
 
       def self.approve(held, user, now:)
@@ -145,11 +149,12 @@ module Student
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the
       # app shows them from piece 6a). all_reviews_count: how many show in all. The all-reviews screen
-      # (ReviewScreen.all) answers with the same.
+      # (ReviewScreen.all) answers with the same. report: the words of the two report sheets (Student::Reports).
       def self.reviews(page)
         rating = page.rating
         { rating: { line: rating.line, spoken: rating.spoken, average: rating.average_text, count: rating.count },
-          reviews: page.reviews.map(&:to_h), all_reviews_count: rating.count }
+          reviews: page.reviews.map { |review| review.to_h.merge(page.reports.review_json(review.id)) }, all_reviews_count: rating.count,
+          report: page.reports.words }
       end
 
       # The coach's "Anyone" classes, as on hicoach.app's booking page: the first classes_shown of them show, the
@@ -196,16 +201,15 @@ module Student
 
       # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
       # phone app": asked about a weekly lesson), or "Make this a weekly class?" for a group class, which has no
-      # price of its own (price nil).
+      # price of its own. price: nil then, and when the line about credit names it.
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
       # cancelled free any more.
-      def self.weekly(page, runs, price, promo, late)
-        one = runs.one?
-        noun = price ? "lesson" : "class"
-        { question: one ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
-          lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, promo,
+      def self.weekly(page, runs, noun, price, money_lines, late)
+        weeks = Requests::Book.once_a_week(runs)
+        { question: weeks.one? ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
+          lines: [ *weeks.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
                    late.zero? ? "Each #{noun} is free to cancel until #{page.window_line}." : page.cancel_line(late, noun: noun) ].compact,
-          yes_label: REPEAT_LABEL, no_label: one ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
+          yes_label: REPEAT_LABEL, no_label: runs.one? ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
       end
       private_class_method :coach, :classes, :state, :promo, :day, :start, :weekly
     end

@@ -3,6 +3,20 @@
 /// still be present.
 library;
 
+import '../api/api_error.dart';
+
+/// An answer that came but that the app can't read.
+const unexpectedAnswer = ApiError('unexpected_response', unreadableAnswer, 200);
+
+/// What [read] makes of an answer; [unexpectedAnswer] when it can't be read.
+T readAnswer<T>(T Function() read) {
+  try {
+    return read();
+  } on FormatException {
+    throw unexpectedAnswer;
+  }
+}
+
 Map<String, dynamic> jsonMap(Map<String, dynamic> j, String key) {
   final v = j[key];
   if (v is Map<String, dynamic>) return v;
@@ -40,6 +54,12 @@ int? jsonOptInt(Map<String, dynamic> j, String key) {
   if (!j.containsKey(key)) throw FormatException('"$key" is missing');
   return j[key] == null ? null : jsonInt(j, key);
 }
+
+/// `shown_cents`: what the screen says the card pays. The app sends it back as
+/// it came, and the server takes nothing when it is no longer that. Read only
+/// when sent, so an answer from before it existed loads.
+int? jsonShownCents(Map<String, dynamic> j) =>
+    j.containsKey('shown_cents') ? jsonOptInt(j, 'shown_cents') : null;
 
 bool jsonBool(Map<String, dynamic> j, String key) {
   final v = j[key];

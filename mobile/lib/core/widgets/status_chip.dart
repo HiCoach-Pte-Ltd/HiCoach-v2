@@ -19,6 +19,9 @@ enum StatusChipKind {
     Symbols.hourglass_empty_rounded,
   ),
 
+  /// The student side: the coach asked, and this person has to answer.
+  waitingForYou('Waiting for you', Symbols.hourglass_empty_rounded),
+
   /// The student asked to move the lesson: the coach has to answer, so it is
   /// amber (docs/brand.md, "Amber").
   rescheduleRequested('Reschedule requested', Symbols.edit_calendar_rounded),
@@ -27,6 +30,10 @@ enum StatusChipKind {
   rescheduleSent('Reschedule requested', Symbols.edit_calendar_rounded),
   cancelled('Cancelled', Symbols.cancel_rounded),
   cancelledLate('Cancelled late', Symbols.schedule_rounded),
+
+  /// Nobody answered the request, or the lesson link, in time: it was never
+  /// booked, so it wasn't cancelled either.
+  expired('Expired', Symbols.timer_off_rounded),
   completed('Completed', Symbols.done_all_rounded),
 
   /// Weather stopped play: shown from the stop on, also once the lesson is
@@ -58,6 +65,7 @@ enum StatusChipKind {
       case LessonStatus.completed:
         return lesson.weatherStopped ? stoppedByWeather : completed;
       case LessonStatus.cancelled:
+        if (lesson.expired) return expired;
         return lesson.lateCancellation ? cancelledLate : cancelled;
       case LessonStatus.declined:
         return declined;
@@ -90,7 +98,6 @@ class HcStatusChip extends StatelessWidget {
     final c = context.colors;
     // (fill, text, border, dashed border, icon) as in bundle.css .hc-chip--*
     final (fill, textColor, border, dashed, iconColor) = switch (kind) {
-      StatusChipKind.requested => (c.ink, c.paper, c.ink, false, c.emerald400),
       StatusChipKind.confirmed => (
         c.emerald100,
         c.emerald800,
@@ -105,6 +112,9 @@ class HcStatusChip extends StatelessWidget {
         true,
         c.grey,
       ),
+      // The reader has to answer.
+      StatusChipKind.requested ||
+      StatusChipKind.waitingForYou ||
       StatusChipKind.rescheduleRequested => (
         c.amberSoft,
         c.amberDeep,
@@ -121,6 +131,7 @@ class HcStatusChip extends StatelessWidget {
       ),
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
+      StatusChipKind.expired ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
       // How a lesson ended is outlined, in the colour of the ending: green for
       // done, red for cancelled (Joshua, 21 Dec 2026: Completed read as one

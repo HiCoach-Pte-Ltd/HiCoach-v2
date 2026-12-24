@@ -61,6 +61,25 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Serves", "Bring water", "Knee strap" ], lesson.reload.values_at(:title, :coach_note_for_student, :coach_private_note)
   end
 
+  test "an older phone's save doesn't replace a note rewritten since: nothing is changed, and it says the note there is" do
+    lesson = lessons(:chloe_today)
+    lesson.update!(coach_note_for_student: "Bring water", coach_private_note: "Knee strap")
+    edit(lesson, title: "Serves", note_for_student: "Bring a hat", private_note: "Gate 4", shown: { note_for_student: "Bring balls", private_note: "Knee strap" })
+    assert_response :conflict
+    assert_equal({ "code" => "note_changed", "message" => "Nothing was done: you changed this on another phone or computer, after you opened it.",
+                   "notes" => { "note_for_student" => "Bring water" } }, response.parsed_body["error"])
+    assert_equal [ "Chloe's backhand", "Bring water", "Knee strap" ], lesson.reload.values_at(:title, :coach_note_for_student, :coach_private_note)
+
+    # Seen by now, it is replaced; the same save again, its answer lost, is no change by somebody.
+    2.times do
+      edit(lesson, note_for_student: "Bring a hat", shown: { note_for_student: "Bring water" })
+      assert_response :ok
+    end
+    edit(lesson, note_for_student: "", shown: { note_for_student: "Bring a hat" })
+    edit(lesson, note_for_student: "Balls", shown: { note_for_student: "Bring a hat" })
+    assert_equal({ "note_for_student" => nil }, response.parsed_body.dig("error", "notes"))
+  end
+
   test "a title or note sent as a list or an object changes nothing" do
     lesson = lessons(:chloe_today)
     lesson.update!(title: "Serves", coach_note_for_student: "Bring water")
@@ -96,6 +115,24 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
       assert_equal({ "id" => place.id, "detail" => "Court 3, meet at the lobby",
                      "maps_url" => "https://www.google.com/maps/search/?api=1&query=Kallang+Tennis+Centre&query_place_id=ChIJkallang01" },
                    details(lesson)["place"])
+    end
+  end
+
+  test "the coach asks what a place does to the distance charge before saving it" do
+    lesson = lessons(:chloe_today)
+    ask = ->(id, **body) { at_sample_time { post "/api/v1/coach/lessons/#{id}/place_charge", params: body, headers: auth(:daniel), as: :json } }
+    with_places do
+      place = saved(KALLANG)
+      lesson.update!(surcharge_cents: 3000)
+      ask.(lesson.id, location_name: "Kallang Tennis Centre", place_id: place.id)
+      assert_response :ok
+      assert_matches_example "coach_place_charge.json", response.parsed_body
+      assert_equal "There is no distance charge any more. It was S$30. When you save, Lisa is told.", response.parsed_body["line"]
+      assert_equal 3000, lesson.reload.surcharge_cents
+      ask.(lesson.id, location_name: "Somewhere")
+      assert_equal "place_pick", error_code
+      ask.(SecureRandom.uuid, location_name: "")
+      assert_response :not_found
     end
   end
 
@@ -240,7 +277,19 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
 
       get "/api/v1/places", headers: auth(:lisa)
       assert_equal [], response.parsed_body["recent"]
+
+      # Another coach's list has none of Daniel's places.
+      assert_equal [], Places::Recent.call(coach_profiles(:mei))
     end
+  end
+
+  test "the place box lists 5 places at most" do
+    places = (1..6).map { |n| Place.create!(google_place_id: "ChIJcourt0#{n}", address: "#{n} Court Road") }
+    places.each_with_index do |place, n|
+      create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00") + n.days, ends_at: t("2026-12-16 09:00") + n.days,
+                       place: place, location_name: "Court #{n + 1}", created_at: t("2026-12-10 09:00") + n.hours)
+    end
+    assert_equal [ "Court 6", "Court 5", "Court 4", "Court 3", "Court 2" ], Places::Recent.call(coach).pluck(:name)
   end
 
   def create_link_now(**overrides)

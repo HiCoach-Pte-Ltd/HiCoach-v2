@@ -18,6 +18,8 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
       assert_includes response.body, %(<a href="https://hicoach.app/#{page}" target="_blank" rel="noopener">)
     end
     assert_includes response.body, %(<nav class="web-foot-links" aria-label="Help and terms">)
+    # The coaches' line ("Coach more. Chase less.") isn't for students and parents (Joshua, 23 Dec 2026).
+    assert_equal "HiCoach", css_select(".web-foot p").text
   end
 
   test "the website's pages are on hicoach.app even when the student pages run somewhere else" do
@@ -33,6 +35,43 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_select "#web-sending[role=status]", 1
     assert_select "script", text: /addEventListener\("submit".*if \(sent\) \{ event\.preventDefault\(\); return; \}.*One moment.*addEventListener\("pageshow"/m
+  end
+
+  # The script turns the sheet on where a phone enlarges the text itself, so it has to find it.
+  test "every page has the sheet for large text, for narrow screens only, and the script that measures the text" do
+    get "/home"
+    assert_select "head link#web-large-text[rel=stylesheet][media=?]", "(max-width: 17em)", 1
+    assert_select "script", text: /getElementById\("web-large-text"\)/, count: 1
+  end
+
+  # The script gives the focus to the answer, for a screen reader that starts a new page at its top.
+  def takes_focus_to_the_answer? = css_select("body > script").any? { _1.text.include?("shown.focus()") }
+
+  test "a page that answers what was sent moves the focus to the answer, and an ordinary visit leaves it at the top" do
+    get "/home"
+    refute takes_focus_to_the_answer?
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "not-it", return_to: "/home" }
+    follow_redirect!
+    assert_select "#sign-in-error[role=alert]:not([hidden])"
+    assert takes_focus_to_the_answer?
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get "/account"
+    refute takes_focus_to_the_answer?
+  end
+
+  test "every page opens its pop-ups itself on a phone without the popover attribute, before the page's own scripts" do
+    get "/home"
+    assert_select "head script", text: /if \("popover" in HTMLElement\.prototype\) return;.*web-no-popover/m
+  end
+
+  test "a page with two sign-out buttons names each part of the page once" do
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get "/account"
+    assert_select "form[action='/auth']", minimum: 2
+    ids = css_select("[id]").map { _1["id"] }
+    assert_equal ids.uniq, ids
   end
 
   test "the sign-in pop-up opens from its link, so Shift+Tab goes back to the link and not to the page behind" do
@@ -61,6 +100,13 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Apple's sign-in is still loading. Try again in a moment."
   ensure
     ENV["APPLE_WEB_CLIENT_ID"] = before
+  end
+
+  test "without JavaScript the sign-in box says what Google and Apple need, and nothing about them when they aren't set up" do
+    with_google { get "/home" }
+    assert_select ".web-sign-in noscript", text: /signing in with Google\? Turn on JavaScript in your browser\./
+    get "/home"
+    assert_select ".web-sign-in noscript", 0
   end
 
   test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do
@@ -124,6 +170,11 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     ENV["APPLE_WEB_CLIENT_ID"] = "app.hicoach.web"
     with_google { get "/home" }
     assert_includes response.body, "New to HiCoach? Continue with Google or Apple to make your account."
+
+    # For 8 weeks after the move, somebody from the old app is told to come in the way they did there.
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "deleted", created_at: 55.days.ago)
+    with_google { get "/home" }
+    assert_select "#sign-in-new", "New here? Start with Google or Apple. Had the old HiCoach app? Sign in the same way as before."
   ensure
     ENV["GOOGLE_WEB_CLIENT_ID"], ENV["APPLE_WEB_CLIENT_ID"] = before
   end

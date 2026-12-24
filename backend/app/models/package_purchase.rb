@@ -23,12 +23,19 @@
 # paid_back_cents went back to the card it was bought with (its CardRefunds), for the batch's
 # paid_back_minutes. Unused credit taken while the student's bank has the package's money counts in
 # both in the same way, and its dispute keeps how much, so it can go back (Packages::Chargeback).
+#
+# Money taken early for a lesson that then didn't go ahead (Payments::TakenEarly) is one of these too, of its card_payment
+# and with no package, no hours and no renewal: HiCoach holds it for the coach, "Paid per lesson", while the student has
+# the credit. The coach's money for it is what the lesson would have brought them, at the lesson's own fee. Whatever
+# lists or counts packages asks for `packages`.
 class PackagePurchase < ApplicationRecord
   STATUSES = %w[starting paid failed].freeze
 
   include HasFee
 
-  belongs_to :package
+  belongs_to :package, optional: true
+  # The payment taken early that this is the credit of; nil for a package.
+  belongs_to :card_payment, optional: true
   belongs_to :package_link, optional: true
   belongs_to :coach_profile
   belongs_to :sport
@@ -51,9 +58,12 @@ class PackagePurchase < ApplicationRecord
 
   validates :status, inclusion: { in: STATUSES }
   validates :payout, inclusion: { in: Package::PAYOUTS }
-  validates :hours, :price_cents, :expiry_weeks, numericality: { only_integer: true, greater_than: 0 }
+  validates :price_cents, :expiry_weeks, numericality: { only_integer: true, greater_than: 0 }
+  validates :package, presence: true, if: :package?
+  validates :hours, numericality: { only_integer: true, greater_than: 0 }, if: :package?
 
   scope :paid, -> { where(status: "paid") }
+  scope :packages, -> { where(card_payment_id: nil) }
   # The package links somebody has bought through. A renewal has no link, and one empty id in a "not in"
   # list would match nothing.
   def self.linked = paid.where.not(package_link_id: nil).select(:package_link_id)
@@ -61,9 +71,19 @@ class PackagePurchase < ApplicationRecord
   # A payment that failed or was given up gives the use of its promo code back.
   after_save -> { PromoCodes::Uses.settle_purchase(self) }, if: :saved_change_to_status?
 
+  # What Airwallex took for it, also for a try that failed after its money was taken.
+  def taken_cents = paid? ? charged_cents : due_cents
+
+  # Airwallex sends PayNow money back for this long after it was paid, and refuses a refund after that.
+  PAYNOW_BACK_FOR = 90.days
+  def too_late_for_paynow_back? = paynow? && paid_at.present? && paid_at <= PAYNOW_BACK_FOR.ago
   def paid? = status == "paid"
   def upfront? = payout == "upfront"
-  def minutes = hours * 60
+  def package? = card_payment_id.nil?
+  def minutes = package? ? hours * 60 : credit_batch.minutes
+
+  # What was bought: "10 hours of tennis", or "1 h of tennis credit" for a payment taken early.
+  def title = package? ? Copy.package_title(hours, sport.name) : "#{Copy.duration(minutes)} of #{sport.name.downcase} credit"
 
   # What the student pays for it: the package's price as it was, less what the promo code took off. The
   # one amount asked of the card; charged_cents is this once it is taken.
@@ -76,10 +96,10 @@ class PackagePurchase < ApplicationRecord
   def covers_its_fee? = due_cents.zero? || due_cents >= fee.package_minimum_cents(hours)
 
   # What the coach receives for it in all.
-  def coach_cents = fee.package_coach_receives_cents(charged_cents, hours)
+  def coach_cents = package? ? fee.package_coach_receives_cents(charged_cents, hours) : fee.coach_receives_cents(charged_cents)
 
   # One hour of its credit, to the coach: rounded down to the cent (spec, "Rounding a credit's value").
-  def hour_cents = coach_cents / hours
+  def hour_cents = coach_cents * 60 / minutes
 
   def settled? = !settled_at.nil?
 end

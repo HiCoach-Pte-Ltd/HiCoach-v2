@@ -32,7 +32,7 @@ module Api
 
         def find_purchase
           @purchase = ::Packages::AutoRenew.find(current_user, params[:id])
-          not_found unless @purchase
+          not_found("package_not_yours") unless @purchase
         end
 
         def screen = ::Student::App::PackagesScreen.new(current_user, now: Time.current).call

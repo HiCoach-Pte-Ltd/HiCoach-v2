@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart' show MoveFooter;
 import 'student_page.dart';
@@ -87,9 +88,13 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     this.below,
     this.refusal,
     this.closedCode = notReportable,
+    this.backLabel = _backToLesson,
   });
 
   final AsyncValue<S> state;
+
+  /// The way back's words when the screen couldn't be read.
+  final String backLabel;
 
   /// The code the screen is refused with on opening once nothing can be
   /// sent: `cant_disagree` for a disagreement.
@@ -192,7 +197,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
           ),
           if (closed != null)
             MoveFooter(
-              keepLabel: screen?.backLabel ?? _backToLesson,
+              keepLabel: screen?.backLabel ?? backLabel,
               button: null,
               onKeep: onBack,
               onSend: null,
@@ -237,10 +242,13 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+            child: HcPhoneBack(
+              onBack: onBack,
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (screen != null) ...[

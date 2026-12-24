@@ -3,20 +3,20 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place package]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: %i[custom check keep], name: "custom"
     # The money line is asked for again as starts are picked: its own count too.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :money, name: "money"
     # Opening the page asks for the other three lengths, and each change of length asks again: its own count,
     # four for each page a person could open.
-    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :times, name: "times"
     # So the reviews can't be read in bulk, as Find a coach can't.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :reviews, name: "reviews"
 
     before_action :find_coach
@@ -60,7 +60,7 @@ module Web
     # GET /:slug/reviews?page=2 (spec, "Find a coach, 14 Dec 2026"): every review of the coach that shows,
     # 20 a page. A page past the last goes back to the first.
     def reviews
-      @page = ::Student::ReviewsPage.new(@coach, page: params[:page], now: Time.current)
+      @page = ::Student::ReviewsPage.new(@coach, current_user, page: params[:page], now: Time.current)
       redirect_to(@page.path) if @page.past_the_end?
     end
 
@@ -71,12 +71,15 @@ module Web
     end
 
     # POST /:slug/packages/:id: the package picked. It opens its package link page, hicoach.app/p/CODE, through
-    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController).
+    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController). Its way back
+    # is this list, through a refused Buy or the card page, until the person is on Home again (HomeController).
     def package
       offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
       return redirect_to(offered.path) unless current_user
 
-      redirect_to "/p/#{offered.link_for(params[:id]).display_code}"
+      link = offered.link_for(params[:id])
+      session[:packages_of] = [ link.code, offered.path ]
+      redirect_to "/p/#{link.display_code}"
     rescue Requests::Refused => e
       flash[:package_error] = e.message
       redirect_to offered.path
@@ -110,7 +113,7 @@ module Web
       render partial: "custom_panel", locals: { custom: @custom }
     end
 
-    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=
+    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=&learner_id=
     # (or day, starts and minutes for a custom time): the line above "Book now" about the money and
     # cancelling, from what Requests::Book would hold for that request, after what a promo code typed would
     # take off or why it can't be used. The page puts it in place as the form changes. Nothing is saved.
@@ -122,8 +125,8 @@ module Web
       book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
-                                                        promo_code: text_param(:promo_code))
-      render partial: "money", locals: { line: money_words(page, book) }
+                                                        promo_code: text_param(:promo_code), learner_id: params[:learner_id])
+      render partial: "money", locals: { line: money_words(page, book), shown_cents: book.shown_cents }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -143,7 +146,8 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, title, note, promo_code}; for a custom time {day, starts, minutes} in place of length and times.
+    # court_booker, title, note, promo_code, shown_cents (what the money line said the card pays)}; for a custom time
+    # {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -157,10 +161,12 @@ module Web
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
-                                                          class_size: params[:class_size], promo_code: text_param(:promo_code), again: true)
+                                                          class_size: params[:class_size], promo_code: text_param(:promo_code), again: true,
+                                                          shown_cents: params[:shown_cents])
       result = book.call
       made = result.lessons + result.series
-      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?)
+      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?,
+                                                                phone: told_on_phone?, at: result.lessons.one? ? "here and on Home" : "here")
       flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       # The bank wants to approve a hold with them: that page first (which keeps the flash), then the lesson's own page.
       if result.approve
@@ -207,10 +213,10 @@ module Web
       page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       @page = ::Student::CardPage.new(current_user, now: Time.current)
       @return_to = custom_param ? custom_page.form_path : "#{page.path}?length=#{page.length}"
-      @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending, steps: page.steps,
+      @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with(book), sending: page.asking_sending, steps: page.steps,
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: money_words(page, book),
-                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1") }
+                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents) }
       # Going back by the page's own link finds the picks as they were.
       flash[:book_kept] = keep_picks
       render "web/cards/show"
@@ -280,16 +286,6 @@ module Web
       end
 
       not_found
-    end
-
-    # What was picked and typed is there again, but for a child who isn't theirs when another login is signed in now.
-    def out_of_date
-      super
-      return unless action_name == "create"
-
-      flash[:book_kept] = kept = keep_picks
-      mine = [ "", ::Requests::Book::NEW_CHILD, *(::Children.acting_for(current_user).map(&:id) if current_user) ]
-      kept.delete("learner_id") unless mine.include?(kept["learner_id"])
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.

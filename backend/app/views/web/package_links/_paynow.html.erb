@@ -22,6 +22,7 @@
     var sorry = "<%= script_text Copy.refusal("paynow_unavailable") %>";
     var form = null, asking = false, unchecked = null; // the paid code HiCoach hasn't been able to check
     root.hidden = false;
+    hicoachKeepFocus(button, box);
 
     function say(text) { error.textContent = text || ""; error.hidden = !text; }
 
@@ -103,7 +104,11 @@
           root.parentNode.classList.add("web-paynow-open");
           box.hidden = step.hidden = notNow.hidden = false;
           form.mount("paynow-form"); // before the listeners: Airwallex's form only tells those added after it
-          form.on("ready", function () { button.hidden = true; });
+          form.on("ready", function () {
+            button.hidden = true;
+            // The whole code clear of the tabs at the foot of a phone: it is what they take a screenshot of.
+            root.scrollIntoView({ block: "start" });
+          });
           form.on("success", function () { paid(setup.intent_id); });
           form.on("error", function (event) {
             var detail = event && event.detail;

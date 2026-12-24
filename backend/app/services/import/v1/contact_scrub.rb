@@ -102,6 +102,8 @@ module Import
         # The id the iPhone app made for a phone with Apple Calendar on. The import writes none (it is
         # turned on from a sign-in on the phone), so this only makes sure.
         Rule.new(table: "calendar_connections", column: "phone_id", to: MADE_UP, keep_by: nil, only: "phone_id IS NOT NULL"),
+        # What ends a person's Sign in with Apple when they close. The import writes none, so this only makes sure.
+        gone("apple_links", "refresh_token", to: MADE_UP),
         # What a hold or a charge is placed with: the person's saved card at Airwallex.
         gone("payment_cards", "consent_id", to: MADE_UP),
         gone("payment_cards", "payment_method_id"),
@@ -132,6 +134,7 @@ module Import
              lessons.class_rates recurring_series.class_rates group_class_series.rates group_classes.rates],
         "What happened to a lesson, or what a notice says: times, reasons, counts and names. v2 puts no address or number in it." =>
           %w[lesson_events.data notifications.data lesson_changes.was lesson_changes.became],
+        "What the last run of a money job couldn't do: kinds of records, their ids in v2, counts and times." => %w[job_runs.details],
         "The weather service's forecast." => %w[weather_feeds.payload],
         "A push v2 tried to send: the phone's row (its token is replaced above) and the app screen it opens. " \
         "The import writes none, and a phone whose token is replaced can't be reached." =>
@@ -176,6 +179,14 @@ module Import
 
         raise Refused, "This database is named as a rehearsal, and an import into a rehearsal must replace every " \
                        "contact. #{SITE} is not set, so the import did not start."
+      end
+
+      # For a step after the import that writes what an outside service knows a person by (Cards): a rehearsal is any
+      # site that is told so (SITE, as in .from) and any database named like one.
+      def self.check_no_rehearsal!(env = ENV)
+        return check_plain_import! if env[SITE].blank?
+
+        raise Refused, "#{SITE} is set, so this is a rehearsal and only a dry run works here. Nothing was done."
       end
 
       def initialize(env:)

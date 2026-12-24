@@ -57,6 +57,8 @@ class HcPackageProgress extends StatelessWidget {
             color: c.ink,
             strong: credit.finishes,
           ),
+          if (credit.partLine case final part?)
+            _Line(icon: Symbols.credit_card_rounded, text: part, color: c.ink),
           if (credit.walletLine case final wallet?)
             _Line(
               icon: Symbols.account_balance_wallet_rounded,
@@ -131,12 +133,13 @@ class _OfferButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: _label,
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: BorderRadius.circular(HiCoachShape.radiusMd),
         onTap: onTap,
         builder: (context, pressed) => Container(
           key: const ValueKey('offer-package'),
