@@ -1,4 +1,5 @@
 require "test_helper"
+require "support/paid_pages"
 
 # Lisa and Daniel disagree about whether he came to a group class, by a lesson's steps, times and words (Joshua,
 # 9 Dec 2026: "everything else should just follow the same rules as a normal lesson"). What HiCoach decides moves the
@@ -126,15 +127,14 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "a place nobody reported, and a class that was cancelled, have nothing to disagree about" do
+  test "a class that was cancelled has nothing to disagree about, reported or not" do
     everyone_joins
     report
-    assert_equal([ false, false ], %w[student coach].map { open?(_1, at("09:30"), on: place(:priya)) })
-    error = refusal { write("student", on: place(:priya), by: users(:priya)) }
-    assert_equal [ "cant_disagree", Copy.refusal("class_cant_disagree") ], [ error.code, error.message ]
     answer(false)
     @class.update!(status: "cancelled")
-    assert_not open?("student", at("09:30"))
+    assert_equal([ false ], [ place, place(:priya) ].product(%w[student coach]).map { |on, side| open?(side, at("09:30"), on: on) }.uniq)
+    error = refusal { write("student", on: place(:priya), by: users(:priya)) }
+    assert_equal [ "cant_disagree", Copy.refusal("class_cant_disagree") ], [ error.code, error.message ]
   end
 
   test "each side writes once, both are told, and each reads it in a lesson's words" do
@@ -573,7 +573,10 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       write("student", on: place, by: users(:marcus), time: t("2026-12-17 10:00"))
       time = t("2026-12-17 11:00")
       assert_equal [ "Give back 1 h (all of it): S$36 to Marcus's card", "Give back 30 min: S$18 to Marcus's card" ], choices(place, time: time).values_at("refunded-60", "refunded-30")
+      spent = -> { travel_to(time) { [ Admin::Students::Page.new(users(:marcus), now: time).spent_cents, PaidPages.moved_cents(users(:marcus)) ] } }
+      paid = spent.call
       decide("refunded-60", on: place, time: time)
+      assert_equal paid.map { _1 - 3600 }, spent.call, "the month's refund, once"
       assert_equal [ 3600 ], place.paid_month_share.class_month.card_refunds.pluck(:amount_cents)
       assert_equal 1, CardRefund.count
       assert_equal before - 3600, wallet_cents
@@ -1047,6 +1050,283 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal [ place.id ], CardRefund.all.map { _1.card_payment.group_class_place_id }
       assert_equal [ "Disagreement about Chloe's place", "Disagreement about Ethan's place" ], screen.(at("15:05")).disagreements.map { _1.page.title }.sort
       assert_empty screen.(at("15:05")).disagree_buttons
+    end
+  end
+
+  # --- Nobody reported it during the class -----------------------------------------------------------
+  #
+  # Daniel doesn't come at 8:00, Lisa goes home without pressing "My coach didn't show up", and at 9:00 her S$50 is
+  # charged. She can report it until Fri 18 Dec, 9:00 am, for her own place, and nothing moves before staff decide.
+  # What moves when they give all of it back (Daniel had S$47.20 for the place):
+  #
+  #   Lisa's payment                             to Lisa                    off Daniel's wallet
+  #   the card was charged S$50                  S$50 to the card           S$50
+  #   the bank took S$60 for a S$50 place,       S$50 to the card           S$50 (the other S$10 stays with staff)
+  #     before the class began or after it
+  #   not paid, HiCoach paid Daniel meanwhile    S$50 not owed any more     S$47.20
+  #   not paid, nobody paid Daniel               S$50 not owed any more     nothing
+  #   charged, and Daniel was paid out already   S$50 to the card           S$50, from what he earns next
+  #   disputed with the bank                     nothing from here          nothing from here
+
+  # The class with no report of anybody's, and what is due charged at its end.
+  def unreported
+    everyone_joins
+    run_job(at("09:01"))
+  end
+
+  test "nobody pressed the button during the class: Lisa alone can report it, from its end until 48 hours after it" do
+    with_payments do
+      unreported
+      assert_equal [ false, true, true, false ], [ at("08:59"), at("09:00"), t("2026-12-18 08:59"), t("2026-12-18 09:00") ].map { open?("student", _1) }
+      assert_equal([ false ], [ at("08:59"), at("09:00"), t("2026-12-18 08:59") ].map { open?("coach", _1) }.uniq)
+      error = refusal { write("student", time: t("2026-12-18 09:01")) }
+      assert_equal [ "cant_disagree", Copy.refusal("class_cant_disagree"), 0 ], [ error.code, error.message, Disagreement.count ]
+      write("student", time: t("2026-12-18 08:59"))
+      assert_equal [ place.id ], Disagreement.pluck(:group_class_place_id)
+      assert_equal [ daniel ], told("lesson_disagreed").map(&:first)
+      write("coach", "I was on court 3.", time: t("2026-12-18 12:00"))
+      assert_equal "HiCoach has both sides and decides next.", page("student").line
+    end
+  end
+
+  test "Lisa's report was for Chloe, and Daniel said after the class that he was there: she can report Ethan's place too" do
+    with_payments do
+      everyone_joins
+      travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      ethan = @class.places.joins(:learner).find_by!(learners: { name: "Ethan" })
+      report
+      # Until he answers nobody is charged, and nobody pays if he agrees: there is nothing to report yet.
+      assert_equal [ false, false ], [ place, ethan ].map { open?("student", at("09:20"), on: _1) }
+      answer(false, time: at("09:30"))
+      run_job(at("09:35"))
+      buttons = GroupClasses::Page.new(@class.reload, lisa, now: at("09:40")).disagree_buttons.map(&:label)
+      assert_equal [ "Report for Chloe", "Report for Ethan" ], buttons.sort
+      write("student", on: ethan)
+      decide("refunded-60", on: ethan)
+      assert_equal [ [ ethan.id, 5500 ] ], CardRefund.all.map { [ _1.card_payment.group_class_place_id, _1.amount_cents ] }
+      assert_nil place.disagreement
+    end
+  end
+
+  test "while Marcus's report waits nobody else can report their place; once Daniel agrees there is nothing to pay or report" do
+    with_payments do
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      assert_not open?("student", at("09:20"))
+      assert_equal "cant_disagree", refusal { write("student", time: at("09:20")) }.code
+      answer(true, place(:marcus), time: at("09:30"))
+      assert_not open?("student", at("09:40"))
+      assert_empty charged
+    end
+  end
+
+  test "a report of rain that waits for Daniel holds everybody's charge, so nobody can report their place until he answers" do
+    everyone_joins
+    travel_to(at("08:30")) { Weather::StudentReport.new(users(:marcus), place(:marcus), stopped_at: at("08:30"), now: at("08:30")).call }
+    assert_equal [ false, false ], [ at("09:01"), at("09:20") ].map { open?("student", _1) }
+    StudentWeatherReport.sole.update!(status: "declined", answered_at: at("09:30"))
+    assert open?("student", at("09:31"))
+  end
+
+  test "a report Lisa took back during the class leaves her the 48 hours too" do
+    everyone_joins
+    report
+    travel_to(at("08:30")) { NoShows::TakeBack.new(place, by: lisa, now: at("08:30")).call }
+    assert_equal [ false, true, false ], [ at("08:59"), at("09:00"), t("2026-12-18 09:00") ].map { open?("student", _1) }
+    assert_not open?("coach", at("09:00"))
+  end
+
+  test "reported after the class: nothing moves until staff decide, then S$50 goes back and only for her place" do
+    with_payments do |fake|
+      before = wallet_cents
+      unreported
+      all = { "Marcus" => 5000, "Priya" => 5000, "Chloe" => 5000 }
+      write("student", "Nobody was at the court.")
+      run_job(at("10:05"))
+      travel_to(at("10:05")) { CardRefundsJob.perform_now }
+      assert_equal [ all, [], 0 ], [ charged, fake.refunds.values, CardRefund.count ]
+      assert_equal before + (2 * 4720), wallet_cents, "Daniel's pay for Chloe's place waits, and no other"
+
+      assert_equal [ "Leave it as it is", "Give back 1 h (all of it): S$50 to Lisa's card", "Give back 30 min: S$25 to Lisa's card" ],
+                   choices.values_at("unchanged", "refunded-60", "refunded-30")
+      assert_not_includes choices.keys, "charged"
+      decide("refunded-60")
+      travel_to(at("15:01")) { CardRefundsJob.perform_now }
+      assert_equal [ [ place.id, 5000 ] ], CardRefund.all.map { [ _1.card_payment.group_class_place_id, _1.amount_cents ] }
+      assert_equal [ 5000 ], fake.refunds.values.map { _1[:amount_cents] }
+      assert_equal [ all, before + (3 * 4720) - 5000 ], [ charged, wallet_cents ]
+      assert_equal "HiCoach looked into it. S$50 goes back to your card. The bank can take some days to show it.", page("student").line
+      assert_equal "HiCoach looked into it. S$50 goes back to Lisa's card and comes off your wallet.", page("coach").line
+      assert_equal [ daniel, lisa ].map(&:id).sort, told("lesson_disagreement_decided").map { _1.first.id }.sort
+      assert_equal "open", @class.reload.status, "the class isn't called off for the others"
+    end
+  end
+
+  test "reported after the class and Daniel had come: staff leave it, and he has his S$47.20" do
+    with_payments do
+      before = wallet_cents
+      unreported
+      write("student")
+      decide("unchanged")
+      assert_equal [ 0, before + (3 * 4720) ], [ CardRefund.count, wallet_cents ]
+      assert_equal "HiCoach looked into it and the class stays as it is.", page("student").line
+    end
+  end
+
+  # Lisa's bank asked her to approve S$60, the most the place could cost, and its screen took the money (heard of at time)
+  # where it should have held it. The class ended at S$50.
+  def bank_took_it(airwallex, heard:)
+    everyone_joins
+    CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
+    intent = travel_to(at("07:40")) { Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id) }
+    lisa.payment_cards.update_all(status: "replaced")
+    run_job(at("09:01")) if heard > at("09:01")
+    airwallex.intent_becomes(intent, "SUCCEEDED")
+    travel_to(heard) { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call }
+    run_job(at("09:10"))
+  end
+
+  test "reported after the class, the bank took S$60 for it: S$50 goes back, and staff settle the other S$10" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      bank_took_it(airwallex, heard: at("09:05"))
+      assert_equal [ 6000, [ 1000 ] ], [ charged["Chloe"], LeftOverPayment.open.pluck(:amount_cents) ]
+      write("student")
+      decide("refunded-60")
+      assert_equal [ [ 5000 ], [ 1000 ] ], [ CardRefund.pluck(:amount_cents), LeftOverPayment.open.pluck(:amount_cents) ]
+      assert_equal before + (3 * 4720) - 5000, wallet_cents
+    end
+  end
+
+  test "reported after the class, the bank took S$60 before it began: the S$10 goes back by itself, and staff give back the S$50" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      bank_took_it(airwallex, heard: at("07:45"))
+      write("student")
+      run_job(at("15:05"))
+      assert_equal "Give back 1 h (all of it): S$50 to Lisa's card", choices(time: at("15:06"))["refunded-60"]
+      decide("refunded-60", time: at("15:06"))
+      assert_equal [ 6000, [ 1000, 5000 ], [] ], [ charged["Chloe"], CardRefund.pluck(:amount_cents).sort, LeftOverPayment.open.to_a ]
+      assert_equal before + (3 * 4720) - 5000, wallet_cents
+    end
+  end
+
+  # Lisa's card said no when the class ended.
+  def unpaid_and_unreported
+    everyone_joins
+    CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("08:30"))
+    lisa.payment_cards.update_all(status: "replaced")
+    run_job(at("09:01"))
+  end
+
+  test "reported after the class while she still owes it: she doesn't any more, and Daniel had nothing for it" do
+    with_payments do |fake|
+      before = wallet_cents
+      unpaid_and_unreported
+      write("student")
+      assert_equal [ "Leave it as it is", "Give back 1 h (all of it): Lisa no longer owes S$50" ], choices.values
+      assert_equal 5000, place.unpaid_charge.amount_cents
+      decide("refunded-60")
+      assert_equal [ UnpaidCharge::NOBODY, before + (2 * 4720) ], [ place.unpaid_charge.paid_to, wallet_cents ]
+      assert_empty fake.refunds
+      assert_equal "HiCoach looked into it. You don't owe anything for Chloe's place in this class any more.", page("student").line
+    end
+  end
+
+  test "reported after the class, not paid, and HiCoach had paid Daniel for it: his S$47.20 comes off again" do
+    with_payments do |fake|
+      before = wallet_cents
+      unpaid_and_unreported
+      travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) }
+      assert_equal before + (3 * 4720), wallet_cents
+      write("student")
+      assert_equal before + (2 * 4720), wallet_cents, "it waits while HiCoach decides"
+      decide("refunded-60")
+      assert_equal [ UnpaidCharge::NOBODY, before + (2 * 4720) ], [ place.unpaid_charge.paid_to, wallet_cents ]
+      assert_empty fake.refunds
+      assert_equal "HiCoach looked into it. Lisa no longer owes S$50 for Chloe's place in this class, so you aren't paid that. " \
+                   "The S$47.20 HiCoach paid you comes off your wallet.", page("coach").line
+    end
+  end
+
+  test "reported after the class, Daniel already paid out: the S$50 comes off what he earns next" do
+    with_payments do
+      unreported
+      coach.coach_earnings.create!(source: "refund", amount_cents: -wallet_cents, earned_at: at("09:30"))
+      write("student")
+      decide("refunded-60")
+      assert_equal [ [ 5000 ], -5000 ], [ CardRefund.pluck(:amount_cents), wallet_cents ]
+    end
+  end
+
+  test "reported after the class with a dispute open at the bank, before or after she wrote: nothing goes back from here" do
+    with_payments do
+      unreported
+      before = wallet_cents
+      dispute(place.card_payments.find_by!(status: "charged"), 5000)
+      write("student", time: at("12:30"))
+      assert_equal [ "unchanged" ], choices.keys
+      assert_match(/disputed/, refused { decide("refunded-60") })
+      write("student", on: place(:priya), by: users(:priya), time: at("12:30"))
+      assert_includes choices(place(:priya)).keys, "refunded-60"
+      place(:priya).card_payments.find_by!(status: "charged").card_disputes
+                   .create!(airwallex_id: "dst_2", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 5000, opened_at: at("14:00"))
+      assert_match(/disputed/, refused { decide("refunded-60", on: place(:priya)) })
+      assert_empty CardRefund.all
+      [ place, place(:priya) ].each { decide("unchanged", on: _1) }
+      assert_equal before, wallet_cents
+    end
+  end
+
+  test "one student reports after the class: Marcus, who was in it too, keeps his own 48 hours, and Priya's place stays" do
+    with_payments do
+      unreported
+      write("student")
+      decide("refunded-60")
+      assert open?("student", at("16:00"), on: place(:marcus))
+      assert_nil place(:priya).disagreement
+      write("student", on: place(:marcus), by: users(:marcus), time: at("16:00"))
+      assert_equal "Marcus disagrees about this class. Send your side, then HiCoach decides. Your pay for it waits until then.",
+                   page("coach", on: place(:marcus), time: at("16:05")).line
+      decide("unchanged", on: place(:marcus), time: at("17:00"))
+      assert_equal [ place.id ], CardRefund.all.map { _1.card_payment.group_class_place_id }
+    end
+  end
+
+  test "Daniel can't call the class off once it is over, and ending the weekly class after it leaves her report" do
+    with_payments do
+      @class = travel_to(now) { create_class(starts_at: "2026-12-16T12:00:00+08:00", repeats: true) }
+      everyone_joins
+      run_job(at("13:01"))
+      assert_equal "class_started", refusal { travel_to(at("13:30")) { GroupClasses::Cancel.new(coach, @class, scope: "this_class", reason: "other", now: at("13:30")).call } }.code
+      write("student", time: at("14:00"))
+      later = @class.group_class_series.group_classes.where(status: "open").where("starts_at > ?", @class.starts_at).order(:starts_at).first
+      travel_to(at("14:30")) { GroupClasses::Cancel.new(coach, later, scope: "all_later", reason: "other", now: at("14:30")).call }
+      assert_equal "open", @class.reload.status
+      assert open?("student", at("14:45"), on: place(:marcus)), "ending the later weeks takes nobody's 48 hours"
+      decide("refunded-60")
+      assert_equal [ [ place.id, 5000 ] ], CardRefund.all.map { [ _1.card_payment.group_class_place_id, _1.amount_cents ] }
+    end
+  end
+
+  test "what each side and staff read of a place reported after the class" do
+    with_payments do
+      unreported
+      screen = ->(time) { GroupClasses::Page.new(GroupClass.find(@class.id), lisa, now: time) }
+      coach_rows = ->(time) { travel_to(time) { GroupClasses::Details.call(GroupClass.find(@class.id), now: time)[:no_show_reports] } }
+      assert_empty screen.(at("08:59")).disagree_buttons
+      assert_equal [ [ "Report", "/home/classes/#{place.id}/disagree" ] ], screen.(at("09:05")).disagree_buttons.map { [ _1.label, _1.path ] }
+      assert_empty screen.(t("2026-12-18 09:00")).disagree_buttons
+      assert_empty coach_rows.(at("09:05"))
+      write("student", "Nobody was at the court.")
+      assert_empty screen.(at("10:05")).disagree_buttons
+      assert_equal [ "Disagreement about Chloe's place" ], screen.(at("10:05")).disagreements.map { _1.page.title }
+      row = coach_rows.(at("10:05")).sole
+      assert_equal [ place.id, "Lisa reported a problem with Chloe's place after the class.", nil, "Send your side" ],
+                   [ row[:id], row[:line], row[:answer_by_line], row.dig(:disagree, :label) ]
+      write("student", on: place(:priya), by: users(:priya))
+      assert_includes coach_rows.(at("10:05")).pluck(:line), "Priya reported a problem after the class."
+      assert_equal [ "Disagreement opened by the student" ], Admin::LessonReports.place(place).map(&:what)
     end
   end
 
