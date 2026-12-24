@@ -334,7 +334,7 @@ charged in full."
 | Q51 | An answer to one of HiCoach's emails goes to an address nobody reads: send answers to hello@hicoach.app? | Yes, if somebody reads that inbox |
 | Q52 | "A place opened, you're in" leaves a short time to cancel free. If that email is hours late: count from when it reached them? | Yes |
 | Q54 | Somebody closes their account and comes back with the same email: may they? Today never. And a child added again starts without the old lessons: right? | Yes to the first, as built for the child |
-| Q57 | Any of your staff can give a student's credit a later last day, and no rule says when: set one? | Yes: 4 weeks at most, for illness or a coach who was away; longer only you |
+| Q57 | Any of your staff can give a student's credit a later last day, and no rule says when: set one? | Yes: 4 weeks at most, for illness or a coach who was away; longer only you. In: it is in the staff handbook (#1652) |
 | Q58 | An all-day event in a coach's calendar never blocks lessons on the iPhone, but blocks the day at Google when it is marked "Busy": make both the same? | Yes: "Busy" blocks the day |
 | Q59 | A coach's iPhone has sent HiCoach no busy times for 3 days: tell the coach once? Today nobody does, and students can book over them | Yes |
 | Q64 | One student doesn't come to a group class: may the coach mark it, as for a lesson? It changes no money | No, leave it |
@@ -1911,6 +1911,7 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   - No rule: one of your staff gives Mei 2 weeks and another gives Tom a year.
   - Never: the 3 hours end on 31 December, and Daniel is paid for them without teaching.
   Recommended: the rule. HiCoach wouldn't enforce it: it goes into the handbook for your staff.
+  Answered on 24 Dec: yes, the rule. It is in the staff handbook (#1652). The panel itself still takes any day up to a year.
 - **Q58. All-day events in a coach's calendar.** Daniel writes "Family trip" over the whole of Saturday and marks it "Busy". On the iPhone HiCoach takes no notice of all-day events,
   so students can still book that Saturday. From Google it does, and the day is closed. The spec has the iPhone's rule only.
   - "Busy" blocks the day on both: nobody books Daniel on his trip. A birthday that is marked "Busy" closes a day too. The iPhone's part is in the
