@@ -585,6 +585,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.index ["created_at"], name: "index_disposals_on_created_at"
   end
 
+  create_table "email_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "staff_id", null: false
+    t.string "from_email", null: false
+    t.string "to_email", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.index ["staff_id"], name: "index_email_changes_on_staff_id"
+    t.index ["user_id"], name: "index_email_changes_on_user_id"
+  end
+
   create_table "email_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "purpose", null: false
     t.string "email", null: false
