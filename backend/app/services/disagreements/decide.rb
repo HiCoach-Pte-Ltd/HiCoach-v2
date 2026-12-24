@@ -83,8 +83,9 @@ module Disagreements
       end
 
       # Before the amount: one made between the two is then refused, not kept without being counted.
-      @by_hand_ids = Payments::RefundedByHand.ids(payment)
-      @by_hand_cents = Payments::RefundedByHand.cents(payment)
+      # Not one staff recorded for a bank's enquiry (Chargeback#record_refund): that is off the coach already.
+      @by_hand_ids = Payments::RefundedByHand.ids(payment) - payment.card_disputes.flat_map(&:recorded_refund_ids)
+      @by_hand_cents = [ Payments::RefundedByHand.cents(payment) - payment.card_disputes.sum(&:refunded_cents), 0 ].max
       return if @by_hand_cents == @seen_cents
 
       if @by_hand_cents.positive?
