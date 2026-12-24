@@ -93,11 +93,11 @@ class Sim
     report
   end
 
-  # Every 5 days or so the server's jobs are off for a day, every second time from just before the 8 pm check of classes.
+  # Every 3 days or so the server's jobs are off for a day, every second time from just before the 8 pm check of classes.
   # What was due then and is over by the end isn't made up for by itself.
   def jobs_off?(at)
     return false unless ENV["JOBS_OFF"]
-    @off_from ||= (2..@days - 4).step(5).map { |d| (@start + d.days + (d.odd? ? 19.hours : 0) + @r.rand(d.odd? ? 55 : 24 * 60).minutes).then { |x| x..(x + (20 + @r.rand(16)).hours) } }
+    @off_from ||= (2..@days - 4).step(3).map { |d| (@start + d.days + (d.odd? ? 19.hours : 0) + @r.rand(d.odd? ? 55 : 24 * 60).minutes).then { |x| x..(x + (20 + @r.rand(16)).hours) } }
     off = @off_from.find { _1.cover?(at) }
     @outage_ends = [ @outage_ends, off.end + 1.hour ].max if off
     @jobs_off = !off.nil?

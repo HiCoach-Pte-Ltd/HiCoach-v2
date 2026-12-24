@@ -60,7 +60,7 @@ module Oracle
     paid_for = went || (l.status == "cancelled" && !FREE.include?(can&.reason) && (can.reason == "weather" || can.inside_window))
     if Lesson::OPEN_STATUSES.include?(l.status)
       # Charged after all: it is a booked lesson again from the moment staff decided so, hours after it ended.
-      wrong!("#{who} ended and nothing came of it") if [ l.ends_at, l.disagreement&.decided_at ].compact.max < now - 75.minutes && !off && !NoShowReport.where(lesson_id: l.id, status: "waiting").exists? && @outage_ends < now - 1.hour
+      wrong!("#{who} ended and nothing came of it") if [ l.ends_at, l.disagreement&.decided_at, NoShowReport.where(lesson_id: l.id).maximum(:updated_at) ].compact.max < now - 75.minutes && !off && !NoShowReport.where(lesson_id: l.id, status: "waiting").exists? && @outage_ends < now - 1.hour
       return
     end
     unless paid_for
