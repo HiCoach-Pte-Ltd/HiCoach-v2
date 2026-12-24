@@ -154,6 +154,21 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     end
   end
 
+  test "the lesson that took it had half its hour elsewhere, and other credit has come since: that pays all of it, and the card nothing" do
+    CreditUse.where(lesson: @lesson).sole.update!(minutes: 30)
+    give_credit(sarah, 30, expires_on: Date.new(2027, 6, 1)).credit_uses.create!(lesson: @lesson, minutes: 30, status: "reserved")
+    cancel(@lesson, at: "2026-12-12 13:00")
+    other = book("2026-12-20 13:00")
+    assert_equal [ 60, 0 ], [ other.reserved_credit_minutes, bookable ]
+    cancel(other, at: "2026-12-12 14:00")
+    give_credit(sarah, 60, expires_on: Date.new(2027, 7, 1))
+    [ @lesson, other ].each(&:reload).each do |lesson|
+      lesson.cancellation.destroy!
+      lesson.update!(status: "confirmed")
+    end
+    assert_equal [ 60, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
+  end
+
   # What Admin::CoachRemovals pays back of a package is only what the removal itself cancelled (Packages::PayBack.booked_uses).
   def remove
     StaffMember.find_or_create_by!(email: "nina@hicoach.app") { |staff| staff.user = users(:nina) }.update!(approves_payouts: true)
