@@ -7,6 +7,19 @@ import 'typed_text.dart';
 bool nothingUnder(BuildContext context) =>
     ModalRoute.of(context)?.isFirst ?? false;
 
+/// [theme] for pages kept under something that covers the whole app (the
+/// coach's alarm, the lock screen's cover). Android's swipe back goes to every
+/// page that is the top one of its own navigator, seen or not; without the
+/// page's own swipe it is an ordinary Back, which whatever covers it answers.
+ThemeData withoutSwipeBack(ThemeData theme) => theme.copyWith(
+  pageTransitionsTheme: PageTransitionsTheme(
+    builders: {
+      ...theme.pageTransitionsTheme.builders,
+      TargetPlatform.android: const FadeForwardsPageTransitionsBuilder(),
+    },
+  ),
+);
+
 /// The page's own Back ([builder]'s button, which gets what to call), and the
 /// phone's. Over typed text both ask first (TypedText). With nothing under the
 /// page Android's Back does what [onBack] does; without that it leaves the

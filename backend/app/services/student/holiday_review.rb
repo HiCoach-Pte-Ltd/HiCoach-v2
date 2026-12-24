@@ -95,7 +95,7 @@ module Student
       @plan.places.map do |place|
         group_class = place.group_class
         whose = own?(place.learner) ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
-        cents = GroupClasses::LateCancel.cost_cents(place, now: @now) unless @plan.coach
+        cents = GroupClasses::LateCancel.cost_cents(place, now: @now)
         given_up = place.starter? ? "#{whose == 'Your' ? 'You' : Copy.first_name(place.learner.name)} started this class, so it is cancelled for everyone." : "#{whose} place is given up."
         cost = if cents then GroupClasses::LateCancel.cost_line(place, cents, @user)
         elsif place.monthly then "It isn't refunded, because the month is paid for."

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../core/auth/token_store.dart';
+import '../core/offline/last_loaded.dart';
 import '../core/sharing/sharing.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
@@ -28,10 +30,12 @@ import '../features/student_side/student_class_no_show_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
+import '../features/student_side/student_payments_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
+import '../features/auth/adult_screen.dart';
 import '../features/auth/change_password_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/briefing/briefing_screen.dart';
@@ -39,6 +43,7 @@ import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/on_the_website_screen.dart';
+import '../features/auth/parent_takes_over_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_code_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -92,7 +97,13 @@ import '../features/setup/rate_step_screen.dart';
 import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
-import 'providers.dart' show isWebProvider, studentsOnWebsiteProvider;
+import 'providers.dart'
+    show
+        phoneClockProvider,
+        isWebProvider,
+        studentsOnWebsiteProvider,
+        waitingLinkStoreProvider;
+import 'theme/hicoach_theme.dart' show HiCoachShape;
 import 'web_links.dart';
 
 abstract final class Routes {
@@ -106,6 +117,9 @@ abstract final class Routes {
 
   /// Takes an [EmailCodeNeeded] as `extra`.
   static const signInCode = '/sign-in/code';
+
+  /// Takes an [AdultNeeded] as `extra`.
+  static const signInAdult = '/sign-in/adult';
 
   /// Makes the login a coach as it opens, so it opens only from a tap on
   /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
@@ -166,10 +180,19 @@ abstract final class Routes {
   static String studentClassNoShow(String id, String learnerId) =>
       '/my/classes/$id/no_show/$learnerId';
 
+  /// Reporting weather on a group class, for [learnerId]'s place in it.
+  static String studentClassWeather(String id, String learnerId) =>
+      '/my/classes/$id/weather/$learnerId';
+
   /// Reporting a problem with a lesson (a disagreement), or adding files to
   /// what was sent, from the lesson's page.
   static String studentDisagreement(String id) =>
       '/my/lessons/$id/disagreement';
+
+  /// The same for the family's place [placeId] in a group class, from the
+  /// class's page.
+  static String studentClassDisagreement(String id, String placeId) =>
+      '/my/classes/$id/disagreements/$placeId';
 
   /// Another time for a skipped week, from its card on Lessons. Opened with
   /// `push`, as a lesson's.
@@ -204,9 +227,10 @@ abstract final class Routes {
   static String studentChat(String slug) => '/my/chat/$slug';
   static const studentAccount = '/my/account';
 
-  /// "Your children" and changing the WhatsApp number, from Account. Open
+  /// "Your children" and changing the name or WhatsApp number, from Account. Open
   /// them with `push`, so Back returns to Account.
   static const studentChildren = '/my/account/children';
+  static const studentName = '/my/account/name';
   static const studentNumber = '/my/account/whatsapp-number';
 
   /// "Change password", from Account. Open it with `push`.
@@ -234,6 +258,9 @@ abstract final class Routes {
   /// `ApproveLink.route`).
   static const studentCard = '/my/account/card';
 
+  /// "Payments", from Account (push).
+  static const studentPayments = '/my/account/payments';
+
   /// "Approve your payment" for a lesson whose hold the bank wants approved,
   /// opened after a booking (push).
   static String studentLessonPayment(String lessonId) =>
@@ -254,6 +281,7 @@ abstract final class Routes {
   /// "Your name": asked right after sign-in from a login moved from the old
   /// app without a name, before the WhatsApp number.
   static const yourName = '/your-name';
+  static const parentTakesOver = '/parent-account';
 
   /// The set-up path (design Setup-path) and its steps. Open a step with
   /// `push`; it pops back to where the coach was once saved.
@@ -271,7 +299,8 @@ abstract final class Routes {
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
-  /// Changing the WhatsApp number from Settings. Open it with `push`.
+  /// Changing the name or WhatsApp number from Settings. Open them with `push`.
+  static const settingsName = '/settings/name';
   static const settingsNumber = '/settings/whatsapp-number';
 
   /// "Change password", from Settings. Open it with `push`.
@@ -471,6 +500,8 @@ const _beforeHome = {
   Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.signInCode,
+  Routes.signInAdult,
+  Routes.parentTakesOver,
   Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
@@ -483,21 +514,56 @@ final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);
   ref.listen(sessionControllerProvider, (_, _) => changes.value++);
   ref.onDispose(changes.dispose);
+  final web = ref.read(isWebProvider);
+  final link = ref.read(waitingLinkStoreProvider);
+  final now = ref.read(phoneClockProvider);
   final router = buildRouter(
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,
     openInBrowser: ref.read(openInBrowserProvider),
-    web: ref.read(isWebProvider),
+    web: web,
     studentsOnWebsite: ref.read(studentsOnWebsiteProvider),
     installCoach: coachFromInstall(
       android: ref.read(isAndroidProvider),
       referrer: ref.read(installReferrerProvider),
       readBefore: ref.read(installReferrerReadProvider),
     ),
+    // A browser's own address keeps its link.
+    keptLink: web ? null : _linkKept(link, now()),
+    keepLink: web ? null : (screen) => _keepLink(link, screen, now()),
   );
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// How long a link waits on the phone for its sign-in: long enough to read the
+/// emailed code while the phone closes the app.
+const _linkWaitsFor = Duration(hours: 1);
+
+/// Keeps the [screen] of a link that waits for a sign-in, so that it still
+/// opens when the phone closes the app meanwhile. Null forgets it.
+Future<void> _keepLink(TokenStore store, String? screen, DateTime at) async {
+  if (screen != null) {
+    return LastLoaded.keep(store, userId: '', json: {'screen': screen}, at: at);
+  }
+  try {
+    await store.clear();
+  } on Object {
+    // It is too old to open within the hour.
+  }
+}
+
+Future<String?> _linkKept(TokenStore store, DateTime now) async {
+  final kept = await LastLoaded.read(store, '');
+  if (kept == null) return null;
+  final age = now.difference(kept.savedAt);
+  if (kept.json['screen'] case final String screen
+      when !age.isNegative && age <= _linkWaitsFor) {
+    return screen;
+  }
+  await _keepLink(store, null, now);
+  return null;
+}
 
 /// Opens a page the app doesn't show (a hicoach.app link's, a push's) in the
 /// browser. Android hands the app only its App Links' addresses, and would
@@ -582,6 +648,8 @@ GoRouter buildRouter({
   bool web = false,
   bool studentsOnWebsite = false,
   Future<String?>? installCoach,
+  Future<String?>? keptLink,
+  void Function(String? screen)? keepLink,
 }) {
   String? sideFor(SessionState s, String path) =>
       _redirect(s, path, studentsOnWebsite: studentsOnWebsite);
@@ -602,6 +670,12 @@ GoRouter buildRouter({
   final linkWaits = ValueNotifier(false);
   // [afterSignIn] is only the address a browser was refreshed at.
   var refreshed = false;
+  // The link's screen the phone keeps, should it close the app meanwhile.
+  String? onPhone;
+  void keep(String? screen) {
+    if (screen != onPhone) keepLink?.call(onPhone = screen);
+  }
+
   late final GoRouter router;
 
   // In a browser the address follows a pushed screen too, so a refresh, a
@@ -680,6 +754,7 @@ GoRouter buildRouter({
             onlyFor == null &&
             afterSignIn != null &&
             afterSignIn != Routes.home;
+        if (s is SignedOut) keep(linkWaits.value ? afterSignIn : null);
       }
       // In a browser, what follows a screen that is over (the one shown while
       // the app starts, or signing in) takes its place in the history. Left
@@ -698,13 +773,17 @@ GoRouter buildRouter({
         final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
           afterSignIn = onlyFor = null;
+          keep(null);
           // A screen of the other side opens the login's own Home.
           return to ?? waiting;
         }
         // Signing up isn't finished: the screen waits for the number and
         // the side. Choosing the coach side drops it, as a coach's login
         // opens its own Home.
-        if (uri.path == Routes.holding) afterSignIn = null;
+        if (uri.path == Routes.holding) {
+          afterSignIn = null;
+          keep(null);
+        }
       }
       final to = sideFor(s, link ? Routes.home : uri.path);
       // The address keeps the screen while HiCoach can't be reached, so a
@@ -756,6 +835,16 @@ GoRouter buildRouter({
             state.extra is EmailCodeNeeded ? null : Routes.signIn,
         builder: (_, state) => switch (state.extra) {
           final EmailCodeNeeded pending => SignInCodeScreen(pending: pending),
+          _ => const SignInScreen(),
+        },
+      ),
+      GoRoute(
+        path: Routes.signInAdult,
+        // As the code screen: nothing to make without the pending sign-in.
+        redirect: (_, state) =>
+            state.extra is AdultNeeded ? null : Routes.signIn,
+        builder: (_, state) => switch (state.extra) {
+          final AdultNeeded pending => AdultScreen(pending: pending),
           _ => const SignInScreen(),
         },
       ),
@@ -824,6 +913,21 @@ GoRouter buildRouter({
         builder: (_, state) => StudentClassNoShowScreen(
           id: state.pathParameters['id']!,
           learnerId: state.pathParameters['learner_id']!,
+        ),
+      ),
+      _ownScreen(
+        path: '/my/classes/:id/weather/:learner_id',
+        builder: (_, state) => StudentClassNoShowScreen(
+          id: state.pathParameters['id']!,
+          learnerId: state.pathParameters['learner_id']!,
+          weather: true,
+        ),
+      ),
+      _ownScreen(
+        path: '/my/classes/:id/disagreements/:place_id',
+        builder: (_, state) => StudentDisagreementScreen(
+          id: state.pathParameters['id']!,
+          placeId: state.pathParameters['place_id'],
         ),
       ),
       _ownScreen(
@@ -903,6 +1007,10 @@ GoRouter buildRouter({
         builder: (_, _) => const StudentChildrenScreen(),
       ),
       GoRoute(
+        path: Routes.studentPayments,
+        builder: (_, _) => const StudentPaymentsScreen(),
+      ),
+      GoRoute(
         path: Routes.studentCard,
         builder: (_, state) => StudentCardScreen(
           asking: switch (state.extra) {
@@ -926,6 +1034,11 @@ GoRouter buildRouter({
               '$paymentsPath/${state.pathParameters['kind']}/'
               '${state.pathParameters['id']}',
         ),
+      ),
+      GoRoute(
+        path: Routes.studentName,
+        builder: (_, _) =>
+            const YourNameScreen(edit: true, back: Routes.studentAccount),
       ),
       GoRoute(
         path: Routes.studentNumber,
@@ -965,10 +1078,18 @@ GoRouter buildRouter({
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
       ),
+      GoRoute(
+        path: Routes.parentTakesOver,
+        builder: (_, _) => const ParentTakesOverScreen(),
+      ),
       GoRoute(path: Routes.yourName, builder: (_, _) => const YourNameScreen()),
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsName,
+        builder: (_, _) => const YourNameScreen(edit: true),
       ),
       GoRoute(
         path: Routes.settingsNumber,
@@ -1087,6 +1208,7 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.schedule,
         builder: (_, state) => HcTabPage(
+          wideSide: HiCoachShape.space20,
           child: ScheduleScreen(
             showRequests: state.uri.queryParameters['show'] == 'requests',
           ),
@@ -1259,6 +1381,18 @@ GoRouter buildRouter({
     afterSignIn = Routes.studentBook(coach);
     router.refresh();
   });
+
+  // The phone closed the app while a link waited for its sign-in.
+  keptLink?.then((screen) {
+    if (screen == null) return;
+    if (linkOpened || session() is SignedIn) {
+      if (onPhone == null) keepLink?.call(null);
+      return;
+    }
+    linkOpened = true;
+    afterSignIn = onPhone = screen;
+    router.refresh();
+  });
   return router;
 }
 
@@ -1321,9 +1455,15 @@ String? _redirect(
               path == Routes.signInEmail ||
               path == Routes.signInForgot ||
               path == Routes.signInGooglePassword ||
-              path == Routes.signInCode
+              path == Routes.signInCode ||
+              path == Routes.signInAdult
           ? null
           : Routes.signIn,
+    // The login of a student under 18, moved from the old app: a parent takes
+    // it over before anything else.
+    SignedIn(:final user) when user.parentQuestion != null => to(
+      Routes.parentTakesOver,
+    ),
     // A login moved from the old app without a name gives one first.
     SignedIn(:final user) when user.nameNeeded => to(Routes.yourName),
     // Signing up isn't finished without a WhatsApp number.

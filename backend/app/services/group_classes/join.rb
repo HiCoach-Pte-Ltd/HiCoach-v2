@@ -47,6 +47,12 @@ module GroupClasses
     # Gives up what this account started and didn't finish: no place, and the holds are let go.
     def self.let_go(group_class, user, now:) = new(group_class, user, now: now).let_go
 
+    # When an account that hasn't finished joining is let go (ClassPaymentsJob): 15 minutes after the last thing it did.
+    # places: those it is joining with.
+    def self.finish_by(places)
+      [ *places.map(&:updated_at), CardPayment.where(group_class_place: places).maximum(:updated_at) ].compact.max + CardHoldsJob::LEFT_BEHIND_AFTER
+    end
+
     # The learners with a place in this class now: for a weekly class, those who are also members, as joining counts
     # them (someone in this week only, from the waiting list, can still join). The class screen marks them.
     def self.in_ids(group_class)
@@ -226,7 +232,11 @@ module GroupClasses
       this_week, new_here = new_here.partition { one_week?(_1) }
       TakePlaces.call(this_week, payer: @user, classes: [ @class ], now: @now) if this_week.any?
       new_here.each { TakePlaces.call([ _1 ], payer: @user, classes: classes_there(_1), now: @now, every_week: @series.present?) }
-      tell_coach(learners, @class.joined, every_week: @series.present? && new_here == learners) if learners.any?
+      if learners.any?
+        every_week = @series.present? && new_here == learners
+        tell_coach(learners, @class.joined, every_week: every_week)
+        OtherParents.tell_of_class("booked", @class, learners.map { OtherParents.place(@class, learner: _1, payer: @user) }, by: @user, weekly: every_week || nil)
+      end
       Result.new(status: :joined, learners: learners)
     end
 

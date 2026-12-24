@@ -122,13 +122,14 @@ module Student
     end
 
     # Free times near the lesson's, each with its day, as another time for a skipped week suggests them; none for a
-    # change to the weekly lesson, which is picked within 6 days anyway.
+    # change to the weekly lesson, which is picked within 6 days anyway, and none on a day the student is away.
     def suggestions
       return [] if series_change?
 
       @suggestions ||= begin
         free = days.flat_map(&:slots).map(&:value).to_set
-        Suggestions::OtherTimes.new(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, dates: dates, now: @now,
+        Suggestions::OtherTimes.new(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, now: @now,
+                                            dates: StudentHolidays.at_home(dates, @lesson.learner, @coach),
                                             ignore_lesson: @lesson, diary: diary, travel_minutes: @coach.travel_minutes).call
                                .map { slot(Copy.day_time(_1.starts_at), _1.starts_at) }
                                .select { free.include?(_1.value) }

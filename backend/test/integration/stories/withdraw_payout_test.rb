@@ -160,7 +160,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ receives_cents, 0 ], body.values_at("available_cents", "pending_cents")
           assert_equal [ receives_cents, "2026-12-20", "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun 20 Dec." ],
                        body["withdraw"].values_at("amount_cents", "paid_on", "line")
-          assert_equal "Paid to your DBS / POSB account ending 4321.", body.dig("bank_account", "line")
+          assert_equal "Withdrawals go to your DBS / POSB account ending 4321.", body.dig("bank_account", "line")
           assert_nil body["on_the_way"]
         end
 
@@ -300,7 +300,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         put "/api/v1/coach/bank_account", headers: daniel_headers, as: :json,
                                           params: { bank: "ocbc", account_number: "123456789012", account_name: "Daniel Reyes" }
         assert_response :ok, "Daniel couldn't add his bank account: #{response.body}"
-        assert_equal "Paid to your OCBC account ending 9012.", wallet(daniel_headers).dig("bank_account", "line")
+        assert_equal "Withdrawals go to your OCBC account ending 9012.", wallet(daniel_headers).dig("bank_account", "line")
       end
 
       # 3. Now he can: asking for more than he has takes what he has, and a second ask finds nothing left.

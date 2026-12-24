@@ -67,6 +67,9 @@ class AgendaCardView extends StatelessWidget {
                 : Routes.studentLesson(card.id),
           )
         : null;
+    // Beside the lesson the time block is as tall as it.
+    Widget oneHeight(Widget card) =>
+        large ? card : IntrinsicHeight(child: card);
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
@@ -95,8 +98,8 @@ class AgendaCardView extends StatelessWidget {
           ),
           // With large text the day and time go above the lesson, on one
           // line: beside it, on a phone, "11:00 am" broke after "11:00".
-          child: IntrinsicHeight(
-            child: Flex(
+          child: oneHeight(
+            Flex(
               direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -105,9 +108,7 @@ class AgendaCardView extends StatelessWidget {
                   // Wider with larger text, so the day and time keep to one line.
                   width: large
                       ? null
-                      : MediaQuery.textScalerOf(context)
-                            .scale(108)
-                            .clamp(108, 145),
+                      : (108 * HcLayout.textSizeOf(context)).clamp(108, 145),
                   padding: const EdgeInsets.symmetric(
                     horizontal: HiCoachShape.space12,
                     vertical: HiCoachShape.space16,

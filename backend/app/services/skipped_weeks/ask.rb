@@ -102,10 +102,10 @@ module SkippedWeeks
       limit = self.class.limit(@coach)
       refuse("too_many_times", Copy.too_many_times(limit)) if @times.size > limit
       refuse("text_too_long") if @note && @note.length > NOTE_MAX
+      BlockedWords.check!(@note, code: "text_too_long")
       Identity::Access.check_coach!(@coach)
-      payer = @series.payer
-      refuse("payment_owed", Copy.refusal("book_payment_owed")) if Payments.on? && UnpaidCharge.owing_by?(payer)
-      refuse("card_needed", Copy.refusal("book_card_needed")) if Payments.on? && payer.usable_card(@now.in_time_zone.to_date).nil?
+      refuse("payment_owed", Copy.refusal("book_payment_owed")) if Payments.on? && UnpaidCharge.owing_by?(@series.payer)
+      refuse_card if no_card? && !credit_covers?
 
       # Before the coach's lock, as a booking does (Requests::Book).
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
@@ -128,7 +128,11 @@ module SkippedWeeks
         compare = Payments.on? && @shown
         refuse("book_price_changed") if compare && @shown != shown_cents.to_s
         credit = payment.credit_minutes if compare && pays?
+        # Asked again under the lock: another lesson can have the credit by now.
+        refuse_card if no_card? && !credit_covers?
         made = make_lesson
+        # The credit's last day can end after the request began, as in Requests::Book.
+        refuse_card if no_card? && Lessons::Payment.new(made, now: @now).card_cents.positive?
         # The credit the page counted ended, or went to another lesson, before this one was saved (as Requests::Book).
         refuse("book_price_changed") if credit && credit != made.reserved_credit_minutes
         keep.call([ made ])
@@ -139,6 +143,17 @@ module SkippedWeeks
       tell(lesson)
       Result.new(lesson: lesson, approve: approve)
     end
+
+    def no_card? = Payments.on? && @series.payer.usable_card(@now.in_time_zone.to_date).nil?
+
+    # Credit pays for all of it, so no card is needed (Joshua, M159), as for a booking (Requests::Book#credit_covers?):
+    # not with a distance charge or a promo code. Only for the one who pays: a yes would tell the other parent that there
+    # is credit.
+    def credit_covers?
+      pays? && payment.then { _1.promo_code.nil? && _1.credit_minutes.positive? && _1.card_cents.zero? }
+    end
+
+    def refuse_card = refuse("card_needed", Copy.refusal("book_card_needed"))
 
     def length = @series.duration_minutes.minutes
 

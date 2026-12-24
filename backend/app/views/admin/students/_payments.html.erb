@@ -17,8 +17,10 @@
             <td><%= Copy.money(row.cents) %></td>
             <td class="admin-words"><%= row.what %>
               <% if (left = row.left_over) %>
-                <br><%= Copy.money(left.amount_cents) %> left over (<%= left.why %>):
-                <%= left.settled? ? "settled by #{left.settled_by&.name}, #{sg_time(left.settled_at)}" : link_to("settle it on Unpaid", admin_unpaid_lessons_path) %>
+                <br><%= Copy.money(left.settled? ? left.amount_cents : left.still_cents) %> left over (<%= left.why %>):
+                <% if left.card_refund_id %>it goes back to the card
+                <% elsif left.settled? %>settled by <%= left.settled_by&.name %>, <%= sg_time(left.settled_at) %>
+                <% else %><%= link_to "settle it on Unpaid", admin_unpaid_lessons_path %><% end %>
               <% end %>
               <% row.card_refunds.sort_by(&:created_at).each do |refund| %>
                 <br>Refund of <%= Copy.money(refund.amount_cents) %>, decided <%= sg_time(refund.created_at) %>: <%= refund.standing %>

@@ -376,9 +376,8 @@ class LockOrderTest < ActiveSupport::TestCase
 
   test "the lesson is booked again as her bank takes the money back: no deadlock, and the money is the lesson's" do
     week, message, booked_again = money_that_became_credit
-    # The message looked the credit up before it had the lock, and by then the credit is gone. Airwallex sends it again.
-    assert_equal [ :done, "ActiveRecord::InvalidForeignKey" ], one_then_the_other(LeftOverPayment, :find_by, booked_again, message)
-    message.call
+    # The message looked the credit up before it had the lock, and by then the credit is gone: it looks again under the lock.
+    assert_equal [ :done, :done ], one_then_the_other(LeftOverPayment, :find_by, booked_again, message)
     assert_equal [ "confirmed", "held", 0 ], [ week.reload.status, week.card_payments.where.not(taken_early_at: nil).sole.status, CreditBatch.count ]
     assert_equal [ week ], CardDispute.all.map { _1.card_payment&.lesson }
   end

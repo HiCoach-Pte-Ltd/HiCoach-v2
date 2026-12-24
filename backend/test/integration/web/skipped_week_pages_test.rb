@@ -41,6 +41,25 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Ask Daniel"
   end
 
+  test "nothing is suggested on a day the student is away, and those days can still be picked" do
+    travel_to(t("2026-12-12 08:45"))
+    on_the_day = ->(slots) { slots.count { _1.value.start_with?("2026-12-19") } }
+    # Daniel's free times on Sat 19 Dec are near the lesson, so moving it suggests them, until Chloe is away that day.
+    move = -> { Student::MovePage.new(lessons(:chloe_dec_19), lisa, now: Time.current) }
+    assert_equal 3, on_the_day.(move.call.suggestions)
+    holiday = StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-19", ends_on: "2026-12-22")
+    assert_equal 0, on_the_day.(move.call.suggestions)
+    assert_operator on_the_day.(move.call.days.flat_map(&:slots)), :>, 0
+
+    holiday.destroy!
+    sign_in(lisa)
+    post "/account/holidays", params: { starts_on: "2026-12-19", ends_on: "2026-12-22" }
+    skipped = SkippedWeeks.for_user(lisa, now: Time.current).find { _1.starts_at == t("2026-12-19 11:00") }
+    page = Student::SkippedWeekPage.new(skipped, lisa, now: Time.current)
+    assert_equal 0, on_the_day.(page.suggestions)
+    assert_operator on_the_day.(page.days.flat_map(&:slots)), :>, 0
+  end
+
   test "the skipped week's own page leads to picking another time, until none can be picked" do
     travel_to(t("2026-12-12 08:45"))
     lesson = lessons(:chloe_jan_2)

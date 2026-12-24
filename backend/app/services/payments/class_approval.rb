@@ -25,12 +25,33 @@ module Payments
     def hold_lost? = false
 
     def amount_cents
-      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_cents(occasion)
+      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_for(occasion, @lesson.learner_id)
     end
 
     # A place they have whose hold is waiting for their bank: approve by this time or it is given up.
     def approve_by
-      ClassHold.deadline(occasion) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+      waiting = @lesson.card_payments.find_by(status: "needs_action") if reason == :hold
+      ClassHold.approve_by(occasion, waiting) if waiting
+    end
+
+    # Money taken early can pay for this place all the same (TakenEarly).
+    def nothing_line = early_line || super
+    def approved_line(payment) = early_line || super
+
+    # Someone joining has no place until every place they join with is approved, and the class can fill up meanwhile.
+    # They have until finish_by, or until the class starts. Past it, until ClassPaymentsJob has let them go, no time is said.
+    def deadline_line
+      # Let go since the page began to read: there is nothing to say.
+      return super unless reason == :join && (places = joining.to_a).any?
+
+      by = [ GroupClasses::Join.finish_by(places), occasion.starts_at ].min
+      by = (Copy.until_time(by, asked_at: @now) if by > @now)
+      if places.many?
+        return "You have the places once you have approved them all. They aren't kept for you until then." \
+               "#{" Approve them all by #{by}, or you don't get the places." if by}"
+      end
+
+      "You have the place once you approve it. It isn't kept for you until then.#{" Approve it by #{by}, or you don't get the place." if by}"
     end
 
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
@@ -44,9 +65,12 @@ module Payments
     end
 
     # Another place this login is joining the class with, whose payment isn't held yet.
-    def next_place = occasion.places.paying.where(payer: @user).order(:created_at, :id).find { !_1.held? }
+    def next_place = joining.order(:created_at, :id).find { !_1.held? }
 
     private
+
+    # Every place this login is joining the class with, held already or not.
+    def joining = occasion.places.paying.where(payer: @user)
 
     # Money that was taken already where it was only to be held goes back another way (TakenEarly).
     def join(payment)
@@ -60,10 +84,20 @@ module Payments
     def called_off? = occasion.reload.status == "cancelled" && !@lesson.to_pay?
     def paid_for = { group_class_place: @lesson }
 
+    def early_line
+      taken = TakenEarly.waiting(@lesson) or return
+
+      TakenEarly.class_line(taken.charged_cents)
+    end
+
     def find_reason
       return nil unless Payments.on? && allowed?
       return nil if @lesson.card_payments.exists?(status: %w[held charged])
+
+      taken = LeftOverPayment.taken_for(@lesson)
+      return nil if taken && !taken.settled? && !owed_beside?(taken)
       return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      return nil if taken
       return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
       { "paying" => :join, "confirmed" => :hold }[@lesson.status]

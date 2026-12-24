@@ -61,7 +61,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
       assert_equal waits, due(time), time
       assert_equal "There is nothing to send.", approve(time), time
       shown = wallet(time)
-      assert_equal "Paid to your UOB account ending 7890. Your bank account was changed on Thu 10 Dec. Your next payout goes there on " \
+      assert_equal "Withdrawals go to your UOB account ending 7890. Your bank account was changed on Thu 10 Dec. Your next payout goes there on " \
                    "Sun 20 Dec. Wasn't you? Write to hello@hicoach.app.", shown.dig(:bank_account, :line), time
       assert_equal [ "To be paid on Sun 20 Dec", "2026-12-20" ], shown[:withdrawals].first.values_at(:line, :paid_on), time
       assert_equal [ "2026-12-20", "S$1,399.56 is to be paid on Sun 20 Dec." ], shown[:on_the_way].values_at(:paid_on, :line), time
@@ -70,7 +70,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
 
     # Nobody has touched it since: from midnight it is on the list like any other.
     assert_equal [ [ nil, nil ] ], due("2026-12-20 00:00")
-    assert_equal "Paid to your UOB account ending 7890.", wallet("2026-12-20 00:00").dig(:bank_account, :line)
+    assert_equal "Withdrawals go to your UOB account ending 7890.", wallet("2026-12-20 00:00").dig(:bank_account, :line)
     assert_equal [ [ "1234567890", 139_956 ] ], approve("2026-12-20 09:00")
     bank_says "PAID", "2026-12-20 09:05"
     assert_equal "Paid on Sun 20 Dec", wallet("2026-12-20 09:06")[:withdrawals].first[:line]
@@ -120,7 +120,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
 
     change "2026-12-17 09:00", bank: "dbs", number: "0987654321"
     assert_equal 2, told.count
-    assert_equal "Paid to your DBS / POSB account ending 4321. Your bank account was changed on Thu 17 Dec. Your next payout goes there on " \
+    assert_equal "Withdrawals go to your DBS / POSB account ending 4321. Your bank account was changed on Thu 17 Dec. Your next payout goes there on " \
                  "Sun 27 Dec. Wasn't you? Write to hello@hicoach.app.", wallet("2026-12-17 09:01").dig(:bank_account, :line)
     assert_equal "There is nothing to send.", approve("2026-12-20 09:00")
     assert_equal [ [ "0987654321", 139_956 ] ], approve("2026-12-27 09:00")

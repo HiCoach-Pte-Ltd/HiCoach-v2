@@ -26,6 +26,8 @@ module Web
 
     prepend_around_action :leave_unchanged_session
     before_action :keep_private
+    before_action :refuse_while_closed
+    before_action :ask_parent_first
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages, :told_on_phone?
 
@@ -100,6 +102,14 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # HiCoach is closed for a short while: nothing new starts (Paused).
+    def refuse_while_closed
+      return unless Paused.refuses?(controller_path, action_name) { current_user }
+      return render(json: { error: Paused::LINE }, status: :service_unavailable) if request.format.json?
+
+      render "web/shared/closed", status: :service_unavailable
+    end
+
     # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
     # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
     def visitor = session[:user_id] || connection
@@ -135,6 +145,7 @@ module Web
     # way: how, for the security log (SecurityEvent::WAYS).
     def sign_in(user, way:)
       ::Identity::Access.check!(user)
+      Paused.check_sign_in!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
       find_from = session[:find_from]
       EndedWebSignIn.add(session)
@@ -156,7 +167,8 @@ module Web
 
     # Someone signed in who hasn't given their WhatsApp number is asked for it before anything else
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
-    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
+    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14), and one of a student
+    # under 18 for a parent before that (Identity::ParentTakesOver).
     def ask_for_number(page)
       return unless ask_first
 
@@ -164,13 +176,20 @@ module Web
       if request.post?
         redirect_to page
       else
-        render ask_first, locals: { return_to: page }
+        render ask_first, formats: [ :html ], locals: { return_to: page }
       end
+    end
+
+    # The login of one of the old app's students under 18: every page asks for a parent before anything else
+    # (Identity::ParentTakesOver). Left out where somebody signs in or out or answers it.
+    def ask_parent_first
+      ask_for_number(request.get? || request.head? ? request.path : return_path_or_home) if current_user&.parent_needed
     end
 
     # The page that asks it, nil when nothing is missing.
     def ask_first
-      if current_user&.name_needed then "web/shared/your_name"
+      if current_user&.parent_needed then "web/shared/parent_takes_over"
+      elsif current_user&.name_needed then "web/shared/your_name"
       elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end

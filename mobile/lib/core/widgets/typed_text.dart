@@ -120,13 +120,13 @@ Future<bool> askLeaveUnsaved(
   String stay = 'Keep writing',
   RouteSettings? routeSettings,
 }) async =>
-    await showDialog<bool>(
-      context: context,
+    await showHcDialog<bool>(
+      context,
       routeSettings: routeSettings,
-      builder: (context) => AlertDialog(
+      (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Leave without saving?'),
-        content: Text(what),
+        title: const HcDialogWords('Leave without saving?'),
+        content: HcDialogWords(what),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
