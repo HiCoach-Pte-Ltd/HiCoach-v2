@@ -57,7 +57,7 @@ class CardRefund < ApplicationRecord
   def keep_money_lines(late: false)
     MoneyMove.follow(self, "refunded", %w[sent done].include?(status) ? amount_cents : 0)
     by_hand = hicoach_paid_cents || amount_cents
-    if late then MoneyMove.follow(self, "by_hand", by_hand) if settled_at && left_over_payment.nil?
+    if late then MoneyMove.follow(self, "by_hand", left_over_payment ? [ by_hand, MoneyMove.kept(self, "by_hand") ].max : by_hand) if settled_at
     elsif settled_at && saved_change_to_settled_at? then MoneyMove.settled(self, by_hand)
     end
     MoneyMove.follow(self, "covered", settled_at ? amount_cents - by_hand : 0)

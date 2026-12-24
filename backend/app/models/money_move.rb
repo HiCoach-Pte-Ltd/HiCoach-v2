@@ -30,8 +30,9 @@ class MoneyMove < ApplicationRecord
   BANK_HAS = "status NOT IN ('WON', 'REVERSED') AND (stage IN ('CHARGEBACK', 'PRE_ARBITRATION', 'ARBITRATION') OR (stage = 'PRE_CHARGEBACK' AND status IN ('ACCEPTED', 'LOST')))".freeze
 
   # What each record's lines have to come to, from the record alone.
-  # shortcut: not what staff settled before a refund that belongs to left-over money was listed again (CardRefund#list_again):
-  # the record keeps only the reason in words. Count it once the record has the amount.
+  # A refund that belongs to left-over money can be settled, listed again and settled once more (CardRefund#list_again). The
+  # record keeps only the last amount, so its lines can come to more than that, but not to less.
+  # shortcut: the line of a second settlement that is no more than the first isn't missed. Compare them all once the record keeps each amount.
   DUE = <<~SQL.freeze
     SELECT 'CardPayment' AS model, p.id, 'taken' AS kind,
            CASE WHEN p.status IN ('charged', 'credited') OR p.taken_early_at IS NOT NULL THEN COALESCE(p.charged_cents, p.amount_cents) ELSE COALESCE(l.amount_cents, 0) END AS cents
@@ -43,6 +44,9 @@ class MoneyMove < ApplicationRecord
     UNION ALL
     SELECT 'CardRefund', id, 'by_hand', COALESCE(hicoach_paid_cents, amount_cents) FROM card_refunds
     WHERE settled_at IS NOT NULL AND id NOT IN (SELECT card_refund_id FROM left_over_payments WHERE card_refund_id IS NOT NULL)
+    UNION ALL
+    SELECT 'CardRefund', r.id, 'by_hand', GREATEST(COALESCE(r.hicoach_paid_cents, r.amount_cents), (SELECT SUM(m.cents) FROM money_moves m WHERE m.record_id = r.id AND m.kind = 'by_hand'))
+    FROM card_refunds r WHERE r.settled_at IS NOT NULL AND r.id IN (SELECT card_refund_id FROM left_over_payments WHERE card_refund_id IS NOT NULL)
     UNION ALL
     SELECT 'LeftOverPayment', id, 'settled', CASE WHEN settled_at IS NULL THEN by_hand_cents ELSE amount_cents END FROM left_over_payments
     UNION ALL
@@ -102,9 +106,11 @@ class MoneyMove < ApplicationRecord
     create!(record_id: record.id, kind: "by_hand", cents: given_cents, moved_at: record.settled_at) if given_cents.positive?
   end
 
+  def self.kept(record, kind) = uncached { where(record_id: record.id, kind: kind).sum(:cents) }
+
   # Adds what is missing for this record's lines to come to cents.
   def self.follow(record, kind, cents)
-    change = cents - uncached { where(record_id: record.id, kind: kind).sum(:cents) }
+    change = cents - kept(record, kind)
     create!(record_id: record.id, kind: kind, cents: change, moved_at: Time.current) unless change.zero?
   end
 end

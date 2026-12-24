@@ -282,6 +282,23 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     end
   end
 
+  test "S$10 left over, whose refund staff settled: its missing line shows and comes back, also when it was settled twice" do
+    refund = taught.card_payments.sole.card_refunds.create!(amount_cents: 1000, status: "failed", failure_reason: "no")
+    LeftOverPayment.create!(card_payment: refund.card_payment, amount_cents: 1000, why: LeftOverPayment::ONLY_HELD, card_refund: refund)
+    settle = ->(cents) { refund.update!(settled_at: Time.current, settled_by: staff, settled_note: "By PayNow", hicoach_paid_cents: cents) }
+    settle.call(1000)
+    MoneyMove.where(kind: "by_hand").delete_all
+    assert_equal [ [ refund.id, 1000 ] ], MoneyMove.missing.map { [ _1.id, _1.cents ] }
+    BooksJob.perform_now
+    assert_equal [ [], [ 1000 ] ], [ MoneyMove.missing, MoneyMove.where(kind: "by_hand").pluck(:cents) ]
+
+    # S$4 of it is hers after all, and staff give her that too: S$14 went, and the refund says S$4.
+    refund.reload.list_again(400)
+    settle.call(400)
+    assert_empty MoneyMove.add_missing
+    assert_equal [ 400, 1000 ], MoneyMove.where(kind: "by_hand").pluck(:cents).sort
+  end
+
   test "a line that can't be saved doesn't stop the charge: the card is charged once, and the line is added the next morning" do
     broken = ->(*) { MoneyMove.connection.execute("SELECT 1 / 0") }
     lesson = nil
