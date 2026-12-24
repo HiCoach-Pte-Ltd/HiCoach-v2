@@ -13,15 +13,15 @@ module Identity
   # Claude's choice, 22 Dec 2026 (the spec lists each one), each on the side that moves no money.
   #
   # What is deleted at once is what docs/data-retention.md, "Closed accounts", point 1 names and
-  # nothing more: here the password, the sign-in tokens with their phones, and the calendar
-  # connection; each side adds its own (delete_outside).
+  # nothing more: here the password, the ways to sign in and the WhatsApp number (FORGOTTEN), the
+  # sign-in tokens with their phones, and the calendar connection; each side adds its own (delete_outside).
   class CloseAccount
     # What the person types to confirm.
     WORD = "CLOSE".freeze
     NOTICE = "Your HiCoach account is closed.".freeze
     # docs/data-retention.md, "Closed accounts", points 2 and 3.
     KEPT = [
-      "Your name and email stay on your lessons and money records for 7 years, because the law requires it. They are used for nothing else.",
+      "Your name and email stay on your lessons and money records for 7 years, because the law requires it. The people you had lessons or chats with still see your name there.",
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
@@ -35,11 +35,17 @@ module Identity
                       "Finish anything the next page lists, such as a lesson still to come. A coach does that in the app.",
                       "Type #{WORD} and press \"Close my account\". It closes at once." ] },
       does: { title: "What closing does",
-              lines: [ "Your photo, showcase video, password and calendar connection are deleted at once.",
+              lines: [ "Your photo, showcase video, WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
+                       "If HiCoach still has money to give back to you, your WhatsApp number stays until that is done.",
                        "Your saved card is removed. The records of your payments stay.",
                        "You are signed out on every phone and browser, and can't sign in again." ] },
-      kept: { title: "What HiCoach keeps", lines: KEPT }
+      kept: { title: "What HiCoach keeps", lines: [ KEPT.first, "A coach's bank account, as its bank and last 4 digits, stays on the payout records.", *KEPT.drop(1) ] }
     }.freeze
+
+    # What the login no longer needs once it is closed. The email stays, so a sign-in with the same Google or Apple
+    # account is still told the account is closed. The WhatsApp number stays while HiCoach still has money to give back
+    # to them (Student::CloseAccount.to_be_paid): staff ask by it where to send the money, by PayNow for example.
+    FORGOTTEN = %i[encrypted_password google_uid apple_uid v1_google_uid v1_apple_uid].freeze
 
     # One thing still outstanding: what it is, and where the person deals with it. address: the app's screen
     # that finishes it, as a notice's address is, or nil when no screen does (a wait, or HiCoach's answer).
@@ -52,9 +58,16 @@ module Identity
     # something there (one query finds them). Then each side's own work: money that has reached a
     # closed coach's wallet, and what staff must be told about a closed student.
     def self.sweep(now:)
+      # Those closed before the WhatsApp number and the sign-in ids went too, and those whose money has since gone back.
+      forget(Access.closed)
       left_outside.find_each { new(_1, now: now).delete_outside }
       Coach::CloseAccount.sweep(now: now)
       Student::CloseAccount.sweep(now: now)
+    end
+
+    def self.forget(users)
+      FORGOTTEN.map { users.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
+      users.where.not(whatsapp_number: nil).where.not(id: Student::CloseAccount.to_be_paid(users)).update_all(whatsapp_number: nil)
     end
 
     # The closed accounts that still have something outside the database.
@@ -88,7 +101,7 @@ module Identity
       { title: "Close your account",
         does: { title: "What closing does", lines: does },
         own_events: own_events(sign_in),
-        kept: { title: "What HiCoach keeps", lines: KEPT },
+        kept: { title: "What HiCoach keeps", lines: [ KEPT.first, *sides.filter_map(&:kept), *KEPT.drop(1) ] },
         outstanding: (if items.any?
                         { title: "Finish these first",
                           line: "You can close your account once nothing is outstanding.",
@@ -158,7 +171,7 @@ module Identity
 
         sides.each(&:settle)
         Access.shut!(@user, :closed_at, now: @now)
-        @user.update_columns(encrypted_password: nil)
+        self.class.forget(User.where(id: @user.id))
       end
       return false unless closed
 
@@ -179,15 +192,18 @@ module Identity
 
     def does
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
+      to_be_paid = Student::CloseAccount.to_be_paid(User.where(id: @user.id)).any?
       [ *spoken.flat_map(&:does),
-        deleted_line(spoken),
+        deleted_line(spoken, to_be_paid),
+        ("HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted." if to_be_paid && @user.whatsapp_number),
         "You are signed out on every phone and browser, and can't sign in again.",
         ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
     end
 
     # Only what the login has: somebody who signs in with Google or Apple has no password. Nil with nothing to name.
-    def deleted_line(spoken)
-      deleted = [ *spoken.flat_map(&:deleted), ("password" if @user.encrypted_password.present?), ("calendar connection" if @user.calendar_connections.any?) ].compact
+    def deleted_line(spoken, to_be_paid)
+      deleted = [ *spoken.flat_map(&:deleted), ("WhatsApp number" if @user.whatsapp_number && !to_be_paid),
+                  ("Google or Apple sign-in" if @user.google_uid || @user.apple_uid), ("password" if @user.encrypted_password.present?), ("calendar connection" if @user.calendar_connections.any?) ].compact
       "Your #{deleted.to_sentence(last_word_connector: ' and ')} #{deleted.one? ? 'is' : 'are'} deleted at once." if deleted.any?
     end
 
