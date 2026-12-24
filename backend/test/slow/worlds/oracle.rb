@@ -152,7 +152,9 @@ module Oracle
     # A package that the bank asks about, or has the money of, is passed over: its minutes come back as credit (seed 3303).
     asked = uses.select { _1.credit_batch.package_purchase&.card_disputes&.any? }
     due = [ uses, uses - asked ].map { worth_to_coach(_1, left, d) }
-    wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= 2 * uses.size }
+    # Rounded down three times: the price of an hour, what the coach got for this lesson, and the part that goes back (seed 4102).
+    cents = uses.sum { 2 + Rational(_1.minutes, 60) }
+    wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= cents }
     @credit_as_money << d.id if got.positive?
     rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
     wrong!("#{who}: #{got} went back for its credit, and #{-rows} came off the coach") if -rows != got
