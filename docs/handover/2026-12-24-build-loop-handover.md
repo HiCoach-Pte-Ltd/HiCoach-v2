@@ -1,8 +1,8 @@
 # Handover: the build loop, 24 Dec 2026
 
 For Joshua, and for the next Claude Code session. Read `CLAUDE.md` first. This covers what was merged since the hand-over of
-slice 7 (17 Dec): about 1,300 pull requests, nearly all from 20 Dec on, **[TO FILL: number]** of them since Joshua's "Put them all in" (24 Dec,
-12:04 pm). Main is at **[TO FILL: final commit and time]**. Times are Singapore time.
+slice 7 (17 Dec): about 1,300 pull requests, nearly all from 20 Dec on, 237 of them since Joshua's "Put them all in" (24 Dec,
+12:04 pm). Main is at `f771c95fde` (24 Dec, 10:52 pm). Times are Singapore time.
 A longer text of that morning: `git show b8d9a0025:docs/handover/2026-12-24-build-loop-handover.md`.
 
 ## 1. Where things stand
@@ -36,9 +36,12 @@ Money rules live only in `backend/app/services/`. What waits for a key or a yes 
 ## 3. How it was checked
 
 - **Whole suites.** On `d1dfa05ef3` (9:13 pm) 8,719 server tests and 4,188 app tests ran, and none failed. Of the app and the server only #1846
-  changed after it, with 2,679 related tests and GitHub's checks.
+  changed after it, with 2,679 related tests, and GitHub's whole server suite on main afterwards.
 - **Simulated weeks.** Made-up people press at random for weeks, and HiCoach's books are compared with those of a stand-in for Airwallex.
-  Last round: **[TO FILL: commit, worlds and seeds, result]**. Before it, the runs of 24 Dec matched to the cent (#1761, #1779, #1799, #1840).
+  Last round, on `d1dfa05ef3`: 13 worlds, 7,052 lessons, 4,033 payments and S$1,066,618.12 taken, all equal to the cent (usual 9002, 9016;
+  classes 9018, 9019; rain 9005, 9008, 9017; meeting 9004, 9007; first month 9009; jobs off 9011; failing database 9013, 9014). Three more
+  worlds with the cards stopped for 12 hours were equal too. #1846 ran in two others, which never met the two faults it repairs. The earlier
+  runs of 24 Dec matched to the cent (#1761, #1779, #1799, #1840).
 - **Last walk through the screens,** on `d1dfa05ef3`: 94 checks, none wrong, no error on a page or in a job. "Close HiCoach" was pressed and opened
   again. Both data copies were upgraded to that commit without an error, the slowest step in 0.015 seconds.
 - **Wrong-person requests.** Every address is tried signed out or from the wrong side, and those that name a record with another person's
