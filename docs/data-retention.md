@@ -49,7 +49,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | When each thing waiting on an answer was last reminded, each lesson reminder went and each coach was last briefed (`reminders`) | 7 days after the reminder's time | Deleted (by the reminder run, every minute) | Only needed while the thing waits (anything waiting is reminded at least daily), until the lesson (its reminder goes at most about 4 days before), or for one evening |
 | Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
 | Emailed codes (password reset; the first Google or Apple sign-in of a moved account) | Until used or 15 minutes, then until the next daily run: at most about a day. Only a scrambled form of the code is kept, never the code. The row holds the address it was asked for, and one is kept the same way for an address with no account, so that a try can't show who has an account | Deleted daily (`EmailCodes.sweep`), with the address | Security |
-| Busy times read from a person's Google or Apple Calendar: the start and end of each, never a title, a place or who it is with | Until a day after the busy time has ended, or at once when the calendar is disconnected. What stays is each coach's hours for the day as totals, with the lesson records | Deleted nightly (`Coach::DayHours.sweep`) | Only needed to keep bookings off a busy time |
+| Busy times read from a person's Google or Apple Calendar: the start and end of each, never a title, a place or who it is with | Until a day after the busy time has ended, or at once when the calendar is disconnected. What stays is each coach's hours for the day as totals, with the lesson records; the totals go when the coach closes their account (question Q60, waits for Joshua) | Deleted nightly (`Coach::DayHours.sweep`); the totals at closing (`Coach::CloseAccount#settle`) | Only needed to keep bookings off a busy time |
 | Google Calendar connection tokens | Until disconnected or the account closes | Deleted at once | Not needed after |
 | Device tokens for push | Until the app reports them invalid or the account closes | Deleted | Not needed after |
 | Finished background jobs | 7 days (failed ones 30 days) | Deleted | Housekeeping; enough to look into a failure |
@@ -86,7 +86,8 @@ saving is in not keeping logs, media and backups long, which the schedule above 
 When someone closes their account (a coach can't while a student still holds package credits with them):
 
 1. **At once:** delete the profile picture, showcase video, chat photos and videos, device and calendar
-   tokens, sign-in tokens, the password, the WhatsApp number (which stays while HiCoach still has money to give back to the person) and the Google and Apple sign-in ids; remove the person from search and from other people's lists.
+   tokens, sign-in tokens, the password, the WhatsApp number (which stays while HiCoach still has money to give back to the person) the Google and Apple sign-in ids, and a coach's totals of hours
+   read from their own calendar (question Q60, waits for Joshua); remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there. Somebody who comes back with
    the same email starts a new account with nothing in it, and the closed one stays as it is.

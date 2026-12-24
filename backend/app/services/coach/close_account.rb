@@ -171,6 +171,12 @@ module Coach
     def settle
       Withdraw.new(@coach, now: @now).call if available.positive?
       @coach.update_columns(photo_url: nil, updated_at: @now)
+      # The totals of the hours read from the coach's own calendar (Coach::DayHours), which otherwise
+      # stay after closing, go now: the calendar connection is gone, so they hold nothing from it, and
+      # nothing shows them to a closed coach (question Q60, waits for Joshua). The nightly sweep leaves
+      # closed coaches out (Coach::DayHours.sweep), so they aren't saved back. The lesson records they
+      # were drawn from stay under the money rows, as before.
+      CoachDayHours.where(coach_profile: @coach).delete_all
     end
 
     # --- What is outstanding ---------------------------------------------------------------------
