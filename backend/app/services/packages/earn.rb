@@ -57,11 +57,15 @@ module Packages
                  .includes(:package_purchase).find_each do |batch|
         # Counted under the purchase's lock: of two runs at once, the second finds what the first paid for.
         # Else it would pay again, out of the money for credit a booked lesson still holds.
-        batch.package_purchase.with_lock do
+        paid = batch.package_purchase.with_lock do
           purchase = batch.reload.package_purchase
           minutes = batch.left_minutes - purchase.expired_minutes - PayBack.booked_in_time(batch)
           pay(purchase, minutes, source: "package_credit_expired", lesson: nil, now: now, expired: true) if minutes.positive?
+          minutes.positive?
         end
+        # While the payer's bank has the payment HiCoach keeps no fee on what was just paid either (M237). After the lock:
+        # settling takes the coach's lock first.
+        Chargeback.follow([ batch.package_purchase_id ], now: now) if paid
       rescue StandardError => e
         # Whatever is wrong with one package, the rest are still paid.
         Rails.error.report(e, handled: true, context: { expired_credit_not_paid: "PackagePurchase #{batch.package_purchase_id}" })
