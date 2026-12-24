@@ -52,9 +52,13 @@ module Identity
     # Every account its own person closed.
     def self.closed = User.where.not(closed_at: nil)
 
-    # The account an email signs in to, or nil. Not a closed one: its email stays on its records, and the same person
-    # may have started again with it.
-    def self.by_email(email) = User.find_by(email: email.to_s.strip.downcase, closed_at: nil)
+    # The accounts a sign-in can find. Not a closed one: its email stays on its records, and the same person may have
+    # started again with it. But one that staff had switched off and HiCoach closed 3 years later (Inactive) is found,
+    # and refused: that person can't start again.
+    def self.found = User.where(closed_at: nil).or(User.where.not(switched_off_at: nil))
+
+    # The account an email signs in to, or nil. An open one comes first.
+    def self.by_email(email) = found.order(User.arel_table[:closed_at].asc.nulls_first).find_by(email: email.to_s.strip.downcase)
 
     # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good: the app's tokens
     # are deleted (and each one's phone with it), and a browser's sign-in is older than
@@ -65,7 +69,14 @@ module Identity
       user.allowlisted_jwts.delete_all
     end
 
-    # The same, read from the database now: one small query, for where money is about to move or a
+    # Ends every sign-in of an account that stays open: the person signs in again. Call it holding a lock on the
+    # user's row. The live connections are the caller's to close (Chat::Live.cut), once this is saved.
+    def self.sign_out_everywhere!(user, now:)
+      user.update_columns(sign_ins_ended_at: now, updated_at: now)
+      user.allowlisted_jwts.end_all
+    end
+
+    # The same as refused?, read from the database now: one small query, for where money is about to move or a
     # job is about to act for the account. The user in hand may have been loaded before the account
     # was switched off: a job loads its batch first, and a request has the user it signed in with.
     # Uncached: a job, and a request, answer a query they have made before from memory until their
@@ -135,8 +146,8 @@ module Identity
     end
 
     # What a sign-in handed out earlier is checked against (a browser cookie): it changes when the
-    # account is switched off and doesn't change back, so switching on again revives no old sign-in.
-    # nil for an account that was never switched off here.
+    # account is switched off, or its person signs out on all phones, and doesn't change back, so switching on
+    # again revives no old sign-in. nil when neither has happened here.
     def self.stamp(user) = user.sign_ins_ended_at&.to_i
   end
 end

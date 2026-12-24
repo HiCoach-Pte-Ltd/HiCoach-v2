@@ -11,7 +11,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
+import '../../core/auth/token_store.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/offline/keeps_unfinished.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
@@ -37,6 +39,11 @@ import 'who_can_find.dart';
 /// it or its end date, and holds its time every week from the day it is made
 /// (spec, Weekly classes). The rates start from the coach's usual ones in
 /// Settings, or else their last class's.
+///
+/// A phone can close the app while the coach looks something up in another one.
+/// What they wrote about the class is then in its boxes when they open this
+/// form again within a day. Only those words, which are for students to read:
+/// never the place, the rates or anybody's name.
 class GroupClassForm extends ConsumerStatefulWidget {
   const GroupClassForm({super.key, this.sportId, this.sportChoice});
 
@@ -51,7 +58,8 @@ class GroupClassForm extends ConsumerStatefulWidget {
   ConsumerState<GroupClassForm> createState() => _GroupClassFormState();
 }
 
-class _GroupClassFormState extends ConsumerState<GroupClassForm> {
+class _GroupClassFormState extends ConsumerState<GroupClassForm>
+    with KeepsUnfinished {
   final _once = SendOnce();
 
   final _place = PlaceFieldController();
@@ -95,13 +103,45 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   bool _sending = false;
   String? _error;
 
+  /// The boxes hold what was written before the phone closed the app.
+  bool _broughtBack = false;
+
+  Map<String, TextEditingController> get _words => {
+    'title': _title,
+    'description': _description,
+    'prerequisite': _prerequisite,
+  };
+
   @override
   void initState() {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
+    _place.text.addListener(_placeTyped);
     _loadDefaults();
     _runCheck();
     _startAtNextFree();
+  }
+
+  @override
+  Provider<TokenStore> get keptIn => classWordsStoreProvider;
+
+  /// One on its way may be made: with its words back it could be made twice.
+  @override
+  Map<String, dynamic> toKeep() => {
+    if (!_sending)
+      for (final e in _words.entries)
+        if (e.value.text.trim().isNotEmpty) e.key: e.value.text,
+  };
+
+  @override
+  void bringBack(Map<String, dynamic> kept) {
+    for (final e in _words.entries) {
+      final words = kept[e.key];
+      if (words is String && e.value.text.isEmpty) {
+        e.value.text = words;
+        _broughtBack = true;
+      }
+    }
   }
 
   /// Moves the time to the coach's next free one (issue #261), unless the
@@ -131,6 +171,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     }
     _loadDefaults();
     _runCheck();
+  }
+
+  /// "Type the place." doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
   }
 
   @override
@@ -370,6 +415,12 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
+        if (_broughtBack)
+          const LinkNotice(
+            text:
+                'What you wrote about the class is still here, further down. '
+                'Choose the time, place, class size and rates again.',
+          ),
         ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
@@ -573,6 +624,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        saved: '',
         enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
@@ -584,6 +636,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        saved: '',
         enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
@@ -601,6 +654,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        saved: '',
         enabled: !_sending,
         maxLength: 300,
         maxLines: 3,

@@ -83,7 +83,7 @@ class WebClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Signed in as"
 
     # Signing in again with the same Google account starts a new, empty one.
-    Identity::GoogleToken.stub(:verify, google) { post "/auth/google", params: { credential: "x" }, as: :json }
+    Identity::GoogleToken.stub(:verify, google) { post "/auth/google", params: { credential: "x", adult: true }, as: :json }
     assert_response :ok
     assert_nil User.find_by!(google_uid: "g-ben").coach_profile
   end

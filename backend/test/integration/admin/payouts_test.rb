@@ -239,6 +239,9 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs
         assert_equal %w[requested sending], [ daniels.reload.status, meis.reload.status ]
         assert_equal [ "ben_mei" ], fake.payouts.values.pluck(:recipient_id)
+        body = page
+        assert_includes body, "Every payout below is held back, so there is nothing to send until one is released."
+        assert_not_includes body, "This list comes to"
 
         # One already with Airwallex can't be held any more.
         post hold_admin_payout_path(meis), params: { reason: "Too late" }

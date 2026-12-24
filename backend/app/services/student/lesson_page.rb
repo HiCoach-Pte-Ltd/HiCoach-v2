@@ -234,7 +234,7 @@ module Student
       return unless approval.bank_waiting?
 
       by = approval.approve_by
-      "Your bank wants to approve the payment for this lesson. " +
+      "Your bank wants you to approve the payment for this lesson. " +
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
@@ -268,7 +268,7 @@ module Student
                "lesson can go ahead when #{coach_first_name} accepts."
       end
 
-      "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
+      "Your bank wants you to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
         "#{coach_first_name} accepts."
     end
 
@@ -509,7 +509,7 @@ module Student
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \
         "#{not_charged(cancellation)}"
-      when SwitchedOff::REASON then SwitchedOff::LINE
+      when SwitchedOff::REASON then [ SwitchedOff::LINE, credit_gone ].compact.join(" ")
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled #{this_lesson(on)}.", not_charged(cancellation),
@@ -522,7 +522,7 @@ module Student
     # Airwallex couldn't be reached to hold the payment (Payments::OutOfReach): it wasn't their card.
     def out_of_reach_line(cancellation)
       money = still_checking? ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with #{whose_card} card."
-      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{money}", credit_back(cancellation) ].compact.join(" ")
+      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{money}", *credit_after(cancellation) ].compact.join(" ")
     end
 
     # "Daniel cancelled this lesson for the weather on Sat 12 Dec. S$80 is charged to your card. 1 credit refunded, 10 left
@@ -562,10 +562,19 @@ module Student
       "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
-    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." A lesson cancelled in the
-    # old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
+    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." or that it had expired. A lesson
+    # cancelled in the old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
     def not_charged(cancellation)
-      [ ("Nothing is charged." unless cancellation.in_old_app?), credit_back(cancellation) ].compact.join(" ").presence
+      [ ("Nothing is charged." unless cancellation.in_old_app?), *credit_after(cancellation) ].compact.join(" ").presence
+    end
+
+    def credit_after(cancellation)
+      back = credit_back(cancellation)
+      [ back, credit_gone(part: back.present?) ]
+    end
+
+    def credit_gone(part: false)
+      Credits.gone_line([ @lesson ], now: @now, part: part, payer: (Copy.first_name(other_payer.name) if other_payer))
     end
 
     def credit_back(cancellation)
@@ -635,15 +644,17 @@ module Student
       whose = whose_card
       if payment.taken_early_at
         back = Payments::TakenEarly.minutes_paid(payment, @lesson, now: @now)
-        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
+        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the #{asked_for} isn't booked, it comes back as " \
                "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
       end
 
-      line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
+      line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the #{asked_for} isn't booked."
       return line unless payment.amount_cents > to_pay
 
-      "#{line} If it is, #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose} card."
+      "#{line} If it is, #{Copy.money(to_pay)} is charged when the #{asked_for} ends and the rest goes back to #{whose} card."
     end
+
+    def asked_for = @lesson.for_class? ? "class" : "lesson"
 
     # "S$80 is held on your card, not taken. It is charged when the lesson ends.", on a booked lesson: only once the
     # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold).
