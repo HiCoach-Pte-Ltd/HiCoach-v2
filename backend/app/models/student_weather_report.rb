@@ -6,7 +6,8 @@
 # weather cancellation or its WeatherReport, which give the credit.
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach said no);
-# closed (the lesson was cancelled another way first, so the report changes nothing).
+# closed (the lesson was cancelled another way first, or moved, so the report changes nothing; after a move
+# rain can be reported again for the new time).
 class StudentWeatherReport < ApplicationRecord
   STATUSES = %w[waiting accepted declined closed].freeze
   # The coach can answer until this long after the lesson's end (Joshua, 10 Dec 2026).

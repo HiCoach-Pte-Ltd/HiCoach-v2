@@ -20,7 +20,7 @@ module Weather
     # pick: one that leaves credit to give back (with the whole-lesson step, any time).
     def self.open?(lesson, now:)
       lesson.status == "confirmed" && now >= lesson.starts_at - MINUTES_BEFORE.minutes && now < lesson.ends_at &&
-        lesson.weather_report.nil? && !StudentWeatherReport.exists?(lesson_id: lesson.id) && !NoShows.waiting?(lesson) &&
+        lesson.weather_report.nil? && !StudentWeatherReport.where.not(status: "closed").exists?(lesson_id: lesson.id) && !NoShows.waiting?(lesson) &&
         # As for a no-show (NoShows::Report): sent in the last second, saved after someone disagreed.
         lesson.disagreement.nil? && (now < lesson.starts_at || stop_times(lesson, now: now).any?)
     end
@@ -47,7 +47,9 @@ module Weather
         raise Requests::Refused.new("not_reportable", Copy.refusal("student_not_reportable")) unless self.class.open?(@lesson, now: @now)
 
         stopped_at = stop_time
-        report = StudentWeatherReport.create!(lesson: @lesson, reported_by: @user, stopped_at: stopped_at, reported_at: @now)
+        # One closed when the lesson moved is used again.
+        report = StudentWeatherReport.find_or_initialize_by(lesson: @lesson)
+        report.update!(reported_by: @user, stopped_at: stopped_at, reported_at: @now, status: "waiting", answered_at: nil, answered_by: nil)
         Notify.record(user: @lesson.coach_profile.user, kind: "student_weather_reported", lesson: @lesson,
                       data: { stopped_at: stopped_at&.in_time_zone&.iso8601, answer_by: report.answer_by.in_time_zone.iso8601 })
         report

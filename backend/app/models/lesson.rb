@@ -120,6 +120,8 @@ class Lesson < ApplicationRecord
               ends_at: new_ends_at,
               original_starts_at: original_starts_at || starts_at,
               times_rescheduled: times_rescheduled + 1)
+      # The rain was about the old time: left open, the report would give the whole lesson back after it was taught.
+      StudentWeatherReport.waiting.where(lesson_id: id).update_all(status: "closed", answered_at: Time.current) if saved_change_to_starts_at?
     end
   end
 
