@@ -172,6 +172,9 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     travel 5.minutes
     ClassPaymentsJob.perform_now
     assert_equal [ "charged", true, earned + 1 ], [ payment.reload.status, owed.reload.paid?, CoachEarning.count ]
+    # The class cost S$50, so that is what the coach earns from, and the other S$30 is staff's to settle.
+    assert_equal [ 8000, [ place.fee.coach_receives_cents(5000) ] ], [ payment.charged_cents, CoachEarning.where(group_class_place: place).pluck(:amount_cents) ]
+    assert_equal [ [ 3000, LeftOverPayment::CLASS_COST_LESS, nil ] ], LeftOverPayment.pluck(:amount_cents, :why, :settled_at)
   end
 
   test "a dispute heard of before the payment itself: what is owed for the lesson stays owed, and staff have the money on their list" do
