@@ -27,7 +27,8 @@ module Credits
   #
   # Credit that is added, or comes free again, goes at once to the payer's other booked lessons with
   # the coach in the sport, once this is saved (TopUp). Not credit of a package whose payment the
-  # payer's bank has taken back: that is taken as it comes free (Packages::Chargeback.follow). Nor weather credit of a
+  # payer's bank has taken back: that is taken as it comes free (Packages::Chargeback.follow). Nor credit given back for a
+  # lesson whose payment the bank has (Payments::CreditGivenBack.follow), nor weather credit of a
   # lesson that turned out not to be paid (AfterPayment).
   #
   # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
@@ -130,6 +131,7 @@ module Credits
 
       CreditBatch.transaction do
         bought = uses.filter_map { Packages::Kept.purchase_id(_1.credit_batch) }.uniq
+        given_for = uses.filter_map { _1.credit_batch.lesson_id }.uniq
         lenders = uses.filter_map { _1.credit_batch.lesson_id if _1.credit_batch.source == "weather" }.uniq
         case state
         when :booked
@@ -143,6 +145,7 @@ module Credits
         # Credit of a package whose payment the payer's bank has taken back is taken as it comes free,
         # and owed for once it is used.
         Packages::Chargeback.follow(bought, now: @now)
+        Payments::CreditGivenBack.follow(given_for, now: @now) if @freed && given_for.any?
         if @freed && lenders.any?
           lenders.each { AfterPayment.settle(_1) }
           read_minutes_again
