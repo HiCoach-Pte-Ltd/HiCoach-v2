@@ -23,22 +23,16 @@ class StaffWorkTest < ActiveSupport::TestCase
   def last = ActionMailer::Base.deliveries.last
   def words = last.text_part.decoded
 
-  test "a disagreement is told once, without a name, an amount or anything anybody wrote" do
-    disagreement(:priya_done, "We stopped early")
-    assert_emails(1) { soon }
-    assert_equal [ [ "hello@hicoach.app" ], "HiCoach: a disagreement is waiting" ], [ last.to, last.subject ]
+  test "a disagreement isn't emailed at once, but counted each morning until it is decided" do
+    waiting = disagreement(:priya_done, "We stopped early")
+    assert_no_emails { soon }
+    2.times { assert_emails(1) { morning } }
+    assert_equal [ [ "hello@hicoach.app" ], "HiCoach: work is waiting" ], [ last.to, last.subject ]
     assert_includes words, "1 disagreement about a lesson waits. Open the list: #{WebAddress.base}/admin/disagreements"
     [ "Priya", "Daniel", "stopped", "S$" ].each { assert_not_includes last.to_s, _1 }
 
-    assert_no_emails { soon }
-    disagreement(:mei_nina_completed, "Late")
-    assert_emails(1) { soon }
-    assert_includes words, "1 disagreement about a lesson waits"
-  end
-
-  test "one decided before the email isn't told" do
-    disagreement(:priya_done, "Short").update!(decided_at: Time.current, decided_by: users(:nina), outcome: "unchanged", decision: "It stays")
-    assert_no_emails { soon }
+    waiting.update!(decided_at: Time.current, decided_by: users(:nina), outcome: "unchanged", decision: "It stays")
+    assert_no_emails { morning }
   end
 
   test "a bank's dispute is told once it has a day to answer by, and again when the bank asks again at its next stage" do
@@ -63,20 +57,18 @@ class StaffWorkTest < ActiveSupport::TestCase
     dispute("dst_3", respond_by: t("2026-12-15 17:00"), status: "CHALLENGED")
     CardRefund.create!(card_payment: payment, amount_cents: 4321, status: "failed")
     UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: users(:lisa), amount_cents: 8765, reason: "declined")
+    disagreement(:priya_done, "Short")
+    disagreement(:mei_nina_completed, "Late")
     withdrawals(:daniel_last_sunday).update!(status: "requested")
 
     2.times { assert_emails(1) { morning } }
     assert_equal "HiCoach: work is waiting", last.subject
     [ "2 bank disputes need HiCoach's answer. The earliest date to answer by is Thu 17 Dec, 5:00 pm. Open the list: #{WebAddress.base}/admin/disputes",
+      "2 disagreements about lessons wait. Open the list: #{WebAddress.base}/admin/disagreements",
       "1 card refund didn't go through. Open the list: #{WebAddress.base}/admin/disagreements",
       "1 payout waits to be approved. Open the list: #{WebAddress.base}/admin/payouts",
       "1 case is on Unpaid. Open the list: #{WebAddress.base}/admin/unpaid_lessons" ].each { assert_includes words, _1 }
     [ "Priya", "Lisa", "Daniel", "S$", "87.65", "43.21", "5,034" ].each { assert_not_includes last.to_s, _1 }
-  end
-
-  test "nothing waiting means no email in the morning, and a disagreement alone doesn't send one" do
-    disagreement(:priya_done, "Short")
-    assert_no_emails { morning }
   end
 
   test "the test site sends none, and tells once an address is set" do
@@ -85,7 +77,7 @@ class StaffWorkTest < ActiveSupport::TestCase
     dispute("dst_1", respond_by: t("2026-12-17 17:00"))
     assert_no_emails { soon && morning }
     ENV["REPORTS_EMAIL"] = "alerts@hicoach.app"
-    assert_emails(2) { soon }
+    assert_emails(1) { soon }
   ensure
     %w[HICOACH_STAGING REPORTS_EMAIL].each { ENV.delete(_1) }
   end

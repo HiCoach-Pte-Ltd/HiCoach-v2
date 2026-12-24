@@ -52,8 +52,8 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
    ([section 5](#5-the-two-disagree-about-a-lesson)).
 5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
 
-The same counts come by email to hello@hicoach.app each morning at 8:39, when there are any: disputes, refunds that didn't go through,
-payouts to approve and Unpaid. A new disagreement, and a dispute with an "Answer by" day, are emailed within about 15 minutes.
+Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, disagreements, refunds that didn't go through,
+payouts to approve and Unpaid, when there are any. A dispute with an "Answer by" day is also emailed within about 15 minutes.
 
 A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Only the old app's lessons
 under "To give back by hand" stay in it for 14 days, whatever you did.

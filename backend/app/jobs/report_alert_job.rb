@@ -1,5 +1,5 @@
 # Every 15 minutes: one email to staff when somebody was reported since the last one (ReportAlert), and one when a
-# disagreement or a bank's dispute began to wait for them (StaffWork).
+# bank's dispute got a day to answer by (StaffWork).
 class ReportAlertJob < ApplicationJob
   queue_as :default
 
