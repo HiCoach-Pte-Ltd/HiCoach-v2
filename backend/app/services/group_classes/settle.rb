@@ -8,7 +8,8 @@ module GroupClasses
   # charged or owed for is left alone. A place whose payer's account is switched off isn't charged
   # (Identity::Access.check_payer!): the others are, and the class is settled, that place with it,
   # once the account is switched on again. While a student's report that the coach didn't show up waits, nobody
-  # is charged (NoShows); accepted, no place has anything to pay. A place with nothing to pay has its hold let go whoever's
+  # is charged (NoShows); accepted, no place has anything to pay. Nor while a student's weather report waits: its
+  # answer sets what everybody pays (Weather::AnswerStudentReport). A place with nothing to pay has its hold let go whoever's
   # account is off: letting a hold go is never a charge. A place that fails for a reason nobody expected is reported and
   # waits for the next call too, so that one student's trouble never leaves the coach unpaid for the others.
   class Settle
@@ -21,8 +22,11 @@ module GroupClasses
     # money was taken early): once every other place is done, so one never keeps the others' money held or not charged.
     # Those done stay done and the next call carries on.
     def call
-      return if NoShowReport.waiting.exists?(group_class_place: @class.places)
+      # As it is now, not as the caller read it: the answer to a report changes the price. The class again after the reports,
+      # so an answer that comes between the two is seen.
+      return if NoShowReport.waiting.exists?(group_class_place: @class.places) || @class.reload.waiting_weather_report
 
+      @class.reload
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       refused = nil
       waiting = places.where(monthly: false).includes(:payer).order(:created_at, :id).reject do |place|

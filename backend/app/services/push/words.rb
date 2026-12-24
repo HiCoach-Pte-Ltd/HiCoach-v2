@@ -156,7 +156,7 @@ module Push
       when "booking_requested" then @lesson.answer_by
       when "series_requested" then series.answer_by
       when "reschedule_requested", "reschedule_proposed" then waiting_move&.answer_by
-      when "student_weather_reported" then @lesson.student_weather_report.answer_by
+      when "student_weather_reported" then (@lesson || class_place).student_weather_report.answer_by
       when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
       when "lesson_hold_lost" then (@lesson.starts_at if coach?)
       when "lesson_link_sent" then @lesson.starts_at
@@ -180,7 +180,7 @@ module Push
       when "series_requested" then series.first_starts_at
       when "reschedule_requested" then [ @lesson.starts_at, at("starts_at") ].min
       when "no_show_reported" then nil
-      else @lesson.starts_at
+      else @lesson ? @lesson.starts_at : class_starts
       end
     end
 
@@ -320,7 +320,12 @@ module Push
     end
 
     def student_weather_reported
-      report = @lesson.student_weather_report or return
+      report = (@lesson || class_place)&.student_weather_report or return
+      unless @lesson
+        words = GroupClasses::StudentWeatherWords.new(report, now: Time.current)
+        return [ "Weather report", "#{words.notice_line} #{words.answer_by_line}", report.answerable? ? REQUESTS : class_screen ]
+      end
+
       who = Copy.first_name(report.reported_by.name)
       line = if report.stopped_at
         "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{childs_lesson} on #{Copy.day(@lesson.starts_at)}."
