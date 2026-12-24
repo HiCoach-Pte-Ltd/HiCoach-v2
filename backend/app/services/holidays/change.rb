@@ -151,8 +151,8 @@ module Holidays
         elsif (other = other_holiday(starts_at, ends_at))
           @other_holiday << [ week, lesson, other ]
           @staying << lesson if lesson
-        elsif student_away?(series, starts_at)
-          @away << week
+        elsif (away = student_away(series, starts_at))
+          @away << [ week, lesson, away ]
           @staying << lesson if lesson
         else
           @back << Back.new(week: week, lesson: lesson, series: series, starts_at: starts_at, ends_at: ends_at)
@@ -187,10 +187,10 @@ module Holidays
 
     # The learner's own holiday covers every coach; one a coach set covers only that coach (as
     # Series::Extend).
-    def student_away?(series, starts_at)
+    def student_away(series, starts_at)
       StudentHoliday.where(learner_id: series.learner_id)
                     .where("coach_profile_id IS NULL OR coach_profile_id = ?", @coach.id)
-                    .where("starts_on <= :d AND ends_on >= :d", d: starts_at.in_time_zone.to_date).exists?
+                    .where("starts_on <= :d AND ends_on >= :d", d: starts_at.in_time_zone.to_date).order(:starts_on).first
     end
 
     def review
@@ -263,8 +263,11 @@ module Holidays
     def apply!
       change_record!
       @back.each { bring_back(_1) }
-      @away.each { _1.update!(reason: "student_holiday", coach_holiday: nil) }
-      # They are that holiday's now, and come back with it.
+      # They are that holiday's now, and come back with it. Why the lesson was cancelled stays as it was.
+      @away.each do |week, lesson, away|
+        week.update!(reason: "student_holiday", coach_holiday: nil)
+        lesson&.cancellation&.update!(student_holiday: away)
+      end
       @other_holiday.each { |week, lesson, other| [ week, lesson&.cancellation ].compact.each { _1.update!(coach_holiday: other) } }
       payers = told_rows.map { _1[:payer] }.uniq
       added = Set.children(added_previews.flat_map(&:items), @holiday.coach_profile)

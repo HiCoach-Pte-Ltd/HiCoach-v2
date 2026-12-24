@@ -127,6 +127,19 @@ module Holidays
       refute SeriesWeek.exists?(usual_starts_at: t("2027-01-16 11:00"))
     end
 
+    test "a lesson already made that the student is away for too comes back once the student's holiday goes" do
+      jan_2 = lessons(:chloe_jan_2)
+      holiday = travel_to(now) { set("2027-01-02", "2027-01-03") }
+      away = travel_to(now + 1.hour) do
+        StudentHolidays::Set.new(users(:lisa), learners: [ learners(:chloe) ], starts_on: Date.new(2027, 1, 2), ends_on: Date.new(2027, 1, 2),
+                                               now: Time.current).call.sole
+      end
+      travel_to(now + 2.hours) { change(holiday, now: Time.current).call }
+      assert_equal "cancelled", jan_2.reload.status
+      done = travel_to(now + 3.hours) { StudentHolidays::Change.new(away.reload, by: users(:lisa), now: Time.current).call }
+      assert_equal [ [ jan_2 ], "confirmed" ], [ done.back.map(&:lesson), jan_2.reload.status ]
+    end
+
     test "a week the student is away for too stays skipped, and comes back once the student's holiday goes" do
       away = StudentHolidays::Set.new(users(:lisa), learners: [ learners(:chloe) ], starts_on: Date.new(2026, 12, 26),
                                                     ends_on: Date.new(2026, 12, 26), now: now).call.sole

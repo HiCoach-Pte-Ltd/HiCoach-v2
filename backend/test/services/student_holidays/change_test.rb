@@ -159,6 +159,15 @@ module StudentHolidays
       assert_equal [ "holiday", away, "cancelled" ], [ week.reason, week.coach_holiday, jan_2.reload.status ]
     end
 
+    test "a lesson already made that Daniel is away for too comes back once his holiday goes" do
+      holiday = travel_to(set_at) { set }
+      away = CoachHoliday.create!(coach_profile: coach, starts_on: day("2027-01-01"), ends_on: day("2027-01-03"), set_at: set_at)
+      travel_to(now) { change(holiday).call }
+      assert_equal "cancelled", jan_2.reload.status
+      travel_to(now + 1.hour) { Holidays::Change.new(away.reload, now: Time.current).call }
+      assert_equal "confirmed", jan_2.reload.status
+    end
+
     test "a week Daniel's own holiday for Chloe covers too stays skipped until that one goes" do
       holiday = set
       his = Set.new(daniel, learners: [ chloe ], starts_on: day("2027-01-10"), ends_on: day("2027-01-20"), now: set_at, coach: coach).call.sole
@@ -167,6 +176,8 @@ module StudentHolidays
       assert_equal [ [ jan_2, "away" ] ], done.staying.map { [ _1.lesson, _1.why ] }
       assert_equal [ "cancelled", "confirmed" ], [ jan_2.reload.status, dec_19.reload.status ]
       assert_equal %w[2026-12-19 2027-01-09], told.sole.data["back_dates"]
+      change(his.reload, at: now + 1.hour).call
+      assert_equal "confirmed", jan_2.reload.status
     end
 
     test "a week whose time Daniel offered someone in a lesson link stays skipped, as taken" do
