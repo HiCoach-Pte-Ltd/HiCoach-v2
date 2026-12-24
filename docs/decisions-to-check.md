@@ -32,15 +32,15 @@ also changes a sentence on the privacy page. So does S107, a small one further d
 
 **71 of the 170 are built already and wait only for your yes.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
 M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
-M133 (#1198), M135 with M4 (#1126), M141 (#1134), M145 (#1115), M147 (#1159), M155 (#1442), M157 part 1 (#1129), M158 parts 1 and
+M133 (#1198), M135 with M4 (#1126), M141 (#1134), M142 (#1579), M145 (#1115), M147 (#1159), M155 (#1442), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
 (#1041), P25 (#1045), P26 (#1048), P29 (#1053), P30 (#1216), P34 (#1173), P37 (#1270), Q16 (#964), Q17 (#959), Q18 (#1063), Q21
 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148) and Q37 (#1201), and since
 23:00 UTC on 23 Dec M153 (#1536), M221 (#1534), P45 (#1544), P47 (#1540), Q13 (#1529), Q15 (#1538),
-Q49 (#1530), Q51 (#1528), Q58 (#1537), Q59 (#1527), M178 (#1555), M181 (#1560), M212 (#1566), M173 (#1572), Q20 (#1558),
+Q49 (#1530), Q51 (#1528), Q58 (#1537), Q59 (#1527), M178 (#1555), M181 (#1560), M212 (#1566), M173 (#1572),
 Q54 (#1554), Q65 (#1575), Q66 (#1568). Sixteen more are written, and aren't counted.
-Being repaired: M140 (#1547), M175 (#1561), M169 (#1592), M177 (#1573), M219 (#1553) and Q40 (#1559). Being checked: M142 (#1579), M148 (#1546),
+Being repaired: M140 (#1547), M175 (#1561), M169 (#1592), M177 (#1573), Q20 (#1558) and Q40 (#1559). Being checked: M148 (#1546), M219 (#1553),
 M216 (#1539), P31 (#1588), P49 (#1596), P53 (#1565), P54 (#1550), Q14 (#1583), Q60 (#1595) and Q67 (#1585).
 
 - One group at a time works too, for example "group 1 as recommended". So does "all as recommended, but P22 any staff".
@@ -1088,10 +1088,10 @@ M149, M150 and M156 are finished, and go in with the twelve changes that wait fo
   S$5.74 instead of S$82.86. The choices: leave it so; HiCoach adds its part, S$77.12, when the hour is used; or the S$7 goes
   back to the card and there is no credit. Recommended: HiCoach adds its part, so that the coach is paid for the hour. Rare: if
   banks take the money early in 1 of 100 approvals, about 1 lesson in 30,000. That is worked out from made-up lessons.
-  One question beside it. When the lesson was cancelled in time, the student gets the code back as well as the hour. So HiCoach could pay S$77.12 twice for
-  one use of a code. Shall the code stay used then? Recommended: yes. The student loses nothing, because the hour comes back and HiCoach pays its part when it is taught.
+  One question beside it. When the lesson was cancelled in time, the student gets the code back as well as the hour. So HiCoach could pay S$77.12 for each of two
+  lessons, S$154.24 for one use of a code. Shall the code stay used then? Recommended: yes. The student loses nothing, because the hour comes back and HiCoach pays its part when it is taught.
   If you say nothing about it, the code comes back, as today.
-  It is written and is being checked (#1579). Claude's choice in it: when the hour runs out unused, the coach gets the S$5.74 and HiCoach adds nothing.
+  It is built and waits for your yes (#1579). Claude's choice in it: when the hour runs out unused, the coach gets the S$5.74 and HiCoach adds nothing.
 - **M145. Weather credit for a lesson that isn't paid.** Rain stops a lesson and the student's card fails, so S$80 is still owed.
   The hour comes back as credit at once, and can go to a lesson already booked. Recommended: the credit waits until the
   S$80 is paid. "Give credit back" waits already for a lesson that was taught, but not after a late cancellation or rain; it
@@ -1277,7 +1277,7 @@ M149, M150 and M156 are finished, and go in with the twelve changes that wait fo
   - As credit, as today: it can't be used.
   Recommended: as money. Until you answer, staff are told before they choose, and
   the student reads that this coach isn't taking bookings, and where to write (#1435).
-  It is written and is being repaired (#1561). Three small faults: a refund that fails and is then followed by a bank dispute, HiCoach's fee in the yearly statement, and a staff
+  It is written and is being repaired (#1561). Four faults: a coach who was paid ahead could still withdraw the S$134.05 that went back, a refund that fails and is then followed by a bank dispute, HiCoach's fee in the yearly statement, and a staff
   page that was out of date. If the coach was only switched off and comes back later, the money stays with the student. Credit that nobody paid for,
   such as an hour given back for rain, stays credit.
 - **M177. A refund made by hand at Airwallex.** Somebody sends S$40 of an S$80 lesson back there, and not in HiCoach. Does it come off the coach?
@@ -1364,8 +1364,7 @@ M149, M150 and M156 are finished, and go in with the twelve changes that wait fo
   The student presses on another link for the same package and pays S$955 again.
   - HiCoach refuses a second one for some minutes: somebody who wants two then has to wait. How many minutes?
   - As today: it is charged.
-  Recommended: refuse it for 10 minutes. It is written and is being repaired (#1553). One gap: when a package has just renewed by itself and the student then presses the other link, they could still be
-  charged once more. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
+  Recommended: refuse it for 10 minutes. It is written and is being checked (#1553). It also covers a package that has just renewed by itself. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
   answer got lost on its way.
   It counts for each sign-in: a parent who wants the same package twice, for two children, waits 10 minutes too.
 - **M220. A parent and a child each buy the same package.** Both have a login of their own, and each pays. That makes two payments and two packages of 10
@@ -2005,8 +2004,9 @@ M149, M150 and M156 are finished, and go in with the twelve changes that wait fo
   fees HiCoach earned, what Airwallex cost, payouts to coaches, the coaches' money and the unused credit still held, refunds
   and disputes with what HiCoach bore, and what its promo codes cost. Shall Claude build a "Month" page with a file to
   download? Ask your bookkeeper whether these are the right figures. Recommended: yes.
-  It is built and waits for your yes (#1558). It has those figures and moves no money, and only staff who approve payouts see it. For one
+  It is written and is being repaired (#1558). It has those figures and moves no money, and only staff who approve payouts see it. For one
   lesson of S$80 it shows S$3.88 in fees, S$3.14 to Airwallex and S$0.74 left for HiCoach. Your bookkeeper can still change the list.
+  One fault: a month that is over changes when something happens later, and the page doesn't say so.
 - **Q19. Seven library updates.** GitHub's helper opened #772 to #778: newer versions of parts that HiCoach is built from. Claude tried
   all seven together, and every test passed (5,604 of the server and 2,755 of the app). None closes a known security hole.
   Claude merges only its own pull requests unless you say otherwise. #776 and #778 (messages to phones) go together, and
