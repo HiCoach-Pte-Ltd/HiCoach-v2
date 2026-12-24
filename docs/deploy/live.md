@@ -208,6 +208,10 @@ now, it would lead visitors to join before the emptying.
 
 Items 1 to 4 have to be done **before the apps are sent for review**.
 
+**First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
+before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
+A build from before that talks to the test site for good.
+
 1. **The list of offensive words.** Apple asks an app with a chat for a filter (its rule 1.2), and HiCoach's checks nothing until your list is on the live server. Save the list you
    approved as `words.txt`, one on each line. In Cloud Shell: the three dots → **Upload**, then the paste below, which deletes the upload once it is kept. **The list never
    goes in the repository or in a chat.**
@@ -236,9 +240,6 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
 6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
    `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
-
-Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
-`https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
 The two sign-ins cost nothing, and the night's emptying removes them.
