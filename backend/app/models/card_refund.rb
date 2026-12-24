@@ -65,7 +65,7 @@ class CardRefund < ApplicationRecord
           "It is the student's, unless they got it already"
     return update!(settled_at: nil, settled_by: nil, settled_note: nil, failure_reason: why) if had == amount_cents
 
-    paid.card_refunds.create!(amount_cents: had, status: "failed", failure_reason: why)
+    paid.card_refunds.create!(amount_cents: had, status: "failed", failure_reason: why, created_at: created_at)
     update!(amount_cents: amount_cents - had)
   end
   def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)

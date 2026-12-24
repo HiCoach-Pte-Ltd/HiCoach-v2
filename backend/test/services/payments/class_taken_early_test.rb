@@ -263,6 +263,7 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
 
       again = CardRefund.waiting_for_staff.sole
       assert_equal [ back, refunds.sort ], [ again.amount_cents, payment.reload.card_refunds.pluck(:amount_cents).sort ]
+      assert_equal 1, payment.card_refunds.map(&:created_at).uniq.size, "it was decided when the class was charged"
       assert_equal "#{Copy.money(back)} came back from the bank after staff had marked S$30 as settled (\"Checked at Airwallex\"). " \
                    "It is the student's, unless they got it already", again.failure_reason
       Payments::SendRefund.again!(again, by: approver)
