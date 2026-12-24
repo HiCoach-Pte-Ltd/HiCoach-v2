@@ -53,6 +53,40 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_empty CreditBatch.where(payer: sarah)
   end
 
+  # HiCoach records it as the place's payment only once the class is over, four days after Airwallex's line.
+  test "she comes to the class: the morning comparison with Airwallex's list finds the money, taken days before" do
+    @class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    payment = taken
+    @bank.transactions = [ Payments::Transaction.new(source_id: payment.intent_id, type: "PAYMENT", amount_cents: 6000, fee_cents: 248, currency: "SGD", at: Time.current) ]
+    travel_to t("2026-12-16 09:05")
+    2.times { jobs }
+    assert_equal [ "charged", 6000 ], payment.reload.values_at(:status, :charged_cents)
+
+    # Once a week the fees are looked at too, and a week of the list is read. This is one of the other days.
+    JobRun.finished!(BooksJob::FEES, at: t("2026-12-15 00:00"))
+    travel_to t("2026-12-18 09:43")
+    assert_no_error_reported { BooksJob.perform_now }
+  end
+
+  test "she gives up the place, and only then HiCoach hears of the money taken days before: the comparison finds it" do
+    intent = Payments::ClassApproval.new(@place, sarah, now: Time.current).start.fetch(:intent_id)
+    payment = CardPayment.find_by!(intent_id: intent)
+    payment.update!(status: "held", held_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 6000 ]
+    line = Payments::Transaction.new(source_id: intent, type: "PAYMENT", amount_cents: 6000, fee_cents: 248, currency: "SGD", at: Time.current)
+
+    travel_to t("2026-12-14 23:00")
+    leave
+    2.times { jobs }
+    assert_equal "returned", payment.reload.status
+    back = payment.card_refunds.sole
+    @bank.transactions = [ line, line.with(source_id: back.airwallex_id, type: "REFUND", amount_cents: -6000, fee_cents: 0, at: Time.current) ]
+    JobRun.finished!(BooksJob::FEES, at: t("2026-12-14 00:00"))
+    travel_to t("2026-12-16 07:43")
+    assert_no_error_reported { BooksJob.perform_now }
+  end
+
   test "she gives up the place in time: all of it goes back to her card, once, and she is told" do
     payment = taken
     jobs
