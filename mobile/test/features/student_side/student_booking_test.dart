@@ -1821,7 +1821,8 @@ void main() {
 
     // Joshua, 22 Dec 2026: "Pick time first".
     group('no card yet:', () {
-      const next = 'You add a card next. Nothing is taken when you add it.';
+      const next =
+          'You add a card next. Nothing is taken when you add your card.';
       const asking = 'Add a card and your booking goes to Daniel.';
       const creditFirst =
           'Lessons are paid by card, after any credit you have with Daniel.';
@@ -2631,6 +2632,12 @@ void main() {
       await _tap(t, find.widgetWithText(OutlinedButton, watch));
       expect(find.text(coachVideoFailed), findsOneWidget);
       expect(t.takeException(), isNull);
+      // At the largest an iPhone has, the way back is scrolled to.
+      t.platformDispatcher.textScaleFactorTestValue = 3.1;
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Back'));
+      expect(find.text(coachVideoFailed), findsNothing);
     });
   });
 

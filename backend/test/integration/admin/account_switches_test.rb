@@ -303,8 +303,10 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
     assert_select "section#account form[data-ask*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
     assert_not_includes page, "charged as usual"
+    assert_includes page, "Anyone on the other side of a cancelled lesson is told in the app."
     get admin_student_path(users(:james_wong))
     assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+    assert_not_includes page, "Anyone on the other side"
 
     post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
     assert_equal [ "cancelled" ], Lesson.where(payer: lisa).where("starts_at > ?", Time.current).pluck(:status).uniq

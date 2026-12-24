@@ -22,7 +22,7 @@ class AdminTimedWorkTest < ActionDispatch::IntegrationTest
     with_payments { travel_to(now) { get admin_timed_work_path } }
 
     rows = cells("The last runs").index_by(&:first)
-    assert_equal [ "Lesson holds", "Sat 12 Dec 2026, 3:05 pm", "12 of 14 lessons and 1 hold failed", "The last run" ], rows["Lesson holds"]
+    assert_equal [ "Card holds", "Sat 12 Dec 2026, 3:05 pm", "12 of 14 lessons and 1 hold failed", "The last run" ], rows["Card holds"]
     assert_equal [ "Payouts", "Sat 12 Dec 2026, 3:05 pm", "Nothing failed", "1 of 3 payouts failed, Sat 12 Dec 2026, 2:05 pm" ], rows["Payouts"]
     assert_equal [ "Refunds", "Sat 12 Dec 2026, 3:05 pm", "Nothing failed", "" ], rows["Refunds"]
     assert_equal [ "Lesson charges", "Not yet", "", "" ], rows["Lesson charges"]
@@ -68,7 +68,9 @@ class AdminTimedWorkTest < ActionDispatch::IntegrationTest
     with_payments { travel_to(now) { get admin_timed_work_path } }
     shown = css_select("[aria-label='Failing for hours'] tbody tr").map { |row| [ row.at_css("td").text.squish, row.at_css("td a")["href"] ] }
     assert_equal expected.values.sort, shown.sort
-    assert_includes cells("Failing for hours"), [ "Hold of S$80: #{lesson_words}", "Lesson holds", "Sat 12 Dec 2026, 12:05 pm", "Sat 12 Dec 2026, 3:05 pm", "Airwallex didn't answer, or refused" ]
+    assert_includes cells("Failing for hours"), [ "Hold of S$80: #{lesson_words}", "Card holds", "Sat 12 Dec 2026, 12:05 pm", "Sat 12 Dec 2026, 3:05 pm", "Airwallex didn't answer, or refused" ]
+    # Whom to tell, as the staff handbook says.
+    assert_select "p.admin-hint", "Trying again hasn't helped so far. Send Joshua the name and the times today."
     assert_select "nav#admin-nav a", "Timed work (9)"
     assert_equal "Menu (#{9 + css_select("nav#admin-nav a").sum { _1.text.start_with?("Timed work") ? 0 : _1.text[/\((\d+)\)/, 1].to_i }})", css_select("#admin-menu").text
   end
