@@ -12,6 +12,7 @@ require "support/books"
 #   bin/rails test test/slow/at_the_same_moment.rb
 #   TRIES=100 bin/rails test test/slow/at_the_same_moment.rb -i /withdraws/
 #   TELL=1 bin/rails test test/slow/at_the_same_moment.rb                       # prints what each side was answered
+#   ALL=1 bin/rails test test/slow/at_the_same_moment.rb                        # goes on after an ending of either_order that is neither, and counts them
 #
 # The ones that must never break again, held at the very moment that matters, are in the normal run
 # (test/services/at_the_same_moment_test.rb, and the *_locks_test.rb beside their services).
@@ -68,8 +69,9 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   # The same, for what two people can do whose order matters: each pair is first done one after the other, both ways round.
   # At the same moment it has to end as one of those two did, in every booking, payment, hour of credit and cent.
-  # with: only the pairs that have one of these in them.
-  def self.either_order(name, happens:, at:, ends:, with: happens, now: at, &world)
+  # One that was refused can also have changed nothing: it then ends as the other does by itself.
+  # with: only the pairs that have one of these in them. but: { pair => why it may end in a third way }: only its sums are checked.
+  def self.either_order(name, happens:, at:, ends:, with: happens, now: at, but: {}, &world)
     happens.repeated_combination(2).select { |pair| (pair & with).any? }.each do |first, second|
       test "#{name}: #{first} | #{second}" do
         @told = Hash.new(0)
@@ -84,11 +86,18 @@ class AtTheSameMoment < ActiveSupport::TestCase
           told = @told.dup
           try(at, now, ends, [ first, second ], late: 0.4, &world)
           break if @wrong.any?
-          next ended[in_turn[how_it_ended]] += 1 if in_turn.key?(how_it_ended)
+          this_time = how_it_ended
+          next ended[in_turn[this_time]] += 1 if in_turn.key?(this_time)
+          next ended["another way"] += 1 if but.key?([ first, second ])
 
-          ended["neither"] += 1
           answers = @told.reject { |what, times| told[what] == times }.keys
-          @wrong << "neither one after the other (#{answers.join('; ')}):\n#{differs(how_it_ended, in_turn)}"
+          refused = [ first, second ].uniq.select { |act| answers.any? { _1.start_with?("#{act}: ") } }
+          if refused.any?
+            try(at, now, ends, [ first, second ] - refused, together: false, &world)
+            next ended["as if not pressed: #{refused.join(', ')}"] += 1 if how_it_ended == this_time
+          end
+          ended["neither"] += 1
+          @wrong << "neither one after the other (#{answers.join('; ')}):\n#{differs(this_time, in_turn)}"
           break unless ENV["ALL"]
         end
         puts "#{name}: #{first} | #{second} #{ended}\n#{@told.map { |what, times| "    #{times} x #{what}" }.join("\n")}" if ENV["TELL"]
@@ -734,7 +743,11 @@ class AtTheSameMoment < ActiveSupport::TestCase
       "Mia is removed" => -> { Admin::CoachRemovals.remove(mia, reason: "Asked to", by: User.find(@staff.id), now: now) } }
   end
 
-  either_order("a package link", happens: PACKAGE_LINK, with: PACKAGE_LINK.first(6), at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_package_link }
+  # What Ann's bank approved through the open link becomes what she bought through her own, and the open link is free again. Ben
+  # is refused in the moment between ("can't be bought through this link any more"), and can press again; or he comes after it.
+  ANN_MOVES_LINK = [ "Ben buys", "Ann's bank approves", "Ben's bank approves" ].to_h { [ [ _1, "Ann buys on another link" ], "the open link is hers for a moment" ] }.freeze
+  either_order("a package link", happens: PACKAGE_LINK, with: PACKAGE_LINK.first(6), at: "2027-01-05 09:00", ends: "2027-01-07 13:00",
+                                 but: ANN_MOVES_LINK) { a_package_link }
 
   # --- a package that renews, as its credit is used or paid back ----------------------------------------------------
 
@@ -857,7 +870,10 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   ASKED_HERE = (ASKED - [ "the package renews" ]).freeze
   either_order("another card", happens: CARD + ASKED_HERE, with: CARD, at: "2027-01-05 09:00", now: "2027-01-07 11:00", ends: "2027-01-13 12:00") { card_replaced }
-  either_order("another card, as the old one is declined", happens: CARD + ASKED_HERE, with: CARD, at: "2027-01-05 09:00", now: "2027-01-07 11:00", ends: "2027-01-13 12:00") { card_replaced(declined: true) }
+  # "Once the lesson or class has started ... what isn't paid at the end is owed, and Pay now charges the new card" (spec, "Charging and credits").
+  STAYS_OWED = CARD.first(2).to_h { [ [ _1, "the charging job" ], "declined on the old card, and owed until she pays with the new one" ] }.freeze
+  either_order("another card, as the old one is declined", happens: CARD + ASKED_HERE, with: CARD, at: "2027-01-05 09:00", now: "2027-01-07 11:00", ends: "2027-01-13 12:00",
+                                                           but: STAYS_OWED) { card_replaced(declined: true) }
 
   # --- the coach's wallet, as money goes back -----------------------------------------------------------------------------
 
@@ -882,7 +898,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
     )
   end
 
-  either_order("the wallet, as money goes back", happens: WALLET + BACK, with: BACK, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00") { money_goes_back }
+  either_order("the wallet, as money goes back", happens: WALLET + BACK, with: BACK, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00",
+                                                but: { [ "staff give Dan's lesson back", "Dan's bank takes it back" ] => "his bank has the payment before the refund is sent, which then isn't (Payments::SendRefund)" }) { money_goes_back }
   either_order("the coach's money, one or the other", happens: WALLET, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00") { money_to_pay_out }
 
   moments("a coach who wasn't there, three days on", happens: SHUT, at: "2027-01-05 09:00", now: "2027-01-10 12:00", ends: "2027-01-13 12:00") { not_there_and_disagreed }
