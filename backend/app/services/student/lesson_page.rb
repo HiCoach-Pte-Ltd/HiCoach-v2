@@ -598,9 +598,10 @@ module Student
       [ ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
     end
 
+    # What the payer's bank has of it only for who paid, and here only until the page has a Payment row, which says it then.
     def credit_after(cancellation)
       back = credit_back(cancellation)
-      [ back, credit_gone(part: back.present?) ]
+      [ back, credit_gone(part: back.present?), (Credits.bank_line(@lesson) unless other_payer || past?) ]
     end
 
     def credit_gone(part: false)
@@ -611,14 +612,14 @@ module Student
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
-      "#{refunded(minutes)}." if minutes.positive?
+      "#{refunded(minutes, left: Credits.left_then(@lesson, minutes))}." if minutes.positive?
     end
 
     # "1 credit refunded, 10 left". What is left is said when these minutes are all that came back for the lesson: with
     # more than one sum, the Payment row says it with the total (PaymentLine).
-    def refunded(minutes)
+    def refunded(minutes, left: @lesson.credit_left_minutes)
       total = @lesson.credit_batches.sum(&:minutes)
-      left = @lesson.credit_left_minutes if total.zero? || total == minutes
+      left = nil unless total.zero? || total == minutes
       Credits::Said.refunded(minutes, left: left, whose: (Copy.first_name(other_payer.name) if other_payer))
     end
 

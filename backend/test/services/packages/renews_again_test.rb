@@ -127,6 +127,22 @@ module Packages
       end
     end
 
+    test "turning it on with only a distance charge owed, a code paid the rest: credit doesn't pay that, so it isn't counted" do
+      with_payments do |bank|
+        lessons(2)
+        buy(renews: false)
+        lesson(t("2027-02-01 10:00"), 60)
+        code = PromoCode.create!(code: "FREE100", coach_profile: coach_profiles(:daniel), percent_off: 100)
+        owed = lesson(t("2026-12-10 10:00"), 60, status: "completed", promo_code: code, surcharge_cents: 1000)
+        UnpaidCharge.create!(lesson: owed, payer: lisa, amount_cents: 1000, reason: "issuer_declined")
+        now_line = Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole.now_line
+        assert_equal "Turning this on buys the next package now: S$150 from your card.", now_line
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
+        assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+        assert_equal 1000, UnpaidCharge.owing.sole.amount_cents
+      end
+    end
+
     test "nothing is said for lessons of another coach's or sport's, one that is over, or while payments are off" do
       lessons(2, status: "completed")
       with_payments { assert_nil said }

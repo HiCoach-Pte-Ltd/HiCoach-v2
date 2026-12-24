@@ -722,6 +722,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ expected(8000) ], paid
   end
 
+  test "her bank takes the payment back, and the lesson its credit was booked for is cancelled: she reads why, and of no package" do
+    purchase = credited
+    booked = book("2026-12-20")
+    dispute(purchase)
+    Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call
+    assert_match(/Nothing is charged\. Your 1 h of unused credit can't be booked: your bank took back the payment for it\.\z/,
+                 Student::LessonPage.new(Lesson.find(booked.id), sarah, now: Time.current).intro)
+  end
+
   test "her bank takes the payment back after the credit is used: the coach keeps their pay, and she owes HiCoach that" do
     purchase = credited
     end_of(book("2026-12-20"))
@@ -1162,6 +1171,29 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "chargeback", -8000 ] ], earnings - [ [ "lesson_charge", expected(8000) ] ]
     assert_match "S$80 of it off the coach's wallet", Payments::Chargeback.note(dispute.reload)
     assert_equal 8000, Coach::IncomeStatement.new(daniel).send(:paid_for, daniel.coach_earnings.find_by(lesson: lesson, source: "lesson_charge"))
+  end
+
+  test "S$80 of the S$160 is HiCoach's to settle: who paid reads only what of it their bank hasn't taken back" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    line = ->(user = sarah) { Student::PaymentLine.new(Lesson.find(lesson.id), user).call }
+    bank = ->(id, stage, status, cents) do
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    settles = "HiCoach is asked to settle the other S$80"
+
+    bank.("dst_1", "RFI", "REQUIRES_RESPONSE", 16_000)
+    assert_equal "S$160 charged to your card, #{settles}", line.call
+    bank.("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE", 16_000)
+    assert_equal "S$160 charged to your card, S$160 taken back by the bank", line.call
+    assert_equal "S$160 charged to Sarah's card, S$160 taken back by the bank", line.(users(:priya))
+    bank.("dst_1", "CHARGEBACK", "WON", 16_000)
+    assert_equal "S$160 charged to your card, #{settles}", line.call
+    bank.("dst_2", "CHARGEBACK", "LOST", 4000)
+    assert_equal "S$160 charged to your card, S$40 taken back by the bank, HiCoach is asked to settle the other S$40", line.call
+    assert_equal "S$160 charged to Sarah's card, S$40 taken back by the bank", line.(users(:priya))
   end
 
   test "S$80 of the S$160 is HiCoach's to settle: the coach still reads so beside a refund or the bank's question, and not once the bank has some of it" do

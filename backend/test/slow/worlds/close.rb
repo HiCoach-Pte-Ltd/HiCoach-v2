@@ -63,7 +63,8 @@ module Close
          "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded, #{GroupClass.where.not(said_held: nil).group(:said_held).count} classes staff asked about, #{@taught_without_card.size} taught with no card and owed, #{@credit_as_money.size} times credit given back as money, #{@bank_took_credit.size} times credit given back taken for a dispute, " \
          "#{@paid_early.size} class places paid with money taken before the class (#{@paid_early.values.count(&:positive?)} got some back), staff's decisions about class places #{@class_decided.values.tally}, #{@from_held.size} disputes paid first from what HiCoach still held, " \
          "#{@two_disputes.to_i} payments with two disputes, #{@nothing_forgotten.to_h.size} settled by staff beside a dispute, " \
-         "#{@facts[:by_hand].values.map { _1[:pays] || "undecided" }.tally} pay a refund made by hand"
+         "#{@facts[:by_hand].values.map { _1[:pays] || "undecided" }.tally} pay a refund made by hand, " \
+         "#{@facts[:charged_after_all].to_a.size} lessons charged after all (#{@facts[:charged_after_all].to_a.count(&:positive?)} with credit)"
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
   end
 
