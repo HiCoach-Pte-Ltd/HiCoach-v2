@@ -11,7 +11,7 @@ module Admin
       @rows = LessonTimeline.new(@group_class).rows
       reported = NoShowReport.where(group_class_place: @group_class.places).includes(:reported_by, group_class_place: [ :learner, { disagreement: :files } ])
       weather = StudentWeatherReport.where(group_class_place: @group_class.places).includes(:reported_by, group_class_place: :learner)
-      @reports = (reported.flat_map { LessonReports.place_no_show(_1, by: by(_1), whose: whose(_1)) } +
+      @reports = (reported.flat_map { LessonReports.place_no_show(_1, by: by(_1), whose: "#{_1.learner.name}'s place") } +
                   weather.map { LessonReports.student_weather(_1, what: "Weather, reported by #{by(_1)}") }).sort_by(&:at)
     end
 

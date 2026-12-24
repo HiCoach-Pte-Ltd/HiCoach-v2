@@ -27,7 +27,8 @@ class GroupClasses::ChargeAfterAllLocksTest < ActiveSupport::TestCase
     @fake = Payments.gateway = Payments::Fake.new
     @class = GroupClass.create!(coach_profile: mei, sport: sports(:tennis), title: "Clinic", starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"),
                                 capacity: 2, min_students: 1, rates: { "1" => 6000, "2" => 6000 }, status: "open", location_name: "Kallang Tennis Centre", cancellation_window_hours: 24)
-    @missed, @other = @users.map { |user| @class.places.create!(learner: user.learners.sole, payer: user, status: "confirmed") }
+    # Wei Ling joined first: the job goes through the places in that order.
+    @missed, @other = @users.each_with_index.map { |user, n| @class.places.create!(learner: user.learners.sole, payer: user, status: "confirmed", created_at: Time.current + n) }
     [ @missed, @other ].each { Payments::ClassHold.new(_1, now: Time.current).call }
     NoShowReport.create!(group_class_place: @missed, status: "accepted", reported_by: @users.first, reported_at: t("2026-12-16 08:12"),
                          answered_at: t("2026-12-16 08:20"), answered_by: mei.user)

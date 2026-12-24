@@ -160,7 +160,7 @@ module Disagreements
     def unpaid = @lesson.unpaid_charge
     def owing = (unpaid unless unpaid.nil? || unpaid.paid?)
     def paid_outside? = UnpaidCharge::PAID_TO.include?(unpaid&.paid_to)
-    def disputed? = charged.present? && charged.card_disputes.any?(&:with_bank?)
+    def disputed? = charged.present? && charged.card_disputes.any? { _1.with_bank? || _1.refunded_cents.positive? }
 
     # What is charged for it hasn't been taken yet, but is about to be.
     def charge_to_come?
