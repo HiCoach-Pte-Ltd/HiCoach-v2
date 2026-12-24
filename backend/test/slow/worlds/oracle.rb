@@ -584,7 +584,8 @@ module Oracle
     PackagePurchase.where(status: "starting", created_at: ..now - 3.days).each { wrong!("package #{_1.id} of #{@by_id[_1.payer_id].name} is still starting since #{_1.created_at}") }
     CardPayment.where(created_at: now - 1.day..).where.not(intent_id: nil).each do |p|
       next unless (o = p.group_class_place || p.lesson) && o.unpaid_charge
-      had = o.card_payments.find { |q| q.id != p.id && q.intent_id && (b = @bank.book[q.intent_id]) && b.taken >= o.unpaid_charge.amount_cents && b.taken_at < p.created_at && !q.left_over_payment&.settled? }
+      # Not what went back: a class nobody was to pay for is paid again once staff decide the coach was there (seed 4103).
+      had = o.card_payments.find { |q| q.id != p.id && q.intent_id && (b = @bank.book[q.intent_id]) && b.taken - q.card_refunds.where.not(status: "failed").sum(:amount_cents) >= o.unpaid_charge.amount_cents && b.taken_at < p.created_at && !q.left_over_payment&.settled? }
       wrong!("#{@by_id[p.payer_id]&.name} was asked for #{p.amount_cents} for #{o.class.name} #{o.id} after the bank had taken #{@bank.book[had.intent_id].taken} for it; the second is #{p.status}, taken #{@bank.book[p.intent_id]&.taken}") if had
     end
     UnpaidCharge.owing.for_card.where(created_at: ..now - 4.days).each do |u|
