@@ -13,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// "It rained near your next lesson" (docs/requirements.md, "Rain notice").
 /// Every sentence is written by the backend.
@@ -213,7 +214,7 @@ class _NoticeCard extends ConsumerWidget {
                                 ),
                           );
                         },
-                        child: Text(ask.label),
+                        child: HcWholeWords(ask.label),
                       ),
                     ],
                   ],

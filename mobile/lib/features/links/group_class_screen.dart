@@ -471,7 +471,10 @@ class _Fact extends StatelessWidget {
           child: Icon(icon, size: 18, color: c.grey),
         ),
         Expanded(
-          child: Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
         ),
       ],
     );

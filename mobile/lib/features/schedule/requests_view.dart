@@ -792,7 +792,10 @@ class _Line extends StatelessWidget {
         ),
         const SizedBox(width: HiCoachShape.space8),
         Expanded(
-          child: Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
         ),
       ],
     );

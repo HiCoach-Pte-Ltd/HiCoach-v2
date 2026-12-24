@@ -15,6 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'calendar_controller.dart';
 import 'calendar_models.dart';
@@ -450,7 +451,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         onPressed: _busy
             ? null
             : () => _disconnect(accessLost: page.accessLost),
-        child: const Text('Disconnect'),
+        child: const HcWholeWords('Disconnect'),
       ),
     ];
   }

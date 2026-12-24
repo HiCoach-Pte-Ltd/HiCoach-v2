@@ -882,6 +882,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final listLine = found == null
         ? null
         : studentListLine(found: found.length, name: _query.text);
+    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -894,11 +895,17 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             child: TextField(
               controller: _query,
               onChanged: _onQuery,
-              decoration: const InputDecoration(
-                hintText: 'Search your students',
-                // Whole with large text, on a second line.
+              decoration: InputDecoration(
+                hintText: large ? null : 'Search your students',
+                // Whole with large text, on as many lines as it needs.
+                hint: large
+                    ? HcWholeWords(
+                        'Search your students',
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      )
+                    : null,
                 hintMaxLines: 2,
-                prefixIcon: Icon(Symbols.search_rounded),
+                prefixIcon: const Icon(Symbols.search_rounded),
               ),
             ),
           ),

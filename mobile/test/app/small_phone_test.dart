@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/core/widgets/whole_text.dart';
+import 'package:hi_coach/features/chat/chat_parts.dart' show ChatHeader;
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/large_text_test.dart' show testAt;
@@ -94,6 +95,36 @@ void main() {
       h.dispose();
     });
   }
+
+  // The largest text an iPhone has: no word is split, and nothing runs off a
+  // small phone, held up or on its side.
+  for (final (name, route) in coachScreens) {
+    testAt('coach $name keeps its words whole', _tall, 3.1, (t) async {
+      await t.runAsync(loadAppFonts);
+      await openCoach(t, coachApp(), route);
+      expect(brokenWords(t), isEmpty);
+      for (final phone in [_phone, _phone.flipped]) {
+        t.view.physicalSize = phone;
+        await t.pumpAndSettle();
+      }
+    });
+  }
+
+  testAt('the box to write in stands above the keyboard', _phone, 3.1, (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    await openCoach(t, coachApp(), Routes.chat('c1'));
+    final box = find.byKey(const ValueKey('chat-text'));
+    await t.tap(box);
+    t.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await t.pumpAndSettle();
+    expect(t.getRect(box).bottom, lessThanOrEqualTo(_phone.height - 260));
+    expect(
+      t.getRect(box).top,
+      greaterThan(t.getRect(find.byType(ChatHeader)).bottom),
+    );
+  });
 
   // Bold text, a setting of the phone, makes every word wider.
   testAt('coach Rates reads whole in bold', _tall, 2, (t) async {

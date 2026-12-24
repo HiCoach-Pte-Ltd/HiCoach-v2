@@ -540,13 +540,16 @@ class ChatCardView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                HcWholeWords(
                   card.title,
                   semanticsLabel: '$saidBy: ${card.title}',
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
                 for (final line in card.lines)
-                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+                  HcWholeWords(
+                    line,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                 if (card.statusLine case final status?)
                   Padding(
                     padding: const EdgeInsets.only(top: HiCoachShape.space4),

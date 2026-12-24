@@ -68,6 +68,21 @@ void main() {
       expect(find.byType(TextField).hitTestable(), findsOneWidget);
     });
 
+    // What the keyboard's Tab, a screen reader and a refusal do.
+    testWidgets('$name a row further down is brought into view', (t) async {
+      await _pump(t, size: size, text: text);
+      final row = find.text('Row ${size == _side ? 6 : 12}');
+      expect(row.hitTestable(), findsNothing);
+      t.renderObject(row).showOnScreen();
+      await t.pumpAndSettle();
+      expect(row.hitTestable(), findsOneWidget);
+      await _scroll(t, 2000);
+      expect(row.hitTestable(), findsNothing);
+      await t.ensureVisible(row);
+      await t.pumpAndSettle();
+      expect(row.hitTestable(), findsOneWidget);
+    });
+
     testWidgets('$name the page is still read again when pulled down', (
       t,
     ) async {

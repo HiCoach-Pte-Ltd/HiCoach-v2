@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart';
 import '../payments/wallet_frame.dart';
 import 'busy_hours_card.dart';
@@ -237,7 +238,7 @@ class _HoursSplit extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HcWholeWords(
                         p.line,
                         style: HiCoachText.title2.copyWith(
                           color: c.paper,
