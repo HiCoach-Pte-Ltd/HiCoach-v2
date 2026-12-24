@@ -151,6 +151,14 @@ module Children
     child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.shut.select(:id)).exists?
   end
 
+  # Another parent whose account isn't closed for good: a switched-off one counts here, because they
+  # may be switched on again (question P53, waits for Joshua). Used when taking a child off a list to
+  # decide whether the child stays for someone else: a switched-off co-parent keeps the child (only
+  # this parent's link goes), where a closed one, who can never come back, lets an unused child go.
+  def self.other_parents_not_closed?(user, child)
+    child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.closed.select(:id)).exists?
+  end
+
   # Whether the login can take the child off their list. An only parent: a child who has never had
   # a lesson or class booked. With another parent (ParentLinks): a child they pay for nothing still
   # to come, so a lesson they paid for that is already over no longer holds them (question P53).
@@ -158,8 +166,9 @@ module Children
     other_parents?(user, child) ? !owes_ahead?(user, child, now) : !used?(child)
   end
 
-  # Takes the child off the login's list. An only parent's child is deleted; with another parent
-  # linked, only this parent's link goes, and the child stays the other parent's.
+  # Takes the child off the login's list. The child is deleted only when no other parent is left who
+  # could come back for it (so a switched-off co-parent, who may be switched on again, keeps the
+  # child; only this parent's link goes). With another parent linked, only this parent's link goes.
   # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
   # going through is seen.
   def self.remove(user, child)
@@ -171,7 +180,7 @@ module Children
       refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
       waits = GroupClassWait.where(learner_id: child.id)
-      if other_parents?(user, child)
+      if other_parents_not_closed?(user, child)
         waits.where(payer_id: user.id).delete_all
         child.guardian_links.where(parent_id: user.id).destroy_all
       else
