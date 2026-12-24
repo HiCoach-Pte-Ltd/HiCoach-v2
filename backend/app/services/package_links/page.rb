@@ -207,11 +207,11 @@ module PackageLinks
     # "Paying with Visa ending 4242", beside the card page's "Change".
     def paying_with = "Paying with #{card.label}"
 
-    # Under "Renew automatically" (Packages::Renew, which buys nothing once the price has gone up). A promo code comes off this purchase only, so the hint
+    # Under "Renew automatically" (Packages::Renew, which buys nothing once the price has gone up or the credit lasts shorter). A promo code comes off this purchase only, so the hint
     # says what a renewal costs before the student pays.
     def auto_renew_hint(told: TOLD_ON_HOME)
       [ "When your last hour is booked, we buy this package again, if #{coach_first_name}'s price is the same or lower. " \
-        "If it has gone up, we ask you first.",
+        "If it has gone up, or the credit then lasts shorter, we ask you first.",
         ("#{quote.code.code} comes off this purchase only, so a renewal costs the full price, #{Copy.money(quote.price_cents)} today." if quote.code),
         told ].compact.join(" ")
     end
