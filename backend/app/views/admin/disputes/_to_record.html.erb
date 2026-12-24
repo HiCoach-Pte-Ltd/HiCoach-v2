@@ -1,5 +1,5 @@
 <%# The refund of an enquiry HiCoach accepted (Payments::Chargeback#record_refund): who recorded it, and what is still to do. %>
-<% if dispute.refund_recorded_at %><br><span class="admin-muted">Recorded by <%= dispute.refund_recorded_by.name %>, <%= sg_time(dispute.refund_recorded_at) %></span><% end %>
+<% if dispute.refund_recorded_at %><br><span class="admin-muted"><%= Copy.money(dispute.refunded_cents) %> recorded as refunded at Airwallex by <%= dispute.refund_recorded_by.name %>, <%= sg_time(dispute.refund_recorded_at) %></span><% end %>
 <% if dispute.no_refund_at %><br><span class="admin-muted">No<%= " other" if dispute.refund_recorded_at %> refund made, says <%= dispute.no_refund_by.name %>, <%= sg_time(dispute.no_refund_at) %></span><% end %>
 <% if @approver && dispute.refund_to_record? %>
   <% if (why = Payments::Chargeback.not_yet(dispute)) %>
