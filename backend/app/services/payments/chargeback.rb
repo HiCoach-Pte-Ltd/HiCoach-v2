@@ -360,15 +360,22 @@ module Payments
       # Until it is known whether that one went through, nobody knows if another stands in for it.
       raise Admin::Refused, "HiCoach's own refund of this payment is still under way. Try again once it has gone through or failed." if payment.card_refunds.under_way.any?
 
-      known = payment.card_refunds.pluck(:request_id, :airwallex_id, :earlier_ids).flatten.compact + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten
+      known = payment.card_refunds.pluck(:request_id, :airwallex_id, :earlier_ids).flatten.compact + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten +
+              said_who_pays(payment)
       found = made.select { _1.made_at && _1.made_at >= dispute.opened_at && !known.include?(_1.request_id) && !known.include?(_1.refund.id) }
       done = found.select { _1.refund.status == "done" }
       done.presence || raise(Admin::Refused, why_not_recorded(found, dispute))
     end
 
+    # The refunds staff said who pays for when they decided the disagreement about the lesson (Disagreements::Decide).
+    def said_who_pays(payment) = payment.lesson&.disagreement&.by_hand_refund_ids.to_a
+
     def why_not_recorded(found, dispute)
       if found.any? { _1.refund.status == "sent" } then "Airwallex is still sending this refund. Try again once Airwallex shows it as accepted."
       elsif dispute.refunded_cents.positive? then "#{Copy.money(dispute.refunded_cents)} is recorded already, and HiCoach finds no other refund of this payment at Airwallex."
+      elsif said_who_pays(dispute.card_payment).any?
+        "#{Copy.money(dispute.card_payment.lesson.disagreement.by_hand_cents)} went back at Airwallex, and staff said who pays it when they decided the disagreement about this lesson. " \
+          "It isn't recorded again, and HiCoach finds no other refund."
       # Whether Airwallex lists the refunds made in its web app isn't known yet, so this never says that there is none.
       else "HiCoach finds no refund of this payment at Airwallex since the enquiry came, so nothing is recorded. Look in Airwallex's web app. " \
            "If the refund is there, don't make it again: tell Joshua. If it isn't, make it there and press \"Record the refund\" again."
