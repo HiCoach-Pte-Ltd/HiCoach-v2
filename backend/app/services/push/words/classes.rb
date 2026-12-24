@@ -107,7 +107,8 @@ module Push
         return unless group_class
 
         page = GroupClasses::Page.new(group_class, user, now: Time.current)
-        [ "Class cancelled", [ "#{class_of_child} is cancelled #{class_dates}.", (page.intro if page.state == :cancelled) ].compact.join(" "),
+        why = @data["every_week"] ? page.cancelled_intro(all_over: nil) : page.intro if page.state == :cancelled
+        [ "Class cancelled", [ "#{class_of_child} is cancelled #{class_dates}.", why ].compact.join(" "),
           "/my/classes/#{group_class.id}" ]
       end
 

@@ -87,7 +87,8 @@ module StudentHolidays
     def self.waive_all(plan, by:, now:)
       plan.items.select { _1.lesson && _1.decision.charged }.each do |item|
         cancellation = Cancellation.find_by(lesson_id: item.lesson.id)
-        next unless cancellation&.waivable?(now: now)
+        # Also when the card's money is already lost: the notification says it is waived.
+        next unless cancellation&.waivable_max_minutes&.positive?
 
         cancellation.update!(waived_minutes: cancellation.waiver_steps.max, waived_at: now, waived_by: by)
       end
