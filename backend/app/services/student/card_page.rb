@@ -157,7 +157,9 @@ module Student
       @card = user.payment_cards.active.first
       @expired = @card&.expired?(Credits.today(now)) || false
       @owed = UnpaidCharge.owing.where(payer: user)
-                          .includes(lesson: :learner, group_class_place: %i[learner group_class], package_purchase: { coach_profile: :user })
+                          .includes(lesson: [ :learner, { card_payments: %i[card_disputes left_over_payment] } ],
+                                    group_class_place: [ :learner, :group_class, { card_payments: %i[card_disputes left_over_payment] } ],
+                                    package_purchase: { coach_profile: :user })
                           .order(:created_at).to_a
       # What a card can pay. The credit used from a package whose payment the bank took back is paid to
       # HiCoach another way (Payments::Unpaid.pay).
@@ -216,8 +218,15 @@ module Student
     def line(charge)
       return package_line(charge) if charge.for_package?
 
-      "#{Copy.money(charge.amount_cents)} for #{Emails.whose(charge.learner, @user)} #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
+      "#{Copy.money(charge.amount_cents)} for #{Emails.whose(charge.learner, @user)} #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}.#{disputed(charge)}"
     end
+
+    # Else they'd read that nothing was paid, with S$80 gone from their card (Payments::Sync).
+    def disputed(charge)
+      money = charge.subject.card_payments.find { _1.paid_for_nothing? && _1.with_the_bank? }
+      " The #{Copy.money(money.taken_cents)} you disputed with your bank doesn't pay for it." if money
+    end
+    private :disputed
 
     # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).
     def message_hicoach? = owed.any?(&:for_package?)

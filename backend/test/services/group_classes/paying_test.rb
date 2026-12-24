@@ -60,6 +60,31 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "once the class is over, the page of someone in it says that a late canceller still counted" do
+    group_class = make_class
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    reads = lambda do |user, at|
+      Student::App::ClassScreen.new(group_class.reload, users(user), now: at).call.then { |screen| [ screen[:title], screen[:lines].join(" ") ] }
+    end
+    with_payments do
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(group_class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      end
+      ends = t("2026-12-16 09:00")
+      line = "1 student cancelled late and still counted, so the price is the one for 3 students."
+      assert_not_includes reads.(:priya, ends - 1.minute).last, line
+      run_job(ends)
+      assert_includes reads.(:priya, ends).last, "S$50 charged to your card. #{line}"
+      # The one who cancelled late, and anyone with the link.
+      assert_equal "This class has started", reads.(:marcus, ends - 1.minute).first
+      assert_equal "This class has ended", reads.(:marcus, ends).first
+
+      place_of(group_class, :marcus).update!(still_counts: false)
+      assert_not_includes reads.(:priya, ends).last, "cancelled late"
+    end
+  end
+
   test "when three pay more each than two, the price with three is held, and two are charged theirs" do
     group_class = make_class(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 5000 }, { students: 3, hourly_rate_cents: 6000 } ])
     %i[marcus priya].each { give_card(users(_1)) }
@@ -103,6 +128,28 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       run_job(ends)
       assert_equal [ "This class has ended", [ about, "S$60 charged to your card." ] ], page.(:priya, ends)
       assert_equal [ "This class has ended", [ about, "Chloe: S$60 charged to your card." ] ], page.(:lisa, ends)
+    end
+  end
+
+  test "the page has the prices by class size until the class starts, then the one it came to, and none once it is over" do
+    group_class = make_class
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    with_payments do
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      screen = ->(at) { Student::App::ClassScreen.new(group_class.reload, users(:priya), now: at).call }
+      price = ->(at) { screen.(at)[:rows].find { _1[:label] == "Price" }&.fetch(:value) }
+      starts = t("2026-12-16 08:00")
+
+      assert_equal "S$50 to S$60 each", price.(starts - 1.minute)
+      assert_includes screen.(starts - 1.minute)[:notes].pluck(:label), "What each student pays"
+      assert_match(/\ADaniel has been told\. You're in/, screen.(starts - 1.minute)[:lines].first)
+
+      assert_equal "S$50 each", price.(starts)
+      assert_empty screen.(starts)[:notes]
+      assert_match(/\AYou're in/, screen.(starts)[:lines].first)
+
+      assert_nil price.(starts + 1.hour), "what was paid is said above"
+      assert_empty screen.(starts + 1.hour)[:notes]
     end
   end
 
@@ -298,9 +345,30 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
 
       travel_to(now + 2.minutes) do
         approval = Payments::ClassApproval.new(place, users(:marcus), now: Time.current)
-        assert_equal "class_full", refusal { approve(fake, approval) }
+        refused = assert_raises(Requests::Refused) { approve(fake, approval) }
+        assert_equal [ "class_full", "There's no place left in this class. Nothing is taken: what your bank approved is let go within a few minutes." ],
+                     [ refused.code, refused.message ]
       end
       assert_equal [ 2, "cancelled", 2 ], [ group_class.joined, place.reload.status, fake.held.size ]
+    end
+  end
+
+  test "a class cancelled while the bank was asked says that nothing is taken" do
+    group_class = make_class
+    give_card(users(:marcus))
+    with_payments do |fake|
+      fake.needs_action = true
+      place = join(group_class, :marcus).place
+      travel_to(now + 2.minutes) do
+        approval = Payments::ClassApproval.new(place, users(:marcus), now: Time.current)
+        intent = approval.start.fetch(:intent_id)
+        GroupClasses::Cancel.new(group_class.coach_profile, group_class, scope: "this_class", now: Time.current).call
+        fake.approve(intent)
+        refused = assert_raises(Requests::Refused) { approval.finish(intent) }
+        assert_equal "This class can't be joined any more. Nothing is taken: what your bank approved is let go within a few minutes.", refused.message
+      end
+      assert_empty fake.held
+      assert_empty fake.captured
     end
   end
 
@@ -438,6 +506,8 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       fake.decline_with = "issuer_declined"
       run_job(t("2026-12-18 09:00"))
       assert_equal %w[confirmed cancelled confirmed confirmed], weeks.map { place_of(_1, :marcus).status }
+      assert_includes GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:00")).intro,
+                      "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks."
       run_job(t("2026-12-25 09:00"))
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))

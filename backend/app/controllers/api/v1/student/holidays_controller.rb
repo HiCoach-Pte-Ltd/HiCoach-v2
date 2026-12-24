@@ -11,6 +11,8 @@ module Api
 
         before_action :find_holiday, only: %i[change_preview update destroy]
         rescue_from(::Requests::Refused) { |e| render_error e.http_status, e.code, e.message }
+        # The holiday, or the child, was removed by another request after it was found here.
+        rescue_from(ActiveRecord::RecordNotFound) { |e| e.model == "Learner" ? child_not_found : holiday_not_found }
 
         # GET /api/v1/student/holidays
         def index
@@ -58,11 +60,6 @@ module Api
           change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates,
                                                                 seen: seen_dates).call
           answer(::Student::HolidaysPage.changed_notice(change))
-        rescue ActiveRecord::RecordNotFound => e
-          # Removed by another request after it was found here (the same remove sent twice at once).
-          raise unless e.model == "StudentHoliday"
-
-          holiday_not_found
         end
 
         # Both days, also when one is empty or not sent: the refusal then says what to pick, as hicoach.app's
@@ -75,9 +72,11 @@ module Api
           ids = Array(params[:learner_ids]).map(&:to_s).compact_blank
           return ::StudentHolidays.away(current_user, ids) if (ids - ::StudentHolidays.people(current_user).map(&:id)).empty?
 
-          render_error(:not_found, "not_found", Copy.refusal("child_not_found"))
+          child_not_found
           nil
         end
+
+        def child_not_found = render_error(:not_found, "not_found", Copy.refusal("child_not_found"))
 
         # A holiday of the login's or a child's, also one a coach set; anyone else's is a 404.
         def find_holiday

@@ -102,12 +102,43 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "weather stops the class while a report waits: what is paid hangs on the report, and it is for the time played" do
+    with_payments do
+      everyone_joins
+      report
+      travel_to(at("08:31")) { GroupClasses::WeatherStop.new(@class.reload, now: at("08:31")).report(stopped_at: at("08:30")) }
+      paid = "Weather stopped the class at 8:30 am. 30 min counts as played, so you pay S$25"
+      line = -> { GroupClasses::Page.new(@class.reload, lisa, now: at("08:32")).weather_line }
+      assert_equal "#{paid}, unless Daniel didn't show up.", line.call
+      assert_includes words("class_weather_stopped"), [ lisa, "Beginners' clinic on Wed 16 Dec: #{paid}, unless Daniel didn't show up." ]
+      assert_equal "#{paid}.", GroupClasses::Page.new(@class, users(:marcus), now: at("08:32")).weather_line, "who reported nothing"
+
+      answer(false, clock: "08:35")
+      assert_equal "#{paid}.", line.call
+      assert_equal "Daniel says the class went ahead, so Chloe's place is charged for the time played. If that's not right, write to hello@hicoach.app.",
+                   GroupClasses::Page.new(@class, lisa, now: at("08:36")).no_show_lines.sole
+      run_job(at("09:00"))
+      assert_equal 2500, charged["Chloe"]
+    end
+  end
+
+  test "Daniel reads about a student who reported for themselves without their name twice" do
+    everyone_joins
+    settled = -> { travel_to(at("08:40")) { GroupClasses::Details.call(@class.reload) }[:no_show_reports].map { _1[:line] } }
+    report(place(:marcus), by: users(:marcus))
+    answer(false, place(:marcus))
+    assert_equal [ "Marcus reported that you didn't show up. You said the class went ahead." ], settled.call
+    report
+    answer(false)
+    assert_includes settled.call, "Lisa reported that you didn't show up for Chloe. You said the class went ahead."
+  end
+
   test "it can be reported from 10 minutes in until the end, once, and taken back" do
     everyone_joins
     assert_equal [ false, true, true, false ], %w[08:09 08:10 08:59 09:00].map { NoShows::Report.open?(place, now: at(_1)) }
     report
     assert_equal("not_reportable", refusal { report(clock: "08:13") })
-    travel_to(at("08:14")) { NoShows::TakeBack.new(place, now: at("08:14")).call }
+    travel_to(at("08:14")) { NoShows::TakeBack.new(place, by: lisa, now: at("08:14")).call }
     assert_equal [ [ daniel, "Lisa took back the report that you didn't show up for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked." ] ],
                  words("no_show_withdrawn")
     report(clock: "08:30")
@@ -136,7 +167,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       line = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:no_show_reports].sole[:line] }
       report(place(:priya), by: priya)
       assert_includes words("no_show_reported").sole.last, "Priya reported that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. "
-      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), now: at("08:14")).call }
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), by: priya, now: at("08:14")).call }
       assert_equal "Priya took back the report that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked.",
                    words("no_show_withdrawn").sole.last
       report(place(:priya), by: priya, clock: "08:15")

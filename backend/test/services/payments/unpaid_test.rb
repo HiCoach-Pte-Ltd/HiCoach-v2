@@ -119,7 +119,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     with_payments do |fake|
       fake.needs_action = true
       charge = end_unpaid(fake, ended)
-      assert_equal [ "needs_approval", "your bank wanted to approve the payment" ], [ charge.reason, charge.why ]
+      assert_equal [ "needs_approval", "your bank wanted you to approve the payment" ], [ charge.reason, charge.why ]
       waiting = ended.card_payments.sole
       assert_equal "needs_action", waiting.status
 
@@ -418,6 +418,9 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     assert ended.unpaid_charge.reload.paid?
     assert_equal [ [ ended.fee.coach_receives_cents(owed), source ] ], earnings(ended)
     assert_equal [ [ payment.id, taken - owed, LeftOverPayment::OWED_LESS ] ], LeftOverPayment.pluck(:card_payment_id, :amount_cents, :why)
+    assert_equal "#{Copy.money(taken)} charged to your card, HiCoach is asked to settle the other #{Copy.money(taken - owed)}",
+                 Student::PaymentLine.new(Lesson.find(ended.id), sarah).call
+    assert_includes Coach::LessonDetails.new(daniel, Lesson.find(ended.id), now: later).call[:payment].to_s, "HiCoach settles the other #{Copy.money(taken - owed)} with Sarah."
     assert_equal 0, CardRefund.count
     assert_not UnpaidCharge.owing_by?(sarah)
   end

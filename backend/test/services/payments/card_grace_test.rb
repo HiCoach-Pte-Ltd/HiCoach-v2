@@ -194,6 +194,18 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "after a day on which nothing ran, the next reminder still waits for 10 am" do
+    moved
+    lesson_on(17)
+    with_payments do
+      run_at(now)
+      run_at(t("2026-12-14 03:00"))
+      assert_equal 1, told.count
+      run_at(t("2026-12-14 10:00"))
+      assert_equal 2, told.count
+    end
+  end
+
   test "a lesson whose hold falls due later that day waits for the next morning's list, and its coach sees the flag at once" do
     moved
     first, later = lesson_on(15), lesson_on(18, at: "15:00")
@@ -385,9 +397,9 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       2.times { run_at(now) }
       assert_equal "confirmed", soon.reload.status
       asked = Notification.where(lesson: soon, kind: "lesson_needs_approval").sole
-      assert_equal "Your bank wants to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
+      assert_equal "Your bank wants you to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
                    "Approve it now, so it's paid for when it ends. The lesson goes ahead.", asked.body
-      assert_equal "Your bank wants to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
+      assert_equal "Your bank wants you to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
                    student_page.approve_line
       assert_nil Payments::Approval.new(soon, sarah, now: now).deadline_line
       assert_equal "Sarah's bank wants Sarah to approve the payment. #{goes_ahead}", note.dig(:payment, :note)
