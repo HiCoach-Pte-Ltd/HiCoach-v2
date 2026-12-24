@@ -119,17 +119,21 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
     end
   end
 
-  test "a lesson with no card that a stop of the cards let go ahead is owed, and one cancelled late in it is only told of, once" do
+  test "a lesson with no card that a stop of the cards let go ahead is owed, and one called off for weather in it is only told of, once" do
     sarah = users(:sarah_koh)
     sarah.update!(airwallex_customer_id: "cus_1")
-    taught, by_credit, called_off = [ [ "15 10:00", 0 ], [ "15 14:00", 60 ], [ "15 20:00", 0 ] ].map do |at, credit|
+    # Lisa pays for Chloe's: the hour of credit that weather brings is hers, and pays for none of Sarah's.
+    users(:lisa).update!(airwallex_customer_id: "cus_2")
+    called_off = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 13:00"), ends_at: t("2026-12-15 14:00"))
+    taught, by_credit = [ [ "15 10:00", 0 ], [ "15 14:00", 60 ] ].map do |at, credit|
       create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{at}"), ends_at: t("2026-12-#{at}") + 1.hour, reserved_credit_minutes: credit)
     end
     with_payments do |fake|
       travel_to t("2026-12-14 09:00")
       pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: Time.current)
       travel_to t("2026-12-15 12:00")
-      Lessons::CancelByStudent.new(sarah, called_off, scope: "this_lesson", now: Time.current).call
+      Cancellation.create!(lesson: called_off, reason: "weather", inside_window: true, cancelled_at: Time.current)
+      called_off.update!(status: "cancelled")
       travel_to t("2026-12-15 16:00")
       pause.update!(ended_at: Time.current)
       over = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-15 08:00"), ends_at: t("2026-12-15 09:00"))
