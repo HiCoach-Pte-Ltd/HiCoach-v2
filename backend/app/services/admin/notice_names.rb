@@ -53,6 +53,7 @@ module Admin
       "refund_failed" => "Refund didn't go through",
       "calendar_event_restored" => "Back in the calendar",
       "calendar_access_lost" => "A calendar is disconnected",
+      "calendar_quiet" => "The iPhone has sent no busy times for 3 days",
       "google_calendar_connected" => "Google Calendar connected",
       "whatsapp_number_changed" => "WhatsApp number changed",
       # Group classes.
@@ -72,6 +73,8 @@ module Admin
       "class_place_open" => "A place is free in a class",
       "class_wait_ended" => "Waiting list closed",
       "class_terms_changed" => "Weekly class changes price or place",
+      "class_wait_passed" => "Waited for a class and got no place",
+      "class_every_week_open" => "A place is free every week in a class",
       "class_needs_approval" => "Approve the payment for a class",
       "class_unpaid" => "Class not paid for yet",
       "class_month_unpaid" => "Pay for the month to keep a class place",
