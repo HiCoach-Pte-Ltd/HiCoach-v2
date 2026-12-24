@@ -20,6 +20,16 @@ class Payments::CancelledInAStopTest < ActiveSupport::TestCase
 
   def cancel(lesson) = Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
 
+  # A week of a weekly lesson the coach booked as confirmed: its payer was never asked to accept it.
+  def weekly(lesson)
+    series = RecurringSeries.create!(coach_profile: lesson.coach_profile, sport: lesson.sport, learner: lesson.learner, payer: sarah, status: "active",
+                                     weekday: 2, start_minute: 1200, duration_minutes: 60, starts_on: Date.new(2026, 12, 15), rate_cents: 8000, coach_confirmed_at: t("2026-12-11 09:00"))
+    lesson.tap { _1.update!(recurring_series: series, series_usual_starts_at: _1.starts_at) }
+  end
+
+  def end_card(status) = sarah.payment_cards.active.sole.update!(status: status, replaced_at: Time.current)
+  def charged = CardPayment.where(status: "charged").pluck(:lesson_id, :charged_cents)
+
   # The block is run on Tue 15 Dec, noon, with the cards stopped.
   def in_a_stop
     travel_to t("2026-12-14 09:00")
@@ -93,9 +103,7 @@ class Payments::CancelledInAStopTest < ActiveSupport::TestCase
 
   test "not one whose payer never paid by card, that the old app had over already, or that its payer was never asked to accept" do
     never_asked, old, not_set_up = lesson, lesson("2026-12-15 22:00"), lesson("2026-12-15 14:00", payer: users(:marcus))
-    series = RecurringSeries.create!(coach_profile: never_asked.coach_profile, sport: never_asked.sport, learner: never_asked.learner, payer: sarah, status: "active",
-                                     weekday: 2, start_minute: 1200, duration_minutes: 60, starts_on: Date.new(2026, 12, 15), rate_cents: 8000, coach_confirmed_at: t("2026-12-11 09:00"))
-    never_asked.update!(recurring_series: series, series_usual_starts_at: never_asked.starts_at)
+    weekly(never_asked)
     in_a_stop do
       [ never_asked, old, not_set_up ].each do |one|
         Cancellation.create!(lesson: one, reason: "student", inside_window: true, cancelled_at: Time.current)
@@ -105,6 +113,72 @@ class Payments::CancelledInAStopTest < ActiveSupport::TestCase
     end
     run_jobs
     assert_empty owed
+  end
+
+  { "none before" => false, "one that had ended before" => true }.each do |cards, had_one|
+    test "a week its payer was never asked to accept isn't charged to a card saved only after they cancelled it, and staff are told: #{cards}" do
+      week = weekly(lesson)
+      reports = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) do
+        in_a_stop do
+          if had_one
+            give_card(sarah)
+            end_card("disabled")
+            travel 1.minute
+          end
+          cancel(week)
+          travel 1.minute
+          give_card(sarah)
+        end
+        3.times { run_jobs }
+      end
+      assert_equal [ [], [], [ week.id ] ], [ charged, owed, reports.map { _1.error.message[/\h{8}-\S+/] } ]
+    end
+  end
+
+  { "that card" => false, "the one that took its place" => true }.each do |card, replaced|
+    test "a week cancelled late with a card is charged to #{card}" do
+      week = weekly(lesson)
+      assert_no_error_reported do
+        in_a_stop do
+          give_card(sarah)
+          travel 1.minute
+          cancel(week)
+          travel 1.minute
+          if replaced
+            end_card("replaced")
+            give_card(sarah)
+          end
+        end
+        3.times { run_jobs }
+      end
+      assert_equal [ [ [ week.id, 8000 ] ], [] ], [ charged, owed ]
+    end
+  end
+
+  test "a week cancelled late with a card that has ended since, with none in its place, is staff's to decide" do
+    week = weekly(lesson)
+    reports = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) do
+      in_a_stop do
+        give_card(sarah)
+        travel 1.minute
+        cancel(week)
+        travel 1.minute
+        end_card("disabled")
+      end
+      3.times { run_jobs }
+    end
+    assert_equal [ [], [], [ week.id ] ], [ charged, owed, reports.map { _1.error.message[/\h{8}-\S+/] } ]
+  end
+
+  test "Your card doesn't say that nothing is taken while a lesson cancelled late in the stop is still to be charged" do
+    line = -> { Student::CardPage.new(sarah, now: Time.current).facts_line }
+    assert_match(/\ANothing is taken when you add a card\. /, line.call)
+    booked = lesson
+    in_a_stop { cancel(booked) }
+    assert_match(/\AS\$80 for a lesson cancelled late is still to be taken from your card\. /, line.call)
+    give_card(sarah)
+    run_jobs
+    assert_match(/\ANothing is taken when you add a card\. /, line.call)
   end
 
   test "one staff were told nothing is owed for stays theirs" do

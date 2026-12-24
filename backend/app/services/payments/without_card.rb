@@ -26,17 +26,25 @@ module Payments
 
     # The lessons students cancelled late in such a stop, which they owe with no card too (waits for Joshua, M239, second
     # part). For whoever would have lost the lesson at its deadline: set up to pay by card, or moved from the old app. Not a
-    # week that would have gone out as a link (Series::WeekAsLink), nor one staff were told nothing is owed for (MoneyWatchJob).
+    # week its payer was never asked to accept (never_asked), nor one staff were told nothing is owed for (MoneyWatchJob).
     def self.cancelled_late
       late = Cancellations::Rules.chargeable.where(reason: Cancellations::Rules::LATE_REASONS, cancelled_at: Charge::LATE_CHARGE_FOR.ago..)
                                  .where("EXISTS (SELECT 1 FROM pauses WHERE cards_stopped AND cancellations.cancelled_at >= pauses.started_at " \
                                         "AND (pauses.ended_at IS NULL OR cancellations.cancelled_at <= pauses.ended_at + INTERVAL '#{FIRST_RUN_WITHIN.to_i} seconds'))")
-      as_link = Lesson.joins(:recurring_series).where.not(recurring_series: { coach_confirmed_at: nil })
-                      .where.not(payer_id: PaymentCard.active.select(:user_id))
       told = JobRun.where("job_runs.name = CAST(? AS text) || lessons.id", "told_#{TOLD}_")
       payers = User.where.not(airwallex_customer_id: nil).or(User.where(id: V1Import.where(v2_table: "users").select(:v2_id)))
       Lesson.where(status: "cancelled", id: late.select(:lesson_id), payer_id: payers.select(:id))
-            .where.not(id: as_link.select(:id)).where.not(id: over_in_old_app.select(:id)).where.not(told.arel.exists)
+            .where.not(id: never_asked.select(:id)).where.not(id: over_in_old_app.select(:id)).where.not(told.arel.exists)
+    end
+
+    # The cancelled weeks of a weekly lesson the coach booked as confirmed that would have gone out as a link to accept
+    # (Series::WeekAsLink): their payer had no card when the week was cancelled, or has none now. A card saved only after it
+    # isn't charged for a week they never agreed to.
+    def self.never_asked
+      had_card = PaymentCard.where("payment_cards.user_id = lessons.payer_id AND payment_cards.created_at <= cancellations.cancelled_at " \
+                                   "AND (payment_cards.replaced_at IS NULL OR payment_cards.replaced_at > cancellations.cancelled_at)")
+      weeks = Lesson.joins(:recurring_series, :cancellation).where.not(recurring_series: { coach_confirmed_at: nil })
+      weeks.where.not(had_card.arel.exists).or(weeks.where.not(payer_id: PaymentCard.active.select(:user_id)))
     end
 
     # Those that came from the old app when they were over already: they were that app's to be paid for.

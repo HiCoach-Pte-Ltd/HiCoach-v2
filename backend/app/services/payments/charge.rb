@@ -67,7 +67,8 @@ module Payments
     #   being replaced, say), and it was cancelled in the last 30 days: nobody expects a charge months later;
     # - its payer had saved a card by the time it was cancelled and has one now, and it was cancelled in the last
     #   30 days: it was cancelled in the minutes after it was booked or moved closer, before the holds check ran.
-    #   A card saved only later is not charged for it, nor are the cancellations moved from the old app;
+    #   A card saved only later is not charged for it, nor are the cancellations moved from the old app. Nor is a week its
+    #   payer was never asked to accept when the card they had was gone before they cancelled (WithoutCard.never_asked);
     # - the hold was lost close to the lesson's time (LostHold);
     # - it never had one, because it came from the old app 2 days or less before its start (CardGrace.paid_at_once);
     # - it needed none until staff made it longer than its credit (MadeLonger);
@@ -86,6 +87,7 @@ module Payments
       never_held = Cancellation.joins(lesson: { payer: :payment_cards }).where(cancelled_at: LATE_CHARGE_FOR.ago..)
                                .where("payment_cards.created_at <= cancellations.cancelled_at")
                                .where(lessons: { payer_id: PaymentCard.active.select(:user_id) })
+                               .where.not(lesson_id: WithoutCard.never_asked.select(:id))
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
                    .or(Lesson.where(id: CardGrace.paid_at_once.select(:id)))
