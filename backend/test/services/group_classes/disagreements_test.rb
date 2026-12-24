@@ -577,6 +577,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
           write("student")
           decide("refunded-60")
 
+          assert_equal "HiCoach's decision on a class", Coach::Wallet.taken_for(coach.coach_earnings) if covered
+
           bank.(result, at("16:00"))
           run_job(at("16:05"))
           assert_equal [ before + (2 * 4720), 0, UnpaidCharge::NOBODY ],

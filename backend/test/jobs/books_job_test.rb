@@ -169,6 +169,15 @@ class BooksJobTest < ActiveSupport::TestCase
     assert_equal "A refund of S$30.00 failed in HiCoach, and it was sent again. Airwallex's list has S$31.00 that left for it and didn't come back (rfd_1)", told
   end
 
+  test "a refund Airwallex accepted and that came back later is told: HiCoach doesn't ask about it again" do
+    @payment.card_refunds.create!(amount_cents: 3000, status: "done", airwallex_id: "rfd_1", request_id: "r-1")
+    airwallex_has line, left, came_back("2026-12-16 09:00")
+    on 17
+    quiet
+    on 18
+    assert_equal "Airwallex has a refund failure of S$30.00 that HiCoach doesn't have like that (rfd_1)", told
+  end
+
   # S$30 leaves on Tue 15 Dec, and HiCoach hears on the day given that it failed.
   def refund_fails(day)
     travel_to(t("2026-12-#{day} 08:00")) { @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1", request_id: "r-1") }

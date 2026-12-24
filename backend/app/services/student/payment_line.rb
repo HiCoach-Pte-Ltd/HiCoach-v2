@@ -8,8 +8,8 @@ module Student
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
-                       { card_payments: %i[card_refunds card_disputes], credit_uses: Credits::FREED_READS } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, :disagreement, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes] } ].freeze
+                       { card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, :disagreement, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)

@@ -440,7 +440,7 @@ module Packages
       assert_not Withdrawal.exists?(asked.id)
       assert paid.reload
       assert_equal(-60_000, wallet(mei))
-      assert_equal "You owe S$600 for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared.",
+      assert_equal "You owe S$600 for a payment a student gets back. It comes off your next earnings, and you can withdraw again once it's cleared.",
                    Coach::Wallet.new(mei, now: now).call[:owed_line]
 
       # If she comes back, her next earnings make it up before anything can be withdrawn.
@@ -474,7 +474,7 @@ module Packages
       send_refunds
 
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
-      assert_empty Notification.where(user: sarah)
+      assert_empty Notification.where(user: sarah).where.not(kind: "package_bought_by_you")   # that one is from before
     end
 
     test "credit a lesson that has ended still holds stays with the lesson, and the coach is paid for exactly that" do
