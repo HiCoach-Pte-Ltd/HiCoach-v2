@@ -60,12 +60,14 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
   }
 
   /// Agrees that the coach didn't show up for the student whose place it is,
-  /// or says they were there.
-  Future<void> answerNoShow(String placeId, {required bool agree}) async {
+  /// or says they were there. For a weather [report], agrees that it stops the
+  /// class, or says no.
+  Future<void> answerNoShow(ClassNoShow report, {required bool agree}) async {
     final json = await sendClassNoShowAnswer(
       ref.read(apiClientProvider),
+      report.kind,
       classId: id,
-      placeId: placeId,
+      placeId: report.id,
       agree: agree,
     );
     _show(json);

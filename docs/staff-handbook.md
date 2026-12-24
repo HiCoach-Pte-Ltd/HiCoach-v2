@@ -231,6 +231,11 @@ reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't 
 
 ## 5. The two disagree about a lesson
 
+**"Ask the coach: did the weather stop this class?"** Sometimes this list is on the same page. A student asked before the
+class to cancel it for the weather, and the coach never answered. Nobody in the class is charged while it waits. Write to the coach
+and ask. Then an approver presses "It was played" (everybody pays the full price, and the coach is paid) or "The weather
+stopped it" (nobody pays). **Can't be undone.** If the coach answers in the app first, it leaves the list by itself.
+
 **How it starts.** Only the student or the coach can open one, with "Report" on the lesson, until 48 hours after it
 ends. You can't open one for them. If somebody writes to you on WhatsApp, tell them to do that today. While it is
 open, the coach's pay for the lesson waits.

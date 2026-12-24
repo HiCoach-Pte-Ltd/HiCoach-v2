@@ -86,7 +86,8 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
   test "without the tick, a name or a new password nothing changes, and the page says why" do
     sign_in_on_the_web
     { { name: "May Moh" } => "Tick that you're the parent and 18 or over.", { name: " ", adult: "1" } => User::NAME_ASK,
-      { name: "May Moh", adult: "1", password: "short" } => "Use a password of 8 characters or more." }.each do |sent, why|
+      { name: "May Moh", adult: "1", password: "short" } => "Use a password of 8 characters or more.",
+      { name: "May Moh", adult: "1", password: "correct-horse" } => "Choose a password that isn't the old one." }.each do |sent, why|
       post "/account/parent", params: { **sent, return_to: "/home" }
       follow_redirect!
       assert_select "#parent-error", why
@@ -104,7 +105,8 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_equal "I'm Lisa Moh's parent, and I'm 18 or over", question["tick"]
     assert_equal WhatsappNumber.hicoach_url, question.dig("help", "url")
 
-    { { adult: "yes", password: "tennis-on-sunday" } => "parent_tick", { adult: true } => "invalid_password" }.each do |sent, code|
+    { { adult: "yes", password: "tennis-on-sunday" } => "parent_tick", { adult: true } => "invalid_password",
+      { adult: true, password: "correct-horse" } => "invalid_password" }.each do |sent, code|
       post "/api/v1/me/parent", params: { name: "May Moh", **sent }, headers: phone, as: :json
       assert_equal code, response.parsed_body.dig("error", "code")
       assert_equal lisa.id, child.reload.user_id

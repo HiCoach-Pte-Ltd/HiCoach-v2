@@ -22,7 +22,7 @@
 
     // "Pick a time" is done once a start is ticked, and the next step is the one to do (web/shared/_booking_steps).
     function step(at) {
-      steps.forEach(function (item, i) {
+      Array.prototype.filter.call(steps, function (item) { return !item.hidden; }).forEach(function (item, i) {
         item.classList.toggle("web-step-done", i < at);
         if (i === at) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
       });
