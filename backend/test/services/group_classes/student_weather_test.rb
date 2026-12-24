@@ -162,6 +162,7 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
       travel_to(at("08:40")) { NoShows::Answer.new(place(:marcus), agree: true, now: at("08:40"), by: daniel).call }
       travel_to(at("10:00")) { LapseRequestsJob.perform_now }
       assert_equal [ "closed", nil ], [ place.student_weather_report.status, @class.reload.weather_stopped_at ]
+      assert_equal "the coach didn't show up, so it wasn't asked any more", Admin::LessonReports.answer(place.student_weather_report)
       assert_empty words("class_weather_stopped")
       run_job(at("10:05"))
       assert_empty charged
