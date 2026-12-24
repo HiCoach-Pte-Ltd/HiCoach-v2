@@ -1557,7 +1557,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     start = -> { Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start }
     @bank.intent_becomes(start.call.fetch(:intent_id), "SUCCEEDED")
     refused = assert_raises(Requests::Refused, &start)
-    assert_equal [ "nothing_to_approve", "Your payment went through: this lesson is paid." ], [ refused.code, refused.message ]
+    assert_equal [ "nothing_to_approve", "S$80 paid. Thank you." ], [ refused.code, refused.message ]
     assert owed.reload.paid?
     assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
   end
