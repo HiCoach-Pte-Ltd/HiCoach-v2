@@ -25,6 +25,21 @@ module Emails
       not_queued(coach_profile, e)
     end
 
+    # The notices that still say how things stand when the email's turn comes, which can be hours later. A later change
+    # to the same weekly lesson has an email of its own; a rate for new bookings that went down again has none.
+    def self.still_true(coach_profile, sport, notifications)
+      rate = coach_profile.coach_sports.find_by(sport: sport)&.hourly_rate_cents
+      notifications.select do |notice|
+        series = notice.recurring_series
+        new_rate = notice.data[series ? "new_booking_rate_cents" : "rate_cents"]
+        next false if new_rate && new_rate != rate
+        next false if series && %w[declined cancelled ended].include?(series.status)
+
+        later = Notification.where(user_id: notice.user_id, recurring_series_id: series&.id).where("created_at > ?", notice.created_at)
+        series ? later.none? { news?(_1) } : later.where(kind: notice.kind).none? { _1.data["sport_id"] == sport.id }
+      end
+    end
+
     # The email first and the note that it went after it, as Urgent.deliver does.
     # shortcut: one that couldn't be queued is only reported. Missed doesn't send it later: the coach can have changed the
     # price again by then, so it would first have to be checked against that. Do both if this is ever reported.

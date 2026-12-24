@@ -20,6 +20,7 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/settling.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/waiting.dart';
 import 'day_view.dart';
 import 'lesson_list_view.dart';
@@ -248,10 +249,12 @@ class _Loaded<T> extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    failure,
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  HcTold(
+                    child: Text(
+                      failure,
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
                   ),
                   const SizedBox(height: HiCoachShape.space16),
                   OutlinedButton(

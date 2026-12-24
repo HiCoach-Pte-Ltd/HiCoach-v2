@@ -26,9 +26,11 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
-  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows),
+  #   no_show_reports  each student's report that the coach didn't show up, which decides for the whole class (NoShows),
   #                   {id, learner_name, line, answer_by_line}: id is the place's, and answer_by_line is null once
   #                   the coach has answered
+  #   student_weather  a student's weather report waiting for the coach's answer, which is for the whole class
+  #                   (Weather::AnswerStudentReport), {id, learner_name, line, answer_by_line}: id is the place's; else null
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
   #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
@@ -102,13 +104,13 @@ module GroupClasses
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, now),
-        rates: Price.rows(group_class),
+        rates: group_class.to_come?(now) ? Price.rows(group_class) : [],
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
         waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: reads.hidden_from(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, reads, now),
         edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
-        late_cancels: late, no_show_reports: no_show_reports(places), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
+        late_cancels: late, no_show_reports: no_show_reports(places), student_weather: student_weather(group_class, now), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if reads.calendar_file?(group_class)),
         can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
@@ -130,6 +132,12 @@ module GroupClasses
         waits = report.answerable?
         { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : words.settled_line, answer_by_line: (words.answer_by_line if waits) }
       end
+    end
+
+    def self.student_weather(group_class, now)
+      report = group_class.waiting_weather_report or return
+      words = StudentWeatherWords.new(report, now: now)
+      { id: report.group_class_place_id, learner_name: report.learner.name, line: words.coach_line, answer_by_line: words.answer_by_line }
     end
 
     # What the list does with a place that opens, for the coach.
@@ -257,19 +265,33 @@ module GroupClasses
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
       filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.to_come?(now)
-      [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
+      [ *started_lines(group_class), *(filling || on_line(group_class, joined, places)), starter_note(group_class) ].compact
+    end
+
+    # "Each student pays S$50." once it has started, in place of the prices by class size.
+    def self.on_line(group_class, joined, places)
+      pays_line(group_class, joined) unless group_class.status != "open" || joined.zero? || unpriced?(group_class, places)
+    end
+
+    # No one price: weather_line says what they pay, a month paid for it, or nobody pays.
+    def self.unpriced?(group_class, places)
+      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach?
+    end
+
+    def self.pays_line(group_class, joined)
+      "#{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
     end
 
     # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
-    # no_show_reports that one pays nothing.
+    # no_show_reports that nobody pays when the coach didn't show up.
     def self.ended_line(group_class, joined, places)
       # One who cancelled late can still pay, so "Nobody joined" would be wrong.
       return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)
       return "This class has ended. Nobody joined." if joined.zero?
       return "This class has ended with fewer students than it needs. HiCoach asks you whether it was held before anyone pays." if WasHeld.unknown?(group_class)
-      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
+      return "This class has ended." if unpriced?(group_class, places)
 
-      "This class has ended. #{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
+      "This class has ended. #{pays_line(group_class, joined)}"
     end
 
     # What the coach should know while the class fills:
@@ -303,6 +325,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :one, :student, :no_show_reports, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :told_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :one, :student, :no_show_reports, :student_weather, :waiting_line, :shown_lines, :on_line, :unpriced?, :pays_line, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :told_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

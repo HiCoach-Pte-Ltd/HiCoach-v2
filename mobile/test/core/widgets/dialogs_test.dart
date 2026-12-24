@@ -9,6 +9,38 @@ import '../../support/button_look.dart';
 import '../../support/word_split.dart';
 
 void main() {
+  testWidgets('the calendar rings the day it is in Singapore, and opens on the '
+      'first day left when the form\'s own has passed', (t) async {
+    DateTime? picked;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildHiCoachTheme(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => picked = await pickDay(
+              context,
+              // 9:00 pm in London: Sunday 13 December, 5:00 am in Singapore.
+              now: DateTime.utc(2026, 12, 12, 21),
+              initial: DateTime.utc(2026, 12, 11),
+              first: DateTime.utc(2026, 12, 13),
+              last: DateTime.utc(2027, 12, 13),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+    final calendar = t.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    expect(calendar.currentDate, DateTime(2026, 12, 13));
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    expect(picked, DateTime.utc(2026, 12, 13));
+  });
+
   for (final (label, scale) in [
     ('Disconnect', 1.0),
     ('Disconnect', 2.0),

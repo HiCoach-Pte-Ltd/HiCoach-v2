@@ -30,7 +30,7 @@ module GroupClasses
 
     # The login's own: those it pays for, and those of a child it is a parent of (Family).
     def places(group_class)
-      @places ||= places_in.where(id: Family.places(@user).select(:id)).includes(:learner, :payer, no_show_report: :reported_by)
+      @places ||= places_in.where(id: Family.places(@user).select(:id)).includes(:learner, :payer, no_show_report: :reported_by, student_weather_report: :reported_by)
                            .each { _1.group_class = @classes.fetch(_1.group_class_id) }.group_by(&:group_class_id)
       @places.fetch(group_class.id, [])
     end
@@ -42,7 +42,7 @@ module GroupClasses
     end
 
     def waits(group_class)
-      @waits ||= WaitingList.waits(@classes.values).where(id: Family.waits(@user).select(:id)).includes(:learner).group_by(&:group_class_id)
+      @waits ||= WaitingList.waits(@classes.values).where(id: Family.waits(@user).select(:id)).includes(:learner, :payer).group_by(&:group_class_id)
       @waits.fetch(group_class.id, [])
     end
 

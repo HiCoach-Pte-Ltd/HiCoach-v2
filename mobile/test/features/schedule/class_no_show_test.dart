@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/lesson/lesson_details.dart';
 import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/read_aloud.dart';
 import '../links/group_class_test.dart' show classApp, classExample, classId;
 import 'schedule_support.dart';
 
@@ -10,11 +12,13 @@ import 'schedule_support.dart';
 // coach answers it: in the requests and on the class itself.
 
 const _line =
-    "Lisa reported at 8:12 am that you didn't show up. If you agree, Lisa "
-    "isn't charged for Chloe's place.";
-const _by = "Answer by midnight. If you don't, Lisa isn't charged.";
+    "Lisa reported at 8:12 am that you didn't show up. If you agree, nobody "
+    'pays for this class. You get no penalty point.';
+const _by =
+    "Answer by midnight. If you don't, nobody pays for this class and you "
+    "aren't paid for it.";
 const _settled =
-    "You agreed that you didn't show up for Chloe, so Lisa isn't charged.";
+    "You agreed that you didn't show up, so nobody pays for this class.";
 const _report = {
   'id': 'place-1',
   'learner_name': 'Chloe',
@@ -59,13 +63,20 @@ void main() {
       expect(find.text(words), findsOneWidget, reason: words);
     }
     expect(find.text('Cancelled late'), findsNothing);
+    final semantics = t.ensureSemantics();
+    await t.pump();
+    final heard = readAloud(t);
+    expect(
+      heard,
+      containsAll(['I was there, Chloe, button', 'Agree, Chloe, button']),
+    );
+    // The card is named after the student, who isn't read again.
+    expect(heard, isNot(contains(startsWith('Chloe'))));
+    semantics.dispose();
     await t.tap(find.text('I was there'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
-    expect(
-      find.text('Saved. The family is told you were there.'),
-      findsOneWidget,
-    );
+    expect(find.text('Saved. They are told you were there.'), findsOneWidget);
   });
 
   testPhone('Agree in the requests is sent and said', (t) async {
@@ -79,7 +90,10 @@ void main() {
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
-    expect(find.text(classNoShowSaid(agree: true)), findsOneWidget);
+    expect(
+      find.text(classNoShowSaid(StudentReportKind.noShow, agree: true)),
+      findsOneWidget,
+    );
   });
 
   testPhone('is answered on the class too, which then says how it was '
@@ -103,5 +117,64 @@ void main() {
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
     expect(find.text(_settled), findsOneWidget);
     expect(find.text('I was there'), findsNothing);
+  });
+
+  // The weather one stops the class for everybody.
+  const weatherPath =
+      '/api/v1/coach/group_classes/$classId/student_weather/place-1';
+  const weather = {
+    'id': 'place-1',
+    'learner_name': 'Chloe',
+    'line':
+        'Lisa reported that weather stopped play at 8:30 am. If you agree, it '
+        'counts for the whole class.',
+    'answer_by_line': "Answer by 10:00 am. If you don't, it is accepted.",
+  };
+
+  testPhone('a weather report waits in the requests too, and a yes stops the '
+      'class', (t) async {
+    final requests = _requests();
+    final asked = {
+      ...(requests['class_no_show_reports'] as List).single
+          as Map<String, dynamic>,
+      ...weather,
+    };
+    final app = scheduleApp(
+      requests: requests
+        ..['class_no_show_reports'] = <Object>[]
+        ..['class_weather_reports'] = [asked],
+      answerReply: (_) => jsonReply(200, classExample()),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    expect(find.text(weather['line']!), findsOneWidget);
+    expect(find.text('Say no'), findsOneWidget);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$weatherPath/agree'), hasLength(1));
+    expect(
+      find.text('Weather recorded. The students are told.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a weather report is answered on the class', (t) async {
+    final waiting = classExample();
+    (waiting['group_class'] as Map<String, dynamic>)['student_weather'] =
+        weather;
+    final app = classApp(
+      details: waiting,
+      reply: (o) => o.method == 'POST' ? jsonReply(200, classExample()) : null,
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.groupClass(classId));
+    await t.pumpAndSettle();
+    expect(find.text('Weather report'), findsOneWidget);
+    await t.ensureVisible(find.text('Say no'));
+    await t.tap(find.text('Say no'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$weatherPath/decline'), hasLength(1));
+    expect(find.text(weather['line']!), findsNothing);
   });
 }

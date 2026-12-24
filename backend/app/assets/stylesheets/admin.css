@@ -244,6 +244,10 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
   .admin-row-form input:not([type="checkbox"]):not([type="radio"]), .admin-row-form select, .admin-link-button { min-height: 44px; }
   .admin-link-button { padding-left: 0; }
   fieldset.admin-field label { min-height: 44px; }
+  /* A link that is the row's next step. */
+  .admin-press { display: inline-flex; align-items: center; min-height: 44px; }
+  /* An iPhone zooms in on a box with smaller words when it is typed in, and stays zoomed: the page then scrolls sideways. */
+  body.admin :is(input, select, textarea) { font-size: 16px; }
 }
 
 /* Two listings side by side */

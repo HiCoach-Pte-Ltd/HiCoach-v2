@@ -240,7 +240,7 @@ module Student
     def reports
       lessons = theirs(Lesson).select(:id)
       if StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons) then what = "lesson"
-      elsif NoShowReport.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) then what = "class"
+      elsif [ StudentWeatherReport, NoShowReport ].any? { |report| report.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) } then what = "class"
       else return
       end
 

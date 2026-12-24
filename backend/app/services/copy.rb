@@ -55,6 +55,7 @@ module Copy
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
     # not_reportable, for a student's report (Weather::StudentReport)
     "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
+    "student_class_not_reportable" => "Weather can be reported once for a class, from 1.5 hours before it starts until it ends.",
     # not_waiting, for the coach's answer to a student's weather report
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
@@ -129,6 +130,7 @@ module Copy
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
+    "class_full_one" => "There's no place left in this class.",
     "class_full_weekly" => "There aren't enough places every week for everyone you added.",
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",

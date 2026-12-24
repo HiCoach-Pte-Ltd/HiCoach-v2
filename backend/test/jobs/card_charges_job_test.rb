@@ -719,6 +719,49 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "two charges at once, and the answer to the first is lost: the second knows what was taken, and credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      second = Payments::Charge.new(Lesson.find(ended.id), now: Time.current)
+      # The second has read the hold; the first asks for the money before the second does.
+      second.define_singleton_method(:still_owed?) do
+        fake.lose_answer = true
+        begin
+          Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+        rescue Payments::Unavailable
+          fake.lose_answer = false
+        end
+        super()
+      end
+      assert_equal [ "charged", 8000 ], [ second.call.status, hold.reload.charged_cents ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ "charged", 8000 ], [ hold.reload.status, hold.charged_cents ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  test "the server stopped after the money was taken and before the lesson was ended: credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+      assert_equal [ "confirmed", "charged" ], [ ended.reload.status, hold.reload.status ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
   test "a try that never reached Airwallex leaves the lesson to credit that came since" do
     give_card(sarah)
     ended = lesson

@@ -79,7 +79,7 @@ module Coach
     end
 
     # A student's report about the weather, or that the coach didn't show up (lesson or place in a class).
-    def weather_answer?(lesson, agree:) = answered?(StudentWeatherReport.find_by(lesson: lesson), agree)
+    def weather_answer?(subject, agree:) = answered?(StudentWeatherReport.about(subject).first, agree)
     def no_show_answer?(subject, agree:) = answered?(NoShowReport.about(subject).first, agree)
 
     # "Teach it" or "Call it off".

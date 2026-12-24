@@ -120,7 +120,11 @@ enum CoachRequestKind {
 
   /// A student's report that the coach didn't show up for a group class. The
   /// API lists these on their own, as `class_no_show_reports`.
-  classNoShow('class_no_show_report');
+  classNoShow('class_no_show_report'),
+
+  /// A student's weather report in a group class, whose answer is for everybody
+  /// in it. The API lists these on their own, as `class_weather_reports`.
+  classWeather('class_weather_report');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -133,9 +137,9 @@ enum CoachRequestKind {
   }
 }
 
-/// The class behind a [CoachRequestKind.lateClassCancel] or a
-/// [CoachRequestKind.classNoShow] request, and what is asked: [cancel] or
-/// [noShow].
+/// The class behind a [CoachRequestKind.lateClassCancel], a
+/// [CoachRequestKind.classNoShow] or a [CoachRequestKind.classWeather] request,
+/// and what is asked: [cancel] or [report].
 class ClassRequest {
   const ClassRequest({
     required this.classId,
@@ -145,7 +149,7 @@ class ClassRequest {
     required this.locationName,
     required this.learnerName,
     this.cancel,
-    this.noShow,
+    this.report,
   });
 
   final String classId;
@@ -155,7 +159,7 @@ class ClassRequest {
   final String locationName;
   final String learnerName;
   final LateCancel? cancel;
-  final ClassNoShow? noShow;
+  final ClassNoShow? report;
 
   factory ClassRequest.fromJson(
     CoachRequestKind kind,
@@ -172,9 +176,14 @@ class ClassRequest {
       cancel: kind == CoachRequestKind.lateClassCancel
           ? LateCancel.fromJson(json)
           : null,
-      noShow: kind == CoachRequestKind.classNoShow
-          ? ClassNoShow.fromJson(json)
-          : null,
+      report: switch (kind) {
+        CoachRequestKind.classNoShow => ClassNoShow.fromJson(json),
+        CoachRequestKind.classWeather => ClassNoShow.fromJson(
+          json,
+          kind: StudentReportKind.weather,
+        ),
+        _ => null,
+      },
     );
   }
 }
@@ -215,8 +224,9 @@ class CoachRequest {
   /// Every request but a [groupClass] is about a lesson.
   LessonCard get lesson => _lesson!;
 
-  /// Set for a [CoachRequestKind.lateClassCancel] or a
-  /// [CoachRequestKind.classNoShow], and only then.
+  /// Set for a [CoachRequestKind.lateClassCancel], a
+  /// [CoachRequestKind.classNoShow] or a [CoachRequestKind.classWeather], and
+  /// only then.
   final ClassRequest? groupClass;
 
   String get learnerName => groupClass?.learnerName ?? lesson.learnerName;
@@ -290,7 +300,8 @@ class CoachRequest {
         ),
       );
 
-  /// One entry of `late_class_cancels` or `class_no_show_reports`.
+  /// One entry of `late_class_cancels`, `class_no_show_reports` or
+  /// `class_weather_reports`.
   factory CoachRequest.classFromJson(
     CoachRequestKind kind,
     Map<String, dynamic> json,
@@ -395,12 +406,12 @@ class CoachRequest {
   /// Disagreements last: they are about a lesson that is over.
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) => [
     // Newer than the rest: a backend from before them sends none.
-    if (json.containsKey('class_no_show_reports'))
-      ..._list(
-        json,
-        'class_no_show_reports',
-        (j) => CoachRequest.classFromJson(CoachRequestKind.classNoShow, j),
-      ),
+    for (final (key, kind) in const [
+      ('class_no_show_reports', CoachRequestKind.classNoShow),
+      ('class_weather_reports', CoachRequestKind.classWeather),
+    ])
+      if (json.containsKey(key))
+        ..._list(json, key, (j) => CoachRequest.classFromJson(kind, j)),
     for (final (key, kind) in const [
       ('no_show_reports', StudentReportKind.noShow),
       ('lost_holds', StudentReportKind.lostHold),
@@ -535,9 +546,16 @@ class RequestAnswer {
 
 /// One page of `GET /api/v1/coach/lessons`.
 class LessonPage {
-  const LessonPage({required this.lessons, required this.nextPage});
+  const LessonPage({
+    required this.lessons,
+    this.groupClasses = const [],
+    required this.nextPage,
+  });
 
   final List<LessonCard> lessons;
+
+  /// The page's group classes, to list among its lessons by start time.
+  final List<ClassCard> groupClasses;
 
   /// Null on the last page.
   final int? nextPage;
@@ -549,6 +567,7 @@ class LessonPage {
     }
     return LessonPage(
       lessons: _list(json, 'lessons', LessonCard.fromJson),
+      groupClasses: ClassCard.listFromJson(json, 'group_classes'),
       nextPage: next as int?,
     );
   }

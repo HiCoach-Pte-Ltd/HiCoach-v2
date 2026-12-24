@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -21,6 +21,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.string "action", null: false
     t.text "note"
     t.datetime "created_at", null: false
+    t.boolean "apple_calendar_was_on", default: false, null: false
     t.index ["staff_id"], name: "index_account_switches_on_staff_id"
     t.index ["user_id"], name: "index_account_switches_on_user_id"
   end
@@ -577,6 +578,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.integer "wrong_tries", default: 0, null: false
     t.index ["expires_at"], name: "index_email_codes_on_expires_at"
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
+  end
+
+  create_table "ended_web_sign_ins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "sign_in", null: false
+    t.datetime "created_at", null: false
+    t.index ["sign_in"], name: "index_ended_web_sign_ins_on_sign_in", unique: true
   end
 
   create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1537,7 +1545,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
   end
 
   create_table "student_weather_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "lesson_id", null: false
+    t.uuid "lesson_id"
     t.uuid "reported_by_id", null: false
     t.datetime "stopped_at"
     t.datetime "reported_at", null: false
@@ -1546,10 +1554,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.uuid "answered_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "group_class_place_id"
     t.index ["answered_by_id"], name: "index_student_weather_reports_on_answered_by_id"
+    t.index ["group_class_place_id"], name: "index_student_weather_reports_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_student_weather_reports_on_lesson_id", unique: true
     t.index ["reported_by_id"], name: "index_student_weather_reports_on_reported_by_id"
     t.index ["status"], name: "index_student_weather_reports_on_status"
+    t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "student_weather_reports_one_subject"
   end
 
   create_table "travel_looks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1922,6 +1933,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
   add_foreign_key "student_holidays", "users", column: "set_by_id"
   add_foreign_key "student_notes", "coach_profiles"
   add_foreign_key "student_notes", "learners"
+  add_foreign_key "student_weather_reports", "group_class_places"
   add_foreign_key "student_weather_reports", "lessons"
   add_foreign_key "student_weather_reports", "users", column: "answered_by_id"
   add_foreign_key "student_weather_reports", "users", column: "reported_by_id"

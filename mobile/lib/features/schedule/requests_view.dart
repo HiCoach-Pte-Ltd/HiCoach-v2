@@ -306,12 +306,16 @@ class _RequestCard extends StatelessWidget {
 
   String get _ariaKind => switch (request.kind) {
     CoachRequestKind.booking => 'Booking request',
-    CoachRequestKind.series => 'Weekly lesson request',
+    CoachRequestKind.series =>
+      request.classLines.isEmpty
+          ? 'Weekly lesson request'
+          : 'Weekly class request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',
     CoachRequestKind.lateClassCancel => 'Cancelled late',
-    CoachRequestKind.classNoShow => StudentReportKind.noShow.title,
+    CoachRequestKind.classNoShow ||
+    CoachRequestKind.classWeather => request.groupClass!.report!.kind.title,
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -331,6 +335,7 @@ class _RequestCard extends StatelessWidget {
     final lesson = request.lesson;
     final name = nameOf(lesson.learnerName);
     final age = lesson.learnerAge;
+    final named = age == null ? name : '$name, $age';
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
     final asker =
@@ -360,14 +365,15 @@ class _RequestCard extends StatelessWidget {
       builder: (context, pressed) => HcTapSemantics(
         inBuilder: true,
         container: true,
-        // The name is a heading and the times are buttons: each piece is read
-        // where it stands, not all of them before the buttons.
+        // The times are buttons: each piece is read where it stands, not all
+        // of them before the buttons.
         explicitChildNodes: true,
+        header: !onLesson,
         button: request.kind != CoachRequestKind.series && !onLesson,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
-            ? '$_ariaKind, $name'
-            : '$_ariaKind from $name',
+            ? '$_ariaKind, $named'
+            : '$_ariaKind from $named',
         child: Container(
           width: double.infinity,
           padding: onLesson
@@ -401,10 +407,10 @@ class _RequestCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 2,
                         children: [
-                          Semantics(
-                            header: true,
+                          // The card says the name, and is the heading.
+                          ExcludeSemantics(
                             child: Text(
-                              age == null ? name : '$name, $age',
+                              named,
                               style: HiCoachText.bodyStrong.copyWith(
                                 color: c.ink,
                               ),
@@ -623,7 +629,7 @@ class _ClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final cancel = asked.cancel;
-    final noShow = asked.noShow;
+    final report = asked.report;
     final start = SgFormat.toSingapore(asked.startsAt);
     final length = SgFormat.length(asked.endsAt.difference(asked.startsAt));
     final VoidCallback? open = opens
@@ -637,11 +643,12 @@ class _ClassCard extends StatelessWidget {
         inBuilder: true,
         container: true,
         explicitChildNodes: true,
+        header: true,
         button: opens,
         onTap: open,
         label: cancel != null
             ? 'Cancelled late, ${nameOf(asked.learnerName)}'
-            : '${StudentReportKind.noShow.title} from '
+            : '${report?.kind.title} from '
                   '${nameOf(asked.learnerName)}',
         child: Container(
           width: double.infinity,
@@ -667,8 +674,8 @@ class _ClassCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 2,
                       children: [
-                        Semantics(
-                          header: true,
+                        // The card says the name, and is the heading.
+                        ExcludeSemantics(
                           child: Text(
                             nameOf(asked.learnerName),
                             style: HiCoachText.bodyStrong.copyWith(
@@ -677,8 +684,10 @@ class _ClassCard extends StatelessWidget {
                           ),
                         ),
                         if (cancel != null)
-                          const HcStatusChip(
-                            kind: StatusChipKind.cancelledLate,
+                          const ExcludeSemantics(
+                            child: HcStatusChip(
+                              kind: StatusChipKind.cancelledLate,
+                            ),
                           ),
                       ],
                     ),
@@ -701,8 +710,8 @@ class _ClassCard extends StatelessWidget {
                   icon: Symbols.account_balance_wallet_rounded,
                   text: cancel.line,
                 ),
-              if (noShow != null)
-                _Line(icon: StudentReportKind.noShow.icon, text: noShow.line),
+              if (report != null)
+                _Line(icon: report.kind.icon, text: report.line),
               // A tap on a button that is off must not reach the card, which
               // opens the class.
               GestureDetector(
@@ -712,12 +721,15 @@ class _ClassCard extends StatelessWidget {
                 child: cancel != null
                     ? LateCancelQuestion(
                         cancel: cancel,
+                        who: nameOf(asked.learnerName),
                         sending: sending,
                         onItsWay: onItsWay,
                         onAnswer: onAnswer,
                       )
                     : ClassNoShowAnswer(
-                        answerByLine: noShow?.answerByLine ?? '',
+                        kind: report!.kind,
+                        answerByLine: report.answerByLine ?? '',
+                        who: nameOf(asked.learnerName),
                         sending: sending,
                         onItsWay: onItsWay,
                         onAnswer: onAnswer,

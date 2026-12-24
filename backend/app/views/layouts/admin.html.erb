@@ -29,7 +29,7 @@
         <% owed = UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count +
                   GroupClasses::WasHeld.to_ask(Time.current).size %>
         <% disputed = CardDispute.needing_answer.count %>
-        <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count %>
+        <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count + Weather::AskTheCoach.to_ask(Time.current).count %>
         <% failing = Admin::TimedWork.failing(now: Time.current).count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>

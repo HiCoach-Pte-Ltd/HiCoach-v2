@@ -2,7 +2,8 @@ module Admin
   # The dispute log (spec, "Weather reports, coach no-show and contests", Joshua, 11 Dec 2026):
   # lessons a student or coach disagrees about, with what each side wrote. Any staff member sees the
   # page; staff named to approve payouts decide, and send a refund that failed again. The Disagreements
-  # link in the bar counts the open ones and the failed refunds. What students' banks take back is on Disputes.
+  # link in the bar counts the open ones, the failed refunds and the classes to ask the coach about
+  # (Weather::AskTheCoach). What students' banks take back is on Disputes.
   class DisagreementsController < BaseController
     DECIDED_SHOWN = 50
     NOTICES = { "unchanged" => "the lesson stays as it is.", "refunded" => "it goes back to the student.",
@@ -25,6 +26,7 @@ module Admin
       @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
                            .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current
+      @to_ask = Weather::AskTheCoach.to_ask(@now)
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
       lessons = @open.map(&:lesson)
@@ -43,20 +45,20 @@ module Admin
       redirect_to admin_disagreements_path, alert: "That file can't be opened right now. Try again soon."
     end
 
-    # POST /disagreements/:id/decide {choice, decision} (Disagreements::Decide)
+    # POST /disagreements/:id/decide {choice, decision, sent} (Disagreements::Decide)
     def decide
       disagreement = Disagreement.find(params[:id])
       decide = Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current,
-                                                       by_hand_cents: params[:by_hand_cents].to_i)
+                                                       by_hand_cents: params[:by_hand_cents].to_i, sent: text_param(:sent))
       decide.call
       not_charged = Disagreements::ChargeAfterAll.new(disagreement.lesson, now: Time.current).not_charged_line if disagreement.charged?
       what = not_charged ? "the lesson went ahead after all. #{not_charged}" : NOTICES.fetch(disagreement.outcome)
       redirect_to admin_disagreements_path, notice: "Decided: #{what} #{told_words(disagreement.lesson)}"
     rescue Refused => e
       @by_hand_cents = decide&.by_hand_cents
-      show_again(e.message, field: e.field)
+      show_again(decided_already(disagreement) || e.message, field: e.field)
     rescue Payments::Unavailable
-      show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
+      show_again(decided_already(disagreement) || "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
     # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
@@ -89,6 +91,14 @@ module Admin
     end
 
     private
+
+    # Pressed again after the answer was lost, or while someone else decided: "Already decided by Sam Staff on Thu 24 Dec
+    # 2026, 9:24 am. Gave back 1 h: S$80 to the card (being sent by Airwallex)." nil while it is open.
+    def decided_already(disagreement)
+      return unless disagreement.reload.decided?
+
+      "Already decided by #{disagreement.decided_by.name} on #{sg_time(disagreement.decided_at)}. #{decided_words(disagreement)}."
+    end
 
     # "Both sides are told.", or "Mia is told. Ann can't read it: the account is closed."
     def told_words(lesson)

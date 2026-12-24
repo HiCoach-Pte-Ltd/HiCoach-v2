@@ -60,6 +60,26 @@
   <% end %>
 <% end %>
 
+<% if @to_ask.any? %>
+  <h2 class="admin-subtitle" id="ask">Ask the coach: did the weather stop this class?</h2>
+  <p class="admin-hint">Before these classes a student asked to cancel for the weather, and the coach never answered. Nobody is charged
+    until you mark what the coach says, or the coach answers in the app.
+    <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
+  <% @to_ask.each do |report| %>
+    <% group_class, coach = report.occasion, report.occasion.coach_profile.user %>
+    <section class="admin-card">
+      <p><strong><%= link_to group_class.shown_title, admin_group_class_path(group_class) %></strong>, <%= sg_time(group_class.starts_at) %>.
+        Coach: <%= person_link coach %>. Asked by <%= person_link report.reported_by %>, <%= sg_time(report.reported_at) %>.</p>
+      <% if @approver %>
+        <%= button_to "It was played", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "no" }, class: "admin-button",
+                      form: { data: { ask: "#{coach.name} says the class was played? Its students are charged the full price, and #{coach.name} is paid as usual." } } %>
+        <%= button_to "The weather stopped it", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "yes" }, class: "admin-button admin-button-secondary",
+                      form: { data: { ask: "#{coach.name} says the weather stopped it before it began? Nobody is charged, and #{coach.name} isn't paid for it." } } %>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>
+
 <% if @open.empty? %>
   <p class="admin-empty">No open disagreements.</p>
 <% elsif @approver %>
@@ -70,11 +90,12 @@
   <% lesson = disagreement.lesson %>
   <% coach = lesson.coach_profile.user.name %>
   <% charged = lesson.card_payments.select { _1.status == "charged" }.sum(&:charged_cents) %>
+  <% early = Payments::TakenEarly.payment(lesson) %>
   <section class="admin-card" id="disagreement-<%= disagreement.id %>">
     <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %>, <%= sg_time(lesson.starts_at) %></h2>
     <p class="admin-muted">
       <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
-      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : "nothing charged to a card") %> ·
+      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : early&.status == "credited" ? Payments::TakenEarly.came_back_line(early, whose: "#{lesson.payer.name}'s").downcase_first.chomp(".") : "nothing charged to a card") %> ·
       <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
       <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
     </p>
@@ -103,12 +124,13 @@
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <label class="admin-field">

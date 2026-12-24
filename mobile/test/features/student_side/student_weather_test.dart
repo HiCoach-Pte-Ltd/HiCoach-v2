@@ -8,6 +8,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -225,10 +226,12 @@ void main() {
       await _tap(t, find.text('11:00 am · 1 h back'));
       // Picking another replaces it.
       await _tap(t, find.text('11:20 am · 30 min back'));
+      final told = browserHistory(t);
       await _tap(t, _report);
       expect(_posts(app).single.data, {
         'stopped_at': '2026-12-12T11:20:00+08:00',
       });
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_path(app), Routes.studentLesson(_id));
       expect(find.text(_notice), findsOneWidget);
       expect(find.text(_reportedLine), findsOneWidget);
@@ -405,6 +408,7 @@ void main() {
 
   for (final method in ['GET', 'POST']) {
     testPhone('a lesson gone ($method) says so and goes to Lessons', (t) async {
+      final told = browserHistory(t);
       final app = await _open(
         t,
         _app(
@@ -419,6 +423,7 @@ void main() {
       }
       expect(find.text('test message for not_found'), findsOneWidget);
       expect(_path(app), Routes.studentLessons);
+      expect(told.last, (Routes.studentLessons, true));
     });
   }
 
