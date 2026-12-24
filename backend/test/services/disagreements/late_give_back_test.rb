@@ -193,6 +193,22 @@ module Disagreements
       end
     end
 
+    test "both refunds failed and the bank gives S$30 of the S$90 back: it counts once, so Sarah is short of nothing" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        dispute(fake, 3000, "LOST")
+        distance = LeftOverPayment.sole.card_refund
+        assert_equal "The bank gave Sarah S$30 of this payment back. S$50 of the S$80 is still Sarah's, so settle that by hand.",
+                     Payments::Chargeback.why_no_refund(CardRefund.where.not(id: distance.id).sole)
+        assert_nil Payments::Chargeback.why_no_refund(distance), "the S$10 can still go to the card"
+
+        dispute(fake, 8500, "LOST")
+        assert_equal "The bank gave Sarah S$85 of this payment back. S$5 of the S$10 is still Sarah's, so settle that by hand.", Payments::Chargeback.why_no_refund(distance.reload)
+      end
+    end
+
     test "HiCoach's refund that failed, or that staff settled by hand: Daniel's lesson never says it is off his wallet" do
       with_payments do |fake|
         teach

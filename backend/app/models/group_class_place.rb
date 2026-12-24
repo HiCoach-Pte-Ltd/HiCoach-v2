@@ -89,6 +89,9 @@ class GroupClassPlace < ApplicationRecord
   def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
 
+  # Who gave it up, when that isn't the payer, and whether it was for a holiday: for the history, set just before it is given up.
+  attr_accessor :given_up_by, :for_holiday
+
   # The class's history (LessonEvent): a student joined, or left.
   after_create { record_step("joined") if status == "confirmed" }
   after_update do
@@ -120,7 +123,8 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
-                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
+    who, holiday = given_up_by, for_holiday if kind == "left"
+    LessonEvent.record!(group_class, kind, user: (who || payer unless LOST.include?(cancelled_reason)),
+                                           data: { learner: learner_id, reason: cancelled_reason, holiday: holiday, late_charge_cents: late_charge_cents }.compact)
   end
 end
