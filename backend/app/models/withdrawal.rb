@@ -44,6 +44,9 @@ class Withdrawal < ApplicationRecord
     Coach::Wallet.taken_for(coach_profile.coach_earnings.where(earned_at: since), twice: coach_profile.withdrawals.where.not(id: id).exists?(extra_at: since))
   end
 
+  # The Sunday it is to be paid to this bank account: later than the coach asked for it, for one that was just changed.
+  def pay_on(account) = [ paid_on, account&.pays_from ].compact.max
+
   def used_up? = status == "used_up"
   def held? = held_at.present?
   def to_send? = TO_SEND.include?(status)
