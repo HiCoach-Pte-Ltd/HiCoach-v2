@@ -22,7 +22,8 @@ module Payments
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
   #   lesson's payment, or as credit (TakenEarly), and for a place in a class still ahead as that place's. For a place
   #   that isn't, nothing is recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
-  #   When less is owed for the lesson by then than was taken, it pays what is owed, and staff settle the rest.
+  #   When less is owed by then than was taken, it pays what is owed. The rest of a lesson's is staff's to settle, and of a
+  #   class's goes back to the card.
   #
   # HiCoach never takes money here, and no charge is undone.
   class Sync
@@ -91,9 +92,9 @@ module Payments
         next if (why_not = not_paid_because(owed, subject, intent))
 
         @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
-        # The bank's screen asked for what the lesson cost when it was opened. A place in a class goes on as before (M149).
-        due = subject.is_a?(Lesson) ? [ owed.amount_cents, @payment.amount_cents ].min : @payment.amount_cents
-        LeftOverPayment.record(@payment, @payment.amount_cents - due, LeftOverPayment::OWED_LESS)
+        # The bank's screen asked for what the lesson cost when it was opened, or for the most a class could cost: less can be owed.
+        due = [ owed.amount_cents, @payment.amount_cents ].min
+        leave(subject, @payment.amount_cents - due)
         owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
         Charge.earn(subject, due, now: @now) unless owed.covered?
@@ -107,6 +108,14 @@ module Payments
       Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
                          "#{intent.amount_cents} cents. It isn't recorded as paid (#{why_not}): staff must look at it.")
       false
+    end
+
+    # What was taken above what is owed. A class's goes back to the card, as when it was taken before the class
+    # (ClassCharge#leave; CardRefundsJob sends it). A lesson's is staff's to settle.
+    def leave(subject, cents)
+      return LeftOverPayment.record(@payment, cents, LeftOverPayment::OWED_LESS) if subject.is_a?(Lesson)
+
+      @payment.card_refunds.create!(amount_cents: cents) if cents.positive?
     end
 
     # Why money Airwallex took for something owed can't be recorded as its payment; nil when it can.

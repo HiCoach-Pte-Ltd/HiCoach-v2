@@ -158,4 +158,49 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 4720, earnings.sum(&:last)
     assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
   end
+
+  # Nobody heard the bank until the class was over (the jobs stood still, or she had its screen open), so S$50 is owed.
+  # Then she approves the S$80 it still asks for.
+  def approved_after
+    chloe_comes
+    intent = approval.start.fetch(:intent_id)
+    travel_to @class.ends_at + 1.minute
+    ClassPaymentsJob.perform_now
+    assert_equal 5000, owed.amount_cents
+    @bank.approve(intent)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 8000 ]
+  end
+
+  def owed = UnpaidCharge.find_by!(group_class_place: @place)
+
+  test "approved only after the class: S$50 pays what she owes, the coach gets S$47.20 and S$30 goes back by itself, once (M226)" do
+    approved_after
+    2.times { hear }
+    2.times { CardRefundsJob.perform_now }
+    assert owed.paid?
+    assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
+    assert_equal [ [ "class_charge", 4720 ] ], earnings
+    assert_equal [ [ 3000, "sent" ] ], payment.card_refunds.pluck(:amount_cents, :status)
+    assert_equal [ [ payment.intent_id, 3000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_empty LeftOverPayment.all
+    assert_equal "S$80, S$30 back", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).short
+  end
+
+  test "approved after the class when HiCoach has paid the coach already: the coach gets no more, and S$30 still goes back" do
+    approved_after
+    owed.update!(covered_at: Time.current)
+    hear
+    assert_empty earnings
+    assert_equal [ 3000 ], payment.card_refunds.pluck(:amount_cents)
+  end
+
+  test "approved after the class, and her bank takes the S$80 back: S$50 comes off the coach, and the S$30 isn't sent on top" do
+    approved_after
+    hear
+    bank_says("CHARGEBACK", "LOST")
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_empty @bank.refunds
+  end
 end
