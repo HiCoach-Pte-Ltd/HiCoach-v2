@@ -118,6 +118,17 @@ class SimBank < Payments::Fake
     (@lines || []).select { _1.last >= from }.map { |id, type, cents, fee, at| Payments::Transaction.new(source_id: id, type: type, amount_cents: cents, fee_cents: fee, currency: "SGD", at: at) }
   end
 
+  # A refund staff make in Airwallex's web app, for an enquiry they accepted. HiCoach isn't told of it.
+  def web_refund(intent, cents)
+    was, @quiet = @quiet, true
+    refund_in_web_app(intent, cents, state: "RECEIVED")
+  ensure
+    @quiet = was
+  end
+  # Those staff haven't recorded in HiCoach.
+  def web_refunds = @refunds.select { |_, r| r[:request_id].nil? && r[:state] != "FAILED" }
+  def unrecorded = web_refunds.except(*CardDispute.pluck(:recorded_refund_ids).flatten)
+
   def say(name, id) = @messages << { name: name, data: { object: { id: id } } }
 
   def refunded(intent) = @refunds.values.select { _1[:intent_id] == intent && _1[:state] != "FAILED" }.sum { _1[:amount_cents] }
