@@ -266,7 +266,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       write("student")
       airwallex.refund_in_web_app(CardPayment.find_by!(group_class_place: place, status: "charged").intent_id, 2000)
       seeing = lambda do |cents, choice|
-        travel_to(at("15:00")) { Disagreements::Decide.new(place.reload.disagreement, choice: choice, decision: "The camera shows it.", by: staff, now: Time.current, by_hand_cents: cents).call }
+        travel_to(at("15:00")) { Disagreements::Decide.new(place.reload.disagreement, choice: choice, decision: "The camera shows it.", by: staff, now: Time.current, by_hand_cents: cents, by_hand_paid_by: "hicoach").call }
       end
       assert_equal "Nothing is decided yet. S$20 of this payment already went back at Airwallex. Choose again: only the rest is sent.", refused { seeing.(0, "refunded-60") }
       assert_equal [ nil, 0 ], [ place.reload.disagreement.decided_at, CardRefund.count ]
@@ -277,30 +277,64 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal [ [ 3000, "sent" ] ], CardRefund.pluck(:amount_cents, :status)
       assert_equal before - 3000, wallet_cents
       assert_equal "HiCoach looked into it. S$30 goes back to your card. The bank can take some days to show it. S$20 already went back to your card.", page("student").line
-      assert_equal "HiCoach looked into it. S$30 goes back to Lisa's card and comes off your wallet. S$20 already went back to Lisa's card.", page("coach").line
+      assert_equal "HiCoach looked into it. S$30 goes back to Lisa's card and comes off your wallet. S$20 already went back to Lisa's card. HiCoach pays it, so nothing comes off your wallet for it.", page("coach").line
       line = Student::PaymentLine.new(place.reload, lisa)
       assert_equal [ "S$50 charged to your card, S$20 went back, S$30 is going back", "S$50, S$20 back, S$30 going back" ], [ line.call, line.short ]
     end
   end
 
-  test "S$20 went back for the bank's enquiry before staff decided, and the other S$30 failed: recording the S$20 takes it off Daniel too" do
+  # The same S$20 made by hand can be told to HiCoach on two pages: Disagreements (who pays?) and Disputes (record it).
+  { "coach" => 2000, "hicoach" => 0 }.each do |paid_by, off|
+    test "S$20 went back by hand and staff say the #{paid_by} pays it: that S$20 comes off Daniel once or not at all, and can't be recorded for the bank's enquiry too" do
+      with_payments do |airwallex|
+        held(agree: false)
+        before = wallet_cents
+        write("student")
+        intent = CardPayment.find_by!(group_class_place: place, status: "charged").intent_id
+        enquiry = -> { Payments::Chargeback.new("dst_1", now: Time.current) }
+        airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "RFI", status: "ACCEPTED", amount_cents: 5000)
+        travel_to(at("12:00")) { enquiry.().call }
+        travel_to(at("12:30")) { airwallex.refund_in_web_app(intent, 2000) }
+        decided = lambda do |who|
+          travel_to(at("15:00")) do
+            Disagreements::Decide.new(place.reload.disagreement, choice: "refunded-60", decision: "The camera shows it.", by: staff, now: Time.current, by_hand_cents: 2000, by_hand_paid_by: who).call
+          end
+        end
+        assert_equal "Say who pays the S$20 that already went back at Airwallex.", refused { decided.(nil) }
+        decided.(paid_by)
+        assert_equal [ 3000, off ], place.reload.disagreement.values_at(:refunded_cents, :by_hand_coach_cents)
+        assert_equal before - 3000 - off, wallet_cents
+        whose = off.positive? ? "It comes off your wallet." : "HiCoach pays it, so nothing comes off your wallet for it."
+        assert_equal "HiCoach looked into it. S$30 goes back to Lisa's card and comes off your wallet. S$20 already went back to Lisa's card. #{whose}", page("coach").line
+        # The S$30 fails: the S$20 can't stand in for it either.
+        travel_to(at("15:05")) { CardRefundsJob.perform_now }
+        assert_equal [ [ 3000, "failed" ] ], CardRefund.pluck(:amount_cents, :status)
+        assert_equal "S$20 went back at Airwallex, and staff said who pays it when they decided the disagreement about this class. " \
+                     "It isn't recorded again, and HiCoach finds no other refund.", refused { travel_to(at("16:00")) { enquiry.().refunds_to_record(by: staff) } }
+        assert_equal before - 3000 - off, wallet_cents
+      end
+    end
+  end
+
+  test "S$20 went back by hand and Daniel pays it, then the bank takes the S$50 and HiCoach wins it back: never more than S$50 comes off him, and then nothing" do
     with_payments do |airwallex|
       held(agree: false)
       before = wallet_cents
       write("student")
       intent = CardPayment.find_by!(group_class_place: place, status: "charged").intent_id
-      enquiry = -> { Payments::Chargeback.new("dst_1", now: Time.current) }
-      airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "RFI", status: "ACCEPTED", amount_cents: 5000)
-      travel_to(at("12:00")) { enquiry.().call }
-      travel_to(at("12:30")) { airwallex.refund_in_web_app(intent, 2000) }
+      airwallex.refund_in_web_app(intent, 2000)
       travel_to(at("15:00")) do
-        Disagreements::Decide.new(place.reload.disagreement, choice: "refunded-60", decision: "The camera shows it.", by: staff, now: Time.current, by_hand_cents: 2000).call
-        CardRefundsJob.perform_now
+        Disagreements::Decide.new(place.reload.disagreement, choice: "unchanged", decision: "He was there.", by: staff, now: Time.current, by_hand_cents: 2000, by_hand_paid_by: "coach").call
       end
-      assert_equal [ [ 3000, "failed" ] ], CardRefund.pluck(:amount_cents, :status)
-      assert_equal before - 3000, wallet_cents
-      travel_to(at("16:00")) { enquiry.().record_refund(enquiry.().refunds_to_record(by: staff).map { _1.refund.id }, by: staff) }
-      assert_equal before - 5000, wallet_cents
+      assert_equal before - 2000, wallet_cents
+      bank = lambda do |status, clock|
+        airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 5000)
+        travel_to(at(clock)) { Payments::Chargeback.new("dst_1", now: Time.current).call }
+        wallet_cents
+      end
+      assert_equal before - 5000, bank.("REQUIRES_RESPONSE", "16:00")
+      # Whether staff's answer still stands then waits for Joshua, as for a lesson (M234): HiCoach pays it until he says.
+      assert_equal [ before, 0 ], [ bank.("WON", "17:00"), place.reload.disagreement.by_hand_coach_cents ]
     end
   end
 

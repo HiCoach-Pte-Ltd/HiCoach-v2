@@ -917,7 +917,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "S$40 went back for the enquiry before staff decided on the other S$40, which failed: recording the first takes it off too" do
+  test "S$40 went back for the enquiry before staff decided on the other S$40, which failed: Daniel pays both, each once" do
     story do
       taught
       report = disagree
@@ -925,17 +925,17 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       travel_to t("2026-12-17 12:30")
       refund_in_web_app(4000)
       travel_to t("2026-12-17 12:45")
-      Disagreements::Decide.new(report.reload, choice: "refunded-60", decision: "Decided.", by: @staff, now: Time.current, by_hand_cents: 4000).call
+      Disagreements::Decide.new(report.reload, choice: "refunded-60", decision: "Decided.", by: @staff, now: Time.current, by_hand_cents: 4000, by_hand_paid_by: "coach").call
       CardRefundsJob.perform_now
       assert_equal [ 4000, "failed" ], CardRefund.sole.then { [ _1.amount_cents, _1.status ] }
-      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 13:00"))
+      # Staff said that Daniel pays the first too.
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 13:00"))
       travel 30.minutes
-      record_refund
+      assert_match(/staff said who pays it/, record_refund)
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
       # The one that failed is still Sarah's, and nothing more comes off for it.
-      assert_equal "S$80 charged to your card, S$40 went back, S$40 couldn't be sent back", student_payment
       refund_in_web_app(4000)
-      record_refund
+      assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 15:00")), hicoach_keeps(@airwallex) ]
     end
   end
@@ -988,6 +988,51 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_select "td", text: /No other refund made/, count: 0
       refund_in_web_app(3000)
       assert_equal "S$80 is recorded as refunded for the bank's enquiry.", record_refund
+    end
+  end
+
+  # The same S$40 made by hand can be told to HiCoach on two pages: Disagreements (who pays?) and Disputes (record it).
+  { "coach" => 4000, "hicoach" => 0 }.each do |paid_by, off|
+    test "S$40 made by hand, the #{paid_by} pays it by the decision: it can't be recorded for the bank's enquiry too" do
+      story do
+        taught
+        report = disagree
+        dispute(%w[RFI ACCEPTED])
+        travel_to t("2026-12-17 12:30")
+        refund_in_web_app(4000)
+        travel_to t("2026-12-17 12:45")
+        Disagreements::Decide.new(report.reload, choice: "unchanged", decision: "Decided.", by: @staff, now: Time.current, by_hand_cents: 4000, by_hand_paid_by: paid_by).call
+        assert_equal fee_taken - off, in_wallet(t("2026-12-17 13:00"))
+        assert_equal "S$40 went back at Airwallex, and staff said who pays it when they decided the disagreement about this lesson. " \
+                     "It isn't recorded again, and HiCoach finds no other refund.", record_refund
+        assert_equal [ fee_taken - off, 0 ], [ in_wallet(t("2026-12-17 14:00")), CardDispute.sole.refunded_cents ]
+        # Another one is another one.
+        refund_in_web_app(4000)
+        assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund
+        assert_equal [ fee_taken - off - 4000, fee - 4000 + off ], [ in_wallet(t("2026-12-17 15:00")), hicoach_keeps(@airwallex) ]
+      end
+    end
+  end
+
+  test "S$40 recorded for the bank's enquiry, then the disagreement is decided: staff aren't asked who pays it, only for S$20 made since" do
+    story do
+      taught
+      report = disagree
+      dispute(%w[RFI ACCEPTED])
+      travel_to t("2026-12-17 12:30")
+      refund_in_web_app(4000)
+      record_refund
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 12:40"))
+      Disagreement.transaction do
+        decide(report, "unchanged")
+        assert_equal [ 0, nil ], report.reload.values_at(:by_hand_cents, :by_hand_coach_cents)
+        raise ActiveRecord::Rollback
+      end
+      other = refund_in_web_app(2000)
+      assert_equal "Nothing is decided yet. S$20 of this payment already went back at Airwallex. Say who pays it.", assert_raises(Admin::Refused) { decide(report, "unchanged") }.message
+      Disagreements::Decide.new(report.reload, choice: "unchanged", decision: "Decided.", by: @staff, now: Time.current, by_hand_cents: 2000, by_hand_paid_by: "coach").call
+      assert_equal [ [ other ], 2000 ], report.reload.values_at(:by_hand_refund_ids, :by_hand_coach_cents)
+      assert_equal [ fee_taken - 6000, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
     end
   end
 

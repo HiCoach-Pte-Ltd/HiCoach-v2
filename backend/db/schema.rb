@@ -587,6 +587,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "group_class_place_id"
     t.integer "charge_cents"
     t.integer "by_hand_cents", default: 0, null: false
+    t.integer "by_hand_coach_cents"
+    t.string "by_hand_refund_ids", default: [], null: false, array: true
     t.integer "made_up_cents", default: 0, null: false
     t.text "made_up_reason"
     t.datetime "made_up_at"

@@ -18,6 +18,9 @@ class Disagreement < ApplicationRecord
   #   it before and not used, credit_taken_back_minutes, is gone (Disagreements::GiveBack). With a coach who has left,
   #   credit bought in a package goes back as money too: it is part of refunded_cents, and card_refunds says how much.
   # by_hand_cents: what had gone back to the card at Airwallex before the decision, without HiCoach.
+  # by_hand_coach_cents: how much of that came off the coach, as staff said (M177): 0 when HiCoach pays it, nil when they
+  #   weren't asked.
+  # by_hand_refund_ids: Airwallex's ids of those refunds.
   # made_up_cents: what HiCoach then paid the coach because staff had sent back too much, with made_up_reason
   # (Disagreements::MakeUp).
   # - charged: for the coach. A lesson cancelled because the coach didn't show up went ahead after
