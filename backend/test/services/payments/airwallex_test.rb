@@ -256,7 +256,10 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
 
     @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "SUCCEEDED"))
-    assert_nil @gateway.capture("int_9", 7628)
+    assert_nil @gateway.capture("int_9", 7628), "it doesn't say how much was taken"
+
+    @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "SUCCEEDED", amount: 160, captured_amount: 80.5))
+    assert_equal 8050, @gateway.capture("int_9", 7628), "what was taken, not what was held"
 
     @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "CANCELLED"))
     assert_raises(Payments::Unavailable) { @gateway.capture("int_9", 7628) }

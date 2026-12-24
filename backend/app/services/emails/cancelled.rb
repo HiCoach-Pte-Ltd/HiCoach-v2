@@ -20,8 +20,10 @@ module Emails
   #
   #   lesson_hold_failed          a lesson HiCoach cancelled because no card was saved, or the payment couldn't be held
   #   class_place_lost            the same for a place in a class, when it was the last one in it
+  #
+  # And a lesson that gets another place or time, or that the coach asks to move (Emails::Moved).
   class Cancelled
-    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].freeze
+    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].concat(Moved::KINDS).freeze
     COACH_KINDS = %w[lesson_hold_failed class_place_lost].freeze
     CLASS_REASONS = %w[coach weather holiday too_few starter].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
@@ -38,7 +40,7 @@ module Emails
         notification.user_id != (notification.lesson || UrgentClass.place(notification))&.payer_id
     end
 
-    # Whether this notice says something was cancelled or is back on, that this email is about, to someone HiCoach can email.
+    # Whether this notice says something was cancelled, is back on or moves, that this email is about, to someone HiCoach can email.
     def self.wanted?(notification)
       about?(notification) && worth_it?(notification) && Emails.can_reach?(notification.user)
     end
@@ -55,6 +57,7 @@ module Emails
       when "lesson_hold_failed" then true
       # Read again as the email goes: somebody may have joined since.
       when "class_place_lost" then group_class(notification).joined.zero?
+      else Moved.wanted?(notification)
       end
     end
 
@@ -79,12 +82,13 @@ module Emails
     end
 
     # One email for what no phone was told of this cancellation; the notices a phone was told are marked as
-    # left out. So is one with nothing left to say: the holiday was taken away in the meantime. The email is
+    # left out. So is one with nothing left to say: the holiday was taken away in the meantime, or the lesson has
+    # moved again (Moved.old_news?). The email is
     # queued first and noted after, as Urgent.deliver does.
     def self.after_push(notification)
       return unless wanted?(notification)
 
-      told, untold = together(notification).partition { reached?(_1) || Push::Words.for(_1).nil? || never_knew?(_1) }
+      told, untold = together(notification).partition { reached?(_1) || Push::Words.for(_1).nil? || never_knew?(_1) || Moved.old_news?(_1) }
       mark(told, :email_skipped_at)
       return if untold.empty?
 
@@ -135,6 +139,8 @@ module Emails
 
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
+      return Moved.message(notifications.first) if Moved::KINDS.include?(notifications.first.kind)
+
       said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = words_for(notice)) && [ notice, words ] }
       return if said.empty?
 
