@@ -32,28 +32,15 @@ module Payments
     def what_for = { group_class_place: @lesson, amount_cents: @amount_cents }
     def name = "class"
 
-    # A child's other parent took the place before and gave it up: their hold is let go.
+    # A child's other parent took the place before and gave it up: their hold is let go. Money Airwallex took from them
+    # can't be: staff have it on their list, and the place gets a payment of its own.
     def open_payment
       payment = super
       return payment if payment.nil? || payment.payer_id == @payer.id
+      return payment.left_to_staff!(now: @now) && nil if payment.left_over_payment
 
       ReleaseHold.new(payment, now: @now).call
       nil
-    rescue Unavailable
-      raise unless payment && payment.payer_id != @payer.id && set_aside?(payment)
-    end
-
-    # Airwallex won't let go what it took, where it was only to hold it. Staff have that money to settle (Sync,
-    # LeftOverPayment); it was never this payer's, so their own card is held as if it weren't there.
-    def set_aside?(payment)
-      return false unless payment.intent_id && gateway.intent(payment.intent_id).status == "SUCCEEDED"
-
-      Sync.new(payment, now: @now).call
-      payment.with_lock do
-        next false unless payment.status == "needs_action" && payment.left_over_payment
-
-        payment.update!(status: "released", settled_at: @now)
-      end
     end
   end
 end

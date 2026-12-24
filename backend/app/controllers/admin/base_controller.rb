@@ -23,7 +23,7 @@ module Admin
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :list_as_left
+    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :out_of_reach, :list_as_left
 
     # The card holds check runs every 5 minutes; this late, staff are warned on every page.
     HOLDS_LATE_AFTER = 30.minutes
@@ -39,7 +39,7 @@ module Admin
     def current_staff
       return @current_staff if defined?(@current_staff)
 
-      user = session[:staff_user_id] && User.find_by(id: session[:staff_user_id])
+      user = session[:staff_user_id] && EndedWebSignIn.person(session[:staff_user_id], session)
       @current_staff = StaffMember.active_user?(user) && !::Identity::Access.refused?(user) && current_sign_in?(user) ? user : nil
     end
 
@@ -72,6 +72,7 @@ module Admin
 
     def sign_in_staff(user)
       SecurityEvent.signed_in(user, way: "google", place: "admin")
+      EndedWebSignIn.add(session)
       reset_session
       session[:staff_user_id] = user.id
       session[:staff_access_stamp] = ::Identity::Access.stamp(user)
@@ -79,6 +80,7 @@ module Admin
     end
 
     def sign_out_staff
+      EndedWebSignIn.add(session)
       reset_session
       @current_staff = nil
     end
@@ -107,6 +109,9 @@ module Admin
       end
       "Card holds last checked #{ago} ago: lessons may go unheld."
     end
+
+    # What was cancelled lately because Airwallex couldn't be reached.
+    def out_of_reach = @out_of_reach ||= OutOfReach.new(now: Time.current)
 
     # A button on a page that is out of date: back to that page, as it is now, saying so. An address that was
     # never on a page of the panel is still "not found".

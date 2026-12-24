@@ -35,7 +35,7 @@ class RainCredit extends StatelessWidget {
     void open() => showLessonSheet<void>(context, (_) => const _CreditSheet());
     return Align(
       alignment: Alignment.centerLeft,
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: label,
         excludeSemantics: true,
@@ -135,10 +135,11 @@ class _CreditLink extends StatelessWidget {
     final c = context.colors;
     return Align(
       alignment: Alignment.centerLeft,
-      child: Semantics(
+      child: HcTapSemantics(
         link: true,
         label: label,
         excludeSemantics: true,
+        onTap: onTap,
         child: HcPressable(
           onTap: onTap,
           builder: (context, pressed) => ConstrainedBox(
