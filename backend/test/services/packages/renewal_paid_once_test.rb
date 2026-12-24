@@ -412,6 +412,8 @@ module Packages
     end
 
     test "with some of the first still free, the app says before she buys another that it renews too, in its last hour in Home's words" do
+      # What a weekly lesson still asked for adds to the line: RenewsAgainTest.
+      RecurringSeries.where(payer: sarah, status: "waiting_for_coach").update_all(status: "declined")
       with_payments do |fake|
         first = first_package(fake)
         line = -> { Student::App::PackageLinkScreen.new(PackageLinks::Page.new(new_link, sarah, now: Time.current)).call.dig(:buy, :payment_line) }

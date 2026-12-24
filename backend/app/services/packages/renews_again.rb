@@ -31,11 +31,15 @@ module Packages
             .select { |_, minutes| minutes.positive? }
     end
 
-    # A weekly lesson the coach hasn't accepted yet has no lessons: the weeks that accepting it makes at once.
+    # A weekly lesson the coach hasn't accepted yet has no lessons, and keeps no credit: the weeks that accepting it makes
+    # at once, less the credit the payer has already.
     def self.asked_weekly_minutes(package, payer, now)
-      RecurringSeries.where(payer: payer, coach_profile_id: package.coach_profile_id, sport_id: package.sport_id, status: "waiting_for_coach")
-                     .reject(&:for_class?)
-                     .sum { Series::Extend.new(_1, now: now, links_take_time: false).weeks_to_make.size * _1.duration_minutes }
+      with = { coach_profile_id: package.coach_profile_id, sport_id: package.sport_id }
+      asked = RecurringSeries.where(payer: payer, status: "waiting_for_coach", **with).reject(&:for_class?)
+                             .sum { Series::Extend.new(_1, now: now, links_take_time: false).weeks_to_make.size * _1.duration_minutes }
+      return 0 if asked.zero?
+
+      [ asked - Credits.balance(payer_id: payer.id, now: now, **with).minutes, 0 ].max
     end
 
     # Nothing for a package bought by hand: what is owed is paid before it (PackageLinks::Page#owes?).
