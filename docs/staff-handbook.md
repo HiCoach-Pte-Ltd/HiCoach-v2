@@ -265,7 +265,9 @@ There is no button while the student's bank has the payment, because the student
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
-way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
+way?" under the refund, writes what they checked at Airwallex, and answers whether the student got this money from HiCoach:
+"Yes, HiCoach paid it", or "No, the bank's money covers it". Look before you press: if the bank takes the payment, a student
+who got it from HiCoach too has it twice and is asked for it, and one who didn't isn't. It leaves the list,
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a

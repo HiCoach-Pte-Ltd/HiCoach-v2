@@ -11,7 +11,8 @@
 # - failed: it didn't go through; failure_reason is Airwallex's reason, or that the student disputed the payment with
 #   their bank before it was sent. Staff send it again from the Disagreements page, or from the removed coach's page,
 #   with a new request_id once Airwallex has had it. Or they settle it by hand and say so (settled_by, settled_at,
-#   settled_note: what they checked at Airwallex). It stays failed, since the card never got it from here, but is
+#   settled_note: what they checked at Airwallex; hicoach_paid: whether the student got the money from HiCoach, else the
+#   bank's money covers it). It stays failed, since the card never got it from here, but is
 #   never sent again and waits for nobody. Marking it moves no money.
 #
 # by_hand_cents: how much of what went back at Airwallex without HiCoach this refund already takes into account

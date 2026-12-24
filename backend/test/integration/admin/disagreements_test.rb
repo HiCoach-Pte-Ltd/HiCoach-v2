@@ -229,7 +229,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
       CardRefundsJob.perform_now
       assert_not_waiting refund_again_admin_disagreement_path(disagreement)
-      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow"
+      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow", hicoach_paid: "yes"
       CardRefundsJob.perform_now
       assert_equal 4000, fake.refunds.values.sole[:amount_cents]
       assert_not_includes page, "Refunds that didn't go through"

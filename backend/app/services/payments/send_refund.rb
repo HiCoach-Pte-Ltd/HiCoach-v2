@@ -25,17 +25,24 @@ module Payments
     end
 
     # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
-    # money. note: what they checked at Airwallex. One Airwallex never gave us can have been made and its answer lost, so
+    # money. note: what they checked at Airwallex. hicoach_paid: whether the student got this money from HiCoach (true), or
+    # the bank's money covers it (false): what they owe for the lesson when the bank has the whole payment hangs on it
+    # (Packages::Chargeback). One Airwallex never gave us can have been made and its answer lost, so
     # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
     # twice. Raises Admin::Refused.
-    def self.by_hand!(refund, note:, by:, now:)
+    def self.by_hand!(refund, note:, hicoach_paid:, by:, now:)
       raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
       raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
+      raise Admin::Refused, "Say whether #{refund.paid.payer.name} got this money from HiCoach." if hicoach_paid.nil?
 
-      to_settle(refund, by) { nil }
+      to_settle(refund, by) do
+        unless hicoach_paid || refund.paid.card_disputes.any?(&:money_taken?)
+          raise Admin::Refused, "The bank gave nothing of this payment back, so its money can't cover this. Nothing was marked."
+        end
+      end
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
-      to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
-      ::Packages::PayBack.follow_up(refund)
+      to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note, hicoach_paid: hicoach_paid) }
+      new(refund).follow_up
       RefundedByHand.count_settled(refund)
       refund
     end
@@ -101,13 +108,13 @@ module Payments
       follow_up
     end
 
-    private
-
     # What the student owes a disputed package follows whether the money for a decided lesson reached them.
     def follow_up
       ::Packages::PayBack.follow_up(@refund)
       ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
     end
+
+    private
 
     # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
