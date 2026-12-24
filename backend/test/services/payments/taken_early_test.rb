@@ -908,6 +908,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
   end
 
+  test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(minutes: 120)
+    Credits::Settle.new(lesson, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    taken
+    %w[waiting_for_coach confirmed].each do |status|
+      lesson.update_columns(status: status)
+      assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    end
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
+  test "credit beside money taken early on the coach's link isn't reserved yet, for the coach, until she accepts" do
+    CoachStudent.create!(coach_profile: daniel, learner: learners(:sarah_koh), payer: sarah, joined_on: Date.new(2026, 12, 1))
+    CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    params = { student: { learner_id: learners(:sarah_koh).id, payer_id: sarah.id }, starts_at: t(START).iso8601, duration_minutes: 120, repeats: false,
+               place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student", title: "Serve" }
+    made = LessonLinks::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    @lesson = made.lesson
+    taken
+    assert_equal 0, lesson.reload.reserved_credit_minutes
+    assert_includes coach_reads, "1 h of credit once Sarah confirms, S$80 charged to Sarah's card"
+    LessonLinks::Confirm.new(made.reload, sarah, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
   test "her account is switched off with the lesson ahead: the money is her credit, and nothing more is taken" do
     taken
     Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)

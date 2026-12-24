@@ -190,4 +190,26 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
       assert_equal [ 3000, 6000, 6000, 6000 ], fake.captured.map(&:last).sort
     end
   end
+
+  # Left as it is before the answer, Marcus's S$60 would be taken after it, with nothing left to decide.
+  test "a disagreement about it isn't decided before the answer, whatever staff pick" do
+    short_class do |group_class, _|
+      place, later = group_class.places.sole, ended + 10.minutes
+      NoShowReport.create!(group_class_place: place, reported_by: users(:marcus), reported_at: ended - 30.minutes, status: "declined", answered_at: ended - 20.minutes)
+      disagreement = travel_to(ended) { Disagreements::Write.new(place.reload, user: users(:marcus), side: "student", text: "Nobody came.", now: ended).call }
+      decide = lambda do |choice|
+        travel_to(later) { Disagreements::Decide.new(disagreement.reload, choice: choice, decision: "Looked into it.", by: nina, now: later).call }
+      end
+      %w[unchanged refunded-60].each do |choice|
+        assert_equal "Nothing is decided yet. #{GroupClasses::WasHeld::ASK_FIRST}", assert_raises(Admin::Refused) { decide.(choice) }.message
+      end
+      assert_equal GroupClasses::WasHeld::ASK_FIRST, Disagreements::GiveBack.for(place.reload, now: later).problem
+      assert_nil disagreement.reload.decided_at
+
+      answer(group_class, held: true)
+      run_jobs(ended + 5.minutes)
+      decide.("refunded-60")
+      assert_equal [ 6000 ], CardRefund.pluck(:amount_cents)
+    end
+  end
 end

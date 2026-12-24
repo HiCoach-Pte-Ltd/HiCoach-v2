@@ -72,6 +72,18 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_nil UnpaidCharge.find_by(group_class_place: @place)
   end
 
+  test "staff read the S$80 once, before the class and after it, and Sarah's Payments calls it a class" do
+    taken
+    staff = -> { Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map { [ _1.label, _1.value ] } }
+    before = [ "Taken from the card before the class", "S$80" ]
+    assert_equal [ before ], staff.call
+    assert_match(/, taken before the class\z/, Student::PaymentHistory.new(sarah).months.sole.rows.sole.lines.last)
+
+    chloe_comes
+    finish
+    assert_equal [ before, [ "To go back to the card", "S$30, being sent by Airwallex" ], [ "Coach's earning", "S$47.20" ] ], staff.call
+  end
+
   test "Approve pressed again before HiCoach has heard of the S$80: no second screen opens, and it pays for the place" do
     @bank.intent_becomes(approval.start.fetch(:intent_id), "SUCCEEDED")
     told = assert_raises(Payments::Approval::Approved) { approval.start(shown_cents: 8000) }
