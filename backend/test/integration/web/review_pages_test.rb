@@ -91,6 +91,7 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
       get "/home"
       assert_includes response.body, "Change your review</a>"
 
+      travel 1.minute
       2.times do
         patch PAGE, params: { stars: "3", words: "" }
         assert_redirected_to PAGE
@@ -110,6 +111,32 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Your review of Daniel is deleted."
       assert_select "input[type=radio][checked]", 0
       assert_nil review
+    end
+  end
+
+  test "an older tab changes only what was changed on it: a name hidden since stays hidden" do
+    as_lisa("2026-12-12 12:30") do
+      post PAGE, params: { stars: "4", words: "Clear drills.\r\nOn time.", anonymous: "0" }
+      get PAGE
+      older = css_select("form.web-review input[type=hidden][name^=shown_]").to_h { [ _1["name"], _1["value"] ] }
+      assert_equal({ "shown_stars" => "4", "shown_words" => "Clear drills.\nOn time.", "shown_anonymous" => "0" }, older)
+
+      # In another tab, then in the older one: the words, and then the stars.
+      patch PAGE, params: { **older, stars: "4", words: older["shown_words"], anonymous: "1" }
+      patch PAGE, params: { **older, stars: "4", words: "Clear drills.", anonymous: "0" }
+      patch PAGE, params: { **older, stars: "5", words: "Clear drills.\r\nOn time.", anonymous: "0" }
+      assert_equal [ 5, "Clear drills.", true ], [ review.stars, review.words, review.anonymous ]
+
+      # Refused, the page still knows what it opened with.
+      patch PAGE, params: { **older, stars: "4", words: "a" * 601, anonymous: "0" }
+      assert_response :unprocessable_entity
+      assert_select "input[type=hidden][name=shown_words]" do |shown|
+        assert_equal older["shown_words"], shown.sole["value"]
+      end
+
+      # Unticked on a page that showed it ticked, the name comes back.
+      patch PAGE, params: { **older, shown_anonymous: "1", stars: "4", words: older["shown_words"], anonymous: "0" }
+      assert_not review.anonymous
     end
   end
 

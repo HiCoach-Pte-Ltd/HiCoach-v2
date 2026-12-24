@@ -1,8 +1,10 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/typed_text.dart';
 import 'lesson_details.dart';
 
@@ -39,10 +41,13 @@ Future<SeriesScope?> showSeriesScopeSheet(
 }
 
 /// A bottom sheet in the app's one style (Paper, a line border, round top).
-/// It appears without sliding when the phone asks for less motion.
+/// It appears without sliding when the phone asks for less motion. Taps wait
+/// until it has slid in: the second tap of a double tap on the button that
+/// opens it would close it again, or pick something in it.
 Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
   final c = context.colors;
-  return showModalBottomSheet<T>(
+  final overlay = Navigator.of(context).overlay!;
+  final answer = showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -57,8 +62,61 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (context) => HcTypedSheet(child: Builder(builder: builder)),
+    // The sheet ends above the keyboard, so what it scrolls to (the box being
+    // typed in) is never behind it. Inside there is no keyboard to add room for.
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: HcTypedSheet(child: Builder(builder: builder)),
+      ),
+    ),
   );
+  late final OverlayEntry shield;
+  shield = OverlayEntry(
+    builder: (_) => _TapShield(
+      onDone: () => shield
+        ..remove()
+        ..dispose(),
+    ),
+  );
+  overlay.insert(shield);
+  return answer;
+}
+
+/// Takes every tap for the time a double tap lasts, also with less motion.
+class _TapShield extends StatefulWidget {
+  const _TapShield({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  State<_TapShield> createState() => _TapShieldState();
+}
+
+class _TapShieldState extends State<_TapShield>
+    with SingleTickerProviderStateMixin {
+  late final _time = AnimationController(
+    vsync: this,
+    duration: kDoubleTapTimeout,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _time.forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const AbsorbPointer();
 }
 
 /// The small bar at the top of a sheet.
@@ -77,6 +135,57 @@ class SheetGrabber extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// What a sheet says, which scrolls, with its title ([top]) and its buttons
+/// ([foot]) in place around it. With large text or on a phone on its side
+/// those two would leave it a line or none, so the whole sheet scrolls.
+class LessonSheetBody extends StatelessWidget {
+  const LessonSheetBody({
+    super.key,
+    this.top = const [],
+    required this.page,
+    this.foot = const [],
+  });
+
+  final List<Widget> top;
+  final List<Widget> page;
+  final List<Widget> foot;
+
+  @override
+  Widget build(BuildContext context) {
+    final low = HcLayout.lowOf(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            if (!low) ...top,
+            Flexible(
+              key: const ValueKey('sheet-page'),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space16,
+                  children: [if (low) ...top, ...page, if (low) ...foot],
+                ),
+              ),
+            ),
+            if (!low) ...foot,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SeriesScopeSheet extends StatelessWidget {
@@ -139,10 +248,7 @@ class _SeriesScopeSheet extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Go back',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
+                  child: const Text('Go back'),
                 ),
               ],
             ),

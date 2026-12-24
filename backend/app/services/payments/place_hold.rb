@@ -23,8 +23,29 @@ module Payments
 
     def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
 
+    # When Airwallex can't be reached at the deadline, nobody is at fault: the hold is tried again until this long before the
+    # lesson, and then the coach decides (AskCoach).
+    LAST_TRY_BEFORE = 12.hours
+
+    def self.last_try(lesson) = lesson.starts_at - LAST_TRY_BEFORE
+
+    # When a payment that waits for the student's bank must be approved: the deadline, or the last try when Airwallex was
+    # reached only after the deadline, so the student couldn't have been asked before it. Someone who was asked before it
+    # keeps the deadline, also when they open the approval again after it, which starts a new payment.
+    def self.approve_by(occasion, payment)
+      by = deadline(occasion)
+      late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by) && !payment.told_before?(by)
+      late ? last_try(occasion) : by
+    end
+
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
+
+    # Booked before payments were on, by someone never set up to pay by card: nothing is held or taken for it. Not a payer
+    # moved from the old app, who has no card like one whose card didn't move, and not a lesson that came to need a card (MadeLonger).
+    def self.left_alone?(lesson)
+      !(lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1? || MadeLonger.at(lesson))
+    end
 
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
     def initialize(lesson, now:, payer: lesson.payer)
@@ -57,8 +78,12 @@ module Payments
     rescue Unavailable => e
       # Callers tell the student or coach only that it didn't work, so why is recorded here.
       Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
+      # A class place is noted by the job that asked for it.
+      KeepsFailures.not_done("Lesson #{@lesson.id}", e) if @lesson.is_a?(Lesson)
       tell_staff(e, payment) if payment && answered_no?(e)
-      raise
+      raise unless payment&.with_lock { counts_as_declined?(e, payment) && payment.update!(status: "failed", settled_at: @now) }
+
+      payment
     end
 
     private
@@ -67,13 +92,23 @@ module Payments
     # that ended there. Not when it can't be reached, is too busy or refuses HiCoach's key (MoneyWatchJob tells of that).
     def answered_no?(error) = error.status.to_i.between?(400, 499) && [ 401, 408, 429 ].exclude?(error.status)
 
+    # A card from the old app that Airwallex won't take is as good as declined: its payer is asked for another at once, not
+    # only once the lesson is lost (Joshua, M122; CardGrace). Airwallex is asked first that nothing came of the payment:
+    # the next day's try would hold the money twice.
+    def counts_as_declined?(error, payment)
+      payment.status == "starting" && error.is_a?(CardRefused) && @lesson.is_a?(Lesson) && @lesson.starts_at > @now &&
+        CardGrace.moved_card?(payment.payment_card, @now) && gateway.intent(payment.intent_id).status == "REQUIRES_PAYMENT_METHOD"
+    rescue Unavailable
+      false
+    end
+
     # It is asked again every few minutes and says the same, and nobody else would hear of it before the lesson is
     # cancelled. So each reason is told once for this card and this lesson, and kept with the payment. An open class
-    # place starts a new payment at each try (GroupClasses::GivePlaces), so the ones let go count too. One the bank
-    # declined ("failed") doesn't: staff weren't told of that.
+    # place starts a new payment at each try (GroupClasses::GivePlaces), so the ones let go count too, and so does one
+    # that counted as declined.
     def tell_staff(error, payment)
       reason = error.code || "refused"
-      told = @lesson.card_payments.exists?(payment_card_id: payment.payment_card_id, status: %w[starting released], failure_code: reason)
+      told = @lesson.card_payments.exists?(payment_card_id: payment.payment_card_id, status: %w[starting released failed], failure_code: reason)
       payment.update_columns(failure_code: reason)
       return if told
 
@@ -84,11 +119,11 @@ module Payments
     # another card may not help, so nobody is asked for one.
     def what_it_means(error, payment)
       about = "#{name} #{@lesson.id}, so no money is held and it may be cancelled. The payer: admin.hicoach.app/students/#{@payer.id}."
-      if error.status == 403 || payment.intent_id.nil?
+      if error.is_a?(CardRefused)
+        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
+      else
         "Airwallex refuses the payment itself, not the card, for #{about} It can be HiCoach's own access at Airwallex. " \
           "Ask nobody for a new card yet. Send this line to Claude"
-      else
-        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
       end
     end
 
@@ -128,7 +163,10 @@ module Payments
 
     # What a class's hold does differently (ClassHold): when it is, what it is for, how much, and its name.
     def occasion = @lesson
-    def what_for = { lesson: @lesson, amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents }
+    def what_for
+      pays = Lessons::Payment.new(@lesson, now: @now, confirming: @payer)
+      { lesson: @lesson, amount_cents: pays.card_cents, surcharge_cents: pays.surcharge_cents }
+    end
     def name = "lesson"
 
     def start
@@ -157,13 +195,23 @@ module Payments
       when "REQUIRES_CAPTURE" then return Hold.new(status: "held", failure_code: nil)
       when "REQUIRES_CUSTOMER_ACTION" then return Hold.new(status: "needs_action", failure_code: nil)
       when "SUCCEEDED"
-        if TakenEarly.for?(@lesson)
+        if TakenEarly.keeps?(payment)
           TakenEarly.record(payment, intent.amount_cents, now: @now)
           return
         end
       end
 
+      confirm(payment)
+    end
+
+    # Only a no to this very question is about the card. Not when the payment itself is in the way there (closed, say), or
+    # HiCoach's key lacks a right (403).
+    def confirm(payment)
       gateway.confirm_hold(payment.intent_id, customer_id: payment.payer.airwallex_customer_id, consent_id: payment.payment_card.consent_id)
+    rescue Unavailable => e
+      raise if !answered_no?(e) || e.status == 403 || e.code == "invalid_status_for_operation"
+
+      raise CardRefused.new(e.message, code: e.code, status: e.status)
     end
 
     def finish(payment, hold)

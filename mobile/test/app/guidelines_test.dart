@@ -150,6 +150,7 @@ void main() {
   for (final (side, name, route) in [
     ('student', 'Find a coach', Routes.studentFind),
     ('student', 'Your packages', Routes.studentPackages),
+    ('student', 'Payments', Routes.studentPayments),
     ('student', 'Your children', Routes.studentChildren),
     ('student', 'Notifications', Routes.studentNotices),
     ('student', 'a lesson', Routes.studentLesson('lsn_1')),

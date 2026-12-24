@@ -1,6 +1,6 @@
 # Records a notification for a person. Each is in-app; the kinds Push::Words has words for also go to
 # the person's phones (Push.send_for), and the few a student loses a lesson without are also emailed
-# (Emails::Urgent), as is a lesson or class the coach cancelled (Emails::Cancelled), unless the push reached one
+# (Emails::Urgent), as is a lesson or class the coach cancelled (Emails::Cancelled) or a lesson that moves (Emails::Moved), unless the push reached one
 # of their phones. A price change emails its own, one for
 # all its notices (Emails::PriceChange).
 module Notify
@@ -17,6 +17,13 @@ module Notify
     Emails::Cancelled.send_for(notification)
     Push.send_for(notification)
     notification
+  end
+
+  # The same about a Lesson, or about a student's place in a group class (GroupClassPlace).
+  def self.about(subject, user:, kind:, data: {})
+    return record(user: user, kind: kind, lesson: subject, data: data) if subject.is_a?(Lesson)
+
+    record(user: user, kind: kind, data: GroupClasses.place_data(subject).merge(data))
   end
 
   # Working out the side must never stop the notice, or the cancellation or charge it is recorded in,

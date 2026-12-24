@@ -17,7 +17,7 @@
 #   bash rehearsal.sh link      by hand only: make the one-time upload link for the AWS steps
 #   bash rehearsal.sh site      put the test site's newest code on the rehearsal site
 #   bash rehearsal.sh import X  run one step of the v1 import on the rehearsal site's database, where X is
-#                               dry | write | fill-dry | fill | check | credit | cards | files | empty (docs/deploy/rehearsal.md,
+#                               dry | write | fill-dry | fill | check | credit | cards | files | statements-dry | empty (docs/deploy/rehearsal.md,
 #                               "Running the import")
 #   bash rehearsal.sh stop      switch the database machine off between rehearsals
 #   bash rehearsal.sh start     switch it on again
@@ -32,7 +32,7 @@
 #   bash rehearsal.sh live key        show the public half of its encryption key
 #   bash rehearsal.sh live load       load v1's last copy beside the live database, as a second one named v1_copy
 #   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write |
-#                                     files | files-dry | files-write, on the live database
+#                                     files | files-dry | files-write | statements-dry | statements-write, on the live database
 #   bash rehearsal.sh live cards-list FILE   keep Airwallex's list of moved cards, uploaded to Cloud Shell as FILE
 #   bash rehearsal.sh live cards-lookup      ask Airwallex about each card in that list; writes nothing
 #   bash rehearsal.sh live status     what exists
@@ -138,6 +138,9 @@ use_live() {
   # The copies of v1's photos and videos (docs/deploy/joshua-steps.md, R), and where v2 keeps its own.
   FILES_BUCKET=hicoach-live-v1-files
   MEDIA_BUCKET=hicoach-live-media
+  # What each coach earned in the old app, a PDF each (docs/deploy/cutover.md, "Each coach's statement").
+  STATEMENTS_BUCKET=hicoach-live-v1-statements
+  STATEMENTS_JOB=hicoach-live-statements
   RUN_SA=hicoach-live-run@$PROJECT.iam.gserviceaccount.com
   # What this makes here. The live server's own secrets are only read, never made or deleted.
   SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD" "$V1_URL" "$CARDS_LIST")
@@ -151,10 +154,12 @@ WORK=""
 PARTS=()
 # 1 while Cloud SQL is reading the decrypted file: it must not be deleted under it.
 IMPORTING=0
+# 1 once the script has said why it ends.
+SAID=0
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
-halt() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
+halt() { printf '\nSTOPPED: %s\n' "$*" >&2; SAID=1; exit 1; }
 have() { "$@" > /dev/null 2>&1; }
 
 # A folder in memory for the key while it is used. It is wiped when the script ends, however it ends.
@@ -165,9 +170,15 @@ work_folder() {
 }
 
 tidy() {
+  local code=${1:-$?}
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     gpgconf --homedir "$WORK/gpg" --kill gpg-agent > /dev/null 2>&1 || true
     rm -rf "$WORK"
+  fi
+  # A command of Google's that failed without a word would leave Joshua with a screen that just ends.
+  if [ "$code" -ne 0 ] && [ "$SAID" = 0 ]; then
+    SAID=1
+    printf '\nSTOPPED: this ended before it was done. Run the same command again. The second time: send Claude the last ten lines.\n' >&2
   fi
   return 0
 }
@@ -473,7 +484,7 @@ SQL
     unset password
     return 0
   fi
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   if ! secret_exists "$V1_URL"; then
     printf 'postgres://%s:%s@%s/%s' "$V1_ROLE" "$password" "$address" "$V1_DATABASE" |
       keep_new_secret "$V1_URL"
@@ -545,6 +556,7 @@ make_import_account() {
 #   credit    bin/rails v1:credit_left                  whose credit in v1 didn't move, by id; writes nothing
 #   cards     bin/rails v1:cards_expected               who should have a saved card in v2; writes nothing
 #   files     bin/rails v1:files                         the names of the photos and videos to copy; writes nothing
+#   statements-dry   bin/rails v1:coach_statements       what coaches earned in v1, in counts, and the payments to look up; writes nothing
 #   empty     bin/rails db:schema:load                  empties the rehearsal v2, for another try
 # What the job prints is counts, v1 and v2 ids, never a name or an address (backend/lib/tasks/
 # v1_import.rake), and this shows it. HICOACH_REHEARSAL_DATABASE is what makes the import replace
@@ -560,8 +572,9 @@ run_import() {
     credit) tasks="v1:credit_left" ;;
     cards) tasks="v1:cards_expected" ;;
     files) tasks="v1:files" ;;
+    statements-dry) tasks="v1:coach_statements" ;;
     empty) tasks="db:schema:load" ;;
-    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | credit | cards | files | empty" ;;
+    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | credit | cards | files | statements-dry | empty" ;;
   esac
   step "The v1 import on the rehearsal site: $what"
   need_running
@@ -581,7 +594,7 @@ run_import() {
     --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
   [ -n "$image" ] || halt "The rehearsal site isn't there, so there is no code to run. Run: bash rehearsal.sh site"
   make_import_account
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   settings="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   settings="$settings|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   settings="$settings|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
@@ -622,18 +635,20 @@ run_import_job() {
   ended=$(date +%s)
   execution=$(gcloud run jobs executions list --job "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
     --sort-by='~metadata.creationTimestamp' --limit 1 --format='value(metadata.name)' 2> /dev/null || true)
-  # The job's lines reach the log a few seconds after it ends.
+  # The job's lines reach the log a few seconds after it ends. The app prints no address; Google's own lines about the
+  # statements' folder could name a file, which is a coach's.
   sleep 15
   say ""
   if [ -n "$execution" ]; then
     gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$IMPORT_JOB\" AND labels.\"run.googleapis.com/execution_name\"=\"$execution\"" \
-      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | grep -v '^$' || true
+      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | sed -E 's/[^[:space:]"/]+@[^[:space:]"]+/(address left out)/g' | grep -v '^$' || true
   fi
   say ""
   say "Step: $what. It took $((ended - started)) seconds. Send Claude everything between the two blank lines, and this line."
   if [ "$result" != 0 ]; then
     say "The step ended with an error. For check, that means a number failed (a line starting NO)."
     say "If nothing is printed above, wait a minute and tell Claude: the lines may not have reached the log yet."
+    SAID=1
     return 1
   fi
 }
@@ -647,8 +662,10 @@ run_import_job() {
 #   cards-dry, cards-write   bin/rails v1:cards    the moved cards, from the list kept by cards-list. Asks Airwallex about
 #                                            each, and writes only those it may charge
 #   files-dry, files-write   bin/rails v1:files    coaches' photos and videos, from the bucket of copies
-# The rest are the rehearsal's steps, by the same names. The cards and the files can also be moved on a later day, so
-# those steps run with the jobs on too.
+#   statements-dry, statements-write   bin/rails v1:coach_statements    a PDF for each coach of what they earned in v1, into a
+#                                            private bucket. Reads v1's copy only, and nobody is sent one
+# The rest are the rehearsal's steps, by the same names. The cards, the files and the statements can also wait for a later
+# day, so those steps run with the jobs on too.
 run_live_import() {
   local what=${1:-} money=0 people=0 settled="" given tasks write=0 word=yes warning="" typed workers
   local -a folder=()
@@ -665,7 +682,9 @@ run_live_import() {
     cards-write) tasks="v1:cards"; write=1; word="WRITE LIVE"; warning="This gives people in the live v2 the cards in Airwallex's list. The jobs then charge those cards." ;;
     files | files-dry) tasks="v1:files" ;;
     files-write) tasks="v1:files"; write=1; word="WRITE LIVE"; warning="This puts coaches' photos and videos in the live v2, for everyone to see." ;;
-    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write | files | files-dry | files-write" ;;
+    statements-dry) tasks="v1:coach_statements" ;;
+    statements-write) tasks="v1:coach_statements"; write=1; word="WRITE STATEMENTS"; warning="This writes a PDF for each coach, with their name and what they earned, into the private folder gs://$STATEMENTS_BUCKET. PDFs from an earlier time are deleted first. Nobody is sent one." ;;
+    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write | files | files-dry | files-write | statements-dry | statements-write" ;;
   esac
   for given in "${@:2}"; do
     if [ "$what" = empty ] && [[ $given =~ ^rows=([0-9]+)$ ]]; then money=${BASH_REMATCH[1]}
@@ -675,9 +694,13 @@ run_live_import() {
   done
   step "The v1 import on the LIVE server: $what"
   need_running
-  if [[ $what == files-* ]]; then one_at_a_time "$FILES_JOB"; else one_at_a_time "$IMPORT_JOB"; fi
+  case "$what" in
+    files-*) one_at_a_time "$FILES_JOB" ;;
+    statements-write) one_at_a_time "$STATEMENTS_JOB" ;;
+    *) one_at_a_time "$IMPORT_JOB" ;;
+  esac
   # With the jobs on, imported lessons would be charged and people told before the check has passed.
-  if [[ $what != cards* && $what != files* ]]; then
+  if [[ $what != cards* && $what != files* && $what != statements* ]]; then
     workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
       halt "Couldn't see whether the jobs are off. Nothing was changed. Tell Claude."
     if grep -q "$WORKER" <<< "$workers"; then
@@ -733,11 +756,46 @@ run_live_import() {
     gcloud storage buckets add-iam-policy-binding "gs://$MEDIA_BUCKET" \
       --member="serviceAccount:$IMPORT_SA" --role=roles/storage.objectUser > /dev/null
   fi
+  if [ "$what" = statements-write ]; then
+    make_statements_folder
+    # A job of its own, so no other step has that folder. The code runs as user 1000 (backend/Dockerfile), so the folder is theirs.
+    IMPORT_JOB=$STATEMENTS_JOB
+    folder=(--add-volume "name=v1-statements,type=cloud-storage,bucket=$STATEMENTS_BUCKET,mount-options=uid=1000;gid=1000"
+      --add-volume-mount "volume=v1-statements,mount-path=/v1-statements")
+    settings="$settings|V1_STATEMENTS_DIR=/v1-statements"
+  fi
   gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
     --image "$image" --command ./bin/rails --args "$tasks" --service-account "$IMPORT_SA" \
     --set-cloudsql-instances "$CLOUD_SQL" --max-retries 0 --task-timeout 30m --memory 2Gi \
     ${folder[@]+"${folder[@]}"} --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
   run_import_job "$what"
+  if [ "$what" = statements-write ]; then
+    say "The PDFs: https://console.cloud.google.com/storage/browser/$STATEMENTS_BUCKET?project=$PROJECT"
+    say "Google deletes them there after 30 days."
+  fi
+}
+
+# The private folder for the coaches' statements, empty. They hold real names and money, and each file's name is the
+# coach's address. A coach who gets none this time mustn't keep the one from before.
+make_statements_folder() {
+  local there
+  if have gcloud storage buckets describe "gs://$STATEMENTS_BUCKET"; then
+    # Of an empty folder gcloud says "One or more URLs matched no objects." (its own code, version of 24 Dec 2026).
+    if there=$(gcloud storage ls "gs://$STATEMENTS_BUCKET/**" 2>&1); then
+      gcloud storage rm "gs://$STATEMENTS_BUCKET/**" --quiet > /dev/null 2>&1 ||
+        halt "The PDFs from an earlier time couldn't be deleted, so no new ones were made. Tell Claude."
+    elif [[ $there != *"matched no objects"* ]]; then
+      halt "Couldn't see whether PDFs from an earlier time are still there, so no new ones were made. Run it again."
+    fi
+  else
+    gcloud storage buckets create "gs://$STATEMENTS_BUCKET" --project "$PROJECT" --location="$REGION" \
+      --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
+  fi
+  work_folder
+  printf '%s\n' '{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30}}]}' > "$WORK/statements.json"
+  gcloud storage buckets update "gs://$STATEMENTS_BUCKET" --lifecycle-file="$WORK/statements.json" > /dev/null
+  gcloud storage buckets add-iam-policy-binding "gs://$STATEMENTS_BUCKET" \
+    --member="serviceAccount:$IMPORT_SA" --role=roles/storage.objectUser > /dev/null
 }
 
 # Airwallex's list of moved cards (docs/deploy/joshua-steps.md, Q) is kept as a secret: it holds no card number, but
@@ -808,11 +866,11 @@ remove_live_copy() {
   step "Delete v1's copy from the LIVE database machine"
   say "This deletes the database $V1_DATABASE, its login $V1_ROLE, its secrets, Airwallex's list, the import's jobs and the bucket."
   say "It does not touch HiCoach's live database, its backups, or anything on AWS."
-  say "After it, no more cards, photos or videos can be moved from v1. If any are still to come, wait."
+  say "After it, no more cards, photos or videos can be moved from v1, and no coach's statement can be made. If any are still to come, wait."
   local typed secret job
   read -r -p "Type $V1_DATABASE to delete it, or anything else to stop: " typed
   [ "$typed" = "$V1_DATABASE" ] || halt "Nothing was deleted."
-  for job in "$IMPORT_JOB" "$FILES_JOB" "$LOOKUP_JOB"; do
+  for job in "$IMPORT_JOB" "$FILES_JOB" "$LOOKUP_JOB" "$STATEMENTS_JOB"; do
     gcloud run jobs delete "$job" --project "$PROJECT" --region "$REGION" --quiet || true
   done
   gcloud sql databases delete "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" --quiet || true
@@ -830,6 +888,9 @@ remove_live_copy() {
   say "The live database's backups hold it for up to 14 more days, then Google deletes them."
   if have gcloud storage buckets describe "gs://$FILES_BUCKET"; then
     say "The copies of v1's photos and videos are still there. To delete them: gcloud storage rm -r gs://$FILES_BUCKET"
+  fi
+  if have gcloud storage buckets describe "gs://$STATEMENTS_BUCKET"; then
+    say "The coaches' statements are still there. Once each coach has theirs: gcloud storage rm -r gs://$STATEMENTS_BUCKET"
   fi
 }
 
@@ -856,7 +917,7 @@ deploy_site() {
     say "Everything else is ready. Tell Claude, then run: bash rehearsal.sh site"
     return 0
   fi
-  address=$(private_address)
+  address=$(private_address) || { SAID=1; exit 1; }
   urls="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
   urls="$urls|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   urls="$urls|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
@@ -1050,12 +1111,13 @@ print("kind %s: %s" % (kind, line) if line else "kind %s" % kind)'
 # Runs when load ends, however it ends. The decrypted file is deleted, unless Cloud SQL may still
 # be reading it: then it stays, and the next load deletes it once Cloud SQL has finished.
 load_exit() {
+  local code=$?
   if [ "$IMPORTING" = 1 ]; then
     printf '\nThe opened file was left in the private bucket because Cloud SQL may still be reading it.\nRun load again in 10 minutes: it deletes that file once Cloud SQL has finished.\n' >&2
   else
     gcloud storage rm "gs://$BUCKET/decrypted/v1.sql.gz" --quiet > /dev/null 2>&1 || true
   fi
-  tidy
+  tidy "$code"
 }
 
 load_copy() {
@@ -1077,7 +1139,7 @@ load_copy() {
   step "The encrypted backup file"
   say "If Claude gave you a block of download addresses: paste all of it at once (it doesn't show,"
   say "but each line is counted as it lands), then press Enter until this moves on."
-  say "If the file was uploaded by hand with an upload link: just press Enter."
+  [ "$LIVE" = 1 ] || say "If the file was uploaded by hand with an upload link: just press Enter."
   while IFS= read -r -s line; do
     line=${line//[[:space:]]/}
     [ -n "$line" ] || break
@@ -1999,6 +2061,7 @@ case "${1:-}" in
   *)
     say "Use: bash rehearsal.sh setup | key | load | link | site | import | stop | start | status | counts | destroy"
     say "The steps are in docs/deploy/rehearsal.md."
+    SAID=1
     exit 1
     ;;
 esac

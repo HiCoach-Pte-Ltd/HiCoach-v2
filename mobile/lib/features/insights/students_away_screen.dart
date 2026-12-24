@@ -7,10 +7,12 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 import '../payments/wallet_frame.dart';
@@ -123,16 +125,14 @@ class _Frame extends StatelessWidget {
     }
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          HcPageBand(
-            onBack: () => leavePage(context, Routes.schedule),
-            title: 'Students away',
-            below: period,
-            joined: joined,
-          ),
-          Expanded(child: child),
-        ],
+      body: HcPageTop(
+        top: HcPageBand(
+          onBack: () => leavePage(context, Routes.schedule),
+          title: 'Students away',
+          below: period,
+          joined: joined,
+        ),
+        page: child,
       ),
     );
   }
@@ -379,6 +379,7 @@ class _DetailCard extends StatelessWidget {
                 child: Text(
                   d.line,
                   key: const ValueKey('away-line'),
+                  semanticsLabel: SgFormat.spoken(d.line),
                   style: HiCoachText.labelStrong.copyWith(color: color),
                 ),
               ),
@@ -464,6 +465,7 @@ class _Line extends StatelessWidget {
             children: [
               Text(
                 amount,
+                semanticsLabel: SgFormat.spoken(amount),
                 style: HiCoachText.bodyStrong.copyWith(color: color),
               ),
               if (count != null) Text(count!, style: small),

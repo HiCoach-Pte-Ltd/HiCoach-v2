@@ -155,6 +155,162 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
+  # The payer's words, then the coach's.
+  def said(kind) = Notification.where(kind: kind).index_by(&:user).values_at(sarah, users(:daniel)).map(&:body)
+  def paid(subject) = Student::PaymentLine.new(subject.class.find(subject.id), sarah).call
+
+  test "money that may have been taken, with Airwallex out of reach: nobody reads that nothing was charged until it is known" do
+    lesson = booked
+    with_payments do |fake|
+      place, class_intent = place_form(fake)
+      intent = travel_to(t("2026-12-12 10:02")) { Payments::Approval.new(lesson.reload, sarah, now: Time.current).start.fetch(:intent_id) }
+      [ intent, class_intent ].each { fake.intent_becomes(_1, "SUCCEEDED") }
+      fake.down = true
+      at = Payments::ClassHold.deadline(place.group_class) + 30.minutes
+      jobs(at)
+      assert_equal %w[cancelled cancelled], [ lesson.reload.status, place.reload.status ]
+
+      assert_equal [ "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
+                     "HiCoach is still checking the payment. You can book it again.",
+                     "HiCoach couldn't reach the bank to hold Sarah's payment, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. " \
+                     "HiCoach is still checking the payment." ], said("lesson_hold_failed")
+      student, coach = said("class_place_lost")
+      assert_match(/\AHiCoach couldn't reach the bank to hold the payment for your place in .+, so it's given up\. HiCoach is still checking the payment\. You can join again if there is still space\.\z/, student)
+      assert_match(/\AHiCoach couldn't reach the bank to hold Sarah's payment, so Sarah's place in .+ is given up\. HiCoach is still checking the payment\.\z/, coach)
+
+      pages = lambda do |now|
+        found = Lesson.find(lesson.id)
+        [ Student::LessonPage.new(found, sarah, now: now).intro, Coach::LessonDetails.new(found.coach_profile, found, now: now).call.dig(:payment, :line) ]
+      end
+      assert_equal [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. HiCoach is still checking the payment.",
+                     "HiCoach is still checking the payment" ], pages.call(at)
+      assert_equal [ "HiCoach is still checking the payment" ] * 2, [ lesson, place ].map { paid(_1) }
+
+      # Heard since: the lesson's money is credit, and what was taken for the class goes back to her card (M127).
+      fake.down = false
+      jobs(at + 1.hour)
+      student, coach = pages.call(at + 1.hour)
+      assert_equal "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. The S$80 already taken from your card " \
+                   "came back as 1 h of credit for booked or new lessons with Daniel.", student
+      assert_match "S$80 charged to Sarah's card", coach
+      assert_equal "S$60 charged to your card, S$60 is going back", paid(place)
+    end
+  end
+
+  test "the same for a lesson credit paid part of: the page says what became of the money, not that nothing was charged" do
+    lesson = booked(reserved_credit_minutes: 30)
+    with_payments do |fake|
+      fake.intent_becomes(open_form(fake, lesson), "SUCCEEDED")
+      fake.down = true
+      jobs(deadline + 30.minutes)
+      fake.down = false
+      jobs(deadline + 1.hour)
+      assert_match(/so it's cancelled\. The S\$40 already taken from your card came back as 30 min of credit for booked or new lessons with Daniel\. 0\.5 credits refunded/,
+                   Student::LessonPage.new(Lesson.find(lesson.id), sarah, now: deadline + 1.hour).intro)
+    end
+  end
+
+  test "money that wasn't taken after all: the lesson's page says so once Airwallex answers" do
+    lesson = booked
+    with_payments do |fake|
+      open_form(fake, lesson)
+      fake.down = true
+      jobs(deadline + 30.minutes)
+      page = -> { Student::LessonPage.new(Lesson.find(lesson.id), sarah, now: deadline + 1.hour).intro }
+      assert_match "HiCoach is still checking the payment.", page.call
+      fake.down = false
+      jobs(deadline + 40.minutes)
+      assert_match "Nothing was charged, and nothing is wrong with your card.", page.call
+    end
+  end
+
+  test "an answer that can't be read at the deadline: nobody reads that nothing was charged" do
+    lesson = booked
+    with_payments do |fake|
+      open_form(fake, lesson)
+      fake.define_singleton_method(:intent) { |_| raise KeyError, "odd" }
+      travel_to(deadline + 30.minutes) { CardHoldsJob.perform_now }
+      student, coach = said("lesson_hold_failed")
+      assert_equal "We couldn't hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
+                   "HiCoach is still checking the payment. You can book it again.", student
+      assert_equal "Sarah's payment couldn't be held, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. HiCoach is still checking the payment.", coach
+    end
+  end
+
+  # Money taken early pays for a place still ahead (M141). Sarah gave hers up, and took it again before the
+  # job ran, to be paid for anew (Payments::TakenEarly.taken_again): the first money goes back (Payments::PlaceMoneyBack).
+  def taken_then_anew(fake)
+    place, intent = place_form(fake)
+    fake.intent_becomes(intent, "SUCCEEDED")
+    jobs(t("2026-12-12 10:10"))
+    place.update!(status: "cancelled", cancelled_at: t("2026-12-12 10:12"))
+    place.update!(status: "confirmed", cancelled_at: nil)
+    place
+  end
+
+  { "" => "The S$60 already taken from your card goes back to it. ", " and staff have settled" => "" }.each do |settled, money|
+    test "money known to be taken for a class place#{settled}, and the card then says no: nobody reads that it wasn't approved, or that nothing was charged" do
+      with_payments do |fake|
+        place = taken_then_anew(fake)
+        fake.decline_with = "insufficient_funds"
+        LeftOverPayment.sole.update!(settled_at: t("2026-12-13 10:00")) if settled.present?
+        jobs(Payments::ClassHold.deadline(place.group_class))
+
+        assert_equal %w[cancelled card], [ place.reload.status, place.cancelled_reason ]
+        student, coach = said("class_place_lost")
+        assert_match(/\AWe couldn't hold the payment for your place in .+, so the place is given up\. #{Regexp.escape(money)}You can join again if there is still space\.\z/, student)
+        assert_match(/\ASarah's payment couldn't be held, so Sarah's place in .+ is given up\.\z/, coach)
+      end
+    end
+  end
+
+  test "a place that is the other parent's now: money taken from the first parent isn't said to be hers" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    with_payments do |fake|
+      place, intent = place_form(fake)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      jobs(t("2026-12-12 10:10"))
+      place.update!(payer: lisa)
+      fake.down = true
+      2.times { |n| jobs(Payments::ClassHold.last_try(place.group_class) + n.minutes) } # the first gives the money to staff
+
+      assert_equal %w[cancelled out_of_reach], [ place.reload.status, place.cancelled_reason ]
+      Notification.where(kind: "class_place_lost").tap { assert_equal 2, _1.count }.each { assert_includes _1.body, "Nothing was charged, and nothing is wrong with" }
+      assert_equal "Nothing charged", Student::PaymentLine.new(place, lisa).call
+    end
+  end
+
+  test "money taken twice for a place, and staff have settled neither: all of it goes back, and the email says so" do
+    with_payments do |fake|
+      place = taken_then_anew(fake)
+      first = LeftOverPayment.sole
+      again = first.card_payment.dup
+      again.update!(status: "needs_action", intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      assert_includes said("class_place_lost").first, "The S$120 already taken from your card goes back to it."
+    end
+  end
+
+  test "money taken twice for a place, and staff have settled one of them: the other goes back" do
+    with_payments do |fake|
+      place = taken_then_anew(fake)
+      first = LeftOverPayment.sole
+      first.update!(settled_at: t("2026-12-13 10:00"))
+      again = first.card_payment.dup
+      again.update!(status: "needs_action", intent_id: "int_again")
+      LeftOverPayment.record(again, 6000, first.why)
+      GroupClasses::PlaceLost.new(place, now: Payments::ClassHold.deadline(place.group_class)).call
+
+      student, coach = said("class_place_lost")
+      assert_includes student, "The S$60 already taken from your card goes back to it."
+      assert_no_match(/checking|charged/, coach)
+      assert_equal "The S$60 already taken from your card goes back to it", paid(place)
+    end
+  end
+
   test "a bank that asks only at the deadline: nobody reads that they didn't approve in time" do
     lesson = booked
     with_payments do |fake|
@@ -250,6 +406,46 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
+  # Airwallex can't say once whether the payment was approved, just as it is due.
+  def asked_in_vain(fake, job, at)
+    fake.define_singleton_method(:intent) do |_|
+      singleton_class.remove_method(:intent)
+      raise Payments::Unavailable, "one bad answer"
+    end
+    travel_to(at) { job.perform_now }
+    assert_equal [ [], 1 ], [ fake.captured, fake.held.size ], "the approved money is still there"
+    travel_to(at + 5.minutes) { job.perform_now }
+  end
+
+  test "a lesson that ended isn't called unpaid for one bad answer about its approval" do
+    lesson = booked
+    with_payments do |fake|
+      fake.approve(open_form(fake, lesson))
+      asked_in_vain(fake, CardChargesJob, ends)
+      assert_equal [ [ 8000 ], "completed", 7612 ], [ fake.captured.map(&:last), lesson.reload.status, cents(lesson) ]
+      assert_equal [ 0, 0 ], [ UnpaidCharge.count, told(sarah, "lesson_unpaid") ]
+    end
+  end
+
+  test "nor is a late cancellation that is charged" do
+    lesson = booked
+    with_payments do |fake|
+      fake.approve(open_form(fake, lesson))
+      travel_to(deadline + 1.hour) { Lessons::CancelByStudent.new(sarah, lesson.reload, scope: "this_lesson", now: Time.current).call }
+      asked_in_vain(fake, CardChargesJob, deadline + 1.hour)
+      assert_equal [ [ 8000 ], 0, 0 ], [ fake.captured.map(&:last), UnpaidCharge.count, told(sarah, "lesson_unpaid") ]
+    end
+  end
+
+  test "nor is a class that ended" do
+    with_payments do |fake|
+      _, intent = place_form(fake)
+      fake.approve(intent)
+      asked_in_vain(fake, ClassPaymentsJob, t("2026-12-16 09:00"))
+      assert_equal [ [ 6000 ], 0, 0 ], [ fake.captured.map(&:last), UnpaidCharge.count, told(sarah, "class_unpaid") ]
+    end
+  end
+
   test "a place in a class is kept, waits as a lesson does, and is charged when the class ends" do
     with_payments do |fake|
       place, intent = place_form(fake)
@@ -318,15 +514,33 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
-  test "money taken from the first parent for a place that is the other's now is there for staff, once" do
+  { "Airwallex can't be reached" => Payments::OutOfReach, "its answer can't be read" => KeyError }.each do |what, error|
+    test "the other parent's place doesn't wait for the first parent's payment when #{what}" do
+      lisa = users(:lisa)
+      give_card(lisa)
+      with_payments do |fake|
+        place, intent = place_form(fake)
+        place.update!(payer: lisa)
+        real = fake.method(:intent)
+        fake.define_singleton_method(:intent) { |id| id == intent ? raise(error, "odd") : real.call(id) }
+        jobs(t("2026-12-12 10:10"))
+        assert_equal [ [ lisa, 6000 ] ], CardPayment.where(status: "held").map { [ _1.payer, _1.amount_cents ] }
+        assert_equal "confirmed", place.reload.status
+      end
+    end
+  end
+
+  test "money taken from the first parent for a place that is the other's now goes back to them, once, and the other's card is held" do
     lisa = users(:lisa)
     give_card(lisa)
     with_payments do |fake|
       place, intent = place_form(fake)
       fake.intent_becomes(intent, "SUCCEEDED")
       place.update!(payer: lisa)
-      2.times { jobs(t("2026-12-12 10:10")) }
+      [ "2026-12-12 10:10", "2026-12-12 10:15", "2026-12-15 08:00" ].each { jobs(t(_1)) }
+      assert_equal [ "confirmed", [ lisa ], 1 ], [ place.reload.status, CardPayment.where(status: "held").map(&:payer), fake.held.size ]
       assert_equal [ [ intent, sarah ] ], LeftOverPayment.all.map { [ _1.card_payment.intent_id, _1.card_payment.payer ] }
+      assert_equal [ [ sarah, LeftOverPayment.sole.amount_cents ] ], CardRefund.all.map { [ _1.card_payment.payer, _1.amount_cents ] }
     end
   end
 

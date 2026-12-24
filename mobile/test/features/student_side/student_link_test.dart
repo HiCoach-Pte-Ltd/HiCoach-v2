@@ -11,6 +11,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../links/links_test.dart' show FakeSharing, tapText, typeIn;
@@ -52,11 +53,12 @@ Map<String, dynamic> _closed(String title, List<String> lines) => _link({
 });
 
 const _accepted = 'Daniel has been told. See you on Wed 16 Dec, 8:00 am.';
-const _cardLine = 'Lessons are paid by card. Nothing is taken when you add it.';
+const _cardLine =
+    'Lessons are paid by card. Nothing is taken when you add your card.';
 const _cardUrl =
     'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
 const _approveLine =
-    'Your bank wants to approve this payment with you. Approve it, then '
+    'Your bank wants you to approve this payment. Approve it, then '
     'confirm again.';
 const _firstLesson = '00000000-0000-4000-8000-000000000701';
 const _approveUrl =
@@ -395,6 +397,7 @@ void main() {
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
         'shown_cents': 8000,
+        'shown_place': '',
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });
@@ -447,7 +450,50 @@ void main() {
         'learner_name': 'Chloe',
         'birth_year': 2016,
         'shown_cents': 8000,
+        'shown_place': 'Kallang Tennis Centre',
       });
+    });
+
+    testPhone('another place typed over the picked one and not picked: Accept '
+        'waits', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              placesReply(o) ??
+              switch ((o.method, o.path)) {
+                ('GET', _path) => jsonReply(
+                  200,
+                  _asking(search: true, picked: true),
+                ),
+                ('POST', '$_path/accept') => jsonReply(200, {
+                  'notice': _accepted,
+                  'lesson_link': _booked,
+                }),
+                _ => null,
+              },
+        ),
+      );
+      await typeIn(t, 'Where would you like the lesson?', 'Bishan');
+      await pause(t);
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
+      expect(
+        find.text(
+          'Pick the place from the suggestions, or clear what you typed to keep '
+          'Kallang Tennis Centre.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Bishan'), findsOneWidget);
+
+      await typeIn(t, 'Where would you like the lesson?', '');
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(_sent(app)['shown_place'], 'Kallang Tennis Centre');
     });
 
     testPhone('blocked: the line, and its button opens "Your card"', (t) async {
@@ -815,6 +861,8 @@ void main() {
       ),
     );
     await _askToDecline(t);
+    expectWayOut(t, 'Keep it');
+    expectDangerButton(t, 'Decline');
     app.adapter.hold = gate.future;
     await _confirmDecline(t);
     await t.tap(_decline.last, warnIfMissed: false);

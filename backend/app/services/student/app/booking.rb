@@ -70,11 +70,13 @@ module Student
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
       # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
       # why it can't be used (null with no code, or no time picked). shown_cents is what the card pays as this says it,
-      # which the app sends back with the request; the weekly question has its own, for a yes.
+      # which the app sends back with the request; the weekly question has its own, for a yes. card_line and steps are
+      # the screen's for this request: with no card saved, whether one is needed depends on what credit pays.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
-        return { money_line: money_line, promo_line: book.promo_line, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
+        card = { card_line: page.card_line(book), steps: page.steps(book) }
+        return { money_line: money_line, promo_line: book.promo_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
@@ -82,7 +84,7 @@ module Student
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         on_credit = page.weekly_credit_line(book)
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: money_line, promo_line: book.promo_line, shown_cents: book.shown_cents,
+        { money_line: money_line, promo_line: book.promo_line, **card, shown_cents: book.shown_cents,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
@@ -110,7 +112,7 @@ module Student
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       # none_line: in place of the card screen's own.
       def self.asking(page, book, weekly:, card:)
-        { steps: page.steps, line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with(book)), times: page.asking_times(book.asked, weekly: weekly),
+        { steps: page.steps(book), line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with(book)), times: page.asking_times(book.asked, weekly: weekly),
           money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" "), shown_cents: book.shown_cents }
       end
 
@@ -136,6 +138,7 @@ module Student
       # favourite: whether the login keeps the coach in "Your favourites" (slice 11, piece 7), for the app's heart;
       # heart_label: its name for a screen reader, which says what pressing it does; heart: whether the screen
       # shows it (slice 11, piece 8): while the coach can be added, or to take away one already kept.
+      # about: what the coach wrote about themselves, under about_heading; both nil when they wrote nothing.
       # message_label: "Message Daniel", which opens the chat with the coach.
       def self.coach(page)
         coach = page.coach
@@ -143,6 +146,7 @@ module Student
         { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url,
           video_url: video_url, video_label: (page.video_label if video_url),
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels,
+          about_heading: (page.about_heading if page.about), about: page.about,
           favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart?,
           message_label: page.message_label, reply_line: page.reply_time_line }
       end
@@ -168,7 +172,8 @@ module Student
 
       # state: open, closed, stopped or owes (a lesson unpaid). state_line says why the times can't be asked for;
       # for owes, web_label and web_url open hicoach.app's card page, and for stopped, HiCoach's WhatsApp chat.
-      # With no card yet the times are asked for as usual, and sending is refused with card_needed.
+      # With no card yet the times are asked for as usual, and sending is refused with card_needed, unless credit pays
+      # for all of it.
       def self.state(page)
         state = page.state
         line = { closed: page.closed_line, stopped: page.stopped_line, owes: page.owes_line }[state]

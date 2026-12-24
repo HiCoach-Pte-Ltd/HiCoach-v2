@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -214,6 +215,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
         _credit = found.credit;
         _nothingFor = found.suggestions.isEmpty ? typed : null;
       });
+      _showAnswer();
     } on ApiError catch (e) {
       if (!mounted || asked != _asked) return;
       // With place search down the server takes the typed words as they are.
@@ -221,10 +223,33 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
         _searchDown = e.status == 503;
         _note = e.status == 503 || e.status == 429 ? e.message : null;
       });
+      _showAnswer();
     } on FormatException {
       // An answer the app can't read: the box stays a plain one.
     }
   }
+
+  /// The box being typed in stands just above the phone's keyboard, or at the
+  /// foot of the page, so what comes under it was out of sight. The page
+  /// scrolls up until it shows, and never further than the box itself.
+  void _showAnswer() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_focused) return;
+    final page = Scrollable.maybeOf(context)?.position;
+    final field = context.findRenderObject();
+    final view = RenderAbstractViewport.maybeOf(field);
+    if (page == null || field == null || view == null) return;
+    final to = min(
+      view.getOffsetToReveal(field, 1).offset,
+      view.getOffsetToReveal(field, 0).offset,
+    ).clamp(page.minScrollExtent, page.maxScrollExtent);
+    if (to <= page.pixels) return;
+    if (MediaQuery.disableAnimationsOf(context)) return page.jumpTo(to);
+    page.animateTo(
+      to,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  });
 
   Future<void> _loadRecent() async {
     if (_recentAsked || !widget.withRecent) return;
@@ -237,6 +262,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
         _recent = found.recent;
         _credit = found.credit;
       });
+      _showAnswer();
     } on ApiError {
       // No list of last places: the coach types instead.
     } on FormatException {
@@ -505,11 +531,12 @@ class _ChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       enabled: onTap != null,
       label: address == null ? name : '$name, $address',
       excludeSemantics: true,
+      onTap: onTap,
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(

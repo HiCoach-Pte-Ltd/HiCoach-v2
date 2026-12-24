@@ -4,7 +4,7 @@ module Payments
   #
   # Teach it: the lesson stays, and the card is tried again at its end (CardChargesJob).
   # Call it off: the lesson is cancelled as a failed hold (HoldFailed): nothing is charged, the coach
-  # gets no penalty point, and it counts towards the 3 that end a series.
+  # gets no penalty point, and it counts towards the 3 that end a series, unless it is only that Airwallex can't be reached.
   # No answer by the start: the lesson stays on, as if the coach had chosen to teach it.
   #
   # Refused (Requests::Refused): not_waiting (answered already, held again, or started).
@@ -22,8 +22,10 @@ module Payments
         record = LostHold.answerable.find_by(lesson_id: @lesson.id)
         raise ::Requests::Refused.new("not_waiting", Copy.refusal("lost_hold_answered")) unless record
 
+        out_of_reach = record.out_of_reach?
         record.update!(status: @teach ? "teaching" : "called_off", answered_at: @now, answered_by: @by)
-        HoldFailed.new(@lesson, now: @now, by: @by).call unless @teach
+        # The payer may have approved a payment since, which HiCoach hasn't heard of.
+        HoldFailed.new(@lesson, now: @now, by: @by, out_of_reach: out_of_reach, unsure: CardPayment.still_checking?(@lesson.reload)).call unless @teach
         record
       end
     end

@@ -23,7 +23,7 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     get "/api/v1/coach/promo_codes", headers: auth(:daniel)
     assert_response :ok
     assert_equal [], body["codes"]
-    assert_equal [ "Promo codes", "No codes yet.", "New code" ], body.values_at("title", "empty_line", "add_label")
+    assert_equal [ "Promo codes", "No codes yet", "New code" ], body.values_at("title", "empty_line", "add_label")
 
     make(packages: true, new_students_only: true, max_uses: 10, ends_on: "2027-01-31")
     assert_response :created
@@ -65,10 +65,12 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     preview(amount_off_cents: 10_000)
     assert_includes body["receive_line"], "costs your student S$20."
 
+    preview(percent_off: "12.5")
+    refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     preview(percent_off: 0)
-    refused 422, "promo_discount", "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000."
+    refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     preview(percent_off: 10, amount_off_cents: 500)
-    refused 422, "promo_discount", "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000."
+    refused 422, "promo_discount", "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000."
     assert_equal 0, PromoCode.count
   end
 

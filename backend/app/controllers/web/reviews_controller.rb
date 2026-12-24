@@ -18,10 +18,11 @@ module Web
       @page = ::Student::ReviewPage.new(current_user, @coach, now: Time.current)
     end
 
-    # POST or PATCH /home/reviews/:slug {stars, words, anonymous}
+    # POST or PATCH /home/reviews/:slug {stars, words, anonymous, shown_stars, shown_words, shown_anonymous}: shown_* are
+    # what the page opened with, so an older tab changes only what was changed on it (Reviews::Write).
     def save
       written = ::Reviews::Write.call(author: current_user, coach: @coach, stars: params[:stars], words: params[:words],
-                                      anonymous: params[:anonymous], now: Time.current)
+                                      anonymous: params[:anonymous], changed: changed, now: Time.current)
       flash[:notice] = ::Student::ReviewPage.saved_notice(written, @coach)
       redirect_to page_path, status: :see_other
     rescue Requests::Refused => e
@@ -32,6 +33,7 @@ module Web
       @stars = Integer(params[:stars].to_s, exception: false)
       @words = params[:words] if params[:words].is_a?(String)
       @anonymous = params[:anonymous] == "1"
+      @shown = %w[stars words anonymous].index_with { params["shown_#{_1}"].to_s } if changed
       render :show, status: :unprocessable_entity
     end
 
@@ -46,8 +48,18 @@ module Web
 
     def find_coach
       @coach = action_name == "destroy" ? CoachProfile.find_by(slug: params[:slug].to_s) : ::Student::ReviewPage.coach(params[:slug])
-      not_found unless @coach
+      no_coach_here unless @coach
     end
+
+    # What was changed on the page; nil from a page opened before it said what it showed.
+    def changed
+      return unless params.key?(:shown_stars)
+
+      %w[stars words anonymous].reject { |field| same?(params[field], params["shown_#{field}"]) }
+    end
+
+    # A browser sends each line break as two characters.
+    def same?(typed, shown) = typed.to_s.gsub("\r\n", "\n") == shown.to_s.gsub("\r\n", "\n")
 
     def page_path = ::Student::ReviewPage.path(@coach)
   end

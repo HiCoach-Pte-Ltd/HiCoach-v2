@@ -2,7 +2,7 @@ module Coach
   # A student's finished lessons and group classes on their page (docs/superpowers/specs/2026-12-10-student-page-design.md),
   # newest first, 20 at a time, each with what happened in the words the app shows: "S$76.28 earned",
   # "Taught", "S$76.28 late cancel", "Rained off", "Cancelled by Lisa", "Cancelled by you",
-  # "Cancelled by HiCoach", "You didn't show up", "Lisa's card couldn't be held", "You skipped this week", what ended a
+  # "Cancelled by HiCoach", "You didn't show up", "Lisa's payment couldn't be held", "You skipped this week", what ended a
   # booking nobody had agreed to (LessonDetailLines::NEVER_AGREED) or "Declined". A lesson's money is its CoachEarnings after HiCoach's fee, a chargeback
   # taking its amount off. A group class has its name (class_title) and the same words for the student's own place,
   # with "Too few students" for what only a class can say.
@@ -35,7 +35,7 @@ module Coach
 
     def rows(ids)
       lessons = Lesson.where(id: ids).includes(:payer, cancellation: :cancelled_by).index_by(&:id)
-      places = GroupClassPlace.where(id: ids).includes(:payer, :no_show_report, group_class: :started_by).index_by(&:id)
+      places = GroupClassPlace.where(id: ids).includes(:payer, group_class: %i[started_by accepted_no_shows]).index_by(&:id)
       @earned = CoachEarning.where(lesson_id: ids).group(:lesson_id).sum(:amount_cents)
                             .merge(CoachEarning.where(group_class_place_id: ids).group(:group_class_place_id).sum(:amount_cents))
       ids.map { |id| lessons[id] ? row(lessons[id], outcome(lessons[id])) : class_row(places.fetch(id)) }
@@ -52,7 +52,7 @@ module Coach
     def place_outcome(place)
       earned = @earned.fetch(place.id, 0)
       return class_cancelled(place.group_class) if place.group_class.status == "cancelled"
-      return "You didn't show up" if place.missed_by_coach?
+      return "You didn't show up" if place.missed_by_coach? && place.group_class.coach_absent?
       return earned.positive? ? "#{Copy.money(earned)} earned" : "Taught" unless place.late?
 
       earned.positive? ? "#{Copy.money(earned)} late cancel" : "Cancelled by #{Copy.first_name(place.payer.name)}"
@@ -93,7 +93,7 @@ module Coach
       when "failed_hold", "series_cancelled"
         if cancellation.not_approved? then "Payment not approved in time"
         elsif cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
-        else "#{Copy.first_name(lesson.payer.name)}'s card couldn't be held"
+        else "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
         end
       when "week_skipped" then cancellation.cancelled_by_id == @coach.user_id ? "You skipped this week" : "Cancelled"
       when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]

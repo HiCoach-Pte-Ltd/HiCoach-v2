@@ -180,7 +180,7 @@ void main() {
         Routes.studentHome,
       );
       expect(
-        find.textContaining('your bank wanted to approve the payment.'),
+        find.textContaining('your bank wanted you to approve the payment.'),
         findsOneWidget,
       );
     });
@@ -243,7 +243,7 @@ void main() {
         answer: () => jsonReply(422, _example('package_needs_approval')),
       );
       expect(
-        find.text('Your bank wants to approve this payment with you.'),
+        find.text('Your bank wants you to approve this payment.'),
         findsOneWidget,
       );
     });
@@ -395,7 +395,7 @@ void main() {
           readExample('coach_bank_account')! as Map<String, dynamic>,
         ),
       );
-      expect(find.text('Bank account saved'), findsOneWidget);
+      expect(find.text('Bank account saved.'), findsOneWidget);
     });
   });
 }

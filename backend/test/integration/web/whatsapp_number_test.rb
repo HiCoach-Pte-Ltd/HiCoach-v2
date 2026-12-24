@@ -66,12 +66,12 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
   end
 
   test "a coach who signs in here reads that students see the number too, a student that coaches do" do
-    { daniel: "Only people you have", lisa: "Only coaches you have" }.each do |person, who|
+    { daniel: "Only people you have a lesson, a lesson link", lisa: "Only coaches you have a lesson" }.each do |person, who|
       users(person).update!(whatsapp_number: nil)
       open_session do |browser|
         browser.post "/auth/password", params: { email: users(person).email, password: "correct-horse", return_to: "/home" }
         browser.get "/home"
-        browser.assert_select "#whatsapp-number-who", /\A#{who} a lesson or a chat with, and HiCoach, can see it\.\z/
+        browser.assert_select "#whatsapp-number-who", /\A#{who} or a chat with, and HiCoach, can see it\.\z/
       end
     end
   end
@@ -115,6 +115,7 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
     assert_select ".web-notice", "WhatsApp number saved."
     assert_select "a[href='/account/whatsapp'] .web-row-value", "+65 9876 5432"
     assert_equal "+6598765432", users(:lisa).reload.whatsapp_number
+    assert_equal({ "to_coach" => false }, Notification.find_by!(user: users(:lisa), kind: "whatsapp_number_changed").data)
   end
 
   test "someone without a number who opens the change page is asked for it as on every page" do

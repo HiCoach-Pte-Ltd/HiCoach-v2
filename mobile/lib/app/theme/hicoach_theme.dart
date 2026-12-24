@@ -57,6 +57,29 @@ WidgetStateProperty<BorderSide?> hcButtonSide(
       : rest,
 );
 
+/// A button's words stay in its middle when large text puts them on two lines.
+Widget _centredWords(BuildContext _, Set<WidgetState> _, Widget? words) =>
+    DefaultTextStyle.merge(
+      textAlign: TextAlign.center,
+      child: words ?? const SizedBox.shrink(),
+    );
+
+/// The look of a button that can't be undone (Cancel, Delete, Decline): Danger
+/// words and edge on Paper, Grey while it is off, and the focus ring in
+/// Emerald 700 (docs/brand.md, "Core components").
+ButtonStyle dangerButtonStyle(HiCoachColors c, {bool ready = true}) =>
+    OutlinedButton.styleFrom(
+      backgroundColor: c.paper,
+      foregroundColor: c.danger,
+      disabledForegroundColor: c.grey,
+      disabledBackgroundColor: c.paper2,
+    ).copyWith(
+      side: hcButtonSide(
+        c,
+        rest: BorderSide(color: ready ? c.danger : c.line, width: 1.5),
+      ),
+    );
+
 /// The app's light theme, built only from brand tokens.
 /// Primary buttons: Ink text on Emerald 500 (decided 2 Dec 2026).
 ThemeData buildHiCoachTheme() {
@@ -131,6 +154,7 @@ ThemeData buildHiCoachTheme() {
           RoundedRectangleBorder(borderRadius: radiusMd),
         ),
         textStyle: const WidgetStatePropertyAll(HiCoachText.bodyStrong),
+        foregroundBuilder: _centredWords,
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) return c.paper2;
           if (states.contains(WidgetState.pressed)) return c.emerald600;
@@ -162,6 +186,7 @@ ThemeData buildHiCoachTheme() {
           RoundedRectangleBorder(borderRadius: radiusMd),
         ),
         textStyle: const WidgetStatePropertyAll(HiCoachText.bodyStrong),
+        foregroundBuilder: _centredWords,
         backgroundColor: WidgetStatePropertyAll(c.paper2),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) return c.grey;

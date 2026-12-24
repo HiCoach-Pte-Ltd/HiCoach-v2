@@ -90,6 +90,7 @@ class HoursUsed {
     required this.line,
     required this.parts,
     required this.note,
+    this.setHours = false,
   });
 
   final String title;
@@ -100,6 +101,9 @@ class HoursUsed {
 
   /// "Your average month is 58%", or why there are no figures.
   final String? note;
+
+  /// [note] sends the coach to set their weekly hours.
+  final bool setHours;
 
   factory HoursUsed.fromJson(Map<String, dynamic> json) => HoursUsed(
     title: json['title']! as String,
@@ -114,6 +118,7 @@ class HoursUsed {
         ),
     ],
     note: json['note'] as String?,
+    setHours: json['opens'] == 'weekly_hours',
   );
 }
 

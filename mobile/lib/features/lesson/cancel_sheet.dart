@@ -13,6 +13,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/why_picker.dart';
+import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import '../students/students_controller.dart';
@@ -179,132 +180,111 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     final c = context.colors;
     final card = widget.details.card;
     final start = SgFormat.toSingapore(card.startsAt);
+    // Cancelled or started since: the lesson's page is as old.
+    ref.listen(cancellationPreviewProvider(_key), (_, next) {
+      if (refused(next.error)) ref.invalidate(lessonDetailsProvider(_id));
+    });
     final preview = ref.watch(cancellationPreviewProvider(_key));
     final ready = preview.hasValue && !preview.isLoading;
     final details = _details;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
+    return LessonSheetBody(
+      page: [
+        Semantics(
+          header: true,
+          child: HcWholeWords(
+            _withdraw ? 'Cancel this lesson link?' : 'Why are you cancelling?',
+            style: HiCoachText.title2.copyWith(color: c.ink),
+          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space16,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        _withdraw
-                            ? 'Cancel this lesson link?'
-                            : 'Why are you cancelling?',
-                        style: HiCoachText.title2.copyWith(color: c.ink),
-                      ),
-                    ),
-                    Text(
-                      '${card.learnerName} · ${_weekly ? 'from ' : ''}'
-                      '${SgFormat.day(start)}, '
-                      '${SgFormat.time(start)}',
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
-                    if (_withdraw)
-                      Text(
-                        "${_firstName(card.payerName ?? card.learnerName)} hasn't "
-                        'accepted this lesson yet, so you can take it back.',
-                        style: HiCoachText.bodyText.copyWith(color: c.ink),
-                      ),
-                    if (_offered.isNotEmpty)
-                      HcRadioList(
-                        label: 'Reason',
-                        children: [
-                          for (final code in _offered)
-                            HcRadioRow(
-                              label: _reasonLabels[code]!,
-                              selected: _reason == code,
-                              onTap: _sending
-                                  ? null
-                                  : () => setState(() {
-                                      if (_reason != code) _detail = null;
-                                      _reason = code;
-                                    }),
-                            ),
-                        ],
-                      ),
-                    if (details.isNotEmpty)
-                      HcWhyPicker(
-                        whys: details,
-                        chosen: _detail,
-                        caption: 'Your student and HiCoach see this.',
-                        onChanged: _sending
-                            ? null
-                            : (why) => setState(() => _detail = why),
-                      ),
-                    _WhatHappens(
-                      preview: preview,
-                      onRetry: () =>
-                          ref.invalidate(cancellationPreviewProvider(_key)),
-                    ),
-                  ],
+        Text(
+          '${card.learnerName} · ${_weekly ? 'from ' : ''}'
+          '${SgFormat.day(start)}, '
+          '${SgFormat.time(start)}',
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        if (_withdraw)
+          Text(
+            "${_firstName(card.payerName ?? card.learnerName)} hasn't "
+            'accepted this lesson yet, so you can take it back.',
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
+        if (_offered.isNotEmpty)
+          HcRadioList(
+            label: 'Reason',
+            children: [
+              for (final code in _offered)
+                HcRadioRow(
+                  label: _reasonLabels[code]!,
+                  selected: _reason == code,
+                  onTap: _sending
+                      ? null
+                      : () => setState(() {
+                          if (_reason != code) _detail = null;
+                          _reason = code;
+                        }),
                 ),
+            ],
+          ),
+        if (details.isNotEmpty)
+          HcWhyPicker(
+            whys: details,
+            chosen: _detail,
+            caption: 'Your student and HiCoach see this.',
+            onChanged: _sending ? null : (why) => setState(() => _detail = why),
+          ),
+        _WhatHappens(
+          preview: preview,
+          onRetry: () => ref.invalidate(cancellationPreviewProvider(_key)),
+        ),
+      ],
+      foot: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space4,
+          children: [
+            // The outcome is shown above the button before it is tapped.
+            OutlinedButton(
+              onPressed: ready && !_sending ? _cancel : null,
+              style:
+                  OutlinedButton.styleFrom(
+                    backgroundColor: c.paper,
+                    foregroundColor: c.danger,
+                    disabledForegroundColor: c.grey,
+                    disabledBackgroundColor: c.paper2,
+                  ).copyWith(
+                    side: hcButtonSide(
+                      c,
+                      rest: BorderSide(
+                        color: ready && !_sending ? c.danger : c.line,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+              child: Text(
+                _withdraw
+                    ? 'Cancel lesson link'
+                    : _weekly
+                    ? 'Cancel weekly lesson'
+                    : 'Cancel lesson',
+                textAlign: TextAlign.center,
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space4,
-              children: [
-                // The outcome is shown above the button before it is tapped.
-                OutlinedButton(
-                  onPressed: ready && !_sending ? _cancel : null,
-                  style:
-                      OutlinedButton.styleFrom(
-                        backgroundColor: c.paper,
-                        foregroundColor: c.danger,
-                        disabledForegroundColor: c.grey,
-                        disabledBackgroundColor: c.paper2,
-                      ).copyWith(
-                        side: hcButtonSide(
-                          c,
-                          rest: BorderSide(
-                            color: ready && !_sending ? c.danger : c.line,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                  child: Text(
-                    _withdraw
-                        ? 'Cancel lesson link'
-                        : _weekly
-                        ? 'Cancel weekly lesson'
-                        : 'Cancel lesson',
-                  ),
-                ),
-                TextButton(
-                  onPressed: _sending
-                      ? null
-                      : () => Navigator.of(context).pop(),
-                  child: Text(
-                    _withdraw
-                        ? 'Keep the link'
-                        : _weekly
-                        ? 'Keep the weekly lesson'
-                        : 'Keep the lesson',
-                  ),
-                ),
-              ],
+            TextButton(
+              onPressed: _sending ? null : () => Navigator.of(context).pop(),
+              child: Text(
+                // Cancelled or started since: nothing is left to keep.
+                refused(preview.error)
+                    ? 'Back to the lesson'
+                    : _withdraw
+                    ? 'Keep the link'
+                    : _weekly
+                    ? 'Keep the weekly lesson'
+                    : 'Keep the lesson',
+              ),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -338,15 +318,55 @@ class _WhatHappens extends StatelessWidget {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            error is ApiError ? error.message : "Couldn't load what happens.",
-            style: HiCoachText.label.copyWith(color: c.ink),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              error is ApiError ? error.message : "Couldn't load what happens.",
+              style: HiCoachText.label.copyWith(color: c.ink),
+            ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Try again')),
+          if (!refused(error))
+            TextButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       );
     } else {
-      body = Column(
+      body = HappensLines(lines);
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [const HcSectionLabel('What happens'), body],
+      ),
+    );
+  }
+}
+
+/// What cancelling does, for a lesson or a class: the API's [lines]. A screen
+/// reader is told them again when another reason changes who pays what.
+class HappensLines extends StatelessWidget {
+  const HappensLines(this.lines, {super.key});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
         children: [
@@ -374,23 +394,6 @@ class _WhatHappens extends StatelessWidget {
               ],
             ),
         ],
-      );
-    }
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: HiCoachShape.space16,
-        vertical: HiCoachShape.space12,
-      ),
-      decoration: BoxDecoration(
-        color: c.paper2,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space8,
-        children: [const HcSectionLabel('What happens'), body],
       ),
     );
   }

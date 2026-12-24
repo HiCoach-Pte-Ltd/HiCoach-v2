@@ -1608,7 +1608,8 @@ Recommended: Claude's choice, 12 Dec 2026: as recommended.
 **9.14 Accounts with no name.** v2 requires one.
 Recommendation: use the part of the email before the "@" and ask for a name at first sign-in. Count
 first (8.2).
-Recommended: Claude's choice, 12 Dec 2026: as recommended. The name from the email is built (piece 1).
+Recommended: Claude's choice, 12 Dec 2026: as recommended. Changed on 23 Dec 2026 (question P34): a login with no
+name is "New student" until its owner gives one, and only a coach's is still the start of the email (piece 1).
 Asking for a name at first sign-in is a piece of its own in `docs/roadmap.md`.
 
 **9.15 Accounts an admin switched off, and self-deleted accounts.**

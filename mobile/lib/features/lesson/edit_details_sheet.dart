@@ -13,6 +13,7 @@ import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
+import '../links/link_models.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -69,7 +70,25 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   late final _private = TextEditingController(
     text: widget.details.notes.private ?? '',
   );
+
+  /// The lesson's price an hour, while the coach can lower it: one lesson at a
+  /// time.
+  late final int? _rateNow = widget.scope == SeriesScope.thisLesson
+      ? widget.details.edit?.rateCents
+      : null;
+  late final _rate = TextEditingController(
+    text: _rateNow == null ? '' : rateBoxText(_rateNow),
+  );
+  String? _rateError;
   late CourtBooker? _courtBooker = widget.details.courtBooker;
+
+  /// The notes as this sheet last showed them: what the boxes were filled
+  /// with, or the note there is now once a save was refused.
+  late String _forStudentShown = widget.details.notes.forStudent ?? '';
+  late String _privateShown = widget.details.notes.private ?? '';
+  bool _forStudentNewer = false;
+  bool _privateNewer = false;
+
   bool _saving = false;
   String? _error;
 
@@ -150,16 +169,29 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     _place.dispose();
     _forStudent.dispose();
     _private.dispose();
+    _rate.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final d = widget.details;
+    final rateNow = _rateNow;
+    final rate = rateNow == null ? null : parseRateCents(_rate.text);
+    if (rateNow != null && (rate == null || rate > rateNow)) {
+      setState(
+        () => _rateError =
+            'Type a price up to S\$${rateBoxText(rateNow)}. It can only go '
+            'down.',
+      );
+      return;
+    }
     // New words, or the same words now picked as a place, send the whole
     // place; the "Court or meeting point" line can change on its own.
     final placeMoved =
         _place.name != (d.card.locationName ?? '') ||
         _place.placeId != d.place.id;
+    final forStudent = _forStudent.text.trim() != _forStudentShown.trim();
+    final private = _private.text.trim() != _privateShown.trim();
     final body = <String, dynamic>{
       'scope': widget.scope.wire,
       if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
@@ -167,12 +199,16 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         ..._place.toJson()
       else if (_place.detailText != (d.place.detail ?? ''))
         'location_detail': _place.detailText,
-      if (_forStudent.text.trim() != (d.notes.forStudent ?? ''))
-        'note_for_student': _forStudent.text.trim(),
-      if (_private.text.trim() != (d.notes.private ?? ''))
-        'private_note': _private.text.trim(),
+      if (forStudent) 'note_for_student': _forStudent.text.trim(),
+      if (private) 'private_note': _private.text.trim(),
+      if (forStudent || private)
+        'shown': {
+          if (forStudent) 'note_for_student': _forStudentShown,
+          if (private) 'private_note': _privateShown,
+        },
       if (_courtBooker != null && _courtBooker != d.courtBooker)
         'court_booker': _courtBooker!.wire,
+      if (rate != rateNow) 'hourly_rate_cents': rate,
     };
     setState(() {
       _saving = true;
@@ -201,6 +237,12 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      final notes = e.details['notes'];
+      if (e.code == 'note_changed' && notes is Map<String, dynamic>) {
+        // The lesson under this sheet shows the older note too.
+        container.invalidate(lessonDetailsProvider(d.card.id));
+        if (mounted) return _showNotes(notes);
+      }
       failed(e.message);
     } on FormatException {
       failed(unreadableAnswer);
@@ -209,117 +251,145 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     }
   }
 
+  /// Nothing was saved: a note was rewritten on another phone since.
+  void _showNotes(Map<String, dynamic> now) => setState(() {
+    if (now.containsKey('note_for_student')) {
+      _forStudentShown = now['note_for_student'] as String? ?? '';
+      _forStudentNewer = true;
+    }
+    if (now.containsKey('private_note')) {
+      _privateShown = now['private_note'] as String? ?? '';
+      _privateNewer = true;
+    }
+  });
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final all = widget.scope == SeriesScope.allLater;
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            HiCoachShape.space20,
-            HiCoachShape.space8,
-            HiCoachShape.space20,
-            HiCoachShape.space24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HiCoachShape.space16,
-            children: [
-              const SheetGrabber(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'Edit details',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            Text(
+              all ? 'This and all future lessons.' : 'This lesson only.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+            HcTextField(
+              label: 'Title',
+              controller: _title,
+              enabled: !_saving,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            Text(
+              'Leave it empty for "${widget.details.sportName} lesson".',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            HcPlaceField(controller: _place, enabled: !_saving),
+            if (_asking || _chargeLine != null)
               Semantics(
-                header: true,
+                liveRegion: true,
                 child: Text(
-                  'Edit details',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
+                  _chargeLine ?? 'Working out the distance charge…',
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ),
-              Text(
-                all ? 'This and all future lessons.' : 'This lesson only.',
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-              HcTextField(
-                label: 'Title',
-                controller: _title,
-                enabled: !_saving,
-                maxLength: 60,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              Text(
-                'Leave it empty for "${widget.details.sportName} lesson".',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-              HcPlaceField(controller: _place, enabled: !_saving),
-              if (_asking || _chargeLine != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _chargeLine ?? 'Working out the distance charge…',
-                    style: HiCoachText.label.copyWith(color: c.grey),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(
+                  'Who books the court',
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+                HcSegmentedControl(
+                  segments: [const HcSegment('You'), HcSegment(_studentLabel)],
+                  selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
+                  onChanged: (i) => setState(
+                    () => _courtBooker = i == 0
+                        ? CourtBooker.coach
+                        : CourtBooker.student,
                   ),
                 ),
+              ],
+            ),
+            HcTextField(
+              // A note carried from the previous lesson is filled in and
+              // becomes this lesson's own only when its text is changed.
+              label: widget.details.notes.forStudentFrom == null
+                  ? 'Note for $_student'
+                  : 'Previous note for $_student',
+              controller: _forStudent,
+              enabled: !_saving,
+              maxLength: 300,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (_forStudentNewer) HcNoteNow(_forStudentShown),
+            HcTextField(
+              label: widget.details.notes.privateFrom == null
+                  ? 'Your private note'
+                  : 'Your previous note',
+              controller: _private,
+              enabled: !_saving,
+              maxLength: 300,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (_privateNewer) HcNoteNow(_privateShown),
+            if (_rateNow != null)
               Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: HiCoachShape.space8,
                 children: [
-                  Text(
-                    'Who books the court',
-                    style: HiCoachText.label.copyWith(color: c.ink),
-                  ),
-                  HcSegmentedControl(
-                    segments: [
-                      const HcSegment('You'),
-                      HcSegment(_studentLabel),
-                    ],
-                    selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
-                    onChanged: (i) => setState(
-                      () => _courtBooker = i == 0
-                          ? CourtBooker.coach
-                          : CourtBooker.student,
+                  HcTextField(
+                    label: 'S\$ an hour',
+                    controller: _rate,
+                    enabled: !_saving,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    errorText: _rateError,
+                    onChanged: (_) {
+                      if (_rateError == null) return;
+                      setState(() => _rateError = null);
+                    },
                   ),
+                  if (widget.details.edit?.priceHint case final hint?)
+                    Text(
+                      hint,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
                 ],
               ),
-              HcTextField(
-                // A note carried from the previous lesson is filled in and
-                // becomes this lesson's own only when its text is changed.
-                label: widget.details.notes.forStudentFrom == null
-                    ? 'Note for $_student'
-                    : 'Previous note for $_student',
-                controller: _forStudent,
-                enabled: !_saving,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              HcTextField(
-                label: widget.details.notes.privateFrom == null
-                    ? 'Your private note'
-                    : 'Your previous note',
-                controller: _private,
-                enabled: !_saving,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              if (_error != null) HcRefusal(_error!),
-              FilledButton(
-                onPressed: _saving || _asking ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save'),
-              ),
-              TextButton(
-                onPressed: _saving
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-                child: Text(
-                  'Go back',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-              ),
-            ],
-          ),
+            if (_error != null) HcRefusal(_error!),
+            FilledButton(
+              onPressed: _saving || _asking ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save'),
+            ),
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
+            ),
+          ],
         ),
       ),
     );

@@ -73,6 +73,29 @@ final lastStudentHomeStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_student_home'),
 );
 
+/// What a coach wrote about a new class when the phone put the app away
+/// (GroupClassForm). Signing out deletes it.
+final classWordsStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_class_words'),
+);
+
+/// The weekly hours a coach had changed and not saved, kept the same way
+/// (HoursStepScreen).
+final changedHoursStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_changed_hours'),
+);
+
+/// The screen of a hicoach.app link that waits for a sign-in (router.dart).
+final waitingLinkStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_waiting_link'),
+);
+
+/// The page that last opened Android's photo picker, kept the same way
+/// (OffersLostPick).
+final pickingStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_picking'),
+);
+
 /// Who was signed in, as the server last said it, so the app opens with no
 /// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(
@@ -107,7 +130,12 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     app: ref.watch(isWebProvider) || ref.watch(appVersionNameProvider) == null
         ? null
         : '${ref.watch(isAndroidProvider) ? 'android' : 'ios'} $appVersion',
-    onRefusedPage: (words) => ref.read(appLineProvider.notifier).refused(words),
+    onRefusedPage: (words) {
+      final line = ref.read(appLineProvider.notifier);
+      words == null ? line.forgetRefusal() : line.refused(words);
+    },
+    onServerTime: (now) => ref.read(clockDriftProvider.notifier).heard(now),
+    isWeb: ref.watch(isWebProvider),
     // Read lazily: the session controller itself uses this client.
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
@@ -118,9 +146,40 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   );
 });
 
+/// The phone's own clock, right or wrong: for how long something has been kept
+/// on this phone, which must not change when the server's time is heard.
+/// Tests pin the time here.
+final phoneClockProvider = Provider<DateTime Function()>((_) => DateTime.now);
+
 /// The current instant. Screens read "now" from here (and convert with
-/// `SgFormat.toSingapore`) so tests can pin the time.
-final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
+/// `SgFormat.toSingapore`): the phone's clock, put right by the server's when
+/// it is set wrong, so "Today" is today.
+final clockProvider = Provider<DateTime Function()>((ref) {
+  final clock = ref.watch(phoneClockProvider);
+  final drift = ref.watch(clockDriftProvider);
+  return drift == Duration.zero ? clock : () => clock().add(drift);
+});
+
+/// How far the phone's clock is behind the server's (negative: ahead). Zero
+/// until an answer says otherwise, and for less than 5 minutes, which a slow
+/// answer can look like.
+final clockDriftProvider = NotifierProvider<ClockDrift, Duration>(
+  ClockDrift.new,
+);
+
+class ClockDrift extends Notifier<Duration> {
+  @override
+  Duration build() => Duration.zero;
+
+  void heard(DateTime server) {
+    final behind = server.difference(ref.read(phoneClockProvider)());
+    final now = behind.abs() < const Duration(minutes: 5)
+        ? Duration.zero
+        : behind;
+    // Not again for the seconds between two answers.
+    if ((now - state).abs() > const Duration(minutes: 1)) state = now;
+  }
+}
 
 /// How many requests wait for the coach, as the API last said (Home and
 /// Schedule both carry `requests_waiting`). Lives for the whole session so the

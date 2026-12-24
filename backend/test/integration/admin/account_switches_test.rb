@@ -20,6 +20,24 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_not off?(lisa)
   end
 
+  test "someone the app doesn't tell is told in WhatsApp, or by email while HiCoach has no number of theirs" do
+    sign_in_approver
+    read = lambda do |number|
+      [ lisa, daniel ].each { _1.update!(whatsapp_number: number) }
+      [ admin_student_path(lisa), admin_coach_path(daniel.coach_profile) ].sum("") { |path| get(path); page.squish }
+    end
+    # Each page's Account and Name sections, Lisa's Booking and Daniel's "Remove this coach".
+    [ [ "+6591234567", "in WhatsApp", "by email" ], [ nil, "by email", "in WhatsApp" ] ].each do |number, how, not_how|
+      words = read.call(number)
+      assert_equal 6, words.scan("tell them #{how}.").size, how
+      assert_not_includes words, "tell them #{not_how}"
+    end
+    BookingStop.create!(user: lisa, stopped_by: users(:daniel), reason: "Two card disputes", stopped_at: Time.current)
+    post admin_account_switch_path(lisa), params: { reason: "Asked to be shut out" }
+    get admin_student_path(lisa)
+    assert_equal 2, page.scan("Nobody is told: tell them by email.").size
+  end
+
   test "staff switch Lisa's account off with a reason, her page says since when, and switching on lets her in again" do
     sam = sign_in_staff
     get admin_student_path(lisa)
@@ -61,6 +79,25 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
 
     delete admin_account_switch_path(lisa)
     assert_equal "Lisa Moh's account isn't switched off.", flash[:alert]
+  end
+
+  # A coach, because nobody else on the staff list has a page to be switched off from (Admin::Students).
+  test "a coach who approves payouts is switched off only by another who does" do
+    StaffMember.create!(email: "daniel@hicoach.app", user: daniel, approves_payouts: true)
+    line = "Daniel Reyes approves payouts, so only someone else who does can switch off this account."
+    sign_in_staff
+    get admin_coach_path(coach_profiles(:daniel))
+    assert_select "section#account p", line
+    assert_select "section#account form", 0
+    post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
+    assert_equal line, flash[:alert]
+    assert_not off?(daniel)
+
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    get admin_coach_path(coach_profiles(:daniel))
+    assert_select "section#account button[type=submit]", "Switch off the account"
+    post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
+    assert off?(daniel)
   end
 
   test "a coach is switched off from their coach page, and their booking page is then not found" do
@@ -210,8 +247,10 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
     assert_select "section#account form[data-ask*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
     assert_not_includes page, "charged as usual"
+    assert_includes page, "Anyone on the other side of a cancelled lesson is told in the app."
     get admin_student_path(users(:james_wong))
     assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+    assert_not_includes page, "Anyone on the other side"
 
     post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
     assert_equal [ "cancelled" ], Lesson.where(payer: lisa).where("starts_at > ?", Time.current).pluck(:status).uniq

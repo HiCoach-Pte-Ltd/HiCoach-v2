@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/media/lost_pick.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart' show shownPixels;
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
 import 'setup_scaffold.dart';
@@ -30,7 +33,11 @@ class PhotoStepScreen extends ConsumerStatefulWidget {
   ConsumerState<PhotoStepScreen> createState() => _PhotoStepScreenState();
 }
 
-class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
+class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen>
+    with OffersLostPick {
+  @override
+  String get pickPage => 'profile';
+
   /// A call is on its way; [_sending] is the file being sent ("photo" or
   /// "video") while one is, with how much has gone.
   bool _busy = false;
@@ -75,10 +82,25 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     if (mounted) setState(() => _done = done.clamp(0, 1));
   }
 
+  void _notOpened(String what) {
+    if (!mounted) return;
+    setState(() {
+      _error = "Couldn't open that $what. Try again, or pick another one.";
+      _about = what;
+    });
+  }
+
   Future<void> _addPhoto() async {
     setState(() => _error = null);
-    final picked = await ref.read(mediaPickerProvider).pickPhoto();
-    if (picked == null || !mounted) return;
+    final picked = await pickOrSay(
+      () => pickHere(ref.read(mediaPickerProvider).pickPhoto),
+      failed: () => _notOpened('photo'),
+    );
+    if (picked != null && mounted) await _usePhoto(picked);
+  }
+
+  Future<void> _usePhoto(PickedPhoto picked) async {
+    leaveLostPick();
     final square = await cropPhotoSquare(context, picked.bytes);
     if (square == null || !mounted) return;
     await _run(
@@ -92,8 +114,15 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
 
   Future<void> _addVideo(CoachMedia media) async {
     setState(() => _error = null);
-    final video = await ref.read(mediaPickerProvider).pickVideo();
-    if (video == null || !mounted) return;
+    final video = await pickOrSay(
+      () => pickHere(ref.read(mediaPickerProvider).pickVideo),
+      failed: () => _notOpened('video'),
+    );
+    if (video != null && mounted) await _useVideo(media, video);
+  }
+
+  Future<void> _useVideo(CoachMedia media, PickedVideo video) async {
+    leaveLostPick();
     final limit = media.limitFor('video');
     final length = video.length;
     final String? problem;
@@ -127,6 +156,35 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     );
   }
 
+  /// Asks first, then removes the [what] ('photo' or 'video').
+  Future<void> _remove(String what) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: HcDialogWords('Remove your $what?'),
+        content: const HcDialogWords(
+          "Students won't see it any more. You can add another at any time.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: HcDialogWords('Remove $what', inset: HiCoachShape.space12),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _run(
+      () => ref.read(mediaProvider.notifier).remove(what),
+      about: what,
+    );
+  }
+
   static int _megabytes(int bytes) => (bytes / (1024 * 1024)).round();
 
   @override
@@ -134,7 +192,6 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final c = context.colors;
     final state = ref.watch(mediaProvider);
     final media = state.value;
-    final notifier = ref.read(mediaProvider.notifier);
     final both = media?.photoUrl != null && media?.videoUrl != null;
     final either = media?.photoUrl != null || media?.videoUrl != null;
     final onPath = !openedFromSettings(context);
@@ -154,7 +211,8 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
           : FilledButton(
               onPressed: _busy
                   ? null
-                  : () => setupStepSaved(context, ref, 'Photo and video saved'),
+                  : () =>
+                        setupStepSaved(context, ref, 'Photo and video saved.'),
               child: Text(setupSaveLabel(context)),
             ),
       children: media == null
@@ -186,7 +244,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                           children: [
                             OutlinedButton(
                               onPressed: _busy ? null : _addPhoto,
-                              child: Text(
+                              child: HcWholeWords(
                                 media.photoUrl == null
                                     ? 'Add a photo'
                                     : 'Change photo',
@@ -196,11 +254,8 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                               TextButton(
                                 onPressed: _busy
                                     ? null
-                                    : () => _run(
-                                        () => notifier.remove('photo'),
-                                        about: 'photo',
-                                      ),
-                                child: const Text('Remove photo'),
+                                    : () => _remove('photo'),
+                                child: const HcWholeWords('Remove photo'),
                               ),
                           ],
                         ),
@@ -209,6 +264,12 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                   ),
                 ],
               ),
+              if (lostPick case (photo: final photo?, video: _) && final pick)
+                LostPickOffer(
+                  pick: pick,
+                  onAdd: _busy ? null : () => _usePhoto(photo),
+                  onLeave: leaveLostPick,
+                ),
               ..._status('photo'),
               const SizedBox(height: HiCoachShape.space24),
               const HcSectionLabel('Showcase video'),
@@ -254,17 +315,18 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                       child: const Text('Watch'),
                     ),
                     TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              () => notifier.remove('video'),
-                              about: 'video',
-                            ),
+                      onPressed: _busy ? null : () => _remove('video'),
                       child: const Text('Remove video'),
                     ),
                   ],
                 ],
               ),
+              if (lostPick case (photo: _, video: final video?) && final pick)
+                LostPickOffer(
+                  pick: pick,
+                  onAdd: _busy ? null : () => _useVideo(media, video),
+                  onLeave: leaveLostPick,
+                ),
               ..._status('video'),
             ],
     );

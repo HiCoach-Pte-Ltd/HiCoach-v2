@@ -34,7 +34,8 @@ module Payments
 
     # The same for a booked lesson that needs its hold. updated_at: when it was accepted or moved, at the earliest.
     def wait_for_hold?(lesson)
-      wait?(lesson, since: [ PlaceHold.deadline(lesson), lesson.updated_at ].max) && @now < lesson.starts_at - BEFORE_START
+      waiting = lesson.card_payments.find_by(status: "needs_action") or return false
+      wait?(lesson, since: [ PlaceHold.approve_by(lesson, waiting), lesson.updated_at ].max) && @now < lesson.starts_at - BEFORE_START
     end
 
     private
@@ -47,6 +48,7 @@ module Payments
     rescue Unavailable => e
       @unsure[payment.subject] = e.is_a?(OutOfReach) unless anothers
       Rails.logger.warn("Payment #{payment.id} waiting for the bank not asked about: #{e.message}")
+      KeepsFailures.not_done("Payment #{payment.id}", e)
     rescue StandardError => e
       @unsure[payment.subject] = false unless anothers
       Rails.error.report(e, handled: true, context: { approval_not_asked_about: "Payment #{payment.id}" })

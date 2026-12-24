@@ -8,6 +8,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/dialogs.dart';
+import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/whole_text.dart';
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -34,17 +36,14 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: HcDialogTitle(code.code),
-        content: Text(words.line),
+        title: HcDialogWords(code.code),
+        content: HcDialogWords(words.line),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(words.no),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(words.yes),
-          ),
+          HcDangerAnswer(words.yes),
         ],
       ),
     );
@@ -55,13 +54,7 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } on FormatException {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The server sent something the app does not understand.',
-          ),
-        ),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     } finally {
       if (mounted) setState(() => _stopping = false);
     }
@@ -69,7 +62,6 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(promoCodesProvider);
     final value = state.value;
     return SettingsPage(
@@ -92,11 +84,7 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
             ]
           : [
               if (value.codes.isEmpty)
-                Text(
-                  value.emptyLine,
-                  key: const ValueKey('promo-empty'),
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
+                HcEmptyStateCard(title: value.emptyLine, text: ''),
               for (final code in value.codes) ...[
                 _CodeCard(
                   code: code,
@@ -152,7 +140,7 @@ class _CodeCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: HiCoachShape.space12,
               children: [
-                Text(
+                HcWholeWords(
                   code.code,
                   style: HiCoachText.title2.copyWith(color: words),
                 ),
@@ -184,7 +172,7 @@ class _CodeCard extends StatelessWidget {
             OutlinedButton(
               key: ValueKey('promo-stop-${code.id}'),
               onPressed: onStop,
-              child: Text(stopLabel),
+              child: Text(stopLabel, semanticsLabel: '$stopLabel ${code.code}'),
             ),
           ],
         ],

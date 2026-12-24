@@ -73,9 +73,15 @@ class PackagePurchase < ApplicationRecord
 
   # What Airwallex took for it, also for a try that failed after its money was taken.
   def taken_cents = paid? ? charged_cents : due_cents
+
+  # Airwallex sends PayNow money back for this long after it was paid, and refuses a refund after that.
+  PAYNOW_BACK_FOR = 90.days
+  def too_late_for_paynow_back? = paynow? && paid_at.present? && paid_at <= PAYNOW_BACK_FOR.ago
   def paid? = status == "paid"
   def upfront? = payout == "upfront"
   def package? = card_payment_id.nil?
+  # With what went back of a payment taken early, whose distance charge was no part of this (LeftOverPayment).
+  def all_refunds = card_refunds.to_a + (card_payment ? card_payment.card_refunds.to_a : [])
   def minutes = package? ? hours * 60 : credit_batch.minutes
 
   # What was bought: "10 hours of tennis", or "1 h of tennis credit" for a payment taken early.

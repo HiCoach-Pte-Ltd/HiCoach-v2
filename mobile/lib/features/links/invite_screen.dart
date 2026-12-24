@@ -17,6 +17,8 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/typed_text.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -278,7 +280,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 'Add your students',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
@@ -317,7 +319,14 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (_addError != null)
-          Text(_addError!, style: HiCoachText.label.copyWith(color: c.danger)),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              _addError!,
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
+          ),
         FilledButton(
           onPressed: _adding ? null : _add,
           child: Text(_adding ? 'Adding…' : 'Add student'),
@@ -341,22 +350,20 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           ),
         ],
         if (students.isNotEmpty) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Ready to invite',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
-                ),
-              ),
-              Text(
-                list.sentCount == 0
-                    ? '${students.length} '
-                          '${students.length == 1 ? 'student' : 'students'}'
-                    : '${list.sentCount} of ${students.length} sent',
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-            ],
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
+            label: Text(
+              'Ready to invite',
+              style: HiCoachText.title2.copyWith(color: c.ink),
+            ),
+            value: Text(
+              list.sentCount == 0
+                  ? '${students.length} '
+                        '${students.length == 1 ? 'student' : 'students'}'
+                  : '${list.sentCount} of ${students.length} sent',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
           ),
           for (final s in students)
             _InviteRow(
@@ -400,6 +407,11 @@ class _BookingPageCard extends ConsumerWidget {
             page.shown,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
+          if (page.toBook == null)
+            Text(
+              'Students see your free times here and ask you for a lesson.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
           // Before the coach shares a page nobody can book on.
           if (page.toBook case final toBook?) ...[
             Text(
@@ -423,22 +435,34 @@ class _BookingPageCard extends ConsumerWidget {
             children: [
               TextButton.icon(
                 onPressed: () async {
-                  await sharing.copy(page.url);
-                  unawaited(markInviteDone(ref));
+                  final copied = await copyText(sharing, page.url);
+                  if (copied) unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Address copied')),
+                    SnackBar(
+                      content: Text(copied ? 'Address copied.' : copyRefused),
+                    ),
                   );
                 },
                 icon: const Icon(Symbols.content_copy_rounded, size: 18),
-                label: const Text('Copy'),
+                label: const Text(
+                  'Copy',
+                  semanticsLabel: 'Copy your booking page address',
+                ),
               ),
-              TextButton.icon(
-                onPressed: () {
-                  unawaited(sharing.share(page.message));
-                  unawaited(markInviteDone(ref));
-                },
-                icon: const Icon(Symbols.ios_share_rounded, size: 18),
-                label: const Text('Share'),
+              Builder(
+                builder: (button) => TextButton.icon(
+                  onPressed: () {
+                    unawaited(
+                      sharing.share(page.message, origin: placeOf(button)),
+                    );
+                    unawaited(markInviteDone(ref));
+                  },
+                  icon: const Icon(Symbols.ios_share_rounded, size: 18),
+                  label: const Text(
+                    'Share',
+                    semanticsLabel: 'Share your booking page',
+                  ),
+                ),
               ),
               TextButton.icon(
                 onPressed: () => showLessonSheet<void>(
@@ -446,7 +470,10 @@ class _BookingPageCard extends ConsumerWidget {
                   (_) => _ChangeAddressSheet(page: page),
                 ),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Change'),
+                label: const Text(
+                  'Change',
+                  semanticsLabel: 'Change your booking page address',
+                ),
               ),
             ],
           ),
@@ -509,11 +536,11 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
     final c = context.colors;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -608,12 +635,18 @@ class _InviteRow extends StatelessWidget {
             TextButton.icon(
               onPressed: onSend,
               icon: Icon(Symbols.check_rounded, size: 18, color: c.emerald700),
-              label: const Text('Sent on WhatsApp'),
+              label: HcWholeWords(
+                'Sent on WhatsApp',
+                semanticsLabel: 'Sent on WhatsApp to ${student.name}',
+              ),
             )
           else
             FilledButton(
               onPressed: onSend,
-              child: const Text('Send on WhatsApp'),
+              child: HcWholeWords(
+                'Send on WhatsApp',
+                semanticsLabel: 'Send on WhatsApp to ${student.name}',
+              ),
             ),
         ],
       ),

@@ -1,16 +1,21 @@
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Focus, TextField, ValueKey;
+    show Focus, ListView, OutlinedButton, RichText, TextField, ValueKey;
+
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -290,7 +295,12 @@ void main() {
     await t.tap(find.text('New message').last);
     await t.pumpAndSettle();
     expect(
-      find.textContaining('lesson, a lesson link or a package with you'),
+      find.descendant(
+        of: find.byType(HcEmptyStateCard),
+        matching: find.textContaining(
+          'lesson, a lesson link or a package with you',
+        ),
+      ),
       findsOneWidget,
     );
   });
@@ -433,14 +443,26 @@ void main() {
     final app = chatApp();
     await openLisa(t, app);
     final box = find.byKey(const ValueKey('chat-text'));
+    expect(TypedText.asksBeforeRefresh, isFalse);
     await t.enterText(box, 'Shall we');
+    // A browser asks before a refresh loses it, on another page too.
+    expect(TypedText.asksBeforeRefresh, isTrue);
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(box, findsNothing);
+    expect(TypedText.asksBeforeRefresh, isTrue);
     await t.tap(find.byKey(const ValueKey('chat-$_lisa')));
     await t.pumpAndSettle();
     expect(t.widget<TextField>(box).controller!.text, 'Shall we');
     expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), isEmpty);
+    await t.enterText(box, '');
+    expect(TypedText.asksBeforeRefresh, isFalse);
+    // Nor is anything left to lose once the coach has signed out.
+    await t.enterText(box, 'Shall we');
+    app.container.read(sessionControllerProvider.notifier).signOut().ignore();
+    await t.pumpAndSettle();
+    expect(box, findsNothing);
+    expect(TypedText.asksBeforeRefresh, isFalse);
   });
 
   testPhone('a message the API refuses stays in the box with the reason', (
@@ -1074,7 +1096,6 @@ void main() {
     await t.tap(find.byKey(const ValueKey('menu-block')));
     await t.pumpAndSettle();
     expect(find.text('Block Lisa?'), findsOneWidget);
-    // Paper on Danger: Ink on it is only 3.5:1.
     await expectLater(t, meetsGuideline(textContrastGuideline));
 
     // "Go back" blocks nobody.
@@ -1128,6 +1149,53 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', '$_chats/$_lisa/block'), hasLength(1));
     expect(find.byKey(const ValueKey('chat-text')), findsOneWidget);
+  });
+
+  // On its side the phone has no room for what stands under a blocked chat, so
+  // that goes to the end of the messages, and back when it is turned again.
+  testPhone('turning the phone keeps the place and the selected words', (
+    t,
+  ) async {
+    const up = Size(390, 700);
+    t.view.physicalSize = up;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) => jsonReply(
+          200,
+          _thread(
+            blocked: 'by_you',
+            messages: [for (var i = 1; i <= 40; i++) _message('m$i', 'Hi $i')],
+          ),
+        ),
+      },
+    );
+    await openLisa(t, app);
+    final words = find.text('Hi 38');
+    await t.longPress(words);
+    await t.pumpAndSettle();
+    bool selected() => t
+        .renderObject<RenderParagraph>(
+          find.descendant(of: words, matching: find.byType(RichText)),
+        )
+        .selections
+        .isNotEmpty;
+    expect(selected(), isTrue);
+    final unblock = find.byKey(const ValueKey('chat-unblock'));
+    bool inList() => find
+        .ancestor(of: unblock, matching: find.byType(ListView))
+        .evaluate()
+        .isNotEmpty;
+    expect(inList(), isFalse);
+    final newest = t.getRect(find.text('Hi 40'));
+
+    t.view.physicalSize = const Size(700, 190);
+    await t.pumpAndSettle();
+    expect(inList(), isTrue);
+    t.view.physicalSize = up;
+    await t.pumpAndSettle();
+    expect(inList(), isFalse);
+    expect(t.getRect(find.text('Hi 40')), newest);
+    expect(selected(), isTrue);
   });
 
   testPhone('a chat the other person blocked says so, with nothing to undo', (
@@ -1588,6 +1656,24 @@ void main() {
     expect(t.takeAnnouncements(), isEmpty);
   });
 
+  testPhone('a screen reader hears "The student" for one with no name', (
+    t,
+  ) async {
+    final h = t.ensureSemantics();
+    final chat = _example('coach_conversation_cards') as Map;
+    (chat['conversation'] as Map)['name'] = 'New student';
+    await openLisa(
+      t,
+      chatApp(
+        replies: {('GET', '$_chats/$_lisa'): (_) => jsonReply(200, chat)},
+      ),
+    );
+    expect([
+      for (final s in spoken(t)) s.words,
+    ], contains(startsWith('The student: Can Chloe')));
+    h.dispose();
+  });
+
   testPhone('a screen reader hears who wrote each message', (t) async {
     final h = t.ensureSemantics();
     final app = chatApp(
@@ -1740,7 +1826,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(FilledButton, 'Block Lisa'),
+        find.widgetWithText(OutlinedButton, 'Block Lisa'),
         () => home(t, app),
       );
       expect(find.text('test message for chat_blocked'), findsOneWidget);

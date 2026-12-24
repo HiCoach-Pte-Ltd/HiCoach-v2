@@ -120,7 +120,16 @@ enum CoachRequestKind {
 
   /// A student's report that the coach didn't show up for a group class. The
   /// API lists these on their own, as `class_no_show_reports`.
-  classNoShow('class_no_show_report');
+  classNoShow('class_no_show_report'),
+
+  /// A student's weather report in a group class, whose answer is for everybody
+  /// in it. The API lists these on their own, as `class_weather_reports`.
+  classWeather('class_weather_report'),
+
+  /// A student who disagrees about their place in a group class, waiting for
+  /// the coach's side. The API lists these on their own, as
+  /// `class_disagreements`.
+  classDisagreement('class_disagreement');
 
   const CoachRequestKind(this.wire);
   final String wire;
@@ -133,9 +142,10 @@ enum CoachRequestKind {
   }
 }
 
-/// The class behind a [CoachRequestKind.lateClassCancel] or a
-/// [CoachRequestKind.classNoShow] request, and what is asked: [cancel] or
-/// [noShow].
+/// The class behind a [CoachRequestKind.lateClassCancel], a
+/// [CoachRequestKind.classNoShow], a [CoachRequestKind.classWeather] or a
+/// [CoachRequestKind.classDisagreement] request, and what is asked: [cancel],
+/// [report] or [disagreement].
 class ClassRequest {
   const ClassRequest({
     required this.classId,
@@ -145,7 +155,8 @@ class ClassRequest {
     required this.locationName,
     required this.learnerName,
     this.cancel,
-    this.noShow,
+    this.report,
+    this.disagreement,
   });
 
   final String classId;
@@ -155,7 +166,10 @@ class ClassRequest {
   final String locationName;
   final String learnerName;
   final LateCancel? cancel;
-  final ClassNoShow? noShow;
+  final ClassNoShow? report;
+
+  /// What it is, and what the student wrote. It is answered on the class.
+  final ({String line, String text})? disagreement;
 
   factory ClassRequest.fromJson(
     CoachRequestKind kind,
@@ -172,8 +186,16 @@ class ClassRequest {
       cancel: kind == CoachRequestKind.lateClassCancel
           ? LateCancel.fromJson(json)
           : null,
-      noShow: kind == CoachRequestKind.classNoShow
-          ? ClassNoShow.fromJson(json)
+      report: switch (kind) {
+        CoachRequestKind.classNoShow => ClassNoShow.fromJson(json),
+        CoachRequestKind.classWeather => ClassNoShow.fromJson(
+          json,
+          kind: StudentReportKind.weather,
+        ),
+        _ => null,
+      },
+      disagreement: kind == CoachRequestKind.classDisagreement
+          ? (line: _string(json, 'line'), text: _string(json, 'text'))
           : null,
     );
   }
@@ -215,8 +237,9 @@ class CoachRequest {
   /// Every request but a [groupClass] is about a lesson.
   LessonCard get lesson => _lesson!;
 
-  /// Set for a [CoachRequestKind.lateClassCancel] or a
-  /// [CoachRequestKind.classNoShow], and only then.
+  /// Set for a [CoachRequestKind.lateClassCancel], a
+  /// [CoachRequestKind.classNoShow], a [CoachRequestKind.classWeather] or a
+  /// [CoachRequestKind.classDisagreement], and only then.
   final ClassRequest? groupClass;
 
   String get learnerName => groupClass?.learnerName ?? lesson.learnerName;
@@ -272,7 +295,9 @@ class CoachRequest {
 
   /// Whether the alarm asks for it. HiCoach decides a disagreement in its own
   /// time, so one only waits in the lists.
-  bool get alarms => kind != CoachRequestKind.disagreement;
+  bool get alarms =>
+      kind != CoachRequestKind.disagreement &&
+      kind != CoachRequestKind.classDisagreement;
 
   /// One entry of `disagreements`.
   factory CoachRequest.disagreementFromJson(Map<String, dynamic> json) =>
@@ -290,7 +315,8 @@ class CoachRequest {
         ),
       );
 
-  /// One entry of `late_class_cancels` or `class_no_show_reports`.
+  /// One entry of `late_class_cancels`, `class_no_show_reports` or
+  /// `class_weather_reports`, or of `class_disagreements`.
   factory CoachRequest.classFromJson(
     CoachRequestKind kind,
     Map<String, dynamic> json,
@@ -395,12 +421,12 @@ class CoachRequest {
   /// Disagreements last: they are about a lesson that is over.
   static List<CoachRequest> listFromJson(Map<String, dynamic> json) => [
     // Newer than the rest: a backend from before them sends none.
-    if (json.containsKey('class_no_show_reports'))
-      ..._list(
-        json,
-        'class_no_show_reports',
-        (j) => CoachRequest.classFromJson(CoachRequestKind.classNoShow, j),
-      ),
+    for (final (key, kind) in const [
+      ('class_no_show_reports', CoachRequestKind.classNoShow),
+      ('class_weather_reports', CoachRequestKind.classWeather),
+    ])
+      if (json.containsKey(key))
+        ..._list(json, key, (j) => CoachRequest.classFromJson(kind, j)),
     for (final (key, kind) in const [
       ('no_show_reports', StudentReportKind.noShow),
       ('lost_holds', StudentReportKind.lostHold),
@@ -417,6 +443,13 @@ class CoachRequest {
     ..._list(json, 'requests', CoachRequest.fromJson),
     if (json.containsKey('disagreements'))
       ..._list(json, 'disagreements', CoachRequest.disagreementFromJson),
+    if (json.containsKey('class_disagreements'))
+      ..._list(
+        json,
+        'class_disagreements',
+        (j) =>
+            CoachRequest.classFromJson(CoachRequestKind.classDisagreement, j),
+      ),
   ];
 }
 
@@ -535,9 +568,16 @@ class RequestAnswer {
 
 /// One page of `GET /api/v1/coach/lessons`.
 class LessonPage {
-  const LessonPage({required this.lessons, required this.nextPage});
+  const LessonPage({
+    required this.lessons,
+    this.groupClasses = const [],
+    required this.nextPage,
+  });
 
   final List<LessonCard> lessons;
+
+  /// The page's group classes, to list among its lessons by start time.
+  final List<ClassCard> groupClasses;
 
   /// Null on the last page.
   final int? nextPage;
@@ -549,9 +589,20 @@ class LessonPage {
     }
     return LessonPage(
       lessons: _list(json, 'lessons', LessonCard.fromJson),
+      groupClasses: ClassCard.listFromJson(json, 'group_classes'),
       nextPage: next as int?,
     );
   }
+
+  /// How many lessons and classes are listed.
+  int get count => lessons.length + groupClasses.length;
+
+  /// These, then the ones on the page after.
+  LessonPage followedBy(LessonPage older) => LessonPage(
+    lessons: [...lessons, ...older.lessons],
+    groupClasses: [...groupClasses, ...older.groupClasses],
+    nextPage: older.nextPage,
+  );
 }
 
 // Strict readers: a missing key or a wrong type is a FormatException.

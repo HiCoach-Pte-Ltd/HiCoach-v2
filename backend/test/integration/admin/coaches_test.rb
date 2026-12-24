@@ -46,6 +46,15 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_select ".admin-pill", text: "Not in Find a coach", count: 1
   end
 
+  test "a coach's page shows what they wrote about themselves, and no card while it is empty" do
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select "#about", 0
+
+    coach.update!(bio: "Junior squads.\n<b>Clay</b> courts.")
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_equal coach.bio, css_select("#about .admin-text").sole.text
+  end
+
   test "a coach with no earnings says so" do
     CoachEarning.where(coach_profile: coach).delete_all
     at_sample_time { get "/admin/coaches/#{coach.id}" }
@@ -77,8 +86,8 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
 
     get "/admin/coaches/#{coach.id}"
     assert_response :ok
-    assert_select "a[href=?]", "/admin/lessons?q=#{CGI.escape(coach.user.email)}", "Their lessons"
-    assert_select "a[href=?]", admin_chats_path(view: "all", q: coach.user.email), "Their chats"
+    assert_select "a[href=?]", admin_lessons_path(person: coach.user.id), "Their lessons"
+    assert_select "a[href=?]", admin_chats_path(view: "all", person: coach.user.id), "Their chats"
     assert_includes response.body, "Daniel Reyes"
     assert_includes response.body, "Penalty points: 0 now"
   end
@@ -226,6 +235,13 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     store = MediaStore.current = MediaStore::Fake.new
     coach.update!(photo_key: "coaches/#{coach.id}/photo.jpg", video_key: "coaches/#{coach.id}/video.mp4")
 
+    # The coach changed it since the page was opened: the new one, which nobody looked at, stays.
+    delete "/admin/coaches/#{coach.id}/media/video", params: { seen: "coaches/#{coach.id}/older.mp4" }
+    assert_equal "Nothing was done: the coach changed this, after you opened it. Look at the video below first.", flash[:alert]
+    assert_equal "coaches/#{coach.id}/video.mp4", coach.reload.video_key
+    get "/admin/coaches/#{coach.id}"
+    assert_select "form[action$='/media/video'] input[name=seen][value='#{coach.video_key}']"
+
     delete "/admin/coaches/#{coach.id}/media/video"
     assert_redirected_to "/admin/coaches/#{coach.id}#media"
     assert_nil coach.reload.video_key
@@ -286,5 +302,16 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     users(:daniel).update!(whatsapp_number: nil)
     get path
     assert_includes response.body, "No WhatsApp number yet: write to them by email."
+  end
+
+  # P45: the shared-WhatsApp line is on a coach's page too.
+  test "a coach's page shows when the WhatsApp number is on another account" do
+    users(:daniel).update!(whatsapp_number: "+6591238888")
+    other = User.create!(name: "Someone Else", email: "else@example.sg", whatsapp_number: "+6591238888")
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select "#shared-whatsapp" do
+      assert_select "a[href=?]", admin_student_path(other), text: "Someone Else"
+    end
+    assert_select "#shared-whatsapp", text: /else@example\.sg/
   end
 end

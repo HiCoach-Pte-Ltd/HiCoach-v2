@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
     show packageLiveDelay;
 import 'package:hi_coach/features/settings/promo_codes.dart';
@@ -228,7 +229,10 @@ void main() {
         t,
         _app(replies: {('GET', _path): (_) => jsonReply(200, _with([]))}),
       );
-      expect(find.text('No codes yet.'), findsOneWidget);
+      expect(
+        find.widgetWithText(HcEmptyStateCard, 'No codes yet'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(FilledButton, 'New code'), findsOneWidget);
       expect(find.text('Stop code'), findsNothing);
     });
@@ -404,7 +408,7 @@ void main() {
       // Back on the list, which shows the answer without reading again.
       expect(_at(app), Routes.settingsPromoCodes);
       expect(find.text('SUMMER10'), findsOneWidget);
-      expect(find.text('No codes yet.'), findsNothing);
+      expect(find.text('No codes yet'), findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(1));
     });
 
@@ -554,7 +558,7 @@ void main() {
     testPhone('nothing is asked or shown for what isn\'t a number, and a '
         'number the server refuses shows its sentence', (t) async {
       const range =
-          r'Pick a percentage from 1 to 100, or an amount off from S$1 to '
+          r'Pick a whole percentage from 1 to 100, or an amount off from S$1 to '
           r'S$1,000.';
       final app = _app(
         replies: {
@@ -610,7 +614,7 @@ void main() {
           ('POST', _path): (_) => _refused(
             422,
             'promo_discount',
-            r'Pick a percentage from 1 to 100, or an amount off from S$1 to '
+            r'Pick a whole percentage from 1 to 100, or an amount off from S$1 to '
                 r'S$1,000.',
           ),
         },
@@ -627,7 +631,10 @@ void main() {
         'new_students_only': false,
         'max_uses': 'lots',
       });
-      expect(find.textContaining('Pick a percentage from 1 to 100'), findsOne);
+      expect(
+        find.textContaining('Pick a whole percentage from 1 to 100'),
+        findsOne,
+      );
     });
 
     testPhone('Save is off while the code is on its way, and an answer the '
@@ -695,7 +702,7 @@ void main() {
 
     await _scrollTo(t, _stop);
     final stop = t.getSemantics(_stop).getSemanticsData();
-    expect(stop.label, 'Stop code');
+    expect(stop.label, 'Stop code SUMMER10');
     expect(stop.flagsCollection.isButton, isTrue);
     expect(t.getSize(_stop).height, greaterThanOrEqualTo(48));
 

@@ -45,7 +45,7 @@ module Coach
       assert_nil page[:next_month]
     end
 
-    test "a group class counts for the time played, as a lesson does, and not at all when the coach came for nobody in it" do
+    test "a group class counts for the time played, as a lesson does, and not at all when the coach didn't come" do
       group_class = lambda do |starts_at, learners, **attributes|
         made = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
                                   min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
@@ -58,11 +58,13 @@ module Coach
       group_class.("2026-12-01 09:00", %i[chloe priya], weather_stopped_at: t("2026-12-01 09:20"), weather_played_minutes: 30)
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
 
-      places = group_class.("2026-12-02 09:00", %i[chloe priya])
-      missed.(places.first)
-      assert_equal [ [ "1.5", "hours taught" ], [ "2", "lessons given" ] ], figures.call, "the coach was there for Priya"
-      missed.(places.last)
+      missed.(group_class.("2026-12-02 09:00", %i[chloe priya]).first)
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
+    end
+
+    test "a thousand hours or more has a comma" do
+      assert_equal [ "999", "1,000", "1,250.5" ], [ 999, 1000, 1250.5 ].map { TaughtTime.hours(_1 * 60) }
+      assert_equal "1,250 h 30 min", Copy.duration(1250 * 60 + 30)
     end
 
     test "this month: earned, expected, hours and lessons, and the way to the month before" do
@@ -151,7 +153,7 @@ module Coach
       lost = money[:lost]
       assert_equal "Lost this month: S$361.57", lost[:title]
       assert_equal [ [ "Weather", "S$95.15" ], [ "Student cancelled in time", "S$76.12" ], [ "You cancelled or were away", "S$76.12" ],
-                     [ "Card couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
+                     [ "Payment couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
                    lost[:reasons].map { _1.values_at(:label, :line) }
       assert_equal [ { label: "Nov", long_label: "November 2026", cents: LESSON, by_reason: { "weather" => LESSON } },
                      { label: "Dec", long_label: "December 2026", cents: 36_157,

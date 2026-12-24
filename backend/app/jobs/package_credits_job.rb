@@ -16,9 +16,12 @@
 #   credit above, which can be such money.
 # - What is left in a removed coach's wallet is asked to be paid, 14 days after the removal
 #   (Coach::RemovedPayout).
+# - Credit that isn't booked and ends within 14 days: its payer is told once, in the daytime (Credits::EndsSoon).
 #
 # A step that fails is reported, and the ones after it still run.
 class PackageCreditsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -31,6 +34,7 @@ class PackageCreditsJob < ApplicationJob
     step("renewals") { Packages::Renew.sweep(now: now) }
     step("closed_accounts") { Identity::CloseAccount.sweep(now: now) }
     step("removed_coaches") { Coach::RemovedPayout.sweep(now: now) }
+    step("credit_ends_soon") { Credits::EndsSoon.sweep(now: now) }
   end
 
   private

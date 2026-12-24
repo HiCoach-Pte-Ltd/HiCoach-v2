@@ -87,7 +87,7 @@ class WebPackageLinkPriceShownTest < ActionDispatch::IntegrationTest
       fake.needs_action = true
       post "#{path}/buy", params: form_fields
       follow_redirect!
-      assert_equal "Your bank wants to approve this payment with you. S$955 is taken from your card once it has.",
+      assert_equal "Your bank wants you to approve this payment. S$955 is taken from your card once you have.",
                    css_select(".web-box-lead").sole.text
       stale = approve_fields
       assert_equal "95500", stale[:shown_cents]
@@ -103,7 +103,7 @@ class WebPackageLinkPriceShownTest < ActionDispatch::IntegrationTest
       # The script opens the page again: still at the bank's step, with why and the new price.
       get path
       assert_equal [ CHANGED ], top_error
-      assert_equal "Your bank wants to approve this payment with you. S$1,500 is taken from your card once it has.",
+      assert_equal "Your bank wants you to approve this payment. S$1,500 is taken from your card once you have.",
                    css_select(".web-box-lead").sole.text
       post "#{path}/setup", params: approve_fields, as: :json
       assert_response :ok

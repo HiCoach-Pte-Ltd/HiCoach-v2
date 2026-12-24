@@ -45,6 +45,9 @@ module PhoneCalendars
               "called HiCoach in Google Calendar."
   }.freeze
 
+  # A coach's iPhone that has sent nothing for this long is told of (tell_quiet).
+  QUIET_AFTER = 3.days
+
   # Turns Apple Calendar on for this sign-in's iPhone (an AllowlistedJwt) and returns the connection.
   # With Google Calendar or another iPhone on, it refuses unless replace is true, and then turns that
   # one off first (Google's through GoogleCalendar::Disconnect). The same phone again keeps its row
@@ -80,12 +83,7 @@ module PhoneCalendars
     CalendarBusyBlock.transaction do
       # One phone sending twice at once: the second waits, then replaces what the first wrote.
       connection.lock!
-      connection.calendar_busy_blocks.where("ends_at > ?", now).delete_all
-      rows = times.select { |_, ends_at| ends_at > now }.map do |starts_at, ends_at|
-        { calendar_connection_id: connection.id, user_id: connection.user_id, starts_at:, ends_at:, created_at: now, updated_at: now }
-      end
-      CalendarBusyBlock.insert_all!(rows) if rows.any?
-      connection.update!(busy_read_at: now)
+      connection.replace_busy(times.select { |_, ends_at| ends_at > now }, from: now, now: now)
     end
     connection
   rescue ActiveRecord::RecordNotFound
@@ -122,6 +120,28 @@ module PhoneCalendars
   def self.turn_off(user)
     Import::V1::Quiet.refuse!("turn off Apple Calendar")
     user.calendar_connections.iphone.destroy_all.any?
+  end
+
+  # Tells each person whose iPhone's connection goes with these sign-ins, once (calendar_access_lost, as when Google stops
+  # HiCoach's access): the times they're busy no longer count, and nothing else would say so.
+  def self.tell_ended(sign_ins)
+    CalendarConnection.iphone.where(allowlisted_jwt_id: sign_ins.select(:id)).includes(user: :coach_profile).find_each { tell_off(_1.user) }
+  end
+
+  def self.tell_off(user)
+    Notify.record(user: user, kind: "calendar_access_lost", data: { to_coach: user.coach_profile.present?, iphone: true })
+  end
+
+  # Every morning (config/recurring.yml): tells a coach once when their iPhone last sent its busy times 3 days ago or more,
+  # because HiCoach wasn't opened, its calendar access was taken away, or it is a new iPhone. Told again only after it has sent
+  # and gone quiet again. A week back is far enough to catch up on mornings the jobs were down.
+  def self.tell_quiet(now: Time.current)
+    CalendarConnection.iphone.where(busy_read_at: now - 1.week..now - QUIET_AFTER).joins(user: :coach_profile).includes(:user).find_each do |connection|
+      sent_at = connection.busy_read_at
+      next if Notification.where(user: connection.user, kind: "calendar_quiet").exists?([ "created_at > ?", sent_at ])
+
+      Notify.record(user: connection.user, kind: "calendar_quiet", data: { sent_on: sent_at.to_date.iso8601 })
+    end
   end
 
   def self.decide_and_save(sign_in, phone_id, replace)

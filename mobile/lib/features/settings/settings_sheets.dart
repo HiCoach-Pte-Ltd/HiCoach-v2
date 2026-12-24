@@ -144,7 +144,6 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
                 onChanged: (i) => setState(() => _nightBefore = i == 1),
               ),
             HcRadioList(
-              label: kind.title,
               children: [
                 for (final choice in choices)
                   HcRadioRow(
@@ -177,11 +176,148 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
   }
 }
 
+/// "About you": what the coach's page says about them, to change or empty.
+Future<void> showAboutSheet(BuildContext context, AboutYou about) =>
+    showLessonSheet<void>(context, (_) => _AboutSheet(about: about));
+
+class _AboutSheet extends ConsumerStatefulWidget {
+  const _AboutSheet({required this.about});
+
+  final AboutYou about;
+
+  @override
+  ConsumerState<_AboutSheet> createState() => _AboutSheetState();
+}
+
+class _AboutSheetState extends ConsumerState<_AboutSheet> {
+  late final _words = TextEditingController(text: widget.about.text ?? '');
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(settingsProvider.notifier).change({'about': _words.text});
+      if (mounted) closeLessonSheet<void>(context);
+      messenger.showSnackBar(const SnackBar(content: Text('About you saved.')));
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (:text, :max) = widget.about;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'About you',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            HcTextField(
+              key: const ValueKey('about-words'),
+              label: 'Your playing and coaching, in your own words',
+              controller: _words,
+              enabled: !_sending,
+              keyboardType: TextInputType.multiline,
+              // One moved from the old app can be longer than the limit. The
+              // field would cut its end off at the first letter typed, so
+              // there the server says how much too long it is.
+              maxLength: (text?.length ?? 0) > max ? null : max,
+              maxLines: 10,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            Text(
+              'Anyone who opens your booking page can read this. Leave it '
+              'empty to show nothing.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            if (_error != null) HcRefusal(_error!),
+            FilledButton(
+              onPressed: _sending ? null : _save,
+              child: Text(_sending ? 'Saving…' : 'Save'),
+            ),
+            TextButton(
+              onPressed: _sending
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The distance surcharges: up to 5 distances with their charge, where the
 /// coach's trips start, and whether it is charged when no trip happens.
 /// Saved together with Save.
 Future<void> showSurchargeSheet(BuildContext context) =>
     showLessonSheet<void>(context, (_) => const _SurchargeSheet());
+
+/// "Pick where your trips start", under a line that says it is missing: opens
+/// the distance surcharges where the coach is, then calls [onClosed].
+class PickTripsStart extends ConsumerWidget {
+  const PickTripsStart({super.key, required this.onClosed});
+
+  final VoidCallback onClosed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The sheet starts from the settings and saves them all, so it never opens
+    // before they are read. Watching keeps them while it is open.
+    final settings = ref.watch(settingsProvider);
+    return TextButton(
+      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: () async {
+        if (settings.hasError) ref.invalidate(settingsProvider);
+        try {
+          await ref.read(settingsProvider.future);
+        } on Object catch (e) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(refusalMessage(e))));
+          return;
+        }
+        if (!context.mounted) return;
+        await showSurchargeSheet(context);
+        if (context.mounted) onClosed();
+      },
+      child: const Text('Pick where your trips start'),
+    );
+  }
+}
 
 /// Up to this many distances (spec, "Coach set-up, 7 Dec 2026").
 const maxSurchargeTiers = 5;
@@ -315,7 +451,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       });
       if (mounted) closeLessonSheet<void>(context);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Distance surcharges saved')),
+        const SnackBar(content: Text('Distance surcharges saved.')),
       );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -332,11 +468,11 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

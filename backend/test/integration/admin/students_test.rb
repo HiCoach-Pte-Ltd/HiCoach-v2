@@ -79,6 +79,18 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_equal "1 h of credit", paid.find { |day, _| day.to_s.include?("13 Dec") }.last
   end
 
+  test "a lesson from the old app says whether it was paid there, as its own page does" do
+    { "2026-12-08" => true, "2026-12-09" => false, "2026-12-10" => nil }.each do |day, paid|
+      create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: paid, starts_at: t("#{day} 09:00"), ends_at: t("#{day} 10:00"))
+    end
+    sign_in_staff
+    travel_to(t("2026-12-12 12:00")) { get admin_student_path(lisa) }
+    paid = css_select("#past tbody tr").map { |row| row.css("td").to_a.values_at(0, 5).map(&:text) }
+    [ [ "Tue 8 Dec", "Paid in the old app" ], [ "Wed 9 Dec", "Not paid in the old app" ], [ "Thu 10 Dec", "" ] ].each do |day, words|
+      assert_equal words, paid.find { _1.first.include?(day) }.last
+    end
+  end
+
   test "With unused credit lists only students whose credit can still be booked with" do
     travel_to(t("2026-12-12 12:00")) do
       give_credit(lisa, 60, expires_on: Date.new(2026, 12, 12)) # its last day
@@ -118,6 +130,12 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, admin_student_path(users(:priya))
       assert_not_includes response.body, admin_student_path(lisa)
 
+      # Whoever writes about "Chloe" is found without the parent's name: both her parents, and nobody else.
+      get admin_students_path(q: "chlo")
+      assert_equal [ lisa, users(:marcus) ].map { admin_student_path(_1) }.sort, css_select("a.admin-row-link").map { _1["href"] }.sort
+      get admin_students_path(q: "chlo", view: "owes")
+      assert_equal [ admin_student_path(lisa) ], css_select("a.admin-row-link").map { _1["href"] }
+
       get admin_students_path(q: "nobody here")
       assert_includes CGI.unescapeHTML(response.body), "No student matches “nobody here”."
     end
@@ -137,6 +155,18 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     end
     assert_includes page, admin_chat_path(Conversation.find_by!(person: lisa))
     assert_not ChatOpening.exists?, "opening a student's page isn't logged"
+  end
+
+  test "somebody who used Google or Apple in the old app is said to, until they sign in with it here" do
+    sign_in_staff
+    line = lambda do
+      get admin_student_path(users(:lisa))
+      CGI.unescapeHTML(response.body)[/Signs in with [^·]+/].strip
+    end
+    users(:lisa).update_columns(v1_google_uid: "g-old", v1_apple_uid: "a-old")
+    assert_equal "Signs in with password, used Google and Apple in the old app", line.call
+    users(:lisa).update_columns(google_uid: "g-old")
+    assert_equal "Signs in with Google and password, used Apple in the old app", line.call
   end
 
   test "a card saved with Google Pay reads as it does on the student's own page" do
@@ -170,6 +200,10 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     get "/admin/students"
     assert_match(/kim kim@example.sg None yet/, css_select("tbody").text.squish)
     assert_includes page.call, "No name typed yet: this one is the start of their email. No WhatsApp number yet: write to them by email. HiCoach asks for it"
+
+    # Moved from the old app without a name.
+    kim.update!(name: "New student")
+    assert_includes page.call, "No name typed yet. No WhatsApp number yet"
 
     kim.update!(name: "Kim Lee", name_needed: false)
     assert_includes page.call, "No WhatsApp number yet"
@@ -242,5 +276,23 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
       assert_select "summary", "Older credit (2)"
       assert_select "tbody tr", 2
     end
+  end
+
+  # P45: a WhatsApp number on a second account shows staff a line to it.
+  test "staff see a line when the WhatsApp number is also on another account, with a link to it" do
+    lisa.update!(whatsapp_number: "+6591237777")
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "#shared-whatsapp", false, "no line when the number is on one account alone"
+
+    other = User.create!(name: "Lisa Second", email: "lisa.second@example.sg", whatsapp_number: "+6591237777")
+    shut = User.create!(name: "Lisa Third", email: "lisa.third@example.sg", whatsapp_number: "+6591237777", closed_at: Time.current)
+    get admin_student_path(lisa)
+    assert_select "#shared-whatsapp" do
+      assert_select "a[href=?]", admin_student_path(other), text: "Lisa Second"
+    end
+    # The email after each name (already on its own page) and "(closed)" tell two same-named people apart.
+    assert_select "#shared-whatsapp", text: /Lisa Second \(lisa\.second@example\.sg\)/
+    assert_select "#shared-whatsapp", text: /Lisa Third \(lisa\.third@example\.sg\) \(closed\)/
   end
 end

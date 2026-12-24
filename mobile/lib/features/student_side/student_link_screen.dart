@@ -22,6 +22,7 @@ import 'student_lesson_screen.dart'
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// A lesson, or a weekly lesson, the coach sent (design/student, Lesson-offer
 /// and Lesson-offer-weekly; spec, "A lesson the coach sends, 11 Dec 2026"),
@@ -108,11 +109,27 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       if (p != null && place.detailText.isNotEmpty)
         'location_detail': place.detailText,
       'shown_cents': ?accept.shownCents,
+      if (p != null) 'shown_place': p.picked?.name ?? '',
     };
   }
 
   Future<void> _accept(LinkAccept accept, PlaceFieldController place) async {
     if (_sending) return;
+    // Another place typed over the picked one isn't picked: the link still has
+    // the first, which Accept would book.
+    if (accept.place case LinkPlace(search: true, picked: final picked?)
+        when place.name.isNotEmpty && place.placeId == null) {
+      setState(
+        () => _refusal = (
+          message:
+              'Pick the place from the suggestions, or clear what you typed to '
+              'keep ${picked.name}.',
+          code: null,
+          webUrl: null,
+        ),
+      );
+      return;
+    }
     setState(() {
       _sending = true;
       _refusal = null;
@@ -448,7 +465,10 @@ class _AskBox extends StatelessWidget {
   /// the theme's 20 at each side.
   static double _width(BuildContext context, String label) {
     final words = TextPainter(
-      text: TextSpan(text: label, style: HiCoachText.bodyStrong),
+      text: TextSpan(
+        text: label,
+        style: drawnStyle(context, HiCoachText.bodyStrong),
+      ),
       textScaler: MediaQuery.textScalerOf(context),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -640,7 +660,6 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(decline.keep),
             ),
           ],

@@ -1,0 +1,404 @@
+require "test_helper"
+require "support/browser_test"
+
+# What the web pages' own scripts do, in a real browser: where one of them stopped working, a person would pay twice, not
+# know whether they paid, or lose what they picked and typed. What the server answers is in each page's own tests.
+# Sat 12 Dec 2026, 8:45 am.
+class WebPageScriptsTest < BrowserTest
+  BOOKING = "/daniel-reyes".freeze
+  UNCHECKED = Payments::PageBand::UNCHECKED
+  CHECK_AGAIN = Payments::PageBand::CHECK_AGAIN
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CreditBatch.where(payer: lisa).update_all(expires_on: Date.new(2026, 12, 1))
+  end
+
+  def daniel = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+
+  def lisa_with_a_card
+    give_card(lisa)
+    signed_in(lisa)
+  end
+
+  # Daniel's package of 10 hours for S$955, for Lisa. Gives its page's address.
+  def package_page
+    @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    "/p/#{PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa, learner: learners(:chloe)).display_code}"
+  end
+
+  # The form says it is done, and HiCoach's answer to "is it paid?" is lost on the way. The block looks at the page while it
+  # waits for the answer, and once it knows that it got none. Then the page asks again when told to, and only then goes on.
+  def finish_with_a_lost_answer(id, path)
+    between.hold = between.lose = "POST #{path}"
+    bank_says("success")
+    wait_until("the check with HiCoach") { times_sent("POST #{path}") == 1 }
+    yield if block_given?
+    between.let_go
+    assert_selector "##{id}-error", text: UNCHECKED
+    assert_selector "##{id}-start", text: CHECK_AGAIN
+    yield :unchecked if block_given?
+    next_page { find("##{id}-start").click }
+    assert_equal 2, times_sent("POST #{path}")
+  end
+
+  test "a package the bank approved: the page says it is finishing, and an answer that is lost is asked for again, not paid again" do
+    lisa_with_a_card
+    with_payments do |fake|
+      fake.needs_action = true
+      page = package_page
+      open_page(page)
+      next_page { find("#buy-pay").click }
+      find("#pay-start").click
+      fake.approve(bank_form)
+      finish_with_a_lost_answer("pay", "#{page}/pay") do |unchecked|
+        assert_selector "#pay-lead", text: PackageLinks::Page::FINISHING unless unchecked
+        assert_no_selector "#pay-not-now" # no way out of a payment that may be made
+        assert_no_selector "#pay-form" # nothing to approve a second time
+        assert_equal unchecked.present?, has_selector?("#pay-start", wait: 0)
+      end
+      assert_text "Your package is bought"
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "a PayNow code that was paid: a lost answer is asked for again, and no second code is made" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      open_page(page)
+      find("#paynow-start").click
+      pay_paynow(fake, bank_form)
+      assert_no_selector "#buy-pay" # one way to pay at a time
+      finish_with_a_lost_answer("paynow", "#{page}/pay")
+      assert_text "Your package is bought"
+      assert_equal 1, times_sent("POST #{page}/paynow")
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "a lesson's payment the bank approved: a lost answer is asked for again, and the money is held once" do
+    lisa_with_a_card
+    with_payments do |fake|
+      lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      page = "/account/pay/#{lesson.id}"
+      open_page(page)
+      find("#pay-start").click
+      fake.approve(bank_form)
+      finish_with_a_lost_answer("pay", page) { assert_no_selector "#pay-form" } # nothing to approve a second time
+      assert_equal 1, times_sent("POST #{page}/setup")
+      assert_equal [ 8000 ], fake.held.map(&:last)
+      assert_equal [ "held" ], lesson.card_payments.pluck(:status)
+    end
+  end
+
+  test "Pay and Accept pressed twice send one payment and one answer" do
+    lisa_with_a_card
+    CoachStudent.create!(coach_profile: daniel, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    with_payments do |fake|
+      params = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00",
+                                                duration_minutes: 60, repeats: false, place_chosen_by: "coach", location_name: "Condo court",
+                                                court_booker: "student")
+      link = "/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}"
+      package = package_page
+      [ [ package, "#{package}/buy", "#buy-pay" ], [ link, "#{link}/confirm", "#link-confirm [type=submit]" ] ].each do |page, path, button|
+        between.start
+        open_page(page)
+        assert_equal 1, press_twice(button, "POST #{path}")
+      end
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+      assert_equal 1, Lesson.where(payer: lisa, status: "confirmed", starts_at: t("2026-12-16 08:00")).count
+    end
+  end
+
+  test "Pay whose answer never came, and the page stays: it says so after a while, and pressed again it is paid once" do
+    lisa_with_a_card
+    with_payments do |fake|
+      page = package_page
+      open_page(page)
+      words = find("#buy-pay").text
+      between.hold = "POST #{page}/buy"
+      # Half a minute passes in half a second; meanwhile Stop is pressed, as Chrome answers no test before that.
+      execute_script(<<~JS)
+        var later = window.setTimeout;
+        window.setTimeout = function (run, ms) { return later(run, ms === 30000 ? 1500 : ms); };
+        later(function () { document.getElementById("buy-pay").click(); }, 50);
+        later(function () { window.whileSent = document.getElementById("buy-pay").textContent; window.stop(); }, 700);
+      JS
+      assert_selector "#buy .web-error", text: "No answer yet. Check your connection, then try again."
+      assert_equal [ "Paying S$955", words ], [ evaluate_script("window.whileSent"), find("#buy-pay").text ]
+      next_page do
+        find("#buy-pay").click
+        between.let_go
+      end
+      assert_equal 2, times_sent("POST #{page}/buy")
+      assert_equal [ 95_500 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "a chat message whose answer was lost is still in the box when the page is opened again, and sent again it is one message" do
+    lisa_with_a_card
+    open_page("/chat/daniel-reyes")
+    fill_in "text", with: "See you at 5"
+    between.hold = "POST /chat/daniel-reyes/messages"
+    execute_script("setTimeout(function () { document.querySelector('.web-chat-send').click(); }, 50); setTimeout(function () { window.stop(); window.stopped = true; }, 700)")
+    wait_until("Stop") { evaluate_script("window.stopped") }
+    between.let_go
+    wait_until("the message") { Message.exists?(sender: lisa, body: "See you at 5") }
+    next_page { page.driver.browser.navigate.refresh }
+    assert_equal "See you at 5", find("#chat-text").value
+    next_page { find(".web-chat-send").click }
+    assert_equal 2, times_sent("POST /chat/daniel-reyes/messages")
+    assert_equal 1, Message.where(sender: lisa, body: "See you at 5").count
+    assert_equal "", find("#chat-text").value
+  end
+
+  test "the price went up while the page was open: the PayNow button takes nothing, and the page opens again with the new price" do
+    lisa_with_a_card
+    with_paynow do |fake|
+      page = package_page
+      open_page(page)
+      @package.update!(price_cents: 150_000)
+      next_page { find("#paynow-start").click }
+      assert_text "The price changed. Check the new price and try again."
+      assert_no_selector "#bank-form"
+      assert_empty PackagePurchase.where(payer: lisa)
+
+      find("#paynow-start").click
+      assert_equal 150_000, fake.intent(bank_form).amount_cents
+    end
+  end
+
+  test "a new card: what the bank refuses is said and the same form takes another, and a card saved is asked for once" do
+    signed_in(lisa)
+    with_payments do |fake|
+      open_page("/account/card")
+      find("#card-start").click
+      intent = bank_form
+      bank_says("error", { error: { message: "Your card was declined." } })
+      assert_selector "#card-error", text: "Your card was declined."
+      assert_equal intent, bank_form
+      assert_equal 0, times_sent("POST /account/card")
+
+      fake.complete_setup(intent, last4: "5454", brand: "mastercard")
+      next_page { 2.times { bank_says("success") } }
+      assert_text Student::CardPage::SAVED
+      assert_text "5454"
+      assert_equal [ 1, 1 ], [ times_sent("POST /account/card/setup"), times_sent("POST /account/card") ]
+      assert_equal [ "5454" ], lisa.payment_cards.active.pluck(:last4)
+    end
+  end
+
+  # Picks Sunday 9 am every week for a new child, with a place and a note.
+  PICKED = [ "[name='times[]'][value='2026-12-13T09:00:00+08:00']", "[name=repeat]", "[name=learner_id][value=new]" ].freeze
+  TYPED = { "#book-child-name" => "Benjamin Moh", "#book-child-year" => "2016", "#book-place" => "Condo court, East Coast", "#book-note" => "Backhand, please." }.freeze
+
+  def fill_in_booking
+    find("[data-day='day-2026-12-13']").click
+    PICKED.each { find("label:has(#{_1})").click }
+    %w[#book-place #book-note].each { find("details:has(#{_1}) > summary").click }
+    TYPED.each { |box, words| find(box).then { _1.tag_name == "select" ? _1.select(words) : _1.set(words) } }
+  end
+
+  def filled_in = PICKED.map { find(_1, visible: :all).checked? } + TYPED.keys.map { find(_1, visible: :all).value }
+  FILLED_IN = [ true, true, true, *TYPED.values ].freeze
+
+  test "what is picked and typed on the booking page is still there after a reload, and gone at another visit" do
+    lisa_with_a_card
+    open_page(BOOKING)
+    fill_in_booking
+    next_page { page.driver.browser.navigate.refresh }
+    assert_equal FILLED_IN, filled_in
+    assert_selector "[data-book-picked]", text: "9:00"
+
+    open_page("/home")
+    open_page(BOOKING)
+    assert_not_includes filled_in, "Backhand, please."
+  end
+
+  # The sign-in runs out while the form is being filled in: Book now opens the page signed out, saying so.
+  def press_after_the_sign_in_ran_out
+    lisa_with_a_card
+    open_page(BOOKING)
+    fill_in_booking
+    page.driver.browser.manage.delete_all_cookies
+    next_page { find("[data-book-form] [type=submit]").click }
+    assert_selector ".web-out-of-date", text: "nothing was sent"
+    assert_not Learner.exists?(name: "Benjamin Moh")
+  end
+
+  def sign_in_on_the_page(user)
+    first("a[href='#sign-in']").click
+    sign_in_in_the_box(user)
+  end
+
+  def sign_in_in_the_box(user)
+    find("#sign-in summary").click if has_no_selector?("#sign-in [name=email]", wait: 0)
+    find("#sign-in [name=email]").set(user.email)
+    find("#sign-in [name=password]").set("correct-horse")
+    next_page { find("#sign-in form [type=submit]").click }
+    assert_link "Account"
+  end
+
+  test "a sign-in that ran out loses nothing that was typed: signed in again, Book now sends it" do
+    with_payments do |fake|
+      press_after_the_sign_in_ran_out
+      sign_in_on_the_page(lisa)
+      assert_equal FILLED_IN, filled_in
+      find("label:has([name=repeat])").click
+      assert_selector "[data-book-money-line]", text: "S$80 is held on your card"
+      next_page { find("[data-book-form] [type=submit]").click }
+      asked = Lesson.find_by!(student_note_for_coach: "Backhand, please.")
+      assert_equal [ "Benjamin Moh", t("2026-12-13 09:00"), [ 8000 ] ], [ asked.learner.name, asked.starts_at, fake.held.map(&:last) ]
+    end
+  end
+
+  test "another account that signs in on the same tab sees nothing of what was typed" do
+    users(:marcus).update!(password: "correct-horse")
+    press_after_the_sign_in_ran_out
+    sign_in_on_the_page(users(:marcus))
+    assert_no_text "Lisa"
+    boxes = evaluate_script("Array.from(document.querySelectorAll('[data-book-form] input, [data-book-form] textarea')).map(function (box) { return box.value; })")
+    assert_operator boxes.size, :>, 10
+    assert_empty boxes & TYPED.values
+  end
+
+  # Google says who pressed its button: Lisa, by her address.
+  def with_google
+    was = ENV["GOOGLE_WEB_CLIENT_ID"]
+    ENV["GOOGLE_WEB_CLIENT_ID"] = "web-client"
+    Identity::GoogleToken.stub(:verify, { uid: "g-lisa", email: lisa.email, name: "Lisa Moh", hd: nil }) { yield }
+  ensure
+    ENV["GOOGLE_WEB_CLIENT_ID"] = was
+  end
+
+  test "Google's button signs in on the page it is on, after her password the first time" do
+    with_google do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      press_place("#google-sign-in")
+      assert_selector "#sign-in-error", text: "Enter its password once"
+      assert_equal lisa.email, find("#sign-in [name=email]").value
+      find("#sign-in [name=password]").set("correct-horse")
+      next_page { find("#sign-in form [type=submit]").click }
+      assert_link "Account"
+      assert_equal "g-lisa", lisa.reload.google_uid
+
+      page.driver.browser.manage.delete_all_cookies
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      next_page { press_place("#google-sign-in") }
+      assert_link "Account"
+      assert_current_path BOOKING
+    end
+  end
+
+  test "Google can't be reached: its button goes, the page says why, and the email row still signs in" do
+    between.google_blocked = true
+    with_google do
+      open_page(BOOKING)
+      first("a[href='#sign-in']").click
+      assert_selector "#sign-in-new", text: "Signing in with Google didn't load."
+      assert_no_selector "#google-sign-in"
+      sign_in_in_the_box(lisa)
+    end
+  end
+
+  test "a parent there for a child: opening Add a child switches Me off, once, unless they set it" do
+    marcus = users(:marcus)
+    marcus.update!(password: "correct-horse")
+    give_card(marcus)
+    signed_in(marcus)
+    params = { starts_at: "2026-12-20T10:00:00+08:00", duration_minutes: 60, repeats: false, location_name: "Condo court",
+               capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    open_page("/g/#{group_class.display_code}")
+    me = "[name=myself]"
+    assert find(me, visible: :all).checked?
+    find(".web-who-children summary").click
+    assert_not find(me, visible: :all).checked?
+
+    find("label", text: "Me, Marcus").click
+    2.times { find(".web-who-children summary").click }
+    assert find(me, visible: :all).checked?
+  end
+
+  test "a lesson link's place that was typed and not picked: Accept waits, and never books the place picked before" do
+    lisa_with_a_card
+    params = ActionController::Parameters.new(
+      student: { new: true }, starts_at: "2026-12-17T08:00:00+08:00",
+      duration_minutes: 60, repeats: false, place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    link = LessonLinks::Create.new(daniel, params, now: Time.current).call
+    page = "/l/#{link.display_code}"
+    with_places do
+      open_page(page)
+      find("#place-input").set("kallang tennis")
+      assert_selector "#place-list button"
+      click_button "Accept"
+      assert_selector "#place-status", text: "Type the place, then pick it from the suggestions."
+      assert_equal "kallang tennis", find("#place-input").value
+      next_page { find("#place-list button").click }
+
+      click_button "Change"
+      find("#place-input").set("kallang riverside")
+      click_button "Accept"
+      assert_selector "#place-status", text: "Pick the place from the suggestions, or clear what you typed to keep Kallang Tennis Centre."
+      assert_equal 0, times_sent("POST #{page}/confirm")
+
+      find("#place-input").set("")
+      next_page { click_button "Accept" }
+      assert_text "Your lesson is booked"
+      assert_equal "Kallang Tennis Centre", link.first_lesson.reload.location_name
+    end
+  end
+
+  test "Enter in a box never books: a promo code shows its price first, on a lesson link and in a class nothing is sent" do
+    PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50)
+    lisa_with_a_card
+    open_page(BOOKING)
+    fill_in_booking
+    find("[name=repeat]", visible: :all).send_keys(:enter) # a tick box too: Space ticks it
+    find("summary", text: "Promo code").click
+    find("#book-promo").send_keys("summer10", :enter)
+    assert_selector "[data-book-money-line]", text: "S$40 off with SUMMER10"
+    assert_equal 0, times_sent("POST #{BOOKING}/book")
+
+    params = ActionController::Parameters.new(
+      student: { new: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    page = "/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}"
+    with_places do
+      open_page(page)
+      find("#place-input").set("kallang tennis")
+      next_page { find("#place-list button").click }
+      find("[name=location_detail]").send_keys("Court 3", :enter)
+      assert_equal 0, times_sent("POST #{page}/confirm")
+      next_page { click_button "Accept" }
+      assert_text "Your lesson is booked"
+    end
+
+    params = { starts_at: "2026-12-20T10:00:00+08:00", duration_minutes: 60, repeats: false, location_name: "Condo court",
+               capacity: 2, min_students: 1, rates: (1..2).map { { students: _1, hourly_rate_cents: 6000 } } }
+    page = "/g/#{GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call.display_code}"
+    open_page(page)
+    find(".web-who-children summary").click
+    first("[name='child_names[]']").send_keys("Ben", :enter)
+    assert_equal 0, times_sent("POST #{page}/join")
+
+    first("[name='child_names[]']").set("")
+    find("label:has([name='children[]'][value=Chloe])").click unless find("[name='children[]'][value=Chloe]", visible: :all).checked?
+    find("label:has([name=myself])").click unless find("[name=myself]", visible: :all).checked?
+    next_page { click_button "Join the class" }
+    find("summary", text: GroupClasses::Page::WAIT_OTHERS_BUTTON).click
+    find(".web-who-children summary").click if has_no_selector?("[name='child_names[]']", wait: 0)
+    first("label:has([name=way])").click
+    first("[name='child_birth_years[]']").select("2019")
+    first("[name='child_names[]']").send_keys("Ben", :enter)
+    next_page { click_button GroupClasses::Page::WAIT_BUTTON }
+    assert_equal 1, times_sent("POST #{page}/wait")
+  end
+end

@@ -90,7 +90,7 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     lisa.update!(airwallex_customer_id: "cus_lisa")
     with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
-    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* unless they add a card before\./
+    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* without it the lesson is cancelled on /
   end
 
   test "a refusal says why and keeps what was typed, and nothing changes" do
@@ -128,6 +128,28 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
       assert_select "#place-picked", text: /New place/, count: 0
       assert_select "input[name=place_ticket][value='made-up']", 0
     end
+  end
+
+  # The form's own boxes, as the browser sends them, with what staff typed over them.
+  def send_form(**typed)
+    boxes = css_select("#lesson-change input[name], #lesson-change select").reject { _1["type"] == "radio" && !_1["checked"] }
+    sent = boxes.to_h { |box| [ box["name"], box.name == "select" ? box.at_css("[selected]")["value"] : box["value"] ] }
+    post admin_lesson_change_path(lesson), params: sent.merge(typed.stringify_keys)
+  end
+
+  test "a page from before somebody moved the lesson puts nothing back: it says what the lesson is now, and keeps what was typed" do
+    sign_in_staff
+    travel_to t("2026-12-12 08:45")
+    get new_admin_lesson_change_path(lesson)
+    lesson.move_to!(t("2026-12-19 15:00"), t("2026-12-19 16:00"), by: users(:daniel))
+
+    assert_no_difference("LessonChange.count") { send_form(minutes: "90", reason: "Agreed") }
+    assert_equal "This lesson was changed while the page was open. It is now on Sat 19 Dec, 3:00 pm, 1 h long. " \
+                 "Your change wasn't made: check the page, then send it again.", css_select("[data-refused]").text
+    assert_equal t("2026-12-19 15:00"), lesson.reload.starts_at
+
+    send_form
+    assert_equal [ t("2026-12-19 15:00"), t("2026-12-19 16:30") ], [ lesson.reload.starts_at, lesson.ends_at ]
   end
 
   test "a new place with its distance charge, or only a new court, is said in words" do

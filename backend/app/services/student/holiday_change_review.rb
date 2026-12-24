@@ -11,6 +11,7 @@ module Student
 
     WHY = {
       "one_off" => "only weekly lessons come back. You can book it again.",
+      "new_day" => "the weekly lesson's new day that week is still in the holiday.",
       "soon" => "it's less than 24 hours away.",
       "charged" => "it was a late cancellation.",
       "ended" => "the weekly lesson has ended.",
@@ -29,6 +30,9 @@ module Student
     def title
       "#{@change.removing? ? 'Remove' : 'Change'} #{own?(@learner) ? 'your' : "#{Copy.first_name(@learner.name)}'s"} holiday?"
     end
+
+    # The dates it had when this was asked, sent back with the press (StudentHolidays::Change).
+    def was = @change.was
 
     # "Sat 19 Dec – Sat 9 Jan." or "From Sat 19 Dec – Sat 9 Jan to Sat 19 – Sat 26 Dec.", and for
     # a holiday that has started and is removed, that its past days stay.
@@ -58,7 +62,7 @@ module Student
       @rejoins ||= @change.places_to_rejoin.map do |place|
         group_class = place.group_class
         Rejoin.new(line: "#{whose(place.learner)} place in #{group_class.shown_title} on #{Copy.day_time(group_class.starts_at)} " \
-                         "stays given up. You can join the class again while there's a place.",
+                         "stays given up.#{still_paid(place)} You can join the class again while there's a place.",
                    path: URI(group_class.url).path, url: group_class.url)
       end
     end
@@ -124,12 +128,19 @@ module Student
       (@change.class_back + @change.class_staying).map do |item|
         group_class = item.group_class
         detail = if item.why
-          "#{whose(item.member.learner)} place stays given up: #{why_text(item.why) || why_line(item.why, group_class.coach_profile, item.member.learner)}"
+          "#{whose(item.member.learner)} place stays given up: #{why_text(item.why) || why_line(item.why, group_class.coach_profile, item.member.learner)}#{still_paid(item.place)}"
         else
           "#{whose(item.member.learner)} place is back."
         end
         [ group_class.starts_at, Line.new(title: "#{group_class.shown_title}, #{Copy.day_time(group_class.starts_at)}", detail: detail, charged: false) ]
       end
+    end
+
+    # " Lisa still pays S$60 for it.", for a class place given up too late to cancel free, or nil.
+    def still_paid(place)
+      return unless place&.late?
+
+      " #{place.payer_id == @user.id ? 'You still pay' : "#{Copy.first_name(place.payer.name).upcase_first} still pays"} #{Copy.money(place.late_charge_cents)} for it."
     end
 
     def why_line(why, coach, learner)

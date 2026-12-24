@@ -37,7 +37,11 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     travel_to(at) { GroupClasses::Leave.new(group_class, user, learner_id: chloe.id, scope: scope, now: at).call }
   end
 
-  def run_job(at) = travel_to(at) { ClassPaymentsJob.perform_now }
+  # The check for too few students isn't what is tried here: it counts as done.
+  def run_job(at)
+    GroupClass.where(night_checked_at: nil).update_all(night_checked_at: now)
+    travel_to(at) { ClassPaymentsJob.perform_now }
+  end
   def week(date) = @series.group_classes.find_by!(starts_at: t("#{date} 08:00"))
   def member = @series.members.find_by!(learner: chloe)
 
@@ -117,6 +121,18 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     end
   end
 
+  test "a holiday Lisa sets tells Tom of the week he pays for only" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"), at: now + 1.hour)
+      set_at = now + 2.hours
+      travel_to(set_at) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: set_at).call }
+      note = Notification.find_by!(user: @tom, kind: "student_holiday_set")
+      assert_equal [ "2026-12-23T08:00:00+08:00" ], note.data["classes"].map { _1["starts_at"] }
+    end
+  end
+
   test "Tom gives up a place Lisa pays for: she is told once, and nobody is told of their own" do
     with_payments do
       add_chloe(lisa)
@@ -137,7 +153,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       add_chloe(lisa)
       give_up(@tom, at: t("2026-12-15 12:00"))
       assert_equal [ [ "class_late_charge", "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, " \
-                                            "so you pay S$60 for it. If someone else takes it, you pay nothing." ] ], told(lisa)
+                                            "so you pay S$60 for it. If the class still fills up, you pay nothing." ] ], told(lisa)
       assert_empty told(@tom)
     end
   end
@@ -150,7 +166,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       give_up(@tom, at: t("2026-12-15 12:00"), scope: "every_week")
       assert_equal [ "Tom cancelled Chloe's place in Beginners' clinic from Wed 16 Dec on.",
                      "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, so you pay S$60 for it. " \
-                     "If someone else takes it, you pay nothing." ], told(lisa).map(&:last).sort_by(&:size)
+                     "If the class still fills up, you pay nothing." ], told(lisa).map(&:last).sort_by(&:size)
       assert_empty told(@tom)
     end
   end
@@ -458,7 +474,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   test "in a week Lisa's paid month covers, the page says it costs nothing, and holds are for anyone else" do
     with_payments do
       travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
-      rest = "When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+      rest = "When the class ends you pay the price for the number of students in it, and the rest goes back to your card."
       line = ->(user) { GroupClasses::Page.new(@first.reload, user, now: now).payment_line }
       assert_equal "We hold S$60 on your card for each student now. #{rest} For each week after this one, we hold it 6 days before the class.", line.(@tom)
       give_up(lisa)
@@ -740,4 +756,62 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   end
 
   def remove_holiday(holiday, at:) = travel_to(at) { StudentHolidays::Change.new(holiday, by: lisa, now: at).call }
+
+  # Lisa's bank approved the S$60 for 23 Dec, and Airwallex took it where it was only to hold it: it is staff's to settle
+  # (LeftOverPayment) from the first run after she gave the week up, or once she takes it again.
+  def taken_from_lisa_then_given_up(fake)
+    add_chloe(lisa)
+    fake.needs_action = true
+    run_job(t("2026-12-17 10:00"))
+    fake.needs_action = false
+    travel_to(t("2026-12-17 10:01")) do
+      place = week("2026-12-23").places.confirmed.sole
+      fake.intent_becomes(Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    end
+    run_job(t("2026-12-17 10:05"))
+    give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:10"))
+  end
+
+  test "money taken from Lisa too early is named when she took the place again and loses it: nobody reads that nothing was charged" do
+    with_payments do |fake|
+      taken_from_lisa_then_given_up(fake)
+      add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
+      place = week("2026-12-23").places.confirmed.sole
+      place.card_payments.where(status: "held").update_all(status: "released")
+      travel_to(t("2026-12-22 08:00")) { GroupClasses::PlaceLost.new(place, now: Time.current).call }
+      told = Notification.where(kind: "class_place_lost")
+      assert_equal [ nil, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
+      mail = Emails::UrgentClass.new(told.find_by!(user: lisa)).message.lines.join(" ")
+      assert_includes mail, "The S$60 already taken from your card goes back to it."
+      assert_not_includes mail, "Nothing was charged"
+    end
+  end
+
+  test "money taken from Lisa too early: once she took the place again and gave it up again, her page doesn't say nothing was charged" do
+    with_payments do |fake|
+      taken_from_lisa_then_given_up(fake)
+      add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
+      give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:12"))
+      line = -> { Student::PaymentLine.new(week("2026-12-23").places.find_by!(learner: chloe), lisa).call }
+      assert_equal "The S$60 already taken from your card goes back to it", line.call
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      assert_nil line.call
+    end
+  end
+
+  { "Tom" => -> { @tom }, "Lisa" => -> { lisa } }.each do |name, parent|
+    test "money taken from Lisa too early doesn't cost #{name} the place when they take it after she gave it up" do
+      user = instance_exec(&parent)
+      with_payments do |fake|
+        taken_from_lisa_then_given_up(fake)
+        assert_equal :joined, add_chloe(user, to: week("2026-12-23"), at: t("2026-12-17 10:11")).status
+        assert_includes holds, [ name, "23 Dec" ]
+        [ "2026-12-17 10:15", "2026-12-22 08:00", "2026-12-22 19:00" ].each { run_job(t(_1)) }
+        assert_equal name, payers["23 Dec"]
+        assert_equal [ [ name, "23 Dec" ] ], holds
+        # It was hers from before, so it goes back to her, once (M127).
+        assert_equal [ 1, 0, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.count, CardRefund.all.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
+      end
+    end
+  end
 end

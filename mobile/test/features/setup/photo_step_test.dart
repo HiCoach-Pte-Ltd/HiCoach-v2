@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
@@ -34,6 +35,20 @@ class FakeMediaPicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => null;
+
+  @override
+  Future<LostPick?> lost() async => null;
+}
+
+/// A photo that is only in iCloud, with no signal.
+class BrokenPicker extends FakeMediaPicker {
+  @override
+  Future<PickedPhoto?> pickPhoto() async =>
+      throw PlatformException(code: 'invalid_image');
+
+  @override
+  Future<PickedVideo?> pickVideo() async =>
+      throw PlatformException(code: 'invalid_image');
 }
 
 /// A 300 by 200 PNG, as the picker would answer.
@@ -204,6 +219,23 @@ void main() {
     });
     expect(find.text('Change photo'), findsOneWidget);
     expect(find.text('Remove photo'), findsOneWidget);
+  });
+
+  testPhone('a photo or video the phone can\'t hand over says so', (t) async {
+    final m = MediaApp(picker: BrokenPicker());
+    await m.open(t);
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    expect(
+      find.text("Couldn't open that photo. Try again, or pick another one."),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Add a video'));
+    await t.pumpAndSettle();
+    expect(
+      find.text("Couldn't open that video. Try again, or pick another one."),
+      findsOneWidget,
+    );
   });
 
   testPhone('Back on the crop sends nothing', (t) async {
@@ -379,14 +411,28 @@ void main() {
     expect(find.text('Get set up'), findsOneWidget);
   });
 
-  testPhone('Remove photo takes it down', (t) async {
-    final m = MediaApp(picker: FakeMediaPicker(), photo: true);
-    await m.open(t);
-    await t.tap(find.text('Remove photo'));
-    await t.pumpAndSettle();
-    expect(m.requestsTo('DELETE', '/api/v1/coach/media/photo'), hasLength(1));
-    expect(find.text('Add a photo'), findsOneWidget);
-  });
+  for (final what in ['photo', 'video']) {
+    testPhone('Remove $what asks first, then takes it down', (t) async {
+      final m = MediaApp(picker: FakeMediaPicker(), photo: true, video: true);
+      await m.open(t);
+      final path = '/api/v1/coach/media/$what';
+      Future<void> tap(String text) async {
+        await t.ensureVisible(find.text(text).last);
+        await t.tap(find.text(text).last);
+        await t.pumpAndSettle();
+      }
+
+      await tap('Remove $what');
+      expect(find.text('Remove your $what?'), findsOneWidget);
+      await tap('Keep it');
+      expect(m.requestsTo('DELETE', path), isEmpty);
+
+      await tap('Remove $what');
+      await tap('Remove $what');
+      expect(m.requestsTo('DELETE', path), hasLength(1));
+      expect(find.text('Add a $what'), findsOneWidget);
+    });
+  }
 
   group('leaving before the answer', () {
     testPhone('a video is still attached', (t) async {

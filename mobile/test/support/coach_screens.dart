@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart' show RequestOptions;
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
@@ -77,7 +78,7 @@ Map<String, Object?> _wallet() => {
   ...readExample('coach_wallet')! as Map<String, Object?>,
   'bank_account': {
     'needed': false,
-    'line': 'Paid to your DBS / POSB account ending 4321.',
+    'line': 'Withdrawals go to your DBS / POSB account ending 4321.',
   },
 };
 
@@ -190,10 +191,22 @@ Object? _answerTo(String path) {
 }
 
 /// A coach's app that answers every page's request with its example.
-TestApp coachApp() => TestApp(
-  token: 'tok',
-  now: DateTime.utc(2026, 12, 12, 0, 45),
+TestApp coachApp() => coachAppWith((_) => null);
+
+/// The same, with [first] asked before the examples.
+TestApp coachAppWith(
+  ResponseBody? Function(RequestOptions o) first, {
+  String? token = 'tok',
+  bool android = false,
+  DateTime? now,
+  List<Override> overrides = const [],
+}) => TestApp(
+  token: token,
+  android: android,
+  now: now ?? DateTime.utc(2026, 12, 12, 0, 45),
+  overrides: overrides,
   reply: (RequestOptions o) {
+    if (first(o) case final answer?) return answer;
     if (o.path == '/api/v1/me') return jsonReply(200, {'user': userJson()});
     final answer = _answerTo(o.path);
     return answer == null

@@ -33,7 +33,7 @@ module LessonLinks
     end
 
     test "a free time inside the coach's hours: no refusal, no warnings, the price" do
-      assert_equal({ refusal: nil, warnings: [], price: "S$80", price_line: "No distance charge.",
+      assert_equal({ refusal: nil, warnings: [], price: "S$80", price_line: "No distance charge.", price_line_opens: nil,
                      hourly_rate_cents: 8000, usual_hourly_rate_cents: 8000, ends_on: nil }, check)
     end
 
@@ -127,6 +127,18 @@ module LessonLinks
                    "Check the details and confirm here: hicoach.app/l/#{link.display_code}", share[:message]
     end
 
+    test "the message names the court the coach typed, for a lesson and a weekly one, and never what a student typed" do
+      link = create
+      link.lesson.update!(location_name: "Kallang Tennis Centre", location_detail: "Court 3")
+      assert_includes Share.call(link)[:message], "Wed 16 Dec, 8:00 am at Kallang Tennis Centre · Court 3. Check the details"
+      link.update!(place_chosen_by: "student")
+      assert_includes Share.call(link)[:message], "Wed 16 Dec, 8:00 am at Kallang Tennis Centre. Check the details"
+
+      weekly = create(starts_at: "2026-12-17T08:00:00+08:00", repeats: true)
+      weekly.first_lesson.update!(location_name: "Kallang Tennis Centre", location_detail: "Court 3")
+      assert_includes Share.call(weekly)[:message], "at Kallang Tennis Centre · Court 3. Check the details"
+    end
+
     def told = Notification.where(kind: "lesson_link_sent")
 
     test "whoever pays is told at once of a lesson sent to them, and it opens the link's page" do
@@ -167,9 +179,26 @@ module LessonLinks
       assert_nil lesson.payer
       assert_nil lesson.location_name
       assert_equal "student", link.place_chosen_by
-      assert_equal "Hi, here's your next lesson with me: Wed 16 Dec, 8:00 am. Check the details and confirm here: " \
+      assert_equal "Hi, here's your lesson with me: Wed 16 Dec, 8:00 am. Check the details and confirm here: " \
                    "hicoach.app/l/#{link.display_code}", Share.call(link)[:message]
       assert_nil Coach::LessonCard.call(lesson)[:payer_name]
+    end
+
+    test "the message says next lesson only to a student who has had or booked one before it" do
+      message = -> { Share.call(create(starts_at: "2026-12-16T08:00:00+08:00"))[:message][/here's .* me/] }
+      assert_equal "here's Chloe's next lesson with me", message.call
+      Lesson.where(learner: learners(:chloe)).update_all(status: "declined")
+      assert_equal "here's Chloe's lesson with me", message.call
+    end
+
+    test "somebody new is told apart on the coach's lists by the title typed, until they have a name" do
+      title = ->(link) { Coach::LessonCard.call(link.first_lesson)[:new_student_title] }
+      link = create(student: { new: true }, title: "Tall man from Tuesday")
+      assert_equal "Tall man from Tuesday", title.(link)
+      assert_nil title.(create(student: { new: true }, title: "", starts_at: "2026-12-16T10:00:00+08:00"))
+      assert_nil title.(create(title: "Chloe's serve", starts_at: "2026-12-16T12:00:00+08:00")), "a student with a name"
+      link.first_lesson.learner.update!(name: "Tom Lee")
+      assert_nil title.(link.reload)
     end
 
     test "a series link waits with its first 4 weeks, skipping one that is taken" do
@@ -280,7 +309,7 @@ module LessonLinks
                      "If the new student hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." ],
                    details[:link][:lines]
       assert_equal "hicoach.app/l/#{link.display_code}", details[:link][:shown]
-      assert_equal({ scopes: [ "this_lesson" ] }, details[:edit])
+      assert_equal({ scopes: [ "this_lesson" ], price: nil }, details[:edit])
       assert_nil Coach::LessonDetails.new(coach, lessons(:marcus_today), now: now).call[:link]
     end
   end

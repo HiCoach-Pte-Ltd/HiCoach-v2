@@ -7,9 +7,11 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
 import 'earnings_models.dart';
@@ -169,7 +171,7 @@ class _Bars extends StatelessWidget {
     final most = months.fold(1, (max, m) => math.max(max, m.cents));
     // About six labels at most, always the last.
     final step = math.max(1, (months.length / 6).ceil());
-    final labelHeight = MediaQuery.textScalerOf(context).scale(16);
+    final labelHeight = 16 * HcLayout.textSizeOf(context);
 
     Widget bar(int cents, Color color) => FractionallySizedBox(
       heightFactor: cents / most,
@@ -182,7 +184,7 @@ class _Bars extends StatelessWidget {
       children: [
         for (final (i, m) in months.indexed)
           Expanded(
-            child: Semantics(
+            child: HcTapSemantics(
               container: true,
               button: true,
               selected: picked == i,
@@ -223,9 +225,9 @@ class _Bars extends StatelessWidget {
                           ? null
                           : OverflowBox(
                               maxWidth: 64,
-                              child: Text(
+                              child: HcWholeText(
                                 m.label,
-                                maxLines: 1,
+                                alignment: Alignment.center,
                                 style: HiCoachText.caption.copyWith(
                                   color: picked == i ? c.ink : c.grey,
                                 ),
@@ -275,6 +277,7 @@ class _ReasonRow extends StatelessWidget {
             borderRadius: radius,
           ),
           child: HcLabelAndValue(
+            oneStop: false,
             label: Text(
               reason.label,
               style: (picked ? HiCoachText.labelStrong : HiCoachText.label)
@@ -313,6 +316,7 @@ class _LessonRow extends StatelessWidget {
             border: Border(top: BorderSide(color: c.line)),
           ),
           child: HcLabelAndValue(
+            oneStop: false,
             label: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

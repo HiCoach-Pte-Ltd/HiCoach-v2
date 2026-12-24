@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +14,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'bank_account_controller.dart';
@@ -60,9 +60,6 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
     super.dispose();
   }
 
-  void _leave() =>
-      context.canPop() ? context.pop() : context.go(Routes.settings);
-
   Future<void> _save(BankAccountPage page) async {
     final number = _number.text.trim();
     final name = _name.text.trim();
@@ -82,8 +79,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: HcDialogTitle('Replace your $current?'),
-          content: const Text('Your next payouts go to the new account.'),
+          title: HcDialogWords('Replace your $current?'),
+          content: const HcDialogWords(
+            'Your next payouts go to the new account.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
@@ -110,9 +109,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             .save(bank: _bank!, accountNumber: number, accountName: name),
       );
       messenger.showSnackBar(
-        const SnackBar(content: Text('Bank account saved')),
+        const SnackBar(content: Text('Bank account saved.')),
       );
-      if (stillOpen(this)) _leave();
+      if (mounted && stillOpen(this)) leaveSaved(context, Routes.settings);
     } on ApiError catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() {
@@ -216,6 +215,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             hint: const Text('Choose your bank'),
             decoration: InputDecoration(
               errorText: _bankError,
+              errorMaxLines: 10,
               errorStyle: HiCoachText.caption.copyWith(
                 color: c.danger,
                 fontWeight: FontWeight.w600,

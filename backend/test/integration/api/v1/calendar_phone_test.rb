@@ -32,6 +32,12 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
   def span(from, to) = { starts_at: t(from).iso8601, ends_at: t(to).iso8601 }
   def busy_of(name) = users(name).calendar_busy_blocks.order(:starts_at).pluck(:starts_at, :ends_at)
 
+  # The one notice that Apple Calendar is off: its side, title, words and the screen it opens.
+  def told_off(name)
+    notice = Notification.where(user: users(name), kind: "calendar_access_lost").sole
+    [ notice.side, notice.title, notice.body, Push::Words.for(notice).address ]
+  end
+
   def assert_error(status, code)
     assert_equal [ status, code ], [ response.status, body.dig("error", "code") ]
   end
@@ -229,6 +235,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_response :no_content
     assert_empty users(:new_coach).calendar_connections
     assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+    assert_empty Notification.where(kind: "calendar_access_lost"), "they signed out themself"
   end
 
   test "switching the account off ends it, and its busy times with it" do
@@ -248,12 +255,71 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_error 401, "account_switched_off"
   end
 
+  test "switched on again, they are told once that it is off; not while the account is off, by email, or when it wasn't on" do
+    coach_user, nina = users(:new_coach), users(:nina)
+    told = -> { Notification.where(user: coach_user, kind: "calendar_access_lost").count }
+    turn_on(sign_in(:new_coach))
+    Admin::AccountSwitches.off(coach_user, reason: "Asked to be shut out", by: nina, now: now)
+    assert_equal 0, told.call
+
+    assert_no_emails { perform_enqueued_jobs { Admin::AccountSwitches.on(coach_user, by: nina, now: now + 1.hour) } }
+    assert_equal [ "coach", "Apple Calendar is off",
+                   "Your iPhone was signed out of HiCoach. Busy times there no longer block bookings, and new lessons don't go into it. " \
+                   "Turn it on again on your iPhone to fix this.", "/settings/calendar" ], told_off(:new_coach)
+
+    # They didn't turn it on again: the next time says nothing.
+    Admin::AccountSwitches.off(coach_user, reason: "Asked again", by: nina, now: now + 2.hours)
+    Admin::AccountSwitches.on(coach_user, by: nina, now: now + 3.hours)
+    assert_equal 1, told.call
+  end
+
   test "the sweep of sign-ins whose 30 days have run out ends it" do
     travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:new_coach)) }
 
-    travel_to(t("2026-12-10 09:01")) { AllowlistedJwt.sweep }
+    travel_to(t("2026-12-10 09:01")) { 2.times { AllowlistedJwt.sweep } }
 
     assert_empty users(:new_coach).calendar_connections
+    assert_equal [ "coach", "Apple Calendar is off",
+                   "Your iPhone was signed out of HiCoach. Busy times there no longer block bookings, and new lessons don't go into it. " \
+                   "Turn it on again on your iPhone to fix this.", "/settings/calendar" ], told_off(:new_coach)
+  end
+
+  test "signing in again after the 30 days, before the night: it is off and they are told, not on another iPhone" do
+    travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:lisa), replace: true) }
+
+    travel_to(t("2026-12-10 09:01")) do
+      get "/api/v1/student/calendar", headers: bearer(sign_in(:lisa))
+      assert_equal [ false, nil ], body["apple"].values_at("on", "other_iphone")
+      assert_equal [ "student", "Apple Calendar is off",
+                     "Your iPhone was signed out of HiCoach. \"Busy for you\" no longer shows when you book, and new lessons don't go into it. " \
+                     "Turn it on again on your iPhone to fix this.", "/my/account/calendar" ], told_off(:lisa)
+    end
+  end
+
+  test "a coach whose iPhone has sent nothing for 3 days is told once, and again only after it sent and went quiet again" do
+    token = daniel_on_iphone
+    send_busy(token, [])
+    told = -> { Notification.where(user: users(:daniel), kind: "calendar_quiet").order(:created_at) }
+    mornings = ->(days) { days.each { |day| travel_to(t("2026-12-#{day} 10:23")) { PhoneCalendars.tell_quiet } } }
+
+    mornings.call(13..14)
+    assert_empty told.call
+    mornings.call(15..20)
+    assert_equal [ "coach", "Open HiCoach on your iPhone",
+                   "Your iPhone last sent your busy times on Sat 12 Dec. Times you've added to its calendar since can still be booked. " \
+                   "Open HiCoach there, then check under Calendar that they were sent today.", "/settings/calendar" ],
+                 told.call.sole.then { [ _1.side, _1.title, _1.body, Push::Words.for(_1).address ] }
+
+    users(:daniel).calendar_connections.sole.update!(busy_read_at: t("2026-12-21 09:00"))
+    mornings.call(22..25)
+    assert_equal 2, told.call.count
+  end
+
+  test "a student's iPhone going quiet tells nobody" do
+    turn_on(sign_in(:lisa), replace: true)
+    users(:lisa).calendar_connections.sole.update!(busy_read_at: now - 4.days)
+    PhoneCalendars.tell_quiet(now: now)
+    assert_empty Notification.where(kind: "calendar_quiet")
   end
 
   test "input the app should never send is refused, says what is wrong, and changes nothing" do
@@ -340,6 +406,38 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_empty users(:new_coach).calendar_connections
     assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+    assert_equal "Apple Calendar is off", told_off(:new_coach).second
+  end
+
+  test "\"Change password\" on another phone or on hicoach.app ends it, and they are told; on this iPhone it stays on" do
+    changes = {
+      "this iPhone" => ->(iphone, **typed) { post "/api/v1/me/password", params: typed, headers: bearer(iphone), as: :json },
+      "another phone" => ->(_, **typed) { post "/api/v1/me/password", params: typed, headers: bearer(sign_in(:new_coach, password: typed[:current_password])), as: :json },
+      "hicoach.app" => lambda do |_, **typed|
+        post "/auth/password", params: { email: users(:new_coach).email, password: typed[:current_password], return_to: "/account" }
+        post "/account/password", params: typed
+      end
+    }
+    old = "correct-horse"
+    changes.each_with_index do |(where, change), i|
+      Notification.where(user: users(:new_coach)).delete_all
+      iphone = sign_in(:new_coach, password: old)
+      turn_on(iphone)
+      assert_response :ok
+      send_busy(iphone, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+
+      change.call(iphone, current_password: old, password: "new-horse-battery-#{i}")
+      assert users(:new_coach).reload.valid_password?(old = "new-horse-battery-#{i}"), where
+
+      if where == "this iPhone"
+        assert_equal 1, busy_of(:new_coach).size
+        assert_empty Notification.where(user: users(:new_coach), kind: "calendar_access_lost")
+      else
+        assert_empty users(:new_coach).calendar_connections, where
+        assert_empty busy_of(:new_coach), where
+        assert_equal [ "Apple Calendar is off" ], Notification.where(user: users(:new_coach), kind: "calendar_access_lost").map(&:title), where
+      end
+    end
   end
 
   test "signing out ends it even when it has events in its HiCoach calendar" do

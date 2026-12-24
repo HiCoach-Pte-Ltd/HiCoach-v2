@@ -6,11 +6,13 @@ module GroupClasses
   # (class_weather_stopped). A student who pays monthly gets nothing back (spec, "Monthly subscriptions").
   #
   # It can be reported once, while the class is on and somebody is in it. Refused
-  # (Requests::Refused): not_reportable, and invalid_time for a time that isn't one offered.
+  # (Requests::Refused): not_reportable, and invalid_time for a time that isn't one offered. A student can report it
+  # too (Weather::StudentReport): while that waits the coach answers it instead, and a yes stops the class the same
+  # way (agree).
   class WeatherStop
     def self.open?(group_class, joined:, now:)
       group_class.status == "open" && joined.positive? && group_class.weather_stopped_at.nil? &&
-        now >= group_class.starts_at && now < group_class.ends_at
+        now >= group_class.starts_at && now < group_class.ends_at && !group_class.missed_by_coach? && group_class.waiting_weather_report.nil?
     end
 
     # For the coach: "Weather stopped the class at 8:20 am. 30 min counts as played, so each student
@@ -24,14 +26,18 @@ module GroupClasses
 
     # The same for an account with these places in it: "... so you pay S$25.", or in a week a paid month covers
     # "Weather stopped the class at 8:20 am. You pay monthly, so nothing comes back for it.", naming the other
-    # parent when that is who pays.
+    # parent when that is who pays. While a report that the coach didn't show up waits, "... so you pay S$25, unless
+    # Daniel didn't show up."
     def self.student_line(group_class, places, user)
       each = places.reject(&:monthly)
+      unless_missed = ", unless #{Copy.first_name(group_class.coach_profile.user.name)} didn't show up" if each.any? { _1.no_show_report&.answerable? }
+      # Someone who cancelled late pays the price their place had then, not what those in the class pay.
+      cents = Price.place_cents(each.first) if each.any?
       mine = each.count { _1.payer_id == user.id }
-      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged") if mine.positive?
+      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged", cents, but: unless_missed) if mine.positive?
 
       other = Copy.first_name(each.first.payer.name) if each.any?
-      return said(group_class, "#{other} pays", "#{other} isn't charged") if other
+      return said(group_class, "#{other} pays", "#{other} isn't charged", cents, but: unless_missed) if other
 
       return unless group_class.weather_stopped_at
 
@@ -42,7 +48,7 @@ module GroupClasses
 
     def self.stopped_line(group_class) = "Weather stopped the class at #{Copy.time(group_class.weather_stopped_at)}."
 
-    def self.said(group_class, pays, free)
+    def self.said(group_class, pays, free, cents = Price.final_cents(group_class), but: nil)
       return unless group_class.weather_stopped_at
 
       played = group_class.weather_played_minutes
@@ -50,7 +56,7 @@ module GroupClasses
       return "#{stopped} Nothing was played, so #{free}." if played.zero?
 
       counts = played == group_class.duration_minutes ? "The whole class" : Copy.duration(played)
-      "#{stopped} #{counts} counts as played, so #{pays} #{Copy.money(Price.final_cents(group_class))}."
+      "#{stopped} #{counts} counts as played, so #{pays} #{Copy.money(cents)}#{but}."
     end
     private_class_method :said, :stopped_line
 
@@ -73,25 +79,17 @@ module GroupClasses
         stop = stop_times.find { _1[:stopped_at] == stopped_at }
         raise Requests::Refused.new("invalid_time", Copy.refusal("invalid_time")) unless stop
 
-        @class.update!(weather_stopped_at: stop[:stopped_at], weather_played_minutes: stop[:played_minutes])
-        tell
+        stop!(stop[:stopped_at], stop[:played_minutes])
       end
     end
 
-    private
+    # The coach agreed to a student's report, or didn't answer it in time (Weather::AnswerStudentReport, which holds
+    # the lock). One made before the start counts nothing as played.
+    def agree(report) = stop!(report.stopped_at || @class.starts_at, played_minutes(report))
 
-    def check_open!
-      return if self.class.open?(@class, joined: @class.joined, now: @now)
-
-      raise Requests::Refused.new("not_reportable", Copy.refusal("class_not_reportable"))
-    end
-
-    def stop_times = Weather.stop_times(@class, now: @now, step_minutes: @class.weather_step_minutes)
-
-    def stop_time(stop)
-      label = Copy.time(stop[:stopped_at])
-      { stopped_at: stop[:stopped_at].in_time_zone.iso8601, label: label, played_minutes: stop[:played_minutes],
-        unplayed_minutes: stop[:unplayed_minutes], button: "Weather stop at #{label}", lines: lines(stop[:played_minutes]) }
+    # What a student's report leaves as played.
+    def played_minutes(report)
+      report.before_start? ? 0 : Weather.played_minutes(@class, stopped_at: report.stopped_at, step_minutes: @class.weather_step_minutes)
     end
 
     # "30 min counts as played. Each student pays S$25 instead of S$50.", "You earn S$69.30 instead of
@@ -107,6 +105,27 @@ module GroupClasses
         ("Anyone who cancelled late pays for the same time." if paid_for.any?(&:late?)),
         "You earn #{Copy.money(earned(played))} instead of #{Copy.money(earned(@class.duration_minutes))}.",
         "No credit is given for the rest." ].compact
+    end
+
+    private
+
+    def stop!(stopped_at, played)
+      @class.update!(weather_stopped_at: stopped_at, weather_played_minutes: played)
+      tell
+    end
+
+    def check_open!
+      return if self.class.open?(@class, joined: @class.joined, now: @now)
+
+      raise Requests::Refused.new("not_reportable", Copy.refusal("class_not_reportable"))
+    end
+
+    def stop_times = Weather.stop_times(@class, now: @now, step_minutes: @class.weather_step_minutes)
+
+    def stop_time(stop)
+      label = Copy.time(stop[:stopped_at])
+      { stopped_at: stop[:stopped_at].in_time_zone.iso8601, label: label, played_minutes: stop[:played_minutes],
+        unplayed_minutes: stop[:unplayed_minutes], button: "Weather stop at #{label}", lines: lines(stop[:played_minutes]) }
     end
 
     # With students in it who pay monthly: nothing changes for them.
@@ -125,7 +144,7 @@ module GroupClasses
 
     def monthly? = @class.places.confirmed.where(monthly: true).exists?
     def full = @full ||= Price.cents(@class, @class.counted)
-    def paid_for = @paid_for ||= @class.places.paid_for.not_missed.where(monthly: false).to_a
+    def paid_for = @paid_for ||= @class.places.paid_for.where(monthly: false).to_a
 
     # 0 for a class nothing of was played, except what comes from the students who pay monthly.
     def earned(played)
@@ -136,8 +155,7 @@ module GroupClasses
     end
 
     def tell
-      # Not those the coach didn't show up for: nothing is paid for them.
-      @class.places.paid_for.not_missed.includes(:learner, :payer).order(:created_at, :id).each do |place|
+      @class.places.paid_for.includes(:learner, :payer).order(:created_at, :id).each do |place|
         data = GroupClasses.place_data(place).merge(
           coach_name: @class.coach_profile.user.name, stopped_at: @class.weather_stopped_at.in_time_zone.iso8601,
           played_minutes: @class.weather_played_minutes, pays_monthly: place.monthly,

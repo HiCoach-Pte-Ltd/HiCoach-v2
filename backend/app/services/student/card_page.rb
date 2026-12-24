@@ -84,7 +84,8 @@ module Student
 
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
     # owed any more and nothing is tried. Nor is it when what is owed isn't shown_cents any more (refusal
-    # amount_changed). Raises Payments::Unavailable; what was paid before that stays paid.
+    # amount_changed). A card Airwallex itself refuses is said as a bank's no is: trying it again in a minute can't help.
+    # Raises Payments::Unavailable when it is anything else; what was paid before that stays paid.
     def self.pay(user, now:, shown_cents: nil)
       charges = Payments::Unpaid.pay(user, now: now, shown_cents: shown_cents)
       return Paid.new(approve: nil, notice: nil, refusal: "amount_changed") if charges.nil?
@@ -96,6 +97,9 @@ module Student
 
       taken = charges.sum { _1.subject.card_payments.where(status: "charged").sum(:charged_cents) }
       Paid.new(approve: nil, notice: paid_line(taken), refusal: nil)
+    rescue Payments::CardRefused => e
+      Rails.logger.warn("Card page: #{e.message}")
+      Paid.new(approve: nil, notice: nil, refusal: "payment_not_taken")
     end
 
     # What Home says about it: {title: "S$80 to pay", line:, button:}; nil with nothing owed, and while payments
@@ -125,6 +129,41 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
+    # The same for someone who has no card here, moved from the old app or not, or a moved one that was declined, and a
+    # lesson booked that is cancelled without one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else
+    # until the lesson was gone. Before it comes one that goes ahead and that nothing has paid for yet, in the first 2 days
+    # after the move (CardGrace.goes_ahead_unpaid). Recommended: Claude's choice, 24 Dec 2026.
+    # shortcut: reads their booked lessons one by one; a login has a few weeks of them.
+    def self.missing_on_home(user, now:)
+      return unless Payments.on? && (Payments::PlaceHold.card_for(user).nil? || CardPayment.exists?(payer: user, status: "failed"))
+
+      booked = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
+                     .includes(:payer, :learner, coach_profile: :user).to_a
+      unpaid = booked.lazy.filter_map { |lesson| Payments::CardGrace.goes_ahead_unpaid(lesson, now)&.merge(lesson: lesson) }.first
+      first, later = booked.lazy.select { Payments::CardGrace.needs_card_by(_1, now) }.first(2)
+      return unless unpaid || first
+
+      declined = unpaid ? unpaid[:declined] : Payments::CardGrace.declined?(first)
+      { title: declined ? "Your card was declined" : "Add your card",
+        line: [ (unpaid_line(user, unpaid) if unpaid), (cancelled_line(user, first, now) if first), ("Later lessons need it too." if later) ].compact.join(" "),
+        button: declined ? "Change your card" : "Add a card" }
+    end
+
+    def self.unpaid_line(user, ask)
+      "#{their_lesson(user, ask[:lesson])} isn't paid for yet. It goes ahead. Add #{ask[:declined] ? 'another' : 'your'} card, " \
+        "and #{Copy.money(ask[:amount_cents])} is taken when it ends."
+    end
+
+    def self.cancelled_line(user, lesson, now)
+      "#{their_lesson(user, lesson)} is cancelled if there is no #{"working " if Payments::CardGrace.declined?(lesson)}card by " \
+        "#{Copy.day_time(Payments::CardGrace.needs_card_by(lesson, now))}."
+    end
+
+    def self.their_lesson(user, lesson)
+      "#{Emails.whose(lesson.learner, user).upcase_first} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
+    end
+    private_class_method :unpaid_line, :cancelled_line, :their_lesson
+
     # The login's saved card, expired or not; nil with none.
     attr_reader :card
     # The login's UnpaidCharges still owing, oldest first.
@@ -136,7 +175,9 @@ module Student
       @card = user.payment_cards.active.first
       @expired = @card&.expired?(Credits.today(now)) || false
       @owed = UnpaidCharge.owing.where(payer: user)
-                          .includes(lesson: :learner, group_class_place: %i[learner group_class], package_purchase: { coach_profile: :user })
+                          .includes(lesson: [ :learner, { card_payments: %i[card_disputes left_over_payment] } ],
+                                    group_class_place: [ :learner, :group_class, { card_payments: %i[card_disputes left_over_payment] } ],
+                                    package_purchase: { coach_profile: :user })
                           .order(:created_at).to_a
       # What a card can pay. The credit used from a package whose payment the bank took back is paid to
       # HiCoach another way (Payments::Unpaid.pay).
@@ -161,15 +202,26 @@ module Student
       end
     end
 
+    # For somebody from the old app who never saved a card here: the old one isn't on this page, and why. HiCoach doesn't
+    # keep whether they had one. Recommended: Claude's choice, 24 Dec 2026.
+    OLD_CARD = "If you had a card in the old HiCoach app, it didn't move over.".freeze
+
     # package: they came from a package they are buying. credit_with: the first name of the coach they are asking for
     # lessons, when they have credit with that coach, which pays first.
     def none_line(package: false, credit_with: nil)
       return if @card
+
+      [ (OLD_CARD if @user.moved_from_v1? && @user.payment_cards.none?), paid_by_line(package, credit_with) ].compact.join(" ")
+    end
+
+    def paid_by_line(package, credit_with)
       return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
       "Lessons are paid by card#{", after any credit you have with #{credit_with}" if credit_with}. Add yours once and it is used for every lesson you book."
     end
+    private :paid_by_line
+
     def add_button = @card ? "Use a different card" : "Add a card"
 
     # The amber box's heading, as the drawing has it: "S$80 to pay".
@@ -195,8 +247,15 @@ module Student
     def line(charge)
       return package_line(charge) if charge.for_package?
 
-      "#{Copy.money(charge.amount_cents)} for #{Emails.whose(charge.learner, @user)} #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
+      "#{Copy.money(charge.amount_cents)} for #{Emails.whose(charge.learner, @user)} #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}.#{disputed(charge)}"
     end
+
+    # Else they'd read that nothing was paid, with S$80 gone from their card (Payments::Sync).
+    def disputed(charge)
+      money = charge.subject.card_payments.find { _1.paid_for_nothing? && _1.with_the_bank? }
+      " The #{Copy.money(money.taken_cents)} you disputed with your bank doesn't pay for it." if money
+    end
+    private :disputed
 
     # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).
     def message_hicoach? = owed.any?(&:for_package?)
@@ -240,18 +299,9 @@ module Student
 
     private
 
-    # Lessons they pay for by card, and places in classes, still to come and with no hold yet.
-    def lessons_to_hold?
-      Lesson.where(payer: @user, status: "confirmed").where("starts_at > ?", @now)
-            .where.not(id: CardPayment.for_lessons.where(status: "held").select(:lesson_id))
-            .any? { Lessons::Payment.new(_1, now: @now).card_cents.positive? }
-    end
-
-    def class_places_to_hold?
-      GroupClassPlace.confirmed.where(payer: @user, monthly: false).joins(:group_class)
-                     .where(group_classes: { status: "open" }).where("group_classes.starts_at > ?", @now)
-                     .where.not(id: CardPayment.for_classes.where(status: "held").select(:group_class_place_id)).exists?
-    end
+    # Booked, still to come and with no hold yet.
+    def lessons_to_hold? = Payments::CardStopped.lessons_to_hold(@user, @now).any?
+    def class_places_to_hold? = Payments::CardStopped.places_to_hold(@user, @now).exists?
 
     def package_line(charge)
       coach = Copy.first_name(charge.coach_profile.user.name)

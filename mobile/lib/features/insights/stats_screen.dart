@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart';
 import '../payments/wallet_frame.dart';
 import 'busy_hours_card.dart';
@@ -109,7 +110,7 @@ class _Stats extends StatelessWidget {
 }
 
 /// The dark area: how the open hours were used, and the rest of this month.
-class _Band extends StatelessWidget {
+class _Band extends ConsumerWidget {
   const _Band({required this.page, required this.card});
 
   final StatsPage page;
@@ -118,7 +119,7 @@ class _Band extends StatelessWidget {
   final bool card;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final hours = page.hours;
     final title = HiCoachText.labelStrong.copyWith(color: c.paper);
@@ -143,7 +144,7 @@ class _Band extends StatelessWidget {
           Text(hours.title, style: title),
           if (hours.line != null) ...[
             const SizedBox(height: 2),
-            Text(
+            HcWholeWords(
               hours.line!,
               style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
             ),
@@ -156,6 +157,21 @@ class _Band extends StatelessWidget {
               style: HiCoachText.label.copyWith(color: c.greyOnDark),
             ),
           ],
+          if (hours.setHours)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: c.emerald400,
+                  padding: EdgeInsets.zero,
+                ),
+                onPressed: () async {
+                  await context.push(Routes.fromSettings(Routes.setupHours));
+                  ref.invalidate(statsPageProvider);
+                },
+                child: const Text('Set your weekly hours'),
+              ),
+            ),
           if (page.rest case final rest?) ...[
             Container(
               height: 1,
@@ -182,7 +198,7 @@ class _HoursSplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final large = HcLayout.largeTextOf(context);
+    final large = HcLayout.crowdedOf(context);
     BoxDecoration paint(String key, double radius) => BoxDecoration(
       color: switch (key) {
         'lessons' => c.emerald400,
@@ -222,7 +238,7 @@ class _HoursSplit extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      HcWholeWords(
                         p.line,
                         style: HiCoachText.title2.copyWith(
                           color: c.paper,

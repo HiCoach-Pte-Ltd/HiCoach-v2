@@ -8,7 +8,7 @@ module Web
 
     before_action -> { ask_for_number(request.path) }
     # A coach's page opened from here goes back to Home, not to Find a coach (BookingPagesController).
-    before_action -> { session.delete(:find_from) }
+    before_action -> { [ :find_from, :packages_of ].each { session.delete(_1) } }
 
     # GET /home
     def show
@@ -33,6 +33,11 @@ module Web
     # GET /home/history {page}: past lessons and classes.
     def history
       @history = ::Student::History.new(current_user, now: Time.current, page: params[:page]) if current_user
+    end
+
+    # GET /account/payments {year}: what they paid and what came back.
+    def payments
+      @payments = ::Student::PaymentHistory.new(current_user, year: params[:year]) if current_user
     end
 
     # GET /home/lessons/:id
@@ -70,7 +75,7 @@ module Web
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message
-      return redirect_to(lesson_path(lesson)) unless e.code == "cancel_cost_changed"
+      return redirect_to(lesson_path(lesson)) unless %w[cancel_cost_changed reason_needed].include?(e.code)
 
       # The same page again, with what it costs now and the note they typed.
       flash[:note] = text_param(:note).to_s.first(::Lessons::CancelByStudent::NOTE_MAX_LENGTH).presence
@@ -120,7 +125,7 @@ module Web
 
     private
 
-    TABS = { "show" => :home, "messages" => :messages, "account" => :account }.freeze
+    TABS = { "show" => :home, "messages" => :messages, "account" => :account, "payments" => :account }.freeze
     private_constant :TABS
 
     # Home and the three tabs are their own; a lesson, the history and cancelling are under Lessons.

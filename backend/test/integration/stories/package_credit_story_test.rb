@@ -42,10 +42,10 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         sees "10 hours of tennis with Daniel Reyes", "S$750 · S$75 an hour", "Sign in to buy"
         web_sign_in(:lisa, to: link_page)
         get link_page
-        sees "Paying with Visa ending 4242", "Pay S$750", "S$750 is taken from your card now."
+        sees "Paying with Visa ending 4242", "Pay S$750", "S$750 is taken from your card now for 10 hours of tennis with Daniel."
         post "#{link_page}/buy"
         follow_redirect!
-        sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
         assert_equal [ 75_000 ], airwallex.captured.map(&:last)
 
         # -- She sees the credit on her home, on hicoach.app and in the app, and so does Daniel --
@@ -58,7 +58,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         get "#{PAGE}?length=60"
         sees "1 h, S$80", "Mon 14 Dec"
         get "#{PAGE}/money", params: { length: "60", times: [ "2026-12-14T07:00:00+08:00" ] }
-        assert_equal "Paid with your credit. Free to cancel until 24 hours before.", css_select("[data-book-money-line]").sole.text
+        assert_equal "Daniel has to accept first. Paid with your credit. Free to cancel until 24 hours before.", css_select("[data-book-money-line]").sole.text
         post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-14T07:00:00+08:00" ], learner_id: learners(:chloe).id,
                                        location_name: "Condo court, East Coast", court_booker: "student" }
         follow_redirect!
