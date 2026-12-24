@@ -240,6 +240,9 @@ class TestApp {
 
   /// The page that last opened Android's photo picker, as the phone keeps it.
   final TokenStore picking = InMemoryTokenStore();
+
+  /// The link that waits for a sign-in, as the phone keeps it.
+  final TokenStore waitingLink = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -289,6 +292,7 @@ class TestApp {
       classWordsStoreProvider.overrideWithValue(classWords),
       changedHoursStoreProvider.overrideWithValue(changedHours),
       pickingStoreProvider.overrideWithValue(picking),
+      waitingLinkStoreProvider.overrideWithValue(waitingLink),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(
