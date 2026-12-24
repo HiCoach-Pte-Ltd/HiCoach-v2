@@ -148,9 +148,22 @@ and `v1:check` fails while v1 still owes a refund.
 6. **Weekly lessons the import sets aside** (the report's reasons `next_time_in_the_past`,
    `crosses_8am_singapore`, `slots_not_back_to_back`, `slots_not_readable`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.
-7. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
+7. **Coaches with no name.** Their page and its address on hicoach.app would be made from the start of their email.
+   `v1:check` counts them and prints their v1 coach ids ("coaches moved without a name"): give each a name in v1. It
+   also counts everyone else without a name. They need nothing: they read "New student" until they give one in v2.
+8. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
+8. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the
+   rehearsal, at least a week before the night. Load a fresh copy and run the dry run (`docs/deploy/rehearsal.md`).
+   - A wrong guess stops the whole import, in the dry run and in the real one, and nothing is written. It says: "The v1 import
+     stopped and nothing was written. v1's table experiences isn't as expected: not found: ... It has: ...". Send Claude that
+     message. It names columns only, never a person.
+   - If it doesn't stop, read the lines under `experiences:`. "written" plus "left out" is the number v1 holds (182 on 12 Dec
+     2026). `kind_not_playing_or_coaching` should not be there: if it is, v1 calls the two kinds something else, and those texts
+     would come under "Experience:". A high `no_text` means the wrong column was read. Send Claude the lines in both cases.
+   - After the real run on the rehearsal, `v1:check` has a line for these texts that must say `ok`. Then open the page of
+     one coach who had such a text and read "About".
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
@@ -177,6 +190,27 @@ Under the balances is a second list: what v1 had taken, credit or card money, fo
 3. The others are written to before the night. **Joshua's answer to M139, 24 Dec 2026: it is paid back by hand before the move.** Nothing
    does it by itself. Example: 6 hours at S$80 is S$480.
 4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
+
+**Each coach's statement of what they earned in the old app** (Q14, waits for Joshua's yes). It doesn't move, so their Earnings page
+starts at nothing. This makes one PDF for each coach, with a page for each year: what students paid, HiCoach's fee and what the
+coach received. It reads the copy of v1, needs no import and sends nothing.
+
+```bash
+V1_DATABASE_URL=postgres://... bin/rails v1:coach_statements
+V1_DATABASE_URL=postgres://... V1_STATEMENTS_DIR=/path bin/rails v1:coach_statements
+```
+
+The first prints counts only. The second writes the PDFs, each named after the address it is for. They hold real names and
+money: a private folder, never this repository.
+
+1. **Refunds.** v1 doesn't record whether the coach's part was taken back. Each one is printed: look it up in Stripe. The statement
+   says how many aren't in it, each year on its own page.
+2. **Unclear payments.** A coach with one gets no statement until somebody has looked. A payment that names two coaches holds both.
+   A coach whose money is all still owed or given back gets none either, and is counted. Send Claude the line, not the name.
+3. Compare one coach's total with Stripe before any is sent. Then Joshua sends each coach their own.
+4. One made before the night misses the last lessons. Make them again from the final copy, or send them only then.
+
+Not built: a step in `rehearsal.sh` that runs it on Google Cloud and puts the PDFs in a private place.
 
 Three things on the live server can be switched on before the night or on any later day. None of them stops it:
 
@@ -630,8 +664,8 @@ already paid for card lessons (pull request #904). Without that, more people are
 
 | When | What | How many on the made-up data |
 |---|---|---|
-| Within 5 minutes of the jobs starting, at any hour | "Add your card" by email and in the app, to people with a lesson in the next 6 days or so that needs a card, and none saved | 6 people |
-| The same minute | The price of each lesson in the next 6 days held on a moved card. Held, not taken | 4 lessons, 3 people, S$283 |
+| 8 am. Within 5 minutes of the jobs starting for somebody who needs the card by 8 am, or whose lesson of the first day starts by then | "Add your card" by email and in the app, to people with a lesson in the next 6 days or so that needs a card, and none saved | 6 people |
+| Within 5 minutes of the jobs starting, at any hour | The price of each lesson in the next 6 days held on a moved card. Held, not taken | 4 lessons, 3 people, S$283 |
 | At each lesson's deadline, 24 hours before it starts | A lesson with no card by then is cancelled, free. The student gets an email, the coach a notice in the app | 2 lessons: one at 8 am the first morning, one the next afternoon |
 | When a lesson ends | The held price is taken, or the credit used | 3 cards charged, S$210. 2 lessons on credit |
 | When a lesson that started within 24 hours of the move ends without a card | "Your lesson isn't paid for yet". The student can't book until it is | 1 person, S$74 |
@@ -641,9 +675,11 @@ already paid for card lessons (pull request #904). Without that, more people are
 Nobody else hears anything: 13 emails to 6 people in two days, out of 771 logins. Nobody gets a push until they have
 opened the new app. No coach is paid until they add a bank account.
 
-- **The jobs' first emails go out at night.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
-  until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
-  coaches yourself before the go.
+- **Some are asked for a card too late to answer.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
+  until 8 am that morning to add a card. Theirs is the only "Add your card" that still goes out at night, and they slept through it.
+  Everybody else is told at 8:00 am. Somebody with a lesson at 8:30 am the next day then has 30 minutes. So ring or message
+  everybody without a card whose lesson starts before 9:00 am the next day, and their coaches, yourself before the go. The check's note
+  says how many lessons need a card within a day of the import, and by when the first one does.
 
 ## The first 24 hours: what staff see
 
@@ -735,8 +771,8 @@ Five more notes, best read on the rehearsal's check, a week before the night:
   gone from the next check. `bash rehearsal.sh import credit` lists them by id, under the balances.
 - **"WhatsApp numbers that look like a Singapore mobile behind another country's code":** for example +44 and 9123 4567. The
   import keeps the number as v1 has it. Ask the person, who corrects it in the app.
-- **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
-  meant to be free, ask Claude before the jobs are turned on.
+- **"card lessons to come with no price in v1":** each one moves as free: nobody is charged and the coach earns nothing. If one was
+  meant to be paid, the coach and the student agree on it before the lesson: cancel it, which costs nothing, and book it again at the coach's price.
 
 **"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
 listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the

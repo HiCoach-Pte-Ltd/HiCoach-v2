@@ -52,6 +52,14 @@ module Admin
       end
     end
 
+    # POST /payouts/:id/dealt_with: one that arrived twice.
+    def dealt_with
+      act do
+        Payouts::List.deal_with_twice(withdrawal, by: current_staff, now: Time.current)
+        "#{coach_name}'s withdrawal that was sent twice is dealt with."
+      end
+    end
+
     # POST /payouts/check: asks Airwallex now where each payout it has stands.
     def check
       act do

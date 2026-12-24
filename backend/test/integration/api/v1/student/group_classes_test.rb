@@ -145,7 +145,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     tom = tom_headers
     with_payments do
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ { "line" => "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the " \
+      assert_equal [ { "line" => "Your bank wants you to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the " \
                                  "place is given up.",
                        "button" => "Approve the payment", "web_url" => "https://hicoach.app/account/pay/class/#{place.id}" } ], body["approvals"]
 
@@ -193,7 +193,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
         assert_equal "The place is cancelled. Daniel has been told.", body["notice"]
         screen = body["group_class"]
         assert_equal [ "open", [] ], screen.values_at("state", "learners")
-        assert_includes screen["lines"], "Chloe cancelled after free cancellation ended, so you pay S$60 for the place. If someone else takes it, you pay nothing."
+        assert_includes screen["lines"], "Chloe cancelled after free cancellation ended, so you pay S$60 for the place. If the class still fills up, you pay nothing."
       end
       assert_equal 6000, group_class.places.find_by!(learner: chloe).late_charge_cents
       assert_equal 1, Notification.where(user: lisa, kind: "class_late_charge").count
@@ -217,7 +217,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     screen = body["group_class"]
     assert_equal "joined", screen["state"]
     assert_includes screen["lines"].first, "Daniel has been told."
-    assert_includes screen["lines"].first, "Chloe has cancelled Wed 16 Dec and keeps the weeks after it."
+    assert_includes screen["lines"].first, "Chloe has cancelled Wed 16 Dec and keeps the other weeks."
     assert_equal [ "Cancel the entire series?", [ { "scope" => "every_week", "label" => "Yes, cancel the entire series" } ] ],
                  screen["learners"].first.values_at("question", "choices")
     assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
@@ -242,6 +242,14 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "That class isn't one of yours.", body.dig("error", "message")
     assert_equal [ "cancelled" ], series.members.pluck(:status)
     assert_equal 2, class_left.count
+  end
+
+  test "opening the page of a place from the waiting list starts the hour to give it up free" do
+    group_class = make_class
+    join(group_class)
+    place = group_class.places.sole.tap { _1.update!(free_from_notice: true) }
+    get path(group_class), headers: auth(:lisa)
+    assert_equal [ false, Time.current + 1.hour ], [ place.reload.free_from_notice, place.free_until ]
   end
 
   test "the waiting list: where Chloe stands, leaving it once, and the one ahead stays in line" do

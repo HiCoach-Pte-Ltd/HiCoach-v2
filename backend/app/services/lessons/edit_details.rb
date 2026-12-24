@@ -75,6 +75,7 @@ module Lessons
         end
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
+        tell_other_parents(series) if %i[location_name place_id location_detail].any? { @lesson.saved_change_to_attribute?(_1) }
         lessons
       end
     end
@@ -117,6 +118,8 @@ module Lessons
 
         value = @params[key]&.strip.presence
         refuse("text_too_long") if value && value.length > max
+        # Only the coach reads the private note.
+        BlockedWords.check!(value, code: "text_too_long") unless key == :private_note
         changes[column] = value || (NOTE_COLUMNS.include?(column) ? "" : nil)
       end
       if @params.key?(:court_booker)
@@ -211,6 +214,13 @@ module Lessons
     # The lesson's place, and its court or meeting point, once the changes are saved.
     def place_of(lesson, changes = {})
       %i[location_name location_detail].to_h { |column| [ column, changes.fetch(column, lesson[column]).presence ] }
+    end
+
+    # Not of a lesson link nobody has accepted, nor when staff change it (Admin::ChangeLesson tells every parent).
+    def tell_other_parents(series)
+      return if @by_hicoach || @lesson.status != "confirmed"
+
+      OtherParents.tell_of("place", @lesson, place: Places.words(@lesson.location_name, @lesson.location_detail), weekly: !series.nil? || nil)
     end
 
     def later(series)
