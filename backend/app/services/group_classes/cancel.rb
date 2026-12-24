@@ -18,7 +18,8 @@ module GroupClasses
   # Refused (Requests::Refused): class_started once the class has started, or when it isn't open;
   # class_scope for a scope that isn't one of these (all_later on a one-off class too);
   # invalid_reason for a reason this class and scope can't be cancelled for now, or a detail that
-  # isn't one; reason_needed for a note over 300 characters.
+  # isn't one; reason_needed for a note over 300 characters or with a word
+  # HiCoach doesn't allow.
   class Cancel
     SCOPES = %w[this_class all_later].freeze
     # The cancel sheet's reasons => Cancellations::Rules kinds.
@@ -131,6 +132,7 @@ module GroupClasses
     def note_for(kind)
       return unless kind == "coach_other" && @note
       raise Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long")) if @note.length > NOTE_MAX_LENGTH
+      BlockedWords.check!(@note, code: "reason_needed")
 
       @note
     end

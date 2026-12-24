@@ -378,6 +378,33 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_empty @class.places
   end
 
+  test "a week's card on Home and Lessons opens that week, where it can be cancelled, and a cancelled week says so" do
+    first = make_class(repeats: true)
+    travel_to(now) { GroupClasses::Join.new(first, users(:lisa), now: now, child_names: [ "Chloe" ]).call }
+    weekly_path = "/g/#{first.shared_code}"
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      %w[/home /lessons].each do |list|
+        get list
+        assert_select "a[href=?]", "#{weekly_path}?week=2026-12-23"
+      end
+
+      get "#{weekly_path}?week=2026-12-23"
+      assert_includes CGI.unescapeHTML(response.body), "Just this class is Wed 23 Dec. The entire series is every Wednesday from Wed 16 Dec."
+      post "#{weekly_path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class", week: "2026-12-23" }
+      assert_equal [ 1, 0, 1, 1 ], first.group_class_series.group_classes.order(:starts_at).map(&:joined)
+
+      get "#{weekly_path}?week=2026-12-16"
+      assert_includes CGI.unescapeHTML(response.body), "Bring a friend", "the next class's page is the link's own"
+
+      week = first.group_class_series.group_classes.order(:starts_at).third
+      GroupClasses::Cancel.new(week.coach_profile, week, scope: "this_class", reason: "other", now: Time.current).call
+      get "#{weekly_path}?week=2026-12-30"
+      assert_includes CGI.unescapeHTML(response.body), "The class on Wed 30 Dec is cancelled, so this page shows the class on Wed 16 Dec."
+      assert_not_includes response.body, "Daniel has been told.", "of joining, which was long ago"
+    end
+  end
+
   test "one week's place in a weekly class has its own page, where it can be cancelled" do
     first = make_class(repeats: true, capacity: 2)
     series = first.group_class_series
@@ -413,6 +440,14 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "what the coach wrote over several lines keeps its lines" do
+    @class.update!(description: "Grips\nServing", prerequisite: "A racket\nWater")
+    at_sample_time do
+      get path
+    end
+    assert_equal [ "Grips\nServing", "A racket\nWater" ], css_select("p.web-notes-text").map(&:text)
+  end
+
   test "joining with nobody named is refused, and so is joining once the class has started" do
     at_sample_time do
       sign_in_on_the_page(:lisa)
@@ -444,7 +479,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
       assert_redirected_to weekly_path
       get weekly_path
-      [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
+      [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the other weeks.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
       assert_equal 1, response.body.scan("Daniel has been told.").size
       assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
@@ -618,6 +653,21 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select "details.web-who-children[open]"
   end
 
+  test "a card that was declined doesn't open the children's fields of someone joining alone" do
+    with_payments do |fake|
+      at_sample_time do
+        give_card(users(:lisa))
+        fake.decline_with = "card_declined"
+        sign_in_on_the_page(:lisa)
+        post "#{path}/join", params: { myself: "1", child_names: [ "", "" ], child_birth_years: [ "", "" ] }
+        follow_redirect!
+      end
+    end
+    assert_select "p.web-error", text: /Your card was declined/
+    assert_select "input[name=myself][checked]"
+    assert_select "details.web-who-children:not([open])"
+  end
+
   test "a refused join for people who were ticked leaves the fields for another child closed" do
     BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
     at_sample_time do
@@ -711,6 +761,43 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select "#leave-#{chloe.id} button.web-button-danger[name=scope][value=this_class]"
   end
 
+  test "Daniel opening his own class's link reads that students join it here, with no form, open or full" do
+    small = make_class(capacity: 2, starts_at: "2026-12-17T08:00:00+08:00")
+    at_sample_time do
+      sign_in_on_the_page(:daniel)
+      %i[marcus priya].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      [ path, "/g/#{small.display_code}" ].each do |page|
+        get page
+        assert_select ".web-lines p", text: "This is your own class. Students join here."
+        assert_select "form[action$='/join'], form[action$='/wait']", count: 0
+      end
+    end
+  end
+
+  test "a place going to the next in line isn't said to be taken" do
+    small = make_class(capacity: 2)
+    at_sample_time do
+      %i[marcus priya].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      GroupClasses::JoinWaitingList.new(small, users(:nina), way: "automatic", now: now, myself: true).call
+      small.places.confirmed.first.update!(status: "cancelled", cancelled_at: now)
+      get "/g/#{small.display_code}"
+      assert_select ".web-lines p", text: "A place has opened, and it goes to the next in line. 1 person is on the waiting list."
+    end
+  end
+
+  test "someone in line who is away that day reads that they are passed over, not that they are next" do
+    small = make_class(capacity: 2)
+    at_sample_time do
+      %i[nina marcus].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      GroupClasses::JoinWaitingList.new(small, users(:lisa), way: "automatic", now: now, myself: true).call
+      StudentHoliday.create!(learner: GroupClassWait.sole.learner, set_by: users(:lisa), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 17))
+      sign_in_on_the_page(:lisa)
+      get "/g/#{small.display_code}"
+      assert_select ".web-box-lead", text: "You're away on Wed 16 Dec, so a place that opens goes to someone else. You keep your place in line in case the holiday changes."
+      assert_select "p", text: /next in line|as soon as a place opens and it's your turn/, count: 0
+    end
+  end
+
   test "a class Daniel cancelled says so in the band, with no form to join" do
     at_sample_time do
       GroupClasses::Cancel.new(coach, @class, scope: "this_class", now: now, reason: "other", note: "My knee needs a rest.").call
@@ -750,7 +837,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
     travel_to(@class.ends_at + 1.day) do
       get path
-      assert_select "h1", "This class has started"
+      assert_select "h1", "This class has ended"
       assert_no_match(/Ask Daniel/, response.body)
     end
   end

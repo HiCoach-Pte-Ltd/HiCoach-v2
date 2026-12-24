@@ -10,6 +10,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/disagreement_files_test.dart'
@@ -594,7 +595,9 @@ void main() {
         expect(t.widget<FilledButton>(_send).onPressed, isNull);
         await _tap(t, find.text('Add a PDF'));
         expect(a.sentToBucket, hasLength(1));
+        final told = browserHistory(t);
         await _tap(t, _send);
+        expect(told.single.$2, isTrue, reason: "takes the form's place");
         expect(a.requests('PUT', _filesPath).single.data, {
           'file_ids': ['upload-1'],
         });
@@ -1049,7 +1052,11 @@ void main() {
           await _type(t, _lisaWords);
           await _tap(t, _send);
           expect(t.takeException(), isNull);
-          expect(find.text(long), findsOneWidget);
+          // A bar this tall follows the page: the refusal is scrolled to, and
+          // Send is under it.
+          expect(find.text(long).hitTestable(), findsOneWidget);
+          await t.ensureVisible(_send);
+          await t.pumpAndSettle();
           expect(_send.hitTestable(), findsOne);
           // The screen keeps a third of the height to scroll in.
           expect(
@@ -1058,9 +1065,10 @@ void main() {
           );
           await t.scrollUntilVisible(
             find.text('Add a PDF'),
-            200,
+            -200,
             scrollable: find.byType(Scrollable).first,
           );
+          await t.pumpAndSettle();
           expect(find.text('Add a PDF').hitTestable(), findsOne);
         },
       );

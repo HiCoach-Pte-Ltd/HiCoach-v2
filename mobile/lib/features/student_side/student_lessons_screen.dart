@@ -12,6 +12,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/whole_text.dart';
 import 'agenda_card.dart';
 import 'booking_steps.dart';
 import 'calendar_offer_card.dart';
@@ -61,64 +62,77 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
   String get landsAt => Routes.studentLessons;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.colors.paper2,
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HiCoachShape.space20,
-              HiCoachShape.space20,
-              HiCoachShape.space20,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space12,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Lessons',
-                    style: HiCoachText.title1.copyWith(
-                      color: context.colors.ink,
-                    ),
-                  ),
-                ),
-                HcSegmentedControl(
-                  segments: const [
-                    HcSegment('Coming up'),
-                    HcSegment('History'),
-                  ],
-                  selectedIndex: _shown,
-                  onChanged: _pick,
-                ),
-              ],
-            ),
+  Widget build(BuildContext context) {
+    final top = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space12,
+      children: [
+        Semantics(
+          header: true,
+          child: HcWholeText(
+            'Lessons',
+            style: HiCoachText.title1.copyWith(color: context.colors.ink),
           ),
-          Expanded(
-            child: _shown == 0
-                ? _ComingUp(
-                    afterBooking: [
-                      if (bookingSent case final sent?) BookingSentCard(sent),
-                      if (calendarOffer case final words?)
-                        CalendarOfferCard(words, onPressed: openCalendar),
-                    ],
-                  )
-                : const _History(),
-          ),
-        ],
+        ),
+        HcSegmentedControl(
+          segments: const [HcSegment('Coming up'), HcSegment('History')],
+          selectedIndex: _shown,
+          onChanged: _pick,
+        ),
+      ],
+    );
+    // It scrolls away with the lessons where it would leave them little room.
+    final low = HcLayout.lowOf(context);
+    return Scaffold(
+      backgroundColor: context.colors.paper2,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            if (!low)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HiCoachShape.space20,
+                  HiCoachShape.space20,
+                  HiCoachShape.space20,
+                  0,
+                ),
+                child: top,
+              ),
+            Expanded(
+              child: _shown == 0
+                  ? _ComingUp(
+                      top: low ? top : null,
+                      afterBooking: [
+                        if (bookingSent case final sent?) BookingSentCard(sent),
+                        if (calendarOffer case final words?)
+                          CalendarOfferCard(words, onPressed: openCalendar),
+                      ],
+                    )
+                  : _History(top: low ? top : null),
+            ),
+          ],
+        ),
       ),
-    ),
-    bottomNavigationBar: const StudentTabBar(1),
-  );
+      bottomNavigationBar: const StudentTabBar(1),
+    );
+  }
 }
+
+/// [top], when it scrolls with the lessons, over them.
+List<Widget> _over(Widget? top) => [
+  if (top != null) ...[
+    const SizedBox(height: HiCoachShape.space4),
+    top,
+    const SizedBox(height: HiCoachShape.space16),
+  ],
+];
 
 /// What needs an answer first, then everything else by date.
 class _ComingUp extends ConsumerWidget {
-  const _ComingUp({this.afterBooking = const []});
+  const _ComingUp({this.top, this.afterBooking = const []});
+
+  final Widget? top;
 
   /// The green tick and the calendar card after a booking, above the lessons.
   final List<Widget> afterBooking;
@@ -179,6 +193,7 @@ class _ComingUp extends ConsumerWidget {
       onRefresh: () => ref.refresh(comingUpProvider.future),
       padding: _listPadding,
       children: [
+        ..._over(top),
         for (final card in afterBooking) ...[
           card,
           const SizedBox(height: HiCoachShape.space24),
@@ -190,7 +205,9 @@ class _ComingUp extends ConsumerWidget {
 }
 
 class _History extends ConsumerWidget {
-  const _History();
+  const _History({this.top});
+
+  final Widget? top;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -200,6 +217,7 @@ class _History extends ConsumerWidget {
       onRefresh: () => ref.refresh(pastLessonsProvider.future),
       padding: _listPadding,
       children: [
+        ..._over(top),
         if (past == null)
           StudentNotLoaded(
             state: state,

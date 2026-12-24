@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/json_fields.dart' show jsonString;
 import '../models/short_name.dart';
 import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
@@ -96,6 +97,19 @@ class EmailCodeNeeded implements Exception {
 
   @override
   String toString() => 'EmailCodeNeeded($provider)';
+}
+
+/// Google or Apple sign-in found nobody: an account is made only for someone
+/// of 18 or over (docs/requirements.md, "Sign-in"). [make] sends the same
+/// sign-in again, saying so, which makes the account and signs in; it throws
+/// [ApiError]. What it sends is only kept in memory.
+class AdultNeeded implements Exception {
+  const AdultNeeded(this.make);
+
+  final Future<void> Function() make;
+
+  @override
+  String toString() => 'AdultNeeded';
 }
 
 /// What the API says when a sign-in code is asked for: where it went (the
@@ -303,17 +317,21 @@ class SessionController extends Notifier<SessionState> {
 
   /// Returns false when the person cancelled the Google sheet. Throws
   /// [GooglePasswordNeeded] when the existing login's password is needed
-  /// first (see [linkGoogleWithPassword]), and [EmailCodeNeeded] when a code
-  /// from the account's email is (see [signInWithCode]); other failures throw
-  /// [ApiError]. In the browser Google's own button has already given
-  /// [answer], its ID token.
+  /// first (see [linkGoogleWithPassword]), [EmailCodeNeeded] when a code from
+  /// the account's email is (see [signInWithCode]) and [AdultNeeded] for
+  /// someone new; other failures throw [ApiError]. In the browser Google's own
+  /// button has already given [answer], its ID token.
   Future<bool> signInWithGoogle({String? answer}) async {
     final idToken =
         answer ?? await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
+    const path = '/api/v1/sessions/google';
+    // `adult`: this app can ask someone new if they are 18 or over.
+    final body = {'id_token': idToken, 'adult': false};
     try {
-      await _signIn('/api/v1/sessions/google', {'id_token': idToken});
+      await _signIn(path, body);
     } on ApiError catch (e) {
+      _askForAdultIfNeeded(e, path, body);
       final email = e.details['email'];
       if (e.code == 'password_needed' && email is String) {
         throw GooglePasswordNeeded(email: email, idToken: idToken);
@@ -322,6 +340,16 @@ class SessionController extends Notifier<SessionState> {
       rethrow;
     }
     return true;
+  }
+
+  /// When the sign-in answered `adult_needed`: throws [AdultNeeded].
+  void _askForAdultIfNeeded(
+    ApiError e,
+    String path,
+    Map<String, dynamic> body,
+  ) {
+    if (e.code != 'adult_needed') return;
+    throw AdultNeeded(() => _signIn(path, {...body, 'adult': true}));
   }
 
   /// When the sign-in answered `email_code_needed`: asks for the code and
@@ -370,21 +398,26 @@ class SessionController extends Notifier<SessionState> {
       _signIn('/api/v1/sessions/google', {
         'id_token': idToken,
         'password': password,
+        'adult': false,
       });
 
   /// Returns false when the person cancelled the Apple sheet. Throws
-  /// [EmailCodeNeeded] as [signInWithGoogle] does.
+  /// [EmailCodeNeeded] and [AdultNeeded] as [signInWithGoogle] does.
   Future<bool> signInWithApple() async {
     final result = await ref.read(socialSignInProvider).apple();
     if (result == null) return false;
+    const path = '/api/v1/sessions/apple';
+    final body = {
+      'identity_token': result.identityToken,
+      'name': ?result.name,
+      'authorization_code': ?result.authorizationCode,
+      'redirect_uri': ?result.redirectUri,
+      'adult': false,
+    };
     try {
-      await _signIn('/api/v1/sessions/apple', {
-        'identity_token': result.identityToken,
-        'name': ?result.name,
-        'authorization_code': ?result.authorizationCode,
-        'redirect_uri': ?result.redirectUri,
-      });
+      await _signIn(path, body);
     } on ApiError catch (e) {
+      _askForAdultIfNeeded(e, path, body);
       await _askForCodeIfNeeded(e, 'Apple');
       rethrow;
     }
@@ -559,8 +592,16 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Deletes the login and screens kept for no signal, and the words of a class
-  /// not made yet, so the next person on this phone never sees them.
+  /// "Sign out on all phones": the API ends every sign-in of this login, here
+  /// too. Throws [ApiError] when it couldn't.
+  Future<void> signOutEverywhere() async {
+    final answer = await ref.read(apiClientProvider).delete('/api/v1/sessions');
+    await closed(jsonString(answer, 'notice'));
+  }
+
+  /// Deletes the login and screens kept for no signal, the words of a class
+  /// not made yet and hours not saved, so the next person on this phone never
+  /// sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
@@ -568,6 +609,7 @@ class SessionController extends Notifier<SessionState> {
       ref.read(lastScheduleStoreProvider),
       ref.read(lastStudentHomeStoreProvider),
       ref.read(classWordsStoreProvider),
+      ref.read(changedHoursStoreProvider),
     ]) {
       try {
         await store.clear();
@@ -590,17 +632,16 @@ class SessionController extends Notifier<SessionState> {
 
   static const _ranOut = 'sign_in_ran_out';
 
-  /// The coach closed their account (`POST /api/v1/coach/account_closure`):
-  /// the API has ended every sign-in, so this phone forgets its token and the
-  /// sign-in screen says the API's [notice].
+  /// The person closed their account (`POST /api/v1/coach/account_closure`) or
+  /// signed out on all phones: the API has ended every sign-in, so this phone
+  /// forgets its token and the sign-in screen says the API's [notice].
   Future<void> closed(String notice) async {
-    String? token;
     try {
-      token = await ref.read(tokenStoreProvider).read();
+      await ref.read(tokenStoreProvider).clear();
     } on Object {
-      // Storage trouble: expire leaves the session all the same.
+      // Storage trouble: still leave the session; the token is refused anyway.
     }
-    await expire(token, notice: notice);
+    await _leave(notice: notice);
   }
 
   /// Forgets the saved token and goes to Sign in, with no error screen, but
@@ -618,8 +659,15 @@ class SessionController extends Notifier<SessionState> {
     } on Object {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
+    await _leave(notice: notice, ranOut: ranOut);
+  }
+
+  Future<void> _leave({String? notice, bool ranOut = false}) async {
     await _forgetKeptScreens();
     final was = state;
+    // Another request refused in the same moment, with no reason to tell: the
+    // sign-in screen keeps the one it already says.
+    if (was is SignedOut && notice == null) return;
     state = SignedOut(
       notice: notice,
       ranOut: ranOut && was is SignedIn ? was.user.id : null,

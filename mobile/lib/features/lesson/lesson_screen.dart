@@ -277,6 +277,9 @@ class _Body extends ConsumerWidget {
             null => null,
           },
           onAskAboutRain: () => askAboutRain(context, card),
+          onSetPlace: details.edit == null
+              ? null
+              : () => showEditDetails(context, details),
         ),
         if (card.rain != null) const RainCredit(),
         if (openWaiver != null)
@@ -810,6 +813,7 @@ class _Facts extends StatelessWidget {
     required this.onOpenMap,
     required this.onAskAboutRain,
     this.onAddToCalendar,
+    this.onSetPlace,
   });
 
   final LessonDetails details;
@@ -825,6 +829,10 @@ class _Facts extends StatelessWidget {
 
   /// Opens the lesson's calendar file; null when the API offers none.
   final VoidCallback? onAddToCalendar;
+
+  /// Opens the lesson's details, from the row of a place still to agree; null
+  /// when they can't be changed.
+  final VoidCallback? onSetPlace;
 
   /// Opens the chat with the student with the question about the court as a
   /// draft; the row shows only when it has rained near the place.
@@ -920,6 +928,14 @@ class _Facts extends StatelessWidget {
             caption: 'Place',
             title: place ?? 'Not agreed yet',
             sub: placeLines.isEmpty ? null : placeLines.join(' · '),
+            onTap: place == null ? onSetPlace : null,
+            trailing: place == null && onSetPlace != null
+                ? Icon(
+                    Symbols.chevron_right_rounded,
+                    size: 20,
+                    color: context.colors.grey,
+                  )
+                : null,
           ),
         if (place != null && onOpenMap != null)
           HcListRow(

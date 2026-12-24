@@ -70,6 +70,10 @@ module Import
                             notes: notes(kept, users))
       end
 
+      def test_account?(email)
+        @test_accounts.any? { |entry| entry.start_with?("@") ? email.end_with?(entry) : email == entry }
+      end
+
       private
 
       def own_reason(person, staff)
@@ -82,10 +86,6 @@ module Import
       end
 
       def switched_off?(person) = person["deactivate_at"].present? || !person["active"]
-
-      def test_account?(email)
-        @test_accounts.any? { |entry| entry.start_with?("@") ? email.end_with?(entry) : email == entry }
-      end
 
       # v2 keeps one login per email, in small letters. Which of two v1 accounts is the real one can't
       # be told from the data, so neither is written: a person settles it in v1 before the last run.

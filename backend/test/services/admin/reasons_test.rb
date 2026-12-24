@@ -18,7 +18,7 @@ module Admin
     test "an unpaid charge says why, with Airwallex's word for a card it declined" do
       {
         "issuer_declined" => "the card was declined, Airwallex says: issuer declined", "declined" => "the card was declined",
-        "needs_approval" => "the bank wanted to approve the payment", UnpaidCharge::NO_CARD => "there was no card to charge",
+        "needs_approval" => "the bank wanted the payer to approve the payment", UnpaidCharge::NO_CARD => "there was no card to charge",
         UnpaidCharge::PACKAGE_DISPUTED => "the bank took back the payment for the package",
         SwitchedOff::REASON => "not charged while the account was switched off"
       }.each { |reason, words| assert_equal words, Reasons.unpaid(UnpaidCharge.new(reason: reason)) }
