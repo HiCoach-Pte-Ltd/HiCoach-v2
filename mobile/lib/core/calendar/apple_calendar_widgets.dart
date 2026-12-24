@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../features/lesson/series_scope_sheet.dart'
     show SheetGrabber, showLessonSheet;
 import 'apple_calendar_part.dart';
+import '../widgets/whole_text.dart';
 import 'phone_calendar.dart';
 import 'phone_calendar_sync.dart';
 
@@ -167,12 +168,12 @@ class CalendarAskSheet extends StatelessWidget {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 words.title,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
-            Text(
+            HcWholeWords(
               words.line,
               style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),

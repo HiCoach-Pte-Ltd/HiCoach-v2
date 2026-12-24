@@ -148,7 +148,8 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Remove your $what?'),
+        scrollable: true,
+        title: HcDialogWords('Remove your $what?'),
         content: const HcDialogWords(
           "Students won't see it any more. You can add another at any time.",
         ),
@@ -159,7 +160,10 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Remove $what'),
+            child: HcDialogWords(
+              'Remove $what',
+              inset: HiCoachShape.space12,
+            ),
           ),
         ],
       ),

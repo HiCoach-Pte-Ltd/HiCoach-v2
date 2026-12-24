@@ -110,6 +110,31 @@ void main() {
     });
   }
 
+  // What opens when a button is tapped: a question, a sheet, another view.
+  for (final (name, route, button) in [
+    ('Withdraw', Routes.wallet, find.textContaining('Withdraw S')),
+    ('Change what was given back', Routes.lesson('late'), find.text('Change')),
+    ('Day', Routes.schedule, find.text('Day')),
+    ('Cancel class', Routes.groupClass('c1'), find.text('Cancel class')),
+    (
+      'A name of two who ask for one time',
+      Routes.scheduleRequests,
+      find.bySemanticsLabel('Show Priya Lim'),
+    ),
+    (
+      'Edit title and description',
+      Routes.groupClass('c1'),
+      find.text('Edit title and description'),
+    ),
+  ]) {
+    testAt('"$name" opens with its words whole', _phone, 3.1, (t) async {
+      await t.runAsync(loadAppFonts);
+      await openCoach(t, coachApp(), route);
+      await _press(t, button);
+      expect(brokenWords(t), isEmpty);
+    });
+  }
+
   testAt('the box to write in stands above the keyboard', _phone, 3.1, (
     t,
   ) async {
