@@ -17,7 +17,7 @@ module Coach
   # Paid upfront" to a coach who can't offer that yet. Credit that came from no package (given back
   # for weather, or waived) says "Paid with 1 h of credit". When a card pays for the rest, both say so:
   # "Paid with 30 min of credit, then by card". A lesson link holds no credit until the
-  # student confirms it, so it says what it would use then: "Uses 1 h of credit once Priya confirms".
+  # student accepts it, so it says what it would use then: "Uses 1 h of credit once Priya accepts".
   #
   # While the payer's bank has the package's payment (Packages::Chargeback) the rest of the package can't be booked, so the
   # card has no bar and no offer: "Paid with 1 h of credit. Sarah's bank took back the payment for the package."
@@ -86,7 +86,7 @@ module Coach
     def waiting
       @links.each_with_object({}) do |lesson, found|
         minutes = Lessons::Payment.new(lesson, now: @now, confirming: lesson.payer).credit_minutes
-        found[lesson.id] = plain("Uses #{Copy.credits(minutes)} once #{payer_first_name(lesson)} confirms") if minutes.positive?
+        found[lesson.id] = plain("Uses #{Copy.credits(minutes)} once #{payer_first_name(lesson)} accepts") if minutes.positive?
       end
     end
 
