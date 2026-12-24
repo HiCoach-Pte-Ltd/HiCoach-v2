@@ -276,4 +276,33 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_equal [ "charged", true, [ 7612 ], 0, [] ],
                  [ payment.reload.status, owed.reload.paid?, CoachEarning.where(lesson: lesson).pluck(:amount_cents), LeftOverPayment.count, @bank.captured ]
   end
+
+  { "nobody paid" => false, "HiCoach paid" => true }.each do |whom, covered|
+    test "staff decide a disagreement for her while her bank decides, and #{whom} the coach: nothing is owed, and the S$80 is staff's, also when HiCoach wins" do
+      lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:00"))
+      owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+      @bank.intent_becomes(Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+      payment = lesson.card_payments.sole
+      disputed(payment)
+      staff = sign_in_approver
+      Payments::Unpaid.cover(owed, by: staff, now: Time.current) if covered
+      assert_equal covered ? 7612 : 0, CoachEarning.where(lesson: lesson).sum(:amount_cents)
+      disagreement = Disagreements::Write.new(lesson, user: sarah, side: "student", text: "It was half an hour.", now: Time.current).call
+
+      get admin_disagreements_path
+      assert_includes response.body, "Sarah no longer owes S$80"
+      press = -> { post "/admin/disagreements/#{disagreement.id}/decide", params: { choice: "refunded-60", decision: "The photos show it." } }
+      press.call
+      assert_equal "Decided: it goes back to the student. Both sides are told.", flash[:notice]
+      press.call
+      assert_select ".admin-flash-error", text: /\AAlready decided by .+\. Gave back 1 h: no longer owed\.\z/
+
+      disputed(payment, status: "WON")
+      [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+      assert_equal [ "released", UnpaidCharge::NOBODY, 0, 8000, [], {} ],
+                   [ payment.reload.status, owed.reload.paid_to, CoachEarning.where(lesson: lesson).sum(:amount_cents), left.amount_cents, @bank.captured, @bank.refunds ]
+      get admin_unpaid_lessons_path
+      assert_match(/S\$80/, response.parsed_body.at_css("main").text)
+    end
+  end
 end

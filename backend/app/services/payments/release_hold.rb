@@ -5,7 +5,7 @@ module Payments
   class ReleaseHold
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
     # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
-    # another way. Never for a job: the money pays what is owed if the dispute is won.
+    # another way, or lets it go. Never for a job: the money pays what is owed if the dispute is won.
     def initialize(payment, now:, keep_held: false, set_aside: false)
       @payment = payment
       @now = now
