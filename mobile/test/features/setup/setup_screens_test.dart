@@ -5,14 +5,17 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:material_ui/material_ui.dart'
     show
+        AppLifecycleState,
         Border,
         BoxDecoration,
         DecoratedBox,
         DecorationPosition,
         FilledButton,
         OutlinedButton,
+        Scrollable,
         Size,
         SnackBar,
+        Text,
         TextField,
         ValueKey;
 
@@ -552,7 +555,11 @@ void main() {
         },
       );
       await open(t, app, Routes.setupHours);
-      await t.scrollUntilVisible(find.text('Use usual hours'), 200);
+      await t.scrollUntilVisible(
+        find.text('Use usual hours'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Mon 1 Feb'), findsOneWidget);
       expect(find.text('9:00 am – 10:00 am'), findsOneWidget);
       await t.tap(find.text('Use usual hours'));
@@ -680,6 +687,70 @@ void main() {
       await t.tap(find.text('Leave'));
       await t.pumpAndSettle();
       expect(find.text('Get set up'), findsOneWidget);
+    });
+
+    testPhone('hours changed and not saved are back after the phone closed the '
+        'app, also when it opens with no signal first', (t) async {
+      void go(List<AppLifecycleState> states) =>
+          states.forEach(t.binding.handleAppLifecycleStateChanged);
+      const away = [AppLifecycleState.inactive, AppLifecycleState.hidden];
+      const back = [AppLifecycleState.inactive, AppLifecycleState.resumed];
+      const line =
+          "The hours you changed are still here. They aren't saved "
+          'yet.';
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      go(away);
+      await t.pump();
+      expect(await app.changedHours.read(), isNull);
+      go(back);
+      await t.tap(find.text('Tue'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('hours-also-all')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Set for every day'));
+      await t.pumpAndSettle();
+      final week = [
+        for (final e in find.textContaining(RegExp('am|pm')).evaluate())
+          (e.widget as Text).data,
+      ];
+      expect(find.text(line), findsNothing);
+      go(away);
+      await t.pump();
+      final kept = await app.changedHours.read();
+      go(back);
+
+      // The app starts again on the same phone.
+      final offline = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/weekly_hours'): (o) =>
+              throw DioException.connectionError(
+                requestOptions: o,
+                reason: 'no signal',
+              ),
+        },
+      );
+      await offline.changedHours.write(kept!);
+      await open(t, offline, Routes.setupHours);
+      go(away);
+      await t.pump();
+      final still = await offline.changedHours.read();
+      go(back);
+
+      final again = setupApp();
+      await again.changedHours.write(still!);
+      await open(t, again, Routes.setupHours);
+      expect(find.text(line), findsOneWidget);
+      expect([
+        for (final e in find.textContaining(RegExp('am|pm')).evaluate())
+          (e.widget as Text).data,
+      ], week);
+
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(await again.changedHours.read(), isNull);
     });
 
     testPhone('a day works from the keyboard and with a screen reader', (

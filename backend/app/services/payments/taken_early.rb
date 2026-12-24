@@ -32,7 +32,8 @@ module Payments
   # happens to its money isn't decided: Sync tells staff.
   module TakenEarly
     SOURCE = "taken_early".freeze
-    NOTHING_CHARGED = /Nothing (is|was) charged\./
+    # With what comes after it when Airwallex couldn't be reached to hold the payment (Payments::OutOfReach).
+    NOTHING_CHARGED = /Nothing (is|was) charged(, and nothing is wrong with [^.]+ card)?\./
 
     def self.for?(subject) = subject.is_a?(Lesson) && !subject.for_class?
 
@@ -86,12 +87,16 @@ module Payments
 
     # In place of letting a hold go (ReleaseHold): a lesson going ahead keeps its money. A lesson link not confirmed
     # yet doesn't: the money was for another login or another amount than what is confirmed now, and becomes credit.
+    # Under the coach's lock, as all credit is given, and with the lesson read again there. So never call it, or ReleaseHold,
+    # with the payment's row held and that lock not: whoever has the lock waits for the row.
     def self.let_go(payment, now:)
-      lesson = payment.lesson.reload
-      unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
-               lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
-      if unused then to_credit(payment, now: now)
-      elsif short?(payment, lesson, now: now) then CoachLock.with(lesson.coach_profile) { split(payment, now: now) }
+      CoachLock.with(payment.lesson.coach_profile) do
+        lesson = payment.lesson.reload
+        unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
+                 lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
+        if unused then to_credit(payment, now: now)
+        elsif short?(payment, lesson, now: now) then split(payment, now: now)
+        end
       end
     end
 
@@ -126,7 +131,7 @@ module Payments
     end
 
     # The credit pays its part once the lesson is booked, as any credit of theirs does; the card is held for the rest first.
-    def self.accept(payment, now:) = to_credit(payment, now: now, goes_ahead: true)
+    def self.accept(payment, now:) = CoachLock.with(payment.lesson.coach_profile) { to_credit(payment, now: now, goes_ahead: true) }
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
     def self.split(payment, now:)
@@ -293,7 +298,7 @@ module Payments
     # What isn't credit is on staff's list (LeftOverPayment), and the student is told so.
     def self.back_words(money, back, minutes, left, why)
       looked_at = "HiCoach is asked to settle #{left_words(left, why)}" if left.positive?
-      return "#{money} doesn't come back as credit. #{looked_at}" if minutes.zero?
+      return [ "#{money} doesn't come back as credit", looked_at ].compact.join(". ") if minutes.zero?
 
       [ "#{money} #{back}", looked_at ].compact.join(", and ")
     end
@@ -332,6 +337,20 @@ module Payments
     # Whether the lesson's money had been taken and is credit now. The coach and staff read that beside the payment, so
     # what they read about the cancellation leaves out that nothing is charged.
     def self.came_back?(lesson) = payment(lesson)&.status == "credited"
+
+    # The credit that money taken early came back as, once another payment is the lesson's: charged after all
+    # (Disagreements::ChargeAfterAll) while that credit was in another lesson. No part of the lesson's own payment went back.
+    def self.earlier_credit(lesson)
+      lesson.card_payments.any? { _1.status == "charged" } ? lesson.credit_batches.select { _1.source == SOURCE } : []
+    end
+
+    # "S$80 taken before the lesson came back as 1 h of credit", beside the lesson's own payment; nil with none.
+    def self.earlier_line(lesson)
+      batches = earlier_credit(lesson)
+      return if batches.empty?
+
+      "#{Copy.money(batches.sum { _1.package_purchase.price_cents })} taken before the lesson came back as #{Copy.credits(batches.sum(&:minutes))}"
+    end
 
     # line in place of "Nothing is charged.", or after the words.
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }

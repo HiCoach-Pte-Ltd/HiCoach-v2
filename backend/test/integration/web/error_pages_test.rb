@@ -36,6 +36,7 @@ class ErrorPagesTest < ActionDispatch::IntegrationTest
     styles.first.scan(/(--[a-z0-9-]+): (#\h{6});/).each { |name, hex| assert_match(/#{name}: #{hex};/, brand) }
     FILES.each do |file|
       assert_no_match(/application owner|—/, file.read)
+      assert_includes file.read, %(<a href="#{WhatsappNumber.hicoach_url}">+65 9737 5966</a>)
       assert_equal [ "/icon.svg" ], file.read.scan(/<(?:link|script|img)[^>]+(?:href|src)="([^"]+)"/).flatten
     end
   end

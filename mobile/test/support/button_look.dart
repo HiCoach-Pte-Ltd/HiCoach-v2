@@ -13,6 +13,10 @@ Color? _wordsColour(WidgetTester t, String label) =>
 void expectWayOut(WidgetTester t, String label) =>
     expect(_wordsColour(t, label), _c.emerald700);
 
+/// Another choice beside the main one is Ink words: nothing is cancelled yet.
+void expectOtherChoice(WidgetTester t, String label) =>
+    expect(_wordsColour(t, label), _c.ink);
+
 /// What can't be undone is Danger words and a 1.5px Danger edge on Paper.
 void expectDangerButton(WidgetTester t, String label) {
   expect(_wordsColour(t, label), _c.danger);

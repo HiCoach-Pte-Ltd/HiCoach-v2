@@ -204,15 +204,34 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Three are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
-  test "a length's parts leave the session cookie alone" do
+  # Several are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
+  test "what the page asks for in the background leaves the session cookie alone, and so does the page itself" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      [ PAGE, "#{PAGE}/times?length=30", "#{PAGE}/money?length=60", "#{PAGE}/custom/check?day=2026-12-16&starts=17:00&minutes=75" ].each do |path|
+        get path
+        assert_response :ok, path
+        assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session", path
+      end
+    end
+  end
+
+  test "a coach switched off since the page was opened reads as an address nobody has: the link doesn't work, and the way to Find a coach" do
     at_sample_time do
       sign_in_as_lisa
       get PAGE
-      assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
-      get "#{PAGE}/times?length=30"
       assert_response :ok
-      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      coach.user.update_columns(switched_off_at: Time.current)
+      pages = [ "#{PAGE}/book", "/nobody-has-this/book" ].map do |address|
+        post address, params: { times: [ "2026-12-16T10:00" ], length: "60" }
+        assert_response :not_found
+        assert_select "h1", "This link doesn't work"
+        assert_select ".web-head-line", "It may be mistyped, or not open any more."
+        assert_select "main a.web-button[href='/explore']", "Find a coach"
+        css_select("main").text
+      end
+      assert_equal 1, pages.uniq.size
     end
   end
 
@@ -805,7 +824,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_as_lisa
         get PAGE
-        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add it."
+        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add your card."
         assert_equal [ [], [ "Pick a time" ] ], steps
         note = "Backhand, please. " * 12
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ],

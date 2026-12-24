@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// One action of the [HcLessonActionBar]: an icon over its word.
 class HcLessonAction {
@@ -77,7 +78,7 @@ class HcLessonActionBar extends StatelessWidget {
     var widest = 0.0;
     for (final word in labels.expand((l) => l.split(' '))) {
       final painter = TextPainter(
-        text: TextSpan(text: word, style: _labelStyle),
+        text: TextSpan(text: word, style: drawnStyle(context, _labelStyle)),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
       )..layout();

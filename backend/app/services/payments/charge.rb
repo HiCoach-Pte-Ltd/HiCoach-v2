@@ -146,7 +146,10 @@ module Payments
       lost = @lesson.card_payments.find_by(status: "held")
       return @taken || lost if lost && covers?(lost) && take(lost)
 
-      payment = hold_now || lost || dropped
+      payment = hold_now
+      # An earlier try for less, whose answer never came, can turn out to be held: it is let go as well.
+      payment = hold_now if payment&.held? && payment.taken_early_at.nil? && !covers?(payment)
+      payment ||= lost || dropped
       return keep(payment) if payment&.held? && payment.taken_early_at
 
       take(payment) if payment&.held?
@@ -220,12 +223,14 @@ module Payments
         # one open payment at a time (the database's unique index), so that charge was recorded before
         # this hold could begin, and is seen here: this hold is let go and nothing is taken twice.
         @taken = @lesson.card_payments.where.not(id: payment.id).find_by(status: "charged")
-        next ReleaseHold.new(payment, now: @now).call if @taken
+        next if @taken
 
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         earn(cents)
       end
+      # Not with the payment's row held: money taken early becomes credit under the coach's lock (TakenEarly.let_go).
+      ReleaseHold.new(payment, now: @now).call if @taken
       true
     rescue AccountOff
       raise
