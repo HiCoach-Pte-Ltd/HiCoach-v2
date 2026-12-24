@@ -81,7 +81,10 @@ module Rules
 
       got = new.sum(&:minutes)
       wrong!("#{name_of(l)}: #{minutes} min of its credit had run out, #{c.reason} cancelled on #{day}, and #{got} came back, not #{ours ? minutes : 0}") if got != (ours ? minutes : 0)
-      new.each { |b| wrong!("#{name_of(l)}: the hour that came back on #{day} can be booked with until #{b.expires_on}, not #{day + 28}") if b.expires_on != day + 28 } if ours
+      new.each do |b| # staff can make it longer after
+        until_day = CreditExtension.where(credit_batch_id: b.id).order(:created_at).pick(:previous_expires_on) || b.expires_on
+        wrong!("#{name_of(l)}: the hour that came back on #{day} can be booked with until #{until_day}, not #{day + 28}") if until_day != day + 28
+      end if ours
       met(rule, l.id)
     end
   end
@@ -220,3 +223,8 @@ module Rules
   end
 end
 Sim.prepend(Rules)
+# The world's clock stands still within a moment, so two payments of one lesson had the same created_at, which real ones never have.
+CardPayment.before_create do
+  $tie = $tie&.first == Time.current ? [ $tie[0], $tie[1] + 1 ] : [ Time.current, 1 ]
+  self.created_at = Time.current - 0.5 + ($tie[1] * 0.001)
+end
