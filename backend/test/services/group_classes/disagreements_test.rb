@@ -283,6 +283,27 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "S$20 went back for the bank's enquiry before staff decided, and the other S$30 failed: recording the S$20 takes it off Daniel too" do
+    with_payments do |airwallex|
+      held(agree: false)
+      before = wallet_cents
+      write("student")
+      intent = CardPayment.find_by!(group_class_place: place, status: "charged").intent_id
+      enquiry = -> { Payments::Chargeback.new("dst_1", now: Time.current) }
+      airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "RFI", status: "ACCEPTED", amount_cents: 5000)
+      travel_to(at("12:00")) { enquiry.().call }
+      travel_to(at("12:30")) { airwallex.refund_in_web_app(intent, 2000) }
+      travel_to(at("15:00")) do
+        Disagreements::Decide.new(place.reload.disagreement, choice: "refunded-60", decision: "The camera shows it.", by: staff, now: Time.current, by_hand_cents: 2000).call
+        CardRefundsJob.perform_now
+      end
+      assert_equal [ [ 3000, "failed" ] ], CardRefund.pluck(:amount_cents, :status)
+      assert_equal before - 3000, wallet_cents
+      travel_to(at("16:00")) { enquiry.().record_refund(enquiry.().refunds_to_record(by: staff).map { _1.refund.id }, by: staff) }
+      assert_equal before - 5000, wallet_cents
+    end
+  end
+
   test "part of it: each minute carries its share, and the distance charge goes back only with all of it" do
     with_payments do
       everyone_joins

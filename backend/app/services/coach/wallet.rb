@@ -182,8 +182,11 @@ module Coach
     # One line for each day pending money becomes available, and today for each time: "S$160 available from Mon 14 Dec",
     # "S$80 available from 10:00 am today".
     def pending_lines(pending)
-      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.map do |words, earnings|
+      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.filter_map do |words, earnings|
         cents = earnings.sum(&:amount_cents)
+        # What a package paid for a lesson, given back whole.
+        next if cents.zero?
+
         at = available_at(earnings.first)
         # Below zero when a lesson's payment went back whole: the coach bears the fee.
         line = if cents.negative? then "#{Copy.money(-cents)} comes off #{at.to_date == @now.to_date ? 'at' : 'on'} #{words}"
@@ -350,7 +353,7 @@ module Coach
         name ? "#{said}, #{name}" : said
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       # It comes off with the decision, before the refund is sent, and also when that fails.
-      when "refund" then name ? "HiCoach's decision, #{name}" : "HiCoach's decision"
+      when "refund" then name ? "HiCoach's decision, #{name}" : buyer(earning, "HiCoach's decision")
       when "refund_made_up" then name ? "Paid by HiCoach, too much was given back, #{name}" : "Paid by HiCoach, too much was given back"
       when "promo_code" then [ "HiCoach paid for #{earning.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
