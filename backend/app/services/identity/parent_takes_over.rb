@@ -9,6 +9,10 @@ module Identity
   # Staff take the question away for someone it is wrong about (Admin::StudentsController).
   module ParentTakesOver
     TICK_IT = "Tick that you're the parent and 18 or over.".freeze
+    # The old one is the student's, who would still be able to sign in.
+    SAME = "Choose a password that isn't the old one.".freeze
+    # Said to an app that asks for anything else first.
+    FIRST = "A parent takes this account over before anything else. Open HiCoach again to do that.".freeze
 
     # What the question says, or nil when there is nothing to ask.
     def self.question(user)
@@ -37,6 +41,8 @@ module Identity
 
         if user.password_set?
           PasswordReset.check_new!(password.to_s)
+          raise PasswordReset::Refused.new("invalid_password", SAME) if user.valid_password?(password.to_s)
+
           user.password = password
           SecurityEvent.create!(user: user, kind: "password_changed", way: "parent", place: place)
         end

@@ -127,14 +127,14 @@ module GroupClasses
     # Someone of theirs is in this class, so whoever joins now is someone else.
     def in_it? = state == :joined && !away?
 
-    # Every place of this account was reported as one the coach didn't show up for, and that is accepted.
-    def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
+    # The coach didn't show up, by this account's report or another student's.
+    def missed? = state == :joined && my_places.any? && @group_class.starts_at <= @now && @group_class.missed_by_coach?
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
     # "Mira: S$50 charged to your card." Then why the price is for more students than were in it. Not a place the
     # account still owes for: the box under it says how much (places_owed).
     def paid_line
-      lines = my_places.reject { _1.missed_by_coach? || owes_for?(_1) }.filter_map do |place|
+      lines = my_places.reject { owes_for?(_1) }.filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
@@ -211,6 +211,8 @@ module GroupClasses
     # "You cancelled after free cancellation ended. S$50 charged to your card."
     def late_lines
       @late_lines ||= late_places.map do |place|
+        next missed_late_line(place) if @group_class.missed_by_coach?
+
         own = own?(place)
         line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
         paid = Student::PaymentLine.new(place, @user).call if @group_class.settled_at
@@ -229,17 +231,34 @@ module GroupClasses
       @late_places ||= @group_class.places.late.where(id: Family.places(@user).select(:id))
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
-    private :late_places
 
-    # What weather stopping the class partway means for this account's places, or nil. Not for one the coach didn't
-    # show up for: nothing is paid for it.
+    # The coach didn't show up, so nothing is to be paid for it, unless money was taken all the same.
+    def missed_late_line(place)
+      [ NoShowWords.about(place).student_line(@user), (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place)) ].compact.join(" ")
+    end
+    private :late_places, :missed_late_line
+
+    # What weather stopping the class partway means for this account's places, or nil. Not when the coach didn't
+    # show up: nothing is paid for it. Before that: a student's report of it waiting for the coach, or the
+    # coach's no to this family's.
     def weather_line
-      played = my_places.reject(&:missed_by_coach?)
-      WeatherStop.student_line(@group_class, played, @user) if played.any?
+      return if my_places.empty? || @group_class.missed_by_coach?
+
+      WeatherStop.student_line(@group_class, my_places, @user) || waiting_weather_line || declined_weather_line(my_places)
     end
 
-    # How each report that the coach didn't show up stands, one for each of this account's places.
-    def no_show_lines = my_places.filter_map { |place| NoShowWords.new(place.no_show_report).student_line(@user) if place.no_show_report }
+    # The button that reports the weather, for the whole class: one, however many of this account are in it. A family
+    # reports it once.
+    def weather_button
+      return if my_places.any?(&:student_weather_report)
+
+      place = my_places.find { Weather::StudentReport.open?(_1, now: @now) } or return
+      PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/weather", label: Student::LessonPage::WEATHER_LABEL)
+    end
+
+    # How each report that the coach didn't show up stands, one for each of this account's places, and what another
+    # student's accepted report means for them.
+    def no_show_lines = my_places.filter_map { NoShowWords.about(_1).student_line(@user) }
 
     # A button about one of this account's places: reporting that the coach didn't show up (from 10 minutes into the
     # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's.
@@ -677,6 +696,18 @@ module GroupClasses
     end
 
     private
+
+    def waiting_weather_line
+      report = @group_class.waiting_weather_report
+      StudentWeatherWords.new(report, now: @now).waiting_line(@user) if report
+    end
+
+    # Once weather can be reported again, by this family or another, their own no is all there is to say.
+    def declined_weather_line(places)
+      report = places.filter_map(&:student_weather_report).find { _1.status == "declined" } or return
+      line = StudentWeatherWords.new(report, now: @now).declined_line
+      @now < @group_class.starts_at ? line : "#{line} #{NoShowWords.wrong_line}"
+    end
 
     def own?(record) = record.learner.user_id == @user&.id
 

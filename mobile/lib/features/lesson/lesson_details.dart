@@ -634,13 +634,24 @@ class RefundInfo {
 /// backend; the app shows it as given.
 /// What editing a lesson's details may cover.
 class LessonEdit {
-  const LessonEdit({required this.allLater});
+  const LessonEdit({required this.allLater, this.rateCents, this.priceHint});
 
   /// True for a lesson of an active series: this lesson or all later ones.
   final bool allLater;
 
-  factory LessonEdit.fromJson(Map<String, dynamic> j) =>
-      LessonEdit(allLater: jsonStrings(j, 'scopes').contains('all_later'));
+  /// The lesson's price an hour, and what lowering it does. Null when it can't
+  /// be lowered, and from a server older than this app.
+  final int? rateCents;
+  final String? priceHint;
+
+  factory LessonEdit.fromJson(Map<String, dynamic> j) {
+    final price = j.containsKey('price') ? jsonOptMap(j, 'price') : null;
+    return LessonEdit(
+      allLater: jsonStrings(j, 'scopes').contains('all_later'),
+      rateCents: price == null ? null : jsonInt(price, 'hourly_rate_cents'),
+      priceHint: price == null ? null : jsonString(price, 'hint'),
+    );
+  }
 }
 
 /// A disagreement about the lesson, every sentence ready-made by the backend

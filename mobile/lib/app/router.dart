@@ -173,6 +173,10 @@ abstract final class Routes {
   static String studentClassNoShow(String id, String learnerId) =>
       '/my/classes/$id/no_show/$learnerId';
 
+  /// Reporting weather on a group class, for [learnerId]'s place in it.
+  static String studentClassWeather(String id, String learnerId) =>
+      '/my/classes/$id/weather/$learnerId';
+
   /// Reporting a problem with a lesson (a disagreement), or adding files to
   /// what was sent, from the lesson's page.
   static String studentDisagreement(String id) =>
@@ -849,6 +853,14 @@ GoRouter buildRouter({
         builder: (_, state) => StudentClassNoShowScreen(
           id: state.pathParameters['id']!,
           learnerId: state.pathParameters['learner_id']!,
+        ),
+      ),
+      _ownScreen(
+        path: '/my/classes/:id/weather/:learner_id',
+        builder: (_, state) => StudentClassNoShowScreen(
+          id: state.pathParameters['id']!,
+          learnerId: state.pathParameters['learner_id']!,
+          weather: true,
         ),
       ),
       _ownScreen(

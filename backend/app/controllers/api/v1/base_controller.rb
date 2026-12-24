@@ -5,6 +5,10 @@ module Api
     class BaseController < ActionController::API
       include TextParams
 
+      # What the login of one of the old app's students under 18 may ask for before a parent has taken it over
+      # (Identity::ParentTakesOver): who is signed in, the answer, this phone, and signing out. Nothing else.
+      class_attribute :before_parent, default: []
+
       # What somebody whose sign-in has run out reads on the app's sign-in screen: after 30 days without use, or at
       # the end of the token itself. Recommended: Claude's choice, 23 Dec 2026.
       NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and " \
@@ -96,11 +100,17 @@ module Api
       # 401 for a switched-off account and for a sign-in that ended by itself (30 days without use, its year, or a new
       # password) too, each with its own code: the app leaves a session on any 401, and shows these words on its sign-in screen.
       def authenticate_user!
-        return if current_user
+        return ask_parent_first if current_user
         return render_error(:unauthorized, ::Identity::Access::CODE, @shut) if @shut
         return render_error(:unauthorized, "sign_in_ran_out", @ran_out) if @ran_out
 
         render_error :unauthorized, "unauthorized", "Sign in to continue."
+      end
+
+      def ask_parent_first
+        return if !current_user.parent_needed || before_parent.include?(action_name)
+
+        render_error :forbidden, "parent_needed", ::Identity::ParentTakesOver::FIRST
       end
 
       # This request's own sign-in: the allowlisted_jwts row of the bearer token. Call after

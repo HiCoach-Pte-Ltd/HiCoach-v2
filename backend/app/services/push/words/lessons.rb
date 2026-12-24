@@ -136,12 +136,21 @@ module Push
       end
 
       def weather_report_declined
-        return unless @lesson
+        return class_weather_report_declined unless @lesson
 
         outcome = Student::LessonPage.new(@lesson, user, now: Time.current).declined_outcome
         later = " #{Disagreements::Page.later_line}" unless Time.current < @lesson.starts_at
         [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
                                          "so #{outcome}.#{later}", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The same in a group class. A yes is told to everybody in it, as the class's own notice (Weather::AnswerStudentReport).
+      def class_weather_report_declined
+        report = class_place&.student_weather_report or return
+        outcome = GroupClasses::StudentWeatherWords.new(report, now: Time.current).declined_outcome
+        wrong = " #{GroupClasses::NoShowWords.wrong_line}" unless Time.current < class_starts
+        [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{class_title} on #{Copy.day(class_starts)}, " \
+                                         "so #{outcome}.#{wrong}", class_screen ]
       end
 
       # A report that the coach didn't show up.
@@ -188,12 +197,14 @@ module Push
 
       # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
       def class_no_show_accepted
-        report = class_place&.no_show_report or return
-        words = GroupClasses::NoShowWords.new(report)
+        return unless class_place
+
+        words = GroupClasses::NoShowWords.about(class_place)
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
         else
-          late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+          # Not to someone who reported nothing.
+          late = "#{coach_first} didn't answer in time. " if !@data["answered"] && class_place.no_show_report&.accepted?
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
         end
         [ "No-show report accepted", said, class_screen ]

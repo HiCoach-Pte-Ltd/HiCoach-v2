@@ -27,6 +27,7 @@ module Web
     prepend_around_action :leave_unchanged_session
     before_action :keep_private
     before_action :refuse_while_closed
+    before_action :ask_parent_first
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages, :told_on_phone?
 
@@ -175,8 +176,14 @@ module Web
       if request.post?
         redirect_to page
       else
-        render ask_first, locals: { return_to: page }
+        render ask_first, formats: [ :html ], locals: { return_to: page }
       end
+    end
+
+    # The login of one of the old app's students under 18: every page asks for a parent before anything else
+    # (Identity::ParentTakesOver). Left out where somebody signs in or out or answers it.
+    def ask_parent_first
+      ask_for_number(request.get? || request.head? ? request.path : return_path_or_home) if current_user&.parent_needed
     end
 
     # The page that asks it, nil when nothing is missing.
