@@ -38,10 +38,10 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     e.message
   end
 
-  # The sentence of each email about a changed bank account that says where the next payout goes.
+  # The sentence of each email about a changed bank account that names the Sunday.
   def emails
     perform_enqueued_jobs(only: SendEmailJob)
-    ActionMailer::Base.deliveries.map { _1.text_part.body.to_s[/Your next payout[^.]*\./] }
+    ActionMailer::Base.deliveries.map { _1.text_part.body.to_s[/The first payout[^.]*\./] }
   end
 
   # What Airwallex says of the last transfer.
@@ -67,7 +67,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
       assert_equal waits, due(time), time
       assert_equal "There is nothing to send.", approve(time), time
       shown = wallet(time)
-      assert_equal "Withdrawals go to your UOB account ending 7890. Your bank account was changed on Thu 10 Dec. Your next payout goes there on " \
+      assert_equal "Withdrawals go to your UOB account ending 7890. Your bank account was changed on Thu 10 Dec. The first payout there can go on " \
                    "Sun 20 Dec. Wasn't you? Write to hello@hicoach.app.", shown.dig(:bank_account, :line), time
       assert_equal [ "To be paid on Sun 20 Dec", "2026-12-20" ], shown[:withdrawals].first.values_at(:line, :paid_on), time
       assert_equal [ "2026-12-20", "S$1,399.56 is to be paid on Sun 20 Dec." ], shown[:on_the_way].values_at(:paid_on, :line), time
@@ -114,8 +114,8 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     change "2026-12-10 09:00"
     message = Push::Words.new(told.sole).message
     assert_equal [ "Your bank account was changed", "/wallet" ], [ message.title, message.address ]
-    assert_equal "Your next payout goes to your UOB account ending 7890 on Sun 20 Dec. Wasn't you? Write to hello@hicoach.app.", message.body
-    assert_equal [ "Your next payout goes to the account ending 7890 on Sun 20 Dec." ], emails
+    assert_equal "The first payout to your UOB account ending 7890 can go on Sun 20 Dec. Wasn't you? Write to hello@hicoach.app.", message.body
+    assert_equal [ "The first payout to the account ending 7890 can go on Sun 20 Dec." ], emails
   end
 
   test "a withdrawal released while the new account waits goes on, on that Sunday" do
@@ -143,7 +143,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
 
     change "2026-12-17 09:00", bank: "dbs", number: "0987654321"
     assert_equal 2, told.count
-    assert_equal "Withdrawals go to your DBS / POSB account ending 4321. Your bank account was changed on Thu 17 Dec. Your next payout goes there on " \
+    assert_equal "Withdrawals go to your DBS / POSB account ending 4321. Your bank account was changed on Thu 17 Dec. The first payout there can go on " \
                  "Sun 27 Dec. Wasn't you? Write to hello@hicoach.app.", wallet("2026-12-17 09:01").dig(:bank_account, :line)
     assert_equal "There is nothing to send.", approve("2026-12-20 09:00")
     assert_equal [ [ "0987654321", 139_956 ] ], approve("2026-12-27 09:00")
@@ -167,7 +167,7 @@ class PayoutsChangedAccountTest < ActiveSupport::TestCase
     change "2026-12-09 23:55"
     change "2026-12-10 00:04"
     assert_equal 1, told.count
-    assert_equal [ "Your next payout goes to the account ending 7890 on Sun 13 Dec." ], emails
+    assert_equal [ "The first payout to the account ending 7890 can go on Sun 13 Dec." ], emails
     assert_equal [ Date.new(2026, 12, 13), Date.new(2026, 12, 9) ], daniel.bank_accounts.sole.then { [ _1.pays_from, _1.changed_on ] }
     assert_equal [ [ "1234567890", 139_956 ] ], approve("2026-12-13 09:00")
   end

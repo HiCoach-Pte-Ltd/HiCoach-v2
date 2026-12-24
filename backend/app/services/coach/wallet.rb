@@ -235,7 +235,7 @@ module Coach
     end
 
     def changed_line
-      "Your bank account was changed on #{Copy.day(account.changed_on)}. Your next payout goes there on #{Copy.day(account.pays_from)}. " \
+      "Your bank account was changed on #{Copy.day(account.changed_on)}. The first payout there can go on #{Copy.day(account.pays_from)}. " \
         "Wasn't you? Write to #{Emails::HELP}."
     end
 

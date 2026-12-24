@@ -373,7 +373,7 @@ void main() {
     expect(
       find.text(
         'Your next payouts go to the new account. '
-        'The first one goes there on Sun 13 Dec.',
+        'The first one can go there on Sun 13 Dec.',
       ),
       findsOneWidget,
     );
