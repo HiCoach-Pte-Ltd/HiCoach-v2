@@ -181,13 +181,13 @@ class CalendarAskSheet extends StatelessWidget {
                 key: const ValueKey('calendar-sheet-confirm'),
                 style: dangerButtonStyle(c),
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(words.confirmLabel),
+                child: Text(words.confirmLabel, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 key: const ValueKey('calendar-sheet-confirm'),
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(words.confirmLabel),
+                child: Text(words.confirmLabel, textAlign: TextAlign.center),
               ),
             TextButton(
               key: const ValueKey('calendar-sheet-keep'),
