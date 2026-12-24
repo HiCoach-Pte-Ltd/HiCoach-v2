@@ -117,6 +117,8 @@ module Lessons
 
         value = @params[key]&.strip.presence
         refuse("text_too_long") if value && value.length > max
+        # Only the coach reads the private note.
+        BlockedWords.check!(value, code: "text_too_long") unless key == :private_note
         changes[column] = value || (NOTE_COLUMNS.include?(column) ? "" : nil)
       end
       if @params.key?(:court_booker)

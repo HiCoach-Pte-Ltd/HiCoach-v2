@@ -716,10 +716,12 @@ final studentAccountProvider = FutureProvider.autoDispose<StudentAccount>(
   (ref) async {
     ref.listen(
       sessionControllerProvider.select(
-        (s) => s is SignedIn ? s.user.whatsappNumber : null,
+        (s) => s is SignedIn
+            ? (name: s.user.name, number: s.user.whatsappNumber)
+            : null,
       ),
-      (_, number) {
-        if (number != null) ref.invalidateSelf();
+      (_, details) {
+        if (details != null) ref.invalidateSelf();
       },
     );
     return StudentAccount.fromJson(
