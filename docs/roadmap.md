@@ -270,6 +270,8 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
   changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
   coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
+- A draft of a report on the server. Android may close HiCoach while somebody picks a photo or PDF for it, and the
+  words of the report are then lost. They aren't kept on the phone: a report is about money and may name a child.
 
 ## Decisions made for Joshua
 
@@ -288,11 +290,11 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      month of the
      lesson.
   2. P4 (privacy): a sentence about crash reports in the privacy policy, before they are switched on.
-  3. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
+  3. Answered: yes. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
   4. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
-  5. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
+  5. Answered: yes. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
   6. P23: may people change their own name? Recommended: yes.
-  7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
+  7. Answered: yes. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
   8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
   9. P28: when HiCoach's staff change a child's lesson, tell the other parent too? Recommended: yes.
@@ -477,6 +479,14 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
       Recommended: S$36.12, the staff's decision stands.
   107. Q75: Claude's login at Amazon ends on 15 Jan 2027, before the night can be: may it work until two weeks after the night? Recommended: yes.
   108. Q76: ask whoever runs the old app to switch on its "Update required" screen on the night? Recommended: yes.
+  109. Q77: a coach is ill and cancels the day: may staff take the penalty points off? Recommended: yes, for illness, once in 3 months.
+  110. Q78: staff can't cancel one day for a coach who is in hospital: build a button? Recommended: yes.
+  111. Q79 (credit): rain is reported and then the lesson is moved: does the move close the report? Recommended: yes.
+  112. Q80: a moved person has neither a name nor a WhatsApp number: which is asked first? Recommended: the name, as built.
+  113. Q81 (money): the first payout to a replaced bank account waits at least 3 days? Recommended: yes.
+  114. Q82: one email when an account is closed? Recommended: yes.
+  115. M235 (money): a lesson paid in the old app is cancelled in HiCoach before it starts: what does the student get? Recommended: the money back, by hand in Stripe.
+  116. M236 (credit): a lesson comes back after a holiday when half of its credit is spent and the last day has passed: does the other half still pay? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

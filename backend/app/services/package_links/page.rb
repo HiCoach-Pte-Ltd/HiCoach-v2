@@ -181,10 +181,16 @@ module PackageLinks
 
     def renewing_line = Copy.refusal(Packages::Renew.under_way_code(@package, @user, now: @now))
 
-    # Said before they buy it by hand: the same package they have already, with some of its credit left, still renews
-    # once that is booked. In its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
+    # Said before they buy it by hand: what else their card pays. The package renews at once when their booked lessons use
+    # all of it (Packages::RenewsAgain). The same package they have already, with some of its credit left, still renews
+    # once that is booked: in its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     def renews_too_line
+      again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
+      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+    end
+
+    private def already_have_line
       return unless @user && charges?
 
       theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
@@ -300,15 +306,16 @@ module PackageLinks
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
       failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
-      going = others.sum(&:amount_cents)
-      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+      gone, going = others.partition(&:done?).map { |refunds| refunds.sum(&:amount_cents) }
+      [ ("The #{Copy.money(gone)} you paid by PayNow went back to the bank account you paid from. It can take a few days to show." if gone.positive?),
+        ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
         *failed.group_by { CardRefund.not_sent([ _1 ], to: "the bank account you paid from") }
                .map { |why, those| "The #{Copy.money(those.sum(&:amount_cents))} you paid by PayNow #{why}." } ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
+      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
     end
 
     private

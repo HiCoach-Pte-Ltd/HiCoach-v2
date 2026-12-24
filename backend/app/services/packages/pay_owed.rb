@@ -35,7 +35,10 @@ module Packages
         lesson = charge.lesson
         next if charge.paid? || charge.covered? || Payments::Unpaid.card_paying?(charge)
 
-        unpaid_minutes = lesson.duration_minutes - Lessons::Payment.new(lesson, now: now).credit_minutes
+        credit = Lessons::Payment.new(lesson, now: now).credit_minutes
+        next if Credits::Settle.code_pays_the_rest?(lesson, credit) # only its distance charge is owed
+
+        unpaid_minutes = lesson.duration_minutes - credit
         minutes = [ unpaid_minutes, batch.left_minutes ].min
         next unless minutes.positive?
 
@@ -58,6 +61,7 @@ module Packages
       Credits::Settle.keep_what_is_left(lesson, now: now)
       Earn.used(use, lesson, now: now)
       PromoCodes::HicoachPays.lower(lesson, now: now)
+      PromoCodes::Uses.settle(lesson, now: now)
     end
 
     def self.let_go_approvals(lesson, now)

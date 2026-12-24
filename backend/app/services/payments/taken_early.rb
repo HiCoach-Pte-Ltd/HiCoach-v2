@@ -88,12 +88,16 @@ module Payments
 
     # In place of letting a hold go (ReleaseHold): a lesson going ahead keeps its money. A lesson link not confirmed
     # yet doesn't: the money was for another login or another amount than what is confirmed now, and becomes credit.
+    # Under the coach's lock, as all credit is given, and with the lesson read again there. So never call it, or ReleaseHold,
+    # with the payment's row held and that lock not: whoever has the lock waits for the row.
     def self.let_go(payment, now:)
-      lesson = payment.lesson.reload
-      unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
-               lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
-      if unused then to_credit(payment, now: now)
-      elsif short?(payment, lesson, now: now) then CoachLock.with(lesson.coach_profile) { split(payment, now: now) }
+      CoachLock.with(payment.lesson.coach_profile) do
+        lesson = payment.lesson.reload
+        unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
+                 lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
+        if unused then to_credit(payment, now: now)
+        elsif short?(payment, lesson, now: now) then split(payment, now: now)
+        end
       end
     end
 
@@ -128,7 +132,7 @@ module Payments
     end
 
     # The credit pays its part once the lesson is booked, as any credit of theirs does; the card is held for the rest first.
-    def self.accept(payment, now:) = to_credit(payment, now: now, goes_ahead: true)
+    def self.accept(payment, now:) = CoachLock.with(payment.lesson.coach_profile) { to_credit(payment, now: now, goes_ahead: true) }
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
     def self.split(payment, now:)
@@ -329,11 +333,9 @@ module Payments
     # After the bank approved, for money that is credit already: "S$80 was taken from your card. It is 1 h of credit with
     # Daniel now, and pays for part of this lesson." With what is left over of it, which staff settle.
     def self.credited_line(payment, whose: "your")
-      purchase = PackagePurchase.find_by(card_payment_id: payment.id)
-      batch = purchase&.credit_batch
+      batch = PackagePurchase.find_by(card_payment_id: payment.id)&.credit_batch
       line = "#{Copy.money(payment.charged_cents)} was taken from #{whose} card."
-      # What is credit, and not all less what was left over: staff can have settled it before it paid (Sync).
-      kept = purchase ? purchase.price_cents : payment.earned_from_cents
+      kept = payment.earned_from_cents
       left = payment.charged_cents - kept
       if batch
         used = ", and pays for part of this lesson" if split?(payment)

@@ -224,7 +224,7 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       lesson = asked.sole
       assert_equal lesson.id, body.dig("approve", "lesson_id")
-      assert_match(/\AYour bank wants to approve the payment for this lesson/, body.dig("approve", "line"))
+      assert_match(/\AYour bank wants you to approve the payment for this lesson/, body.dig("approve", "line"))
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
       assert_includes body.dig("lesson", "alerts"), body.dig("approve", "line")
 

@@ -41,7 +41,7 @@ class MinimumChargeLinesTest < ActiveSupport::TestCase
     with_payments do
       ask = ->(**options) { Requests::Book.new(marcus, coach, times: [ t("2026-12-13 09:00") ], now: now, **options) }
       page = Student::BookingPage.new(coach, marcus, now: now)
-      assert_equal "30 min of your credit is used. S$1.04 is held on your card, not taken. Free to cancel until 24 hours before. " \
+      assert_equal "Daniel has to accept first. 30 min of your credit is used. S$1.04 is held on your card, not taken. Free to cancel until 24 hours before. " \
                    "#{LEAST}, so a lesson that costs less takes S$1.04 from your card.", page.request_money_line(ask.call)
       assert_not_includes page.request_money_line(ask.call(length: 120)), LEAST
     end
