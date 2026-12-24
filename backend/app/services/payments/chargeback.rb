@@ -423,16 +423,14 @@ module Payments
       found = Payments.gateway.dispute(@airwallex_id)
       return if found.intent_id.blank?
 
-      # Money taken early that became credit has both: the dispute is of the credit (TakenEarly). One that failed too:
-      # Airwallex can have taken its money, which then goes back to the card (nothing_bought?).
-      purchase = PackagePurchase.where(status: %w[paid failed]).find_by(intent_id: found.intent_id)
-      # Whatever HiCoach has it as: a bank disputes only money that was taken.
-      payment = CardPayment.find_by(intent_id: found.intent_id) unless purchase
-      month = ClassMonth.where(status: %w[paid failed]).find_by(intent_id: found.intent_id) unless payment || purchase
+      payment, purchase, month = paid_with(found.intent_id)
       return unless payment || purchase || month
 
       coach = payment ? payment.occasion.coach_profile : (purchase || month).coach_profile
       settled = CoachLock.with(coach) do
+        # Looked for again under the lock: money taken early can have become credit meanwhile, or the lesson's again, and
+        # the dispute has to follow it.
+        payment, purchase, month = paid_with(found.intent_id)
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
         told = purchase ? ::Packages::Chargeback.may_come_back(purchase) : told_it_may_come_back?
@@ -464,6 +462,18 @@ module Payments
       report_came_back(settled)
       settled
     end
+
+    # [payment, purchase, month]: the one of them that the intent paid for, or none.
+    def paid_with(intent_id)
+      # Money taken early that became credit has both: the dispute is of the credit (TakenEarly). One that failed too:
+      # Airwallex can have taken its money, which then goes back to the card (nothing_bought?).
+      purchase = PackagePurchase.where(status: %w[paid failed]).find_by(intent_id: intent_id)
+      # Whatever HiCoach has it as: a bank disputes only money that was taken.
+      payment = CardPayment.find_by(intent_id: intent_id) unless purchase
+      month = ClassMonth.where(status: %w[paid failed]).find_by(intent_id: intent_id) unless payment || purchase
+      [ payment, purchase, month ]
+    end
+    private :paid_with
 
     # The error report, which emails staff.
     class CameBack < StandardError; end
