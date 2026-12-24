@@ -22,7 +22,7 @@ module Web
     def finish
       return refuse(EmailCodes::WRONG) unless ::Identity::OldAccountCode.finish(@join, text(:code))
 
-      flash[:notice] = "That's the right code. HiCoach checks both accounts and writes to you when it's done. Then sign in again the way you did now."
+      flash[:notice] = "That's the right code. HiCoach checks both accounts and emails you at #{current_user.email} when it's done. You are signed out then: sign in again the way you did now."
       redirect_to student_account_page_path, status: :see_other
     end
 

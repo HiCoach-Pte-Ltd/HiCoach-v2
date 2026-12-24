@@ -73,9 +73,13 @@ module Admin
         join.update!(moved_at: now, ended_by: by)
       end
       # Outside the lock, as a closing does it: a card the second account saved is removed at Airwallex, now or by the hourly sweep.
-      [ first, second ].each { cut(_1) }
+      [ first, second ].each { |user| attempt(user) { Chat::Live.cut(user) } }
+      calendar = leave_calendar(first, now)
       ::Identity::CloseAccount.new(second, now: now).delete_outside
-      OldAccountMailer.moved(old_email, first.name).deliver_later if Emails.on? && !Emails.sample?(first)
+      if Emails.on? && !Emails.sample?(first)
+        OldAccountMailer.moved(old_email, first.name).deliver_later
+        OldAccountMailer.arrived(first.email, first.name, calendar).deliver_later
+      end
       join
     end
 
@@ -135,12 +139,22 @@ module Admin
       raise Refused, "Only somebody who approves payouts can move an account." unless StaffMember.approves_payouts?(by)
     end
 
-    # An app that has a chat open is cut off now; everything else is refused at its next request.
-    def self.cut(user)
-      Chat::Live.cut(user)
-    rescue StandardError => e
-      Rails.error.report(e, handled: true)
+    # The Google Calendar was connected by the earlier sign-in, maybe at somebody's work, so no lesson goes into it any more,
+    # whatever Google answers (as Identity::CloseAccount). Whether there was one.
+    def self.leave_calendar(user, now)
+      return false if user.calendar_connections.google.none?
+
+      attempt(user) { GoogleCalendar::Disconnect.new(user).call(now: now) }
+      attempt(user) { user.calendar_connections.google.destroy_all }
+      true
     end
-    private_class_method :check!, :take_over, :open?, :lock, :approver!, :cut
+
+    # What follows once the account has moved: a failure is reported, and the rest is still done.
+    def self.attempt(user)
+      yield
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { moved_account: "User #{user.id}" })
+    end
+    private_class_method :check!, :take_over, :open?, :lock, :approver!, :leave_calendar, :attempt
   end
 end

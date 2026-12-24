@@ -6,7 +6,7 @@ require "net/smtp"
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
-# (Emails::Cancelled), and to the old address of an account that opens with another email now (Admin::OldAccounts);
+# (Emails::Cancelled), and to both addresses of an account that opens with another email now (Admin::OldAccounts);
 # nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set

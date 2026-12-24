@@ -36,16 +36,20 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     give_card(@lisa)
     before = money_rows
     @lisa.update_columns(google_uid: "google-old", v1_google_uid: "google-old", v1_apple_uid: "apple-old")
+    @lisa.calendar_connections.destroy_all
     old_email = @lisa.email
     join = ready
     assert_equal [ old_email ], ActionMailer::Base.deliveries.last.to
 
-    assert_emails(1) { perform_enqueued_jobs { move(join) } }
+    assert_emails(2) { perform_enqueued_jobs { move(join) } }
 
     assert_equal before, money_rows
-    told = ActionMailer::Base.deliveries.last
+    told, arrived = ActionMailer::Base.deliveries.last(2)
     assert_equal [ [ old_email ], "Your HiCoach account opens with your new email now" ], [ told.to, told.subject ]
     assert_not_includes told.to_s, "lisa.new@example.sg"
+    assert_equal [ "lisa.new@example.sg" ], arrived.to
+    assert_match "sign in to HiCoach again", arrived.text_part.body.to_s
+    assert_no_match "Calendar", arrived.text_part.body.to_s
     assert_equal [ @sam, @sam ], [ join.reload.started_by, join.ended_by ]
     @lisa.reload
     assert_equal [ "lisa.new@example.sg", "google-new", nil, nil, nil ], @lisa.values_at(:email, :google_uid, :encrypted_password, :v1_google_uid, :v1_apple_uid)
@@ -58,6 +62,24 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
       assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "google-old", email: old_email, name: "Lisa", hd: "example.sg" }) }
     end
     assert_nil Identity::PasswordLogin.call(email: "lisa.new@example.sg", password: "correct-horse")
+  end
+
+  { "" => nil, ", also when that fails" => ->(*) { raise "Google is down" } }.each do |how, broken|
+    test "the earlier sign-in's Google Calendar is disconnected#{how}, and the email says so" do
+      assert_equal 1, @lisa.calendar_connections.google.count
+      join = ready
+      go = -> { perform_enqueued_jobs { move(join) } }
+      broken ? GoogleCalendar::Disconnect.stub(:new, broken) { go.call } : go.call
+      assert_empty @lisa.reload.calendar_connections
+      assert_match "Google Calendar was disconnected", ActionMailer::Base.deliveries.last.text_part.body.to_s
+    end
+  end
+
+  test "the code's email shows the new address in part, so somebody it isn't for can tell" do
+    perform_enqueued_jobs { start }
+    body = ActionMailer::Base.deliveries.last.text_part.body.to_s
+    assert_match "l...@example.sg", body
+    assert_no_match "lisa.new", body
   end
 
   test "Apple's tokens go with the sign-in they are for" do

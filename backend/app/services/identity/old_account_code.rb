@@ -11,8 +11,11 @@ module Identity
       join = AccountJoin.open.find_by(id: join_id, code_ok_at: nil)
       return if join.nil? || Access.refused?(join.first) || Emails.sample?(join.first)
 
-      EmailCodes.send_to(join.first.email, purpose: PURPOSE, name: Copy.first_name(join.first.name))
+      EmailCodes.send_to(join.first.email, purpose: PURPOSE, name: Copy.first_name(join.first.name), new_email: masked(join.second.email))
     end
+
+    # "l...@gmail.com": enough for its owner to know it, not enough to write to somebody else's.
+    def self.masked(email) = email.sub(/\A(.).*@/, '\1...@')
 
     # True when it was the right one. A wrong try stays counted (EmailCodes).
     def self.finish(join, code)

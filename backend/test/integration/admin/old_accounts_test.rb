@@ -38,11 +38,12 @@ class AdminOldAccountsTest < ActionDispatch::IntegrationTest
     assert_emails(1) { perform_enqueued_jobs { student.post "/account/earlier/code" } }
     student.post "/account/earlier", params: { code: ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/] }
     student.follow_redirect!
-    student.assert_select ".web-notice", /That's the right code/
+    student.assert_select ".web-notice", /That's the right code.*emails you at lisa.new@example.sg/
 
     join = AccountJoin.sole
     get admin_student_path(@lisa)
     assert_select "#old-account form[data-ask] button", "Move"
+    assert_select "#old-account a[href='#{admin_student_path(@new)}']", @new.name
     patch path, params: { join_id: join.id }
     assert_match "signs in with lisa.new@example.sg now", flash[:notice]
     get admin_student_path(@lisa)
