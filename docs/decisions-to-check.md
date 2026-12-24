@@ -49,10 +49,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 77 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 78 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M242 to M244, M246, M247, M250, M251, P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
+- New since the last list: M242 to M244, M246, M247, M250, M251, M255, P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -99,6 +99,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | M235 | A lesson was paid in the old app and is cancelled in HiCoach before it starts. What does the student get? | The money back |
 | M142 (side question) | HiCoach's code paid part of a lesson, and the hour comes back as credit. Does the code stay used? | Yes, it stays used |
 | M250 | HiCoach still holds S$30 of a payment, and then refunds S$30 because the bank asks. Does it come out of those S$30? | Yes, the S$30 that HiCoach holds |
+| M255 | HiCoach paid the coach for a lesson, the card then paid only half of it, and staff give the whole lesson back. What does the coach keep? | Nothing |
 | M246 | An hour that came back for 4 weeks, and then the coach leaves HiCoach. Money or credit? | Money, in both cases |
 | M242 | A bank took S$80 early for an open lesson link, and the coach then moves the lesson further away. Somebody else accepts it. Do they pay the distance charge for the new place? | Yes, she reads S$110 and pays it |
 | M234 | Your staff made the coach pay back S$40, and then HiCoach wins a dispute about the same lesson. What does the coach get? | S$36.12: your staff's decision stands |
@@ -1470,6 +1471,11 @@ All of these are merged, except where it says "not merged yet".
   Recommended: she owes it, because she had the lesson. Written (#1725). Credit pays first, as always.
   Second part: a student with no card cancels late in such a stop. Does he owe the lesson, as on any other day? Recommended: yes, for the same reason. Until you answer, nothing is owed and staff
   get an email about it. Written (#1853), on top of the first part. A place in a class is owed already today, whatever you answer.
+- **M255. HiCoach paid the coach, the card then paid only half, and the whole lesson is given back.** Lisa approves S$80 for a lesson with Daniel. While her bank's page is open, your staff make the
+  lesson 2 hours, so it costs S$160. The money doesn't come, she owes S$160, and HiCoach pays Daniel his S$153.24. Then her bank sends the S$80 after all. Later your staff decide that the whole lesson goes back.
+  - Daniel keeps nothing: the S$80 comes off his wallet, and so does the S$73.24 that HiCoach paid him.
+  - As today: only the S$80 comes off, and HiCoach has paid S$73.24 for a lesson that was given back.
+  Recommended: nothing. Had your staff decided before the S$80 came, all S$153.24 would come off. Very rare. Lisa has paid S$0 in the end either way and owes nothing. Not built.
 - **M251. A lesson called off for the weather while you had stopped the cards.** Lisa has no card and a booked S$80 lesson with Daniel. In the day and a half without cards Daniel calls it off for rain.
   On any other day she is charged S$80 and gets an hour of credit back (requirements, "Charging and credits"). In such a stop nothing is charged or owed today, and she still gets the hour: a free lesson. Daniel earns
   nothing for the one that was called off, and staff get an email.
@@ -3651,6 +3657,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S598. A lesson link that closes while you are at your bank** (#1873), because somebody else accepted it. You read "This link has closed: it can't be accepted or declined any more.", and what became of money your bank took. Home in the app also keeps the button "Your packages" while a bank has a package's payment, so that you find out why the credit can't be booked.
 - **S599. Your time to approve a payment ended while HiCoach was closed** (#1876). You read "The payment couldn't be approved while HiCoach was closed, so your lesson ... is cancelled. Nothing was charged. You can book it again." Nobody is told that they were late. It still counts as one of the 3 failed payments that end a weekly lesson. A class's page now says that an approval waits.
 - **S600. The nightly comparison with the bank** (#1879) no longer tells staff about a refund made by hand at Airwallex once they have said on "Disagreements" who pays it. One that nobody has decided about is still told.
+- **S601. The coach's yearly statement and a class that cost less** (#1883). S$60 was taken early, the class cost S$50, and S$10 went back to the student. The statement said that students paid S$60 and HiCoach's fee was S$12.80. Now it says S$50 and S$2.80. What the coach received was right already: S$47.20. No money changes.
+- **S602. The yearly statement and a lesson that HiCoach paid the coach for** (#1885). It counts with what the student owed, whatever the card pays afterwards. A lesson of S$160 of which S$80 came later showed a fee of minus S$73.24. Now it shows S$160, S$6.76 and S$153.24. A class place that nobody has to pay for in the end goes off the statement whole.
 
 ### Seen on 24 Dec, and left for now
 
