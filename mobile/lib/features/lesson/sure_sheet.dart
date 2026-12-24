@@ -62,19 +62,22 @@ class SureSheet extends StatelessWidget {
               ),
             ),
             if (line != null)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             if (danger)
               OutlinedButton(
                 key: sureKey,
                 onPressed: () => Navigator.of(context).pop(true),
                 style: dangerButtonStyle(c),
-                child: Text(label, textAlign: TextAlign.center),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 key: sureKey,
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label, textAlign: TextAlign.center),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),

@@ -16,6 +16,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/whole_text.dart';
 import '../auth/change_password_screen.dart';
 import '../chat/chat_parts.dart' show ChatRow;
 import '../settings/close_account_screen.dart' show CloseAccountScreen;
@@ -50,52 +51,48 @@ class StudentMessagesScreen extends ConsumerWidget {
     );
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const HcTabBand(title: 'Messages'),
-          Expanded(
-            child: StudentList(
-              onRefresh: () => ref.refresh(studentChatListProvider.future),
-              padding: padding,
-              children: [
-                if (list == null)
-                  StudentNotLoaded(
-                    state: state,
-                    failed: "Couldn't load your messages.",
-                    onRetry: () => ref.invalidate(studentChatListProvider),
-                  )
-                else if (list.chats.isEmpty)
-                  HcEmptyStateCard(
-                    title: 'No messages yet',
-                    text:
-                        find?.line ??
-                        'To write to a coach, tap Message on one of your '
-                            'lessons or on their card on Home.',
-                    actionLabel: find?.button,
-                    onAction: () => context.push(Routes.studentFind),
-                  )
-                else
-                  HcList(
-                    children: [
-                      for (final chat in list.chats)
-                        ChatRow(
-                          key: ValueKey('chat-${chat.coach.slug}'),
-                          name: chat.coach.name,
-                          photoUrl: chat.coach.photoUrl,
-                          line: null,
-                          preview: chat.preview,
-                          when: chat.when,
-                          unread: chat.unread,
-                          onTap: () =>
-                              context.push(Routes.studentChat(chat.coach.slug)),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ],
+      body: StudentTabBody(
+        top: const HcTabBand(title: 'Messages'),
+        list: (band) => StudentList(
+          onRefresh: () => ref.refresh(studentChatListProvider.future),
+          padding: padding,
+          band: band,
+          children: [
+            if (list == null)
+              StudentNotLoaded(
+                state: state,
+                failed: "Couldn't load your messages.",
+                onRetry: () => ref.invalidate(studentChatListProvider),
+              )
+            else if (list.chats.isEmpty)
+              HcEmptyStateCard(
+                title: 'No messages yet',
+                text:
+                    find?.line ??
+                    'To write to a coach, tap Message on one of your '
+                        'lessons or on their card on Home.',
+                actionLabel: find?.button,
+                onAction: () => context.push(Routes.studentFind),
+              )
+            else
+              HcList(
+                children: [
+                  for (final chat in list.chats)
+                    ChatRow(
+                      key: ValueKey('chat-${chat.coach.slug}'),
+                      name: chat.coach.name,
+                      photoUrl: chat.coach.photoUrl,
+                      line: null,
+                      preview: chat.preview,
+                      when: chat.when,
+                      unread: chat.unread,
+                      onTap: () =>
+                          context.push(Routes.studentChat(chat.coach.slug)),
+                    ),
+                ],
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: const StudentTabBar(HcStudentTabBar.messagesIndex),
     );
@@ -127,163 +124,159 @@ class StudentAccountScreen extends ConsumerWidget {
         : null;
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          HcTabBand(
-            title: 'Account',
-            about: [
-              ?(account?.name ?? user?.name),
-              ?account?.emailLine,
-            ].join('\n'),
+      body: StudentTabBody(
+        top: HcTabBand(
+          title: 'Account',
+          about: [
+            ?(account?.name ?? user?.name),
+            ?account?.emailLine,
+          ].join('\n'),
+        ),
+        list: (band) => StudentList(
+          onRefresh: () {
+            // On an iPhone the calendar row's name is read from the
+            // calendar screen, so a pull reads that again too.
+            ref.invalidate(studentCalendarProvider(null));
+            return ref.refresh(studentAccountProvider.future);
+          },
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space20,
+            HiCoachShape.space16,
+            HiCoachShape.space20,
+            HiCoachShape.space32,
           ),
-          Expanded(
-            child: StudentList(
-              onRefresh: () {
-                // On an iPhone the calendar row's name is read from the
-                // calendar screen, so a pull reads that again too.
-                ref.invalidate(studentCalendarProvider(null));
-                return ref.refresh(studentAccountProvider.future);
-              },
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space20,
-                HiCoachShape.space16,
-                HiCoachShape.space20,
-                HiCoachShape.space32,
-              ),
-              children: [
-                if (account == null)
-                  StudentNotLoaded(
-                    state: state,
-                    failed: "Couldn't load your account.",
-                    onRetry: () => ref.invalidate(studentAccountProvider),
-                  )
-                else
-                  HcList(
-                    children: [
-                      if (account.card case final card?)
-                        _Row(
-                          key: const ValueKey('account-card'),
-                          icon: Symbols.credit_card_rounded,
-                          name: card.label,
-                          value: card.line,
-                          // A card saved there: the line is read again on
-                          // the way back.
-                          onTap: () async {
-                            await context.push(Routes.studentCard);
-                            ref.invalidate(studentAccountProvider);
-                          },
-                        ),
-                      _Row(
-                        key: const ValueKey('account-packages'),
-                        icon: Symbols.confirmation_number_rounded,
-                        name: 'Your packages',
-                        onTap: () => context.push(Routes.studentPackages),
-                      ),
-                      _Row(
-                        key: const ValueKey('account-children'),
-                        icon: Symbols.group_rounded,
-                        name: account.children.label,
-                        value: account.children.line,
-                        onTap: () => context.push(Routes.studentChildren),
-                      ),
-                      _Row(
-                        key: const ValueKey('account-holidays'),
-                        icon: Symbols.event_busy_rounded,
-                        name: account.holidays.label,
-                        value: account.holidays.line,
-                        onTap: () => context.push(Routes.studentHolidays),
-                      ),
-                      if (iphoneRow != null || account.googleCalendar != null)
-                        _Row(
-                          key: const ValueKey('account-calendar'),
-                          icon: Symbols.event_available_rounded,
-                          name: iphoneRow ?? account.googleCalendar!.label,
-                          value: iphoneRow != null
-                              ? account.calendarLine
-                              : account.googleCalendar!.line,
-                          // Connected or disconnected there: the line is
-                          // read again on the way back.
-                          onTap: () async {
-                            await context.push(Routes.studentCalendar);
-                            ref.invalidate(studentAccountProvider);
-                          },
-                        ),
-                      _Row(
-                        key: const ValueKey('account-whatsapp'),
-                        icon: Symbols.call_rounded,
-                        name: account.whatsapp.label,
-                        value: account.whatsapp.line ?? 'Add your number',
-                        onTap: () => context.push(Routes.studentNumber),
-                      ),
-                      if (ref.watch(sessionControllerProvider)
-                          case SignedIn(:final user) when user.hasPassword)
-                        _Row(
-                          key: const ValueKey('account-password'),
-                          icon: Symbols.lock_rounded,
-                          name: ChangePasswordScreen.title,
-                          onTap: () => context.push(Routes.studentPassword),
-                        ),
-                    ],
+          band: band,
+          children: [
+            if (account == null)
+              StudentNotLoaded(
+                state: state,
+                failed: "Couldn't load your account.",
+                onRetry: () => ref.invalidate(studentAccountProvider),
+              )
+            else
+              HcList(
+                children: [
+                  if (account.card case final card?)
+                    _Row(
+                      key: const ValueKey('account-card'),
+                      icon: Symbols.credit_card_rounded,
+                      name: card.label,
+                      value: card.line,
+                      // A card saved there: the line is read again on
+                      // the way back.
+                      onTap: () async {
+                        await context.push(Routes.studentCard);
+                        ref.invalidate(studentAccountProvider);
+                      },
+                    ),
+                  _Row(
+                    key: const ValueKey('account-packages'),
+                    icon: Symbols.confirmation_number_rounded,
+                    name: 'Your packages',
+                    onTap: () => context.push(Routes.studentPackages),
                   ),
-                const SizedBox(height: HiCoachShape.space16),
-                HcList(
-                  children: [
-                    // For everyone with a student side, coach or none.
+                  _Row(
+                    key: const ValueKey('account-children'),
+                    icon: Symbols.group_rounded,
+                    name: account.children.label,
+                    value: account.children.line,
+                    onTap: () => context.push(Routes.studentChildren),
+                  ),
+                  _Row(
+                    key: const ValueKey('account-holidays'),
+                    icon: Symbols.event_busy_rounded,
+                    name: account.holidays.label,
+                    value: account.holidays.line,
+                    onTap: () => context.push(Routes.studentHolidays),
+                  ),
+                  if (iphoneRow != null || account.googleCalendar != null)
                     _Row(
-                      key: const ValueKey('account-find-coach'),
-                      icon: Symbols.person_search_rounded,
-                      name: 'Find a coach',
-                      onTap: () => context.push(Routes.studentFind),
+                      key: const ValueKey('account-calendar'),
+                      icon: Symbols.event_available_rounded,
+                      name: iphoneRow ?? account.googleCalendar!.label,
+                      value: iphoneRow != null
+                          ? account.calendarLine
+                          : account.googleCalendar!.line,
+                      // Connected or disconnected there: the line is
+                      // read again on the way back.
+                      onTap: () async {
+                        await context.push(Routes.studentCalendar);
+                        ref.invalidate(studentAccountProvider);
+                      },
                     ),
+                  _Row(
+                    key: const ValueKey('account-whatsapp'),
+                    icon: Symbols.call_rounded,
+                    name: account.whatsapp.label,
+                    value: account.whatsapp.line ?? 'Add your number',
+                    onTap: () => context.push(Routes.studentNumber),
+                  ),
+                  if (ref.watch(sessionControllerProvider)
+                      case SignedIn(:final user) when user.hasPassword)
                     _Row(
-                      key: const ValueKey('account-notifications'),
-                      icon: Symbols.notifications_rounded,
-                      name: 'Notifications',
-                      onTap: () => context.push(Routes.studentNotifications),
+                      key: const ValueKey('account-password'),
+                      icon: Symbols.lock_rounded,
+                      name: ChangePasswordScreen.title,
+                      onTap: () => context.push(Routes.studentPassword),
                     ),
-                    _Row(
-                      icon: Symbols.sports_tennis_rounded,
-                      name: coaches
-                          ? 'Go to your coach screens'
-                          : 'Start coaching on HiCoach',
-                      onTap: coaches
-                          ? () => control.useSide(Side.coach)
-                          : () => context.go(Routes.holding, extra: true),
-                    ),
-                    // The last row, as at the bottom of the coach's Settings:
-                    // the screen behind it says what closing does before
-                    // anything is closed.
-                    _Row(
-                      key: const ValueKey('account-close'),
-                      icon: Symbols.no_accounts_rounded,
-                      name: CloseAccountScreen.title,
-                      onTap: () => context.push(Routes.studentCloseAccount),
-                    ),
-                  ],
+                ],
+              ),
+            const SizedBox(height: HiCoachShape.space16),
+            HcList(
+              children: [
+                // For everyone with a student side, coach or none.
+                _Row(
+                  key: const ValueKey('account-find-coach'),
+                  icon: Symbols.person_search_rounded,
+                  name: 'Find a coach',
+                  onTap: () => context.push(Routes.studentFind),
                 ),
-                const SizedBox(height: HiCoachShape.space16),
-                HcList(
-                  children: [
-                    for (final page in HelpPage.values)
-                      _Row(
-                        key: ValueKey('account-${page.name}'),
-                        icon: page.icon,
-                        name: page.title,
-                        onTap: () => page.open(context, ref),
-                      ),
-                  ],
+                _Row(
+                  key: const ValueKey('account-notifications'),
+                  icon: Symbols.notifications_rounded,
+                  name: 'Notifications',
+                  onTap: () => context.push(Routes.studentNotifications),
                 ),
-                const SizedBox(height: HiCoachShape.space24),
-                SignOutButton(
-                  key: const ValueKey('account-sign-out'),
-                  icon: true,
-                  style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                _Row(
+                  icon: Symbols.sports_tennis_rounded,
+                  name: coaches
+                      ? 'Go to your coach screens'
+                      : 'Start coaching on HiCoach',
+                  onTap: coaches
+                      ? () => control.useSide(Side.coach)
+                      : () => context.go(Routes.holding, extra: true),
+                ),
+                // The last row, as at the bottom of the coach's Settings:
+                // the screen behind it says what closing does before
+                // anything is closed.
+                _Row(
+                  key: const ValueKey('account-close'),
+                  icon: Symbols.no_accounts_rounded,
+                  name: CloseAccountScreen.title,
+                  onTap: () => context.push(Routes.studentCloseAccount),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: HiCoachShape.space16),
+            HcList(
+              children: [
+                for (final page in HelpPage.values)
+                  _Row(
+                    key: ValueKey('account-${page.name}'),
+                    icon: page.icon,
+                    name: page.title,
+                    onTap: () => page.open(context, ref),
+                  ),
+              ],
+            ),
+            const SizedBox(height: HiCoachShape.space24),
+            SignOutButton(
+              key: const ValueKey('account-sign-out'),
+              icon: true,
+              style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: const StudentTabBar(3),
     );
@@ -311,7 +304,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final value = this.value;
-    final nameText = Text(
+    final nameText = HcWholeWords(
       name,
       style: HiCoachText.labelStrong.copyWith(color: c.ink),
     );
@@ -341,7 +334,7 @@ class _Row extends StatelessWidget {
                           spacing: HiCoachShape.space8,
                           children: [
                             nameText,
-                            Text(
+                            HcWholeWords(
                               value,
                               style: HiCoachText.label.copyWith(color: c.grey),
                             ),

@@ -64,34 +64,35 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.colors.paper2,
-    body: Column(
-      children: [
-        const HcTabBand(title: 'Lessons'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            HiCoachShape.space20,
-            HiCoachShape.space16,
-            HiCoachShape.space20,
-            0,
+    body: StudentTabBody(
+      top: Column(
+        children: [
+          const HcTabBand(title: 'Lessons'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space20,
+              HiCoachShape.space16,
+              HiCoachShape.space20,
+              0,
+            ),
+            child: HcSegmentedControl(
+              segments: const [HcSegment('Coming up'), HcSegment('History')],
+              selectedIndex: _shown,
+              onChanged: _pick,
+            ),
           ),
-          child: HcSegmentedControl(
-            segments: const [HcSegment('Coming up'), HcSegment('History')],
-            selectedIndex: _shown,
-            onChanged: _pick,
-          ),
-        ),
-        Expanded(
-          child: _shown == 0
-              ? _ComingUp(
-                  afterBooking: [
-                    if (bookingSent case final sent?) BookingSentCard(sent),
-                    if (calendarOffer case final words?)
-                      CalendarOfferCard(words, onPressed: openCalendar),
-                  ],
-                )
-              : const _History(),
-        ),
-      ],
+        ],
+      ),
+      list: (band) => _shown == 0
+          ? _ComingUp(
+              band: band,
+              afterBooking: [
+                if (bookingSent case final sent?) BookingSentCard(sent),
+                if (calendarOffer case final words?)
+                  CalendarOfferCard(words, onPressed: openCalendar),
+              ],
+            )
+          : _History(band: band),
     ),
     bottomNavigationBar: const StudentTabBar(1),
   );
@@ -99,7 +100,9 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
 
 /// What needs an answer first, then everything else by date.
 class _ComingUp extends ConsumerWidget {
-  const _ComingUp({this.afterBooking = const []});
+  const _ComingUp({this.band, this.afterBooking = const []});
+
+  final Widget? band;
 
   /// The green tick and the calendar card after a booking, above the lessons.
   final List<Widget> afterBooking;
@@ -159,6 +162,7 @@ class _ComingUp extends ConsumerWidget {
     return StudentList(
       onRefresh: () => ref.refresh(comingUpProvider.future),
       padding: _listPadding,
+      band: band,
       children: [
         for (final card in afterBooking) ...[
           card,
@@ -171,7 +175,9 @@ class _ComingUp extends ConsumerWidget {
 }
 
 class _History extends ConsumerWidget {
-  const _History();
+  const _History({this.band});
+
+  final Widget? band;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -180,6 +186,7 @@ class _History extends ConsumerWidget {
     return StudentList(
       onRefresh: () => ref.refresh(pastLessonsProvider.future),
       padding: _listPadding,
+      band: band,
       children: [
         if (past == null)
           StudentNotLoaded(

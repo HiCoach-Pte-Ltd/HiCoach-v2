@@ -13,6 +13,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/settling.dart';
+import '../../core/widgets/whole_text.dart';
 import '../notices/notice_bell.dart';
 import 'agenda_card.dart';
 import 'student_models.dart';
@@ -288,7 +289,7 @@ class _Coach extends StatelessWidget {
                 );
                 final message = OutlinedButton(
                   onPressed: () => context.push(Routes.studentChat(coach.slug)),
-                  child: Text(
+                  child: HcWholeWords(
                     'Message',
                     semanticsLabel: 'Message ${coach.name}',
                   ),

@@ -9,10 +9,12 @@ import '../../app/web_links.dart' show appScreenFor, cardScreenFor;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -82,7 +84,8 @@ void openPage(BuildContext context, Sharing sharing, String url) {
 
 /// A lesson was found gone (`404`): says so in the API's [message] and goes
 /// back to Lessons, which no longer lists it. From a sheet, the sheet closes
-/// first. Does nothing once the page or sheet was left.
+/// first. Does nothing once the page or sheet was left. A browser's Back would
+/// find it gone again, so Lessons takes its place.
 void leaveGoneLesson(
   BuildContext context,
   String message, {
@@ -90,10 +93,9 @@ void leaveGoneLesson(
 }) {
   if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
-  final router = GoRouter.of(context);
   if (fromSheet) closeLessonSheet<Object>(context);
   sayNotice(messenger, message);
-  router.go(Routes.studentLessons);
+  openSaved(context, Routes.studentLessons);
 }
 
 /// Says [notice] in the bar at the bottom, over whichever page is on the
@@ -105,7 +107,10 @@ void sayNotice(ScaffoldMessengerState messenger, String notice) => messenger
 /// Goes back from the page at [page], unless the person already left it.
 void goBackFrom(GoRouter router, String page) {
   if (router.state.uri.path != page) return;
-  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+  leaveSaved(
+    router.routerDelegate.navigatorKey.currentContext!,
+    Routes.studentLessons,
+  );
 }
 
 /// Runs [change] on a lesson to its end, even if the person leaves [state]'s
@@ -207,6 +212,34 @@ class StudentBandPage extends StatelessWidget {
   );
 }
 
+/// A tab that is a list: its dark [top] in place over the [list], or handed to
+/// it to scroll away with ([StudentList.band]) where it would leave the list
+/// little room.
+class StudentTabBody extends StatelessWidget {
+  const StudentTabBody({super.key, required this.top, required this.list});
+
+  final Widget top;
+  final Widget Function(Widget? band) list;
+
+  @override
+  Widget build(BuildContext context) {
+    final low = HcLayout.lowOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        low ? const HcClockStrip() : top,
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: list(low ? top : null),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The student side's tabs with [index] lit, and the unread number on
 /// Messages as the API last said it.
 class StudentTabBar extends ConsumerWidget {
@@ -230,11 +263,19 @@ class StudentList extends StatelessWidget {
     required this.onRefresh,
     required this.padding,
     required this.children,
+    this.band,
+    this.end,
   });
 
   final Future<void> Function() onRefresh;
   final EdgeInsets padding;
+
+  /// The dark top when it scrolls away with the list ([StudentTabBody]).
+  final Widget? band;
   final List<Widget> children;
+
+  /// The page's foot when it has no room to stay in place (HcPageFoot).
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
@@ -263,8 +304,21 @@ class StudentList extends StatelessWidget {
     },
     child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: padding,
-      children: children,
+      padding: band == null ? padding : EdgeInsets.zero,
+      end: end,
+      children: switch (band) {
+        null => children,
+        final band => [
+          band,
+          Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ],
+      },
     ),
   );
 }

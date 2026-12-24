@@ -9,6 +9,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../students/students_screen_test.dart' show loadAppFonts;
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_sheet.dart';
@@ -834,12 +835,14 @@ void main() {
       await _tap(t, find.text('9:00 am'));
       await _tap(t, find.text('9:00 am'));
       await t.enterText(find.byType(TextField), 'After school is best.');
+      final told = browserHistory(t);
       await _tap(t, send);
       expect(_posts(app, 'move').single.data, {
         'times': ['2026-12-16T08:00:00+08:00', '2026-12-13T09:00:00+08:00'],
         'scope': 'this_lesson',
         'note': 'After school is best.',
       });
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       // Back on the lesson's page, with the notice and the request.
       expect(find.text(after['notice'] as String), findsOneWidget);
       expect(find.text('You asked to move this lesson'), findsOneWidget);

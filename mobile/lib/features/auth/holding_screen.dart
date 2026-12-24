@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// After "I'm a coach" or "Start coaching on HiCoach": the login is made a
 /// coach as this opens, and the router then opens the set-up path. A failure
@@ -74,11 +75,12 @@ class _HoldingScreenState extends ConsumerState<HoldingScreen> {
                         child: HiCoachLockup(),
                       ),
                       const Spacer(),
-                      Text(
+                      HcWholeWords(
                         failure == null
                             ? 'Setting up your coach account'
                             : "Couldn't set up your coach account",
                         style: HiCoachText.title1,
+                        width: box.maxWidth - 2 * HiCoachShape.margin,
                       ),
                       const SizedBox(height: HiCoachShape.space12),
                       if (failure != null)

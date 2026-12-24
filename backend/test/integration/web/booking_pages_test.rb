@@ -236,15 +236,16 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Three are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
-  test "a length's parts leave the session cookie alone" do
+  # Several are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
+  test "what the page asks for in the background leaves the session cookie alone, and so does the page itself" do
     at_sample_time do
       sign_in_as_lisa
-      get PAGE
       assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
-      get "#{PAGE}/times?length=30"
-      assert_response :ok
-      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      [ PAGE, "#{PAGE}/times?length=30", "#{PAGE}/money?length=60", "#{PAGE}/custom/check?day=2026-12-16&starts=17:00&minutes=75" ].each do |path|
+        get path
+        assert_response :ok, path
+        assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session", path
+      end
     end
   end
 
@@ -634,6 +635,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select "form #book-times [role=alert]", "Pick at least one time."
       assert_select "[role=alert]", 1
+      assert_select "script", text: /mended\(event\.target\)/ # the line goes once a time is picked
       post "#{PAGE}/book"
       assert_redirected_to "#{PAGE}#book-times"
     end

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/whole_text.dart';
 import 'review_models.dart';
 
 // Ratings and reviews as hicoach.app draws them (web/shared/_rating and
@@ -47,7 +48,7 @@ class RatingLine extends StatelessWidget {
               color: onDark ? c.emerald400 : c.emerald700,
             ),
             Flexible(
-              child: Text(
+              child: HcWholeWords(
                 rating.line,
                 style: HiCoachText.labelStrong.copyWith(
                   fontFamily: HiCoachText.display,

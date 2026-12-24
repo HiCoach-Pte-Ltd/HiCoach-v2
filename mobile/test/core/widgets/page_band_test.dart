@@ -47,6 +47,41 @@ Color? _colour(WidgetTester t, String text) =>
     t.widget<Text>(find.text(text)).style?.color;
 
 void main() {
+  group('how far the browser goes back once a page is done with', () {
+    int steps(List<String> pages, {bool Function(String)? over}) => stepsToSame(
+      [for (final p in pages) Uri.parse(p)],
+      pages.length - 1,
+      over: over,
+    );
+    bool holiday(String path) => path.startsWith('/holiday');
+
+    test('one, when the entry before is the same page', () {
+      expect(steps(['/settings', '/bank', '/bank']), 1);
+    });
+
+    test('none, when it is another page, or the same one of another tab', () {
+      expect(steps(['/bank', '/settings', '/bank']), 0);
+      expect(steps(['/lessons?tab=1', '/lessons']), 0);
+      expect(steps(['/bank']), 0);
+    });
+
+    test('past the pages that are over too, and no others', () {
+      expect(
+        steps([
+          '/schedule',
+          '/holiday/who',
+          '/holiday',
+          '/schedule',
+        ], over: holiday),
+        3,
+      );
+      expect(
+        steps(['/schedule', '/wallet', '/holiday', '/schedule'], over: holiday),
+        0,
+      );
+    });
+  });
+
   testWidgets('on a phone: a dark band with Back, the title and its line, on '
       'the grey page', (t) async {
     final h = t.ensureSemantics();
