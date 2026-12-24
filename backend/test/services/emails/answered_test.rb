@@ -171,6 +171,18 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     assert_includes said, "Daniel accepted your lesson on Tue 22 Dec, 10:00 am."
   end
 
+  test "a lesson cancelled after its email is queued isn't emailed as booked" do
+    %w[booking_accepted lesson_booked_by_coach].each do |kind|
+      lesson.update!(status: "confirmed")
+      Notify.record(user: marcus, kind: kind, lesson: lesson,
+                    data: { starts_at: lesson.starts_at.iso8601, ends_at: lesson.ends_at.iso8601, free_until: lesson.free_to_cancel_until.iso8601 })
+      assert Notification.find_by!(user: marcus, kind: kind).emailed_at, "#{kind} wasn't queued"
+      lesson.update!(status: "cancelled")
+      perform_enqueued_jobs(only: SendEmailJob)
+      assert_empty ActionMailer::Base.deliveries.select { _1.to == [ marcus.email ] }, kind
+    end
+  end
+
   test "an accepted move isn't emailed either when the lesson moves after the email is queued" do
     answer("2026-12-21")
     staff_move("2026-12-22")

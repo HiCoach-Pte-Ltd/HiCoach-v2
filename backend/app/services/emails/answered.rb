@@ -43,6 +43,7 @@ module Emails
       # "Your lesson stays on ...": not once it is off, or has moved after all.
       when "reschedule_declined", "reschedule_lapsed" then lesson&.status != "confirmed" || moved_since?(notification, lesson)
       when "time_taken" then lesson&.status == "confirmed" && moved_since?(notification, lesson)
+      when *TIMES_NOW then lesson&.status == "cancelled"
       when "series_accepted" then %w[cancelled ended].include?(notification.recurring_series&.status)
       else false
       end
