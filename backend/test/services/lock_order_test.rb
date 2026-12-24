@@ -444,6 +444,28 @@ class LockOrderTest < ActiveSupport::TestCase
     assert_equal [ t("2027-01-07 10:00"), "waiting" ], [ anns.starts_at, move.reload.status ]
   end
 
+  test "Ben cancels, asks to move a lesson, and takes back what waits, as Ann removes him from the child: nothing changes, and he is told why" do
+    chloe = chloe_of(@ann, @ben)
+    booked, waiting = [ "2027-01-07 10:00", "2027-01-08 10:00" ].map do |time|
+      Requests::Book.new(@ann, @mia, times: [ t(time) ], learner_id: chloe.id, now: now).call
+      Lesson.find_by!(starts_at: t(time))
+    end
+    accept(@ann, "2027-01-07 10:00")
+    move = Reschedules::Ask.new(ben, booked.reload, times: [ t("2027-01-07 15:00") ], now: now).call
+    @answers = Queue.new
+    go = gate
+    blocker = hold_lock_of(@mia, go)
+    sides = [ -> { Lessons::CancelByStudent.new(ben, Lesson.find(booked.id), scope: "this_lesson", now: now).call },
+              -> { Reschedules::Ask.new(ben, Lesson.find(booked.id), times: [ t("2027-01-07 17:00") ], now: now).call },
+              -> { Reschedules::TakeBack.new(RescheduleRequest.find(move.id), by: ben, now: now).call },
+              -> { Requests::TakeBack.new(ben, Lesson.find(waiting.id), now: now).call } ].map { side(&_1) }
+    wait_until("they wait for the coach's lock") { waiting_for_a_coach == 4 }
+    ParentLinks.remove(ann, chloe, @ben.id)
+    go << true
+    assert_equal [ Copy.not_parent("Chloe Tan") ] * 4, answers(blocker, *sides)
+    assert_equal [ "confirmed", "waiting_for_coach", [ "waiting" ] ], [ booked.reload.status, waiting.reload.status, RescheduleRequest.pluck(:status) ]
+  end
+
   test "a child first in line is taken off the list as a place opens: no place is given for them, and neither waits for the other" do
     chloe = chloe_of(@ann)
     cat = student("Cat")

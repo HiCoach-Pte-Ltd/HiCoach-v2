@@ -488,10 +488,20 @@ HiCoach back first ("Before you start" says how).
 5. Tap that icon.
    - You should see: "Sign in or create an account", with "Had the old HiCoach app? Sign in the same way as before." under it.
      On the iPhone, the red number is gone when you go back to the home screen.
-   - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude.
+   - Being signed out is right: the new app keeps nothing of the old one on the phone. Your own lessons and chats aren't in it
+     either, because it talks to the test site. They are safe in today's HiCoach.
+   - If the iPhone opens on somebody's Home instead, it had a test app before: an iPhone keeps a sign-in even when the app is
+     deleted. Sign out there (the photo at the top of Home, then the bottom of the page), and go on.
+   - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude. To get today's
+     HiCoach back, see "Before you start".
 6. Press **Sign in with email** and sign in as `daniel@example.sg`, with the sample people's password.
-   - You should see: Daniel's Home. If you allowed notices in the old app, HiCoach doesn't ask again. Tell Claude if it does.
-7. Swipe the app away and open it again. You are still signed in as Daniel.
+   - The first time can take half a minute. If it asks for a WhatsApp number, type your own and press **Continue**.
+   - You should see: Daniel's Home. If you allowed notices in the old app, "Turn on notifications" doesn't come again. Tell Claude if it
+     does. If you said no there, allow HiCoach's notices in the phone's own Settings now, or tries 2 and 3 can't work.
+   - Android may ask something else, once: "Show requests over the lock screen". Press **Open settings** and allow it. Try 3
+     needs it, and it doesn't come a second time.
+7. Swipe the app away and open it again. You are still signed in as Daniel. Both phones are Daniel now: the first of the tries
+   says who signs out.
 8. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
    Claude a picture of any that comes.
 
