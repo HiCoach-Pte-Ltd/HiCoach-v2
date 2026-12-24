@@ -899,7 +899,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (chatId == null)
           // The box's name for a screen reader once something is typed: the
           // example text, read until then, is gone.
+          // A container, so the box stays the same one when the name comes: a
+          // browser would empty it at each letter.
           Semantics(
+            container: true,
             label: _query.text.isEmpty ? null : 'Search your students',
             child: TextField(
               controller: _query,

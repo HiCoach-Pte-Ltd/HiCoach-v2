@@ -158,7 +158,10 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     return [
       // The box's name for a screen reader once something is typed: the
       // example text, read until then, is gone.
+      // A container, so the box stays the same one when the name comes: a
+      // browser would empty it at each letter.
       Semantics(
+        container: true,
         label: _query.isEmpty ? null : 'Search by name',
         child: TextField(
           controller: _search,
