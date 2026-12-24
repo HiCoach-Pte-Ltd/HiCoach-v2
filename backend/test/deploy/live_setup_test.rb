@@ -467,7 +467,7 @@ class LiveSetupTest < ActiveSupport::TestCase
     step = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].find { _1["name"] == "Say that the jobs are off, when the run is red" }
     assert_equal "(failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'", step["if"]
     _, _, summary = workflow(step["name"])
-    assert_match(/THE JOBS ARE OFF.*with the jobs `on`.*within 20 hours/, summary)
+    assert_match(/THE JOBS ARE OFF.*with the jobs `on`.*within 20 hours.*Don't press GitHub's Re-run/, summary)
     assert_match(%r{old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs}, summary)
   end
 
@@ -476,6 +476,8 @@ class LiveSetupTest < ActiveSupport::TestCase
     live, newest, broken = %w[a b c].map { _1 * 40 }
     image = ->(version) { { containers: [ { image: "asia-southeast1-docker.pkg.dev/hicoach-app/hicoach/backend:#{version}" } ] } }
     write("test-site.json", { spec: { template: { spec: image.(newest) } }, status: { latestCreatedRevisionName: "t-2", latestReadyRevisionName: "t-2" } }.to_json)
+
+    write("versions", [ live, newest, broken ].map { { tag: "projects/hicoach-app/tags/#{_1}" } }.to_json)
 
     said, well = workflow("Which version", ASKED: "")
     assert_not well
@@ -498,6 +500,15 @@ class LiveSetupTest < ActiveSupport::TestCase
       assert_empty output
     end
     assert_match(/version=#{broken}$/, workflow("Which version", ASKED: broken).last)
+
+    # One letter wrong, or Google didn't answer: the run stops here, before "The old jobs stop".
+    names = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].pluck("name")
+    assert_operator names.index("Which version"), :<, names.index("The old jobs stop")
+    said, well, _, output = workflow("Which version", ASKED: "#{'a' * 39}b")
+    assert_match(/There is no version a{39}b\. Nothing was changed/, said)
+    assert_equal [ false, "" ], [ well, output ]
+    _, well, _, output = workflow("Which version", ASKED: live, FAIL_ALL: "docker tags list")
+    assert_equal [ false, "" ], [ well, output ]
   end
 
   test "addresses of personal links are left out of Google's request list, also when made twice" do

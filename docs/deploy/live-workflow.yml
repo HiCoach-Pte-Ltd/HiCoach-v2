@@ -110,6 +110,9 @@ jobs:
               | jq -r '.spec.containers[0].image, .metadata.annotations["client.knative.dev/user-image"] // empty' | sed -nE 's/^.*:([0-9a-f]{40})$/\1/p' | head -1)
           fi
           [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No version to release. Type its 40 letters and numbers, from the last green run. (Empty: the live version couldn't be read. newest: the test site is in the middle of a release.)"; exit 1; }
+          # Before the old jobs stop: a typing mistake changes nothing.
+          gcloud artifacts docker tags list "$IMAGE" --format json > versions.json
+          grep -q "$version" versions.json || { echo "::error::There is no version $version. Nothing was changed, except that the jobs are off if you asked for off. Copy its 40 letters and numbers from the last green run."; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
 
@@ -258,7 +261,7 @@ jobs:
       - name: Say that the jobs are off, when the run is red
         if: (failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'
         run: |
-          echo "**THE JOBS ARE OFF, or don't answer: no lesson is charged and no notice goes out.** Run this again with the jobs \`on\`, not \`as they are\`, within 20 hours and before the first class of the day. If the new version is what stopped it, type the version before." >> "$GITHUB_STEP_SUMMARY"
+          echo "**THE JOBS ARE OFF, or don't answer: no lesson is charged and no notice goes out.** Run this again with the jobs \`on\`, not \`as they are\`, within 20 hours and before the first class of the day. If the new version is what stopped it, type the version before. Don't press GitHub's Re-run: it asks for \`as they are\` again, and the jobs stay off." >> "$GITHUB_STEP_SUMMARY"
           echo "Stopped at \"The old jobs stop\"? Then the old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs" >> "$GITHUB_STEP_SUMMARY"
           echo "::error::The jobs are off. Run this again with the jobs on (docs/deploy/releases.md)."
 

@@ -83,10 +83,13 @@ matters only if the run is red, or if it hasn't cleared some minutes after a gre
 | Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
 | Red, and the summary says "THE JOBS ARE OFF" | The old jobs were stopped, or were being stopped, and the new ones didn't start. No lesson is charged and no notice goes out. The site itself works | Below, "Red, and the jobs are off" |
 | Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
+| Red: "There is no version …" | Nothing was changed, and the jobs still run if they did. With the jobs `off` they are off already | A letter is wrong. Copy all 40 from the summary of the last green run |
 | Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
 
 **Red, and the jobs are off.** Who sees it: whoever pressed the button, in the run's summary; and the `/up/jobs` alert emails staff within about
 10 minutes. Press **Live** again with the same version and the jobs **`on`**. Not `as they are`: there are none to keep, so they would stay off.
+**Don't press "Re-run"**, GitHub's own button on the red run: it repeats what was asked the first time, so after `as they are` the run turns green and the
+jobs stay off.
 If the run stopped at "The old jobs stop", the old jobs may still be running and charging: `https://api.hicoach.app/up/jobs` says so.
 If it is red again, press it with the version before, the jobs `on`, and send Claude the red line. Nothing is harmed within 20 hours, if
 they are back before the first class of the day (`bad-days.md`, "The jobs stop"). Until then nobody gets the email that sets a new password.

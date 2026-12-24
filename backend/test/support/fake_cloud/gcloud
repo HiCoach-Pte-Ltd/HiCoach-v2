@@ -156,6 +156,7 @@ case "$kind $verb" in
     if [[ "$*" == *--add-exclusion=* ]]; then [ ! -e "$FAKE/exclusion" ] || no "ALREADY_EXISTS: exclusion"; else [ -e "$FAKE/exclusion" ] || no "NOT_FOUND: exclusion"; fi
     printf '%s\n' "$@" | sed -n 's/^--[a-z]*-exclusion=//p' > "$FAKE/exclusion"
     ;;
+  "artifacts_docker_tags list") cat "$FAKE/versions" ;;
   "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
   "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
   "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;
