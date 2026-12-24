@@ -22,7 +22,7 @@ email you send: "Is our account approved for taking payments and for sending pay
 
 | | Asks for | What the answer unlocks | How urgent |
 |---|---|---|---|
-| 1 | The price of nine things, and one question about refunds | Knowing what HiCoach keeps of each payment, and whether it sees a refund you make by hand. HiCoach's own fee doesn't change by it | Before the first real payment |
+| 1 | The price of nine things, and two questions about refunds | Knowing what HiCoach keeps of each payment, whether it sees a refund you make by hand, and whether a refund can still fail once it is accepted. HiCoach's own fee doesn't change by it | Before the first real payment |
 | 2 | A written yes to how HiCoach takes and pays out money | The first real payment and the first real payout. Both wait for it | **Send this one first** |
 | 3 | HICOACH on card statements | Students recognise the payment, so fewer of them ask their bank about it. Nothing is left to build | Before the first real payment |
 | 4 | Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app | Switching the three on once the live server is up (`live.md`, step 6, item 6). Cards work without them | The least: any time before then |
@@ -53,6 +53,8 @@ email you send: "Is our account approved for taking payments and for sending pay
 > Is GST added to any of these?
 >
 > When somebody refunds a payment in Airwallex's web app, is that refund in the list of the payment's refunds that the API returns?
+>
+> Can a refund still fail after its status is ACCEPTED, and do you send a webhook then?
 >
 > Thank you,
 > `[YOUR NAME]`
