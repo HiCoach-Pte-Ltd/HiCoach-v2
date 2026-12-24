@@ -448,6 +448,7 @@ Rails.application.routes.draw do
         post "/", action: :search, on: :collection
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
         resources :penalty_points, only: %i[create destroy]
+        resource :closed_day, only: :create, controller: "coach_days"
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
         # Removing the coach, with students' unused package credit paid back (Admin::CoachRemovals).
