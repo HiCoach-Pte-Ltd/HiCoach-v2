@@ -678,9 +678,10 @@ and is owed if nobody adds a card.
 Nobody else hears anything: 13 emails to 6 people in two days, out of 771 logins. Nobody gets a push until they have
 opened the new app. No coach is paid until they add a bank account.
 
-- **Some hear only in the morning that a card is needed.** With the jobs on at 1:30 am, nobody is asked for a card before 8:00 am, unless
-  it is too late by then. A student whose lesson is early on the third day then has about a day to add one. The check's note
-  counts the lessons with less than that. Ring or message those students and coaches yourself before the go.
+- **Some have about a day to add a card.** A lesson in the first 48 hours goes ahead without one. A lesson early on the third day
+  needs one 24 hours before it. With the jobs on at 1:30 am, its student is told at 8:00 am, so there is less than a day left. An
+  "Add your card" goes out at night only when 8:00 am is too late for it. The check's note says how many lessons need a card within a
+  day of the lessons with less than that. Ring or message those students and coaches yourself before the first one does. Ring or message those students and their coaches yourself before the go.
 
 ## The first 24 hours: what staff see
 
