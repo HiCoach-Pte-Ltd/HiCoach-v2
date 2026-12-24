@@ -142,7 +142,7 @@ module Oracle
     fee = fee_of(g.fee_id)
     return if g.places.any? { |p| (r = p.no_show_report) && (r.status == "waiting" || r.updated_at > now - 75.minutes) } # answered at 23:58: the 00:00 run takes it (seed 918)
     return if class_rain(g, who)
-    missed = g.places.any? { _1.no_show_report&.status == "accepted" } # one student's report is enough: nobody pays (M129)
+    missed = g.places.any? { _1.no_show_report&.status == "accepted" } # M129: one agreed report is enough, and nobody pays, also not who cancelled late
     @classes[g.id] = [ (:missed if missed), (:rained if g.weather_stopped_at), (:cancelled if g.status == "cancelled"), g.places.count { _1.status == "confirmed" } ].compact
     counted = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
     minutes = ((g.ends_at - g.starts_at) / 60).round
@@ -411,7 +411,7 @@ module Oracle
   end
 
   def admin_get(path)
-    s = @admin
+    s = @admin ||= admin_session
     s.get path
     if s.response.status != 200
       @admin = s = admin_session

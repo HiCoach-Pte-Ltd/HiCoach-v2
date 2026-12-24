@@ -26,6 +26,10 @@
           <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for a payment for a package
             with <%= purchase.coach_profile.user.name %> that didn't become a purchase. No credit was given for it.</p>
         <% end %>
+      <% elsif (left = refund.left_over_payment) %>
+        <% occasion = refund.card_payment.occasion %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.card_payment.payer.name %>'s card</strong>, taken before the <%= refund.card_payment.noun %> with
+          <%= occasion.coach_profile.user.name %> on <%= sg_time(occasion.starts_at) %> (<%= left.why %>). The coach was never paid it.</p>
       <% else %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
           <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. <%= refund.lesson.disagreement&.hicoach_pays? ? "HiCoach pays it." : "It is already off the coach's wallet." %></p>
@@ -37,10 +41,11 @@
         <p class="admin-note"><%= late %></p>
       <% end %>
       <% if !why && @approver %>
-        <% payer = (month || refund.package_purchase || refund.lesson).payer %>
+        <% payer = (month || refund.package_purchase || (left ? refund.card_payment : refund.lesson)).payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
+                                       elsif left then refund_again_admin_left_over_payment_path(left)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>

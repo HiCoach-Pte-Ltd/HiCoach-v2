@@ -182,6 +182,12 @@ module Coach
       when :taken_over then "HiCoach settles the other #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} HiCoach settles the #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back_settled then "It was taken before the lesson. All but #{Copy.money(cents)} came back to #{payer} as credit with you."
+      when :taken_early_rest_to_card then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} The #{Copy.money(cents)} goes back to #{payer}'s card."
+      when :taken_early_not_back
+        "It was taken before the lesson. It didn't come back to #{payer} as credit. HiCoach settles the #{Copy.money(cents)} with #{payer}."
+      when :taken_early_not_back_settled
+        "It was taken before the lesson. It didn't come back to #{payer} as credit. HiCoach has settled the #{Copy.money(cents)} with #{payer}."
+      when :taken_early_to_card then "It was taken before the lesson. It goes back to #{payer}'s card."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
@@ -194,6 +200,8 @@ module Coach
       when :dispute_no_more then "#{payer} disputed this payment and the bank took it back. Nothing more comes off your wallet."
       when :dispute_refunded then "#{payer} disputed this payment, so HiCoach gave money back. #{Copy.money(cents)} is off your wallet."
       when :dispute_refunded_no_more then "#{payer} disputed this payment, so HiCoach gave money back. Nothing more comes off your wallet."
+      when :dispute_won_refunded
+        "The dispute is won. #{Copy.money(cents)} stays off your wallet, because #{payer} already has it back from HiCoach."
       when :dispute_returned then "#{payer} disputed this payment and the bank gave it back. #{Copy.money(cents)} is back in your wallet."
       else raise ArgumentError, "unknown payment note #{kind.inspect}"
       end

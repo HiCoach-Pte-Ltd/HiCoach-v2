@@ -56,6 +56,12 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     end
   end
 
+  test "a class that started with everyone gone says no price" do
+    group_class = class_of_three
+    group_class.places.update_all(status: "cancelled", cancelled_at: t("2026-12-16 07:59"))
+    assert_empty GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 08:00"))[:lines]
+  end
+
   test "once it has started the page stops filling the class, and once it has ended says what each student pays" do
     group_class = class_of_three
     page = ->(at) { GroupClasses::Details.call(group_class.reload, now: at).values_at(:lines, :can_share) }

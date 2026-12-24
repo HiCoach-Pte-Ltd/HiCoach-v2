@@ -240,6 +240,31 @@ class DisputesJobTest < ActiveSupport::TestCase
     assert_empty told_of_the_list_at(*hourly(t("2026-12-12 09:39"), 30), refusal: Payments::OutOfReach.new("Net::ReadTimeout"))
   end
 
+  # How the panel's Timed work page says the last run went, and the disputes it names after 3 hours.
+  def timed_work
+    page = Admin::TimedWork.new(now: Time.current)
+    run = page.runs.find { _1.work == "Bank disputes" }
+    [ (run.failed if run.failed_last?), page.failing.map(&:record) ]
+  end
+
+  test "the Timed work page counts a dispute Airwallex refuses, names it after 3 hours, and forgets it once Airwallex answers" do
+    from = t("2026-12-12 09:39")
+    told_at(from)
+    assert_equal [ "1 of 1 dispute failed", [] ], timed_work
+    told_at(from + 3.hours)
+    assert_equal [ "1 of 1 dispute failed", [ @dispute ] ], timed_work
+    ask_at(from + 4.hours)
+    assert_equal [ nil, [] ], timed_work
+  end
+
+  test "the Timed work page says it when the list can't be read, and when an answer about a dispute can't be" do
+    told_of_the_list_at(t("2026-12-12 09:39"))
+    assert_equal "Part of the work stopped before it was done", timed_work.first.upcase_first
+    at_the_bank("dst_1", "", "")
+    capture_error_reports { ask_at(t("2026-12-12 10:39")) }
+    assert_equal "1 of 1 dispute failed", timed_work.first
+  end
+
   test "it runs every hour, on the live server and in development" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[production development].each do |env|
