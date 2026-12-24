@@ -584,10 +584,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "group_class_place_id"
     t.integer "charge_cents"
     t.integer "by_hand_cents", default: 0, null: false
+    t.integer "made_up_cents", default: 0, null: false
+    t.text "made_up_reason"
+    t.datetime "made_up_at"
+    t.uuid "made_up_by_id"
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["group_class_place_id"], name: "index_disagreements_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
+    t.index ["made_up_by_id"], name: "index_disagreements_on_made_up_by_id"
     t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
     t.check_constraint "num_nonnulls(lesson_id, group_class_place_id) = 1", name: "disagreements_one_subject"
@@ -1828,6 +1833,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "disagreements", "group_class_places"
   add_foreign_key "disagreements", "lessons"
   add_foreign_key "disagreements", "users", column: "decided_by_id"
+  add_foreign_key "disagreements", "users", column: "made_up_by_id"
   add_foreign_key "disagreements", "users", column: "opened_by_id"
   add_foreign_key "disagreements", "users", column: "replied_by_id"
   add_foreign_key "favourites", "coach_profiles"

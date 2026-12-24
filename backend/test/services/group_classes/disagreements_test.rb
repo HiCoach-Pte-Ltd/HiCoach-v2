@@ -631,7 +631,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   # Lisa approved S$60 just before the class, disputes it, and S$50 is owed.
   { "nobody paid" => false, "HiCoach paid" => true }.each do |whom, covered|
     %w[WON LOST].each do |result|
-      test "staff decide for Lisa while her bank decides about the S$60 taken, #{whom} Daniel, then #{result}: nothing is owed, and the S$60 is staff's" do
+      test "staff decide for Lisa while her bank decides about the S$60 taken, #{whom} Daniel, then #{result}: nothing is owed, and the S$60 #{result == 'WON' ? 'goes back once' : 'is staff\'s'}" do
         with_payments do |airwallex|
           before = wallet_cents
           everyone_joins
@@ -654,11 +654,12 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
           assert_equal "HiCoach's decision on a class", Coach::Wallet.taken_for(coach.coach_earnings) if covered
 
           bank.(result, at("16:00"))
-          run_job(at("16:05"))
+          [ "16:05", "16:10" ].each { run_job(at(_1)) }
           assert_equal [ before + (2 * 4720), 0, UnpaidCharge::NOBODY ],
                        [ wallet_cents, CoachEarning.where(group_class_place: place).sum(:amount_cents), place.unpaid_charge.paid_to ]
           assert_equal [ [ 6000, nil ] ], LeftOverPayment.pluck(:amount_cents, :settled_at)
-          assert_equal [ "released", 0 ], [ CardPayment.find_by!(intent_id: intent).status, CardRefund.count ]
+          # Won: nothing is owed, so all of it goes back to her card (M127). Lost: the bank gave it back already.
+          assert_equal result == "WON" ? [ "returned", [ 6000 ] ] : [ "released", [] ], [ CardPayment.find_by!(intent_id: intent).status, CardRefund.pluck(:amount_cents) ]
         end
       end
     end
@@ -732,6 +733,31 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal "HiCoach looked into it. S$50 couldn't be sent back to your card.", page("student").line
       assert_equal "S$50 charged to your card, S$50 couldn't be sent back", Student::PaymentLine.new(place.reload, lisa).call
       assert_equal [ [ lisa, "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am: S$50 couldn't be sent back to your card." ] ], told("refund_failed")
+    end
+  end
+
+  test "her S$50 can't be sent, then goes after all: Daniel and Lisa each hear it once, about Chloe's place" do
+    with_payments do |fake|
+      held(agree: false)
+      write("student")
+      decide("refunded-60")
+      fake.refuse_refund = true
+      travel_to(at("15:05")) { CardRefundsJob.perform_now }
+      place = "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am"
+      assert_equal [ [ daniel, "#{place}: S$50 couldn't be sent back to Lisa's card yet. HiCoach sorts that out. Nothing more comes off your wallet for it." ] ],
+                   told("student_refund_failed")
+      assert_equal "/classes/#{@class.id}", Push::Words.for(Notification.find_by!(kind: "student_refund_failed")).address
+
+      fake.refuse_refund = false
+      travel_to(at("15:10")) do
+        Payments::SendRefund.again!(CardRefund.sole, by: staff)
+        CardRefundsJob.perform_now
+        assert_empty told("refund_sent"), "it can still fail"
+        fake.refund_becomes(CardRefund.sole.airwallex_id, "SETTLED")
+        2.times { CardRefundsJob.perform_now }
+      end
+      assert_equal [ [ lisa, "#{place}: S$50 was sent back to your card after all. It can take a few days to show." ] ], told("refund_sent")
+      assert_equal 1, told("refund_failed").size
     end
   end
 

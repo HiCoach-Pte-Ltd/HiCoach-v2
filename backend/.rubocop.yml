@@ -6,3 +6,7 @@ inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 # # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
 # Layout/SpaceInsideArrayLiteralBrackets:
 #   Enabled: false
+
+# A method defined twice in a class: Ruby keeps the last one and says nothing, which is easy to miss after a merge.
+Lint/DuplicateMethods:
+  Enabled: true

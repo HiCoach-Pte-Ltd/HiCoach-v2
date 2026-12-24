@@ -66,20 +66,17 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     payment
   end
 
-  # Staff have the money on their list once, the class is settled, and the student isn't told that nothing was charged.
-  def assert_left_to_staff(payment, cents: payment.amount_cents)
+  # The money goes back to the card once, and the student isn't told that nothing was charged.
+  def assert_goes_back(payment, cents: payment.amount_cents)
     left = LeftOverPayment.sole
     assert_equal [ payment, cents, false ], [ left.card_payment, left.amount_cents, left.settled? ]
-    assert_equal "released", payment.reload.status
-    assert_empty CardRefund.all
-    assert_equal "HiCoach is still checking the payment", line(payment)
-    left.update!(settled_at: Time.current)
-    assert_nil line(payment)
+    assert_equal [ "returned", CardRefund.sole, cents ], [ payment.reload.status, left.card_refund, left.card_refund.amount_cents ]
+    assert_equal "#{Copy.money(cents)} charged to your card, #{Copy.money(cents)} is going back", line(payment)
   end
 
   def line(payment) = Student::PaymentLine.new(payment.group_class_place.reload, payment.payer).call
 
-  test "agreed, and that place's money was taken without HiCoach hearing: staff have it, and the class is settled" do
+  test "agreed, and that place's money was taken without HiCoach hearing: it goes back to the card, and the class is settled" do
     with_payments do |fake|
       everyone_joins
       report(place(:marcus), by: users(:marcus))
@@ -91,7 +88,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert_equal %w[released released], [ place(:priya), place ].map { _1.card_payments.sole.status }
       assert_equal 0, CoachEarning.where(group_class_place: @class.places).count
       assert_equal at("09:00"), @class.reload.settled_at
-      travel_to(at("09:05")) { assert_left_to_staff(payment) }
+      travel_to(at("09:05")) { assert_goes_back(payment) }
     end
   end
 
@@ -107,18 +104,18 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
 
       run_job(at("09:00"))
       assert_equal at("09:00"), @class.reload.settled_at
-      travel_to(at("09:05")) { assert_left_to_staff(payment) }
+      travel_to(at("09:05")) { assert_goes_back(payment) }
     end
   end
 
-  test "a place given up in time whose money was taken goes to staff too" do
+  test "a place given up in time whose money was taken: it goes back too" do
     with_payments do |fake|
       everyone_joins
       payment = money_taken(fake, place(:marcus))
       travel_to(now) { GroupClasses::Leave.new(@class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: now).call }
 
       2.times { run_job(now + 5.minutes) }
-      travel_to(now + 10.minutes) { assert_left_to_staff(payment) }
+      travel_to(now + 10.minutes) { assert_goes_back(payment) }
     end
   end
 
@@ -310,9 +307,8 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       payment = money_taken(fake, place(:priya))
       run_job(at("09:00"))
       travel_to(at("09:05")) do
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. HiCoach is still checking the payment." ], said.call
-        assert_left_to_staff(payment)
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
+        assert_goes_back(payment)
       end
     end
   end
@@ -389,13 +385,16 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert place.monthly
       travel_to(t("2026-12-17 08:12")) { NoShows::Report.new(users(:marcus), place, now: Time.current).call }
       share = ClassMonthShare.find_by!(group_class: weekly)
+      # The class of the week before, which nobody reported.
+      before = weekly.dup.tap { _1.update!(code: nil, starts_at: weekly.starts_at - 1.week, ends_at: weekly.ends_at - 1.week) }
+      earned = share.dup.tap { _1.update!(group_class: before) }
       run_job(t("2026-12-17 09:05"))
-      assert_equal "kept", share.reload.status
+      assert_equal %w[kept earned], [ share, earned ].map { _1.reload.status }
       travel_to(t("2026-12-17 09:10")) { NoShows::Answer.new(place, agree: true, now: Time.current, by: daniel).call }
       run_job(t("2026-12-17 09:15"))
       assert_equal "back", share.reload.status
       assert_equal share.cents, share.class_month.card_refunds.sum(:amount_cents)
-      assert_empty CoachEarning.where(source: "class_month")
+      assert_equal [ t("2026-12-17 09:05") ], CoachEarning.where(source: "class_month").pluck(:earned_at), "for the week before alone"
     end
   end
 

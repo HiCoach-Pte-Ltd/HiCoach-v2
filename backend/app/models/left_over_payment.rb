@@ -3,16 +3,18 @@
 # - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due, or
 #   for an earlier place, when the place was changed since. It isn't owed, so it goes back to the card (card_refund;
 #   Joshua, M126), unless the student's bank is already dealing with the payment: it could then go back twice.
+# - A payment that was only to be held, for a place in a group class. It goes back to the card once the place has
+#   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127).
 #
 # The rest is for staff to settle by hand (the admin panel's Unpaid page): what is done with it isn't decided
-# (docs/decisions-to-check.md, M127).
+# (docs/decisions-to-check.md, M141).
 #
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - What Airwallex took of the money held for a lesson, before HiCoach asked for its price, more than that price
 #   (Payments::Charge#more_taken).
 # - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
-# - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
+# - A payment for something paid meanwhile (Payments::Sync).
 # - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
@@ -77,6 +79,33 @@ class LeftOverPayment < ApplicationRecord
   end
 
   def settled? = settled_at.present?
+
+  # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
+  def settle(by:)
+    with_lock do
+      next false if card_refund_id
+
+      update!(settled_at: Time.current, settled_by: by) unless settled?
+      true
+    end
+  end
+
+  # Of a payment for a place in a class that the student's bank is dealing with or took back: what staff read in place of
+  # why. Nil for any other.
+  def bank_note
+    return unless why == ONLY_HELD
+
+    taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+    name = Copy.first_name(card_payment.payer.name)
+    if why_not_settle
+      "#{name} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
+    elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
+    elsif taken.positive?
+      "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(amount_cents - taken)} is still #{name}'s, so settle that by hand"
+    elsif card_payment.with_the_bank? && card_payment.card_disputes.any?(&:over?)
+      "HiCoach accepted #{name}'s dispute of this payment (see Disputes). Check at Airwallex that the money went back, then mark it settled"
+    end
+  end
 
   # Why staff can't mark it settled now, as they read it; nil when they can. While the student's bank is deciding, the money
   # can still pay what is owed (Payments::Sync), and what was settled is taken for money that nobody earned. An enquiry

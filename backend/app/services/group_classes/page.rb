@@ -106,7 +106,7 @@ module GroupClasses
         started: started_intro,
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
-        cancelled: cancelled_intro
+        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places, @user) if state == :cancelled && @user) ].compact.join(" ")
       }[state]
     end
 
@@ -232,9 +232,11 @@ module GroupClasses
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
 
-    # The coach didn't show up, so nothing is to be paid for it, unless money was taken all the same.
+    # The coach didn't show up, so nothing is to be paid for it. Money that was taken all the same goes back to the card,
+    # unless the bank is dealing with it.
     def missed_late_line(place)
-      [ NoShowWords.about(place).student_line(@user), (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place)) ].compact.join(" ")
+      money = Payments::PlaceMoneyBack.line([ place ], @user) || (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place))
+      [ NoShowWords.about(place).student_line(@user), money ].compact.join(" ")
     end
     private :late_places, :missed_late_line
 

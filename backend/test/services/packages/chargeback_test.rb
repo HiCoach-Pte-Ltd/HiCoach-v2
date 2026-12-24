@@ -69,6 +69,17 @@ module Packages
       assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
     end
 
+    test "Paid upfront, with a withdrawal asked for: the coach reads what it is now" do
+      purchase = buy(payout: "upfront")
+      travel_to now
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      was = asked.amount_cents
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal was - 91_512, asked.reload.amount_cents
+      assert_operator told(daniel.user, "package_charge_disputed").sole.body, :end_with?,
+                      " Your withdrawal of #{Copy.money(was)} is now #{Copy.money(was - 91_512)}."
+    end
+
     test "Paid upfront, part used: the unused credit's value comes off the wallet, the credit is taken, and she owes for what she used" do
       purchase = buy(payout: "upfront")
       %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }

@@ -94,15 +94,20 @@ module Student
 
     # What the card paid and what went back to it or is on its way, or what is owed. One that isn't sent yet when the bank
     # has the money may never go, so it isn't said.
-    def short_card
-      unpaid = @subject.unpaid_charge
-      if charged
-        going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
-        going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
-        back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
-        on_its_way = going.sum(&:amount_cents)
-        [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
-      elsif unpaid.nil? then []
+    def short_card = [ *short_charged, *short_owed ]
+
+    def short_charged
+      return [] unless charged
+
+      going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
+      going = going.reject { _1.status == "starting" } if charged.card_disputes.any?(&:money_taken?)
+      back = by_hand_cents + gone.sum(&:amount_cents) + charged.card_disputes.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+      on_its_way = going.sum(&:amount_cents)
+      [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
+    end
+
+    def short_owed
+      if unpaid.nil? then []
       elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
       elsif unpaid.paid_to == UnpaidCharge::NOBODY then [ "nothing to pay" ]
       else [ Copy.money(unpaid.amount_cents) ]
@@ -234,6 +239,9 @@ module Student
       @left_over = ("HiCoach is asked to settle #{what}" if cents.positive?)
     end
 
+    # What is or was owed. A payment of the card's settled it, unless its money went back (Payments::PlaceMoneyBack).
+    def unpaid = (@subject.unpaid_charge if charged.nil? || charged.status == "returned")
+
     # "S$40 couldn't be sent back", for each reason, less what stands in for those still waiting.
     def not_sent(failed, instead)
       failed.group_by { CardRefund.not_sent([ _1 ]) }.filter_map do |why, those|
@@ -248,8 +256,7 @@ module Student
     end
 
     def owed
-      unpaid = @subject.unpaid_charge
-      return [] if unpaid.nil? || charged
+      return [] if unpaid.nil?
 
       amount = Copy.money(unpaid.amount_cents)
       return [ "#{amount} not paid yet" ] unless unpaid.paid?
@@ -283,7 +290,8 @@ module Student
     # Unless money was taken for it, or may have been (CardPayment.still_checking?), or the old app cancelled it.
     def nothing_charged
       if lesson? && @subject.cancellation&.in_old_app? then nil
-      elsif CardPayment.still_checking?(@subject) then CardPayment::STILL_CHECKING.delete_suffix(".")
+      elsif CardPayment.still_checking?(@subject)
+        ((Payments::PlaceMoneyBack.line([ @subject ], @user) unless lesson?) || CardPayment::STILL_CHECKING).delete_suffix(".")
       elsif !CardPayment.taken_and_settled?(@subject) then "Nothing charged"
       end
     end
