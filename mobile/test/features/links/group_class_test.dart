@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/label_and_value.dart';
 import 'package:hi_coach/features/links/group_class_models.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1237,6 +1238,25 @@ void main() {
       await tapText(t, 'Cancel class');
       await tapText(t, 'Cancel this class');
       expect(find.text('test message for class_started'), findsOneWidget);
+    });
+
+    testPhone('with large text a price stands in line under its label', (
+      t,
+    ) async {
+      await t.runAsync(loadAppFonts);
+      await open(t, classApp(), Routes.groupClass(classId));
+      await smallPhoneLargeText(t);
+      final students = find.text('2 students');
+      await t.ensureVisible(students);
+      final row = find.ancestor(
+        of: students,
+        matching: find.byType(HcLabelAndValue),
+      );
+      final lines = find.descendant(of: row, matching: find.byType(Text));
+      expect(lines, findsNWidgets(3));
+      expect({
+        for (var i = 0; i < 3; i++) t.getTopLeft(lines.at(i)).dx,
+      }, hasLength(1));
     });
 
     testPhone('a cancelled class says why it is not happening', (t) async {
