@@ -63,6 +63,15 @@
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
   <% else %>
+    <%# For a lost phone. What to advise follows how they sign in: whoever holds the phone may still be able to. %>
+    <p class="admin-hint" id="sign-out-does">Lost a phone? "Sign out on every phone" signs <%= user.name %> out of the app and hicoach.app everywhere,
+      and Apple Calendar through the iPhone stops. Lessons, packages, credit, cards and payouts stay as they are.
+      It doesn't keep anybody out: whoever holds the phone can sign in again
+      <% if user.encrypted_password.present? %>with a password the phone has saved, or with Google or Apple. Ask them to press
+        "Forgot password?" and set a new one, and to lock the phone.<% else %>with the Google or Apple account on it. Ask them to
+        lock or erase the phone first.<% end %></p>
+    <%= button_to "Sign out on every phone", sign_out_admin_account_switch_path(user), class: "admin-button admin-button-secondary",
+                  form_class: "admin-inline-form", form: { data: { ask: "Sign #{user.name} out on every phone and browser? They sign in again themself. Nothing is cancelled. Nobody is told: #{tell_them(user)}." } } %>
     <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
     <% will = booked.line %>
     <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can

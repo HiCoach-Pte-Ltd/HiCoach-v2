@@ -470,6 +470,7 @@ Rails.application.routes.draw do
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
         resource :switch, only: %i[create destroy], controller: "account_switches" do
+          post :sign_out
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
         end
