@@ -89,6 +89,10 @@ class GroupClassPlace < ApplicationRecord
   def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
+
+  # free_from_notice while the notice can still reach them: once it can't, on a phone or by email, free_until counts.
+  def waits_for_notice? = free_from_notice && (Push.phones(payer).exists? || Emails.reminds?(payer))
+
   def counts? = status == "confirmed" || (late? && still_counts != false)
 
   # The class's history (LessonEvent): a student joined, or left.

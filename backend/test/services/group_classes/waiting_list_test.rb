@@ -143,6 +143,31 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "opening the notice in the app starts the hour, and so does opening the class's page" do
+    with_payments do
+      group_class = given_at_five
+      NoticeList.read(users(:lisa), told(:lisa, "class_place_given").sole.id, now: t("2026-12-16 05:10"))
+      assert_equal [ nil, 5000 ], [ cost(group_class, "06:10"), cost(group_class, "06:11") ]
+
+      place_of(group_class, :lisa).update!(free_from_notice: true)
+      GroupClasses::GivePlaces.page_opened(group_class, users(:marcus), now: t("2026-12-16 05:30"))
+      assert_nil cost(group_class, "06:31"), "someone else opened it"
+      GroupClasses::GivePlaces.page_opened(group_class, users(:lisa), now: t("2026-12-16 05:40"))
+      GroupClasses::GivePlaces.page_opened(group_class, users(:lisa), now: t("2026-12-16 06:20"))
+      assert_equal [ nil, 5000 ], [ cost(group_class, "06:40"), cost(group_class, "06:41") ], "opening it again starts no second hour"
+    end
+  end
+
+  test "the free time ends when nothing can reach her any more: the hour then counts from when the place opened" do
+    with_payments do
+      group_class = given_at_five
+      assert_nil cost(group_class, "07:30")
+      users(:lisa).update!(reminder_emails_stopped_at: t("2026-12-16 07:35"))
+      assert_equal 5000, cost(group_class, "07:59")
+      assert_empty GroupClasses::Page.new(group_class.reload, users(:lisa), now: t("2026-12-16 07:59")).given_lines
+    end
+  end
+
   test "someone who can be reached by neither phone nor email has the hour from when the place opened" do
     users(:lisa).update!(reminder_emails_stopped_at: now)
     with_payments do

@@ -12,6 +12,7 @@ module Api
 
         # GET /api/v1/student/group_classes/:id {week}
         def show
+          ::GroupClasses::GivePlaces.page_opened(@group_class, current_user)
           # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
           LessonEvent.seen!(@group_class, current_user) if @group_class.places.exists?(payer: current_user)
           render json: screen

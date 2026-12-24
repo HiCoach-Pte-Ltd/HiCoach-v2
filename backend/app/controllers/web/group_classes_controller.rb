@@ -13,6 +13,7 @@ module Web
 
     # GET /g/:code
     def show
+      GroupClasses::GivePlaces.page_opened(@group_class, current_user) if current_user
       @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current, one_week: @week.present?)
       @other_week_line = other_week_line
       # The way to change a declined card is by its message, and who was picked is there again after it.
