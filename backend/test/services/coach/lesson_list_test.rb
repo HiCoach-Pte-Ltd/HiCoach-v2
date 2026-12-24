@@ -111,6 +111,14 @@ class Coach::LessonListTest < ActiveSupport::TestCase
     assert_equal [], titles("upcoming")
   end
 
+  test "a class everybody left is with the completed ones when somebody left too late and pays, and not when leaving was free" do
+    { "Left late" => 6000, "Left in time" => nil }.each do |title, cents|
+      group_class("2026-12-11 08:00", %i[marcus], title: title).places.sole.update!(status: "cancelled", cancelled_at: t("2026-12-10 20:00"), late_charge_cents: cents)
+    end
+    assert_equal [ [ "Left late", "0 of 4 joined", "completed" ] ], titles("completed")
+    assert_empty titles("cancelled")
+  end
+
   test "a page is twenty lessons and classes together, in one order" do
     group_class("2026-12-11 23:00", %i[marcus], title: "Newest")
     first = list("completed")
