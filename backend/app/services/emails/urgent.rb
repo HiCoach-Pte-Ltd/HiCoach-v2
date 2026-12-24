@@ -7,7 +7,7 @@ module Emails
   #   lesson_hold_failed     the payment couldn't be held, so the lesson is cancelled
   #   lesson_hold_lost       the hold was lost close to the lesson, so the coach can call it off
   #   lesson_unpaid          the lesson went ahead and isn't paid for
-  #   lesson_card_missing    a card that didn't move from the old app, or was declined after it: add one, or the lesson is
+  #   lesson_card_missing    no card saved, one that didn't move from the old app, or one declined after it: add one, or the lesson is
   #                          cancelled (Payments::CardGrace); emailed even when the push reached a phone
   #   card_stopped           HiCoach can't charge the saved card any more: add one, or what is booked is lost (UrgentCard)
   #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
@@ -284,7 +284,7 @@ module Emails
                   button: "Pay now", url: WebAddress.url("account/card"))
     end
 
-    # Payments::CardGrace: a card that didn't move from the old app, or that moved and was declined.
+    # Payments::CardGrace: no card saved, one that didn't move from the old app, or one that moved and was declined.
     def card_missing
       return cards_missing if @data["lessons"]
       return pay_now if @data["pay_now"]
@@ -319,7 +319,8 @@ module Emails
     def no_card
       return "Your saved card can't be used any more" if @data["card_ended"]
 
-      @data["lessons"].to_a.any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
+      here = !@notification.user.moved_from_v1? || @data["lessons"].to_a.any? { _1["longer"] }
+      here ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
     end
 
     # Payments::MadeLonger. What was changed is in the notice before this one (lesson_changed_by_hicoach).
