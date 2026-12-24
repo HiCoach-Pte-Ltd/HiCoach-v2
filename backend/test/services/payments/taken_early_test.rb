@@ -941,7 +941,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @lesson = made.lesson
     taken
     assert_equal 0, lesson.reload.reserved_credit_minutes
-    assert_includes coach_reads, "1 h of credit once Sarah confirms, S$80 charged to Sarah's card"
+    assert_includes coach_reads, "1 h of credit once Sarah accepts, S$80 charged to Sarah's card"
     LessonLinks::Confirm.new(made.reload, sarah, now: Time.current).call
     assert_equal 60, lesson.reload.reserved_credit_minutes
     assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
