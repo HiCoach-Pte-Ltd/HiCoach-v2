@@ -17,8 +17,8 @@
         <tr>
           <td><%= timed_work_record(row.record) %></td>
           <td><%= row.work %></td>
-          <td class="admin-when"><%= sg_time(row.since) %></td>
-          <td class="admin-when"><%= sg_time(row.last_at) %></td>
+          <td class="admin-when"><%= timed_work_time(row.since) %></td>
+          <td class="admin-when"><%= timed_work_time(row.last_at) %></td>
           <td><%= row.why %></td>
         </tr>
       <% end %>
@@ -36,9 +36,9 @@
     <% @work.runs.each do |run| %>
       <tr>
         <td><%= run.work %></td>
-        <td class="admin-when"><%= sg_time(run.last_at) || "Not yet" %></td>
+        <td class="admin-when"><%= timed_work_time(run.last_at) || "Not yet" %></td>
         <td><%= run.failed_last? ? run.failed.upcase_first : ("Nothing failed" if run.last_at) %></td>
-        <td><%= "#{run.failed.upcase_first}, #{sg_time(run.failed_at)}" if run.failed && !run.failed_last? %></td>
+        <td><%= run.failed_last? ? "The last run" : ("#{run.failed.upcase_first}, #{timed_work_time(run.failed_at)}" if run.failed) %></td>
       </tr>
     <% end %>
   </tbody>
