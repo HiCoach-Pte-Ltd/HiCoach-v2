@@ -86,7 +86,7 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
   test "a payment and a saved card are read from Airwallex's answers" do
     @replies.push(signed_in,
                   reply(200, id: "int_1", status: "SUCCEEDED", customer_id: "cus_1", payment_consent_id: "cst_1", amount: 0),
-                  reply(200, id: "int_2", status: "SUCCEEDED", customer_id: "cus_1", amount: 80.5,
+                  reply(200, id: "int_2", status: "SUCCEEDED", customer_id: "cus_1", amount: 80.5, captured_amount: 40.25,
                              latest_payment_attempt: { payment_consent_id: "cst_2",
                                                        payment_method: { card: { issuer_country_code: "us" } } }),
                   reply(200, id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant",
@@ -99,6 +99,8 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
     later = @gateway.intent("int_2")
     assert_equal [ "cst_2", 8050 ], [ later.consent_id, later.amount_cents ]
+    # What was taken of it, when Airwallex says.
+    assert_equal [ nil, 4025 ], [ intent.captured_cents, later.captured_cents ]
     # Where the card was issued, when Airwallex says.
     assert_equal [ nil, "US" ], [ intent.issuer_country, later.issuer_country ]
 

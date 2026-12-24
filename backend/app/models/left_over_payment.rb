@@ -13,6 +13,7 @@
 #   (Payments::Charge#more_taken).
 # - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
+# - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
 class LeftOverPayment < ApplicationRecord
@@ -21,6 +22,8 @@ class LeftOverPayment < ApplicationRecord
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
   ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
   ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
+  # A charge took it and its answer was lost; then a report that the coach didn't show up was accepted, say.
+  ASKED_FOR = "HiCoach charged it, but the bank's answer was lost, and by the time HiCoach knew there was nothing to pay".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
