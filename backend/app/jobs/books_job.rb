@@ -5,6 +5,8 @@
 # Each day is compared once, when it is over by a day so that Airwallex's list has it all, so a difference is told once. A
 # day missed, because Airwallex couldn't be reached, is taken in by the next run. Fees, and a list that can't be read, are
 # looked at once a week: they would be the same every day.
+#
+# First it adds what the Month page's lines miss (MoneyMove.add_missing), without Airwallex.
 class BooksJob < ApplicationJob
   SETTLES_IN = 1.day
   WEEKLY = 7.days
@@ -21,11 +23,14 @@ class BooksJob < ApplicationJob
   UNREAD = "books_not_compared_told".freeze
 
   class Differ < StandardError; end
+  class LinesMissing < StandardError; end
 
   queue_as :default
 
   def perform
     return unless Payments.on?
+
+    add_month_lines
 
     to = (Time.current - SETTLES_IN).beginning_of_day
     from = since(DAYS, to - 1.day, to)
@@ -46,6 +51,13 @@ class BooksJob < ApplicationJob
   end
 
   private
+
+  def add_month_lines
+    left = MoneyMove.add_missing
+    raise LinesMissing, "The Month page's lines don't match #{left.first(SHOWN).map { "#{_1.model} #{_1.id}" }.join(', ')}" if left.any?
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { what_it_means: "No money was moved. The Month page says in red that it can't be used yet. Send this line to Claude" })
+  end
 
   def tell_unread? = (JobRun.finished_at(UNREAD) || Time.at(0)) <= WEEKLY.ago
 

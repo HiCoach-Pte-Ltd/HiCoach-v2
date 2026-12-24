@@ -49,6 +49,9 @@ class LeftOverPayment < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :why, presence: true
 
+  # For the month's figures.
+  after_save { MoneyMove.keep(self) }
+
   # Those staff are to settle.
   scope :open, -> { where(settled_at: nil, card_refund_id: nil) }
 
@@ -81,6 +84,17 @@ class LeftOverPayment < ApplicationRecord
   end
 
   def settled? = settled_at.present?
+
+  def keep_money_lines(late: false)
+    # This can be a part of what was taken. The payment's own line comes first, or this part would stand for all of it.
+    if card_payment.known_taken? then card_payment.keep_money_lines
+    else MoneyMove.took(card_payment, amount_cents, taken_at || created_at)
+    end
+    if late then MoneyMove.follow(self, "by_hand", settled_at ? amount_cents - bank_took_cents : by_hand_cents)
+    elsif settled_at && saved_change_to_settled_at? then MoneyMove.settled(self, amount_cents - by_hand_cents - bank_took_cents)
+    end
+    MoneyMove.follow(self, "covered", settled_at ? amount_cents - MoneyMove.where(record_id: id, kind: "by_hand").sum(:cents) : 0)
+  end
 
   # Whether the card can have paid on an earlier day than HiCoach heard of it: Airwallex's message was lost, say.
   def taken_day_unknown? = taken_at.nil? && card_payment.created_at.to_date != created_at.to_date

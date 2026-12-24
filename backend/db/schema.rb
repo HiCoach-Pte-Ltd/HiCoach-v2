@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1030,6 +1030,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
     t.index ["conversation_id", "created_at"], name: "index_messages_on_conversation_id_and_created_at"
     t.index ["lesson_link_id"], name: "index_messages_on_lesson_link_id"
     t.index ["sender_id"], name: "index_messages_on_sender_id"
+  end
+
+  create_table "money_moves", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "record_id", null: false
+    t.string "kind", null: false
+    t.integer "cents", null: false
+    t.datetime "moved_at", null: false
+    t.boolean "day_known", default: true, null: false
+    t.index ["kind", "moved_at"], name: "index_money_moves_on_kind_and_moved_at"
+    t.index ["record_id", "kind"], name: "index_money_moves_on_record_id_and_kind"
+    t.index ["record_id"], name: "index_money_moves_on_taken_once", unique: true, where: "((kind)::text = 'taken'::text)"
   end
 
   create_table "no_show_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
