@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/help_pages.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
@@ -51,6 +52,7 @@ class SettingsScreen extends ConsumerWidget {
     final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
+    final checked = ref.watch(settingsProvider).value?.getChecked;
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.home),
@@ -152,6 +154,15 @@ class SettingsScreen extends ConsumerWidget {
               sub: ratingLine,
               onTap: () => context.push(Routes.settingsReviews),
             ),
+            if (checked != null)
+              HcListRow(
+                key: const ValueKey('settings-get-checked'),
+                icon: Symbols.verified_rounded,
+                title: checked.title,
+                sub: checked.line,
+                onTap: () =>
+                    ref.read(sharingProvider).open(Uri.parse(checked.url)),
+              ),
           ],
         ),
         const SizedBox(height: HiCoachShape.space24),

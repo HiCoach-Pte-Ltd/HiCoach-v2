@@ -1,3 +1,4 @@
+import '../../core/models/get_checked.dart';
 import '../../core/models/json_fields.dart';
 
 /// The coach's settings (`GET /api/v1/coach/settings`): each lesson rule's
@@ -24,7 +25,11 @@ class CoachSettings {
     this.inFindACoach,
     this.hiddenLine,
     this.tripsStartLine,
+    this.getChecked,
   });
+
+  /// How to get the "Verified Coach" mark, until the coach has it.
+  final GetChecked? getChecked;
 
   /// "You're hidden from Find a coach until …", while the coach has 5 or
   /// more penalty points; null otherwise, and from a server older than slice
@@ -175,6 +180,7 @@ class CoachSettings {
         {'hidden_line': final String line} => line,
         _ => null,
       },
+      getChecked: GetChecked.maybe(json),
       tripsStartLine: switch (json['find_coach']) {
         {'trips_start_line': final String line} => line,
         _ => null,
