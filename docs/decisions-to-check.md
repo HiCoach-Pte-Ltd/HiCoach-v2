@@ -39,18 +39,18 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 **173 questions stand below, and 28 of them hold something up.** Those come first. Then come money, the move from the old app,
 people's details, and small things. The rest of this file can wait. S107 isn't counted: it stands further down.
 
-**73 of the 173 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
+**75 of the 173 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
 M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
 (#1041), P25 (#1045), P29 (#1053), P30 (#1216), P34 (#1173), P37 (#1270), Q16 (#964), Q17 (#959), Q18 (#1063), Q21
 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148) and Q37 (#1201), and since
-23:00 UTC on 23 Dec M153 (#1536), M177 with M234 (#1573), M216 (#1539), M219 (#1553), M231 with M232 (#1613), Q40 (#1559), P45 (#1544), P47 (#1540), Q13 (#1529), Q15 (#1538),
+23:00 UTC on 23 Dec M153 (#1536), M177 with M234 (#1573), M216 (#1539), M219 (#1553), M231 with M232 (#1613), M169 (#1592), M175 (#1561), Q40 (#1559), P45 (#1544), P47 (#1540), Q13 (#1529), Q15 (#1538),
 Q49 (#1530), Q51 (#1528), Q58 (#1537), Q59 (#1527), M181 (#1560), M212 (#1566), M173 (#1572),
-Q54 (#1554), Q65 (#1575), Q66 (#1568). Twenty-one more are written, and aren't counted.
-Being repaired: M141 (#1134), M155 (#1442), M166 (#1356), M178 (#1555), P53 (#1565), P54 (#1550) and Q60 (#1595).
-Being checked: M148 (#1546), M169 (#1592), M175 (#1561), M221 (#1534), M225 (#1609), P31 (#1588), P49 (#1596), Q14 (#1583), Q20 (#1558), Q52 (#1625), Q55 (#1632), Q67 (#1585), Q68 (#1623)
+Q54 (#1554), Q65 (#1575), Q66 (#1568). Nineteen more are written, and aren't counted.
+Being repaired: M141 (#1134), M155 (#1442), M166 (#1356), M178 (#1555), P53 (#1565), P54 (#1550), Q52 (#1625) and Q60 (#1595).
+Being checked: M148 (#1546), M221 (#1534), M225 (#1609), P31 (#1588), P49 (#1596), Q14 (#1583), Q20 (#1558), Q55 (#1632), Q67 (#1585), Q68 (#1623)
 and Q74 (#1624).
 
 - One group at a time works too, for example "group 1 as recommended". So does "all as recommended, but P22 any staff".
@@ -1256,10 +1256,9 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   - Lower only: Daniel sets S$60, Marcus needn't agree, and the card pays S$60.
   - Both ways: a higher price waits until the student agrees.
   - No: it stays as it is.
-  Recommended: lower only. It is written and is being checked (#1592). It was point 3 of the "Small gaps" in `docs/roadmap.md`.
-  As written, the coach can do it until the lesson starts, and the student gets a notice. Money already held stays held, and only the S$60 is
+  Recommended: lower only. It is built and waits for your yes (#1592). It was point 3 of the "Small gaps" in `docs/roadmap.md`.
+  The coach can do it until the lesson starts, and the student gets a notice. Money already held stays held, and only the S$60 is
   taken: the coach gets S$56.84. It can't be put back up. It isn't there for a class, a lesson with a promo code, or one that credit pays for in full.
-  One fault is repaired and is being read again: a week whose price was lowered while a higher price was already planned for all weeks.
 - **M170. The bank stops the use of a saved card.** Marcus's bank does it on Monday. HiCoach knows at once and tells nobody. His lesson on Saturday at
   9 am is cancelled on Friday at 9 am, and only then he hears of it. So it goes for every lesson that card should pay.
   - Tell him at once: he can add another card in time.
@@ -1300,8 +1299,7 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   - As credit, as today: it can't be used.
   Recommended: as money. Until you answer, staff are told before they choose, and
   the student reads that this coach isn't taking bookings, and where to write (#1435).
-  It is written and is being checked (#1561). Four faults are repaired and are being read again: a coach who was paid ahead could still withdraw the S$134.05 that went back, a refund that fails and is then followed by a bank dispute, HiCoach's fee in the yearly statement, and a staff
-  page that was out of date. If the coach was only switched off and comes back later, the money stays with the student. Credit that nobody paid for,
+  It is built and waits for your yes (#1561). If the coach was only switched off and comes back later, the money stays with the student. Credit that nobody paid for,
   such as an hour given back for rain, stays credit.
 - **M177. A refund made by hand at Airwallex.** Somebody sends S$40 of an S$80 lesson back there, and not in HiCoach. Does it come off the coach?
   - Yes: the coach gives back S$40, as when HiCoach decides it.
@@ -1890,8 +1888,11 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   time is short. If Amazon's email service is down, the email can go out hours later, when the time is over.
   - Yes: her free time counts from when the notice first reached her, on her phone or by email.
   - No: it counts from when the place opened, as today. The email then leaves out a time that has passed.
-  Recommended: yes. It is written and is being checked (#1625). Somebody HiCoach can reach neither by phone nor by email keeps today's time, counted from when the place
+  Recommended: yes. It is written and is being repaired (#1625). One fault: her free time never ended when the only way to reach her was gone.
+  Somebody HiCoach can reach neither by phone nor by email keeps today's time, counted from when the place
   opened. HiCoach sees that a message was sent, not that it was read.
+  Her free hour can now end just before the class. If she leaves then, the others pay more, as today. With three at S$50, the other two pay S$60 each, and the coach gets
+  S$113.68 where it was S$141.60.
 - **Q53. "Shared" on Google's Data safety form.** Google asks with whom an app shares people's details. A company that only works for you doesn't count. Google
   and Amazon keep HiCoach's data and send its emails. Do they only work for you? If yes, "Shared" stays empty for these two. If no,
   HiCoach's page in the Play Store says that it shares people's details with other companies. Recommended: yes, empty. For
