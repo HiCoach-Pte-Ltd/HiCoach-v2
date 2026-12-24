@@ -8,7 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/left_early.dart';
 import '../home/home_controller.dart';
@@ -77,7 +77,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     final container = ProviderScope.containerOf(context);
     // The person told is the payer: for a child's lesson, the parent.
     final card = widget.details.card;
-    final told = shortName(card.payerName ?? card.learnerName);
+    final told = sentenceCase(firstNameOf(card.payerName ?? card.learnerName));
     try {
       final json = await container
           .read(apiClientProvider)

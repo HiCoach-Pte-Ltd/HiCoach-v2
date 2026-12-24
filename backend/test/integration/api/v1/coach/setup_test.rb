@@ -38,6 +38,32 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "About you: a coach writes it, reads it as typed, and empties it" do
+    patch_settings(:daniel, about: "  Junior squads since 2012.\r\n\r\nI play on clay.\n ")
+    assert_response :ok
+    assert_equal [ "Junior squads since 2012.\n\nI play on clay.", 2_000 ], [ body.dig("settings", "about"), body["about_max"] ]
+
+    patch_settings(:daniel, custom_times: false)
+    assert_equal "Junior squads since 2012.\n\nI play on clay.", body.dig("settings", "about"), "another setting leaves it"
+
+    patch_settings(:daniel, about: "  \n ")
+    assert_response :ok
+    assert_nil body.dig("settings", "about")
+    assert_nil coach_profiles(:daniel).reload.bio
+  end
+
+  test "About you: one over the limit, or that isn't text, is refused and nothing changes" do
+    coach_profiles(:daniel).update!(bio: "Junior squads.")
+    patch_settings(:daniel, about: "a" * 2_000)
+    assert_response :ok
+    patch_settings(:daniel, about: "a" * 2_001)
+    assert_response :unprocessable_entity
+    assert_equal [ "invalid_setting", "Keep About you to 2,000 characters. This has 2,001." ], [ error_code, error_message ]
+    patch_settings(:daniel, about: [ "a" ])
+    assert_response :unprocessable_entity
+    assert_equal 2_000, coach_profiles(:daniel).reload.bio.length
+  end
+
   test "a student who becomes a coach keeps being a student" do
     post "/api/v1/coach/profile", headers: auth(:lisa), as: :json
     assert_response :created
@@ -51,7 +77,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "cancellation_window_hours" => 24, "cancellation_night_before" => nil, "minimum_notice_hours" => 0,
                    "travel_minutes" => 0, "weather_step_minutes" => 15, "reschedule_times_limit" => nil,
                    "trips_start_from" => nil, "trips_start_place_id" => nil, "trips_start_address" => nil, "surcharge_tiers" => [], "surcharge_when_no_trip" => false, "tags" => [],
-                   "custom_times" => true, "confirm_same_time_accept" => true, "in_find_a_coach" => true }, body["settings"])
+                   "custom_times" => true, "confirm_same_time_accept" => true, "in_find_a_coach" => true, "about" => nil }, body["settings"])
     assert_equal [ "2 hours before", "4 hours before", "6 hours before", "12 hours before", "24 hours before", "48 hours before",
                    "72 hours before", "6 pm the night before", "7 pm the night before", "8 pm the night before",
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
