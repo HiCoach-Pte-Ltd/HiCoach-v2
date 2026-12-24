@@ -15,7 +15,8 @@ module Import
     #
     # The phone number becomes the login's WhatsApp number when it fits v2's format and the login has none
     # yet (note phone_did_not_fit otherwise). A login v2 already had keeps its own number and roles;
-    # "student" is added.
+    # "student" is added. A coach's doesn't move, though they are a student too (note coach_types_their_own_number): students see it,
+    # so the coach types it at their first sign-in, where they read who sees it (Joshua, 24 Dec 2026, P33).
     #
     # Under 18 by v1's birth date, with their own login (note under_18_with_own_login): the first sign-in asks for a
     # parent, who takes the login over (users.parent_needed, Identity::ParentTakesOver; note a_parent_is_asked_for).
@@ -71,7 +72,8 @@ module Import
 
         User.where(id: live.keys).where.not("'student' = ANY(roles)").update_all("roles = array_append(roles, 'student')")
         numbers = live.transform_values { |rows| rows.reverse.lazy.map { whatsapp(_1) }.find(&:itself) }
-        numbers.compact.group_by(&:last).each do |number, list|
+        coaches = User.where(id: CoachProfile.where(user_id: live.keys).select(:user_id), whatsapp_number: nil).ids
+        numbers.compact.except(*coaches).group_by(&:last).each do |number, list|
           User.where(id: list.map(&:first), whatsapp_number: nil).update_all(whatsapp_number: number)
         end
 
@@ -81,7 +83,8 @@ module Import
         record("students", learner_of, skipped)
         report.add("students", in_v1: students.size, written: new_learners.size, skipped: skipped.values.tally,
                                joined: joined.reject { |_, n| n.zero? },
-                               notes: { "phone_did_not_fit" => live.count { |user_id, rows| numbers[user_id].nil? && rows.any? { _1["phone_number"].present? } },
+                               notes: { "coach_types_their_own_number" => numbers.compact.slice(*coaches).size,
+                                        "phone_did_not_fit" => live.count { |user_id, rows| numbers[user_id].nil? && rows.any? { _1["phone_number"].present? } },
                                         "under_18_with_own_login" => under_18.size, "a_parent_is_asked_for" => asked }.reject { |_, n| n.zero? })
         learner_of
       end
