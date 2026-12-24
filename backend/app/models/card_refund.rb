@@ -64,12 +64,12 @@ class CardRefund < ApplicationRecord
   def held_at(time) = %w[starting failed].include?(status) && !(settled_at && settled_at < time) ? amount_cents : 0
 
   # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's,
-  # and waits for staff again. had: what the bank had.
+  # and waits for staff again. had: what the bank had. because: why it is the student's, when the bank didn't give it back.
   # shortcut: Airwallex's list has a first try that failed there with the whole amount, so the comparison (CompareBooks)
   # asks staff to look at that once; keep the first amount if that happens.
-  def list_again(had)
-    why = "#{Copy.money(had)} came back from the bank after staff had marked #{Copy.money(amount_cents)} as settled#{" (\"#{settled_note}\")" if settled_note}. " \
-          "It is the student's, unless they got it already"
+  def list_again(had, because = nil)
+    why = "#{because || "#{Copy.money(had)} came back from the bank"} after staff had marked #{Copy.money(amount_cents)} as settled#{" (\"#{settled_note}\")" if settled_note}. " \
+          "#{because ? "The bank's money covers less of it now. The rest" : 'It'} is the student's, unless they got it already"
     # shortcut: a distance charge's refund (LeftOverPayment) isn't split but gets smaller, because a second part would count as
     # what was earned. What staff had settled of it is then only in the reason; split it once more than one can be linked.
     return update!(amount_cents: had, settled_at: nil, settled_by: nil, settled_note: nil, hicoach_paid_cents: nil, failure_reason: why) if had == amount_cents || left_over_payment
