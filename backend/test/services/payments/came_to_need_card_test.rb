@@ -163,6 +163,29 @@ module Payments
       assert_equal [ [ "completed", nil ], [ "completed", 8000 ] ], [ third, fourth ].map { [ _1.reload.status, _1.unpaid_charge&.amount_cents ] }
     end
 
+    test "Lisa's own pages say by when the longer lesson needs a card, and nothing once she has one" do
+      credit(60)
+      lesson = confirmed_link
+      page = -> { Student::LessonPage.new(lesson.reload, lisa.reload, now: Time.current).add_card_line }
+      home = -> { Student::CardPage.missing_on_home(lisa.reload, now: Time.current) }
+      assert_equal [ nil, nil ], [ page.call, home.call ], "credit pays for all of it"
+
+      longer(lesson)
+      assert_equal "This lesson is cancelled if there is no card by Tue 15 Dec, 8:00 am. Add your card in Account, Your card.", page.call
+      assert_equal "Chloe's lesson with Daniel on Wed 16 Dec, 8:00 am is cancelled if there is no card by Tue 15 Dec, 8:00 am.", home.call[:line]
+
+      give_card(lisa)
+      assert_equal [ nil, nil ], [ page.call, home.call ]
+    end
+
+    test "with the check of the holds stopped, staff are told that no money is held for the longer lesson" do
+      credit(60)
+      lesson = longer(confirmed_link)
+      travel_to t("2026-12-15 12:00")
+      reports = capture_error_reports(MoneyWatchJob::LessonNotHeld) { MoneyWatchJob.perform_now }
+      assert_equal [ "Lesson #{lesson.id} is on and no money is held for it" ], reports.map { _1.error.message }
+    end
+
     test "with a card added in time it is held and charged like any other" do
       credit(60)
       lesson = longer(confirmed_link)

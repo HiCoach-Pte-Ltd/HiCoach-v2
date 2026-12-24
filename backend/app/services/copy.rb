@@ -61,7 +61,7 @@ module Copy
     "no_show_not_reportable" => "You can report once that your coach didn't show up, from 10 minutes into the lesson until it ends.",
     "class_no_show_not_reportable" => "You can report once for each place that your coach didn't show up, from 10 minutes into the class until it ends.",
     # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
-    "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
+    "lost_hold_answered" => "There's nothing to choose for this lesson any more: it's cancelled, you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
@@ -203,7 +203,8 @@ module Copy
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
-    "book_times" => "Pick at least one time, and no more than 12.",
+    "book_times" => "Pick at least one time.",
+    "book_times_most" => "Pick no more than 12 times.",
     "book_length" => "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h.",
     "book_overlap" => "Two of the times you picked overlap. Pick times that don't.",
     "book_custom_off" => "This coach doesn't take custom times. Pick one of the times shown.",
@@ -284,7 +285,9 @@ module Copy
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
-    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. We tell you then.",
+    # To a press that waited for the one before it, when that wait was stopped (Packages::Buy#locked).
+    "package_still_checked" => "A payment for this package is still being checked, so it may or may not go through. Look here again in a minute before you pay.",
     "package_bought_other_link" => "You bought this package through another link, and you have the credit. Nothing more is taken.",
     "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
     "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
@@ -308,6 +311,13 @@ module Copy
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
+  # A press on a page or screen that is older than somebody's change: nothing is overwritten unseen, and what is there
+  # now is shown with it. The same words in the app, on hicoach.app and in the admin panel.
+  # who: "Ana Ong". where: "on Wed 23 Dec 2026, 3:06 pm", "on another phone or computer".
+  def self.changed_since(who, where = nil)
+    "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
+  end
+
   def self.refusal(code)
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
@@ -645,7 +655,7 @@ module Copy
   # 5 -> "5 min", 60 -> "1 h", 75 -> "1 h 15 min".
   def self.duration(minutes)
     hours, rest = minutes.divmod(60)
-    [ ("#{hours} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
+    [ ("#{hours.to_fs(:delimited)} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
   end
 
   # A lesson's length before a noun: whole hours in hours, else minutes. 60 -> "1-hour",
@@ -686,6 +696,11 @@ module Copy
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
     "#{day(time)}, #{time(time)}"
+  end
+
+  # Until when something can be answered: "1:00 pm", or "Fri 25 Dec, 12:30 am" when that isn't the day it was asked on.
+  def self.until_time(time, asked_at:)
+    time.in_time_zone.to_date == asked_at.in_time_zone.to_date ? time(time) : day_time(time)
   end
 
   # "6:00 to 7:00 pm", or "11:30 am to 12:30 pm" across noon (times in Singapore time).
@@ -812,7 +827,14 @@ module Copy
   # The Account row's line and the coach's Schedule label, from the person's connection (CalendarConnection.of);
   # nil for none, and for a Google connection that lost its access, whose own "Access lost" line stands alone.
   CALENDAR_LABELS = { "google" => "Google Calendar connected", "iphone" => "Apple Calendar connected" }.freeze
-  def self.calendar_label(connection) = (CALENDAR_LABELS[connection.provider] if connection && !connection.access_lost?)
+  # An iPhone that hasn't sent for a day (HiCoach not opened, calendar access taken away, or a new phone) says since when:
+  # what the person added there since isn't known.
+  def self.calendar_label(connection, now: Time.current)
+    return if connection.nil? || connection.access_lost?
+    return "Apple Calendar: last sent #{day(connection.busy_read_at)}" if connection.iphone? && connection.busy_read_at&.before?(now - 1.day)
+
+    CALENDAR_LABELS[connection.provider]
+  end
 
   # The label on a busy block on the coach's Schedule, from the provider of the connection the busy times came
   # from (CalendarConnection.of), so the app never chooses; nil with no calendar connected.

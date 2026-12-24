@@ -209,6 +209,27 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_not Notification.exists?(kind: %w[time_taken reschedule_declined reschedule_withdrawn])
   end
 
+  # A lesson of S$70 became S$105 with a notice that said only how long it is (a month's notices, 24 Dec 2026).
+  test "another length says to whoever pays, and nobody else, how the lesson is now paid for" do
+    said = ->(user) { Push::Words.for(Notification.where(lesson: one_off, user: user).order(:created_at).last).body }
+    with_payments do
+      give_card(lisa)
+      ask(one_off, "2026-12-17 10:00")
+      change(one_off, minutes: 90)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 1 h 30 min long. S$120 is charged to your card when it ends. " \
+                   "The request to move it is closed.", said.(lisa)
+      [ tom, users(:daniel) ].each { assert_no_match(/S\$/, said.(_1)) }
+
+      travel_to(t(NOW)) { give_credit(lisa, 60) }
+      change(one_off, minutes: 120)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 2 h long. " \
+                   "Your 1 h of credit pays for part of it, and S$80 is charged to your card when it ends.", said.(lisa)
+
+      change(one_off, starts_at: t("2026-12-18 09:00"))
+      assert_no_match(/S\$/, said.(lisa), "only the day changed")
+    end
+  end
+
   test "a new place, or a change that is refused, leaves a waiting request as it is" do
     request = ask(one_off, "2026-12-17 10:00")
     with_places { change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1") }
@@ -245,9 +266,23 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal [ "Kallang Tennis Centre", "Court 3", 3000 ], [ one_off.location_name, one_off.location_detail, one_off.surcharge_cents ]
     assert_equal t("2026-12-16 10:00"), one_off.starts_at
     assert_equal "Kallang Tennis Centre", Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["location_name"]
-    assert_equal "HiCoach changed the place of Chloe's lesson on Wed 16 Dec, 10:00 am to Kallang Tennis Centre · Court 3, " \
-                 "so the distance charge is now S$30 a lesson.", Push::Words.for(Notification.find_by!(user: lisa, kind: "distance_charge_changed")).body
-    assert_not Notification.exists?(kind: "lesson_place_changed"), "HiCoach's own notice says the new place"
+    told = ->(user) { Push::Words.for(Notification.where(user: user).sole).body }
+    assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now at Kallang Tennis Centre · Court 3. " \
+                 "The distance charge is now S$30.", told.(lisa), "one notice, with the place and the charge"
+    assert_equal "HiCoach changed the lesson with Chloe on Wed 16 Dec, 10:00 am: it is now at Kallang Tennis Centre · Court 3.",
+                 told.(coach_profiles(:daniel).user), "the charge is told to whoever pays"
+  end
+
+  test "a place for a lesson booked with no distance charge is saved while Google can't measure trips, whatever the coach charges now" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach_profiles(:daniel).update!(trips_start_from: "1 Home Rd", trips_start_place: home, surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ])
+    with_places do
+      with_trips do |trips|
+        trips.down = true
+        change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1")
+      end
+    end
+    assert_equal [ "Kallang Tennis Centre", 0 ], [ one_off.reload.location_name, one_off.surcharge_cents ]
   end
 
   test "another court at the same place is told to the coach and the payer, naming it" do

@@ -87,7 +87,7 @@
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts to send now">
     <table class="admin-table">
-      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Asked</th><th>Where it stands</th><th></th></tr></thead>
+      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Asked</th><th>Where it stands</th><th>Actions</th></tr></thead>
       <tbody>
         <% @list.due.each do |row| %>
           <% withdrawal = row.withdrawal %>
@@ -118,6 +118,7 @@
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
+                  <input type="hidden" name="held_at" value="<%= withdrawal.held_at.iso8601(6) %>">
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>
@@ -200,7 +201,7 @@
     <h2 class="admin-subtitle">For a later Sunday</h2>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts for a later Sunday">
     <table class="admin-table admin-table-quiet">
-      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>To be paid on</th><th></th></tr></thead>
+      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>To be paid on</th><th>Actions</th></tr></thead>
       <tbody>
         <% @list.coming.each do |row| %>
           <% withdrawal = row.withdrawal %>
@@ -213,6 +214,7 @@
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
+                  <input type="hidden" name="held_at" value="<%= withdrawal.held_at.iso8601(6) %>">
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>

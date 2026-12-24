@@ -57,10 +57,25 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
                    "told" => "Sarah Chen and Lisa Moh have been told",
                    "resume" => "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan." }, body["done"])
     assert CoachHoliday.exists?(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-24", ends_on: "2026-12-27")
+
+    # Sent again it is set, with nothing more to cancel or tell.
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"), except: %w[set_at lessons students what_happens done])
+    assert_equal [ [], [] ], response.parsed_body.values_at("lessons", "students")
+    assert_nil response.parsed_body.dig("done", "told")
   end
 
-  test "test_second_call_changes_nothing" do
-    2.times { post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-12" }) }
+  test "sent again with a lesson booked in the holiday since: refused, as it wouldn't cancel that lesson" do
+    post_holiday({ starts_on: "2027-01-12", ends_on: "2027-01-12" })
+    assert_response :created
+    booked = create_confirmed(learner: :marcus, starts_at: t("2027-01-12 10:00"), ends_at: t("2027-01-12 11:00"))
+    post_holiday({ starts_on: "2027-01-12", ends_on: "2027-01-12" })
+    assert_response :conflict
+    assert_equal "confirmed", booked.reload.status
+  end
+
+  test "other days that share one with a holiday are refused" do
+    post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-12" })
+    post_holiday({ starts_on: "2027-01-11", ends_on: "2027-01-13" })
     assert_response :conflict
     assert_equal "holiday_overlaps", error_code
     assert_equal 1, CoachHoliday.where(starts_on: "2027-01-11").count
@@ -199,6 +214,39 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal "Holiday dates changed", response.parsed_body.dig("done", "title")
     assert_equal Date.new(2026, 12, 25), coach_holidays(:daniel_christmas).reload.ends_on
+  end
+
+  test "changed on another phone since the review: no lesson or money moves; read again, it does what the review says" do
+    travel_to(now) do
+      longer = { starts_on: "2026-12-24", ends_on: "2026-12-31" }
+      read = lambda do
+        get christmas_path("/change_preview"), params: longer, headers: auth(:daniel)
+        body = response.parsed_body
+        [ { seen_starts_on: body.dig("holiday", "starts_on"), seen_ends_on: body.dig("holiday", "ends_on") },
+          body.slice("back", "cancelled") ]
+      end
+      seen, = read.call
+      # On the other phone the holiday ends a day later.
+      Holidays::Change.new(coach_holidays(:daniel_christmas), starts_on: Date.new(2026, 12, 24), ends_on: Date.new(2026, 12, 28), now: now).call
+      booked = -> { [ Lesson, Cancellation, CreditUse, CardPayment, SeriesWeek, CoachHoliday, Notification ].map { |m| m.order(:id).map(&:attributes) } }
+      assert_no_changes(booked) do
+        patch christmas_path, params: longer.merge(seen), headers: auth(:daniel), as: :json
+        assert_equal [ 409, "holiday_changed", "Nothing was done: you changed this on another phone or computer, after you opened it. The dates now: Thu 24 – Mon 28 Dec." ],
+                     [ response.status, *response.parsed_body["error"].values_at("code", "message") ]
+        delete christmas_path, params: seen, headers: auth(:daniel), as: :json
+        assert_equal "holiday_changed", error_code
+      end
+
+      seen, said = read.call
+      patch christmas_path, params: longer.merge(seen), headers: auth(:daniel), as: :json
+      assert_response :ok
+      assert_equal said, response.parsed_body.slice("back", "cancelled")
+      assert_not_empty said["cancelled"]
+      assert_equal Date.new(2026, 12, 31), coach_holidays(:daniel_christmas).reload.ends_on
+      # Its answer lost, the same press again is no change on another phone.
+      patch christmas_path, params: longer.merge(seen), headers: auth(:daniel), as: :json
+      assert_response :ok
+    end
   end
 
   test "PATCH refuses a holiday that is over, bad dates and overlaps" do

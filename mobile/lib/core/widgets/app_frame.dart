@@ -152,6 +152,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance
       ..addListener(_showFocused)
+      ..addListener(_keepPlace)
       ..addEarlyKeyEventHandler(_keyFirst);
     // Each sign-in tells the server about this phone, for push, opens a
     // notice that is waiting for it, and brings Apple Calendar up to date
@@ -226,7 +227,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
       final asked = ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
-      if (wasHidden) _readScreens(asked, chats: true);
+      if (wasHidden) {
+        _readScreens(asked, chats: true);
+        ref.read(sessionControllerProvider.notifier).readAgain();
+      }
     }
   }
 
@@ -246,6 +250,45 @@ class _AppFrameState extends ConsumerState<AppFrame>
     ]) {
       Scrollable.ensureVisible(at, alignmentPolicy: edge);
     }
+  }
+
+  /// What last had the focus, and a button that had it until it was turned off
+  /// (it is sending), with what Flutter gave the focus to instead.
+  FocusNode? _last;
+  FocusNode? _off;
+  FocusNode? _instead;
+
+  /// A button that is sending turns off, and Flutter moves the focus to
+  /// something before it, often Back. Once the button is on again (Continue
+  /// became "Add package", or it was refused) the focus returns to it, unless
+  /// the person has moved it meanwhile.
+  void _keepPlace() {
+    final now = FocusManager.instance.primaryFocus;
+    final before = _last;
+    if (identical(now, before)) return;
+    _last = now;
+    _off?.removeListener(_backFromOff);
+    _off = _instead = null;
+    final at = before?.context;
+    if (at == null || !at.mounted || before!.canRequestFocus) return;
+    // After a tap nothing shows where the focus is, and on a phone a box that
+    // got it back would open the keyboard again.
+    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
+      return;
+    }
+    _off = before..addListener(_backFromOff);
+    _instead = now;
+  }
+
+  void _backFromOff() {
+    final button = _off!;
+    if (!button.canRequestFocus) return;
+    button.removeListener(_backFromOff);
+    _off = null;
+    if (!identical(FocusManager.instance.primaryFocus, _instead)) return;
+    // Enter pressed twice still presses it once (_keyFirst).
+    _pressed = _instead;
+    button.requestFocus();
   }
 
   /// What Enter or Space last pressed, and when.
@@ -361,7 +404,9 @@ class _AppFrameState extends ConsumerState<AppFrame>
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance
       ..removeListener(_showFocused)
+      ..removeListener(_keepPlace)
       ..removeEarlyKeyEventHandler(_keyFirst);
+    _off?.removeListener(_backFromOff);
     _router?.routerDelegate.removeListener(_changed);
     super.dispose();
   }

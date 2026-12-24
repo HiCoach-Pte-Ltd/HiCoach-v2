@@ -60,6 +60,7 @@ class HcClassCard extends StatelessWidget {
     required this.groupClass,
     this.onTap,
     this.next = false,
+    this.underWay = false,
     this.over = false,
   });
 
@@ -68,6 +69,9 @@ class HcClassCard extends StatelessWidget {
 
   /// The coach's next lesson or class: solid Emerald 500 with "Next".
   final bool next;
+
+  /// It has started: [next] then says "Now".
+  final bool underWay;
 
   /// The class has ended.
   final bool over;
@@ -87,7 +91,8 @@ class HcClassCard extends StatelessWidget {
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -119,6 +124,7 @@ class HcClassCard extends StatelessWidget {
                   timeColor: timeColor,
                   lengthColor: lengthColor,
                   next: next,
+                  underWay: underWay,
                   above: large,
                 ),
                 Expanded(

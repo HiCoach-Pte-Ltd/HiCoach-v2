@@ -92,6 +92,17 @@ module Payments
       { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
     end
 
+    # By when a booked lesson needs the card its payer doesn't have (waits_for_card?): said on their own pages
+    # whether or not a notice has gone yet (Student::LessonPage, CardPage). Nil when nothing cancels it for that: credit
+    # pays, it goes ahead whatever the card does (paid_at_once), or the week is sent as a link instead.
+    def self.needs_card_by(lesson, now)
+      return unless Payments.on? && lesson.status == "confirmed" && lesson.payer && waits_for_card?(lesson)
+      return if paid_at_once?(lesson) || Series::WeekAsLink.for?(lesson) || LostHold.payment_for(lesson) || lesson.card_payments.any?(&:held?)
+
+      by = PlaceHold.deadline(lesson)
+      by if by > now && Lessons::Payment.new(lesson, now: now).card_cents.positive?
+    end
+
     # The try on the card the payer has now that their bank said no to; nil when it wasn't tried yet.
     def self.declined_payment(lesson)
       card = PlaceHold.card_for(lesson.payer)

@@ -13,7 +13,7 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 
 - The live server is a second, separate set of the same parts as the test site, in Singapore, in a Google Cloud project of its own.
 - It costs roughly US$130 to US$200 a month. Google's Singapore price for the database couldn't be read.
-- **Your own time is about 1 hour 35 minutes, in eight steps** (Claude's estimate; the draft before this took about 3 hours). They don't have to be on one day.
+- **Your own time is about 1 hour 40 minutes, in eight steps** (Claude's estimate; the draft before this took about 3 hours). They don't have to be on one day.
 - Until step 6 the jobs are off: no lesson is charged, nobody is paid and no notice goes out. One thing does work without them: **somebody
   who books a lesson within 6 days has its price held on their card at once** ("What works while the jobs are off").
 - You start each release by hand: a version you type, or `newest` for what the test site runs.
@@ -24,13 +24,14 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 | 1. Make it | 10 minutes | 20 minutes. **Costs start here** | Your answers below, and Airwallex's approval of the real account |
 | 2. Six records at GoDaddy | 10 minutes | Up to an hour, for the certificate | Step 1 |
 | 3. Google, Apple and GitHub | 20 minutes | Claude's pull request | Step 1 |
-| 4. The first release | 10 minutes | 10 minutes | Steps 2 and 3 |
+| 4. The first release, then two more records at GoDaddy | 15 minutes | 20 minutes | Steps 2 and 3 |
 | 5. hicoach.app moves | 10 minutes | 15 minutes | No red line after step 4 |
 | 6. The word list, jobs on, what the reviewers need | 25 minutes | 10 minutes | Step 5, and the list of offensive words you approved |
 | 7. The alerts | 5 minutes | | Step 6 |
 | 8. A test restore | 5 minutes | 15 minutes | Step 1 |
 
 Afterwards, whenever you like, `bash live.sh check` lists what is right and what isn't. It changes nothing.
+Before the night, `bash live.sh ready` says whether everything for it is there (`cutover.md`, "Have beside you on the night").
 
 ## Questions for Joshua
 
@@ -84,7 +85,7 @@ It says what it will make and what that costs, and waits for you to type `yes`. 
 asks Airwallex whether the keys are right, which moves no money. Pressing Enter leaves a key for later (`bash live.sh keys` asks again). After the last question you can leave it
 alone, with the window open.
 
-**What you should see:** a list of `OK` lines, some `later`, none `RED`, then six records for step 2.
+**What you should see:** a list of `OK` lines, some `later`, none `RED`, then six records for step 2, and two that wait for step 4.
 
 **When a line is red:** it says what to do. If it doesn't, copy the list to Claude.
 
@@ -94,7 +95,7 @@ the database and the front door.
 ### 2. Six records at GoDaddy (10 minutes, then up to an hour of waiting)
 
 **GoDaddy → My Products → hicoach.app → DNS → Add new record**, six times, copied from the end of step 1 (`bash live.sh records` shows them
-again): four **CNAME** and two **A**. TTL: the shortest it offers.
+again): four **CNAME** and two **A**. TTL: the shortest it offers. The two **AAAA** records it shows below them wait for step 4.
 
 **Only add. Don't touch `@`, `www` or anything else that is there**: `@` and `www` are the website, and they move in step 5. If GoDaddy says that a record named
 `_acme-challenge` exists already, stop and send Claude a picture of the list.
@@ -148,7 +149,7 @@ runs, picked at random. The checks have been shorter since 23 Dec (#1160), and t
 
 **To undo it:** delete the variable, and take out the origins, domains and return addresses you added. All of it but the minutes above costs nothing.
 
-### 4. The first release (10 minutes, and 10 of waiting)
+### 4. The first release (15 minutes, and 20 of waiting)
 
 1. GitHub → **Actions → Live → Run workflow**, on `main`. Type `RELEASE LIVE` in the first box. **The jobs**: `off`. **Which version**: type `newest`, which is what
    the test site runs. Leave the rest as it is. Press **Run workflow**. Later, an empty box means the version that is live already.
@@ -168,6 +169,10 @@ runs, picked at random. The checks have been shorter since 23 Dec (#1160), and t
    ```
 
    **What you should see:** no `RED`. "The jobs are OFF" is right for now.
+7. **Two more records at GoDaddy, only when item 6 has no `RED`.** First ask Claude: "is #1485 in the version I released?" It lets many people behind one phone network sign in. If it isn't,
+   release `newest` once it is in. Then add the two **AAAA** records, `api` and `admin`, as `bash live.sh records` shows them. They are for phones that reach the internet by IPv6 ("Why two addresses",
+   below). After 10 minutes `bash live.sh check` says `OK` for both.
+   **To undo it:** delete the two. Phones then come by the A records, as before.
 
 **When the run is red:** "What may go wrong", below.
 
@@ -185,13 +190,15 @@ hicoach.app. v1's app talks to its own server, not to this address **(not checke
 1. `bash live.sh check` must say "hicoach.app's website and student pages both work through the front door". It opens eight addresses of both, and looks that the two files that let
    links open the app name the app. **If that line is red, stop.** Nothing has moved, so nothing is broken.
 2. In GoDaddy, take a picture of the whole record list. That picture is the way back.
-3. Change the **A** record named `@` to the fixed address (the value of your `api` record). If there are two, change one and delete the other. If there is an **AAAA**
-   record named `@`, delete it. Change `www` to an **A** record with the same address.
+3. Change the **A** record named `@` to the fixed address (the value of your **A** record `api`). If there are two, change one and delete the other. Change `www` to an
+   **A** record with the same address.
+4. Now the same for IPv6, straight after: the **AAAA** record named `@` gets the value of your **AAAA** record `api`. If there is none, add it. If there are two, delete the other. Add one for
+   `www` too. An old one that stays takes phones to the old place, whatever the A record says.
    **Leave every MX and TXT record, and `coach`, as they are**: MX is HiCoach's email.
-4. After 15 minutes open `https://hicoach.app` (the website), `https://hicoach.app/home` (sign-in) and `https://hicoach.app/explore` ("page isn't here", until the night), also on a
-   phone with Wi-Fi off. `bash live.sh check` then says "hicoach.app has moved to the front door".
+5. After 15 minutes open `https://hicoach.app` (the website), `https://hicoach.app/home` (sign-in) and `https://hicoach.app/explore` ("page isn't here", until the night), also on a
+   phone with Wi-Fi off. `bash live.sh check` then says "hicoach.app has moved to the front door", and the same for `www`.
 
-**To undo it:** put the records back as in the picture. It takes about 10 minutes to reach everyone.
+**To undo it:** put the records back as in the picture, and delete each AAAA record that isn't in it. It takes about 10 minutes to reach everyone.
 
 From here on, **never take the live server away while hicoach.app points to it**: the website goes through it. The script refuses.
 The website's "Student or parent" sign-in still opens the test site after this step, and stays so until the night ("Step 10, the website's sign-in", below): changed
@@ -200,6 +207,10 @@ now, it would lead visitors to join before the emptying.
 ### 6. The word list, jobs on, and what the reviewers need (25 minutes)
 
 Items 1 to 4 have to be done **before the apps are sent for review**.
+
+**First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
+before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
+A build from before that talks to the test site for good.
 
 1. **The list of offensive words.** Apple asks an app with a chat for a filter (its rule 1.2), and HiCoach's checks nothing until your list is on the live server. Save the list you
    approved as `words.txt`, one on each line. In Cloud Shell: the three dots → **Upload**, then the paste below, which deletes the upload once it is kept. **The list never
@@ -219,6 +230,9 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
 
    It says where to read their two passwords, which were made in step 1. Type them into the stores' forms (`joshua-steps.md`, O, item 3). Then sign in on
    your phone as each of the two, with the build for the stores.
+   **Then see one real push, between 8 am and 10 pm:** sign in as Coach Sample again, allow notifications, and close the app. In the panel open their chat with
+   Student Sample and send a line. It should show on your phone within a minute. Coach Sample's page in the panel, "Phone notices", says what happened to it. "Sent" means that
+   Google took it. "Failed", or no line at all: copy that part to Claude. The test site can't show this, because there the web server sends the pushes, and here the jobs worker does.
 4. **At least one real coach in Find a coach**, or the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
    "Show me in Find a coach" is on. Look in the app to see them: on the website that page is closed until the night.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
@@ -226,9 +240,6 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
 6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
    `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
-
-Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
-`https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
 The two sign-ins cost nothing, and the night's emptying removes them.
@@ -315,6 +326,8 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
+| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
+| Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
 | Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
@@ -328,9 +341,10 @@ Addresses of personal links are left out of Google's request list: step 1 sets t
 
 ## The night: the pastes for the live server
 
-These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
+These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal. **For a rehearsal** use the list in `cutover.md`, "The rehearsal, in clicks":
+it leaves out what stops the old app, turns the jobs on or releases v2.
 
-**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers of the last dress rehearsal, from its run's summary. Have them on
+**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers that `bash live.sh ready` prints. Have them on
 paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
 notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
@@ -515,9 +529,8 @@ used, **the job that charges lessons stops at that lesson and the ones after it 
 names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
-**Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (as `restore-test` does,
-with another name) and the server is then pointed at it. Everything written after that time is lost, and card payments made
-after it stay taken at Airwallex, so it is the last thing to try and never done alone.
+**Data was damaged, not the site.** Tell Claude first. The steps, and what they cost, are in `bad-days.md`, "The data is gone or wrong". Everything written
+after the time you go back to is lost, and Airwallex keeps what it took, so it is the last thing to try and never done alone.
 
 ## Taking it away again
 
@@ -546,7 +559,7 @@ Nothing from here on needs doing. It is for Claude, and for when you wonder why.
 | Jobs worker | Cloud Run worker pool `hicoach-live-jobs`: charges, holds, payouts, notices, calendars | 1, always on, 1 processor and 2 GB | 36 |
 | Database | Cloud SQL `hicoach-live`, PostgreSQL 17 | 1 processor of its own, 3.75 GB of memory, 20 GB of disk that grows by itself | 53 at Google's Iowa price. **Singapore: not checked**, and dearer |
 | Backups | Daily, kept 14 days, and a way back to any second of the last 7 days | | Under 10 (a guess: it grows with the data) |
-| Front door | A Google load balancer with one fixed address and one certificate | 2 rules | 18, plus about 2 US cents for each GB |
+| Front door | A Google load balancer with two fixed addresses and one certificate | 4 rules. Google asks the same for 1 to 5, and nothing for an address that a rule uses (its price pages, read 24 Dec 2026) | 18, plus about 2 US cents for each GB |
 | Files | Cloud Storage bucket `hicoach-live-media`: photos, videos, chat files | | 2 US cents for each GB kept, 12 for each GB looked at |
 | Keys | Secret Manager | 15 to 20 | About 1 |
 | Watching | Uptime checks, alerts and logs | 6 alerts | Under 2 |
@@ -588,6 +601,17 @@ student pages on. Reading the code, that would break them:
 - The server would see Firebase's address for every visitor. The limits on sign-in tries count by address.
 
 The load balancer passes everything through unchanged. The website stays on Firebase and is published as today.
+
+### Why two addresses
+
+Phone networks put many people behind one IPv4 address, and HiCoach counts sign-in tries by address. By IPv6 each phone has numbers of its own (HiCoach counts the first half of the address, the /64). So the
+front door has one of each, and each name at GoDaddy has two records: **A** for IPv4 and **AAAA** for IPv6.
+
+- **The server has to know both.** `LOAD_BALANCER_IPS` holds the two with a comma between them, the second as `/64`: Google's help says the front door may use any address of that range. If the
+  second were missing, everybody who comes by IPv6 would count as one person and be shut out together. `check` is red then.
+- **The certificate doesn't wait for them.** Google checks HiCoach's names by the four CNAME records, so a missing or wrong AAAA record doesn't stop it (from extracts of its help; the pages don't open
+  from Claude's machine). A wrong one does harm to people: their phones go to the wrong place. A missing one does none: they come by IPv4.
+- **So the order is:** the front door, then the first release, which tells the server both, then the AAAA records.
 
 **Don't follow `website/README.md`'s part about rewrites** (the lines about `firebase.json` under "When the backend is on Cloud Run"); it is older than this page. Followed, it would sign everybody out of the student pages.
 
@@ -680,7 +704,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 | `WEB_BASE_URL` | `https://hicoach.app` |
 | `ADMIN_HOST` | `admin.hicoach.app` |
 | `CORS_ORIGINS` | `https://coach.hicoach.app,https://hicoach-coach.web.app` |
-| `LOAD_BALANCER_IPS` | The front door's fixed address. The workflow looks it up |
+| `LOAD_BALANCER_IPS` | The front door's two fixed addresses, the IPv6 one as a `/64`. The workflow looks them up |
 | `AIRWALLEX_LIVE` | `1` |
 | `AIRWALLEX_APPLE_PAY`, `AIRWALLEX_GOOGLE_PAY`, `AIRWALLEX_PAYNOW` | `0` until each is set up in the real account (step 6), then `1`: `LIVE_APPLE_PAY`, `LIVE_GOOGLE_PAY`, `LIVE_PAYNOW` |
 | `MEDIA_BUCKET`, `MEDIA_SIGNER` | `hicoach-live-media`, and the server's own account |
@@ -693,7 +717,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people
@@ -735,7 +759,7 @@ for the picture, what it says and its dates.
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The release workflow.** It is a draft in `docs/deploy/live-workflow.yml`, outside `.github/workflows/`, so it can't run. Claude moves it after step 3.
-3. **One dress rehearsal of the whole night** on the empty live server, before the real one.
+3. **One dress rehearsal of the night's commands** on the empty live server, before the real one (`cutover.md`, "The rehearsal, in clicks").
 
 **Who can release.** The draft's first lines say how it is guarded. GitHub's own approval button ("Required reviewers") isn't used: it stops working on a private repository on
 our plan. The guard stops a slip and another person's press. It doesn't stop somebody who can change `main`, because the check is in a file on `main`. So `main` needs a rule that
@@ -750,6 +774,6 @@ On Claude's machine, 23 Dec 2026:
 - No key showed in what it prints. The database's password is the one that goes on a command line, and gcloud's own log is off.
 - Every command and option was read by Google's own command-line tool, which checks the words and not whether Google accepts them.
 
-**Only a real try can show:** whether Google accepts all of it together; whether the front door can be made before the web server; how long the certificate takes; whether Airwallex takes a webhook
+**Only a real try can show:** whether Google accepts all of it together; whether visitors by IPv6 are each seen as themselves (`check` looks for the opposite in the last hour's log); whether the front door can be made before the web server; how long the certificate takes; whether Airwallex takes a webhook
 for an address that doesn't answer; which of its two names GitHub gives this repository (both are let in); whether the two files that let links open the app come through
 the front door (`check` looks); and Singapore's prices.

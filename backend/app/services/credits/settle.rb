@@ -42,7 +42,7 @@ module Credits
       return 0 if Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app
 
       taken = Payments::TakenEarly.waiting(lesson) if lesson.persisted?
-      taken ? Payments::TakenEarly.credit_beside(lesson, taken.charged_cents, now: Time.current) : lesson.duration_minutes
+      taken ? Payments::TakenEarly.credit_beside(taken, lesson, now: Time.current) : lesson.duration_minutes
     end
 
     # What a lesson that is booked would hold once `call` has run, with credit the payer got since. Nothing is written.

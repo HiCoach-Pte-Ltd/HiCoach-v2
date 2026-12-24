@@ -44,7 +44,7 @@ module Coach
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, location_detail:, private_note:,
-                  status:, late_cancellation:, series:, weather_stopped: false, reschedule:, private_note_from: nil, rain: nil, money: nil,
+                  status:, late_cancellation:, series:, expired: false, new_student_title: nil, weather_stopped: false, reschedule:, private_note_from: nil, rain: nil, money: nil,
                   credit: nil, card_missing: false, now: Time.current)
       {
         id: id,
@@ -64,6 +64,11 @@ module Coach
         private_note_from: private_note_from,
         status: status,
         late_cancellation: late_cancellation,
+        # Cancelled because nobody answered in time: it was never booked, so the app says "Expired".
+        expired: expired,
+        # The title the coach typed, on a lesson for somebody new who has no name yet, so that two of them
+        # can be told apart; else nil.
+        new_student_title: new_student_title,
         # Weather stopped play (the coach's report, or a student's the coach accepted). The status is
         # unchanged (confirmed, then completed once charged); the app says "Stopped by weather" for both.
         weather_stopped: weather_stopped,
@@ -104,13 +109,18 @@ module Coach
                       location_name: @lesson.location_name, location_detail: @lesson.location_detail,
                       private_note: @lesson.coach_private_note.presence || @previous_note&.text,
                       private_note_from: @previous_note && Copy.day(@previous_note.from),
-                      status: @lesson.status, late_cancellation: late_cancellation?,
+                      status: @lesson.status, late_cancellation: late_cancellation?, expired: @lesson.expired?,
+                      new_student_title: new_student_title,
                       weather_stopped: @lesson.weather_report.present?, series: series,
                       reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money), credit: @credit,
                       card_missing: @card_missing, now: @now)
     end
 
     private
+
+    def new_student_title
+      @lesson.title.presence if @lesson.payer_id.nil? && @lesson.learner.name == LessonLinks::Create::NEW_STUDENT
+    end
 
     def late_cancellation?
       cancellation = @lesson.cancellation
