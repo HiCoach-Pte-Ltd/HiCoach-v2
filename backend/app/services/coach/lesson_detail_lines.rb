@@ -167,6 +167,8 @@ module Coach
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :taken_early then "It was taken before the lesson, and pays for it."
       when :taken_early_back then "It was taken before the lesson, so it came back to #{payer} as credit with you."
+      when :taken_early_part_back
+        "It was taken before the lesson. All but #{Copy.money(cents)} came back to #{payer} as credit with you. HiCoach settles the #{Copy.money(cents)} with #{payer}."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."

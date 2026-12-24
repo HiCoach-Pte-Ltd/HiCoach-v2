@@ -17,6 +17,8 @@ import 'package:material_ui/material_ui.dart'
         TextField,
         ValueKey;
 
+import 'package:hi_coach/core/widgets/typed_text.dart';
+
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -658,6 +660,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
+      expect(TypedText.asksBeforeRefresh, isFalse);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('Get set up'), findsOneWidget);
@@ -670,6 +673,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
+      expect(TypedText.asksBeforeRefresh, isTrue);
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
       expect(find.text('Leave without saving?'), findsOneWidget);

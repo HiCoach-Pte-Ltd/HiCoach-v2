@@ -391,50 +391,57 @@ class _HistoryRowTile extends StatelessWidget {
     final place = row.locationName;
     return HcPressable(
       onTap: onTap,
-      builder: (context, pressed) => Container(
-        color: pressed ? c.emerald50 : null,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space16,
-          vertical: HiCoachShape.space12,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    SgFormat.pastDay(start, now),
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                  ),
-                  Text(
-                    SgFormat.times(start, end),
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
-                  if (row.classTitle case final title?)
+      tapInBuilder: true,
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
+        container: true,
+        button: true,
+        onTap: onTap,
+        child: Container(
+          color: pressed ? c.emerald50 : null,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      title,
+                      SgFormat.pastDay(start, now),
+                      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                    ),
+                    Text(
+                      SgFormat.times(start, end),
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
-                  if (place != null)
-                    Text(
-                      place,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                ],
+                    if (row.classTitle case final title?)
+                      Text(
+                        title,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                    if (place != null)
+                      Text(
+                        place,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: HiCoachShape.space12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                row.outcome,
-                textAlign: TextAlign.end,
-                style: HiCoachText.label.copyWith(color: c.ink),
+              const SizedBox(width: HiCoachShape.space12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  row.outcome,
+                  textAlign: TextAlign.end,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

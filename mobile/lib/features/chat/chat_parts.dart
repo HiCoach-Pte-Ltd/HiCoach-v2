@@ -564,7 +564,8 @@ class ChatCardView extends StatelessWidget {
       onTap: tap,
       radius: BorderRadius.circular(HiCoachShape.radiusMd),
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         button: true,
         container: true,
         onTap: tap,
@@ -1051,7 +1052,8 @@ class ChatRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         onTap: onTap,

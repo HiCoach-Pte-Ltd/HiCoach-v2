@@ -291,7 +291,8 @@ class _Past extends StatelessWidget {
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: page != null,
         onTap: open,

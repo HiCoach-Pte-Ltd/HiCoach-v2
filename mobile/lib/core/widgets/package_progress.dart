@@ -38,6 +38,8 @@ class HcPackageProgress extends StatelessWidget {
             Semantics(
               label: 'Package progress',
               value: '${(fraction * 100).round()}%',
+              // The bar says its own bare number too: "70".
+              excludeSemantics: true,
               child: ClipRRect(
                 key: const ValueKey('package-bar'),
                 borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
@@ -133,12 +135,13 @@ class _OfferButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: _label,
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: BorderRadius.circular(HiCoachShape.radiusMd),
         onTap: onTap,
         builder: (context, pressed) => Container(
           key: const ValueKey('offer-package'),

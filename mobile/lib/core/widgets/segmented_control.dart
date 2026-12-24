@@ -261,7 +261,7 @@ class _Segment extends StatelessWidget {
             : (selected || pressed ? c.ink : (onDark ? c.greyOnDark : c.grey)),
       ),
     );
-    return Semantics(
+    return HcTapSemantics(
       role: SemanticsRole.tab,
       selected: selected,
       enabled: segment.enabled,
