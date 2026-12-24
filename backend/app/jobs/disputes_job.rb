@@ -18,6 +18,8 @@
 # shortcut: a list that can't be read only for the 90 days (1,000 disputes, a full page) is a line in the log, as the next
 # hour's shorter list comes. Read more than one page when that happens.
 class DisputesJob < ApplicationJob
+  include KeepsFailures
+
   OVER_AT_HOUR = 4
   OVER_FOR = 90.days
   # Refused for this long: about 24 tries, or two nights for one that is over.
@@ -44,19 +46,26 @@ class DisputesJob < ApplicationJob
   private
 
   def ask_about(ids)
+    known = CardDispute.where(airwallex_id: ids).pluck(:airwallex_id, :id).to_h
     ids.shuffle.each do |id|
+      take_up("CardDispute #{known[id]}")
       Payments::Chargeback.new(id, now: Time.current).call
       answered(id)
     rescue Payments::Unavailable => e
       Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
-      break if e.is_a?(Payments::OutOfReach)
+      failed(known[id], e)
+      break stop_early if e.is_a?(Payments::OutOfReach)
 
       @refused[id] = e
     rescue StandardError => e
       # An answer that can't be read: the disputes after it are still asked about.
       Rails.error.report(e, handled: true, context: { dispute_not_asked_after: id })
+      failed(known[id], e)
     end
   end
+
+  # For the panel's Timed work page. One HiCoach never heard of has no row to name, so the run says that it isn't done.
+  def failed(known, error) = known ? not_done("CardDispute #{known}", error) : stop_early
 
   def nightly? = Time.current.hour == OVER_AT_HOUR
 
@@ -99,12 +108,15 @@ class DisputesJob < ApplicationJob
   def never_heard_of
     ids = Payments.gateway.disputes_changed_since((nightly? ? OVER_FOR : LATELY).ago)
     if ids.all? then answered(LIST)
-    else @refused[LIST] = Payments::Unavailable.new("a dispute in it has no id")
+    else
+      stop_early
+      @refused[LIST] = Payments::Unavailable.new("a dispute in it has no id")
     end
     ids = ids.compact
     ids - CardDispute.where(airwallex_id: ids).pluck(:airwallex_id)
   rescue Payments::Unavailable => e
     Rails.logger.warn("DisputesJob: Airwallex's list of disputes not read: #{e.message}")
+    stop_early
     @refused[LIST] = e unless e.is_a?(Payments::OutOfReach)
     []
   end

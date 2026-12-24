@@ -105,6 +105,9 @@ void main() {
     await t.tap(find.text('Day'));
     await t.pumpAndSettle();
     await smallPhoneLargeText(t);
+    // The heading scrolls away there and the week is under it.
+    await t.drag(find.byType(NestedScrollView), const Offset(0, -300));
+    await t.pumpAndSettle();
     final heights = {
       for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
         t.getRect(find.text(day)).height.round(),

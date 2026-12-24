@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
 import 'earnings_models.dart';
@@ -223,9 +224,9 @@ class _Bars extends StatelessWidget {
                           ? null
                           : OverflowBox(
                               maxWidth: 64,
-                              child: Text(
+                              child: HcWholeText(
                                 m.label,
-                                maxLines: 1,
+                                alignment: Alignment.center,
                                 style: HiCoachText.caption.copyWith(
                                   color: picked == i ? c.ink : c.grey,
                                 ),
