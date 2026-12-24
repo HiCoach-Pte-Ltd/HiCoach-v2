@@ -8,7 +8,7 @@ ratings**, and **Target audience and content**. Answer from this table. Neither 
 | Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
 | Things people write that others see | Yes: coaches' profiles, photos and videos, the title and description of a group class, and reviews of coaches |
 | Reporting and blocking | Yes. A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
-| A filter that stops bad words | Built. It works once your list is on the live server (`docs/deploy/live.md`, `live-blocked-words`). Until then: none. It doesn't read a group class's words until your yes to Q18 (#1063) |
+| A filter that stops bad words | Built. It works once your list is on the live server (`docs/deploy/live.md`, `live-blocked-words`). Until then: none. It reads a group class's title and description, and booking notes, as well (#1063) |
 | Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
 | Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
 | Open web browsing | No |
