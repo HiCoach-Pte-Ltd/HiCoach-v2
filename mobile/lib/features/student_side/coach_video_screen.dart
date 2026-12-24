@@ -132,7 +132,7 @@ class _CoachVideoState extends ConsumerState<CoachVideoScreen> {
     );
   }
 
-  Widget _failure(HiCoachColors c) => Padding(
+  Widget _failure(HiCoachColors c) => SingleChildScrollView(
     padding: const EdgeInsets.all(HiCoachShape.margin),
     child: Column(
       mainAxisSize: MainAxisSize.min,

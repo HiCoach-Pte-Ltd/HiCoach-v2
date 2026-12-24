@@ -2,11 +2,13 @@
     data-busy, or "One moment") and another press sends nothing. The buttons aren't switched off, because a
     switched-off button's own value is left out of what is sent ("Yes, cancel the place"). A form that only opens a
     page (GET) is left alone. The page's own address goes along, so a form sent from a page that is out of date can
-    come back to it (Web::BaseController#out_of_date). Without JavaScript the forms work as before. %>
+    come back to it (Web::BaseController#out_of_date). When no answer has come after 30 seconds and the page is still here
+    (Stop was pressed, or the connection went in an app's own browser, which stays on the page), it says so and the button
+    works again: a form sent twice is done once. Without JavaScript the forms work as before. %>
 <p class="web-sr" role="status" id="web-sending"></p>
 <script>
   (function () {
-    var sent = null, button = null, words = null;
+    var sent = null, button = null, words = null, waiting = null, line = null;
     var said = document.getElementById("web-sending");
 
     // On the document, so it runs after a form's own check, which can stop it.
@@ -15,6 +17,8 @@
       if (event.defaultPrevented || form.method === "get") return;
       if (sent) { event.preventDefault(); return; }
       sent = form;
+      waiting = setTimeout(noAnswer, 30000);
+      if (line) line.remove();
 
       var from = document.createElement("input");
       from.type = "hidden";
@@ -33,9 +37,23 @@
       button.textContent = said.textContent;
     });
 
+    // As if come back to: every script on the page undoes what it did at the press.
+    function noAnswer() {
+      var pressed = button;
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      if (!pressed) return;
+      line = document.createElement("p");
+      line.className = "web-error";
+      line.setAttribute("role", "alert");
+      line.textContent = "No answer yet. Check your connection, then try again.";
+      var at = pressed.closest(".web-chat-compose, .web-box-buttons") || pressed;
+      at.parentNode.insertBefore(line, at);
+    }
+
     // Back to this page as the browser kept it: as it was before the press.
     window.addEventListener("pageshow", function () {
       if (!sent) return;
+      clearTimeout(waiting);
       sent.elements.sent_from.remove();
       if (button) button.removeAttribute("aria-busy");
       if (words !== null) button.innerHTML = words;

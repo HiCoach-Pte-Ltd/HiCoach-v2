@@ -39,7 +39,7 @@ class ApproveByChangedTest < ActiveJob::TestCase
       travel_to(near + 1.hour) do
         notice = notices.last
         assert_equal [ "Approve the payment for your lesson on Tue 12 Jan",
-                       "Your bank wants to approve S$80 for your lesson with Daniel on Tue 12 Jan, 10:00 am. #{by}" ], [ notice.title, notice.body ]
+                       "Your bank wants you to approve S$80 for your lesson with Daniel on Tue 12 Jan, 10:00 am. #{by}" ], [ notice.title, notice.body ]
         said = [ Push::Words.new(notice).message.body, Emails::Urgent.message(notice).lines.join(" "),
                  Student::LessonPage.new(@lesson.reload, sarah, now: Time.current).approve_line,
                  Student::Home.new(sarah, now: Time.current).to_approve.sole.home_line ]
@@ -71,7 +71,7 @@ class ApproveByChangedTest < ActiveJob::TestCase
       @lesson.update!(surcharge_cents: 1500)
       2.times { |n| run_at(now + 1.hour + n.minutes) }
       assert_equal [ [ "2026-12-14T10:00:00+08:00", 9500 ] ], told.drop(1)
-      assert_includes notices.last.body, "Your bank wants to approve S$95 for your lesson"
+      assert_includes notices.last.body, "Your bank wants you to approve S$95 for your lesson"
 
       @lesson.update!(surcharge_cents: 500)
       run_at(now + 2.hours)

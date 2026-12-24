@@ -57,6 +57,79 @@ class BlockedWordsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # What each service says to a listed word: the refusal's code, with the sentence that names the word.
+  def assert_asks(code)
+    refused = assert_raises(Requests::Refused, code) { yield }
+    assert_equal [ code, asks("banana") ], [ refused.code, refused.message ]
+  end
+
+  test "a class's words, a lesson's title and the notes the other side reads; not the coach's private note" do
+    now = t("2026-12-12 08:45")
+    travel_to now
+    typed = ->(more) { ActionController::Parameters.new(more) }
+    CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    a_class = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+                title: "Beginners' clinic", rates: [ { students: 1, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    a_link = { starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, sport_id: sports(:tennis).id, location_name: "Condo court",
+               court_booker: "student", student: { new: true } }
+    lesson = lessons(:chloe_dec_19)
+
+    with_list do
+      %i[title description prerequisite].each do |words|
+        assert_asks("class_text") { GroupClasses::Create.new(daniel, typed.(a_class.merge(words => "A banana")), now: now).call }
+      end
+      made = GroupClasses::Create.new(daniel, typed.(a_class), now: now).call
+      assert_asks("class_text") { GroupClasses::EditWords.new(made, typed.(title: "A banana"), now: now).call }
+      assert_equal "Beginners' clinic", made.reload.title
+
+      %i[title note_for_student].each do |words|
+        assert_asks("text_too_long") { LessonLinks::Create.new(daniel, typed.(a_link.merge(words => "A banana")), now: now).call }
+        assert_asks("text_too_long") { Lessons::EditDetails.new(daniel, lesson, typed.(words => "A banana"), now: now).call }
+        booked = { title: :title, note_for_student: :note }.fetch(words)
+        assert_asks("text_too_long") { Requests::Book.new(users(:marcus), daniel, times: [ t("2026-12-13 09:00") ], now: now, booked => "A banana").call }
+      end
+      assert_asks("reason_needed") { Reschedules::Ask.new(users(:lisa), lesson, times: [ t("2026-12-13 09:00") ], note: "A banana", now: now).call }
+
+      Lessons::EditDetails.new(daniel, lesson, typed.(private_note: "Bring a banana"), now: now).call
+      assert_equal "Bring a banana", lesson.reload.coach_private_note
+    end
+  end
+
+  test "the note with a cancellation, by the coach, the student and for a class: nothing is cancelled until it is changed" do
+    now = t("2026-12-12 08:45")
+    travel_to now
+    lesson = lessons(:chloe_dec_19)
+    CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    made = GroupClasses::Create.new(daniel, ActionController::Parameters.new(
+      starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+      title: "Beginners' clinic", rates: [ { students: 1, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ]
+    ), now: now).call
+    give_card(users(:marcus)) unless PaymentCard.exists?(user: users(:marcus))
+    GroupClasses::Join.new(made, users(:marcus), now: now, myself: true).call
+
+    with_list do
+      by_coach = ->(note) { Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", note: note, now: now).call }
+      a_class = ->(note) { GroupClasses::Cancel.new(daniel, made, scope: "this_class", reason: "other", note: note, now: now).call }
+      assert_no_difference [ -> { Cancellation.count }, -> { Notification.count } ] do
+        assert_asks("reason_needed") { by_coach.("You banana") }
+        assert_asks("reason_needed") { a_class.("You banana") }
+
+        # On hicoach.app: the same page again, with the word named and what was typed.
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+        post "/home/lessons/#{lesson.id}/cancel", params: { scope: "this_lesson", note: "You banana" }
+        follow_redirect!
+        assert_select "textarea[name=note]", text: /You banana/
+        assert_includes response.body, ERB::Util.html_escape(asks("banana"))
+      end
+      assert_equal %w[confirmed open], [ lesson.reload.status, made.reload.status ]
+
+      Lessons::CancelByStudent.new(users(:lisa), lesson, scope: "this_lesson", note: "Chloe is ill", now: now).call
+      a_class.("Court closed")
+      assert_not_equal "confirmed", lesson.reload.status
+      assert_equal "cancelled", made.reload.status
+    end
+  end
+
   test "a review, a name, a booking page address and a new sport" do
     with_list do
       Reviews::Allowed.stub(:call, true) do

@@ -146,13 +146,27 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     with_payments do
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ "Classes are paid by card. Nothing is taken when you add it.", "Add a card to join",
+      assert_equal [ "To add someone else to the class, add a card first. Nothing is taken when you add it.", "Add a card",
                      "https://hicoach.app/account/card?return_to=/g/#{group_class.display_code}" ],
                    body.dig("join", "blocked").values_at("line", "button", "web_url")
       send_join(group_class)
       assert_response :conflict
       assert_equal [ "card_needed", "Add a card before you join.", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ],
                    error.values_at("code", "message", "web_url")
+    end
+    assert_equal 1, group_class.reload.joined
+  end
+
+  test "a declined card carries the card page too, and nobody has joined" do
+    group_class = make_class
+    join_chloe(group_class)
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      send_join(group_class)
+      assert_response :conflict
+      assert_equal [ "card_declined", "Your card was declined, so nobody has joined. Change your card, then join again.",
+                     "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "message", "web_url")
     end
     assert_equal 1, group_class.reload.joined
   end
@@ -183,7 +197,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         send_join(group_class)
         assert_response :conflict
         place = group_class.places.paying.sole
-        assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
+        assert_equal [ "card_needs_approval", "Your bank wants you to approve this payment.",
                        "https://hicoach.app/account/pay/class/#{place.id}?return_to=%2Fg%2F#{group_class.display_code}" ],
                      error.values_at("code", "message", "web_url")
       end
@@ -402,7 +416,8 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       headers = tom_headers
       get path(group_class), headers: headers
       assert_equal [ "Beginners' clinic with Daniel Reyes.",
-                     "Chloe is in the class as soon as a place opens and it's their turn, and it's charged like any class." ], body["lines"]
+                     "Chloe is in the class as soon as a place opens and it's their turn, and it's charged to Lisa's card like any class." ], body["lines"]
+      assert_includes body["notes"].first["lines"].last, "After that Lisa pays for the place."
 
       answers = Array.new(2) do
         send_way(group_class, chloe, "tell", headers: headers)
@@ -411,7 +426,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       end
       assert_equal [ "Beginners' clinic with Daniel Reyes." ], body.dig("group_class", "lines")
       assert_equal answers.first, answers.last
-      assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
+      assert_equal [ "We'll tell you when there's a place for Chloe. Chloe won't join automatically.", "We'll tell you when there's a place for Chloe." ],
                    [ body["notice"], body.dig("group_class", "waits").sole["line"] ]
       assert_equal "tell", GroupClassWait.sole.way
 
@@ -437,7 +452,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         body
       end
       assert_equal answers.first, answers.last
-      assert_equal [ "joined", [] ], body["group_class"].values_at("state", "waits")
+      assert_equal [ nil, "joined", [] ], [ body["notice"], *body["group_class"].values_at("state", "waits") ]
       assert_equal [ held + 1, tom ], [ fake.held.size, CardPayment.open.find_by!(group_class_place: group_class.places.find_by!(learner: chloe)).payer ]
       assert_equal [ 1, 0 ], [ tom, lisa ].map { Notification.where(user: _1, kind: "class_place_given").count }
       assert_empty CardPayment.where(payer: lisa)
@@ -456,6 +471,21 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
     end
     assert_equal "tell", GroupClassWait.sole.way
+  end
+
+  test "changing to automatic with a place open and a declined card says that, not that they join later" do
+    group_class = make_class(capacity: 2)
+    [ lisa, users(:marcus), users(:priya) ].each { give_card(_1) }
+    with_payments do |fake|
+      %i[marcus priya].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call }
+      GroupClasses::JoinWaitingList.new(group_class, lisa, way: "tell", now: Time.current, child_names: [ "Chloe" ]).call
+      GroupClasses::Leave.new(group_class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      fake.decline_with = "insufficient_funds"
+      send_way(group_class, chloe, "automatic")
+      assert_response :ok
+      assert_equal "A place was open, but the payment couldn't be held, so Chloe didn't get it. Check your card, then join again.", body["notice"]
+      assert_equal [ "missed", 1 ], [ GroupClassWait.sole.status, group_class.reload.joined ]
+    end
   end
 
   # Chloe comes every week to a weekly class Lisa pays for, and Lisa gave up this week's place. Tom, Chloe's
