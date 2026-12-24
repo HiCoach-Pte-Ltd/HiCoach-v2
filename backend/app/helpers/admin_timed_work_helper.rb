@@ -1,5 +1,8 @@
 # The records on the panel's Timed work page, named and linked to where staff see them.
 module AdminTimedWorkHelper
+  # A no-break space keeps "am" or "pm" beside its hour where a narrow column wraps the time.
+  def timed_work_time(time) = sg_time(time)&.sub(/ (?=[ap]m\z)/, "\u00a0")
+
   def timed_work_record(record)
     case record
     when Lesson then link_to "Lesson on #{sg_time(record.starts_at)}, #{record.learner.name} with #{record.coach_profile.user.name}", admin_lesson_path(record)
