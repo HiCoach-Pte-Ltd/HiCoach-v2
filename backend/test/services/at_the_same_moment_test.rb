@@ -34,6 +34,22 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_empty @bank.captured
   end
 
+  test "Approve pressed twice at once for an owed lesson whose payment the bank has approved: it is paid once" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    anns.update!(status: "completed")
+    anns.card_payments.open.each { Payments::ReleaseHold.new(_1, now: now).call }
+    UnpaidCharge.create!(lesson: anns, payer: @ann, amount_cents: 8000, reason: "needs_approval")
+    press = -> { Payments::Approval.new(anns, ann, now: now).start }
+    intent = press.call.fetch(:intent_id)
+    @bank.approve(intent)
+    let_go = @bank.released.dup
+    # The second finds the hold that the first is taking the money of.
+    assert_equal({ "S$80 paid. Thank you." => 1, Copy.refusal("nothing_to_approve") => 1 }, as_the_card_is_held(press, press, asking: :capture).tally)
+    assert_equal [ [ [ intent, 8000 ] ], let_go, 1 ], [ @bank.captured, @bank.released, CoachEarning.where(lesson: anns).count ]
+  end
+
   test "one hour of credit and two lessons asked for at once: it pays for one, the card for the other" do
     CreditBatch.create!(payer: @ann, coach_profile: @mia, sport: @tennis, minutes: 60, source: "waiver", added_at: now, expires_on: Date.new(2027, 12, 1),
                         lesson: ask(@ben, "2027-01-08 10:00"))
