@@ -68,6 +68,68 @@ module Packages
       end
     end
 
+    test "turned off on a page read before it renewed, the package that followed is off: its price stays taken, and no more is" do
+      with_payments do |fake|
+        first = buy(fake)
+        book(10)
+        second = first.reload.renewal
+        AutoRenew.off(first)
+        said = "Your 10 hours of tennis won't renew again. It had already renewed on Sat 12 Dec: S$955 was charged to your card."
+        assert_equal [ said, false ], [ AutoRenew.notice(first), second.reload.auto_renew ]
+        book(10)
+        assert_equal [ [ 95_500 ], nil, 0 ], [ fake.captured.map(&:last), second.reload.renewal, CardRefund.count ]
+
+        # "Turn on" on such a page turns nothing on, and never says that it renews.
+        refused = assert_raises(Requests::Refused) { AutoRenew.on(first, sarah, now: now, shown_cents: nil) }
+        assert_equal [ "package_renew_closed", false ], [ refused.code, second.reload.auto_renew ]
+      end
+    end
+
+    test "a page two renewals old turns the last one off; one she bought by hand still renews" do
+      with_payments do |fake|
+        first = buy(fake)
+        2.times { book(10) }
+        last = first.reload.renewal.renewal
+        by_hand = buy(fake)
+        AutoRenew.off(first)
+        assert_equal [ false, true ], [ last.reload.auto_renew, by_hand.reload.auto_renew ]
+        assert_match(/won't renew again\. It had already renewed on Sat 12 Dec: S\$955 was charged/, AutoRenew.notice(first))
+      end
+    end
+
+    test "turned off while the card is being asked: it says so, and the new package doesn't renew" do
+      with_payments do |fake|
+        first = buy(fake)
+        said = nil
+        ask = fake.method(:confirm_hold)
+        fake.stub(:confirm_hold, lambda { |*args, **with|
+          AutoRenew.off(PackagePurchase.find(first.id))
+          said = AutoRenew.notice(first)
+          ask.call(*args, **with)
+        }) { book(10) }
+        assert_equal "Your 10 hours of tennis is renewing now: S$955 is taken if your card is accepted. It won't renew again after that.", said
+        assert_equal [ "paid", false ], [ first.reload.renewal.status, first.renewal.auto_renew ]
+      end
+    end
+
+    test "turned off after a renewal Airwallex wouldn't cancel: when it took that payment after all, it renews no more" do
+      with_payments do |fake|
+        first = buy(fake)
+        fake.needs_action = true
+        fake.stub(:release, ->(*) { raise Payments::Unavailable }) { book(10) }
+        renewal = first.reload.renewal
+        assert_equal [ "starting", "needs_approval" ], [ renewal.status, renewal.failure_code ]
+        AutoRenew.off(first)
+        fake.needs_action = false
+        fake.intent_becomes(renewal.intent_id, "SUCCEEDED")
+        Buy.settle(renewal.reload, now: now)
+        assert_equal [ "paid", false ], [ renewal.reload.status, renewal.auto_renew ]
+        fake.captured.clear
+        book(10)
+        assert_empty fake.captured
+      end
+    end
+
     test "with 1 hour left she is told once, and booking the last hour buys the package again with her card" do
       with_payments do |fake|
         first = buy(fake)
@@ -96,7 +158,7 @@ module Packages
     # What the page says under "Renew automatically" before she buys, against what her card then pays.
     test "the page says she is asked first once the price is raised, and booking the last hour then takes nothing" do
       link = PackageLink.create!(coach_profile: daniel, package: @package)
-      assert_match(/at Daniel's price then\. If Daniel has raised it, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
+      assert_match(/again, if Daniel's price is the same or lower\. If it has gone up, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
@@ -129,6 +191,36 @@ module Packages
         book(1)
         assert_equal [ 90_000 ], fake.captured.map(&:last)
         assert_match(/ It last renewed on \w+ \d+ Dec for S\$900\.\z/, on_home.renewals.sole.line)
+      end
+    end
+
+    # A renewal lasts as long as the package does now, which can be shorter than the credit she bought before.
+    test "the notice says until when the new credit lasts, and next year Home says which year it renewed in" do
+      with_payments do |fake|
+        buy(fake)
+        @package.update!(expiry_weeks: 26)
+        book(3, 3, 3, 1)
+        batch = PackagePurchase.where.not(renewed_from_id: nil).sole.credit_batch
+        assert_operator batch.expires_on, :<, 27.weeks.from_now.to_date
+        assert_equal "The new credit lasts until #{Copy.day_year(batch.expires_on)}.", Push::Words.for(told("package_renewed").sole).body[/The new credit.*/]
+        travel_to t("2027-01-04 09:00")
+        assert_match(/ It last renewed on \w+ \d+ Dec 2026 for S\$955\./, on_home.renewals.sole.line)
+      end
+    end
+
+    # The coach never sent it, so the list says who did and who it is for.
+    test "a link made because the package didn't renew has her name on the coach's list, as sent by HiCoach" do
+      with_payments do |fake|
+        buy(fake)
+        fake.decline_with = "issuer_declined"
+        book(3, 3, 3, 1)
+        listed = -> { Coach::PackageLinks.new(daniel, now: Time.current).call }
+        day = Copy.day(Time.current)
+        link = listed.call.find { _1[:status] == "waiting" }
+        assert_equal [ sarah.name, "Sent by HiCoach #{day} · not bought yet" ], link.values_at(:student, :line)
+        travel_to t("2027-01-04 09:00")
+        assert_equal "Sent by HiCoach #{day} 2026 · not bought yet", listed.call.find { _1[:status] == "waiting" }[:line]
+        assert_match(/\ABought \w+ \d+ Dec 2026 for S\$955\z/, listed.call.find { _1[:status] == "bought" }[:line])
       end
     end
 
@@ -489,6 +581,52 @@ module Packages
       lesson
     end
 
+    # The package's page takes nothing while she owes (package_owed), so nothing may tell her to buy it again there.
+    test "while she owes something, every place that offers the package again says what is owed and leads to Your card" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        link = PackageLink.create!(coach_profile: daniel, package: @package, payer: sarah)
+        tell = lambda do
+          travel 1.minute
+          kinds = %w[price_changed no_card not_finished].map { [ "package_renewal_stopped", { reason: _1 } ] } +
+                  [ [ Buy::LET_GO_KIND, {} ], [ "package_renewal_declined", {} ], [ "package_renewal_needs_approval", {} ] ]
+          kinds.map do |kind, more|
+            Notify.record(user: sarah, kind: kind, data: { purchase_id: purchase.id, coach_name: daniel.user.name, hours: 10, sport_name: "Tennis",
+                                                           price_cents: 95_500, link_url: link.url }.merge(more))
+            Notification.where(user: sarah, kind: kind).order(:created_at, :id).to_a.find { !@seen&.include?(_1.id) }.tap { (@seen ||= []) << _1.id }
+          end
+        end
+        offers = /buy it again|Open the package, pay/
+        owed = "You have S$366.04 to pay before you can buy a package: see Your card."
+        home = -> { on_home.not_renewed.map { [ _1.line, _1.button, _1.path ] } }
+
+        first = tell.call.map { Push::Words.for(_1) }
+        first.each { assert_match offers, _1.body }
+        assert_equal [ "/my/package-links/#{link.display_code}" ], first.map(&:address).uniq
+        home.call.each { |line, _, path| assert_match offers, line; assert_equal "/p/#{link.display_code}", path }
+
+        charge = UnpaidCharge.create!(package_purchase: purchase, payer: sarah, amount_cents: 36_604, reason: "package_disputed")
+        # Home says how it is now, also of what she was told before.
+        home.call.each do |line, button, path|
+          assert_no_match offers, line
+          assert_equal [ true, "See what's owed", "/account/card" ], [ line.end_with?(" #{owed}"), button, path ]
+        end
+        notices = tell.call
+        notices.map { Push::Words.for(_1) }.each do |words|
+          assert_no_match offers, words.body
+          assert_equal [ true, WebAddress.url("account/card") ], [ words.body.end_with?(" #{owed}"), words.address ]
+        end
+        notices.last(2).each do |notice|
+          email = Emails::Urgent.message(notice)
+          assert_equal [ "Your package with Daniel didn't renew", owed, "See what's owed", WebAddress.url("account/card") ],
+                       [ email.subject, email.lines.last, email.button, email.url ]
+        end
+
+        charge.update!(paid_at: Time.current, paid_to: "hicoach")
+        home.call.each { |line, _, path| assert_match offers, line; assert_equal "/p/#{link.display_code}", path }
+      end
+    end
+
     test "an unpaid lesson whose late card payment is already held is left to the card, and paying owed lessons twice pays once" do
       with_payments do |fake|
         first = buy(fake)
@@ -611,9 +749,9 @@ module Packages
         shown = -> { Coach::Wallet.new(coach, now: now).call }
         assert_match(/, less S\$66\.11 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
         CoachEarning.create!(coach_profile: coach, source: "refund", amount_cents: -8_000, earned_at: now)
-        assert_equal "You owe S$80 for a payment that went back to a student and HiCoach's part of a promo code. " \
+        assert_equal "You owe S$80 for a payment a student gets back and HiCoach's part of a promo code. " \
                      "It comes off your next earnings, and you can withdraw again once it's cleared.", shown.call[:owed_line]
-        assert_match(/, less S\$66\.11 for a payment that went back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        assert_match(/, less S\$66\.11 for a payment a student gets back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
       end
     end
 

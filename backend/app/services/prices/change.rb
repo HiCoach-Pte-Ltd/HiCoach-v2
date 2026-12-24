@@ -5,7 +5,9 @@ module Prices
   # that a new change replaces or takes back. A rise for new bookings is also told to the students
   # of one-off lessons already booked, whose lessons keep their price, and of recurring classes it
   # doesn't reach, whose price the coach kept. A new change for a class replaces the rise planned for
-  # it. Everything but a drop is also emailed, one email a person (Emails::PriceChange).
+  # it; one already waiting for this same rise is left as it is and its student isn't told again, so the
+  # same change sent twice (its answer was lost) tells everyone once. Everything but a drop is also
+  # emailed, one email a person (Emails::PriceChange).
   #
   # Setting a sport's first rate (the set-up path's Rate step) reaches nothing else.
   class Change
@@ -29,7 +31,9 @@ module Prices
         coach_sport.update!(hourly_rate_cents: plan.rate_cents)
         # A package priced as a discount off the rate follows it (Joshua, 20 Dec 2026).
         packages = Package.follow_rate!(coach_sport)
-        next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings.", *Lines.packages(packages) ] unless change
+        if change.nil? && plan.chosen.empty?
+          next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings.", *Lines.packages(packages) ]
+        end
 
         counts = Hash.new(0)
         plan.chosen.each { counts[reach(plan, change, _1)] += 1 }
@@ -47,16 +51,24 @@ module Prices
     private
 
     def record(plan)
-      return if plan.chosen.empty? && (plan.previous_rate_cents.nil? || plan.previous_rate_cents == plan.rate_cents)
+      changed = plan.chosen.reject { waiting_for_it?(plan, _1) || (plan.kind(_1) == "same" && !_1.next_rate_cents) }
+      return if changed.empty? && [ nil, plan.rate_cents ].include?(plan.previous_rate_cents)
 
-      rises = plan.chosen.any? { plan.kind(_1) == "rise" }
+      rises = changed.any? { plan.kind(_1) == "rise" }
       PriceChange.create!(coach_profile: @coach, sport: plan.coach_sport.sport, rate_cents: plan.rate_cents,
                           previous_rate_cents: plan.previous_rate_cents, applies_to: plan.applies_to,
                           rises_from: (plan.rises_from if rises))
     end
 
+    # Told already: the series waits for this rate from this day.
+    def waiting_for_it?(plan, series)
+      series.next_rate_cents == plan.rate_cents && series.next_rate_from == plan.rises_from
+    end
+
     # What reaching the series was: "rise", "drop" or "same".
     def reach(plan, change, series)
+      return "rise" if waiting_for_it?(plan, series)
+
       planned_rate = series.next_rate_cents
       SeriesRates.undo_rise(series)
       rate = series.rate_cents

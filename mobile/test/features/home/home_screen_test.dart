@@ -544,6 +544,13 @@ void main() {
     expect(find.text(r'-S$1,800'), findsOneWidget);
     expect(find.text(r'-S$4 pending'), findsOneWidget);
     expect(find.text(r'-S$80'), findsOneWidget);
+    // Said as minus: a screen reader can pass over the sign.
+    for (final said in [r'S$1,800', r'S$4 pending', r'S$80']) {
+      expect(
+        find.bySemanticsLabel(RegExp('minus ${RegExp.escape(said)}')),
+        findsOneWidget,
+      );
+    }
     // No bar towards the best month from below zero.
     expect(find.textContaining('of your best month'), findsNothing);
     expect(find.text("Couldn't load your day."), findsNothing);

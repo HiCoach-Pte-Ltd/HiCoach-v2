@@ -160,6 +160,14 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 8000, 6000 ], rates(:chloe_jan_2, :ravi_nair_dec_28)
   end
 
+  test "a weekly lesson that has ended keeps its price, and its student isn't told" do
+    recurring_series(:chloe_saturdays).update!(status: "ended")
+    at_sample_time { change_rate(7000, applies_to: "all_series") }
+    assert_includes body["lines"], "2 weekly lessons go down to S$70 an hour from the next lesson. Their students have been told."
+    assert_equal [ 8000, 8000, 7000 ], rates(:chloe_today, :chloe_jan_2, :ravi_nair_dec_14)
+    assert_not Notification.exists?(user: users(:lisa), kind: "price_drop")
+  end
+
   test "a new rate for new bookings only leaves every recurring class as it is" do
     at_sample_time { change_rate(9000) }
     assert_response :ok
@@ -193,10 +201,17 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal 3, Notification.where(kind: "price_rise_cancelled").count
     assert_equal 9000, @tennis.reload.hourly_rate_cents
 
-    at_sample_time { delete "/api/v1/coach/price_changes/#{planned['id']}", headers: auth(:daniel) }
-    assert_equal [ 409, "not_planned" ], [ response.status, error_code ]
+    at_sample_time { assert_same_when_sent_again }
     delete "/api/v1/coach/price_changes/#{planned['id']}", headers: auth(:new_coach)
     assert_response :not_found
+  end
+
+  test "a rise that has started can't be called off" do
+    at_sample_time { change_rate(9000, applies_to: "all_series") }
+    rise = PriceChange.sole
+    travel_to(t("2026-12-27 00:05")) { delete "/api/v1/coach/price_changes/#{rise.id}", headers: auth(:daniel) }
+    assert_equal [ 409, "not_planned" ], [ response.status, error_code ]
+    assert_nil rise.reload.cancelled_at
   end
 
   test "a new change for a class replaces its planned rise" do

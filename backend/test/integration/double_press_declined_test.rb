@@ -163,4 +163,52 @@ class DoublePressDeclinedTest < ActionDispatch::IntegrationTest
     assert_equal [ [ 200, SENT, Lesson.find_by!(created_via: "skipped_week").id ] ] * 2, answers
     assert_equal held + 1, @bank.held.size
   end
+
+  # Ann's page says credit pays, on the credit's last day. Both presses wait for Mia's lock as midnight passes.
+  def press_twice_past_midnight(first, second)
+    travel_to t("2027-01-05 23:59:50")
+    go = gate
+    busy = hold_lock_of(@mia, go)
+    sides = [ first, second ].each_with_index.map do |press, i|
+      on_its_own_connection(&press).tap { wait_until("it waits for Mia's lock") { waiting_for_a_coach == i + 1 } }
+    end
+    travel_to t("2027-01-06 00:00:05")
+    go << true
+    assert_equal [ :done ] * 3, [ busy, *sides ].map { _1.join(15)&.value }
+    ActiveRecord::Base.connection.clear_query_cache
+    assert_equal 0, advisory_locks, "a lock was left behind"
+  end
+
+  test "pressed twice as the credit that pays ends: the first books nothing, and the second says the same" do
+    page = "/home/weeks/#{skipped_week}"
+    post "/api/v1/sessions", params: { email: @ann.email, password: "correct-horse" }, as: :json
+    headers = bearer(response.parsed_body.fetch("token"))
+    credit = CreditBatch.create!(payer: @ann, coach_profile: @mia, sport: @tennis, source: "moved", minutes: 60, added_at: 3.weeks.ago, expires_on: Date.new(2027, 1, 5))
+    before = [ Lesson.count, CreditUse.count, Notification.count, @bank.held.size ]
+    after = -> { [ Lesson.count, CreditUse.count, Notification.count, @bank.held.size ] }
+    changed = Copy.refusal("book_price_changed")
+
+    one, two = tab, tab
+    book = ->(session) { -> { session.post "/mia-seah/book", params: { times: [ "2027-01-07T10:00:00+08:00" ], shown_cents: 0 } } }
+    press_twice_past_midnight(book.(one), book.(two))
+    assert_equal [ changed ] * 2, [ error_in(one), error_in(two) ]
+    assert_equal before, after.call
+
+    ask = ->(session) { -> { session.post page, params: { times: [ "2027-01-07T15:00:00+08:00" ], shown_cents: 0 } } }
+    press_twice_past_midnight(ask.(one), ask.(two))
+    assert_equal [ changed ] * 2, [ error_in(one), error_in(two) ]
+    assert_equal [ "http://www.example.com#{page}" ] * 2, [ one, two ].map { _1.response.location }
+    assert_equal before, after.call
+
+    one, two = open_session, open_session
+    ask = ->(session) { -> { session.post "/api/v1/student/skipped_weeks/#{page.split("/").last}", params: { times: [ "2027-01-07T15:00:00+08:00" ], shown_cents: 0 }, headers: headers, as: :json } }
+    press_twice_past_midnight(ask.(one), ask.(two))
+    assert_equal [ [ 409, "book_price_changed", changed ] ] * 2, [ one, two ].map { [ _1.response.status, *_1.response.parsed_body["error"].values_at("code", "message") ] }
+    assert_equal [ before, 60 ], [ after.call, credit.reload.left_minutes ]
+
+    # The amount the page has now books once, held on the card.
+    one, two = tab, tab
+    press_twice(book_in(one), book_in(two))
+    assert_equal [ before.first + 1, before.last + 1 ], [ Lesson.count, @bank.held.size ]
+  end
 end

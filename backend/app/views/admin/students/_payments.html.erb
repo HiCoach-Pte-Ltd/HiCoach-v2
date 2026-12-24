@@ -21,7 +21,7 @@
                 <%= left.settled? ? "settled by #{left.settled_by&.name}, #{sg_time(left.settled_at)}" : link_to("settle it on Unpaid", admin_unpaid_lessons_path) %>
               <% end %>
               <% row.card_refunds.sort_by(&:created_at).each do |refund| %>
-                <br><%= refund.done? ? "Given" : "Giving" %> back <%= Copy.money(refund.amount_cents) %>, decided <%= sg_time(refund.created_at) %>: <%= refund.standing %>
+                <br>Refund of <%= Copy.money(refund.amount_cents) %>, decided <%= sg_time(refund.created_at) %>: <%= refund.standing %>
               <% end %>
               <% row.card_disputes.sort_by(&:opened_at).each do |dispute| %>
                 <br><%= Copy.money(dispute.amount_cents) %> disputed with their bank, <%= sg_time(dispute.opened_at) %>:

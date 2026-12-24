@@ -199,6 +199,228 @@ module Packages
       assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
     end
 
+    # --- Her bank has the payment, or asks about it ---
+
+    DUE = "S$640.59 is due to you: what that credit was worth, without HiCoach's fee. It can't go back to your card while your bank " \
+          "looks at your dispute of this payment. We tell you when that changes.".freeze
+    MONEY = "S$640.59 for your 7 h of tennis credit with Daniel".freeze
+
+    # Sarah used 3 of the 10 hours, her bank asks about the payment (or has part of it), and Daniel is removed.
+    def removed_while_disputed(stage: "RFI", status: "REQUIRES_RESPONSE", cents: 95_500)
+      purchase = buy(payout: "upfront")
+      %w[2026-12-02 2026-12-03 2026-12-04].each { play("#{_1} 13:00") }
+      travel_to now - 1.hour
+      bank(purchase, stage, status, cents)
+      remove
+      send_refunds
+      purchase
+    end
+
+    def bank(purchase, stage, status, cents = 95_500)
+      @fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+
+    def later(time = 1.day, &) = travel_to(Time.current + time, &)
+    def heard = told(sarah).order(:created_at).map { Push::Words.new(_1).message.body }
+    def send_again(refund)
+      Payments::SendRefund.again!(refund, by: nina)
+      CardRefundsJob.perform_now
+    end
+
+    test "her bank asks about the payment: she reads that the money waits, staff send it once the bank drops it, and she is told then" do
+      purchase = removed_while_disputed
+      refund = refunds(purchase).sole
+      assert_equal [ "failed", 64_059, [ -64_059 ] ], [ refund.status, refund.amount_cents, taken_off(purchase) ]
+      assert_empty sent
+      assert_empty Notification.where(kind: "refund_failed"), "one notice of it, not two"
+      assert_equal [ "Daniel Reyes is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. #{DUE}" ], heard
+      assert_includes CardRefund.waiting_for_staff, refund, "staff read it on Disagreements"
+
+      later
+      3.times { CardRefundsJob.perform_now }
+      assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: nina) }
+      bank(purchase, "RFI", "REVERSED")
+      CardRefundsJob.perform_now
+      assert_equal [ [], 1 ], [ sent, heard.size ], "it isn't sent by itself, so she isn't told that it is"
+
+      later
+      send_again(refund.reload)
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ [ purchase.intent_id, 64_059 ] ], sent
+      assert_equal [ "#{MONEY} is going back to the card you paid with. It can take a few days to show." ], heard.drop(1)
+      assert_equal [ "Money for your credit with Daniel", "/my/packages" ], Push::Words.new(told(sarah).order(:created_at).last).message.then { [ _1.title, _1.address ] }
+    end
+
+    test "her bank drops it and Airwallex then refuses the refund: she is told that it couldn't be sent, once" do
+      purchase = removed_while_disputed
+      later
+      bank(purchase, "RFI", "REVERSED")
+      @fake.refuse_refund = true
+      2.times { send_again(refunds(purchase).sole) }
+      assert_equal [ "S$640.59 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with." ],
+                   Notification.where(user: sarah, kind: "refund_failed").map(&:body)
+      assert_equal [ 1, [] ], [ heard.size, sent ]
+    end
+
+    test "her bank gives her the whole payment: she is told that HiCoach sends nothing as well, once" do
+      purchase = removed_while_disputed
+      later
+      bank(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal 1, heard.size, "the bank can still give it back to HiCoach"
+      later
+      2.times { bank(purchase, "CHARGEBACK", "LOST") }
+      assert_equal [ "Your bank gave you back the S$955 you paid, so the #{MONEY} isn't sent as well." ], heard.drop(1)
+
+      later
+      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "The bank paid all of it.", by: nina, now: Time.current)
+      assert_equal [ 2, [] ], [ heard.size, sent ]
+      # The bank gave S$955, of which Sarah owes the 3 hours she used: S$640.59 and HiCoach's fee are what is left.
+      assert_equal 95_500 - 64_059 - 3_988, UnpaidCharge.find_by!(package_purchase: purchase).amount_cents
+      # Daniel received S$915.12 and gave back S$640.59: the dispute took nothing more.
+      assert_equal 27_453, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+    end
+
+    test "an enquiry that never ends: she is told once staff have settled it by hand" do
+      purchase = removed_while_disputed
+      later
+      bank(purchase, "RFI", "EXPIRED")
+      assert_equal 1, heard.size
+      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Refunded in Airwallex's web app.", by: nina, now: Time.current)
+      assert_equal [ "#{MONEY} was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}." ], heard.drop(1)
+      assert_empty sent
+    end
+
+    test "Airwallex made the refund after all when staff come to settle it: she is told that it is going back, not that it was settled" do
+      purchase = buy(payout: "upfront")
+      remove
+      @fake.lose_answer = true
+      send_refunds   # Airwallex makes it and its answer is lost
+      @fake.lose_answer = false
+      later(5.minutes)
+      bank(purchase, "RFI", "REQUIRES_RESPONSE")
+      @fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }   # its list doesn't show it yet
+      assert_match(/It can't go back to your card while your bank looks at/, heard.last)
+
+      later
+      bank(purchase, "RFI", "EXPIRED")
+      refund = refunds(purchase).sole
+      settle = -> { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow.", by: nina, now: Time.current) }
+      @fake.stub(:find_refund, ->(*) { raise Payments::Unavailable, "down" }) { assert_raises(Admin::Refused, &settle) }
+      assert_equal 2, heard.size, "nothing was marked, so nothing is told"
+      assert_match(/\AAirwallex made this refund after all/, assert_raises(Admin::Refused, &settle).message)
+      assert_nil refund.reload.settled_at
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel is going back to the card you paid with. It can take a few days to show." ], heard.drop(2)
+      assert_equal 1, sent.size
+    end
+
+    test "her bank already gave her part of the payment: HiCoach checks what is still due, and nothing is sent by itself" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 20_000)
+      assert_empty sent
+      assert_equal [ "S$640.59 is due to you: what that credit was worth, without HiCoach's fee. Your bank gave you S$200 of this payment back, " \
+                     "so HiCoach first checks what is still due to you. We tell you then." ], heard.map { _1.split("can't be used. ").last }
+      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Sent S$440.59 by PayNow.", by: nina, now: later { Time.current })
+      assert_equal 2, told(sarah).count
+    end
+
+    test "her bank gives her part and later more: she is told the new sum, once" do
+      purchase = removed_while_disputed(stage: "CHARGEBACK", status: "LOST", cents: 50_000)
+      assert_includes heard.sole, "Your bank gave you S$500 of this payment back"
+      later
+      @fake.dispute_becomes("dst_2", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 45_500)
+      2.times { Payments::Chargeback.new("dst_2", now: Time.current).call }
+      assert_equal [ "#{MONEY} is due to you. Your bank gave you S$955 of this payment back, so HiCoach first checks what is still due to you. We tell you then." ],
+                   heard.drop(1)
+      assert_empty sent
+    end
+
+    test "a dispute that comes before Airwallex has the refund: what she read is put right" do
+      purchase = buy(payout: "upfront")
+      remove
+      assert_includes heard.sole, "S$915.12 is going back to the card you paid with"
+      later(5.minutes)
+      bank(purchase, "RFI", "REQUIRES_RESPONSE")
+      send_refunds
+      assert_empty sent
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel is due to you. It can't go back to your card while your bank looks at " \
+                     "your dispute of this payment. We tell you when that changes." ], heard.drop(1)
+    end
+
+    # The first refund got there without HiCoach hearing it, and somebody then gave the second one back in the web app.
+    test "of two refunds one's answer is lost and the other is given back by hand: neither goes a second time" do
+      purchase = buy
+      first, second = 2.times.map { CardRefund.create!(package_purchase: purchase, amount_cents: 3600, status: "starting") }
+      @fake.lose_answer = true
+      assert_raises(Payments::Unavailable) { Payments::SendRefund.new(first).call }
+      @fake.lose_answer = false
+      assert_equal [ "starting", nil, 1 ], [ first.reload.status, first.airwallex_id, @fake.refunds.size ]
+      @fake.refund_in_web_app(purchase.intent_id, 3600)
+      assert_equal 3600, Payments::RefundedByHand.cents(purchase)
+
+      Payments::SendRefund.new(second).call
+      Payments::SendRefund.new(first).call
+      assert_equal [ "sent", "failed", 7200 ], [ first.reload.status, second.reload.status, @fake.refunds.values.sum { _1[:amount_cents] } ]
+      assert_empty Notification.where(kind: "refund_failed"), "the money is on the card already, so nobody reads that it couldn't be sent"
+    end
+
+    # --- Paid by PayNow, which Airwallex sends back for 90 days only ---
+
+    TOO_LATE = "You paid by PayNow more than 90 days ago, so it may not be able to go back to that bank account. HiCoach is finding out how to send it to you. We tell you then.".freeze
+
+    def paid_by_paynow(at:) = buy(at: at).tap { _1.update!(paynow: true) }
+    def not_sent = Notification.where(kind: "refund_failed").map(&:body)
+
+    test "paid by PayNow over 90 days ago: she reads that HiCoach is finding out how to send it, and hears it once it is settled" do
+      purchase = paid_by_paynow(at: "2026-09-12 10:00")
+      @fake.refuse_refund = true
+      remove
+      2.times { send_refunds }
+      refund = refunds(purchase).sole
+      assert_equal [ "failed", 91_512 ], [ refund.status, refund.amount_cents ]
+      assert_equal [ "Daniel Reyes is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used. S$915.12 is due to you: what that " \
+                     "credit was worth, without HiCoach's fee. #{TOO_LATE}" ], heard
+      assert_equal [ TOO_LATE, [] ], [ PaidBackMailer.paid_back(told(sarah).to_a).text_part.body.to_s.squish[/You paid.*?We tell you then\./], not_sent ]
+
+      later
+      Payments::SendRefund.by_hand!(refund, note: "Sent by bank transfer.", by: nina, now: Time.current)
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}." ],
+                   heard.drop(1)
+    end
+
+    test "Airwallex sends PayNow money back after 90 days all the same: she is told that it is going back" do
+      purchase = paid_by_paynow(at: "2026-09-12 10:00")
+      remove
+      later(5.minutes)
+      send_refunds
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel is going back to the bank account you paid from. It can take a few days to show." ], heard.drop(1)
+    end
+
+    test "PayNow within the 90 days, or a card at any time: it is going back, and one that fails says only that" do
+      paid_by_paynow(at: "2026-09-15 10:00")
+      remove
+      assert_includes heard.sole, "S$915.12 is going back to the bank account you paid from"
+      @fake.refuse_refund = true
+      send_refunds
+      assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from." ] ], [ heard.size, not_sent ]
+    end
+
+    test "a card payment of over 90 days ago isn't PayNow: it is going back" do
+      buy(at: "2026-09-01 10:00")
+      remove
+      assert_includes heard.sole, "S$915.12 is going back to the card you paid with"
+    end
+
+    test "it is sent on the 89th day and comes back failed after the 90th: what she read is put right, once" do
+      purchase = paid_by_paynow(at: "2026-09-14 10:00")
+      remove
+      send_refunds
+      later(3.days)
+      @fake.refund_becomes(refunds(purchase).sole.airwallex_id, "FAILED", failure_reason: "too late")
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ [ "S$915.12 for your 10 h of tennis credit with Daniel is due to you. #{TOO_LATE}" ], [] ], [ heard.drop(1), not_sent ]
+    end
+
     test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do
       mei = coach_profiles(:mei)
       purchase = buy(payout: "upfront", coach: mei)
@@ -218,7 +440,7 @@ module Packages
       assert_not Withdrawal.exists?(asked.id)
       assert paid.reload
       assert_equal(-60_000, wallet(mei))
-      assert_equal "You owe S$600 for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared.",
+      assert_equal "You owe S$600 for a payment a student gets back. It comes off your next earnings, and you can withdraw again once it's cleared.",
                    Coach::Wallet.new(mei, now: now).call[:owed_line]
 
       # If she comes back, her next earnings make it up before anything can be withdrawn.
@@ -252,7 +474,7 @@ module Packages
       send_refunds
 
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
-      assert_empty Notification.where(user: sarah)
+      assert_empty Notification.where(user: sarah).where.not(kind: "package_bought_by_you")   # that one is from before
     end
 
     test "credit a lesson that has ended still holds stays with the lesson, and the coach is paid for exactly that" do

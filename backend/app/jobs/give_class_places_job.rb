@@ -4,6 +4,8 @@
 # joining stopped with a place still open. In that run a class that fails is reported, and the rest still get theirs.
 # While HiCoach is closed for a short while (Paused) no place is given.
 class GiveClassPlacesJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform(group_class_id = nil)
@@ -15,6 +17,7 @@ class GiveClassPlacesJob < ApplicationJob
     GroupClasses::GivePlaces.clear_stale(now: now)
     GroupClass.where(status: "open").where("starts_at > ?", now)
               .where(id: GroupClassWait.waiting.select(:group_class_id)).find_each do |group_class|
+      take_up("GroupClass #{group_class.id}")
       give(group_class, now)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { places_not_given: "GroupClass #{group_class.id}" })

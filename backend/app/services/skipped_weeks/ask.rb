@@ -97,9 +97,8 @@ module SkippedWeeks
     def pays? = @series.payer_id == @user.id
 
     def call
-      raise ArgumentError, "only the weekly lesson's family picks another time for its week" unless Family.member?(@user, @series)
-
-      refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
+      refuse("book_times", Copy.refusal("book_times_most")) if @times.size > MAX_TIMES
+      refuse("book_times") if @times.empty? || @times.any?(&:nil?)
       limit = self.class.limit(@coach)
       refuse("too_many_times", Copy.too_many_times(limit)) if @times.size > limit
       refuse("text_too_long") if @note && @note.length > NOTE_MAX
@@ -119,14 +118,21 @@ module SkippedWeeks
     def ask(keep)
       lesson = CoachLock.with(@coach) do
         record = @week.record.reload
+        Family.member!(@user, @series)
         open = SkippedWeeks.week(record, @now)
         refuse("week_not_open") unless open && !SkippedWeeks.made_up?(@series, record.usual_starts_at)
         refuse("slot_not_offered") unless @times.uniq.size == @times.size && @times.all? { offered?(_1) }
 
         # As it is now, under the lock: what is compared is what the lesson keeps.
         @series = open.series
-        refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
-        make_lesson.tap { keep.call([ _1 ]) }
+        compare = Payments.on? && @shown
+        refuse("book_price_changed") if compare && @shown != shown_cents.to_s
+        credit = payment.credit_minutes if compare && pays?
+        made = make_lesson
+        # The credit the page counted ended, or went to another lesson, before this one was saved (as Requests::Book).
+        refuse("book_price_changed") if credit && credit != made.reserved_credit_minutes
+        keep.call([ made ])
+        made
       end
       # Outside the coach's lock: Airwallex can take seconds.
       approve = ::Requests::BookingHolds.place!([ lesson ], coach: @coach, now: @now)

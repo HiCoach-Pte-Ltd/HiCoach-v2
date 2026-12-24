@@ -351,7 +351,7 @@ class _ApprovalBox extends StatelessWidget {
             Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
             FilledButton(
               onPressed: onTap,
-              child: Text(button, textAlign: TextAlign.center),
+              child: HcWholeWords(button, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -396,10 +396,13 @@ class _InviteBox extends StatelessWidget {
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
           ),
-          Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          HcWholeWords(
+            line,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
           OutlinedButton(
             onPressed: onTap,
-            child: Text(button, textAlign: TextAlign.center),
+            child: HcWholeWords(button, textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -572,7 +575,6 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
               ),
             TextButton(
               onPressed: ready ? () => Navigator.of(context).pop() : null,
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(learner.keep),
             ),
           ],
@@ -757,7 +759,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                 onPicked: _sending ? null : (way) => setState(() => _way = way),
               ),
             for (final line in step.lines)
-              Text(line, style: HiCoachText.label.copyWith(color: c.ink2)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.label.copyWith(color: c.ink2),
+              ),
             if (blocked != null) ...[
               Text(
                 blocked.line,
@@ -926,7 +931,7 @@ class _Ways extends StatelessWidget {
                         option.label,
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
-                      subtitle: Text(
+                      subtitle: HcWholeWords(
                         option.line,
                         style: HiCoachText.label.copyWith(color: c.ink2),
                       ),

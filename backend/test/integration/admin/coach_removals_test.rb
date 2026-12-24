@@ -53,8 +53,10 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     sam = sign_in_approver
     get admin_coach_path(coach)
     assert_includes page, "S$915.12 goes back to 1 student. S$915.12 of it comes off Daniel Reyes's wallet."
-    assert_select "section#removal form[action='#{path}'][onsubmit*=confirm] input[name=reason][required]", count: 1
+    assert_select "section#removal form[action='#{path}'][data-ask] input[name=reason][required]", count: 1
     assert_select "section#removal button[type=submit]", "Remove coach and pay students back"
+    assert_select "section#removal form[data-ask$=\"Money sent back can't be taken back.\"]"
+    assert_includes page, "Each student is told in the app and by email what goes back."
 
     post path, params: { reason: " " }
     assert_equal "Write why Daniel Reyes is removed.", flash[:alert]
@@ -84,6 +86,23 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_equal 1, @fake.refunds.size
   end
 
+  test "the sum that goes back changed since the page was opened: nobody is removed and nothing is sent until staff read it" do
+    sign_in_approver
+    get admin_coach_path(coach)
+    seen = css_select("section#removal form input[name=cents]").sole["value"]
+    assert_equal "91512", seen
+    CreditBatch.find_by!(payer: sarah).update!(expires_on: Date.new(2026, 12, 11))
+
+    post path, params: { reason: "Gone", cents: seen }
+    assert_match(/\AWhat goes back to students changed while the page was open: it is S\$0 now\. Nothing was done\./, flash[:alert])
+    assert_equal [ nil, false ], [ coach.reload.removed_at, Identity::Access.refused?(coach.user) ]
+    assert_empty CardRefund.all
+
+    get admin_coach_path(coach)
+    post path, params: { reason: "Gone", cents: css_select("section#removal form input[name=cents]").sole["value"] }
+    assert_not_nil coach.reload.removed_at
+  end
+
   test "a wallet that can't cover it is said before, and what the coach owes after" do
     Withdrawal.create!(coach_profile: coach, amount_cents: Coach::Wallet.available_cents(coach, Time.current) - 10_000,
                        requested_at: t("2026-12-08 10:00"), paid_on: Date.new(2026, 12, 13), status: "paid")
@@ -96,6 +115,53 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "p#removal-owes", "Daniel Reyes owes HiCoach S$815.12. It comes off any later earnings."
   end
 
+  test "removing Daniel while Sarah's bank asks about the payment: staff read that her money isn't sent yet" do
+    sign_in_approver
+    CardDispute.create!(package_purchase: @purchase, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 95_500, opened_at: Time.current)
+    post path, params: { reason: "Left" }
+    assert_equal "Daniel Reyes is removed. S$915.12 is going back to 1 student. S$915.12 of it isn't sent yet, because of a dispute with the bank: see below.",
+                 flash[:notice]
+  end
+
+  test "a package paid by PayNow over 90 days ago: staff read to wait for Airwallex's answer, and only then to send it another way" do
+    sign_in_approver
+    @purchase.update!(paynow: true, paid_at: 91.days.ago)
+    get admin_coach_path(coach)
+    wait = "S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back as a rule, so it will most likely have to go another way. " \
+           "HiCoach asks Airwallex first: wait until this page says that it was refused."
+    assert_includes page.squish, wait
+
+    post path, params: { reason: "Left" }
+    assert_equal "Daniel Reyes is removed. S$915.12 is due to 1 student. #{wait}", flash[:notice]
+    # Airwallex can still make it: whoever paid Sarah by bank transfer now would have paid twice.
+    assert_equal "starting", CardRefund.sole.status
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_not_includes page, "HiCoach still has to send"
+    end
+
+    @fake.refuse_refund = true
+    perform_enqueued_jobs(only: CardRefundsJob)
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_includes page.squish, "Airwallex refused this: Sarah paid by PayNow more than 90 days ago. HiCoach still has to send the S$915.12 another way. " \
+                                   "Then mark it settled by hand on Disagreements."
+    end
+
+    # It may be made after all, or was given back already: nobody is told to send it.
+    refund = CardRefund.sole
+    [ Payments::NOTHING_SHOWN, "S$915.12 of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent." ].each do |reason|
+      refund.update!(failure_reason: reason)
+      get admin_disagreements_path
+      assert_not_includes page, "HiCoach still has to send"
+    end
+    refund.update!(failure_reason: CardRefund::REFUSED)
+
+    @purchase.update!(paid_at: 80.days.ago)
+    get admin_coach_path(coach)
+    assert_not_includes page, "more than 90 days ago"
+  end
+
   test "a pay-back Airwallex refused is on the coach's page and on Disagreements, and an approver sends it again" do
     sign_in_approver
     @fake.refuse_refund = true
@@ -104,6 +170,11 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_equal "failed", refund.status
     get admin_coach_path(coach)
     assert_includes page.squish, "Students get back what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with. Some of it didn't go through."
+    refund.update!(settled_by: users(:nina), settled_at: Time.current, settled_note: "PayNow")
+    get admin_coach_path(coach)
+    assert_includes page.squish, "What didn't go through was settled by hand."
+    assert_not_includes page.squish, "Some of it didn't go through."
+    refund.update!(settled_by: nil, settled_at: nil, settled_note: nil)
 
     get admin_disagreements_path
     assert_select "section.admin-card p", /S\$915\.12 to Sarah Koh's card, for unused package credit\s+with Daniel Reyes, who was removed\./
@@ -111,10 +182,10 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "form[action='#{again}']", count: 1
     get admin_coach_path(coach)
     assert_select "table#paid-back form[action='#{again}'] button", "Send it again"
-    assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s card again?"
+    assert_includes css_select("table#paid-back form[action='#{again}']").first["data-ask"], "915.12 back to Sarah Koh's card again?"
     refund.package_purchase.update!(paynow: true)
     get admin_coach_path(coach)
-    assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s bank account again?"
+    assert_includes css_select("table#paid-back form[action='#{again}']").first["data-ask"], "915.12 back to Sarah Koh's bank account again?"
     refund.package_purchase.update!(paynow: false)
 
     @fake.refuse_refund = false
@@ -176,7 +247,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     give_credit(users(:lisa), 90)
     sign_in_approver
     get admin_coach_path(coach)
-    assert_select "form[action='#{path}'][onsubmit*=?]", "goes back to students. 1 student has unused credit that isn\\'t paid back."
+    assert_select "form[action='#{path}'][data-ask*=?]", "goes back to students. 1 student has unused credit that isn't paid back."
     post path, params: { reason: "Left" }
     follow_redirect!
     assert_select ".admin-flash", /is going back to 1 student\. 1 student has unused credit that isn't paid back\. They are named below, under "Credit that is not paid back"\./

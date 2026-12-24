@@ -5,7 +5,7 @@ module Web
     self.tab = :account
     WHATSAPP_PATH = "/account/whatsapp".freeze
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    limit_open_pages
 
     # POST /account/whatsapp_number {whatsapp_number, return_to}
     def whatsapp_number
@@ -51,7 +51,10 @@ module Web
     # Keeps the number typed, or says how to type one. True once kept.
     def save_number
       number = WhatsappNumber.normalize(params[:whatsapp_number])
-      return current_user.update!(whatsapp_number: number) if number
+      if number
+        current_user.take_whatsapp_number!(number)
+        return true
+      end
 
       flash[:number_error] = WhatsappNumber::ASK
       flash[:number_typed] = params[:whatsapp_number].to_s.first(30)

@@ -36,6 +36,9 @@ module SwitchedOff
   NOTICE = "lesson_cancelled_account_off".freeze
   # Said to staff where a lesson cancelled this way is listed in the admin panel.
   SENTENCE = "Cancelled because the account was switched off. Nothing is charged.".freeze
+  # The same for staff, and for the coach, of a lesson whose money had been taken already and came back as credit (Payments::TakenEarly.came_back?).
+  SENTENCE_ONLY = "Cancelled because the account was switched off.".freeze
+  CANCELLED = "HiCoach cancelled this lesson.".freeze
   # Said to the student and to the coach, in every case (Claude's choice, 12 Dec 2026). It never says
   # whose account: a student who reads "the account" can take it as their own, and nobody is told that
   # someone else's account was switched off.
@@ -90,10 +93,12 @@ module SwitchedOff
         places: places.count, classes: classes.count }
     end
 
+    def none? = parts.empty?
+
     # For staff, before they confirm: "This cancels 3 upcoming lessons and ends 1 weekly lesson.
     # Nothing is charged."
     def line
-      return "Nothing is booked, so nothing is cancelled." if parts.empty?
+      return "Nothing is booked, so nothing is cancelled." if none?
 
       "This #{parts.map { _1.join(' ') }.to_sentence}. Nothing is charged."
     end
@@ -283,8 +288,13 @@ module SwitchedOff
       end
     end
 
-    # Read again under the coach's lock: still open, still to come, and still of an account that is off.
-    def open?(lesson) = Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    # Read again under the coach's lock: still open, still to come, and still of an account that is off. Not a request
+    # whose card was declined meanwhile, which removed it (Requests::BookingHolds.undo).
+    def open?(lesson)
+      return false if lesson.status == "waiting_for_coach" && !Lesson.exists?(lesson.id)
+
+      Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    end
 
     def cancel(lesson)
       Cancellation.create!(lesson: lesson, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at, cancelled_at: @now)
@@ -426,6 +436,8 @@ module SwitchedOff
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
               Payments::Charge.still_to_charge(payer: user, now: now)
+    # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
+    lessons.reject! { Payments::TakenEarly.waiting(_1) }
     places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }

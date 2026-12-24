@@ -45,6 +45,11 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "Chloe's holiday, Sat 12 – Sun 13 Dec, is set. Lisa has been told.", body["notice"]
     assert_equal [ holiday.id, "Chloe", "Sat 12 – Sun 13 Dec" ], body["holiday"].values_at("id", "learner_name", "dates")
 
+    assert_same_when_sent_again(at: now + 1.minute)
+    # The late charge was waived, so asking for the holiday without it is something else.
+    as_coach(:post, PATH, dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-13", waive: false))
+    assert_response :conflict
+
     as_coach(:get, PATH)
     assert_equal [ holiday.id ], body["holidays"].map { _1["id"] }
   end
@@ -70,6 +75,34 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     as_coach(:patch, "#{PATH}/#{id}", { starts_on: "2026-12-19", ends_on: "2026-12-26" })
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec. 2 lessons are back on. Lisa has been told.", body["notice"]
     assert_equal "2026-12-26", body.dig("holiday", "ends_on")
+    assert_same_when_sent_again(at: now + 1.minute, except: [ "notice" ])
+    assert_equal "The holiday is now Sat 19 – Sat 26 Dec. Lisa has been told.", body["notice"]
+  end
+
+  test "changed by Lisa since the review: nothing moves, today's late lesson is not charged; read again, it does what the review says" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    longer = { starts_on: "2026-12-12", ends_on: "2026-12-26" }
+    as_coach(:get, "#{PATH}/#{id}/change_preview", longer)
+    seen = body.slice("seen_starts_on", "seen_ends_on")
+    assert_equal %w[2026-12-19 2027-01-09], seen.values
+    travel_to(now) { StudentHolidays::Change.new(StudentHoliday.find(id), by: users(:lisa), now: now, dates: [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ]).call }
+
+    moved = -> { [ Lesson, Cancellation, CreditUse, CardPayment, SeriesWeek, StudentHoliday, Notification ].map { |m| m.order(:id).map(&:attributes) } }
+    assert_no_changes(moved) do
+      as_coach(:patch, "#{PATH}/#{id}", longer.merge(seen, waive: false))
+      assert_equal [ 409, "holiday_changed", "Nothing was done: somebody changed this, after you opened it. The dates now: Sat 19 Dec – Sat 2 Jan." ],
+                   [ response.status, *body["error"].values_at("code", "message") ]
+      as_coach(:delete, "#{PATH}/#{id}", seen)
+      assert_equal "holiday_changed", body.dig("error", "code")
+    end
+
+    as_coach(:get, "#{PATH}/#{id}/change_preview", longer)
+    assert_equal [ [ "Sat 12 Dec, 11:00 am", true ] ], body["lines"].select { _1["charged"] }.map { _1.values_at("title", "charged") }
+    as_coach(:patch, "#{PATH}/#{id}", longer.merge(body.slice("seen_starts_on", "seen_ends_on"), waive: false))
+    assert_response :ok
+    assert_equal [ "cancelled", true, "confirmed" ],
+                 [ lessons(:chloe_today).reload.status, lessons(:chloe_today).cancellation.charged?, lessons(:chloe_jan_2).reload.status ]
   end
 
   test "only Daniel's students and his own holidays for them" do
@@ -92,5 +125,19 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     as_coach(:post, PATH, dates.merge(starts_on: "2027-01-09", ends_on: "2027-01-10"))
     assert_response :conflict
     assert_equal "Chloe already has a holiday in those dates.", body.dig("error", "message")
+  end
+
+  # Lisa removes it on her phone after Daniel's request has found it.
+  test "removed by the family at the same moment: 404 with the reason" do
+    as_coach(:post, PATH, dates)
+    holiday = StudentHoliday.sole
+    changes = StudentHolidays::Change.method(:new)
+    removed_first = lambda do |found, **options|
+      changes.call(StudentHoliday.find(found.id), by: users(:lisa), now: options[:now], dates: nil).call if StudentHoliday.exists?(found.id)
+      changes.call(found, **options)
+    end
+    StudentHolidays::Change.stub(:new, removed_first) { as_coach(:delete, "#{PATH}/#{holiday.id}") }
+    assert_response :not_found
+    assert_equal [ "not_found", "That holiday isn't in your schedule." ], body["error"].values_at("code", "message")
   end
 end

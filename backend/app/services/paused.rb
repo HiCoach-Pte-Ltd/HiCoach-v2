@@ -69,6 +69,8 @@ module Paused
   def self.standing = Pause.standing.first
   def self.on? = Pause.standing.exists?
   def self.cards_stopped? = Pause.standing.exists?(cards_stopped: true)
+  # Or they were after this time: what waited may not have been held and charged yet.
+  def self.cards_stopped_since?(time) = Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", time).exists?
 
   # Whether this request is refused. The block gives who is signed in, and is asked only when it matters.
   def self.refuses?(controller, action)

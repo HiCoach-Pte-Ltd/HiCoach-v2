@@ -4,33 +4,43 @@
     they are signed in again, whichever way, the form is as it was. So it is where they are signed in already, in
     another tab. Only for the same account: when somebody else signs in, it is thrown away. Any other visit starts clean,
     and so does Back after a booking was sent (web/shared/_request_sent). Of the hidden fields only the place picked is put back: the
-    rest is the page's own, as what the card pays. Last on the page, so its other scripts read the form on pageshow
-    as it is put back here. %>
+    rest is the page's own, as what the card pays. A form with data-keep-text in its place keeps only what was written in its
+    large boxes, and not what it opened with: what else it shows may have been changed elsewhere since. A chat's id for the
+    message (press) stays with its words: sent again after its answer was lost, it is one message. Signing out throws all
+    of it away, in every tab (layouts/web). Last on the page, so its other scripts read the form on pageshow as it is put back
+    here. %>
 <script>
   (function () {
     var KEPT = "form-typed";
-    var form = document.querySelector("form[data-keep]");
+    var form = document.querySelector("form[data-keep], form[data-keep-text]");
     var kept = JSON.parse(sessionStorage.getItem(KEPT));
     if (kept && kept.path !== location.pathname) kept = null;
 
-    if (kept && document.querySelector(".web-out-of-date")) kept.again = true;
+    var opened = (performance.getEntriesByType("navigation")[0] || {}).type;
     if (!form) {
+      // Reloaded and signed out since, as a chat does by itself.
+      if (kept && opened === "reload") kept.again = true;
       if (kept && kept.again) sessionStorage.setItem(KEPT, JSON.stringify(kept)); else sessionStorage.removeItem(KEPT);
       return;
     }
 
-    if (kept && kept.whose !== form.getAttribute("data-keep")) kept = null;
+    var textOnly = form.hasAttribute("data-keep-text");
+    var whose = form.getAttribute(textOnly ? "data-keep-text" : "data-keep");
+    if (kept && kept.whose !== whose) kept = null;
     var boxes = Array.from(form.elements).filter(function (box) {
+      if (textOnly) return box.type === "textarea" || box.name === "press";
       return box.name && box.type !== "submit" && (box.type !== "hidden" || box.name.indexOf("place_") === 0);
     });
     sessionStorage.removeItem(KEPT);
     window.addEventListener("pagehide", function () {
-      var names = boxes.map(function (box) { return box.name; });
+      var names = boxes.filter(function (box) {
+        var shown = form.elements["shown_" + box.name];
+        return !shown || shown.value !== box.value;
+      }).map(function (box) { return box.name; });
       var typed = Array.from(new FormData(form)).filter(function (field) { return names.indexOf(field[0]) >= 0; });
-      sessionStorage.setItem(KEPT, JSON.stringify({ path: location.pathname, whose: form.getAttribute("data-keep"), typed: typed }));
+      sessionStorage.setItem(KEPT, JSON.stringify({ path: location.pathname, whose: whose, typed: typed }));
     });
 
-    var opened = (performance.getEntriesByType("navigation")[0] || {}).type;
     var back = opened === "reload" || (opened === "back_forward" && !sessionStorage.getItem("booking-sent"));
     if (!kept || !(kept.again || back)) return;
 

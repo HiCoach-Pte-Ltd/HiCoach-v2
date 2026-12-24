@@ -413,7 +413,7 @@ void main() {
       findsOneWidget,
     );
     final report = t.getSemantics(_reportLisa).getSemanticsData();
-    expect(report.label, 'Report');
+    expect(report.label, 'Report the review by Lisa M.');
     expect(report.flagsCollection.isButton, isTrue);
     expect(t.getSize(_reportLisa).height, greaterThanOrEqualTo(48));
 

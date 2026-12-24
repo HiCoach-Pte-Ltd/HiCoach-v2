@@ -18,6 +18,7 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/waiting.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
@@ -140,22 +141,6 @@ Future<bool> changeLesson(
   });
 }
 
-/// The look of a button that can't be undone (Cancel, Decline): Danger words
-/// and edge on Paper, Grey while it is off, and the focus ring in Emerald 700.
-ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
-    OutlinedButton.styleFrom(
-      backgroundColor: c.paper,
-      foregroundColor: c.danger,
-      disabledForegroundColor: c.grey,
-      disabledBackgroundColor: c.paper2,
-    ).copyWith(
-      side: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.focused)
-            ? BorderSide(color: c.emerald700, width: 2)
-            : BorderSide(color: ready ? c.danger : c.line, width: 1.5),
-      ),
-    );
-
 /// A refusal on the student side, the same as the coach's.
 typedef StudentRefusal = HcRefusal;
 
@@ -200,27 +185,29 @@ class SureSheet extends StatelessWidget {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 title ?? '$label?',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
             if (line != null)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             if (danger)
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                style: dangerButtonStyle(c, ready: true),
-                child: Text(label),
+                style: dangerButtonStyle(c),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label),
+                child: HcWholeWords(label, textAlign: TextAlign.center),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(keepLabel),
             ),
           ],
@@ -318,11 +305,15 @@ class StudentList extends StatelessWidget {
     required this.onRefresh,
     required this.padding,
     required this.children,
+    this.end,
   });
 
   final Future<void> Function() onRefresh;
   final EdgeInsets padding;
   final List<Widget> children;
+
+  /// The page's foot when it has no room to stay in place (HcPageFoot).
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
@@ -352,6 +343,7 @@ class StudentList extends StatelessWidget {
     child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
+      end: end,
       children: children,
     ),
   );

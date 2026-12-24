@@ -1,4 +1,3 @@
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -7,6 +6,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/why_picker.dart';
+import '../lesson/cancel_sheet.dart' show HappensLines;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'group_class_models.dart';
 
@@ -105,7 +105,18 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
     final choice = _choice;
     final List<Widget> body;
     if (choice == null) {
-      body = _whichClasses(context);
+      // Large text can make it taller than the phone.
+      body = [
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space16,
+              children: _whichClasses(context),
+            ),
+          ),
+        ),
+      ];
     } else {
       body = _why(context, choice);
     }
@@ -159,20 +170,19 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
         spacing: HiCoachShape.space12,
         children: [
           for (final (i, choice) in _choices.indexed)
-            // The smaller change is the primary button.
-            if (_weekly && i == 0)
+            // As for a weekly lesson (Series-edit-sheet.dc.html), the smaller
+            // change is the primary button. A choice that cancels at once has
+            // the look of what can't be undone instead.
+            if (choice.reasons.isNotEmpty && i == 0)
               FilledButton(
                 onPressed: () => _pick(choice),
-                child: Text(choice.label),
+                child: Text(choice.label, textAlign: TextAlign.center),
               )
             else
               OutlinedButton(
                 onPressed: () => _pick(choice),
-                style: OutlinedButton.styleFrom(foregroundColor: c.danger)
-                    .copyWith(
-                      side: hcButtonSide(c, rest: BorderSide(color: c.danger)),
-                    ),
-                child: Text(choice.label),
+                style: choice.reasons.isEmpty ? dangerButtonStyle(c) : null,
+                child: Text(choice.label, textAlign: TextAlign.center),
               ),
           const _KeepButton(),
         ],
@@ -277,10 +287,7 @@ class _KeepButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => Navigator.of(context).pop(),
-    child: Text(
-      'Keep the class',
-      style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
-    ),
+    child: const Text('Keep the class'),
   );
 }
 
@@ -307,32 +314,7 @@ class _WhatHappens extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
-        children: [
-          const HcSectionLabel('What happens'),
-          for (final line in lines)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space8,
-              children: [
-                ExcludeSemantics(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Icon(
-                      Symbols.chevron_right_rounded,
-                      size: 18,
-                      color: c.grey,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    line,
-                    style: HiCoachText.label.copyWith(color: c.ink),
-                  ),
-                ),
-              ],
-            ),
-        ],
+        children: [const HcSectionLabel('What happens'), HappensLines(lines)],
       ),
     );
   }

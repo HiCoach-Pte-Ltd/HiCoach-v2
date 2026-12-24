@@ -129,7 +129,7 @@ module Student
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = Copy.refusal("book_payment_owed")
-    def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
+    def card_line = ("You add a card next. Nothing is taken when you add your card." if card_needed?)
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
     WEEKLY_FROM = "Every week from ".freeze
@@ -503,7 +503,8 @@ module Student
 
     def other_plans_line(book)
       asked = book.asked if @user
-      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
+      learner = book.known_learner || (Learner.new(user: @user, name: @user.name) if book.for_self?) if asked
+      OtherPlans.new(@user, learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)

@@ -7,7 +7,8 @@
 # and none has been taken in since. Told once, and again only when one was taken in and they are refused anew. Anybody can send that address something, so one refused among good ones says nothing.
 #
 # And, once for each lesson, when one is still on with no money held after its deadline. CardHoldsJob cancels such a lesson
-# then, unless something nobody expected stops it: the lesson would go ahead, and nobody would be told.
+# then, unless something nobody expected stops it: the lesson would go ahead, and nobody would be told. Not while staff have
+# stopped the cards themselves (Paused).
 class MoneyWatchJob < ApplicationJob
   # When Airwallex's messages were last taken in, and last refused, by name (JobRun).
   HEARD = "airwallex_message_taken_in".freeze
@@ -48,6 +49,8 @@ class MoneyWatchJob < ApplicationJob
   private
 
   def tell_of_lessons_not_held(now)
+    return if Paused.cards_stopped_since?(now - NOT_HELD_AFTER)
+
     soon = Lesson.where(status: "confirmed", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days)).where.not(payer_id: nil)
                  .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
     JobRun.untold("not_held", soon.includes(:payer).select { not_held?(_1, now) }).each do |lesson|
