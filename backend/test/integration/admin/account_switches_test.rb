@@ -71,6 +71,26 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_equal [ sam ], AccountSwitch.where(user: lisa, action: "signed_out").map(&:staff)
   end
 
+  test "whoever has Apple Calendar on is told that it stops, so the question doesn't say that nobody is told" do
+    sign_in_staff
+    asks = lambda do |user, path|
+      get path
+      css_select("form[action='#{sign_out_admin_account_switch_path(user)}']").first["data-ask"].split("Nothing is cancelled. ").last
+    end
+    lisas = -> { asks.call(lisa, admin_student_path(lisa)) }
+    daniels = -> { asks.call(daniel, admin_coach_path(daniel.coach_profile)) }
+    assert_match(/\ANobody is told: tell them/, lisas.call)
+    assert_match(/\ANobody is told: tell them/, daniels.call)
+
+    [ lisa, daniel ].each do |user|
+      user.calendar_connections.destroy_all
+      PhoneCalendars.turn_on(user.allowlisted_jwts.create!(jti: SecureRandom.uuid, exp: 30.days.from_now), phone_id: "phone-of-#{user.id}", replace: false)
+    end
+    assert_match(/\AHiCoach tells them only that Apple Calendar is off: tell them/, lisas.call)
+    assert_match(/\ATheir Apple Calendar stops until they turn it on again, so students can book over their busy times\. HiCoach tells them only that: tell them/, daniels.call)
+    assert_difference(-> { Notification.where(user: daniel, kind: "calendar_access_lost").count }, 1) { post sign_out_admin_account_switch_path(daniel) }
+  end
+
   test "the page says who could still sign in on a lost phone, by how the person signs in" do
     sign_in_staff
     get admin_student_path(lisa)

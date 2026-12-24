@@ -67,7 +67,7 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     assert_empty student.allowlisted_jwts
     assert student.sign_ins_ended_at.present?
     # Signing in with the lost Google account no longer reaches this account.
-    result = Identity::SocialLogin.google({ uid: "lost-google-uid", email: "lisa.moh@example.sg", name: "Lisa Moh", hd: nil })
+    result = Identity::SocialLogin.google({ uid: "lost-google-uid", email: "lisa.moh@example.sg", name: "Lisa Moh", hd: nil }, adult: true)
     assert_not_equal student, result
   end
 
@@ -122,13 +122,10 @@ class Admin::EmailChangesTest < ActiveSupport::TestCase
     assert_no_enqueued_emails { assert_raises(Admin::Refused) { change(to: "TAKEN@example.sg") } }
   end
 
-  # The staff check leaves closed accounts out, ready for Q54 (#1554), which lets a closed account's
-  # email be used again. Until #1554 is in, the model's own uniqueness still refuses it, and that is
-  # caught so the words stay clean (not an error).
-  test "an email only a closed account uses is refused cleanly, not with an error" do
+  test "an email only an account its own person closed uses can be given" do
     users(:marcus).update!(email: "taken@example.sg", closed_at: Time.current)
-    e = assert_raises(Admin::Refused) { change(to: "taken@example.sg") }
-    assert_equal :email, e.field
+    change(to: "taken@example.sg")
+    assert_equal "taken@example.sg", student.reload.email
   end
 
   test "an email a sign-in still finds a closed account by is refused: staff had switched it off, or joined it to another" do
