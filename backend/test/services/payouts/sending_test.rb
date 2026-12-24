@@ -114,6 +114,22 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "staff hold a payout back and let it go: the coach hears both, without staff's reason" do
+    asked = travel_to(saturday) { Coach::Withdraw.new(daniel, now: saturday).call }
+    hold = Payouts::Hold.new(asked, by: approver, now: saturday)
+    sum = Copy.money(asked.amount_cents)
+    news = -> { Notification.where(user: daniel.user, kind: %w[payout_held payout_released]).order(:created_at).map { [ _1.title, _1.body ] } }
+
+    travel_to(saturday) { hold.release! }
+    assert_empty news.call, "it wasn't held"
+    travel_to(saturday) { hold.hold!("Two accounts with one name") }
+    assert_raises(Admin::Refused) { hold.hold!("Again") }
+    held = [ "Withdrawal on hold", "Your withdrawal of #{sum} is on hold while HiCoach checks it. You don't need to do anything. We tell you when it goes on." ]
+    assert_equal [ held ], news.call
+    travel_to(saturday + 1.hour) { hold.release! }
+    assert_equal [ held, [ "Withdrawal goes on", "Your withdrawal of #{sum} is no longer on hold. To be paid on Sun 13 Dec." ] ], news.call
+  end
+
   test "an Airwallex balance of exactly the total is enough" do
     with_payments do |fake|
       fake.balance = 139_956

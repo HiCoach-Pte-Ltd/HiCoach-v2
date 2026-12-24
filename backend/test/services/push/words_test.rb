@@ -100,7 +100,7 @@ class Push::WordsTest < ActiveSupport::TestCase
       author_name: "Lisa Moh", stars: 5, sent_on: "2026-12-09"
     }
     # Kinds that read a key in a shape of their own.
-    only = { "credit_ends_soon" => { today: "2027-03-17", coach_slug: "daniel-reyes" }, "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+    only = { "credit_ends_soon" => { today: "2027-03-17", coach_slug: "daniel-reyes" }, "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "payout_released" => { standing: "To be paid on Sun 20 Dec" }, "class_place_missed" => { reason: "declined" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
     only.merge!("fee_change" => rules, "fee_change_cancelled" => rules)
@@ -1005,6 +1005,13 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal "other", channel.(daniel, "lesson_hold_failed", today, { card_failed: true })
     assert_equal "other", channel.(daniel, "rain_before_lesson", today, { starts_at: today.starts_at.iso8601 })
     assert_equal %w[requests reminders messages other], Words::CHANNELS
+  end
+
+  test "a class place that isn't paid: the coach reads whose and of which class" do
+    data = { starts_at: "2026-12-16T08:00:00+08:00", learner_name: "Chloe", payer_name: "Lisa Moh", title: "Beginners' clinic" }
+    assert_equal [ "Not paid for yet", "Lisa's payment for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am didn't go through. " \
+                                       "Lisa can't book again until it's paid, and you're paid once the money arrives.", "/wallet", false ],
+                 said(words(daniel, "lesson_not_paid_yet", data: data))
   end
 
   test "weekly lessons cancelled because an account was switched off: words for the list on each side, never pushed, never whose account" do

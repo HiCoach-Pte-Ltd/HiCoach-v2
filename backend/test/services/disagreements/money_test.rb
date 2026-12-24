@@ -663,6 +663,45 @@ module Disagreements
         CardRefundsJob.perform_now
         assert_equal [ "sent", 2 ], [ refund.status, fake.refunds.size ]
         assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: staff) }
+        assert_empty Notification.where(kind: "refund_sent"), "it can still fail, so nobody reads yet that it went back"
+
+        fake.refund_becomes(refund.airwallex_id, "SETTLED")
+        2.times { CardRefundsJob.perform_now }
+        assert_equal "done", refund.status
+        assert_equal [ [ sarah, "Refund sent", "Your lesson on Tue 15 Dec, 10:00 am: S$80 was sent back to your card after all. It can take a few days to show." ] ],
+                     Notification.where(kind: "refund_sent").map { [ _1.user, _1.title, _1.body ] }
+      end
+    end
+
+    test "a refund that went back at once has no notice of its own" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        CardRefundsJob.perform_now
+        fake.refund_becomes(refund.airwallex_id, "SETTLED")
+        CardRefundsJob.perform_now
+        assert_equal "done", refund.status
+        assert_empty Notification.where(kind: "refund_sent"), "the decision said that it goes back"
+      end
+    end
+
+    test "the coach hears once that the student's refund failed, and that it costs them nothing more" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        wallet = -> { Coach::Wallet.available_cents(daniel, Time.current) }
+        before = wallet.call
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        Payments::SendRefund.again!(refund, by: staff)
+        CardRefundsJob.perform_now
+        notice = Notification.where(kind: "student_refund_failed").sole
+        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah Koh on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
+                                                                "HiCoach sorts that out. Nothing more comes off your wallet for it." ],
+                     [ notice.user, notice.title, notice.body ]
+        assert_equal before, wallet.call
       end
     end
 
@@ -973,6 +1012,44 @@ module Disagreements
         end
         CardRefundsJob.perform_now
         assert_equal [ "sent", 1 ], [ refund.status, fake.refunds.size ]
+      end
+    end
+
+    # A refund Airwallex made, whose answer was lost and that is then called failed.
+    def failed_though_made(fake)
+      teach
+      disagree
+      decide("refunded-30")
+      fake.lose_answer = true
+      CardRefundsJob.perform_now
+      fake.lose_answer = false
+      fake.refuse_refund = true
+      fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }
+    end
+
+    test "staff settle by hand a refund that Airwallex had made and sent after all: she hears that it went back" do
+      with_payments do |fake|
+        failed_though_made(fake)
+        assert_equal 1, Notification.where(user: sarah, kind: "refund_failed").count
+        fake.refund_becomes(fake.refunds.keys.sole, "SETTLED")
+        travel 31.minutes
+        assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }
+        CardRefundsJob.perform_now
+        assert_equal "done", refund.status
+        assert_equal [ "Refund sent" ], Notification.where(user: sarah, kind: "refund_sent").map(&:title)
+      end
+    end
+
+    test "a refund that isn't sent because her bank has the payment: the coach reads of the dispute, not that HiCoach sorts the refund out" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-30")
+        refund.card_payment.card_disputes.create!(airwallex_id: "dsp_1", stage: "RFI", status: "CHALLENGED", amount_cents: 8000, opened_at: Time.current)
+        CardRefundsJob.perform_now
+        assert_equal [ "failed", Payments::SendRefund::DISPUTED ], [ refund.status, refund.failure_reason ]
+        assert_empty Notification.where(kind: "student_refund_failed")
+        assert_empty fake.refunds
       end
     end
 

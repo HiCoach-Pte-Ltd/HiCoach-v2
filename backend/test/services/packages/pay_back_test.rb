@@ -197,6 +197,15 @@ module Packages
       @fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "insufficient balance")
       CardRefundsJob.perform_now
       assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
+
+      Payments::SendRefund.again!(refund, by: nina)
+      send_refunds
+      @fake.refund_becomes(refund.reload.airwallex_id, "SETTLED")
+      CardRefundsJob.perform_now
+      notice = Notification.where(kind: "refund_sent").sole
+      assert_equal [ "done", sarah, "Refund sent",
+                     "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel was sent back to the card you paid with after all. It can take a few days to show.",
+                     "/my/packages" ], [ refund.reload.status, notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
     end
 
     # --- Her bank has the payment, or asks about it ---
