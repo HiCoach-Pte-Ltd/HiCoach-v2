@@ -13,6 +13,7 @@
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 
 <%= render "admin/shared/account_switch", user: user %>
+<%= render "admin/shared/name", user: user %>
 
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
