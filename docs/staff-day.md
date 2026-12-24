@@ -417,7 +417,7 @@ staff can add a point too.
 
 ### I'm ill and can't teach
 
-A coach. You can't cancel a lesson for them: the panel has no button for it.
+A coach who writes from their own phone cancels by themselves. Cancel for them only when they can't.
 
 **Paste:** "Get well soon. Please open each lesson and tap Cancel, then 'I'm not able to make it'. For more than a day, open Schedule and tap
 'Set a holiday'. Your students are told and pay nothing for these lessons. The app says before you confirm if you get a penalty point."
@@ -425,7 +425,13 @@ A coach. You can't cancel a lesson for them: the panel has no button for it.
 A lesson that starts in less than 24 hours gives a penalty point, also when they are ill. Whether HiCoach takes such a point away isn't settled: ask Joshua, and
 don't promise it. Never press "Switch off the account" for this: it stops every weekly lesson for good.
 
-**To Joshua at once:** the coach can't use a phone, and somebody else writes for them.
+**They can't use the phone, and somebody else writes for them?** Call the coach's own number first: a wrong message would cancel a real day.
+
+- You are sure: on the coach's page, "Close a day for this coach". Pick the day, write who told you, and press "Close this day". It becomes a holiday: the lessons are
+  cancelled, the students are told that the coach is away, nobody is charged, and nobody can book that day. The coach gets no penalty points for it. Don't write what is wrong
+  with the coach. One press is one day. The coach can take the holiday away in the app, but not every lesson comes back.
+- **Paste, to the one who wrote:** "Thank you for telling us. The lessons of [day] are cancelled and the students know. They pay nothing. Please tell us when the coach can teach again."
+- You aren't sure, or it is for more than 7 days: ask Joshua at once.
 
 ### My student didn't come
 
