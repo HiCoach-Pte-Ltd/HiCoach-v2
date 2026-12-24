@@ -12,7 +12,7 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
   def now = t("2026-12-12 08:45")
   def daniel = users(:daniel)
   def google = calendar_connections(:daniel)
-  def sign_in_of(user) = AllowlistedJwt.create!(user: user, jti: SecureRandom.uuid, exp: now + 30.days)
+  def sign_in_of(user) = AllowlistedJwt.create!(user: user, jti: SecureRandom.uuid, exp: 30.days.from_now)
   def times(connection) = connection.calendar_busy_blocks.order(:starts_at).pluck(:starts_at, :ends_at)
   def monday_ten = [ { "starts_at" => "2026-12-14T10:00:00+08:00", "ends_at" => "2026-12-14T11:00:00+08:00" } ]
 
