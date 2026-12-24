@@ -5,7 +5,8 @@
 # belong to their CardDispute. For a disputed package they are what its unused credit was worth to the
 # coach, when it was "Paid upfront", and belong to its PackagePurchase too (Packages::Chargeback).
 # A refund is below zero too: what HiCoach gave back to the student after
-# a disagreement (Disagreements::GiveBack). So is package_paid_back: what the unused credit of a
+# a disagreement (Disagreements::GiveBack), and refund_made_up is what HiCoach paid the coach of it when staff had sent back
+# too much (Disagreements::MakeUp). So is package_paid_back: what the unused credit of a
 # "Paid upfront" package was worth when the coach was removed (Packages::PayBack). Package money belongs to its PackagePurchase (Packages::Earn).
 # A class_charge is one student's payment for their place in a group class (GroupClassPlace), and a
 # class_month is one class's share of what a student pays monthly (GroupClasses::Subscriptions).
@@ -16,7 +17,7 @@ class CoachEarning < ApplicationRecord
   include ForLessonOrClass
 
   SOURCES = %w[lesson_charge cancellation_charge class_charge class_month package_upfront package_credit_used package_credit_expired chargeback
-               chargeback_returned refund package_paid_back promo_code promo_code_returned].freeze
+               chargeback_returned refund refund_made_up package_paid_back promo_code promo_code_returned].freeze
 
   # When an earning counts, for the monthly figures and the yearly statement (Joshua, 23 Dec 2026): money taken as a
   # lesson or class ended (at_end?) counts from its start, so 11:00 pm to midnight on 31 December is December's, though

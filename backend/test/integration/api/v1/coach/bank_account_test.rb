@@ -106,6 +106,12 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "no email goes to an address HiCoach can't write to, such as a store reviewer's" do
+    daniel.user.update!(email: "coach#{Emails::REVIEWERS}")
+    with_payments { assert_no_enqueued_emails { save :daniel, bank: "uob", account_number: "9988776655" } }
+    assert_response :ok
+  end
+
   test "an email that can't be queued doesn't undo the new bank account" do
     with_payments do
       BankAccountMailer.stub(:replaced, ->(*) { raise "the queue is down" }) { save :daniel, bank: "uob", account_number: "1234567890" }

@@ -50,7 +50,7 @@ An answered question that is in neither list has nothing to build, isn't built y
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 46 below that have a recommendation, and nothing else. These have none: M146, Q33, P41, Q3, Live 4, M133 (second part).
+- "All as recommended" now covers the 48 below that have a recommendation, and nothing else. These have none: M146, Q33, P41, Q3, Live 4, M133 (second part).
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76 and Q71.
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5 and Q45 (a name), and Q15 (what HiCoach may pay for students in a month).
 - Not counted: older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
@@ -74,6 +74,8 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Number | The question | Recommended |
 |---|---|---|
 | M241 | She buys a package, and her booked lessons already use all of it. Should "Renew automatically" start on or off for her? | Off for her |
+| M242 | A bank took S$80 early from Sarah for an open lesson link, and the coach then moves the lesson further away. Lisa accepts it. Does she pay the distance charge for the new place? | Yes, she reads S$110 and pays it |
+| M243 | A card is replaced in the moment its package renews, and the old card is declined. Try the new card once? | Yes, once, and renewing stays on |
 | P53 | Two parents separate. May one leave a child, and may staff remove one? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
@@ -1428,6 +1430,17 @@ All of these are merged, except where it says "not merged yet".
   - Off: she pays S$150, and can tick it herself.
   - On, as today.
   Recommended: off. Written (#1735). Either way the page says before she pays that it renews at once, and for how much (#1726). For everybody whose booked lessons don't use the whole package, the box stays as it is.
+- **M242. The distance charge for somebody else on a lesson link.** Daniel sends an open link for a lesson of S$80. Sarah's bank takes the S$80 at once, before she has the lesson. Daniel then moves the lesson
+  further away, where the trip costs S$30. Lisa opens the same link and accepts it.
+  - She pays S$110, the price for the new place, and reads it before she accepts. Daniel gets S$105.04.
+  - She pays S$80, as today. Daniel gets S$76.12 and nothing for the trip.
+  Recommended: S$110. Any other link gets the charge for its new place already. The old price is kept only because Sarah had paid it, and Lisa hasn't paid anything. Sarah's S$80 becomes an hour of credit either way.
+  Sarah, who paid, keeps S$80 if she accepts it herself. It is rare, and it waits for your answer.
+- **M243. A card replaced in the moment its package renews.** Ann's package renews for S$160. She saves a new card in the same second, so the old card is refused. Today her renewing is switched off, she reads that her
+  card was declined, and the new card is never asked. Nothing is charged wrongly.
+  - The new card is asked once, and renewing stays on when it pays. A lesson does the same.
+  - As today.
+  Recommended: ask the new card once. It is very rare.
 - **M217. A cent less, for your information.** A package of 3 hours for S$100 becomes S$99.99, because HiCoach keeps a price for each hour. No answer needed.
 - **M218. Two links for one package.** A student has two open links for the same package of S$955. The bank takes the money, but the answer is lost, and
   HiCoach says "Try again in a minute". Before 23 Dec the student could then pay S$955 again through the other link: 20 hours for S$1,910.
@@ -3417,6 +3430,18 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S520. A package that can renew once a weekly request is accepted** (#1739, not merged yet). The page says it before the student pays, with "up to" and the amount.
 - **S521. A class place that was cancelled late** (#1724). The page says what became of the payment, and the box says what is still owed.
 - **S522. A refund that staff settled by hand while the bank had the money** (#1721). Money: when HiCoach then wins the dispute, the refund is on staff's list again, unless the student got it already.
+- **S523. Money a bank takes early, as two people press Confirm on one lesson link** (#1702). Money: it pays for the lesson, or it becomes credit, never both. Before, Ann got the lesson and S$80 of credit too. The amounts
+  and the rules are the same.
+- **S524. When only the distance charge was taken early** (#1743), and Sarah's credit paid for the lesson, the coach reads "It goes back to Sarah's card." and no longer that the rest came back as credit. When staff settle it
+  instead, Sarah reads "HiCoach has settled the S$10 distance charge in it." once they have.
+- **S525. The coach's app with large text, or on a small phone** (#1753). The dark top of Home, Schedule, Students, Messages and the Wallet scrolls away with the page. In the sheets for cancelling, weather, skipping weeks and
+  hiding a class, the title and the buttons scroll with the rest.
+- **S526. Words in the coach's app with large text** (#1753). A word wider than its space is drawn smaller and not split. Things side by side go one under the other. While a coach types a message, the top is the name alone. In
+  Schedule's weeks a holiday's dashed block has no word on it; the line under the weeks says what it is.
+- **S527. A phone that is turned on its side** (#1753) starts Schedule, Students and the other tabs from the first row again. What was typed in a search stays.
+- **S528. "Your card was declined", only when a bank said no** (24 Dec 2026). Two people accept one lesson link at the same
+  moment: the one who misses it reads that the link has closed. Somebody changes their card in another tab while they pay
+  for a package: nothing is bought, and they read that their card changed and to try again. What is charged is the same.
 
 ## Design findings
 
@@ -3579,6 +3604,11 @@ D83 to D88 are about the student app with the phone's text set very large. They 
 - **D86. In Messages, the last message stops after two lines.** It could be shown whole. Recommended: leave it.
 - **D87. The coach's photo on the booking page** sits beside the name and squeezes it into three lines. Recommended: put it above the name.
 - **D88. A chat's top bar keeps the photo** beside the name and two icons. Recommended: leave the photo out there.
+
+D90 and D91 are about the coach's app with the phone's text set very large. They change nothing at the usual size.
+
+- **D90. The number on Home's bell** covers half of the bell. Recommended: put it beside the bell there.
+- **D91. The rain notice covers nearly the whole of a small phone.** Its close button stays in sight. Recommended: leave it.
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
 

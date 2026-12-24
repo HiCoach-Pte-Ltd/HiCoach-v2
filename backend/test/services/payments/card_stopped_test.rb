@@ -133,6 +133,16 @@ class PaymentsCardStoppedTest < ActiveSupport::TestCase
     assert_empty told
   end
 
+  test "an email whose turn comes late names only the bookings that still need a card" do
+    card = give_card(lisa)
+    lesson("2026-12-22")
+    off = lesson("2026-12-29")
+    stop(card)
+    off.update_columns(status: "cancelled")
+    ReminderMailer.urgent(Notification.find(told.sole.id)).deliver_now
+    assert_equal "Add a new card to keep Chloe's lesson on Tue 22 Dec", emails.last.subject
+  end
+
   test "an email whose turn comes late isn't sent once there is a new card, or nothing booked needs one" do
     card = give_card(lisa)
     booked = lesson("2026-12-22")
