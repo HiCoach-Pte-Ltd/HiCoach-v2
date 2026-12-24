@@ -306,9 +306,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   Future<void> _delete(CoachPackage package) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: const HcDialogWords('Delete this package?'),
         content: HcDialogWords(
