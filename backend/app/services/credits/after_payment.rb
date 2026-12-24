@@ -12,14 +12,18 @@ module Credits
   #   is cancelled and gives it up, it is taken back then (Settle#call). When that lesson has weather of its own, its
   #   credit waits for the same money (owing).
   #
+  # Two lessons can pay for each other: the first is stopped by weather, its credit goes to the next one, and that is called
+  # off for weather while the first is still on. So whatever follows the credit looks at each lesson once (seen).
+  #
   # Settle works it out from these records each time it runs; follow runs it when one of them changes.
   module AfterPayment
     # The lesson whose missing money this one's credit waits for: itself, or one whose weather credit pays for it. Nil when
     # nothing is missing.
-    def self.owing(lesson, now:)
+    def self.owing(lesson, now:, seen: Set.new)
+      return unless seen.add?(lesson.id)
       return lesson if own_money_missing?(lesson, now: now)
 
-      lent_by(lesson).each { |lender| owing(lender, now: now)&.then { return _1 } }
+      lent_by(lesson).each { |lender| owing(lender, now: now, seen: seen)&.then { return _1 } }
       nil
     end
 
@@ -32,8 +36,10 @@ module Credits
     end
 
     # When the last of the money that was owed for it came, or nil.
-    def self.paid_at(lesson)
-      [ UnpaidCharge.where(lesson_id: lesson.id).pick(:paid_at), *lent_by(lesson).map { paid_at(_1) } ].compact.max
+    def self.paid_at(lesson, seen: Set.new)
+      return unless seen.add?(lesson.id)
+
+      [ UnpaidCharge.where(lesson_id: lesson.id).pick(:paid_at), *lent_by(lesson).map { paid_at(_1, seen: seen) } ].compact.max
     end
 
     # The lessons whose weather credit this one holds or has used.
@@ -79,14 +85,16 @@ module Credits
 
     # Under the coach's lock, so no lesson being booked takes the credit as it is taken back. Then the lessons that
     # used it, whose own weather credit waits for the same money.
-    def self.settle(lesson_id)
+    def self.settle(lesson_id, seen: Set.new)
+      return unless seen.add?(lesson_id)
+
       lesson = Lesson.find_by(id: lesson_id)
       return if lesson.nil? || weather_minutes(lesson).zero?
 
       CoachLock.with(lesson.coach_profile) do
         Settle.new(lesson.reload, now: Time.current).call
         batches = CreditBatch.where(lesson_id: lesson.id, source: "weather")
-        CreditUse.where(credit_batch: batches, status: %w[reserved used]).pluck(:lesson_id).each { settle(_1) }
+        CreditUse.where(credit_batch: batches, status: %w[reserved used]).pluck(:lesson_id).each { settle(_1, seen: seen) }
       end
     end
 
