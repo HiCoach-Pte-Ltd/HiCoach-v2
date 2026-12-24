@@ -174,7 +174,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
         return leaveGoneLesson(context, e.message);
       }
       final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      setState(() => _refusal = (message: refusalMessage(e), webUrl: webUrl));
+      final code = e is ApiError ? e.code : null;
+      setState(
+        () =>
+            _refusal = (message: refusalMessage(e), webUrl: webUrl, code: code),
+      );
       // The class may have changed meanwhile (left on another phone).
       if (e is ApiError && e.status >= 400) ref.invalidate(_provider);
     } finally {
@@ -207,7 +211,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 if (refusal.webUrl case final url?)
                   FilledButton(
                     onPressed: () => _open(url),
-                    child: Text(fixButtonFor(url)),
+                    child: Text(fixButtonFor(url, code: refusal.code)),
                   ),
               ],
               for (final line in page.lines)
@@ -281,6 +285,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                   child: Text(label, textAlign: TextAlign.center),
                 ),
               HcLessonActionBar(
+                label: 'About this class',
                 actions: [
                   if (page.messageLabel case final label?)
                     HcLessonAction(
@@ -318,7 +323,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   }
 }
 
-typedef _Refusal = ({String message, String? webUrl});
+typedef _Refusal = ({String message, String? webUrl, String? code});
 
 /// Says the API's notice, if any, and goes back from the class's [page] to
 /// where the person came from when the class is no longer theirs to open. With
@@ -373,7 +378,7 @@ class _ApprovalBox extends StatelessWidget {
             Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
             FilledButton(
               onPressed: onTap,
-              child: Text(button, textAlign: TextAlign.center),
+              child: HcWholeWords(button, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -418,10 +423,13 @@ class _InviteBox extends StatelessWidget {
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
           ),
-          Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          HcWholeWords(
+            line,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
           OutlinedButton(
             onPressed: onTap,
-            child: Text(button, textAlign: TextAlign.center),
+            child: HcWholeWords(button, textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -535,7 +543,11 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       }
       if (e is ApiError && e.status == 409) {
         ref.invalidate(provider);
-        closeLessonSheet<_Refusal>(context, (message: e.message, webUrl: null));
+        closeLessonSheet<_Refusal>(context, (
+          message: e.message,
+          webUrl: null,
+          code: e.code,
+        ));
         return;
       }
       setState(() {
@@ -594,7 +606,6 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
               ),
             TextButton(
               onPressed: ready ? () => Navigator.of(context).pop() : null,
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(learner.keep),
             ),
           ],
@@ -734,6 +745,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         closeLessonSheet<_Refusal>(context, (
           message: e.message,
           webUrl: webUrl,
+          code: e.code,
         ));
         return;
       }
@@ -779,7 +791,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                 onPicked: _sending ? null : (way) => setState(() => _way = way),
               ),
             for (final line in step.lines)
-              Text(line, style: HiCoachText.label.copyWith(color: c.ink2)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.label.copyWith(color: c.ink2),
+              ),
             if (blocked != null) ...[
               Text(
                 blocked.line,
@@ -948,7 +963,7 @@ class _Ways extends StatelessWidget {
                         option.label,
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
-                      subtitle: Text(
+                      subtitle: HcWholeWords(
                         option.line,
                         style: HiCoachText.label.copyWith(color: c.ink2),
                       ),

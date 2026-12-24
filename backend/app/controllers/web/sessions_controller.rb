@@ -7,7 +7,8 @@ module Web
 
     WRONG_LOGIN = "Email or password is not right.".freeze
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create google apple]
+    # Wider than the pages' limit: nobody is signed in yet, so everyone behind a phone network's one address counts together.
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create google apple]
     # Google's sign-in tries a password only when one is sent, to link an account.
     limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }
     # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
@@ -66,6 +67,7 @@ module Web
     # DELETE /auth {return_to}
     def destroy
       user = current_user
+      EndedWebSignIn.add(session)
       sign_out
       ::Chat::Live.signed_out(user) if user
       redirect_to return_path

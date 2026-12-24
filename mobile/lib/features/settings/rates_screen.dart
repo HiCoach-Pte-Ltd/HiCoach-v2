@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
@@ -224,10 +225,7 @@ class _PlannedRises extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Call it off'),
-          ),
+          const HcDangerAnswer('Call it off'),
         ],
       ),
     );
@@ -241,13 +239,7 @@ class _PlannedRises extends ConsumerWidget {
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } on FormatException {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The server sent something the app does not understand.',
-          ),
-        ),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text(unreadableAnswer)));
     }
   }
 
@@ -316,7 +308,10 @@ class _PlannedRises extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => _callOff(context, ref, rise),
-                  child: const Text('Call off'),
+                  child: Text(
+                    'Call off',
+                    semanticsLabel: 'Call off, ${rise.sport}. ${rise.line}',
+                  ),
                 ),
               ],
             ),
@@ -379,9 +374,11 @@ class _LoadingOrRetry extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          "Couldn't load $what.",
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        HcTold(
+          child: Text(
+            "Couldn't load $what.",
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
         ),
         OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
       ],

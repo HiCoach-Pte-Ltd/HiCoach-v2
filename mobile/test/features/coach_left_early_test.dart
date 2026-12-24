@@ -492,7 +492,7 @@ void main() {
         );
         expect(find.byKey(const ValueKey('rule-surcharges')), findsOneWidget);
         expect(
-          refuses ? refused : find.text('Distance surcharges saved'),
+          refuses ? refused : find.text('Distance surcharges saved.'),
           findsOneWidget,
         );
       });
@@ -548,7 +548,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(TextButton, 'Stop teaching Tennis'),
+        find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'),
         () => home(t, app),
       );
       expect(refused, findsOneWidget);
@@ -634,7 +634,7 @@ void main() {
       await answeredAfter(
         t,
         app,
-        find.widgetWithText(TextButton, 'Stop teaching Pickleball'),
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
         () => home(t, app),
       );
       expect(refused, findsOneWidget);

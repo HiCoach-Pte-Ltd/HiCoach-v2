@@ -90,6 +90,16 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         assert_response :unprocessable_entity
         assert_equal "calendar_pick", page.dig("error", "code")
 
+        # A phone that still shows both as unticked ticks one: the other stays as it is now.
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ MAIN ] }, headers: auth(:daniel), as: :json
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ FAMILY ], changed: [ FAMILY ] }, headers: auth(:daniel), as: :json
+        assert_equal [ true, true ], page["calendars"].map { _1["blocks"] }
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [], changed: [ MAIN ] }, headers: auth(:daniel), as: :json
+        assert_equal [ false, true ], page["calendars"].map { _1["blocks"] }
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ "someone-else@example" ], changed: [ "someone-else@example" ] },
+                                        headers: auth(:daniel), as: :json
+        assert_equal "calendar_pick", page.dig("error", "code")
+
         patch "/api/v1/coach/calendar", params: { blocking_ids: [] }, headers: auth(:daniel), as: :json
         assert_response :ok
         assert_empty busy
@@ -104,6 +114,8 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         daniel.calendar_connections.sole.update!(blocking_ids: [ FAMILY ])
         connect
         assert_equal [ FAMILY ], daniel.calendar_connections.sole.blocking_ids
+        told = -> { Notification.where(user: users(:daniel), kind: "google_calendar_connected").order(:created_at).map { _1.data["another"] } }
+        assert_empty told.call, "the same account connected again says nothing"
 
         first = daniel.calendar_connections.sole
         CalendarEventsJob.perform_now(first.id, now: now)
@@ -113,6 +125,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         connect
         assert_empty google.titles(first.hicoach_calendar_id), "the first account keeps no lessons HiCoach can't change any more"
         assert_equal [ first.refresh_token ], google.revoked
+        assert_equal [ true ], told.call
         assert_equal [ [ "daniel.work@example", [ "daniel.work@example" ] ] ], daniel.calendar_connections.map { [ _1.google_account, _1.blocking_ids ] }
       end
     end

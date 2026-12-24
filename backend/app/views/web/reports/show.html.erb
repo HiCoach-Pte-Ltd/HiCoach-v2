@@ -18,7 +18,7 @@
     <p><%= review ? Student::Reports::REVIEW_REPORTED : Student::Reports::PROFILE_REPORTED %></p>
     <a class="web-button web-button-secondary" href="<%= @back %>">Back</a>
   <% else %>
-    <%= form_with url: "/#{@coach.slug}/report", method: :post, class: "web-box web-form" do %>
+    <%= form_with url: "/#{@coach.slug}/report", method: :post, class: "web-box web-form", data: { keep_text: current_user.id } do %>
       <input type="hidden" name="return_to" value="<%= @back %>">
       <% if review %><input type="hidden" name="review" value="<%= @review.id %>"><% end %>
       <label class="web-field">
@@ -30,3 +30,4 @@
     <% end %>
   <% end %>
 </div>
+<%= render "web/shared/keep_script" %>

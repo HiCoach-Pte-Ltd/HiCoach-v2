@@ -133,7 +133,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
   end
 
   test "Disputes says when part of the payment had gone back to the card already" do
-    @purchase.card_refunds.create!(amount_cents: 12_000)
+    @purchase.card_refunds.create!(amount_cents: 12_000, status: "done")
     sign_in_staff
     assert_includes page(admin_disputes_path), "the student owes S$366.04 for the credit used; S$120 of this payment was already " \
                                                "refunded to the card: it is not in what the student owes, settle it by hand)"
@@ -144,7 +144,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     body = page(admin_unpaid_lessons_path)
     [ "Unpaid (1)", "Credit used from 10 hours of tennis, bought Tue 1 Dec 2026, 10:00 am", sarah.name, sarah.email, "Daniel Reyes",
       "S$366.04", "the bank took back the payment for the package", "Paid to HiCoach",
-      "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')" ].each { assert_includes body, _1 }
+      "Mark Sarah Koh's S$366.04 as paid to HiCoach? Daniel Reyes was paid already." ].each { assert_includes body, _1 }
     assert_not_includes body, "Paid the coach directly</button>"
     assert_not_includes body, "HiCoach pays the coach</button>"
     assert_select "div.admin-table-scroll[role=region][tabindex='0'] table.admin-table", count: 1

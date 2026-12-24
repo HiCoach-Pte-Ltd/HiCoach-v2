@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
 import '../../core/api/api_client.dart';
 import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
@@ -454,17 +455,24 @@ class ReviewController extends AsyncNotifier<ReviewScreen> {
   );
 
   /// [stars] is null until one is picked: the API says what to pick. Sent
-  /// twice, the API keeps one review.
+  /// twice, the API keeps one review. Only what is in [changed] (`stars`,
+  /// `words`, `anonymous`) is changed: the rest may be newer on the server.
   Future<String> save(
     int? stars,
     String words, {
     required bool anonymous,
+    required List<String> changed,
   }) async {
     final json = await ref
         .read(apiClientProvider)
         .put(
           reviewPath(slug),
-          body: {'stars': stars, 'words': words, 'anonymous': anonymous},
+          body: {
+            'stars': stars,
+            'words': words,
+            'anonymous': anonymous,
+            'changed': changed,
+          },
         );
     return _answer(json).notice;
   }
@@ -726,8 +734,13 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
         (api) => api.patch(
           '$_children/${child.id}',
           body: {
-            if (name != child.name) 'name': name,
-            if (birthYear != child.birthYear) 'birth_year': birthYear,
+            // What the card showed: changed since by the other parent, it is
+            // refused, with what it is now.
+            if (name != child.name) ...{'name': name, 'shown_name': child.name},
+            if (birthYear != child.birthYear) ...{
+              'birth_year': birthYear,
+              'shown_birth_year': '${child.birthYear ?? ''}',
+            },
           },
         ),
       );
@@ -794,17 +807,24 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages>
   );
 
   /// Posts the package's `api_path`, with the price its button named when it
-  /// buys the next package ([PackageEntry.shownCents]).
-  Future<String> send(String apiPath, {int? shownCents}) async {
+  /// buys the next package ([PackageEntry.shownCents]). `renewed`: it had
+  /// renewed since the screen was read, and the notice says what that took.
+  Future<({String notice, bool renewed})> send(
+    String apiPath, {
+    int? shownCents,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
         .post(apiPath, body: {'shown_cents': ?shownCents});
-    final notice = jsonString(json, 'notice');
+    final answer = (
+      notice: jsonString(json, 'notice'),
+      renewed: json.containsKey('renewed') && jsonBool(json, 'renewed'),
+    );
     final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
-    if (!ref.mounted) return notice;
+    if (!ref.mounted) return answer;
     state = AsyncData(screen);
     ref.invalidate(studentHomeProvider);
-    return notice;
+    return answer;
   }
 
   /// The packages as they stand now ([readQuietly]).
@@ -978,12 +998,16 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
   Future<String> change(String id, MyHolidayReview review) => _change(
     (api) => api.patch(
       '$holidaysPath/$id',
-      body: {'starts_on': review.startsOn, 'ends_on': review.endsOn},
+      body: {
+        'starts_on': review.startsOn,
+        'ends_on': review.endsOn,
+        ...review.seen,
+      },
     ),
   );
 
-  Future<String> remove(String id) =>
-      _change((api) => api.delete('$holidaysPath/$id'));
+  Future<String> remove(String id, MyHolidayReview review) =>
+      _change((api) => api.delete('$holidaysPath/$id', body: review.seen));
 
   Future<MyHolidayReview> _review(
     String path,
@@ -995,7 +1019,14 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
   Future<String> _change(
     Future<Map<String, dynamic>> Function(ApiClient api) send,
   ) async {
-    final json = await send(ref.read(apiClientProvider));
+    final Map<String, dynamic> json;
+    try {
+      json = await send(ref.read(apiClientProvider));
+    } on ApiError catch (e) {
+      // The refusal says the dates there are now: so does the list.
+      if (e.code == 'holiday_changed' && ref.mounted) ref.invalidateSelf();
+      rethrow;
+    }
     final screen = MyHolidays.fromJson(jsonMap(json, 'screen'));
     final notice = jsonString(json, 'notice');
     if (!ref.mounted) return notice;

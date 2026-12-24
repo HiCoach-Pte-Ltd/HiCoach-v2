@@ -51,7 +51,8 @@ module Requests
   # Refused (Requests::Refused): promo_code (the code can't be used: the message says why), promo_class,
   # promo_no_card (credit pays for every lesson asked for), book_class_size (a size the coach has no rate for in the sport),
   # book_class_place, book_own_page, book_closed (the coach has no rate or no weekly
-  # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
+  # hours yet), book_sport, text_too_long, book_court, book_who, not_parent (a child on their list whom another
+  # parent removed them from), payment_owed, card_needed,
   # book_times (none, more than 12, or one that can't be read), book_length (not one of LENGTHS),
   # book_overlap (two starts picked whose lessons overlap), slot_not_offered (a start the page
   # doesn't offer now: taken, too close to a lesson for the travel time, past the 4 weeks, or sooner
@@ -397,6 +398,9 @@ module Requests
       @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
     end
 
+    # For whoever is signed in, who has no learner until they first book.
+    def for_self? = @learner_id.nil?
+
     private
 
     def credit_covers?
@@ -479,7 +483,7 @@ module Requests
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
       on = @repeat ? records.first : lesson_for_code(code, records)
-      PromoCodes::Uses.count!(code, payer: @user, on: on)
+      PromoCodes::Uses.count!(code, payer: @user, on: on, now: @now)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end
@@ -574,7 +578,8 @@ module Requests
       return custom_run! if @custom
 
       length = LENGTHS.find { _1.to_s == @length } || refuse("book_length")
-      refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
+      refuse("book_times", "book_times_most") if @times.size > MAX_TIMES
+      refuse("book_times") if @times.empty? || @times.any?(&:nil?)
 
       runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }
@@ -612,7 +617,13 @@ module Requests
       return Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) unless @learner_id
       return Children.find_or_add(@user, name: @child_name, birth_year: @child_birth_year, now: @now) if @learner_id == NEW_CHILD
 
-      Children.acting_for(@user).find { _1.id == @learner_id } || refuse("book_who")
+      child = Children.kept { Children.acting_for(@user).find { _1.id == @learner_id } }
+      return child if child
+
+      # On their list, because they paid, but another parent removed them: told so. Anyone else isn't told whose child it is.
+      # Read anew: they may have taken the child off their list since the search above (Children.kept).
+      Learner.uncached { Children.of(@user).find { _1.id == @learner_id }&.then { Children.parent!(@user, _1) } }
+      refuse("book_who")
     end
 
     def minute_of_day(time) = time.hour * 60 + time.min

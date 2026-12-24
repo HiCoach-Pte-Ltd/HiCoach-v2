@@ -92,7 +92,7 @@ module Api
         def page = @page ||= ::PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: text_param(:promo_code))
         def screen = ::Student::App::PackageLinkScreen.new(page).call
 
-        # The bought page's sentence: "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        # The bought page's sentence: "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
         def bought = render(json: { notice: fresh_page.intro, package_link: screen })
 
         # The page as the link now is, after the service changed it.

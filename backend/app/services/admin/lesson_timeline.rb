@@ -37,7 +37,7 @@ module Admin
       when "joined" then "#{Learner.find_by(id: data['learner'])&.name || 'A student'} joined"
       when "left"
         "#{Learner.find_by(id: data['learner'])&.name || 'A student'} left#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}" \
-          "#{" (late, pays #{Copy.money(data['late_charge_cents'])})" if data['late_charge_cents']}"
+          "#{" (late: #{Copy.money(data['late_charge_cents'])} to pay, if nobody takes the place)" if data['late_charge_cents']}"
       when "counted"
         "Coach chose that #{Learner.find_by(id: data['learner'])&.name || 'the student'} #{data['counts'] ? 'still counts' : "doesn't count"}"
       when "weather" then "Weather stopped it at #{time(data['stopped_at'])}, #{data['played_minutes']} min count as played"
@@ -56,7 +56,9 @@ module Admin
     end
 
     def cancelled_words(data)
-      return SwitchedOff::SENTENCE if data["reason"] == SwitchedOff::REASON
+      if data["reason"] == SwitchedOff::REASON
+        return !@class && Payments::TakenEarly.came_back?(@record) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
+      end
 
       why = Reasons.cancelled(data["reason"], data["detail"])
       why.empty? ? "Cancelled" : "Cancelled (#{why})"

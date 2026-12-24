@@ -288,6 +288,9 @@ class _Body extends ConsumerWidget {
             null => null,
           },
           onAskAboutRain: () => askAboutRain(context, card),
+          onSetPlace: details.edit == null
+              ? null
+              : () => showEditDetails(context, details),
         ),
         if (card.rain != null) const RainCredit(),
         if (openWaiver != null)
@@ -742,7 +745,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     // Answered or refused, the lesson as it now stands comes from the API.
     container
@@ -821,6 +824,7 @@ class _Facts extends StatelessWidget {
     required this.onOpenMap,
     required this.onAskAboutRain,
     this.onAddToCalendar,
+    this.onSetPlace,
   });
 
   final LessonDetails details;
@@ -836,6 +840,10 @@ class _Facts extends StatelessWidget {
 
   /// Opens the lesson's calendar file; null when the API offers none.
   final VoidCallback? onAddToCalendar;
+
+  /// Opens the lesson's details, from the row of a place still to agree; null
+  /// when they can't be changed.
+  final VoidCallback? onSetPlace;
 
   /// Opens the chat with the student with the question about the court as a
   /// draft; the row shows only when it has rained near the place.
@@ -875,7 +883,7 @@ class _Facts extends StatelessWidget {
     final who = switch (c.cancelledBy) {
       'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
-      _ => 'Cancelled',
+      _ => details.card.expired ? 'Expired' : 'Cancelled',
     };
     return '$who at ${SgFormat.time(at)} $when';
   }
@@ -920,7 +928,7 @@ class _Facts extends StatelessWidget {
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
           caption: 'Student',
-          title: card.whoLabel,
+          title: card.nameLabel,
           sub: card.learnerAge,
         ),
         // Until the lesson is over, a place still to agree is said, with who
@@ -931,6 +939,14 @@ class _Facts extends StatelessWidget {
             caption: 'Place',
             title: place ?? 'Not agreed yet',
             sub: placeLines.isEmpty ? null : placeLines.join(' · '),
+            onTap: place == null ? onSetPlace : null,
+            trailing: place == null && onSetPlace != null
+                ? Icon(
+                    Symbols.chevron_right_rounded,
+                    size: 20,
+                    color: context.colors.grey,
+                  )
+                : null,
           ),
         if (place != null && onOpenMap != null)
           HcListRow(
@@ -966,8 +982,10 @@ class _Facts extends StatelessWidget {
           ),
         if (cancellation != null)
           HcListRow(
-            icon: Symbols.cancel_rounded,
-            caption: 'Cancelled',
+            icon: card.expired
+                ? Symbols.timer_off_rounded
+                : Symbols.cancel_rounded,
+            caption: card.expired ? 'Expired' : 'Cancelled',
             title: _cancelledLine(cancellation),
             sub: _cancelledSub(cancellation),
           ),
@@ -1023,7 +1041,10 @@ class _Facts extends StatelessWidget {
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text('Change'),
+                    child: const Text(
+                      'Change',
+                      semanticsLabel: 'Change credit given back',
+                    ),
                   )
                 : null,
           ),

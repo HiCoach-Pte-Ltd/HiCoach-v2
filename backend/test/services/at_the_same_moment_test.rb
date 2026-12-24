@@ -27,10 +27,27 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     request = anns
     answers = at_once(-> { Requests::TakeBack.new(ann, Lesson.find(request.id), now: now - 1).call },
                       -> { Requests::AcceptBooking.new(mia, request, now: now - 1).call }, -> { Requests::Lapse.new(now: now).call })
-    assert_equal [ :done, Copy.refusal("not_waiting"), :done ], answers
+    # In the order they finished, which can be any: who won is what the lesson says.
+    assert_equal({ :done => 2, Copy.refusal("not_waiting") => 1 }, answers.tally)
     assert_equal [ "cancelled", [ "request_withdrawn" ] ], [ anns.status, Cancellation.pluck(:reason) ]
     assert_books("2027-01-07 12:00")
     assert_empty @bank.captured
+  end
+
+  test "Approve pressed twice at once for an owed lesson whose payment the bank has approved: it is paid once" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    anns.update!(status: "completed")
+    anns.card_payments.open.each { Payments::ReleaseHold.new(_1, now: now).call }
+    UnpaidCharge.create!(lesson: anns, payer: @ann, amount_cents: 8000, reason: "needs_approval")
+    press = -> { Payments::Approval.new(anns, ann, now: now).start }
+    intent = press.call.fetch(:intent_id)
+    @bank.approve(intent)
+    let_go = @bank.released.dup
+    # The second finds the hold that the first is taking the money of.
+    assert_equal({ "S$80 paid. Thank you." => 1, Copy.refusal("nothing_to_approve") => 1 }, as_the_card_is_held(press, press, asking: :capture).tally)
+    assert_equal [ [ [ intent, 8000 ] ], let_go, 1 ], [ @bank.captured, @bank.released, CoachEarning.where(lesson: anns).count ]
   end
 
   test "one hour of credit and two lessons asked for at once: it pays for one, the card for the other" do
@@ -122,6 +139,88 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal UnpaidCharge.sole.paid_to ? [] : [ 8000 ], @bank.captured.map(&:last)
   end
 
+  def ann_buys_an_hour
+    CreditBatch.create!(payer: @ann, coach_profile: @mia, sport: @tennis, minutes: 60, source: "waiver", added_at: now, expires_on: Date.new(2027, 12, 1),
+                        lesson: ask(@ben, "2027-01-08 10:00"))
+  end
+
+  test "Airwallex is slow to take the money of a lesson that ended, as credit comes and the job runs again: the card pays, and the credit stays" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    again = lambda do
+      ann_buys_an_hour
+      CardChargesJob.perform_now
+    end
+    assert_equal [ :done, :done ], as_the_card_is_held(-> { CardChargesJob.perform_now }, again, asking: :capture)
+    assert_equal [ "completed", 0, [ 8000 ] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured.map(&:last) ]
+    assert_books("2027-01-07 13:00")
+    assert_equal [ 0, 1 ], [ CreditUse.count, CoachEarning.where(lesson: anns).count ]
+  end
+
+  test "a run about to take the money, as credit comes and another run gives it to the lesson: the credit pays, and the card isn't charged" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    charge = Payments::Charge.new(anns, now: now)
+    assert charge.credit_first
+    # The other run comes when this one has settled the lesson's credit and hasn't asked Airwallex yet.
+    charge.define_singleton_method(:still_owed?) { super().tap { @other_run.call } }
+    credit_comes = lambda do
+      ann_buys_an_hour
+      CardChargesJob.perform_now
+    end
+    charge.instance_variable_set(:@other_run, credit_comes)
+    assert_raises(Payments::Unavailable) { charge.call }
+    assert_equal [ "completed", 60, [] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured ]
+    assert_books("2027-01-07 13:00")
+    assert_equal [ [], %w[released] ], [ @bank.captured, anns.card_payments.pluck(:status) ]
+  end
+
+  test "a run whose hold is only begun, as credit comes and another run is giving it to the lesson: the credit pays, and the card isn't charged" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    # The hold is gone, and Airwallex didn't answer when a new one was asked for.
+    lost = anns.card_payments.sole
+    @bank.intent_becomes(lost.intent_id, "CANCELLED")
+    Payments::Sync.new(lost, now: now).call
+    @bank.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "timeout" }) do
+      assert_raises(Payments::Unavailable) { Payments::PlaceHold.new(anns, now: now).call }
+    end
+    assert_equal %w[released starting], anns.card_payments.pluck(:status).sort
+
+    charge = Payments::Charge.new(anns, now: now)
+    assert charge.credit_first
+    ann_buys_an_hour
+    @answers = Queue.new
+    given, go = Queue.new, gate
+    make = Credits::Settle.method(:new)
+    stops = lambda do |*args, **options|
+      settle = make.call(*args, **options)
+      if Thread.current[:held_up]
+        Thread.current[:held_up] = false
+        settle.define_singleton_method(:call) { super().tap { (given << true) && go.pop } }
+      end
+      settle
+    end
+    Credits::Settle.stub(:new, stops) do
+      # The credit is given, and not yet saved, as the first run goes on.
+      other = side do
+        Thread.current[:held_up] = true
+        CardChargesJob.perform_now
+      end
+      assert given.pop(timeout: 5), "no credit was given"
+      first = side { charge.call rescue Payments::Unavailable }
+      wait_until("the first is done, or waits") { !first.alive? || waiting_for_a_row.positive? }
+      go << true
+      assert_equal [ :done, :done ], answers(other, first)
+    end
+    assert_equal [ "completed", 60, [] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured ]
+    assert_books("2027-01-07 13:00")
+    assert_empty @bank.captured
+  end
+
   def class_of_two(start = "2027-01-07 10:00", repeats: false)
     params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
@@ -133,7 +232,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   test "two students join for the last place at once: one is in, and the other's hold is let go" do
     group_class = class_of_two
     joins(group_class, student("Cat")).call
-    assert_equal [ :done, Copy.refusal("class_full") ].map(&:to_s), at_once(joins(group_class, @ann), joins(group_class, @ben)).map(&:to_s).sort_by { _1 == "done" ? 0 : 1 }
+    assert_equal [ :done, Copy.refusal("class_full_one") ].map(&:to_s), at_once(joins(group_class, @ann), joins(group_class, @ben)).map(&:to_s).sort_by { _1 == "done" ? 0 : 1 }
     assert_equal [ 2, 2 ], [ group_class.reload.joined, @bank.held.size ]
     assert_books("2027-01-07 12:00")
     assert_equal 2, @bank.captured.size
@@ -207,6 +306,26 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_books("2027-01-07 16:00")
   end
 
+  # Ann disagreed about her S$80 lesson. Staff give all of it back, as Mia gives her the hour as credit.
+  { "Mia gives credit back, then staff give the money back" => %i[credit money], "staff give the money back, then Mia credit" => %i[money credit] }.each do |what, order|
+    test "#{what}: Ann gets S$80 once, and no credit is left" do
+      ask(@ann, "2027-01-05 13:00")
+      accept(@ann, "2027-01-05 13:00")
+      travel_to t("2027-01-05 14:05")
+      CardChargesJob.perform_now
+      id = anns.id
+      Disagreements::Write.new(anns, user: ann, side: "student", text: "We played for 20 minutes.", now: now).call
+      acts = {
+        credit: -> { Waivers::Set.new(mia, Lesson.find(id), minutes: 60, now: now).call },
+        money: -> { Disagreements::Decide.new(Disagreement.sole, choice: "refunded-60", decision: "Half was played.", by: staff, now: now).call }
+      }
+      expected = order == %i[credit money] ? [ :done, :done ] : [ :done, Copy.refusal("not_waivable") ]
+      assert_equal expected.tally, at_once(*acts.values_at(*order)).tally
+      assert_books("2027-01-08 12:00")
+      assert_equal [ [ 8000 ], [ -8000, 7612 ], 0 ], [ @bank.refunds.values.map { _1[:amount_cents] }, earnings.pluck(:amount_cents).sort, CreditBatch.all.sum(&:left_minutes) ]
+    end
+  end
+
   test "one parent cancels a lesson as the other cancels it and accepts its new time: it is cancelled once and isn't moved" do
     chloe = Learner.create!(name: "Chloe Tan")
     [ @ann, @ben ].each { GuardianLink.create!(parent: _1, learner: chloe) }
@@ -222,6 +341,32 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_not_includes %w[waiting accepted], move.reload.status
     assert_books("2027-01-07 17:00")
     assert_empty @bank.captured
+  end
+
+  # Ann's S$80 lesson at 10 am tomorrow, past free cancellation and less than 24 hours away. Whoever is first decides:
+  # Mia gets a penalty point and nothing is charged, or Ann pays and Mia gets S$76.12.
+  GONE = "This lesson is already cancelled."
+  { "the coach cancels, then the student" => [ %i[mia_cancels ann_cancels], GONE, "coach", 1, "lesson_cancelled_by_coach", [] ],
+    "the student cancels late, then the coach" => [ %i[ann_cancels mia_cancels], GONE, "student", 0, "lesson_cancelled_by_student", [ 7612 ] ],
+    "the coach goes on holiday, then the student cancels" => [ %i[mia_is_away ann_cancels], GONE, "coach_holiday", 1, "coach_holiday", [] ],
+    "the student cancels late, then the coach goes on holiday" => [ %i[ann_cancels mia_is_away], :done, "student", 0, "lesson_cancelled_by_student", [ 7612 ] ]
+  }.each do |what, (acts, second, reason, points, told, earned)|
+    test "#{what}, at the same moment: the first decides who pays, and one side is told, once" do
+      ask(@ann, "2027-01-06 10:00")
+      accept(@ann, "2027-01-06 10:00")
+      travel_to t("2027-01-05 12:00")
+      Notification.delete_all
+      id = anns.id
+      sides = {
+        ann_cancels: -> { Lessons::CancelByStudent.new(ann, Lesson.find(id), scope: "this_lesson", now: now).call },
+        mia_cancels: -> { Lessons::CancelByCoach.new(mia, Lesson.find(id), reason: "other", scope: "this_lesson", now: now).call },
+        mia_is_away: -> { Holidays::Set.new(mia, starts_on: Date.new(2027, 1, 6), ends_on: Date.new(2027, 1, 6), now: now).call }
+      }
+      assert_equal [ :done, second ].tally, at_once(*sides.values_at(*acts)).tally
+      assert_equal [ reason, points, [ told ] ], [ anns.cancellation.reason, PenaltyPoint.count, Notification.pluck(:kind) ]
+      assert_books("2027-01-06 12:00")
+      assert_equal earned, earnings.pluck(:amount_cents)
+    end
   end
 
   test "a student books as the coach closes the account: nothing stays booked, and no card is held" do
