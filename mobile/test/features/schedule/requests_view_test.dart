@@ -826,9 +826,13 @@ void main() {
     await openRequests(t, scheduleApp());
     expect(find.bySemanticsLabel(RegExp('Coming soon')), findsNothing);
     // Priya's card is behind James's: only the front card is read out.
-    expect(semantic('Accept'), findsNWidgets(2));
-    expect(semantic('Accept every Wed'), findsOneWidget);
-    expect(semantic('Decline'), findsNWidgets(3));
+    for (final who in ['James Wu', 'Alex Tan']) {
+      expect(semantic('Accept, $who'), findsOneWidget);
+      expect(semantic('Decline, $who'), findsOneWidget);
+    }
+    expect(semantic('Accept, Priya Lim'), findsNothing);
+    expect(semantic('Accept every Wed, Sarah Koh'), findsOneWidget);
+    expect(semantic('Decline, Sarah Koh'), findsOneWidget);
     expect(semantic('Show Priya Lim'), findsOneWidget);
     // A card that opens a lesson is a button; a series request opens nothing.
     final card = find.bySemanticsLabel(

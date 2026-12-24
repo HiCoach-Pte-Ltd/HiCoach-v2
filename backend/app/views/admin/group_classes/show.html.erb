@@ -10,7 +10,7 @@
     <p class="admin-hint"><%= @group_class.joined_line %></p>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Places and money">
     <table class="admin-table">
-      <thead><tr><th>Student</th><th>Paid by</th><th>Place</th><th>Money</th></tr></thead>
+      <thead><tr><th>Student</th><th>Who pays</th><th>Place</th><th>Money</th></tr></thead>
       <tbody>
         <% @people.places.each do |place| %>
           <tr>

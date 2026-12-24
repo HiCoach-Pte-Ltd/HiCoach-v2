@@ -429,7 +429,6 @@ class BookingDetailsStep extends StatelessWidget {
       style: HiCoachText.label.copyWith(color: context.colors.ink),
     ),
     HcRadioList(
-      label: screen.courtQuestion,
       children: [
         for (final choice in screen.courtChoices)
           HcRadioRow(

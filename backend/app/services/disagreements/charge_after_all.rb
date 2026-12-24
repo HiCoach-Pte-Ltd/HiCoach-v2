@@ -34,11 +34,13 @@ module Disagreements
 
     # What the card's part comes to while the payer's account is switched off or closed, so that it isn't charged
     # (Identity::Access.check_payer!). Nil when it can be charged, or the card has nothing to pay. The same before and
-    # after the decision.
+    # after the decision. Money taken early for it pays for it with the account off too, so only what is more than that.
     def not_charged_cents
       return unless Payments.on? && Identity::Access.refused?(@lesson.payer) && !@lesson.paid_in_old_app
 
-      @lesson.fee.charge_cents(as_charged.card_lesson_cents + @lesson.surcharge_cents).nonzero?
+      cents = @lesson.fee.charge_cents(as_charged.card_lesson_cents + @lesson.surcharge_cents)
+      cents -= (Payments::TakenEarly.waiting(@lesson) || @its_payment)&.charged_cents || 0
+      cents if cents.positive?
     end
 
     # What charging it does then, for staff before they pick it; nil when the card is charged as usual.
@@ -93,7 +95,8 @@ module Disagreements
         wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)
         own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
         shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
-        shares += own.map { [ _1, _1.left_minutes ] } if shares.sum(&:last) < wanted
+        @its_payment = paid if shares.sum(&:last) >= wanted
+        shares += own.map { [ _1, _1.left_minutes ] } unless @its_payment
         early = shares.filter_map do |batch, minutes|
           Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
         end

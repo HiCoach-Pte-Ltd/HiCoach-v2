@@ -70,7 +70,13 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
   }
 
   Future<void> _addPhoto() async {
-    final photo = await ref.read(mediaPickerProvider).pickEvidencePhoto();
+    final photo = await pickOrSay(
+      ref.read(mediaPickerProvider).pickEvidencePhoto,
+      failed: () => _set(
+        () => _error =
+            "Couldn't open that photo. Try again, or pick another one.",
+      ),
+    );
     if (photo == null) return;
     // Photos have no name worth showing: "Photo 1", "Photo 2".
     var number = 1;
@@ -86,7 +92,13 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
   }
 
   Future<void> _addPdf() async {
-    final pdf = await ref.read(mediaPickerProvider).pickPdf();
+    final pdf = await pickOrSay(
+      ref.read(mediaPickerProvider).pickPdf,
+      failed: () => _set(
+        () =>
+            _error = "Couldn't open that PDF. Try again, or pick another one.",
+      ),
+    );
     if (pdf == null) return;
     if (pdf.byteSize > widget.form.maxBytes) {
       final megabytes = widget.form.maxBytes ~/ (1024 * 1024);
@@ -145,7 +157,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
     } on UploadFailed catch (e) {
       error = e.message;
     } on FormatException {
-      error = 'The server sent something the app does not understand.';
+      error = unreadableAnswer;
     } finally {
       _set(() {
         _uploading = null;
@@ -274,7 +286,7 @@ class _SentFileLinkState extends ConsumerState<SentFileLink> {
     } on ApiError catch (e) {
       error = e.message;
     } on FormatException {
-      error = 'The server sent something the app does not understand.';
+      error = unreadableAnswer;
     }
     if (error != null) {
       messenger
