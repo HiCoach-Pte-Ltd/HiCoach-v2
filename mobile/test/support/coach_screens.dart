@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart' show RequestOptions;
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
@@ -190,10 +190,14 @@ Object? _answerTo(String path) {
 }
 
 /// A coach's app that answers every page's request with its example.
-TestApp coachApp() => TestApp(
+TestApp coachApp() => coachAppWith((_) => null);
+
+/// The same, with [first] asked before the examples.
+TestApp coachAppWith(ResponseBody? Function(RequestOptions o) first) => TestApp(
   token: 'tok',
   now: DateTime.utc(2026, 12, 12, 0, 45),
   reply: (RequestOptions o) {
+    if (first(o) case final answer?) return answer;
     if (o.path == '/api/v1/me') return jsonReply(200, {'user': userJson()});
     final answer = _answerTo(o.path);
     return answer == null

@@ -147,7 +147,7 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
 
         # 2. Daniel is told, in his phone and his list; Lisa is not. His pay for the lesson waits.
         travel_to(t("2026-12-16 10:35")) do
-          told = [ "Disagreement", "Lisa disagrees about the lesson on Wed 16 Dec, 9:00 am. Send your side, then HiCoach decides." ]
+          told = [ "Disagreement", "Lisa disagrees about Chloe's lesson on Wed 16 Dec, 9:00 am. Send your side, then HiCoach decides." ]
           assert_equal [ told + [ "/schedule?show=requests" ] ], pushed(push, daniel.user)
           assert_equal [], pushed(push, lisa)
           assert_includes notices(daniel_headers), told + [ "coach" ]

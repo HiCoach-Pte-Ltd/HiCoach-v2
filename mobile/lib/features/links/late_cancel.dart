@@ -77,12 +77,16 @@ class LateCancelQuestion extends StatelessWidget {
   const LateCancelQuestion({
     super.key,
     required this.cancel,
+    required this.who,
     required this.sending,
     this.onItsWay,
     required this.onAnswer,
   });
 
   final LateCancel cancel;
+
+  /// Who cancelled, said with each answer by a screen reader.
+  final String who;
 
   /// An answer is on its way: the buttons are off until it lands.
   final bool sending;
@@ -105,6 +109,9 @@ class LateCancelQuestion extends StatelessWidget {
             onPressed: sending ? null : () => onAnswer(choice.counts),
             child: Text(
               onItsWay == choice.counts ? 'Sending…' : choice.label,
+              semanticsLabel:
+                  '${onItsWay == choice.counts ? 'Sending…' : choice.label}, '
+                  '$who',
               textAlign: TextAlign.center,
             ),
           ),
