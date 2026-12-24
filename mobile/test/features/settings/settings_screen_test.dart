@@ -473,7 +473,7 @@ void main() {
       await t.tap(find.text('Save'));
       await t.pumpAndSettle();
       expect(patchSent(app), {'about': words});
-      expect(find.text('About you saved'), findsOneWidget);
+      expect(find.text('About you saved.'), findsOneWidget);
       expect(box(), findsNothing);
       expect(find.text('What your booking page says about you'), findsOne);
     });
@@ -493,6 +493,19 @@ void main() {
       await t.tap(find.text('Save'));
       await t.pumpAndSettle();
       expect(find.text('test message for invalid_setting'), findsOneWidget);
+      expect(t.widget<TextField>(box()).controller!.text, words);
+    });
+
+    testPhone('Go back with something typed asks first', (t) async {
+      await open(t);
+      await t.enterText(box(), words);
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Go back'));
+      await t.tap(find.text('Go back'));
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
       expect(t.widget<TextField>(box()).controller!.text, words);
     });
 
@@ -1013,6 +1026,8 @@ void main() {
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
 
     // The menu still says where the coach is on a row's own screen.
+    await t.ensureVisible(find.text('Reviews'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Reviews'));
     await t.pumpAndSettle();
     expect(
