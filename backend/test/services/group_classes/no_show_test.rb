@@ -58,17 +58,90 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
-  test "agreed, and that place's hold can't be let go: the others' holds are let go all the same" do
+  # Airwallex took the whole S$60 though HiCoach has it as held: its message was lost.
+  def money_taken(fake, on)
+    payment = on.card_payments.sole
+    assert_equal "held", payment.status
+    fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+    payment
+  end
+
+  # Staff have the money on their list once, the class is settled, and the student isn't told that nothing was charged.
+  def assert_left_to_staff(payment, cents: payment.amount_cents)
+    left = LeftOverPayment.sole
+    assert_equal [ payment, cents, false ], [ left.card_payment, left.amount_cents, left.settled? ]
+    assert_equal "released", payment.reload.status
+    assert_empty CardRefund.all
+    assert_equal "HiCoach is still checking the payment", line(payment)
+    left.update!(settled_at: Time.current)
+    assert_nil line(payment)
+  end
+
+  def line(payment) = Student::PaymentLine.new(payment.group_class_place.reload, payment.payer).call
+
+  test "agreed, and that place's money was taken without HiCoach hearing: staff have it, and the class is settled" do
     with_payments do |fake|
       everyone_joins
       report(place(:marcus), by: users(:marcus))
       answer(true, place(:marcus))
-      fake.intent_becomes(place(:marcus).card_payments.sole.intent_id, "SUCCEEDED")
+      payment = money_taken(fake, place(:marcus))
 
       2.times { run_job(at("09:00")) }
       assert_empty charged
       assert_equal %w[released released], [ place(:priya), place ].map { _1.card_payments.sole.status }
       assert_equal 0, CoachEarning.where(group_class_place: @class.places).count
+      assert_equal at("09:00"), @class.reload.settled_at
+      travel_to(at("09:05")) { assert_left_to_staff(payment) }
+    end
+  end
+
+  test "the same when Airwallex's message comes, and when the bank was still to approve the payment" do
+    with_payments do |fake|
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      answer(true, place(:marcus))
+      payment = money_taken(fake, place(:marcus))
+      payment.update!(status: "needs_action", held_at: nil)
+      travel_to(at("08:30")) { Payments::Sync.new(payment, now: at("08:30")).call }
+      assert_equal 1, LeftOverPayment.count
+
+      run_job(at("09:00"))
+      assert_equal at("09:00"), @class.reload.settled_at
+      travel_to(at("09:05")) { assert_left_to_staff(payment) }
+    end
+  end
+
+  test "a place given up in time whose money was taken goes to staff too" do
+    with_payments do |fake|
+      everyone_joins
+      payment = money_taken(fake, place(:marcus))
+      travel_to(now) { GroupClasses::Leave.new(@class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: now).call }
+
+      2.times { run_job(now + 5.minutes) }
+      travel_to(now + 10.minutes) { assert_left_to_staff(payment) }
+    end
+  end
+
+  test "money taken for a place that is to be paid for isn't put on staff's list" do
+    with_payments do |fake|
+      everyone_joins
+      payment = money_taken(fake, place(:marcus))
+      assert_raises(Payments::Unavailable) { Payments::ReleaseHold.new(payment, now: now).call }
+      assert_empty LeftOverPayment.all
+      assert_equal "held", payment.reload.status
+    end
+  end
+
+  test "Airwallex can't be reached: nothing is recorded, and the class waits" do
+    with_payments do |fake|
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      answer(true, place(:marcus))
+      payment = money_taken(fake, place(:marcus))
+      fake.down = true
+      run_job(at("09:00"))
+      assert_empty LeftOverPayment.all
+      assert_equal "held", payment.reload.status
       assert_nil @class.reload.settled_at
     end
   end
@@ -201,6 +274,24 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert_empty UnpaidCharge.where(group_class_place: @class.places)
       assert_equal "Nothing charged", Student::PaymentLine.new(late.reload, users(:priya)).short.delete_prefix("Cancelled, ").upcase_first
       assert_equal [ "Priya cancelled late, but nobody pays for this class." ], GroupClasses::Details.call(@class.reload, now: at("09:20"))[:late_cancels].map { _1[:line] }
+    end
+  end
+
+  test "money taken for a place cancelled late, in a class the coach missed: the page doesn't stop at nothing is charged" do
+    with_payments do |fake|
+      everyone_joins
+      travel_to(at("07:00")) { GroupClasses::Leave.new(@class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: at("07:00")).call }
+      report
+      answer(true)
+      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).late_lines }
+      assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
+      payment = money_taken(fake, place(:priya))
+      run_job(at("09:00"))
+      travel_to(at("09:05")) do
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. HiCoach is still checking the payment." ], said.call
+        assert_left_to_staff(payment)
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
+      end
     end
   end
 

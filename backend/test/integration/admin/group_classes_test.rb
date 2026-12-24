@@ -191,6 +191,23 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the history says when a holiday gave up a place, and who did it" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      day = Date.new(2026, 12, 16)
+      { marcus: users(:marcus), priya: coach.user }.each_with_index do |(who, by), i|
+        travel_to(now + (i + 1).minutes) do
+          StudentHolidays::Set.new(by, learners: [ learners(who) ], starts_on: day, ends_on: day, now: Time.current, coach: (coach if by == coach.user)).call
+        end
+      end
+      leave(group_class, :sarah_koh, at: now + 1.hour)
+      steps = Admin::LessonTimeline.new(group_class.reload).rows.select { _1.what.include?(" left") }
+      assert_equal [ [ "Marcus Tan left for a holiday", "Marcus Tan" ], [ "Priya Lim left for a holiday", coach.user.name ], [ "Sarah Koh left", "Sarah Koh" ] ],
+                   steps.map { [ _1.what, _1.who ] }
+    end
+  end
+
   test "a place lost because the money couldn't be held stays on the page and says so" do
     group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
     group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
