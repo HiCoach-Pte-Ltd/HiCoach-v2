@@ -1,5 +1,7 @@
 class ApplicationMailer < ActionMailer::Base
-  default from: -> { Emails.from }
+  # An answer to any of them reaches a person (Q51), and so does Amazon's message that one couldn't be delivered: it goes
+  # to the return path, some time after Amazon took the email, so HiCoach itself never hears of it.
+  default from: -> { Emails.from }, reply_to: Emails::HELP, return_path: Emails::HELP
   layout "mailer"
   self.delivery_job = SendEmailJob
 

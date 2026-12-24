@@ -26,6 +26,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     mail = email_for("lesson_needs_approval", approve_by: "2026-12-11T09:00:00+08:00", amount_cents: 8000)
     assert_equal [ [ "marcus.tan@example.sg" ], "Approve the payment for your lesson on Sat 12 Dec" ], [ mail.to, mail.subject ]
     assert_equal "HiCoach <no-reply@hicoach.app>", mail[:from].value
+    assert_equal [ [ "hello@hicoach.app" ], "hello@hicoach.app" ], [ mail.reply_to, mail.smtp_envelope_from ]
     text = words(mail)
     assert_includes text, "Hi Marcus,"
     assert_includes text, "Your bank wants to approve S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am."
