@@ -37,9 +37,9 @@ module Admin
 
     private
 
-    # "Nothing new, no signing in, no card held or charged"
+    # What is shut: "Anything new, signing in, card holds and charges"
     def what(pause)
-      [ "Nothing new", ("no signing in" if pause.sign_in_shut), ("no card held or charged" if pause.cards_stopped) ].compact.join(", ")
+      [ "Anything new", ("signing in" if pause.sign_in_shut), ("card holds and charges" if pause.cards_stopped) ].compact.join(", ")
     end
   end
 end
