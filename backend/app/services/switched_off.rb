@@ -93,10 +93,12 @@ module SwitchedOff
         places: places.count, classes: classes.count }
     end
 
+    def none? = parts.empty?
+
     # For staff, before they confirm: "This cancels 3 upcoming lessons and ends 1 weekly lesson.
     # Nothing is charged."
     def line
-      return "Nothing is booked, so nothing is cancelled." if parts.empty?
+      return "Nothing is booked, so nothing is cancelled." if none?
 
       "This #{parts.map { _1.join(' ') }.to_sentence}. Nothing is charged."
     end

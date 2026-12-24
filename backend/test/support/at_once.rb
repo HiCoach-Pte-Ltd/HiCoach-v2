@@ -43,7 +43,7 @@ module AtOnce
     on_its_own_connection do
       yield
       @answers << :done
-    rescue Requests::Refused, Admin::Refused => e
+    rescue Requests::Refused, Admin::Refused, Family::NotTheirs => e
       @answers << e.message
     end
   end
@@ -62,11 +62,11 @@ module AtOnce
   end
 
   # The first is about to ask Airwallex to hold the money when the second happens: all of it, or as far as it gets
-  # before it waits for that payment.
-  def as_the_card_is_held(first, second)
+  # before it waits for that payment. asking: :capture is to take money that is held.
+  def as_the_card_is_held(first, second, asking: :confirm_hold)
     @answers = Queue.new
     arrived, go = Queue.new, gate
-    @bank.singleton_class.define_method(:confirm_hold) do |*args, **options|
+    @bank.singleton_class.define_method(asking) do |*args, **options|
       if Thread.current[:held_up]
         arrived << true
         go.pop

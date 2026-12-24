@@ -267,4 +267,18 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     travel_to(now) { get "/api/v1/coach/holidays/not-an-id/change_preview", headers: auth(:daniel) }
     assert_response :not_found
   end
+
+  # The holiday is on two of Daniel's devices, and the other removes it after this request has found it.
+  test "removed on another device at the same moment: 404 with the reason, and nothing is written" do
+    changes = Holidays::Change.method(:new)
+    removed_first = lambda do |holiday, **options|
+      changes.call(CoachHoliday.find(holiday.id), now: options[:now]).call if CoachHoliday.exists?(holiday.id)
+      changes.call(holiday, **options)
+    end
+    travel_to(now) do
+      Holidays::Change.stub(:new, removed_first) { patch christmas_path, params: { starts_on: "2026-12-24", ends_on: "2026-12-25" }, headers: auth(:daniel), as: :json }
+    end
+    assert_response :not_found
+    assert_equal [ "not_found", "That holiday isn't in your schedule." ], response.parsed_body["error"].values_at("code", "message")
+  end
 end

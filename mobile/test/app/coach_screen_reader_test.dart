@@ -56,7 +56,6 @@ void main() {
             'Swipe or pick a name',
             'Show James Wu',
             'Booking request from James Wu',
-            'James Wu',
             "James's note",
             'Decline',
             'Accept',

@@ -53,11 +53,15 @@ module Reschedules
     # The lesson.
     def call
       lesson = @request.lesson
+      coach_user = lesson.coach_profile.user
+      raise ArgumentError, "only the other side answers a reschedule request" if (@request.requested_by_id == coach_user.id) == (@by == coach_user)
+
       ended = false
       answered = CoachLock.with(lesson.coach_profile) do
         @request.reload
         lesson.reload
-        raise ArgumentError, "only the other side answers a reschedule request" unless answers?(lesson)
+        # The one who pays, or another parent of the child, answers the coach's request.
+        Family.member!(@by, lesson) unless @by == coach_user
 
         refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
         if @request.scope != "this_lesson" && lesson.recurring_series&.status != "active"
@@ -115,13 +119,6 @@ module Reschedules
       true
     rescue ::Requests::Refused
       false
-    end
-
-    # The coach answers the family's request; the one who pays, or another parent of the child
-    # (Family), answers the coach's.
-    def answers?(lesson)
-      coach_user = lesson.coach_profile.user
-      @request.requested_by_id == coach_user.id ? Family.member?(@by, lesson) : @by == coach_user
     end
 
     def accept(lesson)

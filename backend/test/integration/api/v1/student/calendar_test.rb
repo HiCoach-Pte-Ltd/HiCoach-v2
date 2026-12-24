@@ -172,6 +172,8 @@ class StudentCalendarApiTest < ActionDispatch::IntegrationTest
         assert_equal "connected", finish(:marcus, code)
       end
     end
+    # His first account, told once.
+    assert_equal({ "to_coach" => false, "another" => false }, Notification.where(user: marcus, kind: "google_calendar_connected").sole.data)
   end
 
   test "a coach connecting from the student's screen in the phone app goes back to the coach's calendar screen" do
