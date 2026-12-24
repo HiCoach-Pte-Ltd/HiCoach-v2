@@ -481,6 +481,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
+| They lost the Google or Apple account they sign in with | Once you have checked who they are, a staff member who approves payouts can move the account to an email they can use, on the person's page under "Sign-in email". The old address is told. Check every letter of the new email before you press: after a wrong one, the owner who signs in with Google or Apple again gets a new, empty account on the old email, and you can't move the real account back to that email until they have closed the empty one. A closed or switched off account's email can't be changed. Waits for Joshua's yes to P54, and for him to say what proof to ask for. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with nothing yet" | They came from the old app and their password didn't. Press "Forgot password?" and set a new one with the code from the email. |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
@@ -662,7 +663,8 @@ The Staff page keeps who made a copy, of whose data, and when. The person isn't 
 
 **What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
 Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
-keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
+keeps who did it and the name before. They can't change their email address themselves. Staff who approve payouts can, under "Sign-in email" on the person's page
+(see "They lost the Google or Apple account" above; it waits for Joshua's yes to P54). To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** by when a copy must be sent.
 
