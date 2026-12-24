@@ -104,6 +104,7 @@
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
