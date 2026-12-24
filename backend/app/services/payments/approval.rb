@@ -77,6 +77,9 @@ module Payments
     def when_line = Copy.day_time(occasion.starts_at)
     def button_label = hold_lost? ? "Enter card details" : "Approve with your bank"
 
+    # In place of the payment. Its money can have been taken all the same (LeftOverPayment.taken_for).
+    def nothing_line = taken_line || super
+
     def money_line
       money = Copy.money(amount_cents)
       if reason == :unpaid
@@ -149,7 +152,7 @@ module Payments
     # yet, only what is left to pay is asked for, and nothing when nothing is left. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
-      refuse("nothing_to_approve") unless reason
+      not_waiting("nothing_to_approve") unless reason
       check_shown!(shown_cents)
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
@@ -179,7 +182,7 @@ module Payments
 
       Sync.new(payment, now: @now).call
       refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
-      refuse("payment_not_approved") unless %w[held charged credited].include?(payment.status)
+      not_waiting("payment_not_approved") unless %w[held charged credited].include?(payment.status)
       owed = @lesson.unpaid_charge
       Unpaid.settle(owed, now: @now) if owed && !owed.paid?
       payment
@@ -221,6 +224,21 @@ module Payments
       when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now, confirming: @user)
       when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end
+    end
+
+    # Nothing to approve, or the bank didn't; or its money was taken and paid for nothing.
+    def not_waiting(code)
+      line = taken_line or refuse(code)
+
+      raise ::Requests::Refused.new("money_taken", line)
+    end
+
+    def taken_line
+      taken = LeftOverPayment.open.taken_for(@lesson) or return
+
+      # What is owed was to be paid, and had been paid another way by then.
+      [ "#{Copy.money(taken.amount_cents)} was taken from your card for this #{noun}.", ("It was only meant to be held." unless @lesson.unpaid_charge),
+        "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
     end
 
     def refuse(code)

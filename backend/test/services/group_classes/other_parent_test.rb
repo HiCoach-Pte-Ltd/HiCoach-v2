@@ -768,6 +768,21 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:10"))
   end
 
+  test "money taken from Lisa too early is named when she took the place again and loses it: nobody reads that nothing was charged" do
+    with_payments do |fake|
+      taken_from_lisa_then_given_up(fake)
+      add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
+      place = week("2026-12-23").places.confirmed.sole
+      place.card_payments.where(status: "held").update_all(status: "released")
+      travel_to(t("2026-12-22 08:00")) { GroupClasses::PlaceLost.new(place, now: Time.current).call }
+      told = Notification.where(kind: "class_place_lost")
+      assert_equal [ 6000, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
+      mail = Emails::UrgentClass.new(told.find_by!(user: lisa)).message.lines.join(" ")
+      assert_includes mail, "But S$60 was taken from your card for it. HiCoach is sorting it out."
+      assert_not_includes mail, "Nothing was charged"
+    end
+  end
+
   { "Tom" => -> { @tom }, "Lisa" => -> { lisa } }.each do |name, parent|
     test "money taken from Lisa too early doesn't cost #{name} the place when they take it after she gave it up" do
       user = instance_exec(&parent)
