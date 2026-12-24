@@ -14,6 +14,7 @@ module Emails
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
   #   class_place_open       a place is free in a class whose waiting list they asked to be told by
+  #   class_terms_changed    a weekly class they come to changes its price or place
   #   class_every_week_open  a place is free every week in a weekly class they waited for one week of, and got none
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
@@ -25,7 +26,7 @@ module Emails
   # Nor someone the push of the same notice reached (slice 8, piece 11; spec, "Slice 8's choices"): a
   # person with a phone that allows notifications gets the email only after the push has had its
   # PUSH_WAIT, and none if it reached a phone (Push.reached?). Someone with no such phone is emailed at
-  # once, as before. This covers only the 14 kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
+  # once, as before. This covers only the kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
   # Price emails (Emails::PriceChange) still go to everyone, since they come "on top of the notice in the
   # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
   # are no notices.
