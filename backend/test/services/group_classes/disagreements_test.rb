@@ -316,25 +316,27 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "S$20 went back by hand and Daniel pays it, then the bank takes the S$50 and HiCoach wins it back: never more than S$50 comes off him, and then nothing" do
-    with_payments do |airwallex|
-      held(agree: false)
-      before = wallet_cents
-      write("student")
-      intent = CardPayment.find_by!(group_class_place: place, status: "charged").intent_id
-      airwallex.refund_in_web_app(intent, 2000)
-      travel_to(at("15:00")) do
-        Disagreements::Decide.new(place.reload.disagreement, choice: "unchanged", decision: "He was there.", by: staff, now: Time.current, by_hand_cents: 2000, by_hand_paid_by: "coach").call
+  { "coach" => 2000, "hicoach" => 0 }.each do |paid_by, off|
+    test "S$20 went back by hand and the #{paid_by} pays it, then the bank takes the S$50 and HiCoach wins it back: never more than S$50 comes off Daniel, and then nothing" do
+      with_payments do |airwallex|
+        held(agree: false)
+        before = wallet_cents
+        write("student")
+        intent = CardPayment.find_by!(group_class_place: place, status: "charged").intent_id
+        airwallex.refund_in_web_app(intent, 2000)
+        travel_to(at("15:00")) do
+          Disagreements::Decide.new(place.reload.disagreement, choice: "unchanged", decision: "He was there.", by: staff, now: Time.current, by_hand_cents: 2000, by_hand_paid_by: paid_by).call
+        end
+        assert_equal before - off, wallet_cents
+        bank = lambda do |status, clock|
+          airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 5000)
+          travel_to(at(clock)) { Payments::Chargeback.new("dst_1", now: Time.current).call }
+          wallet_cents
+        end
+        assert_equal before - 5000, bank.("REQUIRES_RESPONSE", "16:00")
+        # Whether staff's answer still stands then waits for Joshua, as for a lesson (M234): HiCoach pays it until he says.
+        assert_equal [ before, 0 ], [ bank.("WON", "17:00"), place.reload.disagreement.by_hand_coach_cents ]
       end
-      assert_equal before - 2000, wallet_cents
-      bank = lambda do |status, clock|
-        airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 5000)
-        travel_to(at(clock)) { Payments::Chargeback.new("dst_1", now: Time.current).call }
-        wallet_cents
-      end
-      assert_equal before - 5000, bank.("REQUIRES_RESPONSE", "16:00")
-      # Whether staff's answer still stands then waits for Joshua, as for a lesson (M234): HiCoach pays it until he says.
-      assert_equal [ before, 0 ], [ bank.("WON", "17:00"), place.reload.disagreement.by_hand_coach_cents ]
     end
   end
 
