@@ -204,15 +204,16 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Three are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
-  test "a length's parts leave the session cookie alone" do
+  # Several are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
+  test "what the page asks for in the background leaves the session cookie alone, and so does the page itself" do
     at_sample_time do
       sign_in_as_lisa
-      get PAGE
       assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
-      get "#{PAGE}/times?length=30"
-      assert_response :ok
-      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      [ PAGE, "#{PAGE}/times?length=30", "#{PAGE}/money?length=60", "#{PAGE}/custom/check?day=2026-12-16&starts=17:00&minutes=75" ].each do |path|
+        get path
+        assert_response :ok, path
+        assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session", path
+      end
     end
   end
 
@@ -298,6 +299,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     names = row.map { _1["aria-label"] }
     assert_includes names, "Wed 23 Dec"
     assert_not_includes names, "Fri 25 Dec"
+    with_month = row.select { _1.at_css(".web-day-pick-number").text.include?(" ") }
+    assert_equal [ names.find { |name| name.end_with?("Jan") } ], with_month.map { _1["aria-label"] }, "only the first day of a new month says it"
+    assert_match(/\A\d Jan\z/, with_month.sole.at_css(".web-day-pick-number").text)
   end
 
   test "the part that stays on screen has the times picked, who they are for, the money line and the button" do
@@ -383,7 +387,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
       get "/home/lessons/#{lesson.id}"
-      [ "Tennis with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+      [ "Daniel has to accept before the class is confirmed.", "Tennis group class with Daniel<", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
         "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
 
       post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
@@ -602,6 +606,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_select "form #book-times [role=alert]", "Pick at least one time."
       assert_select "[role=alert]", 1
+      assert_select "script", text: /mended\(event\.target\)/ # the line goes once a time is picked
       post "#{PAGE}/book"
       assert_redirected_to "#{PAGE}#book-times"
     end

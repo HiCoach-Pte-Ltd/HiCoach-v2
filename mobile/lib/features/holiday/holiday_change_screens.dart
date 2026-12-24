@@ -23,7 +23,8 @@ import 'date_range_grid.dart';
 import 'holiday_change.dart';
 import 'holiday_change_controller.dart';
 import 'holiday_dates_screen.dart' show HolidayRangePill, holidayBand;
-import 'holiday_done_screen.dart' show backToSchedule, seeYourHolidays;
+import 'holiday_done_screen.dart'
+    show backToSchedule, leaveOnceSent, seeYourHolidays;
 
 /// New dates for a holiday: the month with its days picked; tap a new first
 /// day, then a last. A holiday that has started keeps its first day.
@@ -46,6 +47,7 @@ class _HolidayChangeDatesScreenState
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayChangeControllerProvider);
     if (draft.holiday == null) return _NotPicked(id: widget.id);
+    leaveOnceSent(context, sent: draft.done != null);
     final controller = ref.read(holidayChangeControllerProvider.notifier);
     final first = draft.from ?? today;
     final shown = first.isBefore(today) ? today : first;

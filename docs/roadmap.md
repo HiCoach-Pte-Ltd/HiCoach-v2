@@ -49,6 +49,7 @@ that nobody builds it twice. Take a row out when it merges.
 | --- | --- |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
 | After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
+| A student reports rain in a class | Waits for M130 |
 | 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
 
 ## Next, in order

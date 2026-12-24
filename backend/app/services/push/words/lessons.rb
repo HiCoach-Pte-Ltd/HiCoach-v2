@@ -21,6 +21,7 @@ module Push
         end
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
+                 (credit_gone(cancelled_together - [ @lesson ]) if later.positive?),
                  ("The weekly lessons have stopped." if stopped),
                  Credits.moved_line(cancelled_together, user, now: Time.current) ].compact
         # The coach's reason ends the line without a full stop.
@@ -53,7 +54,15 @@ module Push
         end
         body = "HiCoach cancelled #{what} #{when_line}. Nothing is charged."
         body = Payments::TakenEarly.in_place(body, @data["line"]) if @data["line"]
-        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", body, address ]
+        gone = credit_gone(weekly ? switched_off_with : [ @lesson ].compact) unless coach?
+        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", [ body, gone ].compact.join(" "), address ]
+      end
+
+      # The notices of a cancellation go to the one who pays.
+      def credit_gone(lessons) = Credits.gone_line(lessons, now: Time.current)
+
+      def switched_off_with
+        series&.lessons.to_a.select { _1.payer_id == user.id && _1.cancellation&.reason == SwitchedOff::REASON }
       end
 
       # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late
@@ -186,12 +195,14 @@ module Push
 
       # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
       def class_no_show_accepted
-        report = class_place&.no_show_report or return
-        words = GroupClasses::NoShowWords.new(report)
+        return unless class_place
+
+        words = GroupClasses::NoShowWords.about(class_place)
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
         else
-          late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+          # Not to someone who reported nothing.
+          late = "#{coach_first} didn't answer in time. " if !@data["answered"] && class_place.no_show_report&.accepted?
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
         end
         [ "No-show report accepted", said, class_screen ]

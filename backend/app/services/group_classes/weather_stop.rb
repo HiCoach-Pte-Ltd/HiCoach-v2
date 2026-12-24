@@ -12,7 +12,7 @@ module GroupClasses
   class WeatherStop
     def self.open?(group_class, joined:, now:)
       group_class.status == "open" && joined.positive? && group_class.weather_stopped_at.nil? &&
-        now >= group_class.starts_at && now < group_class.ends_at && group_class.waiting_weather_report.nil?
+        now >= group_class.starts_at && now < group_class.ends_at && !group_class.missed_by_coach? && group_class.waiting_weather_report.nil?
     end
 
     # For the coach: "Weather stopped the class at 8:20 am. 30 min counts as played, so each student
@@ -26,16 +26,18 @@ module GroupClasses
 
     # The same for an account with these places in it: "... so you pay S$25.", or in a week a paid month covers
     # "Weather stopped the class at 8:20 am. You pay monthly, so nothing comes back for it.", naming the other
-    # parent when that is who pays.
+    # parent when that is who pays. While a report that the coach didn't show up waits, "... so you pay S$25, unless
+    # Daniel didn't show up."
     def self.student_line(group_class, places, user)
       each = places.reject(&:monthly)
+      unless_missed = ", unless #{Copy.first_name(group_class.coach_profile.user.name)} didn't show up" if each.any? { _1.no_show_report&.answerable? }
       # Someone who cancelled late pays the price their place had then, not what those in the class pay.
       cents = Price.place_cents(each.first) if each.any?
       mine = each.count { _1.payer_id == user.id }
-      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged", cents) if mine.positive?
+      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged", cents, but: unless_missed) if mine.positive?
 
       other = Copy.first_name(each.first.payer.name) if each.any?
-      return said(group_class, "#{other} pays", "#{other} isn't charged", cents) if other
+      return said(group_class, "#{other} pays", "#{other} isn't charged", cents, but: unless_missed) if other
 
       return unless group_class.weather_stopped_at
 
@@ -46,7 +48,7 @@ module GroupClasses
 
     def self.stopped_line(group_class) = "Weather stopped the class at #{Copy.time(group_class.weather_stopped_at)}."
 
-    def self.said(group_class, pays, free, cents = Price.final_cents(group_class))
+    def self.said(group_class, pays, free, cents = Price.final_cents(group_class), but: nil)
       return unless group_class.weather_stopped_at
 
       played = group_class.weather_played_minutes
@@ -54,7 +56,7 @@ module GroupClasses
       return "#{stopped} Nothing was played, so #{free}." if played.zero?
 
       counts = played == group_class.duration_minutes ? "The whole class" : Copy.duration(played)
-      "#{stopped} #{counts} counts as played, so #{pays} #{Copy.money(cents)}."
+      "#{stopped} #{counts} counts as played, so #{pays} #{Copy.money(cents)}#{but}."
     end
     private_class_method :said, :stopped_line
 
@@ -142,7 +144,7 @@ module GroupClasses
 
     def monthly? = @class.places.confirmed.where(monthly: true).exists?
     def full = @full ||= Price.cents(@class, @class.counted)
-    def paid_for = @paid_for ||= @class.places.paid_for.not_missed.where(monthly: false).to_a
+    def paid_for = @paid_for ||= @class.places.paid_for.where(monthly: false).to_a
 
     # 0 for a class nothing of was played, except what comes from the students who pay monthly.
     def earned(played)
@@ -153,8 +155,7 @@ module GroupClasses
     end
 
     def tell
-      # Not those the coach didn't show up for: nothing is paid for them.
-      @class.places.paid_for.not_missed.includes(:learner, :payer).order(:created_at, :id).each do |place|
+      @class.places.paid_for.includes(:learner, :payer).order(:created_at, :id).each do |place|
         data = GroupClasses.place_data(place).merge(
           coach_name: @class.coach_profile.user.name, stopped_at: @class.weather_stopped_at.in_time_zone.iso8601,
           played_minutes: @class.weather_played_minutes, pays_monthly: place.monthly,

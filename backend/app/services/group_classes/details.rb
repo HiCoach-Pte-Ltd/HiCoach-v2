@@ -26,7 +26,7 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
-  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows),
+  #   no_show_reports  each student's report that the coach didn't show up, which decides for the whole class (NoShows),
   #                   {id, learner_name, line, answer_by_line}: id is the place's, and answer_by_line is null once
   #                   the coach has answered
   #   student_weather  a student's weather report waiting for the coach's answer, which is for the whole class
@@ -104,7 +104,7 @@ module GroupClasses
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, now),
-        rates: Price.rows(group_class),
+        rates: group_class.to_come?(now) ? Price.rows(group_class) : [],
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
         waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: reads.hidden_from(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, reads, now),
@@ -265,18 +265,32 @@ module GroupClasses
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
       filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.to_come?(now)
-      [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
+      [ *started_lines(group_class), *(filling || on_line(group_class, joined, places)), starter_note(group_class) ].compact
+    end
+
+    # "Each student pays S$50." once it has started, in place of the prices by class size.
+    def self.on_line(group_class, joined, places)
+      pays_line(group_class, joined) unless group_class.status != "open" || joined.zero? || unpriced?(group_class, places)
+    end
+
+    # No one price: weather_line says what they pay, a month paid for it, or nobody pays.
+    def self.unpriced?(group_class, places)
+      group_class.weather_stopped_at || places.any?(&:monthly) || group_class.missed_by_coach?
+    end
+
+    def self.pays_line(group_class, joined)
+      "#{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
     end
 
     # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
-    # no_show_reports that one pays nothing.
+    # no_show_reports that nobody pays when the coach didn't show up.
     def self.ended_line(group_class, joined, places)
       # One who cancelled late can still pay, so "Nobody joined" would be wrong.
       return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)
       return "This class has ended. Nobody joined." if joined.zero?
-      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
+      return "This class has ended." if unpriced?(group_class, places)
 
-      "This class has ended. #{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
+      "This class has ended. #{pays_line(group_class, joined)}"
     end
 
     # What the coach should know while the class fills:
@@ -310,6 +324,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :one, :student, :no_show_reports, :student_weather, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :told_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :one, :student, :no_show_reports, :student_weather, :waiting_line, :shown_lines, :on_line, :unpriced?, :pays_line, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :told_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

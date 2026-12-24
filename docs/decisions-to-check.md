@@ -40,7 +40,7 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 people's details, and small things. The rest of this file can wait. S107 isn't counted: it stands further down.
 
 **95 of the 179 are built already. Each goes in once it has your yes, was read once more and is green.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
-M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979),
+M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M140 (#1547), M142 (#1579), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M214 (#1584), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
@@ -165,6 +165,7 @@ charged in full."
 | M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
 | M225 | A coach sets a holiday for one student, and a class place in it is too late to cancel free. Today it isn't charged, though it is when the student sets the same holiday: the same for both? | Yes, as for a lesson |
 | M227 | A class is over, the coach never came, and the student went home without pressing "My coach didn't show up": may they still report it, as for a lesson? | Yes, for 48 hours, and your staff decide |
+| M130 | A student reports that rain stopped a class: does the coach's "yes" stop it for every student? | Yes |
 | M147 | The student who started a class loses the place because of a declined card: cancel the class, so that a friend never pays alone? | Yes |
 | M164 | The check for too few students never ran, so a class of 1 may have gone ahead or not: do staff ask the coach before anybody is charged? | Yes |
 
@@ -361,7 +362,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M42, money taken when it was only meant to be held | 23 Dec, and 16 Dec | "just keep the money first. and when the lesson goes through alls good. If the lesson is cancelled, the student will get back credits of equivalent amounts to use with the coach" | Keep it as the lesson's payment. Credit if the lesson is cancelled, never money back to the card. Built (#899) |
 | Q6, a receipt by email. Also an email that a package renewed | 9 Dec, 11 Dec | "email is only used for password changes, we don't send any reminders via email as it will spam the inbox". On 11 Dec, "yes" to emailing only a declined renewal | No receipts and no "renewed" email. The urgent emails he agreed to later stay |
 | M21, M49, "Renew automatically" ticked | 11 Dec | "I want the student to have the packages to auto renew upon completion unless they uncheck it" | Ticked from the start, with a code too. As built |
-| A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907). Rain: built, and the coach's yes stops the class for everyone (M130) |
+| A class whose coach doesn't turn up, and rain in a class | 9 Dec | "everything else should just follow the same rules as a normal lesson" | Students can report both, as for a lesson. The coach not coming: built (#907). Rain: see M130 |
 | M37, M38, what stops a coach closing | 6 Dec, 21 Dec | "a coach is not able to delete their account or leave the platform when they still have obligation"; "if they have outstanding, they cannot close their account" | As built. The list under M37 is Claude's reading of "outstanding" |
 | M36, the wallet when a coach closes | 21 Dec | "yes" to paying it on the next Sunday | As built |
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Built and switched off (#893): the draft list was sent to Joshua on 23 Dec for his approval |
@@ -1016,6 +1017,15 @@ M149, M150 and M156 are finished, and go in with the finished changes that wait 
   changed there later. And credit that the coach gave back for the lesson before is taken back whole, also when only half an hour's money
   goes back.
   If the coach were to pay, all S$80 of an S$80 lesson would come off, S$3.88 more than they got for it.
+- **M130. A student reports rain in a class.** You decided that students can report it, as for a lesson. A lesson gives the time not
+  played back as credit, but a class has no credit. A S$50 class stops halfway. The choices:
+  1. Only the student who reported it pays S$25. The others pay S$50.
+  2. The coach's "yes" stops the class for everyone, as when the coach reports the rain. Everyone pays S$25.
+  3. Only coaches report rain in a class, as now.
+  Recommended: 2, because the rain was the same for everyone. It is built and waits for your yes (#1118).
+  When Daniel doesn't answer: Lisa reports rain before the class, and he says nothing until an hour after it. The class was played in full. If
+  his silence counted as a yes, 3 students would pay S$0 in place of S$150, and he would get S$0 in place of S$141.60. So, as built, your staff ask
+  him, and nobody is charged until they mark what he says. For a report made during the class his silence does count as a yes, one hour after the class.
 - **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
   missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
   each of them. A student who had cancelled late still pays too. The choices:

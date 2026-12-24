@@ -7,6 +7,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 import 'ink_band.dart';
+import 'leave_page_stub.dart'
+    if (dart.library.js_interop) 'leave_page_web.dart';
 import 'page_foot.dart';
 import 'page_list.dart';
 import 'phone_back.dart';
@@ -24,16 +26,40 @@ void replacePage(BuildContext context, String route, {Object? extra}) =>
 /// Leaves a form that was saved, as [leavePage] does, answering [result]. The
 /// page it goes to takes the form's place in the browser's history: Back would
 /// open the form again, empty.
-void leaveSaved(BuildContext context, String back, [Object? result]) =>
-    Router.neglect(
+Future<void> leaveSaved(BuildContext context, String back, [Object? result]) =>
+    moveOn(
       context,
       () => context.canPop() ? context.pop(result) : context.go(back),
     );
 
 /// Opens what a form just made at [route], in the form's place in the
 /// browser's history too ([leaveSaved]).
-void openSaved(BuildContext context, String route) =>
-    Router.neglect(context, () => context.go(route));
+Future<void> openSaved(BuildContext context, String route) =>
+    moveOn(context, () => context.go(route));
+
+/// Makes [move] from a page that is done with, whose place in the browser's
+/// history the next page takes. When the entry before it is that same page,
+/// the browser goes back to it, or one Back would seem to do nothing; pages
+/// that are [over] too may lie between. The answer comes once it is there.
+Future<void> moveOn(
+  BuildContext context,
+  VoidCallback move, {
+  bool Function(String path)? over,
+}) {
+  Router.neglect(context, move);
+  return stepBackInHistory((pages, at) => stepsToSame(pages, at, over: over));
+}
+
+/// How far back in [pages] the one open now, [at], was open before, with only
+/// pages that are [over] between; 0 when it wasn't.
+@visibleForTesting
+int stepsToSame(List<Uri> pages, int at, {bool Function(String path)? over}) {
+  for (var i = at - 1; i >= 0; i--) {
+    if (pages[i] == pages[at]) return at - i;
+    if (!(over?.call(pages[i].path) ?? false)) return 0;
+  }
+  return 0;
+}
 
 /// The top of every page opened from another (docs/brand.md, "One kind of page
 /// top"): Back with an optional [trailing] at the right, then [title] as the

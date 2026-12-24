@@ -13,6 +13,7 @@ import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
@@ -22,7 +23,7 @@ import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
     show HolidayRangePill, holidayBand;
-import '../holiday/holiday_done_screen.dart' show backToSchedule;
+import '../holiday/holiday_done_screen.dart' show backToSchedule, leaveOnceSent;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_models.dart';
 import '../schedule/week_view.dart' show sgDay;
@@ -340,6 +341,7 @@ class _StudentHolidayDatesScreenState
   Widget build(BuildContext context) {
     final draft = ref.watch(studentHolidayProvider);
     if (draft == null) return const _Lost();
+    leaveOnceSent(context, sent: draft.notice != null);
     final controller = ref.read(studentHolidayProvider.notifier);
     final today = sgDay(ref.watch(clockProvider)());
     final start = draft.from ?? today;
@@ -418,7 +420,11 @@ class _StudentHolidayReviewScreenState
     final router = GoRouter.of(context);
     try {
       await ref.read(studentHolidayProvider.notifier).submit();
-      router.push(Routes.studentHolidayDone);
+      if (mounted && stillOpen(this)) {
+        replacePage(context, Routes.studentHolidayDone);
+      } else {
+        router.push(Routes.studentHolidayDone);
+      }
     } on ApiError catch (e) {
       if (e.status == 401) return;
       messenger
