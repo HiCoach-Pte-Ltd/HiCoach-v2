@@ -88,6 +88,7 @@ the people to ask.
 | Change the fee | Change a booked lesson, make credit last longer |
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
+| Make a copy of somebody's data | |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. A child has no page:
@@ -310,6 +311,11 @@ the coach to pass it on to HiCoach, and press "Paid to HiCoach" once it is in th
 **Can't be undone:** any of the three.
 
 **Not settled:** when HiCoach pays for a student who doesn't (Q15). Ask Joshua each time.
+
+**The same class or lesson is also under "Money taken that paid for nothing".** Its money was taken from the card
+already. If that money is to pay for it, press "Paid to HiCoach" first: HiCoach uses it, and only what is over stays on the
+list. Then settle the rest. If you have sent all of it back, press "Settled": the student can then pay from "Your card".
+"Settled" itself moves no money.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
@@ -565,18 +571,27 @@ sport, or the card paid only the distance charge. "Credit and cards" on the same
 
 ## 17. Someone asks for a copy of their data
 
-The panel has no button that makes a copy. The privacy policy sends such questions to hello@hicoach.app.
+The privacy policy sends such questions to hello@hicoach.app. **Who may make the copy:** an approver.
 
 1. Be sure it is really them: the question comes from the email address on their page. If it doesn't, ask them to
    write again from that address.
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
-3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
+3. If they want a copy, open their page and go to "A copy of their data" at the end. Press "Make a copy". A file is saved on
+   your computer.
+4. Open the file and read it. It holds their details, children, lessons, payments and the chat messages they wrote. HiCoach
+   puts nobody else's name in it, but their own messages can name somebody, and so can the name of a sport a coach
+   added. If one does, ask Joshua before you send it.
+5. Send the file to the email address on their page, and nowhere else. Then delete it from your computer.
+6. For a correction or a deletion, tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other
+   people are in them.
+
+The Staff page keeps who made a copy, of whose data, and when. The person isn't told by HiCoach.
 
 **What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
 Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
 keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
-**Not settled, ask Joshua:** what a copy holds, who makes it, and by when (P31).
+**Not settled, ask Joshua:** by when a copy must be sent.
 
 ## 18. The other pages
 

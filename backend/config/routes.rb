@@ -475,6 +475,8 @@ Rails.application.routes.draw do
           post :cover
           post :name
         end
+        # The copy of their data somebody asked for.
+        resource :data_copy, only: :create
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
