@@ -91,6 +91,7 @@ When someone closes their account (a coach can't while a student still holds pac
    (question Q60, waits for Joshua); remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there.
+   Somebody who comes back with the same email, through Google or Apple, starts a new account with nothing in it, and the closed one stays as it is.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
 4. **Chat reports and blocks** are deleted 2 years after the closing.
 

@@ -76,7 +76,8 @@ module Student
                            "Reviews you wrote stay, without your name.",
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
                            "Your WhatsApp number is deleted at once.",
-                           "You are signed out on every phone and browser, and can't sign in again." ] },
+                           "You are signed out on every phone and browser. This account can't be opened again.",
+                           "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
@@ -381,14 +382,14 @@ module Student
       assert Learner.exists?(learners(:sarah_koh).id)
     end
 
-    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account is still told it is closed" do
+    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account starts a new one" do
       ids = { google_uid: "g-1", apple_uid: "a-1", v1_google_uid: "g-1", v1_apple_uid: "a-1" }
       sarah.update!(ids)
       close
       assert_equal [ nil ] * 4, sarah.reload.values_at(*ids.keys)
       [ -> { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }) },
         -> { Identity::SocialLogin.apple({ uid: "a-1", email: sarah.email }, name: "Sarah") } ].each do |sign_in|
-        assert_equal Identity::Access::CLOSED, assert_raises(Identity::Access::Refused, &sign_in).message
+        assert_raises(Identity::SocialLogin::AdultNeeded, &sign_in)
       end
 
       sarah.update_columns(ids.merge(whatsapp_number: "+6591230009"))
@@ -396,6 +397,14 @@ module Student
       Identity::CloseAccount.sweep(now: now)
       assert_equal [ nil ] * 5, sarah.reload.values_at(*ids.keys, :whatsapp_number)
       assert_equal "g-2", users(:marcus).reload.google_uid
+    end
+
+    test "somebody staff had switched off is still refused by their email once closing has deleted the ids" do
+      sarah.update_columns(google_uid: "g-1", switched_off_at: now - 3.years, closed_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.google_uid
+      refused = assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }, adult: true) }
+      assert_equal Identity::Access::CLOSED, refused.message
     end
 
     test "while HiCoach still has money to give back, the WhatsApp number stays, the screen says so, and it goes once that is settled" do
@@ -406,7 +415,7 @@ module Student
                                  status: "charged", intent_id: "int_back")
       sarah.update!(whatsapp_number: number, google_uid: "g-sarah")
       back = CardRefund.create!(card_payment: paid, amount_cents: 8000, status: "failed", failure_reason: "The card is closed")
-      assert_equal [ gone, stays ], screen[:does][:lines].last(3).first(2)
+      assert_equal [ gone, stays ], screen[:does][:lines].last(4).first(2)
 
       close
       Identity::CloseAccount.sweep(now: now)

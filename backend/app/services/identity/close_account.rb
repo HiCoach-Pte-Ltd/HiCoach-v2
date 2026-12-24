@@ -25,6 +25,9 @@ module Identity
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
+    # What the person can and can't do afterwards.
+    AFTER = [ "You are signed out on every phone and browser. This account can't be opened again.",
+              "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ].freeze
     # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
     # the screen's own sentences (does), a coach's where theirs says more, and nothing docs/data-retention.md doesn't.
     SIGNED_OUT = {
@@ -38,12 +41,13 @@ module Identity
               lines: [ "Your photo, showcase video, WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
                        "If HiCoach still has money to give back to you, your WhatsApp number stays until that is done.",
                        "Your saved card is removed. The records of your payments stay.",
-                       "You are signed out on every phone and browser, and can't sign in again." ] },
+                       *AFTER ] },
       kept: { title: "What HiCoach keeps", lines: [ KEPT.first, "A coach's bank account, as its bank and last 4 digits, stays on the payout records.", *KEPT.drop(1) ] }
     }.freeze
 
-    # What the login no longer needs once it is closed. The email stays, so a sign-in with the same Google or Apple
-    # account is still told the account is closed. The WhatsApp number stays while HiCoach still has money to give back
+    # What the login no longer needs once it is closed. The email stays on the records; signing in with it again starts a
+    # new account (AFTER), except for somebody staff had switched off (Access.found): without the ids, only the email
+    # tells who that is. The WhatsApp number stays while HiCoach still has money to give back
     # to them (Student::CloseAccount.to_be_paid): staff ask by it where to send the money, by PayNow for example.
     FORGOTTEN = %i[encrypted_password google_uid apple_uid v1_google_uid v1_apple_uid].freeze
 
@@ -196,8 +200,8 @@ module Identity
       [ *spoken.flat_map(&:does),
         deleted_line(spoken, to_be_paid),
         ("HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted." if to_be_paid && @user.whatsapp_number),
-        "You are signed out on every phone and browser, and can't sign in again.",
-        ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
+        *AFTER,
+        ("You are on HiCoach's staff list: signing in to the admin panel starts a new account too." if StaffMember.active_user?(@user)) ].compact
     end
 
     # Only what the login has: somebody who signs in with Google or Apple has no password. Nil with nothing to name.
