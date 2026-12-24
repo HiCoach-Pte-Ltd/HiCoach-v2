@@ -71,8 +71,9 @@
   <% elsif @list.balance_cents.nil? %>
     <p class="admin-note">Airwallex couldn't be reached for the balance. Reload the page in a minute.</p>
   <% else %>
-    <p>Airwallex has <strong><%= Copy.money(@list.balance_cents) %></strong> available. This list comes to
-      <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.
+    <p>Airwallex has <strong><%= Copy.money(@list.balance_cents) %></strong> available.
+      <% if @list.due.any? && @list.due.all? { _1.withdrawal.held? } %>Every payout below is held back, so there is nothing to send until one is released.
+      <% else %>This list comes to <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.<% end %>
       <% if @approver && ready.any? && !@list.short? %><%= link_to "Go to Approve", "#send" %><% end %></p>
     <% if @list.short? %>
       <p class="admin-flash admin-flash-error" role="alert">The balance doesn't cover the list, so it can't be approved. Top up the Airwallex account, or hold some payouts back.</p>

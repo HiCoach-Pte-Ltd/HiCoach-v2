@@ -75,6 +75,13 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push(Routes.fromSettings(Routes.setupPhoto)),
             ),
             HcListRow(
+              key: const ValueKey('settings-name'),
+              icon: Symbols.badge_rounded,
+              title: 'Your name',
+              sub: name,
+              onTap: () => context.push(Routes.settingsName),
+            ),
+            HcListRow(
               key: const ValueKey('settings-number'),
               icon: Symbols.call_rounded,
               title: 'WhatsApp number',
@@ -224,6 +231,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space12),
         const SignOutButton(key: ValueKey('settings-sign-out'), icon: true),
+        const SignOutEverywhereButton(),
       ],
     );
   }

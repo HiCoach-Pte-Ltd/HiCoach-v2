@@ -208,7 +208,7 @@ void main() {
     final app = settingsApp();
     await openSettings(t, app);
     expect(find.text('Your profile and settings'), findsOneWidget);
-    expect(find.text('Mei Tan'), findsOneWidget);
+    expect(find.text('Mei Tan'), findsNWidgets(2));
     for (final row in [
       'Photo and showcase video',
       'Sports and rates',
@@ -500,12 +500,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      final accept = find.byKey(
-        const ValueKey('setting-confirm_same_time_accept'),
+      await t.ensureVisible(
+        find.byKey(const ValueKey('setting-confirm_same_time_accept')),
       );
-      await t.ensureVisible(accept);
       await t.pumpAndSettle();
-      await t.tap(accept);
+      await t.tap(
+        find.byKey(const ValueKey('setting-confirm_same_time_accept')),
+      );
       await t.pumpAndSettle();
       expect(patchSent(app), {'confirm_same_time_accept': false});
       expect(row(t).value, isFalse);
@@ -946,6 +947,59 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 
+  group('Sign out on all phones', () {
+    const path = '/api/v1/sessions';
+    const label = 'Sign out on all phones';
+    const notice = 'You are signed out on every phone and in every browser.';
+
+    Future<void> ask(WidgetTester t, TestApp app) async {
+      await openSettings(t, app);
+      await scrollTo(t, find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(find.text('Sign out on all phones?'), findsOneWidget);
+    }
+
+    testPhone('asks first, and then the sign-in screen says it is done', (
+      t,
+    ) async {
+      final app = settingsApp(
+        replies: {
+          ('DELETE', path): (_) => jsonReply(200, {'notice': notice}),
+        },
+      );
+      await ask(t, app);
+      expect(app.requestsTo('DELETE', path), isEmpty);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), hasLength(1));
+      expect(await app.tokens.read(), isNull);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(notice), findsOneWidget);
+    });
+
+    testPhone('"Stay signed in" changes nothing', (t) async {
+      final app = settingsApp();
+      await ask(t, app);
+      await t.tap(find.text('Stay signed in'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), isEmpty);
+      expect(find.text(label), findsOneWidget);
+    });
+
+    testPhone('when it fails it says so, and nobody is signed out', (t) async {
+      final app = settingsApp(
+        replies: {('DELETE', path): (_) => errorReply(500, 'server_error')},
+      );
+      await ask(t, app);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      expect(find.text('test message for server_error'), findsOneWidget);
+      expect(await app.tokens.read(), 'tok');
+      expect(find.text(label), findsOneWidget);
+    });
+  });
+
   testWidgets('on a computer the side menu opens it too', (t) async {
     t.view.physicalSize = const Size(1280, 900);
     t.view.devicePixelRatio = 1;
@@ -958,6 +1012,8 @@ void main() {
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
 
     // The menu still says where the coach is on a row's own screen.
+    await t.ensureVisible(find.text('Reviews'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Reviews'));
     await t.pumpAndSettle();
     expect(

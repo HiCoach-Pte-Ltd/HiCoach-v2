@@ -438,11 +438,46 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_no_match(/STILL BE ON/, summary)
   end
 
+  # An old jobs worker on the new database can lose or miscount money (docs/deploy/releases.md).
+  test "a release stops the old jobs before the database changes, and starts the new ones after the web server" do
+    steps = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"]
+    order = [ "The old jobs stop", "Prepare the database", "The web server", "The jobs worker" ]
+    assert_equal order, steps.pluck("name") & order
+    assert_equal "inputs.jobs != 'off'", steps.find { _1["name"] == "The old jobs stop" }["if"]
+
+    write("pages", "https://api.hicoach.app/up/jobs 200")
+    settings = { VERSION: "a" * 40, SETTINGS: "x", SECRETS: "x", JOBS: "as they are" }
+    write("jobs-on", "")
+    said, well, = workflow("The old jobs stop")
+    assert well, said
+    assert_not File.exist?(File.join(@fake, "jobs-on"))
+    assert_equal "JOBS_WERE_ON=1\n", kept("GITHUB_ENV")
+    said, well, summary = workflow("The jobs worker", **settings, JOBS_WERE_ON: "1")
+    assert well, said
+    assert_match(/Jobs: on, and running/, summary)
+
+    # Jobs that were off stay off, unless "on" is asked for.
+    workflow("The old jobs stop")
+    assert_empty kept("GITHUB_ENV")
+    assert_match(/still OFF/, workflow("The jobs worker", **settings)[2])
+    assert_match(/Jobs: on, and running/, workflow("The jobs worker", **settings, JOBS: "on")[2])
+  end
+
+  test "a red release that stopped the jobs says so, and how to start them" do
+    step = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].find { _1["name"] == "Say that the jobs are off, when the run is red" }
+    assert_equal "(failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'", step["if"]
+    _, _, summary = workflow(step["name"])
+    assert_match(/THE JOBS ARE OFF.*with the jobs `on`.*within 20 hours.*Don't press GitHub's Re-run/, summary)
+    assert_match(%r{old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs}, summary)
+  end
+
   # A merge at 2 am must not change the code between the check and the go.
   test "without a version a release keeps the one that is live, and newest takes the test site's" do
     live, newest, broken = %w[a b c].map { _1 * 40 }
     image = ->(version) { { containers: [ { image: "asia-southeast1-docker.pkg.dev/hicoach-app/hicoach/backend:#{version}" } ] } }
     write("test-site.json", { spec: { template: { spec: image.(newest) } }, status: { latestCreatedRevisionName: "t-2", latestReadyRevisionName: "t-2" } }.to_json)
+
+    write("versions", [ live, newest, broken ].map { { tag: "projects/hicoach-app/tags/#{_1}" } }.to_json)
 
     said, well = workflow("Which version", ASKED: "")
     assert_not well
@@ -465,6 +500,15 @@ class LiveSetupTest < ActiveSupport::TestCase
       assert_empty output
     end
     assert_match(/version=#{broken}$/, workflow("Which version", ASKED: broken).last)
+
+    # One letter wrong, or Google didn't answer: the run stops here, before "The old jobs stop".
+    names = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].pluck("name")
+    assert_operator names.index("Which version"), :<, names.index("The old jobs stop")
+    said, well, _, output = workflow("Which version", ASKED: "#{'a' * 39}b")
+    assert_match(/There is no version a{39}b\. Nothing was changed/, said)
+    assert_equal [ false, "" ], [ well, output ]
+    _, well, _, output = workflow("Which version", ASKED: live, FAIL_ALL: "docker tags list")
+    assert_equal [ false, "" ], [ well, output ]
   end
 
   test "addresses of personal links are left out of Google's request list, also when made twice" do

@@ -287,9 +287,9 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 | What you see | What it is | What you do |
 |---|---|---|
-| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps running.** The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
-| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above. On a first release nothing was running before, so nothing is lost |
-| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again |
+| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps showing the site, but the jobs are off if they were on** (`releases.md`, "Red, and the jobs are off"). The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
+| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above, then the workflow again with the jobs `as they are`. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**. On a first release nothing was running before, so nothing is lost |
+| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again with the jobs `on` |
 | "There is an issue connecting to your database with your username/password" in the log | **The password isn't wrong.** The database had too many connections open, and Rails words it this way | Don't change the password or run `make`. It passes by itself within minutes. Tell Claude if it comes back |
 | "The webhook's key is only a stand-in" | Airwallex's real key was left for later. HiCoach refuses every message from Airwallex until it is there | `bash live.sh keys webhook`, then the workflow again |
 | Google won't make the database, and names a "flag" | One of its three settings isn't accepted | Nothing was made. Copy the line to Claude: it is one line in the script |
@@ -511,8 +511,8 @@ It works only for v2's own versions, not for the old app.
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its
-summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs as they are. The server and
-the jobs both go back.
+summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs `as they are`. The server and
+the jobs both go back. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**: where they are off on purpose, `on` starts charging cards and sending emails.
 
 **Faster, web pages only:** `https://console.cloud.google.com` → **Cloud Run → hicoach-live-web → Revisions**, the three dots beside the one
 before → **Manage traffic → 100%** **(not checked)**. Do the full way after: the jobs still run the new version until then.
@@ -661,7 +661,7 @@ Claude read the code for this on 23 Dec 2026, and measured two and four web serv
 | Connections to the database | A web server answers 12 people at a time and opens up to 15 connections: 12 for the app's own data, and 1 each for the cache, the jobs' queue and the chats (pull request #983). The sum is below |
 
 **The sum of the connections.** 4 web servers at 15 are 60, and the jobs worker opens about 28: 88. While a release changes them the old and the new ones run side by side: 176 at the
-most. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
+most, and fewer since the old jobs stop first. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
 which even a busy release doesn't reach. Leave `JOB_CONCURRENCY` and `RAILS_MAX_THREADS` unset: the first starts a second set of jobs that isn't in this sum, and the second raises the 12.
 A test does the sum again when a setting in the code changes (`backend/test/config/connections_test.rb`, in #983).
 
@@ -717,7 +717,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_STATEMENTS_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people

@@ -1,0 +1,50 @@
+<%# The file itself, sent to the person: it opens in any browser with no internet, so it carries its own few styles and
+    no picture, link or script. %>
+<!DOCTYPE html>
+<html lang="en-SG">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Your data at HiCoach</title>
+    <style>
+      body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid; overflow-wrap: anywhere; }
+      th { overflow-wrap: normal; }
+      td, dd { white-space: pre-line; overflow-wrap: anywhere; }
+      dt { font-weight: 600; }
+      dd { margin: 0 0 0.75rem; }
+      h2 { margin-top: 2.5rem; }
+      @media (max-width: 40rem) {
+        thead { position: absolute; clip-path: inset(50%); }
+        tr, td { display: block; }
+        td { border: 0; padding: 0; }
+        td::before { content: attr(data-column) ": "; font-weight: 600; }
+        tr { border-bottom: 1px solid; padding: 0.75rem 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Your data at HiCoach</h1>
+    <p>Made for <%= @copy.user.name %> on <%= sg_time(@copy.now) %>. Times are Singapore time.</p>
+    <p>It holds your details, your children, your lessons, your payments and the chat messages you wrote. HiCoach left
+      out other people's names and what they wrote to you. Your own messages are as you wrote them, and are kept for 2 years.</p>
+    <% @copy.sections.each do |section| %>
+      <h2><%= section.title %></h2>
+      <% if section.columns.nil? %>
+        <dl><% section.rows.each do |name, value| %><dt><%= name %></dt><dd><%= value %></dd><% end %></dl>
+      <% elsif section.rows.any? %>
+        <table>
+          <thead><tr><% section.columns.each do |column| %><th scope="col"><%= column %></th><% end %></tr></thead>
+          <tbody>
+            <% section.rows.each do |row| %>
+              <tr><% section.columns.zip(row) do |column, value| %><td data-column="<%= column %>"><%= value %></td><% end %></tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% else %>
+        <p><%= section.none %></p>
+      <% end %>
+    <% end %>
+  </body>
+</html>
