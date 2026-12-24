@@ -136,6 +136,9 @@ module Coach
       end
     end
 
+    # "You earned S$76.12 after HiCoach's S$3.88 fee."
+    def self.earned(cents, fee_cents) = "You earned #{Copy.money(cents)} after HiCoach's #{Copy.money(fee_cents)} fee."
+
     # hicoach_pays: HiCoach gave the money back itself (Disagreements::LateGiveBack), so none of it came off the wallet.
     def self.payment_note(kind, payer:, at: nil, cents: nil, hicoach_pays: false)
       case kind

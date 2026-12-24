@@ -103,9 +103,19 @@ module Coach
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
-                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
+    end
+
+    # What the coach got for a lesson the card alone paid, once it is charged and nothing else happened to the money (P56).
+    # Read from the wallet: left out when that isn't what the fee leaves of the charge, as with a HiCoach code, which has
+    # words of its own.
+    def earned_note(money)
+      return unless money&.state == :charged && money.note.nil? && @payment.credit_minutes.zero?
+
+      earned = CoachEarning.where(lesson_id: @lesson.id).sum(:amount_cents)
+      LessonDetailLines.earned(earned, money.cents - earned) if earned.positive? && earned == @lesson.fee.coach_receives_cents(money.cents)
     end
 
     # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
