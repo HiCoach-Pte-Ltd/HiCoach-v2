@@ -274,12 +274,12 @@ void main() {
       expect(find.text('Usually replies in 1 h'), findsOneWidget);
     });
 
-    testPhone('Confirm on a lesson card opens the app screen for its link', (
+    testPhone('Accept on a lesson card opens the app screen for its link', (
       t,
     ) async {
       final app = _app();
       await _openDaniel(t, app);
-      await t.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await t.tap(find.widgetWithText(FilledButton, 'Accept'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
@@ -320,7 +320,7 @@ void main() {
               'card': {
                 ...card,
                 'status': 'confirmed',
-                'status_line': 'Confirmed',
+                'status_line': 'Accepted',
               },
             }
           else
@@ -336,13 +336,13 @@ void main() {
         },
       );
       await _openDaniel(t, app);
-      await t.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await t.tap(find.widgetWithText(FilledButton, 'Accept'));
       await t.pumpAndSettle();
       confirmed = true;
       app.container.read(routerProvider).pop();
       await t.pumpAndSettle();
-      expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
-      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsNothing);
+      expect(find.text('Accepted'), findsOneWidget);
     });
 
     testPhone('a confirmed lesson offers See the lesson; one without a code '
@@ -355,7 +355,7 @@ void main() {
       last['card'] = {
         ...last['card'] as Map,
         'status': 'confirmed',
-        'status_line': 'Confirmed',
+        'status_line': 'Accepted',
         'code': null,
       };
       messages[messages.length - 1] = last;
@@ -367,8 +367,8 @@ void main() {
         },
       );
       await _openDaniel(t, app);
-      expect(find.text('Confirm'), findsNothing);
-      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('Accept'), findsNothing);
+      expect(find.text('Accepted'), findsOneWidget);
       await t.tap(find.text('See the lesson'));
       await t.pumpAndSettle();
       expect(sharing.opened, [Uri.parse('https://hicoach.app/l/K7QM4-XP2RD')]);

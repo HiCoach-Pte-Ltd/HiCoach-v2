@@ -205,8 +205,8 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     }
   }
 
-  /// What a card offers, as hicoach.app's chat page does: "Confirm" while a
-  /// lesson is open, "See the lesson" once it is confirmed, its status line
+  /// What a card offers, as hicoach.app's chat page does: "Accept" while a
+  /// lesson is open, "See the lesson" once it is accepted, its status line
   /// otherwise, and "Open booking page", which opens the app's booking screen.
   Widget? _cardAction(StudentChat chat, ChatCard card) {
     if (!card.lesson) {
@@ -220,7 +220,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     return switch (card.status) {
       'open' => FilledButton(
         onPressed: () => _openLesson(card),
-        child: const Text('Confirm'),
+        child: const Text('Accept'),
       ),
       'confirmed' => Align(
         alignment: Alignment.centerLeft,

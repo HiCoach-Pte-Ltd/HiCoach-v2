@@ -82,10 +82,10 @@ Map<String, dynamic> lessonWithLink() {
   final j = deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
   j['link'] = {
     ...linkJson,
-    'waiting_line': 'Waiting for Lisa Moh to confirm',
+    'waiting_line': 'Waiting for Lisa Moh to accept',
     'lines': [
-      'Others can still book this time until Lisa confirms.',
-      "The link closes if Lisa hasn't confirmed by the end of the lesson.",
+      'Others can still book this time until Lisa accepts.',
+      "The link closes if Lisa hasn't accepted by the end of the lesson.",
     ],
   };
   return j;
@@ -457,7 +457,7 @@ void main() {
       );
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
-      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa Moh to accept'), findsOneWidget);
     });
 
     testPhone('a link whose answer is lost is made once, and opens Share the '
@@ -1329,7 +1329,7 @@ void main() {
         change: (j) => j['link'] = lessonWithLink()['link'],
         overrides: [sharingProvider.overrideWithValue(sharing)],
       );
-      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa Moh to accept'), findsOneWidget);
       expect(
         find.textContaining('Others can still book this time'),
         findsOneWidget,

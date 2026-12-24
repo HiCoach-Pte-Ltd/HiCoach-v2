@@ -4,13 +4,13 @@ module Chat
   #   title        "Chloe's serve" / "Book a lesson with Daniel"
   #   lines        what sits under the title: "For Chloe" when the lesson is a child's, its time, place and price (none once a booked lesson is cancelled: its page
   #                says what became of the money), or the page's address
-  #   status       a lesson card's state: "open" (the student can still confirm), "confirmed" or
+  #   status       a lesson card's state: "open" (the student can still accept), "confirmed" or
   #                "closed"; nil on a booking page card
-  #   status_line  "Waiting for Lisa to confirm", "Confirmed", "Declined" (the student declined it, status
-  #                "closed"), "Cancelled" (it had been confirmed, status "closed") or "No longer open"; nil when the
-  #                reader is the one to confirm (they get the button) and on a booking page card
+  #   status_line  "Waiting for Lisa to accept", "Accepted", "Declined" (the student declined it, status
+  #                "closed"), "Cancelled" (it had been accepted, status "closed") or "No longer open"; nil when the
+  #                reader is the one to accept (they get the button) and on a booking page card
   #   lesson_id    the lesson the coach's app opens from the card (the coach's side only)
-  #   url          the lesson link, where the student confirms, or the booking page
+  #   url          the lesson link, where the student accepts, or the booking page
   module Cards
     # The line the chat list shows for a card.
     def self.preview(card, link: nil, now: Time.current)
@@ -64,8 +64,8 @@ module Chat
 
     def self.status_line(status, conversation, viewer)
       case status
-      when "open" then ("Waiting for #{Copy.first_name(conversation.person.name)} to confirm" if viewer == "coach")
-      when "confirmed" then "Confirmed"
+      when "open" then ("Waiting for #{Copy.first_name(conversation.person.name)} to accept" if viewer == "coach")
+      when "confirmed" then "Accepted"
       else "No longer open"
       end
     end

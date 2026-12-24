@@ -794,7 +794,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             Text(
               widget.chatId == null
                   ? 'Next, choose where to send it, such as WhatsApp.'
-                  : 'It appears in the chat as a card they confirm from.',
+                  : 'It appears in the chat as a card they can accept.',
               textAlign: TextAlign.center,
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
