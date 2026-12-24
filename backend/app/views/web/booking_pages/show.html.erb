@@ -365,6 +365,14 @@
     </div>
   <% end %>
 
+  <%# What the coach wrote about themselves, line breaks as typed. After the times too: it can be long. %>
+  <% if @page.about %>
+    <section class="web-section" id="book-about" aria-labelledby="book-about-title">
+      <h2 class="web-section-label" id="book-about-title"><%= @page.about_heading %></h2>
+      <p class="web-about-text"><%= @page.about %></p>
+    </section>
+  <% end %>
+
   <%# The newest reviews that show, after the times so they don't push booking down; the rating at the top
       links here. With none, the rating says "No reviews yet" and there is no section. %>
   <% if (reviews = @page.reviews).any? %>

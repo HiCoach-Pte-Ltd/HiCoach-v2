@@ -101,6 +101,21 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson still waiting for an answer isn't in the calendar; once Daniel accepts it, it is" do
+    google do |fake|
+      request = create_request(learner: :sarah_koh, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"), title: "First try")
+      create_confirmed(learner: :nina, starts_at: t("2026-12-17 14:00"), ends_at: t("2026-12-17 15:00"), title: "Second try",
+                       status: "waiting_for_student")
+      write
+      assert_empty fake.titles(calendar).grep(/ try /)
+
+      Requests::AcceptBooking.new(coach_profiles(:daniel), request, now: now).call
+      write
+      assert_equal [ "[HiCoach] First try with Sarah" ], fake.titles(calendar).grep(/ try /)
+      assert_equal t("2026-12-17 10:00"), event_for(request).starts_at
+    end
+  end
+
   test "a student joining a class changes its title" do
     google do |fake|
       group_class = make_class("2026-12-14 18:00", joined: %i[chloe])

@@ -9,7 +9,8 @@ module Lessons
     attr_reader :lesson
 
     # For the student, how lessons still to come are paid: "Your 1 h of credit pays for it.", "S$80 is charged to your card
-    # when it ends.", or both for a part each. Nil when nothing is to pay, or the old app took the money.
+    # when it ends.", or both for a part each. With no card saved: "S$80 is to be paid by card. You have
+    # no card saved: add one in Account, Your card." Nil when nothing is to pay, or the old app took the money.
     def self.paid_with_line(lessons, now:)
       early, open = lessons.partition { Payments::TakenEarly.paid_line(_1) }
       payments = open.map { new(_1, now: now) }
@@ -17,9 +18,11 @@ module Lessons
       card = Payments.on? ? payments.sum(&:card_cents) : 0
       them, ends = lessons.one? ? [ "it", "when it ends" ] : [ "them", "as they end" ]
       used = "Your #{Copy.credits(credit)} pays for #{'part of ' if credit < lessons.sum(&:duration_minutes)}#{them}" if credit.positive?
-      charged = "#{Copy.money(card)} is charged to your card #{ends}" if card.positive?
+      no_card = payments.any? { _1.card_cents.positive? && _1.no_card? }
+      charged = "#{Copy.money(card)} is #{no_card ? 'to be paid by card' : "charged to your card #{ends}"}" if card.positive?
       line = [ used, charged ].compact.join(", and ").presence
-      [ *early.map { Payments::TakenEarly.paid_line(_1) }, ("#{line}." if line) ].join(" ").presence
+      [ *early.map { Payments::TakenEarly.paid_line(_1) }, ("#{line}." if line),
+        ("You have no card saved: add one in Account, Your card." if no_card) ].compact.join(" ").presence
     end
 
     # confirming: the login about to confirm a lesson link. The link reserves credit when it is

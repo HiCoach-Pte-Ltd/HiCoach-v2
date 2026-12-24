@@ -143,7 +143,7 @@ module Coach
 
     # The soonest to run out unanswered first. id is the place's: it answers the report, with the class's id.
     def class_no_show_reports
-      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, :group_class ])
+      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, { group_class: :shown_places } ])
       found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
         words = ::GroupClasses::NoShowWords.new(report)
         learner = report.learner
@@ -176,12 +176,13 @@ module Coach
     end
 
     def bookings
-      self.class.waiting_bookings(@coach)
-          .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
-          .map do |lesson|
+      found = self.class.waiting_bookings(@coach)
+                  .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
+      credit = LessonCredit.for(found, now: @now)
+      found.map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: lesson.student_note_for_coach, series: nil,
                   times: (lesson.times if lesson.several_times?), request: lesson)
       end
@@ -198,15 +199,16 @@ module Coach
     end
 
     def reschedules
-      self.class.waiting_reschedules(@coach)
-                       .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
-                                 lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
-                       .map do |request|
+      found = self.class.waiting_reschedules(@coach)
+                  .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
+                            lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
+      credit = LessonCredit.for(found.map(&:lesson), now: @now)
+      found.map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
         Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: request.student_note_for_coach, series: nil,
                   occurrences: (Series::Occurrences.for_change(request) if series_change),
                   change: (change(request) if series_change),
@@ -250,19 +252,28 @@ module Coach
       asked = entry.request
       court = case asked.court_booker
       when "coach" then "You book the court"
-      when "student" then "#{Copy.first_name(asked.payer.name)} books the court"
+      when "student" then "#{Copy.first_name(asked.payer.name).upcase_first} books the court"
       end
       [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
     end
 
-    # What the coach should know about the time before they accept, which neither stops: "Outside your weekly hours. Your
-    # Google Calendar is busy then." nil when there is nothing. The app shows outside_hours_line as it is sent.
-    def time_line(entry) = [ outside_hours_line(entry), busy_line(entry) ].compact.join(". ").presence
+    # What the coach should know about the time before they accept, none of which stops it: "Outside your weekly hours. Your
+    # Google Calendar is busy then." or what they have on themselves (OwnPlans). nil when there is nothing. The app shows
+    # outside_hours_line as it is sent.
+    def time_line(entry)
+      said = [ own_plans.line(times_asked(entry)), busy_line(entry) ].compact.join(" ").presence
+      [ outside_hours_line(entry), said ].compact.join(". ").presence
+    end
+
+    def own_plans = @own_plans ||= OwnPlans.new(@coach, now: @now)
+
+    # For a weekly request or change, the weeks New lesson checks.
+    def times_asked(entry) = entry.occurrences ? weeks_ahead(entry) : wanted(entry)
 
     # Which of the times asked for the coach's own calendar is busy at now, as it was last read: an event added
-    # after the request. For a weekly request or change, the weeks New lesson checks.
+    # after the request.
     def busy_line(entry)
-      times = entry.occurrences ? weeks_ahead(entry) : wanted(entry)
+      times = times_asked(entry)
       busy = times.select { |time| busy_blocks.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, time.starts_at, time.ends_at) } }
       return if busy.empty?
 

@@ -9,9 +9,11 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
@@ -21,7 +23,7 @@ import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
     show HolidayRangePill, holidayBand;
-import '../holiday/holiday_done_screen.dart' show backToSchedule;
+import '../holiday/holiday_done_screen.dart' show backToSchedule, leaveOnceSent;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_models.dart';
 import '../schedule/week_view.dart' show sgDay;
@@ -175,18 +177,20 @@ class _Students extends ConsumerWidget {
         onRetry: () => ref.invalidate(_studentsProvider(query)),
       ),
       data: (list) => list.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: HiCoachShape.space8,
-              ),
-              child: Text(
-                query.isEmpty
-                    ? 'No students yet. They show here once they book with '
-                          'you.'
-                    : noStudentFound,
-                style: HiCoachText.label.copyWith(color: c.grey),
-              ),
-            )
+          ? query.isEmpty
+                ? const HcEmptyStateCard(
+                    title: 'No students yet',
+                    text: 'They show here once they book with you.',
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: HiCoachShape.space8,
+                    ),
+                    child: Text(
+                      noStudentFound,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  )
           : HcList(
               children: [
                 for (final s in list)
@@ -265,7 +269,9 @@ Future<void> _showHolidayActions(
           Semantics(
             header: true,
             child: Text(
-              "${shortName(h.learnerName)}'s holiday, ${h.dates}",
+              sentenceCase(
+                "${firstNameOf(h.learnerName)}'s holiday, ${h.dates}",
+              ),
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
           ),
@@ -337,17 +343,18 @@ class _StudentHolidayDatesScreenState
   Widget build(BuildContext context) {
     final draft = ref.watch(studentHolidayProvider);
     if (draft == null) return const _Lost();
+    leaveOnceSent(context, sent: draft.notice != null);
     final controller = ref.read(studentHolidayProvider.notifier);
     final today = sgDay(ref.watch(clockProvider)());
     final start = draft.from ?? today;
     final month = _month ?? DateTime.utc(start.year, start.month);
-    final name = shortName(draft.learnerName);
+    final name = firstNameOf(draft.learnerName);
     return HcInnerPage(
       band: holidayBand(
         context,
         title: draft.mode == StudentHolidayMode.change
             ? 'New dates for $name'
-            : "$name's holiday",
+            : sentenceCase("$name's holiday"),
         about: draft.firstDayFixed
             ? 'It has started, so its first day stays. Tap the new last day.'
             : 'Tap $name\'s first day away, then the last. Only lessons with '
@@ -415,14 +422,21 @@ class _StudentHolidayReviewScreenState
     final router = GoRouter.of(context);
     try {
       await ref.read(studentHolidayProvider.notifier).submit();
-      router.push(Routes.studentHolidayDone);
+      if (mounted && stillOpen(this)) {
+        replacePage(context, Routes.studentHolidayDone);
+      } else {
+        router.push(Routes.studentHolidayDone);
+      }
     } on ApiError catch (e) {
       if (e.status == 401) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
       // Done perhaps, its answer lost: pressing again finds out.
-      if (!answerLost(e)) _load();
+      if (!answerLost(e)) {
+        ref.invalidate(studentHolidaysProvider);
+        _load();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

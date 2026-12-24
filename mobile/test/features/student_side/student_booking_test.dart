@@ -19,6 +19,7 @@ import 'package:hi_coach/features/student_side/coach_video_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
@@ -35,7 +36,8 @@ const _booking = '/api/v1/student/coaches/daniel-reyes/booking';
 const _lessonId = '00000000-0000-4000-8000-000000000041';
 const _taken = "Daniel isn't free 7:30 to 8:30 am.";
 const _held =
-    'S\$80 is held on your card, not taken. Free to cancel until 24 hours '
+    'Daniel has to accept first. S\$80 is held on your card, not taken. Free '
+    'to cancel until 24 hours '
     'before.';
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/daniel-reyes';
 
@@ -1352,6 +1354,7 @@ void main() {
       await typeIn(t, 'Where?', 'kall');
       await pause(t);
       await _tapText(t, 'Kallang Tennis Centre');
+      expect(find.text(needs), findsNothing);
       await _ask(t);
       expect(
         find.text(_example('booking_details')['weekly']['question']),
@@ -1474,8 +1477,10 @@ void main() {
       await _toDetails(t);
       expect(t.getTopLeft(find.byType(BookingSteps)).dy, greaterThan(0));
       expect(_steps(t), ['Pick a time, done', 'Book, current step']);
+      final told = browserHistory(t);
       await _ask(t);
       expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_steps(t), ['Pick a time, done', 'Book, done']);
       expect(find.text('Booking sent'), findsOneWidget);
       expect(
@@ -1610,7 +1615,7 @@ void main() {
                   _sent(
                     approve: {
                       'lesson_id': _lessonId,
-                      'line': 'Your bank wants to approve the S\$80 hold.',
+                      'line': 'Your bank wants you to approve the S\$80 hold.',
                       'web_url': url,
                     },
                   ),
@@ -1619,8 +1624,10 @@ void main() {
         ),
       );
       await _toDetails(t);
+      final told = browserHistory(t);
       await _ask(t);
       expect(_path(app), Routes.studentLessonPayment(_lessonId));
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(sharing.opened, isEmpty);
       // Back from it, the lesson's page.
       app.container.read(routerProvider).pop();
@@ -1821,7 +1828,8 @@ void main() {
 
     // Joshua, 22 Dec 2026: "Pick time first".
     group('no card yet:', () {
-      const next = 'You add a card next. Nothing is taken when you add it.';
+      const next =
+          'You add a card next. Nothing is taken when you add your card.';
       const asking = 'Add a card and your booking goes to Daniel.';
       const creditFirst =
           'Lessons are paid by card, after any credit you have with Daniel.';
@@ -1892,8 +1900,10 @@ void main() {
           'Add a card, current step',
           'Book',
         ]);
+        final told = browserHistory(t);
         await _tap(t, find.widgetWithText(FilledButton, 'Add a card'));
         expect(_path(app), Routes.studentLesson(_lessonId));
+        expect(told.where((move) => !move.$2), isEmpty);
         expect(_steps(t), [for (final s in steps) '$s, done']);
         final sent = _requests(app, 'POST', _booking);
         expect(sent, hasLength(2));
@@ -2427,6 +2437,29 @@ void main() {
       expect(find.text(line), findsNothing);
     });
 
+    testPhone('what the coach wrote about themselves, after the times and '
+        'before the reviews', (t) async {
+      const about = 'Junior squads since 2012. I play on clay and hard courts.';
+      await _book(t, _app());
+      expect(find.text('About Daniel'), findsOneWidget);
+      final words = t.getTopLeft(find.text(about)).dy;
+      expect(
+        words,
+        greaterThan(t.getTopLeft(find.text('Set a custom time')).dy),
+      );
+      expect(words, lessThan(t.getTopLeft(find.text('Reviews')).dy));
+
+      final none = BookingScreen.fromJson(
+        coach({'about': null, 'about_heading': null}),
+      );
+      expect(none.coachAbout, isNull);
+      final older = _screen();
+      (older['coach'] as Map)
+        ..remove('about')
+        ..remove('about_heading');
+      expect(BookingScreen.fromJson(older).coachAbout, isNull);
+    });
+
     testPhone('how fast the coach replies, under the tags; nothing until the '
         'server can say', (t) async {
       await _book(t, _app());
@@ -2631,6 +2664,12 @@ void main() {
       await _tap(t, find.widgetWithText(OutlinedButton, watch));
       expect(find.text(coachVideoFailed), findsOneWidget);
       expect(t.takeException(), isNull);
+      // At the largest an iPhone has, the way back is scrolled to.
+      t.platformDispatcher.textScaleFactorTestValue = 3.1;
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Back'));
+      expect(find.text(coachVideoFailed), findsNothing);
     });
   });
 

@@ -9,8 +9,11 @@ class ReminderMailer < ApplicationMailer
     write(notification.user, Emails::Urgent.message(notification))
   end
 
-  # notifications: what one price change told one person.
+  # notifications: what one price change told one person. What the coach has changed again since is left out.
   def price_change(coach_profile, sport, notifications)
+    notifications = Emails::PriceChange.still_true(coach_profile, sport, notifications)
+    return if notifications.empty? || !Emails.reminds?(notifications.first.user)
+
     write(notifications.first.user, Emails::PriceChange.new(coach_profile, sport, notifications).message)
   end
 
@@ -18,7 +21,7 @@ class ReminderMailer < ApplicationMailer
 
   def write(user, message)
     @message = message
-    @name = Copy.first_name(user.name)
+    @hi = Copy.hi(user.name)
     @stop_url = Emails.stop_url(user)
     headers["List-Unsubscribe"] = "<#{@stop_url}>"
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"

@@ -76,6 +76,20 @@ class PluginSharing implements Sharing {
 
 final sharingProvider = Provider<Sharing>((_) => PluginSharing());
 
+/// Said when [copyText] couldn't: a browser can refuse, and so can the one
+/// inside another app.
+const copyRefused = "Couldn't copy it here. Share it instead.";
+
+/// Copies [text]; false when the phone or browser refused.
+Future<bool> copyText(Sharing sharing, String text) async {
+  try {
+    await sharing.copy(text);
+    return true;
+  } on Object {
+    return false;
+  }
+}
+
 /// Goes to [uri] in the browser build's own tab. A new tab, which
 /// [Sharing.open] makes, is blocked when no tap asked for it.
 final leaveForProvider = Provider<Future<bool> Function(Uri uri)>(

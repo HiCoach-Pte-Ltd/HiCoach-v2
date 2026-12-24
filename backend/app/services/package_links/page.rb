@@ -11,7 +11,7 @@ module PackageLinks
   class Page
     AUTO_RENEW_LABEL = "Renew automatically".freeze
     OWES_LINE = "#{Copy::OWES} Pay it before you buy a package.".freeze
-    CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
+    CARD_LINE = "Packages are paid by card. Nothing is taken when you add your card.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
     APPROVE_BUTTON = "Approve with your bank".freeze
     # In place of the bank's form once it has approved, while the money is taken and the credit given.
@@ -116,10 +116,11 @@ module PackageLinks
 
     def rows? = %i[open yours bought].include?(state)
 
-    # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
+    # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself, and while it
+    # can be bought the page's title is the package.
     def rows
       [
-        [ "Package", package_title ],
+        ([ "Package", package_title ] unless state == :open),
         ([ "Price", price_words ] unless deal),
         [ "Use it by", Copy.day_year(use_by) ]
       ].compact
@@ -181,10 +182,16 @@ module PackageLinks
 
     def renewing_line = Copy.refusal(Packages::Renew.under_way_code(@package, @user, now: @now))
 
-    # Said before they buy it by hand: the same package they have already, with some of its credit left, still renews
-    # once that is booked. In its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
+    # Said before they buy it by hand: what else their card pays. The package renews at once when their booked lessons use
+    # all of it (Packages::RenewsAgain). The same package they have already, with some of its credit left, still renews
+    # once that is booked: in its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     def renews_too_line
+      again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
+      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+    end
+
+    private def already_have_line
       return unless @user && charges?
 
       theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
@@ -261,14 +268,17 @@ module PackageLinks
       return "Payment comes in a later update: on this test site you get the credit without paying." unless pays?
       return "Nothing is taken from your card." unless charges?
 
-      "#{Copy.money(quote.due_cents)} is taken from your card now."
+      "#{Copy.money(quote.due_cents)} is taken from your card now#{bought_words}."
     end
+
+    # What the money by the button is for: with the title, the one other place that says the package and its coach.
+    private def bought_words = " for #{package_title} with #{coach_first_name}"
 
     # --- PayNow, on hicoach.app only (Packages::PayNow; spec, "PayNow at package checkout") ---
 
     PAYNOW_STEP = "Scan the code with your bank's app. On the phone you bank with, take a screenshot and open it from there.".freeze
     PAYNOW_AGAIN = "Get a new code".freeze
-    OR_CARD_LINE = "Or pay by card. Nothing is taken when you add it.".freeze
+    OR_CARD_LINE = "Or pay by card. Nothing is taken when you add your card.".freeze
 
     def paynow? = Payments.paynow? && charges? && quote.code.nil?
     def paynow_button = "Pay #{Copy.money(quote.due_cents)} with PayNow"
@@ -290,7 +300,7 @@ module PackageLinks
       [ OR_CARD_LINE, ("A promo code works when you pay by card." if promo_row?) ].compact.join(" ")
     end
 
-    def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now." : payment_line
+    def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now#{bought_words}." : payment_line
     def by_card_button = paynow? ? "Pay #{Copy.money(quote.due_cents)} by card" : buy_button
 
     # Money this login paid by PayNow that came too late, or for a link someone else had bought through by then
@@ -300,15 +310,16 @@ module PackageLinks
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
       failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
-      going = others.sum(&:amount_cents)
-      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+      gone, going = others.partition(&:done?).map { |refunds| refunds.sum(&:amount_cents) }
+      [ ("The #{Copy.money(gone)} you paid by PayNow went back to the bank account you paid from. It can take a few days to show." if gone.positive?),
+        ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
         *failed.group_by { CardRefund.not_sent([ _1 ], to: "the bank account you paid from") }
                .map { |why, those| "The #{Copy.money(those.sum(&:amount_cents))} you paid by PayNow #{why}." } ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
+      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
     end
 
     private

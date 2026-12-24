@@ -89,12 +89,21 @@ class GroupClassPlace < ApplicationRecord
   def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
 
+  # Who gave it up, when that isn't the payer, and whether it was for a holiday: for the history, set just before it is given up.
+  attr_accessor :given_up_by, :for_holiday
+
   # The class's history (LessonEvent): a student joined, or left.
   after_create { record_step("joined") if status == "confirmed" }
   after_update do
     before, after = saved_change_to_status
     if after == "confirmed" then record_step("joined")
     elsif before == "confirmed" then record_step("left")
+    end
+  end
+  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before is staff's.
+  after_update do
+    if status_before_last_save == "cancelled" && saved_change_to_status?
+      card_payments.open.where.associated(:left_over_payment).find_each { _1.left_to_staff!(now: Time.current) }
     end
   end
   # The first on the class's waiting list gets it.
@@ -114,7 +123,8 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
-                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
+    who, holiday = given_up_by, for_holiday if kind == "left"
+    LessonEvent.record!(group_class, kind, user: (who || payer unless LOST.include?(cancelled_reason)),
+                                           data: { learner: learner_id, reason: cancelled_reason, holiday: holiday, late_charge_cents: late_charge_cents }.compact)
   end
 end

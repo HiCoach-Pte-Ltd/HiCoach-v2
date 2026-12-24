@@ -43,27 +43,27 @@ module Admin
       redirect_to admin_disagreements_path, alert: "That file can't be opened right now. Try again soon."
     end
 
-    # POST /disagreements/:id/decide {choice, decision} (Disagreements::Decide)
+    # POST /disagreements/:id/decide {choice, decision, sent} (Disagreements::Decide)
     def decide
       disagreement = Disagreement.find(params[:id])
       decide = Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current,
-                                                       by_hand_cents: params[:by_hand_cents].to_i)
+                                                       by_hand_cents: params[:by_hand_cents].to_i, sent: text_param(:sent))
       decide.call
       not_charged = Disagreements::ChargeAfterAll.new(disagreement.lesson, now: Time.current).not_charged_line if disagreement.charged?
       what = not_charged ? "the lesson went ahead after all. #{not_charged}" : NOTICES.fetch(disagreement.outcome)
       redirect_to admin_disagreements_path, notice: "Decided: #{what} #{told_words(disagreement.lesson)}"
     rescue Refused => e
       @by_hand_cents = decide&.by_hand_cents
-      show_again(e.message, field: e.field)
+      show_again(decided_already(disagreement) || e.message, field: e.field)
     rescue Payments::Unavailable
-      show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
+      show_again(decided_already(disagreement) || "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
     # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
     # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
       refunds = CardRefund.joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
-      refund = refunds.failed.first || refunds.first!
+      refund = refunds.waiting_for_staff.first || refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -85,10 +85,18 @@ module Admin
       Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     private
+
+    # Pressed again after the answer was lost, or while someone else decided: "Already decided by Sam Staff on Thu 24 Dec
+    # 2026, 9:24 am. Gave back 1 h: S$80 to the card (being sent by Airwallex)." nil while it is open.
+    def decided_already(disagreement)
+      return unless disagreement.reload.decided?
+
+      "Already decided by #{disagreement.decided_by.name} on #{sg_time(disagreement.decided_at)}. #{decided_words(disagreement)}."
+    end
 
     # "Both sides are told.", or "Mia is told. Ann can't read it: the account is closed."
     def told_words(lesson)
@@ -105,8 +113,8 @@ module Admin
       return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refund = disagreement.lesson.card_payments.flat_map(&:card_refunds).first
-      parts = [ ("#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})" if refund), by_hand,
+      refunds = disagreement.lesson.card_payments.flat_map(&:card_refunds)
+      parts = [ *refunds.map { "#{Copy.money(_1.amount_cents)} to the card (#{_1.standing})" }, by_hand,
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
       "Gave back #{Copy.duration(disagreement.refunded_minutes)}: #{parts.join(', ')}"

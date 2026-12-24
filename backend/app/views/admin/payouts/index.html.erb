@@ -71,8 +71,9 @@
   <% elsif @list.balance_cents.nil? %>
     <p class="admin-note">Airwallex couldn't be reached for the balance. Reload the page in a minute.</p>
   <% else %>
-    <p>Airwallex has <strong><%= Copy.money(@list.balance_cents) %></strong> available. This list comes to
-      <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.
+    <p>Airwallex has <strong><%= Copy.money(@list.balance_cents) %></strong> available.
+      <% if @list.due.any? && @list.due.all? { _1.withdrawal.held? } %>Every payout below is held back, so there is nothing to send until one is released.
+      <% else %>This list comes to <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.<% end %>
       <% if @approver && ready.any? && !@list.short? %><%= link_to "Go to Approve", "#send" %><% end %></p>
     <% if @list.short? %>
       <p class="admin-flash admin-flash-error" role="alert">The balance doesn't cover the list, so it can't be approved. Top up the Airwallex account, or hold some payouts back.</p>
@@ -87,7 +88,7 @@
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts to send now">
     <table class="admin-table">
-      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Asked</th><th>Where it stands</th><th></th></tr></thead>
+      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Asked</th><th>Where it stands</th><th>Actions</th></tr></thead>
       <tbody>
         <% @list.due.each do |row| %>
           <% withdrawal = row.withdrawal %>
@@ -118,6 +119,7 @@
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
+                  <input type="hidden" name="held_at" value="<%= withdrawal.held_at.iso8601(6) %>">
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>
@@ -200,7 +202,7 @@
     <h2 class="admin-subtitle">For a later Sunday</h2>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts for a later Sunday">
     <table class="admin-table admin-table-quiet">
-      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>To be paid on</th><th></th></tr></thead>
+      <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>To be paid on</th><th>Actions</th></tr></thead>
       <tbody>
         <% @list.coming.each do |row| %>
           <% withdrawal = row.withdrawal %>
@@ -213,6 +215,7 @@
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
+                  <input type="hidden" name="held_at" value="<%= withdrawal.held_at.iso8601(6) %>">
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>

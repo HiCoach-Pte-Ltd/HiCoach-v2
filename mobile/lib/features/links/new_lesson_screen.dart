@@ -16,7 +16,7 @@ import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -213,6 +213,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }, fireImmediately: true);
     }
     _place.addListener(_placeChanged);
+    _place.text.addListener(_placeTyped);
     ref.listenManual(
       sportsProvider,
       (_, next) => _sportsRead(next),
@@ -264,6 +265,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     _runCheck();
   }
 
+  /// "Type the place" doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
+  }
+
   /// A place picked, or a picked place typed over, changes the price.
   void _placeChanged() {
     if (_placeForCheck != _checkedPlace) _runCheck();
@@ -283,7 +289,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Who the messages and labels name: the payer's first name, "the student"
   /// for a new student.
   String get _who {
-    if (_chosen != null) return shortName(_chosen!.name);
+    if (_chosen != null) return firstNameOf(_chosen!.name);
     return 'the student';
   }
 
@@ -477,18 +483,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   Future<void> _pickDate() async {
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _date,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _date,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked != null) {
-      _setTime(
-        () => _date = DateTime.utc(picked.year, picked.month, picked.day),
-      );
+      _setTime(() => _date = picked);
     }
   }
 
@@ -562,10 +565,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -649,10 +649,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -856,7 +853,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change'),
+              child: const Text('Change', semanticsLabel: 'Change student'),
             ),
           ),
           if (_newStudent)
@@ -1045,7 +1042,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcSegmentedControl(
         segments: [
           const HcSegment('You'),
-          HcSegment(_chosen == null ? 'The student' : _who),
+          HcSegment(_chosen == null ? 'The student' : sentenceCase(_who)),
         ],
         selectedIndex: _courtBooker == 'coach' ? 0 : 1,
         onChanged: (i) =>
@@ -1082,7 +1079,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        _chosen == null ? 'The student sees this.' : '$_who sees this.',
+        _chosen == null
+            ? 'The student sees this.'
+            : '${sentenceCase(_who)} sees this.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       HcTextField(
@@ -1144,17 +1143,31 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Text(
-          _repeats ? '${check.price} a lesson' : check.price,
-          style: HiCoachText.price.copyWith(color: c.ink),
+        // Said when the length, the place or the rate changes it.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              Text(
+                _repeats ? '${check.price} a lesson' : check.price,
+                style: HiCoachText.price.copyWith(color: c.ink),
+              ),
+              Text(
+                check.priceLine,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
+          ),
         ),
-        Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
               ? 'The student sees the price before they confirm.'
               : check.confirm?.priceNote ??
-                    '$_who sees the price before confirming.',
+                    '${sentenceCase(_who)} sees the price before confirming.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)
@@ -1241,7 +1254,7 @@ class _ChoiceTile extends StatelessWidget {
         ? tile
         : HcFocusRing(
             radius: BorderRadius.circular(HiCoachShape.radiusMd),
-            child: tile,
+            child: MergeSemantics(child: Semantics(button: true, child: tile)),
           );
   }
 }

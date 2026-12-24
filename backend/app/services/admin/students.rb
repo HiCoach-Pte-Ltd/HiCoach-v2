@@ -22,13 +22,19 @@ module Admin
     end
 
     # The list's users, newest first: view "credit" (credit left to book with), "owes" (an unpaid
-    # lesson) or "all"; query matches the name, email or WhatsApp number.
+    # lesson) or "all"; query matches the name, email or WhatsApp number, or a child's name.
     def self.list(view:, query:, today:)
       scope = all
       scope = scope.where(id: with_credit(today).select(:payer_id)) if view == "credit"
       scope = scope.where(id: UnpaidCharge.owing.select(:payer_id)) if view == "owes"
-      scope = People.search(query, scope: scope) if query.present?
+      scope = People.search(query, scope: scope).or(scope.where(id: parents_of(query))) if query.present?
       scope.order(created_at: :desc).limit(LIST_SIZE)
+    end
+
+    # The parents of the children whose name has the query in it.
+    def self.parents_of(query)
+      children = Learner.where("name ILIKE ?", "%#{Learner.sanitize_sql_like(query)}%").select(:id)
+      GuardianLink.where(learner_id: children).select(:parent_id)
     end
 
     # Credit that can still be booked with today and has minutes left (CreditBatch#left_minutes, in SQL).
@@ -173,12 +179,13 @@ module Admin
       # never a purchase is in neither (Packages::Buy.send_back).
       def spent_cents
         range = @now.in_time_zone.beginning_of_year..@now
-        charges = CardPayment.where(payer: user, status: "charged", settled_at: range)
-                             .or(CardPayment.where(payer: user, status: %w[held credited], taken_early_at: range)).sum(:charged_cents)
+        # On the day the bank took it, also when its lesson ended in another year (M153).
+        charges = CardPayment.where(payer: user, status: "charged", taken_early_at: nil, settled_at: range)
+                             .or(CardPayment.where(payer: user, status: %w[held charged credited], taken_early_at: range)).sum(:charged_cents)
         packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
         taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
-                           .select { _1.money_taken? && !_1.nothing_bought? }.sum(&:amount_cents)
+                           .select { _1.money_taken? && !_1.nothing_bought? && !_1.card_payment&.paid_for_nothing? }.sum(&:amount_cents)
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
@@ -187,9 +194,9 @@ module Admin
         charges + packages + months - taken - back
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", "Paid in the old app", or nil.
       def paid_line(lesson)
-        parts = []
+        parts = [ *Copy.old_app_paid(lesson) ]
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
         charged = CardPayment.taken(lesson)
         held = lesson.card_payments.find(&:held?) unless charged

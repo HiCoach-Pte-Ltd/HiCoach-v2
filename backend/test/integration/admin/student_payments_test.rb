@@ -61,12 +61,20 @@ class AdminStudentPaymentsTest < ActionDispatch::IntegrationTest
     assert_includes rows.last[3], "settled by Sam Staff, Wed 9 Dec 2026, 10:00 am"
   end
 
+  test "a payment that paid for its lesson and left something over reads as taken, with what is left" do
+    paid = payment(lesson("08"), charged_cents: 16_000, settled_at: t("2026-12-08 11:01"))
+    LeftOverPayment.record(paid, 8000, LeftOverPayment::CHANGED)
+
+    assert_equal "S$160", rows.sole[2]
+    assert rows.sole[3].start_with?("Taken S$80 left over"), rows.sole[3]
+  end
+
   test "a refund and a dispute are told under the payment they are of" do
     paid = payment(lesson("08"), settled_at: t("2026-12-08 11:01"))
     CardRefund.create!(card_payment: paid, amount_cents: 4000, status: "done", created_at: t("2026-12-09 12:00"))
     CardDispute.create!(card_payment: paid, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: t("2026-12-10 08:00"))
 
-    assert_equal "Taken Given back S$40, decided Wed 9 Dec 2026, 12:00 pm: sent to the card " \
+    assert_equal "Taken Refund of S$40, decided Wed 9 Dec 2026, 12:00 pm: sent to the card " \
                  "S$80 disputed with their bank, Thu 10 Dec 2026, 8:00 am: Needs HiCoach's answer", rows.sole[3]
   end
 

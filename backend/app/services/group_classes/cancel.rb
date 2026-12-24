@@ -18,7 +18,8 @@ module GroupClasses
   # Refused (Requests::Refused): class_started once the class has started, or when it isn't open;
   # class_scope for a scope that isn't one of these (all_later on a one-off class too);
   # invalid_reason for a reason this class and scope can't be cancelled for now, or a detail that
-  # isn't one; reason_needed for a note over 300 characters.
+  # isn't one; reason_needed for a note over 300 characters or with a word
+  # HiCoach doesn't allow.
   class Cancel
     SCOPES = %w[this_class all_later].freeze
     # The cancel sheet's reasons => Cancellations::Rules kinds.
@@ -32,7 +33,7 @@ module GroupClasses
     # confirmation, "Class cancelled. Marcus Tan and Lisa Moh have been told. You got 1 penalty point."
     Result = Data.define(:group_class, :told_names, :every_week, :points) do
       def said
-        told = "#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told." if told_names.any?
+        told = Copy.sentences("#{told_names.to_sentence} #{told_names.one? ? 'has' : 'have'} been told.") if told_names.any?
         got = "You got #{points == 1 ? '1 penalty point' : "#{points} penalty points"}." if points.positive?
         [ every_week ? "This class and all future ones are cancelled." : "Class cancelled.", told, got ].compact.join(" ")
       end
@@ -131,6 +132,7 @@ module GroupClasses
     def note_for(kind)
       return unless kind == "coach_other" && @note
       raise Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long")) if @note.length > NOTE_MAX_LENGTH
+      BlockedWords.check!(@note, code: "reason_needed")
 
       @note
     end

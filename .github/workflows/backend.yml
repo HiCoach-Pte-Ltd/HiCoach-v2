@@ -27,6 +27,9 @@ on:
       - "backend/**"
       - ".github/workflows/backend.yml"
       - "docs/api/examples/**"
+      # The servers' scripts and pages have tests here (test/deploy).
+      - "deploy/**"
+      - "docs/deploy/*"
       # Coach::BookingPage::RESERVED is checked against these (test/services/coach/booking_page_reserved_test.rb).
       - "website/public/*.html"
       - "mobile/lib/app/web_links.dart"
@@ -38,6 +41,9 @@ on:
       - "backend/**"
       - ".github/workflows/backend.yml"
       - "docs/api/examples/**"
+      # The servers' scripts and pages have tests here (test/deploy).
+      - "deploy/**"
+      - "docs/deploy/*"
       # Coach::BookingPage::RESERVED is checked against these (test/services/coach/booking_page_reserved_test.rb).
       - "website/public/*.html"
       - "mobile/lib/app/web_links.dart"
@@ -98,7 +104,7 @@ jobs:
           done
           [ -z "$twice" ]
 
-      # A pull request that changes only the app or the website can't break a
+      # A pull request that changes only the app, the website or deploy/ can't break a
       # test that never reads them. This finds the ones that do by how they
       # name those folders, so a new one is picked up by itself.
       - name: See which tests this change needs
@@ -106,12 +112,12 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-          if [ -z "$changed" ] || grep -qvE '^(mobile|website|docs|design)/' <<< "$changed" \
+          if [ -z "$changed" ] || grep -qvE '^(mobile|website|docs|design|deploy)/' <<< "$changed" \
             || grep -q '^docs/api/examples/' <<< "$changed"; then
             echo "The whole suite."
           else
-            tests=$(grep -rlE '"(mobile|website)", |(mobile|website)/(lib|public)' test --include='*_test.rb' | xargs)
-            echo "The backend is as it was. Only the tests that read the app or the website: $tests"
+            tests=$(grep -rlE '"(mobile|website)", |(mobile|website)/(lib|public)|[^a-z]deploy/' test --include='*_test.rb' | xargs)
+            echo "The backend is as it was. Only the tests that read the app, the website or the servers' scripts: $tests"
             echo "tests=$tests" >> "$GITHUB_OUTPUT"
           fi
 

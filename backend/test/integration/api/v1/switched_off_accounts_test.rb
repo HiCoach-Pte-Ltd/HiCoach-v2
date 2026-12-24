@@ -166,6 +166,9 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     assert_equal [ 401, "unauthorized" ], [ response.status, error_code ]
     travel 31.days
     get "/api/v1/me", headers: bearer(token)
+    assert_equal [ 401, "account_switched_off" ], [ response.status, error_code ]
+    travel 1.year
+    get "/api/v1/me", headers: bearer(token)
     assert_equal [ 401, "sign_in_ran_out" ], [ response.status, error_code ], "a token that has run out doesn't say it is switched off"
   end
 

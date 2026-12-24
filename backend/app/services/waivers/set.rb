@@ -7,7 +7,7 @@ module Waivers
   # and records nothing, so a double tap is safe.
   #
   # Refused (Requests::Refused): not_waivable (the lesson has no charged cancellation or weather report
-  # with something left to waive and isn't a paid lesson that was taught, or it is more than 2 weeks
+  # with something left to waive and isn't a paid lesson that was taught, it isn't paid yet, or it is more than 2 weeks
   # past the lesson's end), invalid_amount (not one of the waiver steps; the total given back never
   # passes the lesson's length, and is never less than what lessons have already taken of it).
   class Set
@@ -25,7 +25,7 @@ module Waivers
       CoachLock.with(@coach) do
         @lesson.reload
         waivable = [ @lesson.cancellation, @lesson.weather_report, CreditRefund.for(@lesson, now: @now) ].compact.find { _1.waivable?(now: @now) }
-        raise Requests::Refused.new("not_waivable", Copy.refusal("not_waivable")) unless waivable
+        raise Requests::Refused.new("not_waivable", Copy.refusal(why_not)) unless waivable
         raise Requests::Refused.new("invalid_amount", Copy.refusal("invalid_amount")) unless waivable.waiver_steps.include?(@minutes)
         refuse_less_than_taken!(waivable)
 
@@ -40,6 +40,14 @@ module Waivers
     end
 
     private
+
+    # A report that waits for the coach comes first (CreditRefund.for).
+    def why_not
+      if Weather.student_report_waiting?(@lesson) then "answer_weather_first"
+      elsif NoShows.waiting?(@lesson) then "answer_no_show_first"
+      else "not_waivable"
+      end
+    end
 
     def refuse_less_than_taken!(waivable)
       return if waivable.waiver_choices.include?(@minutes)

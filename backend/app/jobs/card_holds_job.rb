@@ -19,6 +19,8 @@
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
+# - A card that came over from the old app and is declined in those 2 weeks doesn't cancel the lesson before its
+#   deadline: its payer is asked for another, and it is tried once a day (Joshua, M122; CardGrace.moved_card_failed?).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -46,6 +48,8 @@
 # reason is reported and left for the next run, and the rest go on. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   RUN_NAME = "card_holds".freeze
@@ -74,9 +78,11 @@ class CardHoldsJob < ApplicationJob
     held.includes(:lesson).find_each do |payment|
       next unless outdated?(payment, now)
 
+      take_up("hold #{payment.id}")
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: outdated hold #{payment.id} not released: #{e.message}")
+      not_done("hold #{payment.id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { outdated_hold_not_released: "Payment #{payment.id}" })
     end
@@ -107,11 +113,13 @@ class CardHoldsJob < ApplicationJob
       next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
       next unless lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?
 
+      take_up("Lesson #{lesson.id}")
       lost = LostHold.payment_for(lesson)
       next if lost.nil? && @asked.wait_for_hold?(lesson)
 
       at_once = Payments::CardGrace.paid_at_once?(lesson)
-      payment = try_hold(lesson, now, lost, at_once: at_once)
+      declined_before = !lost && !at_once && Payments::CardGrace.moved_card_failed?(lesson)
+      payment = try_hold(lesson, now, lost, at_once: at_once, again_after: (1.day if declined_before))
       next if payment&.held?
 
       if lost
@@ -120,13 +128,14 @@ class CardHoldsJob < ApplicationJob
         if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
-      elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
-        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(lesson),
-                                         unsure: @asked.unsure?(lesson)).call
+      elsif now >= Payments::PlaceHold.deadline(lesson) || (payment&.status == "failed" && !Payments::CardGrace.moved_card_failed?(lesson))
+        # Not out of reach when the card they have was declined before: then it is the card.
+        unreached = (@out_of_reach && !Payments::CardGrace.declined_payment(lesson)) || @asked.out_of_reach?(lesson)
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: unreached, unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
         tell_new_terms(lesson, now)
-      elsif payment.nil?
+      elsif payment.nil? || payment.status == "failed"
         needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
     rescue StandardError => e
@@ -136,16 +145,18 @@ class CardHoldsJob < ApplicationJob
   end
 
   # The bank wants to approve the hold with the student, who isn't there: they are told once for each
-  # payment that needs them (CardPayment#asked_since), with the time to approve it by (lesson_needs_approval;
+  # payment that needs them (CardPayment#first_asked_id), with the time to approve it by (lesson_needs_approval;
   # Payments::Approval is where they do it). A lesson that goes ahead whatever happens (at_once) has no such
   # time. The lesson is locked while it is looked up, so that two runs at once (one still waiting for Airwallex when
   # the next starts) tell them once.
   def ask_to_approve(lesson, payment, at_once: false)
     lesson.with_lock("FOR NO KEY UPDATE") do
-      next if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval", created_at: payment.asked_since..)
+      next if Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
+                          .exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
 
       Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                    data: { payment_id: payment.first_asked_id,
+                            starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
                             approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
     end
@@ -168,10 +179,12 @@ class CardHoldsJob < ApplicationJob
   end
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
-  # records why). @out_of_reach: whether this try failed because it can't.
-  def try_hold(lesson, now, lost, at_once:)
+  # records why). @out_of_reach: whether this try failed because it can't. again_after: how long a declined card rests
+  # before it is tried again.
+  def try_hold(lesson, now, lost, at_once:, again_after: nil)
     @out_of_reach = false
-    return if (lost || at_once) && !worth_trying?(lesson, now, since: lost&.settled_at)
+    since = lost ? lost.settled_at : again_after&.before(now)
+    return if (lost || at_once || again_after) && !worth_trying?(lesson, now, since: since)
 
     Payments::PlaceHold.new(lesson, now: now).call
   rescue Payments::Unavailable => e
@@ -180,12 +193,15 @@ class CardHoldsJob < ApplicationJob
   end
 
   # After a hold is lost (since), or for a lesson that isn't cancelled for its card, each card is tried until it is
-  # declined. A payment still waiting on a card
+  # declined; one from the old app once a day (since). A payment still waiting on a card
   # the payer has replaced is let go first, so the new card is the one tried.
   def worth_trying?(lesson, now, since:)
     card = lesson.payer.payment_cards.active.first
     lesson.card_payments.open.where.not(payment_card_id: card&.id).find_each { Payments::ReleaseHold.new(_1, now: now).call }
     lesson.card_payments.where(status: "failed", payment_card: card, created_at: since..).none?
+  rescue Payments::Unavailable => e
+    not_done("Lesson #{lesson.id}", e)
+    raise
   end
 
   # A question the coach needn't answer any more: the money is held again, the lesson was moved or
@@ -205,13 +221,17 @@ class CardHoldsJob < ApplicationJob
   end
 
   def release(now)
-    CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
+    CardPayment.open.for_lessons.includes(:left_over_payment, lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
+      # Money Airwallex has taken can't be let go, and staff have it on their list, as in ClassPaymentsJob#release.
+      next if payment.paid_for_nothing? && payment.left_over_payment
       next if @asked.wait?(payment.subject, since: payment.updated_at + LEFT_BEHIND_AFTER)
 
+      take_up("hold #{payment.id}")
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: hold #{payment.id} not released: #{e.message}")
+      not_done("hold #{payment.id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { hold_not_released: "Payment #{payment.id}" })
     end
