@@ -293,6 +293,37 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "the bank wants to approve it once the coach was asked: the student is told once, and it is held when they do" do
+    { nil => "Approve it now: until it's held, Daniel can call the lesson off.",
+      true => "Daniel is still teaching it. Approve it now, or your card is tried again when the lesson ends." }.each do |teach, line|
+      ActiveRecord::Base.transaction do
+        unreached(at: day_before + 12.hours) do |booked, fake|
+          travel_to(day_before + 12.hours + 30.minutes) { Payments::AnswerLostHold.new(booked, teach: true, by: booked.coach_profile.user, now: Time.current).call } if teach
+          fake.down = false
+          fake.needs_action = true
+          now = day_before + 13.hours
+          3.times { |i| travel_to(now + (i * 5).minutes) { CardHoldsJob.perform_now } }
+          assert_equal "confirmed", booked.reload.status
+          told = Notification.where(lesson: booked, kind: "lesson_needs_approval").sole
+          assert_equal [ sarah, nil, "Your bank wants to approve S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. #{line}" ],
+                       [ told.user, told.data["approve_by"], told.body ]
+
+          travel_to(now + 20.minutes) do
+            approval = Payments::Approval.new(booked.reload, sarah, now: Time.current)
+            intent = approval.start.fetch(:intent_id)
+            CardHoldsJob.perform_now
+            assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
+            fake.approve(intent)
+            approval.finish(intent)
+            CardHoldsJob.perform_now
+          end
+          assert_equal [ 1, "confirmed" ], [ booked.reload.card_payments.count(&:held?), booked.status ]
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   test "the card is declined once the coach was asked: it isn't tried every run, and the student can fix it" do
     unreached(at: day_before + 12.hours) do |booked, fake|
       fake.down = false
