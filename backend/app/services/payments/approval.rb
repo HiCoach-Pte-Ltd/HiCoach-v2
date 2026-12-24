@@ -39,11 +39,11 @@ module Payments
     end
 
     # The Approvals for their lessons whose hold was lost close to the lesson (LostHold) and isn't placed again,
-    # soonest first.
+    # soonest first. Not while Airwallex can't be reached: there is nothing they can fix.
     def self.to_fix(user, now:)
       Lesson.where(payer: user, status: "confirmed", starts_at: now.., id: LostHold.select(:lesson_id))
             .includes(:sport, :learner, :lost_hold, :card_payments, coach_profile: :user).order(:starts_at)
-            .select { _1.lost_hold.unresolved?(now) }.map { new(_1, user, now: now) }.select(&:reason)
+            .select { _1.lost_hold.unresolved?(now) && !_1.lost_hold.out_of_reach? }.map { new(_1, user, now: now) }.select(&:reason)
     end
 
     def initialize(lesson, user, now:)
@@ -71,7 +71,7 @@ module Payments
     # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
     # lesson is cancelled (PlaceHold.deadline). Nil otherwise, and for a lesson that goes ahead anyway.
     def approve_by
-      PlaceHold.deadline(@lesson) if bank_waiting? && !paid_at_once?
+      PlaceHold.approve_by(@lesson, @lesson.card_payments.find_by!(status: "needs_action")) if bank_waiting? && !paid_at_once?
     end
 
     # A confirmed lesson whose hold is waiting for the student's bank.

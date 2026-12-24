@@ -355,8 +355,11 @@ module Push
 
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
+      on = Copy.day_time(@lesson.starts_at)
+      what = @data["out_of_reach"] ? "HiCoach can't reach the bank to hold #{payer}'s payment for #{childs_lesson} on #{on}. Nothing is wrong with #{payer}'s card." :
+                                     "#{payer}'s card can't be held for #{childs_lesson} on #{on} any more."
       [ "Payment not held",
-        "#{payer}'s card can't be held for #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} any more. " \
+        "#{what} " \
         "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
         answer_screen(LostHold.answerable.exists?(lesson_id: @lesson.id)) ]
     end
@@ -400,7 +403,7 @@ module Push
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
-    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["not_approved"]}"
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)

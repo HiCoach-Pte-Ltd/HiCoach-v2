@@ -116,40 +116,237 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_empty booked.card_payments
   end
 
-  test "a lesson still without its hold 24 hours before it starts is cancelled" do
+  # M155: nobody is at fault when Airwallex can't be reached.
+  def unreached(at: day_before)
+    give_card(sarah)
+    lesson.tap do |booked|
+      with_payments do |fake|
+        fake.down = true
+        run_job
+        travel_to(at) { CardHoldsJob.perform_now }
+        yield booked, fake
+      end
+    end
+  end
+
+  test "Airwallex out of reach at the deadline: the lesson waits, and is held once it answers, with nobody told" do
+    unreached do |booked, fake|
+      assert_equal "confirmed", booked.reload.status
+      assert_empty Notification.where(lesson: booked)
+      assert_equal "HiCoach can't reach the bank to hold it, and keeps trying. If it still isn't held by Mon 14 Dec, 10:00 pm, you choose whether to teach the lesson.",
+                   Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before + 1.minute).call.dig(:payment, :note)
+
+      fake.down = false
+      travel_to(day_before + 5.hours) { CardHoldsJob.perform_now }
+      assert_equal [ "confirmed", "held" ], [ booked.reload.status, booked.card_payments.sole.status ]
+      assert_empty Notification.where(lesson: booked)
+    end
+  end
+
+  test "Airwallex back after the deadline, and the card is declined: the lesson is cancelled as for any declined card" do
+    unreached do |booked, fake|
+      fake.down = false
+      fake.decline_with = "issuer_declined"
+      travel_to(day_before + 5.hours) { CardHoldsJob.perform_now }
+      assert_equal [ "cancelled", nil ], [ booked.reload.status, booked.cancellation.detail ]
+      assert_match "Your card failed", Notification.find_by!(lesson: booked, user: sarah).body
+    end
+  end
+
+  test "Airwallex back after the deadline, and the bank wants to approve: the student has until 12 hours before" do
+    unreached do |booked, fake|
+      fake.down = false
+      fake.needs_action = true
+      [ 5.hours, 5.hours + 5.minutes ].each { |later| travel_to(day_before + later) { CardHoldsJob.perform_now } }
+      assert_equal "confirmed", booked.reload.status
+      assert_match "Approve it by Mon 14 Dec, 10:00 pm", Notification.where(lesson: booked, kind: "lesson_needs_approval").sole.body
+      assert_equal t("2026-12-14 22:00"), Payments::Approval.new(booked, sarah, now: day_before + 6.hours).approve_by
+
+      travel_to(day_before + 12.hours) { CardHoldsJob.perform_now }
+      assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
+    end
+  end
+
+  # Opening the approval starts a new payment, after the deadline, in the minutes before the lesson is cancelled.
+  [ false, true ].each do |new_card|
+    test "asked before the deadline, and the approval is opened again just after it#{', with a new card' if new_card}: the old time stays" do
+      give_card(sarah)
+      booked = lesson
+      with_payments do |fake|
+        fake.needs_action = true
+        run_job
+        travel_to(day_before + 2.minutes) do
+          if new_card
+            sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+            give_card(sarah)
+          end
+          Payments::Approval.new(booked.reload, sarah, now: Time.current).start
+          assert_equal day_before, Payments::Approval.new(booked.reload, sarah, now: Time.current).approve_by
+        end
+        travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
+        assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
+        assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
+      end
+    end
+  end
+
+  test "asked about one card, and the next one couldn't be asked about before the deadline: until 12 hours before" do
     give_card(sarah)
     booked = lesson
     with_payments do |fake|
-      fake.down = true
+      fake.needs_action = true
       run_job
-      travel_to(day_before - 10.minutes) { CardHoldsJob.perform_now }
+      travel_to(day_before - 1.hour) do
+        sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+        give_card(sarah)
+        CardHoldsJob.perform_now
+      end
+      new_one = booked.card_payments.order(:created_at).last
+      # As an outage leaves it: started, with no answer until after the deadline, so nobody was told.
+      new_one.update!(status: "starting")
+      Notification.where(lesson: booked, created_at: new_one.created_at..).delete_all
+      2.times { |n| travel_to(day_before + 1.hour + (n * 5).minutes) { CardHoldsJob.perform_now } }
       assert_equal "confirmed", booked.reload.status
+      assert_equal [ day_before.iso8601, (day_before + 12.hours).iso8601 ],
+                   Notification.where(lesson: booked, kind: "lesson_needs_approval").order(:created_at).map { _1.data["approve_by"] }
+    end
+  end
 
-      travel_to(day_before) { CardHoldsJob.perform_now }
-      assert_equal "cancelled", booked.reload.status
-      assert_equal "failed_hold", booked.cancellation.reason
+  test "and an approval given in that time, but not heard of, is asked about for 30 minutes more" do
+    unreached do |booked, fake|
+      fake.down = false
+      fake.needs_action = true
+      travel_to(day_before + 5.hours) { CardHoldsJob.perform_now }
+      fake.needs_action = false
+      travel_to(day_before + 11.hours) { fake.approve(Payments::Approval.new(booked.reload, sarah, now: Time.current).start.fetch(:intent_id)) }
+
+      fake.down = true
+      travel_to(day_before + 12.hours + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal "confirmed", booked.reload.status
+      fake.down = false
+      travel_to(day_before + 12.hours + 25.minutes) { CardHoldsJob.perform_now }
+      assert_equal [ "confirmed", 1 ], [ booked.reload.status, fake.held.size ]
+    end
+  end
+
+  test "Airwallex still out of reach 12 hours before: the coach decides, both are told once, and nobody reads that it was the card" do
+    unreached(at: day_before + 12.hours - 5.minutes) do |booked, fake|
+      assert_nil booked.reload.lost_hold
+      [ 12.hours, 12.hours + 5.minutes ].each { |later| travel_to(day_before + later) { CardHoldsJob.perform_now } }
+      now = day_before + 12.hours + 6.minutes
+      assert booked.reload.lost_hold.waiting?
+      told = Notification.where(lesson: booked).index_by(&:user)
+      assert_equal [ 2, %w[lesson_hold_lost] ], [ Notification.where(lesson: booked).count, told.values.map(&:kind).uniq ]
+      assert_equal "HiCoach can't reach the bank to hold S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. Nothing is wrong with your card, and there is nothing " \
+                   "you need to do. HiCoach keeps trying. Until it's held, Daniel can call the lesson off.", told[sarah].body
+      assert_equal "HiCoach can't reach the bank to hold Sarah's payment for the lesson on Tue 15 Dec, 10:00 am. Nothing is wrong with Sarah's card. " \
+                   "Answer by Tue 15 Dec, 10:00 am. If you don't, the lesson stays on.", told[booked.coach_profile.user].body
+      page = Student::LessonPage.new(booked, sarah, now: now)
+      assert_nil page.lost_hold_line
+      assert_match "Nothing is wrong with your card, and HiCoach keeps trying. Until it's held, Daniel can call the lesson off.", page.out_of_reach_alert
+      assert_empty Payments::Approval.to_fix(sarah, now: now)
+      coach = Coach::LessonDetails.new(booked.coach_profile, booked, now: now).call
+      assert_match "HiCoach can't reach the bank to hold Sarah's payment for this lesson (S$80). Nothing is wrong with Sarah's card. If you teach it", coach.dig(:lost_hold, :line)
+
+      # Airwallex is back: the money is held, and there is nothing left to choose.
+      fake.down = false
+      travel_to(now) { CardHoldsJob.perform_now }
+      assert_equal "held", booked.reload.card_payments.sole.status
+      assert_nil booked.lost_hold
+    end
+  end
+
+  test "the coach calls off a lesson Airwallex couldn't be reached for: free, no penalty point, and it says why" do
+    unreached(at: day_before + 12.hours) do |booked, fake|
+      assert_no_difference(-> { PenaltyPoint.count }) do
+        travel_to(day_before + 13.hours) { Payments::AnswerLostHold.new(booked, teach: false, by: booked.coach_profile.user, now: Time.current).call }
+      end
+      assert booked.reload.cancellation.out_of_reach?
       assert_not booked.cancellation.charged?
-      told = Notification.where(lesson: booked, kind: "lesson_hold_failed").index_by(&:user)
-      assert_equal 2, Notification.where(lesson: booked).count
-
-      # Nobody is sent to their card for it.
       ours = "Nothing was charged, and nothing is wrong with"
       assert_equal "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
-                   "#{ours} your card. You can book it again.", told[sarah].body
-      assert_equal "HiCoach couldn't reach the bank to hold Sarah's payment, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. " \
-                   "#{ours} Sarah's card.", told[booked.coach_profile.user].body
+                   "#{ours} your card. You can book it again.", Notification.find_by!(lesson: booked, user: sarah, kind: "lesson_hold_failed").body
 
-      # Airwallex never answered, but there is a card: neither page says that none was saved.
-      said = [ Student::LessonPage.new(booked, sarah, now: day_before).intro,
-               Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before).call.dig(:payment, :note) ]
+      # There is a card: neither page says that none was saved.
+      said = [ Student::LessonPage.new(booked, sarah, now: Time.current).intro,
+               Coach::LessonDetails.new(booked.coach_profile, booked, now: Time.current).call.dig(:payment, :note) ]
       assert_equal [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{ours} your card.",
                      "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with Sarah's card." ], said
 
       # The payment that never got its hold is closed, not left waiting.
       fake.down = false
-      travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
-      assert_equal "released", booked.card_payments.sole.status
+      travel_to(day_before + 13.hours + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal "released", booked.reload.card_payments.sole.status
       assert_empty fake.held
+    end
+  end
+
+  test "the coach teaches it: it is charged when it ends, or owed when the card says no" do
+    unreached(at: day_before + 12.hours) do |booked, fake|
+      travel_to(day_before + 13.hours) { Payments::AnswerLostHold.new(booked, teach: true, by: booked.coach_profile.user, now: Time.current).call }
+      travel_to(booked.ends_at + 1.minute) { CardChargesJob.perform_now }
+      assert_equal "confirmed", booked.reload.status, "left for the next run while Airwallex is out of reach"
+      fake.down = false
+      travel_to(booked.ends_at + 6.minutes) { CardChargesJob.perform_now }
+      assert_equal [ "completed", 1 ], [ booked.reload.status, fake.captured.size ]
+    end
+  end
+
+  { nil => "Approve it now: until it's held, Daniel can call the lesson off.",
+    true => "Daniel is still teaching it. Approve it now, or your card is tried again when the lesson ends." }.each do |teach, line|
+    test "the bank wants to approve it once the coach #{teach ? 'said they teach it' : 'was asked'}: the student is told once, and it is held when they do" do
+      unreached(at: day_before + 12.hours) do |booked, fake|
+        travel_to(day_before + 12.hours + 30.minutes) { Payments::AnswerLostHold.new(booked, teach: true, by: booked.coach_profile.user, now: Time.current).call } if teach
+        fake.down = false
+        fake.needs_action = true
+        now = day_before + 13.hours
+        3.times { |i| travel_to(now + (i * 5).minutes) { CardHoldsJob.perform_now } }
+        assert_equal "confirmed", booked.reload.status
+        told = Notification.where(lesson: booked, kind: "lesson_needs_approval").sole
+        assert_equal [ sarah, nil, "Your bank wants to approve S$80 for your lesson with Daniel on Tue 15 Dec, 10:00 am. #{line}" ],
+                     [ told.user, told.data["approve_by"], told.body ]
+
+        travel_to(now + 20.minutes) do
+          approval = Payments::Approval.new(booked.reload, sarah, now: Time.current)
+          intent = approval.start.fetch(:intent_id)
+          CardHoldsJob.perform_now
+          assert_equal 1, Notification.where(lesson: booked, kind: "lesson_needs_approval").count
+          fake.approve(intent)
+          approval.finish(intent)
+          CardHoldsJob.perform_now
+        end
+        assert_equal [ 1, "confirmed" ], [ booked.reload.card_payments.count(&:held?), booked.status ]
+      end
+    end
+  end
+
+  test "Airwallex back only after the last try, and the bank wants to approve: the student was never asked, so the coach decides" do
+    unreached(at: day_before + 12.hours - 5.minutes) do |booked, fake|
+      fake.down = false
+      fake.needs_action = true
+      3.times { |i| travel_to(day_before + 12.hours + (i * 5).minutes) { CardHoldsJob.perform_now } }
+      assert_equal [ "confirmed", "waiting" ], [ booked.reload.status, booked.lost_hold.status ]
+      told = Notification.where(lesson: booked)
+      assert_equal %w[lesson_hold_lost lesson_hold_lost], told.map(&:kind)
+      assert_equal "We can't hold S$80 on your card any more for your lesson with Daniel on Tue 15 Dec, 10:00 am. Fix it now. Until it's held, " \
+                   "Daniel can call the lesson off.", told.find_by!(user: sarah).body
+
+      travel_to(day_before + 13.hours) do
+        fake.approve(Payments::Approval.new(booked, sarah, now: Time.current).start.fetch(:intent_id))
+        CardHoldsJob.perform_now
+      end
+      assert_equal [ "confirmed", 1 ], [ booked.reload.status, fake.held.size ]
+    end
+  end
+
+  test "the card is declined once the coach was asked: it isn't tried every run, and the student can fix it" do
+    unreached(at: day_before + 12.hours) do |booked, fake|
+      fake.down = false
+      fake.decline_with = "issuer_declined"
+      now = day_before + 13.hours
+      3.times { |i| travel_to(now + (i * 5).minutes) { CardHoldsJob.perform_now } }
+      assert_equal [ "confirmed", %w[failed] ], [ booked.reload.status, booked.card_payments.pluck(:status) ]
+      assert_equal 1, Payments::Approval.to_fix(sarah, now: now).size
     end
   end
 
@@ -196,7 +393,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
     give_card(sarah)
     booked = lesson(cancellation_window_hours: 72)
     with_payments do |fake|
-      fake.down = true
+      fake.needs_action = true
       travel_to(booked.starts_at - 73.hours) { CardHoldsJob.perform_now }
       assert_equal "confirmed", booked.reload.status
 
