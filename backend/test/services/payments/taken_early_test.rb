@@ -1508,6 +1508,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
   end
 
+  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
+  # the place could cost.
   # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
   def owed_after_taken
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -1706,8 +1708,6 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     users(:lisa)
   end
 
-  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
-  # the place could cost.
   test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
