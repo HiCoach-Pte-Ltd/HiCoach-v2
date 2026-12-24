@@ -70,9 +70,14 @@ class InviteController extends AsyncNotifier<InviteList> {
   }
 
   Future<void> remove(String id) async {
-    await ref
-        .read(apiClientProvider)
-        .delete('/api/v1/coach/invited_students/$id');
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete('/api/v1/coach/invited_students/$id');
+    } on ApiError catch (e) {
+      // Removed by a press whose answer was lost: it only leaves the list.
+      if (e.code != 'invite_not_found') rethrow;
+    }
     final list = state.value;
     if (list == null) return;
     state = AsyncData(
@@ -312,7 +317,14 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (_addError != null)
-          Text(_addError!, style: HiCoachText.label.copyWith(color: c.danger)),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              _addError!,
+              style: HiCoachText.label.copyWith(color: c.danger),
+            ),
+          ),
         FilledButton(
           onPressed: _adding ? null : _add,
           child: Text(_adding ? 'Adding…' : 'Add student'),
@@ -421,11 +433,14 @@ class _BookingPageCard extends ConsumerWidget {
                   await sharing.copy(page.url);
                   unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Address copied')),
+                    const SnackBar(content: Text('Address copied.')),
                   );
                 },
                 icon: const Icon(Symbols.content_copy_rounded, size: 18),
-                label: const Text('Copy'),
+                label: const Text(
+                  'Copy',
+                  semanticsLabel: 'Copy your booking page address',
+                ),
               ),
               TextButton.icon(
                 onPressed: () {
@@ -433,7 +448,10 @@ class _BookingPageCard extends ConsumerWidget {
                   unawaited(markInviteDone(ref));
                 },
                 icon: const Icon(Symbols.ios_share_rounded, size: 18),
-                label: const Text('Share'),
+                label: const Text(
+                  'Share',
+                  semanticsLabel: 'Share your booking page',
+                ),
               ),
               TextButton.icon(
                 onPressed: () => showLessonSheet<void>(
@@ -441,7 +459,10 @@ class _BookingPageCard extends ConsumerWidget {
                   (_) => _ChangeAddressSheet(page: page),
                 ),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Change'),
+                label: const Text(
+                  'Change',
+                  semanticsLabel: 'Change your booking page address',
+                ),
               ),
             ],
           ),
@@ -503,7 +524,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
@@ -603,12 +624,18 @@ class _InviteRow extends StatelessWidget {
             TextButton.icon(
               onPressed: onSend,
               icon: Icon(Symbols.check_rounded, size: 18, color: c.emerald700),
-              label: const Text('Sent on WhatsApp'),
+              label: Text(
+                'Sent on WhatsApp',
+                semanticsLabel: 'Sent on WhatsApp to ${student.name}',
+              ),
             )
           else
             FilledButton(
               onPressed: onSend,
-              child: const Text('Send on WhatsApp'),
+              child: Text(
+                'Send on WhatsApp',
+                semanticsLabel: 'Send on WhatsApp to ${student.name}',
+              ),
             ),
         ],
       ),

@@ -38,6 +38,7 @@ class HcTimeBlock extends StatelessWidget {
     required this.timeColor,
     required this.lengthColor,
     required this.next,
+    required this.underWay,
     required this.above,
   });
 
@@ -47,8 +48,9 @@ class HcTimeBlock extends StatelessWidget {
   final Color timeColor;
   final Color lengthColor;
 
-  /// Says "Next" over the time.
+  /// Says "Next" over the time, or "Now" once it is [underWay].
   final bool next;
+  final bool underWay;
   final bool above;
 
   @override
@@ -75,7 +77,10 @@ class HcTimeBlock extends StatelessWidget {
             : WrapCrossAlignment.start,
         children: [
           if (next)
-            Text('Next', style: HiCoachText.labelStrong.copyWith(color: c.ink)),
+            Text(
+              underWay ? 'Now' : 'Next',
+              style: HiCoachText.labelStrong.copyWith(color: c.ink),
+            ),
           Text(
             SgFormat.time(SgFormat.toSingapore(startsAt)),
             style: HiCoachText.startTime.copyWith(color: timeColor),

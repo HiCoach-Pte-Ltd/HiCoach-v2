@@ -1,8 +1,10 @@
 <%# A refusal goes back to the page the form is on, with why at the top (data-refused, in the layout). What was
-    typed is kept in this browser tab until that page opens, and put back, so nobody types a message twice. %>
+    typed is kept in this browser tab until that page opens, and put back, so nobody types a message twice.
+    When the sign-in was gone, the sign-in page comes first and leaves it alone (it hasn't this script); then it is put
+    back for the same staff member only. %>
 <script>
   (function () {
-    var KEPT = "admin-typed";
+    var KEPT = "admin-typed", WHOSE = "<%= current_staff.id %>";
     function called(form) {
       var method = form.querySelector("input[name=_method]");
       return form.getAttribute("action") + " " + (method ? method.value : "");
@@ -13,12 +15,12 @@
     document.addEventListener("submit", function (event) {
       if (event.defaultPrevented || event.target.method !== "post") return;
       var typed = boxes(event.target).map(function (box) { return [box.name, box.value, box.checked]; });
-      if (typed.length) sessionStorage.setItem(KEPT, JSON.stringify({ form: called(event.target), typed: typed }));
+      if (typed.length) sessionStorage.setItem(KEPT, JSON.stringify({ whose: WHOSE, form: called(event.target), typed: typed }));
     });
     document.addEventListener("DOMContentLoaded", function () {
       var kept = JSON.parse(sessionStorage.getItem(KEPT));
       sessionStorage.removeItem(KEPT);
-      if (!kept || !document.querySelector("[data-refused]")) return;
+      if (!kept || kept.whose !== WHOSE || !document.querySelector("[data-refused]")) return;
 
       var form = Array.from(document.forms).find(function (form) { return called(form) === kept.form; });
       if (!form) return;

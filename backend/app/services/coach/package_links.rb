@@ -28,6 +28,9 @@ module Coach
     # Cancelling: the link closes for good. One already bought through can't be cancelled.
     def cancel!(id)
       CoachLock.with(@coach) do
+        # Cancelled already (a second press after a lost answer): nothing more to do.
+        next if @coach.package_links.where.not(cancelled_at: nil).exists?(id: id.to_s)
+
         link = @coach.package_links.find_by(id: id.to_s, cancelled_at: nil) ||
                raise(::Requests::Refused.new("not_found", "That isn't one of your package links."))
         raise ::Requests::Refused.new("package_link_bought", Copy.refusal("package_link_bought")) if link.bought?
@@ -44,10 +47,11 @@ module Coach
       purchase = link.purchase
       status = "bought" if purchase
       status ||= link.package.on_sale? ? "waiting" : "paused"
+      student = sent_to(link) || (purchase || link).payer&.name
       { id: link.id, package_id: link.package_id,
         title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
-        student: sent_to(link) || (purchase || link).payer&.name || "New student",
-        status: status, line: line(link, purchase, status),
+        student: student || "New student",
+        status: status, line: line(link, purchase, status, at: student.nil?),
         share: (::PackageLinks::Share.call(link) unless purchase) }
     end
 
@@ -59,7 +63,9 @@ module Coach
       "#{link.payer.name}, for #{link.learner.name}"
     end
 
-    def line(link, purchase, status)
+    # at: the time too, which tells apart the links sent to somebody new on one day.
+    def line(link, purchase, status, at:)
+      sent = [ sent_on(link), (Copy.time(link.created_at) if at) ].compact.join(", ")
       case status
       when "bought"
         # With the coach's promo code: "Bought Sat 12 Dec for S$915. Lisa used your code SUMMER10: S$40 off."
@@ -68,14 +74,14 @@ module Coach
         "Bought #{Copy.past_day(purchase.paid_at, @now)} for #{Copy.money(purchase.due_cents)}#{used}"
       when "paused"
         why = link.package.active? ? "until you raise the package's price" : "while the package is paused"
-        "#{sent(link)} · closed #{why}"
-      else "#{sent(link)} · not bought yet"
+        "#{sent} · closed #{why}"
+      else "#{sent} · not bought yet"
       end
     end
 
     # A link for a payer and no student is the one HiCoach made when their package didn't renew (Packages::Renew). The
     # coach isn't told why, as they aren't told that it renews (LessonCredit).
-    def sent(link)
+    def sent_on(link)
       day = Copy.past_day(link.created_at, @now)
       link.payer_id && link.learner_id.nil? ? "Sent by HiCoach #{day}" : "Sent #{day}"
     end

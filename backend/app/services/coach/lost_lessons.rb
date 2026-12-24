@@ -8,7 +8,7 @@ module Coach
   #   student   the student cancelled in time, or asked to leave a week out
   #   holiday   a holiday of the student's
   #   coach     the coach cancelled, left a week out, was on holiday or didn't show up
-  #   card      the student's card couldn't be held
+  #   card      the student's payment couldn't be held
   #   account   HiCoach cancelled it: an account was switched off, the student's or the coach's own
   #             (SwitchedOff). The words don't say so: "Cancelled by HiCoach".
   #   waived    the part of a late cancellation the coach gave back
@@ -17,7 +17,7 @@ module Coach
   # and a lesson cancelled in the old app (over_in_v1_ids). Group classes aren't counted.
   class LostLessons
     REASONS = { "weather" => "Weather", "student" => "Student cancelled in time", "holiday" => "Student's holiday",
-                "coach" => "You cancelled or were away", "card" => "Card couldn't be held",
+                "coach" => "You cancelled or were away", "card" => "Payment couldn't be held",
                 "account" => SwitchedOff::SHORT,
                 "waived" => "Late cancellation you waived" }.freeze
     # Cancellation reasons of a booking that was never agreed.

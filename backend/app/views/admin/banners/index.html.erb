@@ -36,7 +36,7 @@
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= heading %>">
     <table class="admin-table">
-      <thead><tr><th>Image</th><th>What it shows</th><th>Link</th><th>Days</th><th>On Find a coach</th><th></th></tr></thead>
+      <thead><tr><th>Image</th><th>What it shows</th><th>Link</th><th>Days</th><th>On Find a coach</th><th>Actions</th></tr></thead>
       <tbody>
         <% banners.each do |banner| %>
           <tr>
@@ -53,7 +53,7 @@
             <td><%= banner.ends_on < @today ? "Ended" : shows(banner) %></td>
             <td class="admin-actions">
               <%= button_to "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Take this banner down and delete its image?')" } %>
+                            form: { data: { ask: "Take this banner down and delete its image?" } } %>
             </td>
           </tr>
         <% end %>

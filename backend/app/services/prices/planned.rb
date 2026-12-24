@@ -19,8 +19,11 @@ module Prices
       CoachLock.with(@coach) do
         change = PriceChange.find_by(id: id.to_s, coach_profile: @coach) ||
                  raise(::Requests::Refused.new("not_found", "That price rise isn't yours."))
+        # Called off already (a second press after a lost answer): its students have been told.
+        next if change.cancelled_at
+
         waiting = change.waiting_series.where("next_rate_from > ?", @now).to_a
-        raise ::Requests::Refused.new("not_planned", Copy.refusal("not_planned")) if change.cancelled_at || waiting.empty?
+        raise ::Requests::Refused.new("not_planned", Copy.refusal("not_planned")) if waiting.empty?
 
         told = waiting.map do |series|
           planned_rate = series.next_rate_cents

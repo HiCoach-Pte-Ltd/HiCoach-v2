@@ -176,6 +176,19 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
     assert_nil Import::V1::Emptying.new(money_rows: 1, settled: %w[tra_1]).check!
   end
 
+  test "emptying deletes every row and keeps the tables, their rules and the list of what was built" do
+    connection = ApplicationRecord.connection
+    card(join("Ella"))
+    rules = -> { connection.select_value("SELECT count(*) FROM pg_constraint") }
+    before = [ connection.tables.sort, rules.call, connection.select_value("SELECT count(*) FROM schema_migrations") ]
+
+    Import::V1::Emptying.truncate(connection)
+
+    left = (connection.tables - %w[schema_migrations ar_internal_metadata]).select { connection.select_value("SELECT EXISTS (SELECT FROM #{_1})") }
+    assert_equal [], left
+    assert_equal before, [ connection.tables.sort, rules.call, connection.select_value("SELECT count(*) FROM schema_migrations") ]
+  end
+
   test "running jobs stop it, until 5 minutes after they were last heard from" do
     worker = SolidQueue::Process.create!(kind: "Worker", name: "worker-1", pid: 1, last_heartbeat_at: 4.minutes.ago)
     assert_match "The jobs are on", refusal

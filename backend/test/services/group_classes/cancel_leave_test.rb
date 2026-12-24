@@ -298,6 +298,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
   # Weeks are made 4 weeks ahead, so a holiday near or past the last of them leaves no later class to name.
   test "a holiday that reaches past the weeks made says when the class is back, and the coach reads of the later weeks" do
+    travel_to now   # the notice names the next class still to come
     first = make_class(repeats: true)                                          # Wed 16, 23 and 30 Dec and 6 Jan, 8:00 am
     series = first.group_class_series
     join(first, :marcus)
@@ -313,7 +314,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     week = series.group_classes.find_by!(starts_at: t("2027-01-06 08:00"))
     assert_equal back, page(week, :marcus).intro
     told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole
-    assert_equal "Beginners' clinic is cancelled on Wed 6 Jan, 8:00 am. #{back}", travel_to(now) { Push::Words.for(told).body }
+    assert_equal "Beginners' clinic is cancelled on Wed 6 Jan, 8:00 am. #{back}", Push::Words.for(told).body
 
     series.reload.update!(ends_on: Date.new(2027, 1, 20))
     assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
@@ -522,6 +523,15 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     leave(steady, :priya, learners(:priya), at: t("2026-12-16 08:30"))
     travel_to(t("2026-12-16 08:35")) { CancelSmallClassesJob.perform_now }
     assert_equal "open", steady.reload.status, "a class is given its window check once"
+  end
+
+  test "a class keeps the time the night before that ended free cancelling when it was made, whatever the coach picks later" do
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: 21 * 60)
+    once, weekly = make_class, make_class(starts_at: "2026-12-17T10:00:00+08:00", repeats: true)
+    coach.update!(cancellation_night_before_minute: nil)
+    assert_equal [ t("2026-12-15 21:00"), t("2026-12-16 21:00") ], [ once, weekly ].map { _1.reload.cancellation_window_closes_at }
+    # The next week is Thu 31 Dec: Daniel is on holiday on Thu 24 Dec.
+    assert_equal t("2026-12-30 21:00"), weekly.group_class_series.group_classes.order(:starts_at).second.cancellation_window_closes_at
   end
 
   test "a class made after its last check says it runs with however many join, until it has enough" do

@@ -1,0 +1,30 @@
+<%# "Change password", from Account (Web::PasswordsController). A refusal shows under the field it is about. %>
+<% content_for :title, "Change password · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+<% reset = Identity::PasswordReset %>
+<% refused = flash[:password_error] || {} %>
+
+<%= render "web/shared/head", back_path: student_account_page_path, back_label: "Account", title: "Change password", sheet: false,
+      line: "Your other phones and browsers have to sign in again with the new one." %>
+
+<div class="web-detail">
+  <%= form_with url: change_password_page_path, method: :post, class: "web-form web-box" do %>
+    <% [ [ "current_password", "Current password", {} ],
+         [ "password", "New password", { minlength: reset::PASSWORD_MIN, maxlength: reset::PASSWORD_MAX_BYTES } ] ].each do |name, label, limits| %>
+      <% error = refused["message"] if refused["field"] == name %>
+      <% hint = "#{reset::PASSWORD_MIN} characters or more." if limits.any? %>
+      <div class="web-field">
+        <label class="web-label" for="<%= name %>"><%= label %></label>
+        <%= password_field_tag name, nil, required: true, autocomplete: limits.any? ? "new-password" : "current-password", **limits,
+              "aria-describedby": [ ("#{name}-rule" if hint), ("#{name}-error" if error) ].compact.join(" ").presence,
+              "aria-invalid": (true if error) %>
+        <% if error %>
+          <p class="web-field-error" id="<%= name %>-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+        <% end %>
+        <% if hint %><p class="web-hint" id="<%= name %>-rule"><%= hint %></p><% end %>
+      </div>
+    <% end %>
+    <button type="submit" class="web-button">Change password</button>
+  <% end %>
+  <a class="web-keep" href="<%= forgot_password_page_path(return_to: student_account_page_path) %>">Forgot your current password?</a>
+</div>

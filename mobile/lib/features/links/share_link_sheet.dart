@@ -7,7 +7,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'link_models.dart';
 
@@ -188,7 +190,7 @@ class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
                   await ref.read(sharingProvider).copy(widget.url);
                   if (mounted) setState(() => _copied = true);
                 },
-                child: const Text('Copy'),
+                child: const Text('Copy', semanticsLabel: 'Copy link'),
               ),
             ],
           ),
@@ -226,7 +228,7 @@ class _ShareTarget extends StatelessWidget {
     final c = context.colors;
     // Each target takes a quarter of the row, so four fit a narrow phone.
     return Expanded(
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: label,
         excludeSemantics: true,
@@ -252,10 +254,8 @@ class _ShareTarget extends StatelessWidget {
                     ),
                     child: Icon(icon, color: c.emerald800),
                   ),
-                  Text(
+                  HcWholeText(
                     label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: HiCoachText.caption.copyWith(color: c.ink),
                   ),
                 ],
