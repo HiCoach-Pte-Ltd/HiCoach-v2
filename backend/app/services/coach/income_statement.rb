@@ -69,7 +69,7 @@ module Coach
 
     def by_month
       times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
-      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: %i[card_payments unpaid_charge month_share])
+      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: [ :unpaid_charge, :month_share, { card_payments: :left_over_payment } ])
                           .group_by { _1.counts_at.in_time_zone.month }
     end
 

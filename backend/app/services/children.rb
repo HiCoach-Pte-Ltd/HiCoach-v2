@@ -117,19 +117,25 @@ module Children
 
   # Takes the child off the login's list. An only parent's child is deleted; with another parent
   # linked, only this parent's link goes, and the child stays the other parent's.
+  # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
+  # going through is seen.
   def self.remove(user, child)
-    refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
+    child.with_lock do
+      refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
-    # They come off the waiting lists they are on.
-    waits = GroupClassWait.where(learner_id: child.id)
-    if other_parents?(user, child)
-      waits.where(payer_id: user.id).delete_all
-      child.guardian_links.where(parent_id: user.id).destroy_all
-    else
-      waits.delete_all
-      child.destroy!
+      # They come off the waiting lists they are on.
+      waits = GroupClassWait.where(learner_id: child.id)
+      if other_parents?(user, child)
+        waits.where(payer_id: user.id).delete_all
+        child.guardian_links.where(parent_id: user.id).destroy_all
+      else
+        waits.delete_all
+        child.destroy!
+      end
     end
     child
+  rescue ActiveRecord::RecordNotFound
+    child # removed already, by a second press or the other parent
   end
 
   def self.create(user, name, year)
