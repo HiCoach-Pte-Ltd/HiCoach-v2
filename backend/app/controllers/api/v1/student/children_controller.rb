@@ -8,6 +8,8 @@ module Api
       class ChildrenController < StudentController
         before_action :find_child, except: %i[index create]
         rescue_from(::Requests::Refused) { |e| render_error e.http_status, e.code, e.message }
+        # Removed by another request after find_child.
+        rescue_from(ActiveRecord::RecordNotFound) { not_found }
 
         # GET /api/v1/student/children
         def index
@@ -25,7 +27,8 @@ module Api
         # PATCH /api/v1/student/children/:id {name, birth_year}: what isn't sent stays as it is now.
         def update
           ::Children.change(current_user, @child, name: params.key?(:name) ? text_param(:name) : @child.name,
-                                                  birth_year: params.fetch(:birth_year, @child.birth_year), now: Time.current)
+                                                  birth_year: params.fetch(:birth_year, @child.birth_year), now: Time.current,
+                                                  shown: { name: params[:shown_name], birth_year: params[:shown_birth_year] })
           answer(::Student::ChildrenPage.changed_notice(@child))
         end
 

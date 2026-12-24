@@ -55,6 +55,8 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_includes page, "S$915.12 goes back to 1 student. S$915.12 of it comes off Daniel Reyes's wallet."
     assert_select "section#removal form[action='#{path}'][data-ask] input[name=reason][required]", count: 1
     assert_select "section#removal button[type=submit]", "Remove coach and pay students back"
+    assert_select "section#removal form[data-ask$=\"Money sent back can't be taken back.\"]"
+    assert_includes page, "Each student is told in the app and by email what goes back."
 
     post path, params: { reason: " " }
     assert_equal "Write why Daniel Reyes is removed.", flash[:alert]
@@ -82,6 +84,23 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Again" } }
     assert_equal "Daniel Reyes is already removed.", flash[:alert]
     assert_equal 1, @fake.refunds.size
+  end
+
+  test "the sum that goes back changed since the page was opened: nobody is removed and nothing is sent until staff read it" do
+    sign_in_approver
+    get admin_coach_path(coach)
+    seen = css_select("section#removal form input[name=cents]").sole["value"]
+    assert_equal "91512", seen
+    CreditBatch.find_by!(payer: sarah).update!(expires_on: Date.new(2026, 12, 11))
+
+    post path, params: { reason: "Gone", cents: seen }
+    assert_match(/\AWhat goes back to students changed while the page was open: it is S\$0 now\. Nothing was done\./, flash[:alert])
+    assert_equal [ nil, false ], [ coach.reload.removed_at, Identity::Access.refused?(coach.user) ]
+    assert_empty CardRefund.all
+
+    get admin_coach_path(coach)
+    post path, params: { reason: "Gone", cents: css_select("section#removal form input[name=cents]").sole["value"] }
+    assert_not_nil coach.reload.removed_at
   end
 
   test "a wallet that can't cover it is said before, and what the coach owes after" do
