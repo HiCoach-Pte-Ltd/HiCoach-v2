@@ -216,8 +216,8 @@ module Push
 
       def class_no_show_declined
         report = class_place&.no_show_report or return
-        after = GroupClasses::NoShowWords.new(report).if_went_ahead(user)
-        [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead#{", so #{after}" if after}. " \
+        [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead" \
+                                     "#{GroupClasses::NoShowWords.new(report).after_no(user)}. " \
                                      "#{Disagreements::Page.later_line("class")}", class_screen ]
       end
 
