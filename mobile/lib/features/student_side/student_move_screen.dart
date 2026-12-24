@@ -539,12 +539,13 @@ class MoveTimesDay extends StatelessWidget {
           builder: (context, box) {
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three to a
-            // row on a phone.
+            // row on a phone. With their day they stay two to a row on an
+            // iPad, where a third split "8:00 am" over two lines.
             final least = MediaQuery.textScalerOf(context)
                 .scale(dated ? 152 : 96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
-                .clamp(1, 3);
+                .clamp(1, dated ? 2 : 3);
             final width = (box.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,
