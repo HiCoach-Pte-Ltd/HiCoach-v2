@@ -89,7 +89,9 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
     expect(
-      find.text('Saved. Nobody pays for this class, and everyone in it is told.'),
+      find.text(
+        'Saved. Nobody pays for this class, and everyone in it is told.',
+      ),
       findsOneWidget,
     );
   });
