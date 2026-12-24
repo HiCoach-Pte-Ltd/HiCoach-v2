@@ -13,7 +13,7 @@ require_relative "../admin/admin_test_helper"
 #   S$91.51 for each hour.  A lesson at S$80: S$76.12 with 3.6% + S$1, S$75.80 once the fee is 4% + S$1.
 #
 #   17 Dec  1 h from the package        91.51   withdrawn Sat 19 Dec, paid Sun 20 Dec
-#   29 Dec  1 h from the package        91.51   withdrawn Thu 31 Dec, sent and turned away Sun 3 Jan, paid Mon 4 Jan
+#   29 Dec  1 h from the package        91.51   withdrawn Thu 31 Dec, sent and turned away Sun 3 Jan, paid Sun 10 Jan: the new account waits until then
 #    6 Jan  card, booked in December    76.12 ) withdrawn Sat 9 Jan: 151.92
 #    7 Jan  card, booked on 5 January   75.80 ) the bank takes S$80 of the 6th back, so 71.92 is paid on Sun 10 Jan
 #   12 Jan  1 h from the package        91.51   waits until 14 Jan
@@ -53,11 +53,7 @@ class WithdrawalsOverNewYearTest < ActionDispatch::IntegrationTest
       approve("2027-01-03 09:00")
       new_account("2027-01-03 09:02")
       bank_says("FAILED", "2027-01-03 09:05")
-      assert_equal [ "Couldn't be paid. HiCoach will send it again, to your new bank account", "Paid on Sun 20 Dec" ], lines("2027-01-03 09:06")
-      approve("2027-01-04 09:00")
-      bank_says("PAID", "2027-01-04 09:05")
-      assert_equal [ [ "4321", 9_151 ], [ "4321", 9_151 ], [ "7890", 9_151 ] ], Payout.order(:created_at).pluck(:last4, :amount_cents)
-      assert_equal [ "Paid on Mon 4 Jan", "Paid on Sun 20 Dec" ], lines("2027-01-04 09:06")
+      assert_equal [ "Couldn't be paid. HiCoach will send it again, to your new bank account, on Sun 10 Jan", "Paid on Sun 20 Dec" ], lines("2027-01-03 09:06")
 
       # Two lessons on the card, one booked before the fee changed and one after. The bank takes the first back on
       # Saturday night, and Airwallex's answer is lost on Sunday.
@@ -72,10 +68,11 @@ class WithdrawalsOverNewYearTest < ActionDispatch::IntegrationTest
       Payments::Chargeback.new("dispute", now: Time.current).call
       assert_equal "To be paid on Sun 10 Jan, less S$80 for a payment a student gets back", lines("2027-01-09 22:01").first
       @airwallex.lose_answer = true
-      approve("2027-01-10 09:00")
+      approve("2027-01-10 09:00", payouts: 2)
       @airwallex.lose_answer = false
       travel_to(t("2027-01-10 09:05")) { PayoutsJob.perform_now }
-      bank_says("PAID", "2027-01-10 09:10")
+      bank_says("PAID", "2027-01-10 09:10", payouts: 2)
+      assert_equal [ [ "4321", 9_151 ], [ "4321", 9_151 ], [ "7890", 7_192 ], [ "7890", 9_151 ] ], Payout.order(:created_at).pluck(:last4, :amount_cents).sort
 
       # The package's third hour waits. Everything Daniel earned is in his bank or in the wallet.
       teach("2027-01-12 10:00")
@@ -113,17 +110,17 @@ class WithdrawalsOverNewYearTest < ActionDispatch::IntegrationTest
   end
 
   # Staff open Payouts and press the button as it stands there.
-  def approve(at)
+  def approve(at, payouts: 1)
     staff_read(t(at))
     get admin_payouts_path
     form = css_select("form[action='#{approve_admin_payouts_path}'] input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
     perform_enqueued_jobs(only: SendPayoutJob) { post approve_admin_payouts_path, params: form }
     follow_redirect!
-    assert_includes response.body, "Approved. 1 payout is being sent"
+    assert_includes response.body, "Approved. #{payouts == 1 ? "1 payout is" : "#{payouts} payouts are"} being sent"
   end
 
-  def bank_says(state, at)
-    @airwallex.payout_becomes(@airwallex.payouts.keys.last, state, failure_reason: ("Account closed" if state == "FAILED"))
+  def bank_says(state, at, payouts: 1)
+    @airwallex.payouts.keys.last(payouts).each { |id| @airwallex.payout_becomes(id, state, failure_reason: ("Account closed" if state == "FAILED")) }
     travel_to(t(at)) { PayoutsJob.perform_now }
   end
 

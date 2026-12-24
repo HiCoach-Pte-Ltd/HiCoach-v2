@@ -162,6 +162,10 @@ isn't paid for yet, and again when they are paid for it.
 1. Open **Payouts** and read "To send now". Each row is one coach, the amount and the bank account. "None yet" under
    "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
    Settings, "Bank account", and it goes with the next list.
+   "Waits: new bank account" means that the coach changed their account less than 3 full days before this Sunday. It isn't
+   sent today, and goes with the list of the Sunday the row names: you don't have to do anything for that. It still counts in
+   the number beside Payouts. If the coach says that they didn't change it, press "Hold back" with that as the reason, and
+   tell Joshua. Ask them by email too, at the email on their page, not only on WhatsApp.
 2. If something looks wrong, type why and press "Hold back". The coach's wallet then says "On hold while HiCoach
    checks it". The coach is told that it is on hold, but not why: your reason is only for staff. "Release" puts
    it back on the list and tells the coach that it goes on. A coach whose account is switched off is told neither.
@@ -197,7 +201,8 @@ is safe: it stays on this list, not in the coach's wallet.
 - While that line is there, "Approve and send" sends this one again too, with the rest of the list. "Hold back" keeps it out until
   the account is corrected.
 - When that line is gone, an approver presses "Release" if it was held, then "Send again now", or leaves it for Sunday's list. The question names
-  the new account.
+  the new account. A new account first waits for the Sunday the row names ("Waits: new bank account"), so the button isn't
+  there before.
 - If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
   make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
   payout under "With Airwallex" or "Lately".
@@ -745,8 +750,9 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 - **A student or parent:** "Stop booking" on their page, so that nobody books with their card. Booked lessons stay. Press "Let them book again" when
   they have a new phone.
 - **A coach:** look at "Payouts go to" on their page. It says which account, and when it was added. If the coach didn't add that one, "Hold back" the payout on
-  **Payouts**, with the reason, and tell Joshua. The coach gets an email when one account replaces
-  another. It names the last 4 digits of the new one.
+  **Payouts**, with the reason, and tell Joshua. The first payout to a changed account waits until the Sunday that
+  Payouts names. The coach gets a notice in the app and an email when one account replaces another. The email names the
+  last 4 digits of the new one.
 - **"Switch off the account"** signs every phone out at once, but it cancels every lesson they have booked. Only when somebody is using the phone, and
   after asking Joshua.
 

@@ -23,7 +23,7 @@ module StaffWork
     disputes = CardDispute.needing_answer.reject { _1.respond_by&.<= now }
     disagreements = Disagreement.undecided.count
     due, refunds = CardRefund.waiting_for_staff.partition(&:due_after_bank?).map(&:size)
-    payouts, unpaid = Payouts::List.due_count(now), unpaid_count
+    payouts, unpaid = to_approve(now), unpaid_count
     lines = [
       ([ disputes_said(disputes), :admin_disputes_path ] if disputes.any?),
       ([ said(disagreements, "disagreement about a lesson waits", "disagreements about lessons wait"), :admin_disagreements_path ] if disagreements.positive?),
@@ -34,6 +34,9 @@ module StaffWork
     ].compact
     send_email("HiCoach: work is waiting", lines) if lines.any?
   end
+
+  # Without those to a bank account that was just changed: nobody can approve one before its Sunday.
+  def self.to_approve(now) = Payouts::List.new(now: now).due.count { !_1.bank_account&.waits?(now) }
 
   # The number beside "Unpaid" in the menu.
   def self.unpaid_count
@@ -57,5 +60,5 @@ module StaffWork
   end
 
   def self.said(count, one, many) = "#{count} #{count == 1 ? one : many}"
-  private_class_method :on?, :send_email, :disputes_said, :said
+  private_class_method :on?, :to_approve, :send_email, :disputes_said, :said
 end
