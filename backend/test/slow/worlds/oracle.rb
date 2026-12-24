@@ -166,13 +166,8 @@ module Oracle
       base = taken.positive? ? fee.coach(taken) : (u&.covered_at || u&.paid_to == "hicoach" ? fee.coach(u.amount_cents) : 0)
       wrong!("#{name}: paid #{taken}, the coach earned #{earned}, not #{base}") if earned != base
     end
-<<<<<<< Updated upstream
     # One whose payer is switched off waits for staff (SwitchedOff.not_charged).
     wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && @outage_ends < now - 1.hour
-=======
-    # Nothing is charged while a payer's account is switched off, so the class waits for it.
-    wrong!("#{who} was never settled") if g.status == "open" && g.places.none? { @facts[:off].key?(_1.payer_id) } && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" } && @outage_ends < now - 1.hour
->>>>>>> Stashed changes
   end
 
   def class_played(g, minutes)
