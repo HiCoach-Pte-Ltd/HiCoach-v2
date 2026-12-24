@@ -240,7 +240,7 @@ module Payments
     # What this dispute of a lesson's or class place's payment takes: from what HiCoach still held of the payment (held),
     # and from the coach, at most (coach). Disputes of one payment share what is held: the one whose money went first has it first.
     def self.parts(dispute)
-      disputes = dispute.card_payment.card_disputes.sort_by { [ taken_at(_1), _1.id ] }
+      disputes = dispute.card_payment.card_disputes.sort_by { [ taken_at(_1), _1.opened_at, _1.id ] }
       left = in_all(disputes)
       used = 0
       disputes.each do |each|
@@ -271,18 +271,19 @@ module Payments
       disputes = paid.card_disputes
       taken = disputes.select(&:money_taken?)
       latest = ->(each) { -(each.settled_at || Time.current + 1.day).to_f }
-      has = {}
+      has, gone = {}, 0
       if paid.is_a?(CardPayment)
         gone = disputes.sum { from_held_cents(_1) }
         since = disputes.select { _1.money_taken? || _1.refunded_cents.positive? }.map { taken_at(_1) }.min
         held(paid).sort_by(&latest).each { |each| gone -= has[each] = [ gone, since ? each.held_at(since) : 0, each.amount_cents - each.try(:hicoach_paid_cents).to_i ].min }
       end
-      used = 0
+      # When staff gave some of what was held themselves, the bank's money for it covers the others.
+      used = -gone
       paid.card_refunds.select { _1.failed? && !has.key?(_1) }.sort_by(&latest).each do |refund|
         there = taken.select { |dispute| refund.settled_at.nil? || (dispute.taken_at || dispute.opened_at) <= refund.settled_at }
         # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
         beyond = there.sum { _1.amount_cents - from_held_cents(_1) - (hicoach_paid?(paid) ? 0 : _1.taken_cents) }
-        used += has[refund] = (beyond - used).clamp(0, refund.amount_cents - refund.hicoach_paid_cents.to_i)
+        used += has[refund] = there.empty? ? 0 : (beyond - used).clamp(0, refund.amount_cents - refund.hicoach_paid_cents.to_i)
       end
       has
     end
