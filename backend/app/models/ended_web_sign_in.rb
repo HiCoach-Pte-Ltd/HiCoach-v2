@@ -17,9 +17,12 @@ class EndedWebSignIn < ApplicationRecord
   end
 
   # Every day, with the app's sign-ins (AllowlistedJwt.sweep): those of an account that has since ended all of its
-  # sign-ins, which stay refused without a row. The others are kept, as the cookie has no last day.
+  # sign-ins, or is closed, which stay refused without a row. The others are kept, as the cookie has no last day.
   def self.sweep
-    where("EXISTS (SELECT 1 FROM users WHERE users.id = ended_web_sign_ins.user_id AND users.sign_ins_ended_at > ended_web_sign_ins.created_at)").delete_all
+    where(<<~SQL).delete_all
+      EXISTS (SELECT 1 FROM users WHERE users.id = ended_web_sign_ins.user_id
+              AND (users.sign_ins_ended_at > ended_web_sign_ins.created_at OR users.closed_at IS NOT NULL))
+    SQL
   end
 
   # The session's id as a digest, so that nothing here opens a sign-in.

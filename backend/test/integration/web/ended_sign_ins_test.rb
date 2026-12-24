@@ -99,7 +99,7 @@ class WebEndedSignInsTest < ActionDispatch::IntegrationTest
   test "it is looked up with the person, in one query" do
     sign_in_lisa
     asked = []
-    ActiveSupport::Notifications.subscribed(->(*, sql) { asked << sql[:sql] if sql[:sql].match?(/ended_web_sign_ins/) }, "sql.active_record") { get "/home" }
+    ActiveSupport::Notifications.subscribed(->(*, sql) { asked << sql[:sql] if sql[:name] != "SCHEMA" && sql[:sql].include?("ended_web_sign_ins") }, "sql.active_record") { get "/home" }
     assert_equal 1, asked.size
     assert_match(/FROM "users"/, asked.sole)
   end
@@ -116,6 +116,24 @@ class WebEndedSignInsTest < ActionDispatch::IntegrationTest
     lisa.update_columns(sign_ins_ended_at: Time.current)
     AllowlistedJwt.sweep
     assert_equal 0, EndedWebSignIn.count
+    assert_not signed_in_with?(ended)
+  end
+
+  # Another person signs in where a closed account was still signed in: that writes a row after the closing.
+  test "the daily clean-up leaves none of a closed account" do
+    travel_to(t("2026-12-12 09:00"))
+    sign_in_lisa
+    ended = cookies[NAME]
+    delete "/auth"
+    sign_in_lisa
+    travel 1.hour
+    lisa.with_lock { Identity::Access.shut!(lisa, :closed_at, now: Time.current) }
+    travel 1.hour
+    post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: "/home" }
+    assert_equal 2, EndedWebSignIn.where(user_id: lisa.id).count
+
+    AllowlistedJwt.sweep
+    assert_equal 0, EndedWebSignIn.where(user_id: lisa.id).count
     assert_not signed_in_with?(ended)
   end
 end
