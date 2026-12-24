@@ -181,7 +181,7 @@ module Payments
     # What of a lesson's or place's payment went back to the card, and came off the coach for it: also what was given back at
     # Airwallex by hand, when staff said that the coach pays it (Disagreements::Decide).
     def self.coach_gave_back(payment)
-      (hicoach_paid?(payment) ? 0 : payment.earned_refunds.sum(&:amount_cents)) + payment.lesson&.disagreement&.by_hand_coach_cents.to_i
+      (hicoach_paid?(payment) ? 0 : payment.earned_refunds.sum(&:amount_cents)) + payment.subject&.disagreement&.by_hand_coach_cents.to_i
     end
 
     # What of that HiCoach made up to the coach. What a package gave back (Disagreements::GiveBack) isn't this payment's.
@@ -347,10 +347,10 @@ module Payments
     def self.shared_note(dispute, failed, by_hand)
       less = dispute.amount_cents - dispute.taken_cents
       borne = less - failed - by_hand + dispute.refunded_cents
-      # What a class didn't cost of money taken early (ClassCharge) was never the coach's.
-      undone = if dispute.card_payment&.group_class_place then "#{Copy.money(failed)} that the class didn't cost hasn't gone back to the card"
-      else "the coach had given back #{Copy.money(failed)} for a refund that didn't go through"
-      end
+      # What a class didn't cost of money taken early was never the coach's.
+      rest = failed.positive? ? dispute.paid.card_refunds.select { _1.failed? && !_1.settled_by_hand? && _1.over_class_cost? }.sum(&:amount_cents) : 0
+      undone = [ ("the coach had given back #{Copy.money(failed - rest)} for a refund that didn't go through" if failed > rest),
+                 ("#{Copy.money(rest)} that the class didn't cost hasn't gone back to the card" if rest.positive?) ].compact.join(", and ")
       [ ("#{undone}: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
         ("HiCoach bears #{Copy.money(borne)}" if borne.positive?), (also_refunded(dispute) if borne.positive?) ]
     end
@@ -557,7 +557,7 @@ module Payments
     # by_hand: all that went back at Airwallex without HiCoach. What of it staff knew of when they decided the refund that
     # failed can't stand in for that one.
     def stands_in(payment, cents, by_hand)
-      since = by_hand - payment.lesson&.disagreement&.by_hand_cents.to_i - payment.card_disputes.sum(&:stood_in_cents)
+      since = by_hand - payment.subject&.disagreement&.by_hand_cents.to_i - payment.card_disputes.sum(&:stood_in_cents)
       [ self.class.to_stand_in_for(payment), since, cents ].min.clamp(0..)
     end
 
@@ -576,13 +576,14 @@ module Payments
     end
 
     # The refunds staff said who pays for when they decided the disagreement about the lesson (Disagreements::Decide).
-    def said_who_pays(payment) = payment.lesson&.disagreement&.by_hand_refund_ids.to_a
+    def said_who_pays(payment) = payment.subject&.disagreement&.by_hand_refund_ids.to_a
 
     def why_not_recorded(found, dispute)
       if found.any? { _1.refund.status == "sent" } then "Airwallex is still sending this refund. Try again once Airwallex shows it as accepted."
       elsif dispute.refunded_cents.positive? then "#{Copy.money(dispute.refunded_cents)} is recorded already, and HiCoach finds no other refund of this payment at Airwallex."
       elsif said_who_pays(dispute.card_payment).any?
-        "#{Copy.money(dispute.card_payment.lesson.disagreement.by_hand_cents)} went back at Airwallex, and staff said who pays it when they decided the disagreement about this lesson. " \
+        decided = dispute.card_payment.subject.disagreement
+        "#{Copy.money(decided.by_hand_cents)} went back at Airwallex, and staff said who pays it when they decided the disagreement about this #{decided.noun}. " \
           "It isn't recorded again, and HiCoach finds no other refund."
       # Whether Airwallex lists the refunds made in its web app isn't known yet, so this never says that there is none.
       else "HiCoach finds no refund of this payment at Airwallex since the enquiry came, so nothing is recorded. Look in Airwallex's web app. " \
@@ -603,14 +604,14 @@ module Payments
     # HiCoach won back what the bank had taken. What staff said the coach pays of a refund made by hand is then HiCoach's, as
     # before staff could say it: whether their answer stands isn't decided (M234). What HiCoach made up of it stays with the coach.
     def hicoach_pays_by_hand(payment, coach)
-      decided = payment.lesson&.disagreement
+      decided = payment.subject&.disagreement
       return unless decided&.by_hand_coach_cents&.positive?
 
       gave = -> { self.class.coach_gave_back(payment) - self.class.made_up(payment) }
       before = gave.call
       decided.update!(by_hand_coach_cents: 0)
       back = before - gave.call
-      CoachEarning.create!(coach_profile: coach, lesson: payment.lesson, source: "refund", amount_cents: back, earned_at: @now) if back.positive?
+      CoachEarning.about(payment.subject).create!(coach_profile: coach, source: "refund", amount_cents: back, earned_at: @now) if back.positive?
     end
 
     # Read afresh. A credit's purchase can be gone by now: record says so.

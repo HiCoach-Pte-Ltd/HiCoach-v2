@@ -143,7 +143,9 @@ class WhoMayOpenTest < ActionDispatch::IntegrationTest
       next part unless part.start_with?(":")
       next(parts[i - 1] == "payments" ? "lessons" : "photo") if part == ":kind"
 
-      record = records[part] || records[parts[i - 1]]
+      # A file of a lesson's disagreement isn't one of a class place's.
+      before = part == ":file_id" && parts.include?("classes") ? "class files" : parts[i - 1]
+      record = records[part] || records[before]
       flunk "#{spec} names a kind of record this test has none of: add one in chloes_records." unless record
       record.is_a?(String) ? record : record.id
     end.join("/")
@@ -173,6 +175,7 @@ class WhoMayOpenTest < ActionDispatch::IntegrationTest
                                      location_name: "Kallang", rates: rates)
     place = group_class.places.create!(learner: chloe, payer: lisa, status: "confirmed")
     disagreement = Disagreement.create!(lesson: lesson, side: "student", opened_by: lisa, opened_at: Time.current, reason: "It rained.")
+    about_place = Disagreement.create!(group_class_place: place, side: "student", opened_by: lisa, opened_at: Time.current, reason: "Nobody came.")
     move = RescheduleRequest.create!(lesson: lesson, requested_by: coach.user, scope: "this_lesson", status: "waiting",
                                      new_starts_at: t("2026-12-20 11:00"), new_ends_at: t("2026-12-20 12:00"))
     package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 72_000)
@@ -182,6 +185,8 @@ class WhoMayOpenTest < ActionDispatch::IntegrationTest
       "month" => give_month(weekly, learner: chloe, payer: lisa, now: Time.current, status: "starting"),
       "files" => DisagreementFile.create!(lesson: lesson, disagreement: disagreement, attached_at: Time.current, uploaded_by: lisa, side: "student",
                                           key: "disagreements/x.pdf", name: "x.pdf", content_type: "application/pdf"),
+      "class files" => DisagreementFile.create!(group_class_place: place, disagreement: about_place, attached_at: Time.current, uploaded_by: lisa, side: "student",
+                                                key: "disagreements/y.pdf", name: "y.pdf", content_type: "application/pdf"),
       "holidays" => StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: "2027-02-01", ends_on: "2027-02-02"),
       "packages" => PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: lisa, hours: 10,
                                             price_cents: 72_000, payout: package.payout, expiry_weeks: 52, status: "paid") }

@@ -221,7 +221,8 @@ You may write in their chat as HiCoach, from **Chats**, "Not answering". Never a
 | A group class that is still on, and no report from them | "Please open the class now and tap 'My coach didn't show up', before it ends." |
 | A group class: "The coach hasn't answered yet" | "Your report is with your coach. If they agree, or don't answer by midnight, you pay nothing for your place." |
 | A group class: "The coach agreed", or "Nobody answered in time, so it stood", for any student in it | "Nobody pays for this class, so you pay nothing for your place." The class isn't cancelled, so its page still shows it. For somebody who pays by the month, what the month paid for this class goes back to the card. |
-| A group class: "The coach said no", or it is over and they sent no report | "Thank you. I'm asking about it and will write to you again." Ask Joshua: a class has no "Report" once it is over. |
+| A group class: "The coach said no" to their report, and nobody else's stood | "Your coach says the class went ahead. If that isn't right, open the class after it ends and tap 'Report', within 48 hours. HiCoach then decides about your place." |
+| A group class that is over, and they sent no report during it | "Thank you. I'm asking about it and will write to you again." Ask Joshua: "Report" is only there for a place that was reported during the class. |
 
 A class's page has the same **Reports**. Each student reports only their own place, so look for their name. One report that stood is enough for everybody.
 
