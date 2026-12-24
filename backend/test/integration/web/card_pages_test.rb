@@ -370,6 +370,21 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Pay now with a card Airwallex itself refuses says to try a different one" do
+    owed_lesson
+    give_card(users(:lisa))
+    refused = ->(*, **) { raise Payments::Unavailable.new("refused", status: 404, code: "resource_not_found") }
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        fake.stub(:confirm_hold, refused) { post "/account/card/pay" }
+        follow_redirect!
+        assert_select ".web-error[role=alert]", "That payment didn't go through. Try a different card."
+        assert_select "button#card-start", "Use a different card"
+      end
+    end
+  end
+
   test "paying needs a sign-in, and isn't there while payments are off" do
     post "/account/card/pay"
     assert_response :not_found

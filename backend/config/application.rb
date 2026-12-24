@@ -52,6 +52,9 @@ module Hicoach
     # own upload and file addresses, open to anyone, aren't there.
     config.active_storage.draw_routes = false
 
+    # Hears of each email the mail server took (Emails.delivered_email).
+    config.action_mailer.observers = "Emails"
+
     # UUID primary keys for every table.
     config.generators { |g| g.orm :active_record, primary_key_type: :uuid }
     # config.eager_load_paths << Rails.root.join("extras")
