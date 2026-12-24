@@ -149,9 +149,10 @@ module Web
     end
 
     # Said when ?week= names a week they have no place in (an email's link, once the place was given up), or one that was
-    # cancelled, as the page then shows another class. Not after giving that place up just now, which is said already.
+    # cancelled, as the page then shows another class. Not after giving that place up just now, which is said already, nor
+    # once the whole weekly class is cancelled: so is the one shown, and it says so.
     def other_week_line
-      return if flash[:left_notice] || params[:week].blank? || !current_user || !@group_class.weekly?
+      return if flash[:left_notice] || params[:week].blank? || !current_user || !@group_class.weekly? || @group_class.status == "cancelled"
 
       week = Date.iso8601(params[:week].to_s)
       shown = @group_class.starts_at.in_time_zone.to_date

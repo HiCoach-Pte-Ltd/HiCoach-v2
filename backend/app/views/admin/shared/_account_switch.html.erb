@@ -52,7 +52,7 @@
     <% if left %>
       <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
     <% end %>
-    <% if switches.empty? %>
+    <% if switches.all? { _1.action == "renamed" } %>
       <p class="admin-hint">No staff member switched it off here: it came from the old app switched off.</p>
     <% end %>
     <%= render "admin/shared/not_charged", user: user %>

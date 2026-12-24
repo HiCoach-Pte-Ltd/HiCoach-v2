@@ -189,6 +189,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
     t.integer "credit_minutes", default: 0, null: false
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
+    t.datetime "taken_at"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
@@ -513,6 +514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
     t.string "status", default: "reserved", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "paid_back_at"
     t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
     t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
     t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"
