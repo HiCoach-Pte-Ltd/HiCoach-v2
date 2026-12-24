@@ -70,6 +70,8 @@ module Admin
 
         check!(first, second)
         take_over(first, second, now)
+        # An account that was joined to the second one earlier says where the lessons are now too.
+        AccountJoin.moved.where(first: second).update_all(first_id: first.id)
         join.update!(moved_at: now, ended_by: by)
       end
       # Outside the lock, as a closing does it: a card the second account saved is removed at Airwallex, now or by the hourly sweep.

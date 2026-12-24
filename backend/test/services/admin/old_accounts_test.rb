@@ -199,6 +199,32 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     assert_match "is switched off", refused { start }.message
   end
 
+  test "when the account has its old email again, the old Google opens it again" do
+    old_email = @lisa.email
+    @lisa.update_columns(google_uid: "g-old")
+    move(ready)
+    @lisa.reload.update_columns(email: old_email, google_uid: nil)
+    assert_equal @lisa, Identity::SocialLogin.google({ uid: "g-old", email: old_email, name: "Lisa", hd: "example.sg" })
+    assert_equal [ "g-old", nil ], [ @lisa.reload.google_uid, @new.reload.google_uid ]
+  end
+
+  test "an account joined to one that is joined on in its turn says where the lessons are now" do
+    earlier = User.create!(email: "lisa.first@example.sg", name: "Lisa", closed_at: 1.day.ago, google_uid: "g-first")
+    AccountJoin.create!(first: @new, second: earlier, started_by: @sam, moved_at: 1.day.ago, created_at: 1.day.ago)
+    move(ready)
+    assert_equal @lisa, AccountJoin.into(earlier)
+    assert_match "Sign in with Google there.", assert_raises(Identity::Access::Refused) {
+      Identity::SocialLogin.google({ uid: "g-first", email: earlier.email, name: "Lisa", hd: "example.sg" })
+    }.message
+  end
+
+  test "with no way in left on that account, the old sign-in is told to write to HiCoach" do
+    move(ready)
+    @lisa.reload.update_columns(google_uid: nil, apple_uid: nil, encrypted_password: nil)
+    assert_equal "Your lessons and credit are on your account with the email l...@example.sg now. Write to hello@hicoach.app if you can't get in.",
+                 Identity::Access.sentence(@new.reload)
+  end
+
   test "the open account is found, not a closed one with the same email" do
     @new.update_columns(closed_at: 1.day.ago)
     fresh = User.create!(email: @new.email, name: "Lisa")

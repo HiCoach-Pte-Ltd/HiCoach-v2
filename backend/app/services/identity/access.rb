@@ -50,7 +50,8 @@ module Identity
 
       into = AccountJoin.into(user) or return CLOSED
       ways = [ ("Google" if into.google_uid), ("Apple" if into.apple_uid), ("your password" if into.encrypted_password.present?) ].compact
-      "Your lessons and credit are on your account with the email #{OldAccountCode.masked(into.email)} now. Sign in with #{ways.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')} there."
+      how = ways.any? ? "Sign in with #{ways.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')} there." : "Write to #{Emails::HELP} if you can't get in."
+      "Your lessons and credit are on your account with the email #{OldAccountCode.masked(into.email)} now. #{how}"
     end
 
     # Every account that is shut now.
