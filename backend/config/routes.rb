@@ -502,6 +502,8 @@ Rails.application.routes.draw do
           post :cover
           post :name
         end
+        # Staff change the sign-in email after proof (question P54, waits for Joshua).
+        resource :email, only: :create, controller: "email_changes"
         # The copy of their data somebody asked for.
         resource :data_copy, only: :create
       end

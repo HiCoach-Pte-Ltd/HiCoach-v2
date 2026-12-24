@@ -24,6 +24,7 @@
 
 <%= render "admin/shared/account_switch", user: user %>
 <%= render "admin/shared/name", user: user %>
+<%= render "admin/shared/email_change", user: user %>
 <%# A coach who closed their own account had no credit outstanding: there is nobody to remove, unless
     credit has reached a student since (Admin::CoachRemovals.nobody_to_remove?). %>
 <%= render "removal", coach: @coach, now: @now unless Admin::CoachRemovals.nobody_to_remove?(@coach, now: @now) %>
