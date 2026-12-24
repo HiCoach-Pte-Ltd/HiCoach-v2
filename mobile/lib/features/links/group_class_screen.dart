@@ -22,6 +22,7 @@ import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
 import 'class_no_show.dart';
 import 'class_weather_sheet.dart';
+import 'class_terms_sheet.dart';
 import 'class_words_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
@@ -296,6 +297,13 @@ class _Body extends StatelessWidget {
                 icon: const Icon(Symbols.edit_rounded, size: 18),
                 label: const Text('Edit title and description'),
               ),
+            if (details.changeTerms != null)
+              TextButton.icon(
+                onPressed: () => showClassTermsSheet(context, details),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                icon: const Icon(Symbols.edit_calendar_rounded, size: 18),
+                label: const Text('Change price or place'),
+              ),
           ],
         ),
         if (details.open)
@@ -558,7 +566,8 @@ class _StudentList extends StatelessWidget {
 /// monthly" or "Lisa Moh pays monthly" for someone whose month, paid before
 /// monthly payments were taken out, covers this class. On the waiting list,
 /// "Joins automatically" or "Asked to be told". "Not paid yet" stands beside the
-/// name of someone whose place is still owed for.
+/// name of someone whose place is still owed for, and what the bank did with a
+/// disputed payment under it.
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 
@@ -604,7 +613,7 @@ class _StudentRow extends StatelessWidget {
               '${student.paysMonthly ? ' monthly' : ''}',
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
-          if (student.wayLine case final line?)
+          for (final line in [?student.wayLine, ?student.disputeLine])
             Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
         ],
       ),

@@ -11,6 +11,8 @@ module Packages
   #   with the last of the credit, so the coach always receives the whole amount.
   #
   # Credit for money taken early (Payments::TakenEarly) is paid for in the same way, as "Paid per lesson".
+  # When one of HiCoach's promo codes had made that money smaller, HiCoach adds its part as the credit is used
+  # (PromoCodes::HicoachPays.for_credit).
   #
   # Nothing is owed for a purchase on a site where payments are off: no money was taken.
   #
@@ -35,6 +37,7 @@ module Packages
       purchase.with_lock do
         minutes = credit_use.minutes - paid_as_expired(purchase, credit_use)
         pay(purchase, minutes, source: "package_credit_used", lesson: lesson, now: now) if minutes.positive?
+        PromoCodes::HicoachPays.for_credit(purchase, lesson, now: now)
       end
     end
 

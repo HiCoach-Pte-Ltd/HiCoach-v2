@@ -25,7 +25,7 @@ module Payments
     def hold_lost? = false
 
     def amount_cents
-      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_cents(occasion)
+      @amount_cents ||= reason == :unpaid ? @lesson.unpaid_charge.amount_cents : GroupClasses::Price.most_for(occasion, @lesson.learner_id)
     end
 
     # A place they have whose hold is waiting for their bank: approve by this time or it is given up.

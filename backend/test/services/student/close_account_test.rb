@@ -55,14 +55,16 @@ module Student
 
     # --- The screen -----------------------------------------------------------------------------
 
-    test "the screen names a password and a calendar connection only to somebody who has one" do
+    test "the screen names only what the login has: number, Google or Apple, password, calendar connection" do
       deleted = -> { closing.call.dig(:does, :lines).grep(/deleted at once/) }
+      sarah.update!(whatsapp_number: nil)
       assert_nil sarah.encrypted_password
-      assert_empty deleted.call, "Sarah signs in with Google"
+      assert_empty deleted.call
+      sarah.update!(google_uid: "g-sarah", whatsapp_number: "+6591230009")
       CalendarConnection.create!(user: sarah, google_account: "sarah@gmail.example")
-      assert_equal [ "Your calendar connection is deleted at once." ], deleted.call
-      sarah.update!(password: "correct-horse")
-      assert_equal [ "Your password and calendar connection are deleted at once." ], deleted.call
+      assert_equal [ "Your WhatsApp number, Google or Apple sign-in and calendar connection are deleted at once." ], deleted.call
+      sarah.update!(google_uid: nil, password: "correct-horse")
+      assert_equal [ "Your WhatsApp number, password and calendar connection are deleted at once." ], deleted.call
     end
 
     test "with nothing outstanding the screen says what closing does, what is kept, and the word to type" do
@@ -73,12 +75,13 @@ module Student
                            "Your coaches can still read their chats with you. Nobody can send new messages.",
                            "Reviews you wrote stay, without your name.",
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
+                           "Your WhatsApp number is deleted at once.",
                            "You are signed out on every phone and browser. This account can't be opened again.",
                            "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
-                           "They are used for nothing else.",
+                           "The people you had lessons or chats with still see your name there.",
                            "Chat messages are deleted 2 years after they were sent.",
                            "Reports and blocks in your chats are deleted 2 years after your account closes." ] },
           outstanding: nil,
@@ -97,7 +100,7 @@ module Student
 
       ella
       assert_includes screen(tom).dig(:does, :lines),
-                      "Your children's profiles stay with the records of their lessons. A child with another parent linked stays on " \
+                      "Your children's names and birth years stay with the records of their lessons. A child with another parent linked stays on " \
                       "that parent's account. Nobody can open the profile of a child without one."
     end
 
@@ -326,6 +329,12 @@ module Student
       assert_nil address("my_disputes")
       assert_equal %w[my_disputes], codes
       assert_not_closed
+      dispute.update!(stage: "RFI", status: "EXPIRED")
+      assert_equal %w[my_disputes], codes
+      # Staff ended it by hand.
+      dispute.update!(ended_as: "RFI EXPIRED")
+      assert_empty codes
+      dispute.update!(stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", ended_as: nil)
 
       dispute.update!(status: CardDispute::ENDED_STATUSES.first)
       assert_empty codes
@@ -374,9 +383,58 @@ module Student
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
-      # Nothing else of the account goes: the name and email stay for the money records.
-      assert_equal [ "Sarah Koh", "sarah.koh@example.sg", "+6591230009" ], user.values_at(:name, :email, :whatsapp_number)
+      # The name and email stay for the money records.
+      assert_equal [ "Sarah Koh", "sarah.koh@example.sg", nil ], user.values_at(:name, :email, :whatsapp_number)
       assert Learner.exists?(learners(:sarah_koh).id)
+    end
+
+    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account starts a new one" do
+      ids = { google_uid: "g-1", apple_uid: "a-1", v1_google_uid: "g-1", v1_apple_uid: "a-1" }
+      sarah.update!(ids)
+      close
+      assert_equal [ nil ] * 4, sarah.reload.values_at(*ids.keys)
+      [ -> { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }) },
+        -> { Identity::SocialLogin.apple({ uid: "a-1", email: sarah.email }, name: "Sarah") } ].each do |sign_in|
+        assert_raises(Identity::SocialLogin::AdultNeeded, &sign_in)
+      end
+
+      sarah.update_columns(ids.merge(whatsapp_number: "+6591230009"))
+      users(:marcus).update_columns(google_uid: "g-2")
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal [ nil ] * 5, sarah.reload.values_at(*ids.keys, :whatsapp_number)
+      assert_equal "g-2", users(:marcus).reload.google_uid
+    end
+
+    test "closing deletes the ids of an account staff had switched off too, and it stays refused" do
+      sarah.update_columns(google_uid: "g-1", switched_off_at: now - 3.years, closed_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.google_uid
+      refused = assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }, adult: true) }
+      assert_equal Identity::Access::CLOSED, refused.message
+    end
+
+    test "while HiCoach still has money to give back, the WhatsApp number stays, the screen says so, and it goes once that is settled" do
+      gone = "Your Google or Apple sign-in is deleted at once."
+      stays = "HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted."
+      number = "+6591230009"
+      paid = CardPayment.create!(lesson: lesson("2026-12-01 10:00", status: "completed"), payer: sarah, payment_card: give_card(sarah), amount_cents: 8000, charged_cents: 8000,
+                                 status: "charged", intent_id: "int_back")
+      sarah.update!(whatsapp_number: number, google_uid: "g-sarah")
+      back = CardRefund.create!(card_payment: paid, amount_cents: 8000, status: "failed", failure_reason: "The card is closed")
+      assert_equal [ gone, stays ], screen[:does][:lines].last(4).first(2)
+
+      close
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal number, sarah.reload.whatsapp_number
+
+      back.update!(settled_at: now, settled_by: users(:nina), settled_note: "Paid by PayNow")
+      left = LeftOverPayment.create!(card_payment: paid, amount_cents: 1000, why: LeftOverPayment::DISTANCE)
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal number, sarah.reload.whatsapp_number
+
+      left.update!(settled_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.whatsapp_number
     end
 
     test "a closed account is refused at sign-in with the closed account's sentence, and a second close changes nothing" do
