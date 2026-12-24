@@ -6,6 +6,7 @@ module Api
       # (Web::BaseController), counted for each login.
       class StudentController < BaseController
         include ActionController::RateLimiting
+        include SentAgainOnce
 
         before_action :authenticate_user!
         rate_limit to: ::Web::BaseController::REQUESTS_A_MINUTE, within: 1.minute, by: -> { [ current_user.id, rate_count ].compact.join(":") },
@@ -19,6 +20,8 @@ module Api
 
         # An action an open screen repeats on each live signal, which its controller counts on its own limit.
         def live_request? = false
+
+        def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
 
         def not_found(sentence = "lesson_not_yours") = render_error(:not_found, "not_found", Copy.refusal(sentence))
       end

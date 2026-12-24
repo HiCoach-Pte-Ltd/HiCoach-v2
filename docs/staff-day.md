@@ -20,6 +20,8 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 
 **A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else. You can't fix it.
 
+**A line at the top about lessons cancelled "because Airwallex couldn't be reached"?** Press **See which**. Those students and coaches have been told, and nothing was charged. Help anyone who writes to book again.
+
 | Open | What the number means | What you press |
 |---|---|---|
 | **Chats** | Somebody reported a chat | Read the reason, then open the chat. Write in it as HiCoach if that helps, then "Mark as dealt with". |

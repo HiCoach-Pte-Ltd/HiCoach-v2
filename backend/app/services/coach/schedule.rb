@@ -34,7 +34,7 @@ module Coach
         holidays: holidays,
         busy: busy,
         calendar_connected: calendar_connected?,
-        calendar_label: Copy.calendar_label(calendar),
+        calendar_label: Copy.calendar_label(calendar, now: @now),
         busy_label: Copy.busy_label(calendar),
         requests_waiting: Requests.waiting_count(@coach)
       }

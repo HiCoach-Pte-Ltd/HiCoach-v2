@@ -81,6 +81,14 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   );
   String? _rateError;
   late CourtBooker? _courtBooker = widget.details.courtBooker;
+
+  /// The notes as this sheet last showed them: what the boxes were filled
+  /// with, or the note there is now once a save was refused.
+  late String _forStudentShown = widget.details.notes.forStudent ?? '';
+  late String _privateShown = widget.details.notes.private ?? '';
+  bool _forStudentNewer = false;
+  bool _privateNewer = false;
+
   bool _saving = false;
   String? _error;
 
@@ -182,6 +190,8 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     final placeMoved =
         _place.name != (d.card.locationName ?? '') ||
         _place.placeId != d.place.id;
+    final forStudent = _forStudent.text.trim() != _forStudentShown.trim();
+    final private = _private.text.trim() != _privateShown.trim();
     final body = <String, dynamic>{
       'scope': widget.scope.wire,
       if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
@@ -189,10 +199,13 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         ..._place.toJson()
       else if (_place.detailText != (d.place.detail ?? ''))
         'location_detail': _place.detailText,
-      if (_forStudent.text.trim() != (d.notes.forStudent ?? ''))
-        'note_for_student': _forStudent.text.trim(),
-      if (_private.text.trim() != (d.notes.private ?? ''))
-        'private_note': _private.text.trim(),
+      if (forStudent) 'note_for_student': _forStudent.text.trim(),
+      if (private) 'private_note': _private.text.trim(),
+      if (forStudent || private)
+        'shown': {
+          if (forStudent) 'note_for_student': _forStudentShown,
+          if (private) 'private_note': _privateShown,
+        },
       if (_courtBooker != null && _courtBooker != d.courtBooker)
         'court_booker': _courtBooker!.wire,
       if (rate != rateNow) 'hourly_rate_cents': rate,
@@ -224,6 +237,12 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      final notes = e.details['notes'];
+      if (e.code == 'note_changed' && notes is Map<String, dynamic>) {
+        // The lesson under this sheet shows the older note too.
+        container.invalidate(lessonDetailsProvider(d.card.id));
+        if (mounted) return _showNotes(notes);
+      }
       failed(e.message);
     } on FormatException {
       failed(unreadableAnswer);
@@ -231,6 +250,18 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// Nothing was saved: a note was rewritten on another phone since.
+  void _showNotes(Map<String, dynamic> now) => setState(() {
+    if (now.containsKey('note_for_student')) {
+      _forStudentShown = now['note_for_student'] as String? ?? '';
+      _forStudentNewer = true;
+    }
+    if (now.containsKey('private_note')) {
+      _privateShown = now['private_note'] as String? ?? '';
+      _privateNewer = true;
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -318,6 +349,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              if (_forStudentNewer) HcNoteNow(_forStudentShown),
               HcTextField(
                 label: widget.details.notes.privateFrom == null
                     ? 'Your private note'
@@ -327,6 +359,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
+              if (_privateNewer) HcNoteNow(_privateShown),
               if (_rateNow != null)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
