@@ -58,6 +58,24 @@ module Payments
       assert told.all? { _1.data["no_card"] }
     end
 
+    test "with a card from the old app that is declined: asked for another card, not told that there is none, and kept until 24 hours before" do
+      credit(60)
+      lesson = confirmed_link
+      card = give_card(lisa)
+      [ [ "users", lisa ], [ "payment_cards", card ] ].each { |table, row| V1Import.create!(v1_table: table, v1_id: SecureRandom.uuid, v2_table: table, v2_id: row.id, created_at: Time.current) }
+      longer(lesson)
+      @fake.decline_with = "insufficient_funds"
+      run_checks("2026-12-12 09:00")
+      asked = Notification.where(user: lisa, kind: "lesson_card_missing").sole
+      assert_equal [ true, nil, "Add another card to keep Chloe's lesson on Wed 16 Dec" ], [ *asked.data.values_at("declined", "longer"), asked.title ]
+      words = Emails::Urgent.new(asked).message.lines
+      assert_equal "Your card was declined, so the payment for Chloe's lesson with Daniel on Wed 16 Dec, 8:00 am can't be held yet.", words.first
+      run_checks("2026-12-15 07:55")
+      assert_equal "confirmed", lesson.reload.status
+      run_checks("2026-12-15 08:00")
+      assert_equal "cancelled", lesson.reload.status
+    end
+
     test "made longer just before it starts, with no check in between: taught, and the S$80 is owed" do
       credit(60)
       lesson = confirmed_link
