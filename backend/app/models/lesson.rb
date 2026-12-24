@@ -105,6 +105,9 @@ class Lesson < ApplicationRecord
   end
   # Those of them on staff's list, to give back in Stripe by hand and mark as given back (OldAppRefund).
   scope :old_app_to_give_back, -> { old_app_money_back.where.not(id: OldAppRefund.standing.select(:lesson_id)) }
+  # Staff's standing word that what the old app took for it went back (OldAppRefund), or nil. A holiday taken away then
+  # doesn't put it on again: nobody would pay for it.
+  def old_app_given_back = (old_app_refunds.find { !_1.undone? } if paid_in_old_app)
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do

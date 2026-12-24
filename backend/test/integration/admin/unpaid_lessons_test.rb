@@ -70,7 +70,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_match(/Given back by hand, in Stripe.*S\$84\.50: the coach didn.*t show up/m, response.body)
 
     2.times { delete admin_old_app_refund_path(refund) }
-    assert_equal "#{lisa.name}'s S$84.50 is to give back again.", flash[:notice]
+    assert_equal "#{lisa.name}'s S$84.50 is to give back again. The lesson isn't put on again.", flash[:notice]
     get admin_unpaid_lessons_path
     assert_includes response.body, "Unpaid (1)"
     assert_select "[aria-label='To give back by hand'] tbody tr", 1
@@ -80,7 +80,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_equal [ 8000 ], OldAppRefund.standing.pluck(:amount_cents)
   end
 
-  test "one the coach cancelled, and one the coach declined, say why, and the bar counts both for 14 days" do
+  test "one the coach cancelled, and one the coach declined, say why, and the bar counts both until they are marked" do
     travel_to t("2026-12-14 08:00")
     sign_in_staff
     cancelled, declined = [ "10:00", "12:00" ].map do |at|
@@ -96,7 +96,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_unpaid_lessons_path
     assert_select "#give-back", 1
-    assert_includes response.body, ">Unpaid</a>"
+    assert_includes response.body, "Unpaid (2)"
+    OldAppRefund.create!(lesson: cancelled, amount_cents: 8000, given_back_at: Time.current, given_back_by: users(:lisa))
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
   end
 
   # A class on Wed 16 Dec, 8 to 9 am, that needs 2 and has Marcus alone; its check at 8 pm the evening before never ran.

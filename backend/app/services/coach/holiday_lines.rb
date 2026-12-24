@@ -10,6 +10,7 @@ module Coach
     # Removing a holiday or changing its dates (wording Recommended, 7 Dec 2026).
     PAST_DAYS_STAY = "The days already past stay as holiday.".freeze
     NOTICE_STAYS = "Lessons less than 24 hours away stay cancelled, so no student is put back in a lesson without warning.".freeze
+    GIVEN_BACK_STAYS = "A lesson stays cancelled when HiCoach has given back what was paid for it in the old app.".freeze
     POINTS_STAY = "Penalty points and declined requests from this holiday stay as they are.".freeze
 
     # What a lesson's cancellation does for its payer (a Lessons::Payment): credit alone goes back

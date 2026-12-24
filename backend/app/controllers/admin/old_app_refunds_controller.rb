@@ -24,7 +24,11 @@ module Admin
       approver!
       refund = OldAppRefund.find(params[:id])
       refund.with_lock { refund.update!(undone_at: Time.current, undone_by: current_staff) unless refund.undone? }
-      back(notice: "#{refund.lesson.payer.name}'s #{Copy.money(refund.amount_cents)} is to give back again.")
+      money = "#{refund.lesson.payer.name}'s #{Copy.money(refund.amount_cents)}"
+      # On again: decided that it went ahead after all (Disagreements::ChargeAfterAll).
+      return back(notice: "#{money} isn't marked as given back any more. The lesson stays on, as paid for in the old app.") unless Lesson.old_app_to_give_back.exists?(refund.lesson_id)
+
+      back(notice: "#{money} is to give back again. The lesson isn't put on again.")
     rescue Refused => e
       back(**refusal(e))
     end

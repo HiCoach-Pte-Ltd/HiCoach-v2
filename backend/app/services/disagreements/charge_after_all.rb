@@ -40,6 +40,7 @@ module Disagreements
     # pays, never off what credit pays (spec, "Promo codes", rule 3). Credit that is money taken early for this lesson
     # was paid by card after the code, so it counts as that.
     def label
+      return "It went ahead after all: nobody pays for it, #{Copy.money(given_back.amount_cents)} was given back" if given_back
       return "It went ahead after all: nothing more to pay, it was paid for in the old app" if @lesson.paid_in_old_app
 
       payment = as_charged
@@ -68,6 +69,10 @@ module Disagreements
     # What charging it does then, for staff before they pick it; nil when the card is charged as usual.
     def note
       return money_waiting if no_show? && money_waiting
+      if open? && given_back
+        return "What the old app took for this lesson, #{Copy.money(given_back.amount_cents)}, was given back in Stripe on #{Copy.day(given_back.given_back_at)}. " \
+               "If it went ahead after all, HiCoach doesn't take it again, and pays #{coach_name} nothing for it."
+      end
       return unless open? && (cents = not_charged_cents)
 
       shut = "#{payer_name}'s account is #{Identity::Access.shut_how(payer)}, so"
@@ -99,6 +104,7 @@ module Disagreements
 
     private
 
+    def given_back = (@lesson.old_app_given_back if @lesson.is_a?(Lesson))
     def payer = @lesson.payer
     def payer_name = Copy.first_name(payer.name)
     def coach_name = Copy.first_name(@lesson.coach_profile.user.name)

@@ -373,6 +373,8 @@ then they were cancelled without a charge: "Why" says how, for example "Cancelle
 there: send him the name, the lesson's day and the amount. Then he types what he gave back beside the lesson and
 presses "Given back". HiCoach can't see Stripe, and the button moves no money. The lesson leaves the list, and "Given back by hand" at the end of the page keeps
 who marked it and when. Pressed by mistake? "Not given back after all" puts the lesson back on the list.
+It doesn't put the lesson on again. Mark it as soon as the money has gone back: a marked lesson stays cancelled when the coach takes
+their holiday away, and one without a mark comes back, with nobody paying for it.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex

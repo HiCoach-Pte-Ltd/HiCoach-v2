@@ -8,7 +8,8 @@ module Holidays
   # removing): a series week the holiday skipped comes back when it starts more than 24 hours from now
   # (its cancelled lesson is booked again; a week with no lesson yet is made by Series::Extend as
   # usual), unless the learner is on their own holiday then. A week less than 24 hours away and every
-  # one-off lesson the holiday cancelled stay cancelled. Points the holiday gave stay, and requests it
+  # one-off lesson the holiday cancelled stay cancelled, and so does one whose money from the old app staff gave back
+  # (OldAppRefund). Points the holiday gave stay, and requests it
   # declined stay declined. Every group class it cancelled stays cancelled too. Days already past are
   # left as they were: a holiday that has started ends the day before (today is free again); one that starts today or later is removed whole.
   #
@@ -152,7 +153,7 @@ module Holidays
 
         series_lessons << lesson.id if lesson
         # A week another time was picked for (SkippedWeeks) stays as it is.
-        if series.status != "active" || starts_at <= @now + NOTICE || SkippedWeeks.made_up?(series, week.usual_starts_at) ||
+        if series.status != "active" || starts_at <= @now + NOTICE || lesson&.old_app_given_back || SkippedWeeks.made_up?(series, week.usual_starts_at) ||
            @back.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } ||
            (before && (before.first != starts_at || (lesson && !had_time?(week))) && taken?(series, starts_at, ends_at))
           @staying << lesson if lesson
@@ -275,6 +276,7 @@ module Holidays
       lines << Coach::HolidayLines::PAST_DAYS_STAY if removing? && started?
       lines += added_ranges.map { Coach::HolidayLines.blocked(_1.first, _1.last) }
       lines << Coach::HolidayLines::NOTICE_STAYS if @staying.any? { _1.starts_at > @now && _1.starts_at <= @now + NOTICE }
+      lines << Coach::HolidayLines::GIVEN_BACK_STAYS if @staying.any? { _1.starts_at > @now && _1.old_app_given_back }
       lines << Coach::HolidayLines.classes_staying(staying_classes) if staying_classes.any?
       lines << Coach::HolidayLines::POINTS_STAY if @staying.any? || @back.any? || staying_classes.any?
       lines
