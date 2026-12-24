@@ -541,8 +541,7 @@ class MoveTimesDay extends StatelessWidget {
             // Room for "Chosen" or "Busy for you" under a time: three to a
             // row on a phone. With their day they stay two to a row on an
             // iPad, where a third split "8:00 am" over two lines.
-            final least = MediaQuery.textScalerOf(context)
-                .scale(dated ? 152 : 96);
+            final least = (dated ? 152 : 96) * HcLayout.textSizeOf(context);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
                 .clamp(1, dated ? 2 : 3);

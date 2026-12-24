@@ -44,13 +44,20 @@ class PluginSharing implements Sharing {
   /// Android opens only the paths in AndroidManifest.xml in the app, and
   /// those leave out the pages the app sends people to.
   @override
-  Future<bool> open(Uri uri) => launchUrl(
-    uri,
-    mode: launchModeFor(
-      uri,
-      iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
-    ),
-  );
+  Future<bool> open(Uri uri) async {
+    try {
+      return await launchUrl(
+        uri,
+        mode: launchModeFor(
+          uri,
+          iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+        ),
+      );
+    } on PlatformException {
+      // How Android says that nothing opens it: a tablet without Messages.
+      return false;
+    }
+  }
 
   @override
   Future<void> share(
