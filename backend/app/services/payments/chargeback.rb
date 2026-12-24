@@ -80,7 +80,7 @@ module Payments
 
         now = "#{name} disputed this payment with the bank, so #{sum} can't be sent now: the bank could give it back too. "
         return "#{now}Airwallex may never say how this one ends, so ask them. Once they say the bank won't take the money, " \
-               "refund it in Airwallex's web app and mark it settled by hand." if open.all?(&:may_never_end?)
+               "end the enquiry on the Disputes page. Then you can send it here." if open.all?(&:may_never_end?)
 
         return "#{now}Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       end
@@ -133,6 +133,24 @@ module Payments
     # bank could still give the same money back.
     def self.can_settle?(refund) = refund.paid.card_disputes.all? { _1.over? || _1.may_never_end? }
 
+    # Staff end an enquiry Airwallex never says the end of, once Airwallex has told them the bank won't take the money: the
+    # student can close their account, a removed coach's wallet is paid out and a refund can be sent. Moves no money.
+    # Airwallex is asked first where it stands. Raises Admin::Refused, or Unavailable when Airwallex can't be asked.
+    def self.end_enquiry!(dispute, note:, by:, now:)
+      raise Admin::Refused, "Only staff named to approve payouts can end an enquiry." unless StaffMember.approves_payouts?(by)
+      raise Admin::Refused, "Write what Airwallex told you." if note.blank?
+      raise Admin::Refused, "Keep it to #{SendRefund::NOTE_LENGTH} characters." if note.length > SendRefund::NOTE_LENGTH
+
+      new(dispute.airwallex_id, now: now).call
+      CoachLock.with(dispute.coach_profile) do
+        dispute.reload
+        raise Admin::Refused, "This one can't be ended by hand. Airwallex says: #{dispute.standing}." unless dispute.may_never_end?
+
+        dispute.update!(ended_by: by, ended_at: now, ended_note: note, ended_as: dispute.state)
+      end
+      dispute
+    end
+
     # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.
     def self.beyond_coach(paid)
       taken = paid.card_disputes.select(&:money_taken?)
@@ -159,7 +177,7 @@ module Payments
     def self.note(dispute)
       return nothing_bought_note(dispute) if dispute.nothing_bought?
       return for_nothing_note(dispute) if dispute.card_payment&.paid_for_nothing?
-      return (wallet_note(dispute) if dispute.refunded_cents.positive?) unless dispute.money_taken?
+      return [ (wallet_note(dispute) if dispute.refunded_cents.positive?), cover_gone_note(dispute) ].compact.join("; ").presence unless dispute.money_taken?
 
       paid = dispute.paid
       by_hand, others = paid.card_refunds.partition(&:settled_by_hand?)
@@ -192,6 +210,15 @@ module Payments
       [ ("#{Copy.money(paid)} was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice" if paid.positive?),
         ("#{Copy.money(covered)} was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them" if covered.positive?)
       ].compact.join("; ").presence
+    end
+
+    # Staff settled a refund because the bank's money covered it, and then HiCoach won that money back: nobody has paid it.
+    def self.cover_gone_note(dispute)
+      paid = dispute.paid
+      return unless dispute.over? && CardDispute::TAKEN_STAGES.include?(dispute.stage) && paid.card_disputes.none?(&:money_taken?)
+
+      cents = paid.card_refunds.select(&:settled_by_hand?).sum { _1.amount_cents - (_1.hicoach_paid_cents || _1.amount_cents) }
+      "#{Copy.money(cents)} was settled because the bank's money covered it, and the bank gave that back: pay #{Copy.first_name(paid.payer.name)}" if cents.positive?
     end
 
     # Refunds Airwallex doesn't have yet. The bank has the payment, so the next run (CardRefundsJob) doesn't send them.
