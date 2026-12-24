@@ -82,7 +82,7 @@ the people to ask.
 | Send the Sunday payouts, or a failed one again | Hold a payout back, and release it |
 | Decide a disagreement, send a failed refund again | Read disagreements, and the files each side sent |
 | Settle a lesson that wasn't paid for | Switch an account off or on, stop a student booking |
-| Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point, cancel a day for a coach who can't use the phone |
+| Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point, close a day for a coach who can't use the phone |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
@@ -370,9 +370,10 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 
 **Somebody may be in danger, or a child is involved:** don't only mark it. Tell Joshua at once.
 
-**A coach who is ill and can't use the phone.** On the coach's page, "Cancel a day for this coach" cancels every lesson and class still to come on one of the next
-7 days, as if the coach did it: the students are told, nobody is charged, and credit goes back. It gives no penalty points. Any staff member can press it. It can't be undone, so
-first make sure that the message is real. What to write is in [A day at the desk](staff-day.md#im-ill-and-cant-teach). Points that a coach got for cancelling by themselves
+**A coach who is ill and can't use the phone.** On the coach's page, "Close a day for this coach" makes one of the next 7 days a holiday, as if the
+coach had set it: every lesson and class still to come that day is cancelled, requests for it are declined, nobody can book it, the students are told that the coach is away, nobody
+is charged, and credit goes back. It gives no penalty points. Any staff member can press it. The coach can take the holiday away in the app, but not every lesson comes back, so first
+make sure that the message is real. What to write is in [A day at the desk](staff-day.md#im-ill-and-cant-teach). Points that a coach got for cancelling by themselves
 while ill are another matter: ask Joshua (Q77).
 
 **Not settled:** what earns a warning and what gets an account switched off (Q15). Ask Joshua.

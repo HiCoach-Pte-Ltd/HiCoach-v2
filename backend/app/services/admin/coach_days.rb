@@ -1,19 +1,21 @@
 module Admin
-  # Staff cancel everything a coach still has on one day, for a coach who can't use the phone: in hospital, say. Each
-  # lesson and class is cancelled as when the coach cancels it for "I'm not able to make it" (Lessons::CancelByCoach,
-  # GroupClasses::Cancel): the students are told and nobody is charged. Only the penalty points are left out. Weekly
-  # lessons and classes carry on in their other weeks. A booking the coach hasn't answered isn't touched: it lapses by
-  # itself. What staff typed is kept with who pressed (StaffAction) and nobody outside HiCoach reads it.
-  # shortcut: the lesson's own page still names the coach as who cancelled it, add a "by" when staff need it there.
+  # Staff close one day for a coach who can't use the phone: in hospital, say. It is a holiday of one day (Holidays::Set),
+  # as if the coach had set it: every lesson and class still to come that day is cancelled, nobody is charged, the students
+  # are told that the coach is away, requests for that day are declined and nobody can book it. The coach finds it under
+  # their holidays and can take it away. Only the penalty points are left out. What staff typed is kept with who pressed
+  # (StaffAction), and nobody outside HiCoach reads it.
   class CoachDays
     DAYS = 7
 
-    # One day with something to cancel.
+    # One day: what is booked on it, as staff read it before they press.
     Day = Data.define(:date, :lessons, :classes) do
-      # "2 lessons and 1 class"
-      def line
-        [ [ lessons.size, "lesson" ], [ classes.size, "class" ] ].reject { _1.first.zero? }.map { |n, word| "#{n} #{word.pluralize(n)}" }.to_sentence
-      end
+      # "Sat 19 Dec: 2 lessons and 1 class", "Sun 20 Dec: nothing booked"
+      def line = "#{Copy.day(date)}: #{CoachDays.counts(lessons, classes) || 'nothing booked'}"
+    end
+
+    # "2 lessons and 1 class", or nil for none.
+    def self.counts(lessons, classes)
+      [ [ lessons, "lesson" ], [ classes, "class" ] ].reject { _1.first.zero? }.map { |n, word| "#{n} #{word.pluralize(n)}" }.to_sentence.presence
     end
 
     def initialize(coach_profile, now:)
@@ -21,39 +23,41 @@ module Admin
       @now = now
     end
 
-    # The days from today on, DAYS of them, that have something to cancel.
+    # Today and the days after it, DAYS of them, without those that are a holiday already.
     def days
-      today = @now.in_time_zone.to_date
-      (today...(today + DAYS)).map { day(_1) }.reject { _1.lessons.empty? && _1.classes.empty? }
+      lessons, classes = [ Lesson.where(status: %w[confirmed waiting_for_student]), GroupClass.where(status: "open") ].map do |all|
+        all.where(coach_profile: @coach, starts_at: @now..dates.last.end_of_day).pluck(:starts_at).map { _1.in_time_zone.to_date }.tally
+      end
+      holidays = CoachHoliday.where(coach_profile: @coach).where("starts_on <= ? AND ends_on >= ?", dates.last, dates.first).pluck(:starts_on, :ends_on)
+      dates.reject { |date| holidays.any? { |from, to| (from..to).cover?(date) } }
+           .map { Day.new(date: _1, lessons: lessons.fetch(_1, 0), classes: classes.fetch(_1, 0)) }
     end
 
-    # The day as it was cancelled.
-    def cancel(date, reason:, by:)
+    # What was done, for staff: "Sat 19 Dec is closed: 2 lessons and 1 class cancelled. The students have been told."
+    def close(date, reason:, by:)
       reason = reason.to_s.strip
-      raise Refused.new("Write why these lessons are cancelled.", field: :reason) if reason.empty?
+      raise Refused.new("Write why this day is closed.", field: :reason) if reason.empty?
       raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
+      date = dates.find { _1.iso8601 == date.to_s } or raise Refused.new("Pick one of the next #{DAYS} days.", field: :date)
       CoachLock.with(@coach) do
-        day = days.find { _1.date.iso8601 == date.to_s }
-        raise Refused, "Nothing is left to cancel on that day." unless day
+        raise Refused, "#{@coach.user.name}'s account is off, so there is nothing to close." if Identity::Access.refused?(@coach.user.reload)
 
-        day.lessons.each { Lessons::CancelByCoach.new(@coach, _1, reason: "other", scope: "this_lesson", now: @now, points: false).call }
-        day.classes.each { GroupClasses::Cancel.new(@coach, _1, reason: "other", scope: "this_class", now: @now, points: false).call }
-        StaffAction.create!(staff: by, coach_profile: @coach, words: "Cancelled #{day.line} on #{Copy.day(day.date)} (#{reason})")
-        day
+        preview = Coach::HolidayPreview.new(@coach, starts_on: date, ends_on: date, now: @now)
+        preview.call
+        done = CoachDays.counts(preview.items.size + preview.unclaimed_links.size, preview.classes.size) || "nothing"
+        # A link nobody has claimed has nobody to tell.
+        told = preview.items.any? || preview.class_joined.values.sum.positive?
+        Holidays::Set.new(@coach, starts_on: date, ends_on: date, now: @now, points: false).call
+        StaffAction.create!(staff: by, coach_profile: @coach, words: "Closed #{Copy.day(date)}, #{done} cancelled (#{reason})")
+        "#{Copy.day(date)} is closed: #{done} cancelled.#{' The students have been told.' if told}"
       end
     rescue ::Requests::Refused => e
-      raise Refused, e.message
+      raise Refused, e.code == "holiday_overlaps" ? "#{@coach.user.name} has a holiday on that day already." : e.message
     end
 
     private
 
-    def day(date)
-      hours = [ @now, date.beginning_of_day ].max..date.end_of_day
-      Day.new(date: date,
-              lessons: Lesson.where(coach_profile: @coach, status: Lessons::CancelByCoach::CANCELLABLE_STATUSES, starts_at: hours)
-                             .where("starts_at > ?", @now).order(:starts_at).to_a,
-              classes: @coach.group_classes.where(status: "open", starts_at: hours).where("starts_at > ?", @now).order(:starts_at).to_a)
-    end
+    def dates = @dates ||= @now.in_time_zone.to_date.then { (_1...(_1 + DAYS)).to_a }
   end
 end

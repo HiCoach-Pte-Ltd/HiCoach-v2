@@ -103,8 +103,7 @@ module Lessons
     # The reasons a detail can go with.
     DETAIL_KINDS = %w[coach_student_asked coach_other].freeze
 
-    # points: false when staff cancel for a coach who can't (Admin::CoachDays): no penalty point.
-    def initialize(coach_profile, lesson, reason:, scope:, now:, note: nil, detail: nil, points: true)
+    def initialize(coach_profile, lesson, reason:, scope:, now:, note: nil, detail: nil)
       @coach = coach_profile
       @lesson = lesson
       @reason = reason.to_s
@@ -112,7 +111,6 @@ module Lessons
       @note = note.to_s.squish.presence
       @detail = detail.to_s.presence
       @now = now
-      @points = points
     end
 
     # The lessons cancelled.
@@ -166,7 +164,7 @@ module Lessons
                            cancelled_at: @now, cancelled_by: @coach.user, note: note, detail: detail)
       lesson.update!(status: "cancelled")
       Reschedules::LapseWaiting.for_lesson(lesson, now: @now)
-      if @points && decision.penalty_reason
+      if decision.penalty_reason
         PenaltyPoint.create!(coach_profile: @coach, lesson: lesson, reason: decision.penalty_reason, given_at: @now)
       end
       decision

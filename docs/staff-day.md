@@ -411,8 +411,9 @@ don't promise it. Never press "Switch off the account" for this: it stops every 
 
 **They can't use the phone, and somebody else writes for them?** Call the coach's own number first: a wrong message would cancel a real day.
 
-- You are sure: on the coach's page, "Cancel a day for this coach". Pick the day, write who told you, and press "Cancel this day's lessons". The students are told that the coach
-  cancelled and nobody is charged. The coach gets no penalty points for it. Don't write what is wrong with the coach. One press is one day, and it can't be undone.
+- You are sure: on the coach's page, "Close a day for this coach". Pick the day, write who told you, and press "Close this day". It becomes a holiday: the lessons are
+  cancelled, the students are told that the coach is away, nobody is charged, and nobody can book that day. The coach gets no penalty points for it. Don't write what is wrong
+  with the coach. One press is one day. The coach can take the holiday away in the app, but not every lesson comes back.
 - **Paste, to the one who wrote:** "Thank you for telling us. The lessons of [day] are cancelled and the students know. They pay nothing. Please tell us when the coach can teach again."
 - You aren't sure, or it is for more than 7 days: ask Joshua at once.
 
