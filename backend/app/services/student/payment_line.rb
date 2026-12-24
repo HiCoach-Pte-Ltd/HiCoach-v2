@@ -97,7 +97,7 @@ module Student
       unpaid = @subject.unpaid_charge
       back = credit_refunds.reject(&:failed?).sum(&:amount_cents)
       cost = if charged
-        back += charged.refunded_cents + charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+        back += charged.refunded_cents + charged.card_disputes.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
         Copy.money(charged.charged_cents)
       elsif unpaid.nil? then nil
       elsif !unpaid.paid? then "#{Copy.money(unpaid.amount_cents)} to pay"
@@ -189,17 +189,20 @@ module Student
     def card
       return went_back(credit_refunds) unless charged
 
+      failed = charged.card_refunds.select(&:failed?)
+      # What HiCoach refunded at Airwallex instead of one that failed went back too.
+      instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        *went_back(charged.card_refunds + credit_refunds),
+        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: charged.card_disputes.sum(&:newly_refunded_cents)),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 
-    def went_back(all)
+    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back.
+    def went_back(all, instead: 0, more: 0)
       failed, refunds = all.partition(&:failed?)
-      back = refunds.sum(&:amount_cents)
-      [ ("#{Copy.money(back)} #{refunds.all?(&:done?) ? 'went' : 'is going'} back" if back.positive?),
-        *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" } ]
+      back = refunds.sum(&:amount_cents) + instead + more
+      [ ("#{Copy.money(back)} #{refunds.all?(&:done?) ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead) ]
     end
 
     # Of money taken before the lesson (Payments::TakenEarly), what paid for nothing and staff haven't settled yet. A
@@ -209,6 +212,19 @@ module Student
 
       @left_over ||= LeftOverPayment.open.where(card_payment: @subject.card_payments.select { _1.taken_early_at && _1.payer_id == @subject.payer_id })
                                     .sum(:amount_cents).then { "HiCoach is asked to settle #{Copy.money(_1)} taken before the lesson" if _1.positive? }
+    end
+
+    # "S$40 couldn't be sent back", for each reason, less what stands in for those still waiting.
+    def not_sent(failed, instead)
+      failed.group_by { CardRefund.not_sent([ _1 ]) }.filter_map do |why, those|
+        sum = those.sum(&:amount_cents)
+        unless those.first.settled_by_hand?
+          covered = [ sum, instead ].min
+          sum -= covered
+          instead -= covered
+        end
+        "#{Copy.money(sum)} #{why}" if sum.positive?
+      end
     end
 
     def owed

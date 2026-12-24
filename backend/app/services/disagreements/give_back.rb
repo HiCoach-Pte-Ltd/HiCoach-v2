@@ -170,7 +170,7 @@ module Disagreements
     def unpaid = @lesson.unpaid_charge
     def owing = (unpaid unless unpaid.nil? || unpaid.paid?)
     def paid_outside? = UnpaidCharge::PAID_TO.include?(unpaid&.paid_to)
-    def disputed? = charged.present? && charged.card_disputes.any? { _1.money_taken? || !_1.over? }
+    def disputed? = charged.present? && charged.card_disputes.any? { _1.money_taken? || !_1.over? || _1.refunded_cents.positive? }
 
     def charged_for?
       @lesson.payer_id.present? && !Cancellations::Rules.free?(@lesson) &&

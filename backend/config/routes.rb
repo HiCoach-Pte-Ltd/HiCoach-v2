@@ -493,6 +493,10 @@ Rails.application.routes.draw do
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
+        # The refund of an enquiry HiCoach accepted, made in Airwallex's web app.
+        get :refunds, on: :member
+        post :record_refund, on: :member
+        post :no_refund, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do

@@ -316,6 +316,14 @@ coach never gives back more than the student was charged: if part was refunded b
 package, the unused hours are taken from the student, and they owe HiCoach for the hours used, on **Unpaid**. The page
 follows Airwallex by itself.
 
+**You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
+refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
+approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
+those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
+again: tell Joshua. A package or a month of a weekly class has no button: tell Joshua. If the money was taken before the
+lesson, record the refund after the lesson. A removed coach isn't paid what is left until you record the refund, or press
+**No refund was made** after you have looked in Airwallex.
+
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
 **Not settled, ask Joshua:** who pays the bank's dispute fee, a dispute about part of a package's payment, and one we win after
