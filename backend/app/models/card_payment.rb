@@ -63,8 +63,9 @@ class CardPayment < ApplicationRecord
   def left_to_staff!(now:) = update!(status: "released", settled_at: now)
 
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
+  # Money that went back is only named to the one it came from: a child's place can be the other parent's by now.
   def self.taken(subject)
-    subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject) || subject.card_payments.find { _1.status == "returned" }
+    subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject) || subject.card_payments.find { _1.status == "returned" && _1.payer_id == subject.payer_id }
   end
 
   STILL_CHECKING = "HiCoach is still checking the payment.".freeze
