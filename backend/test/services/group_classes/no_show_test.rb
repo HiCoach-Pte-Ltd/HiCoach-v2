@@ -204,6 +204,17 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "no price is named while Daniel is asked whether anybody pays" do
+    everyone_joins
+    lines = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:lines] }
+    assert_equal [ "Each student pays S$50." ], lines.("08:11")
+    report
+    assert_empty lines.("08:13")
+    assert_equal [ "This class has ended." ], lines.("09:00")
+    answer(false)
+    assert_equal [ "This class has ended. Each student pays S$50." ], lines.("09:00")
+  end
+
   test "Daniel reads about a student who reported for themselves without their name twice" do
     everyone_joins
     settled = -> { travel_to(at("08:40")) { GroupClasses::Details.call(@class.reload) }[:no_show_reports].map { _1[:line] } }
