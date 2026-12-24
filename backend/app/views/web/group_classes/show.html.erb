@@ -15,7 +15,7 @@
          elsif current_user then { back_path: "/lessons", back_label: "Lessons" }
          else {}
          end),
-      **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? ? nil : state] || {}) %>
+      **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? || @page.away? ? nil : state] || {}) %>
 
 <div class="web-detail">
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>
@@ -28,7 +28,7 @@
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
-  <% lines = [ @page.intro, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
+  <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines, @page.money_back_line ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>
     <div class="web-lines">
       <% lines.each do |line| %>
@@ -43,6 +43,10 @@
         <% end %>
       <% end %>
     </div>
+  <% end %>
+
+  <% @page.disagreements.each do |disagreed| %>
+    <%= render "web/disagreements/box", page: disagreed.page, path: disagreed.path, id: "disagreement-#{disagreed.page.subject.id}", answer: disagreed.label %>
   <% end %>
 
   <% @page.my_wait_rows.each do |row| %>
@@ -69,23 +73,25 @@
 
   <% if @page.details? %>
     <% if @page.description %>
-      <p><%= @page.description %></p>
+      <p class="web-notes-text"><%= @page.description %></p>
     <% end %>
     <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: Places.maps_url(@group_class) %>
-    <div class="web-notes">
-      <div class="web-notes-item web-class-note">
-        <p class="web-notes-label">What each student pays</p>
-        <% [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
-          <p><%= line %></p>
+    <% unless @page.started? %>
+      <div class="web-notes">
+        <div class="web-notes-item web-class-note">
+          <p class="web-notes-label">What each student pays</p>
+          <% [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
+            <p><%= line %></p>
+          <% end %>
+        </div>
+        <% if @page.prerequisite %>
+          <div class="web-notes-item web-class-note">
+            <p class="web-notes-label">Before you join</p>
+            <p class="web-notes-text"><%= @page.prerequisite %></p>
+          </div>
         <% end %>
       </div>
-      <% if @page.prerequisite %>
-        <div class="web-notes-item web-class-note">
-          <p class="web-notes-label">Before you join</p>
-          <p><%= @page.prerequisite %></p>
-        </div>
-      <% end %>
-    </div>
+    <% end %>
   <% end %>
 
   <% if (invite = @page.invite) %>
@@ -134,10 +140,7 @@
     </script>
   <% end %>
 
-  <% own_class = current_user && current_user.id == @page.coach.user_id %>
-  <% if own_class && (@page.can_join? || @page.can_wait?) %>
-    <div class="web-lines"><p><%= Copy.refusal("class_own") %></p></div>
-  <% elsif @page.can_join? %>
+  <% if @page.join_form? %>
     <% if current_user.nil? %>
       <div class="web-sign-in-box">
         <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
@@ -149,8 +152,8 @@
       </div>
     <% elsif @page.card_missing? %>
       <div class="web-box">
-        <p class="web-money"><%= GroupClasses::Page::CARD_LINE %></p>
-        <a class="web-button" href="<%= @page.card_page %>">Add a card to join</a>
+        <p class="web-money"><%= @page.card_line %></p>
+        <a class="web-button" href="<%= @page.card_page %>"><%= @page.card_button %></a>
       </div>
     <% else %>
       <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id } do %>
@@ -167,7 +170,7 @@
         <button type="submit" class="web-button"><%= @page.join_button %></button>
       <% end %>
     <% end %>
-  <% elsif @page.can_wait? %>
+  <% elsif @page.wait_form? %>
     <% if current_user.nil? %>
       <%= render "wait_lines" %>
       <div class="web-sign-in-box">
@@ -191,8 +194,8 @@
   <%# Message, the coach's page and, with a place, cancelling it, as the app's action tiles (the coach's own
       page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
-  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless own_class %>
-  <% if chat_path || coach_page_path || leavers.any? || @page.no_show_buttons.any? %>
+  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless @page.own_class? %>
+  <% if chat_path || coach_page_path || leavers.any? || @page.weather_button || @page.no_show_buttons.any? || @page.disagree_buttons.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>
         <a class="web-action" href="<%= chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
@@ -200,8 +203,14 @@
       <% if coach_page_path %>
         <a class="web-action" href="<%= coach_page_path %>"><%= @page.coach_page_label %><%= icon(:person) %></a>
       <% end %>
+      <% if (button = @page.weather_button) %>
+        <a class="web-action" href="<%= button.path %>"><%= button.label %><%= icon(:cloud) %></a>
+      <% end %>
       <% @page.no_show_buttons.each do |button| %>
         <a class="web-action" href="<%= button.path %>"><%= button.label %><%= icon(:person_off) %></a>
+      <% end %>
+      <% @page.disagree_buttons.each do |disagreed| %>
+        <a class="web-action" href="<%= disagreed.path %>"><%= disagreed.label %><%= icon(:flag) %></a>
       <% end %>
       <% leavers.each do |learner| %>
         <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:cancel) %></button>

@@ -287,9 +287,9 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 | What you see | What it is | What you do |
 |---|---|---|
-| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps running.** The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
-| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above. On a first release nothing was running before, so nothing is lost |
-| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again |
+| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps showing the site, but the jobs are off if they were on** (`releases.md`, "Red, and the jobs are off"). The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
+| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above, then the workflow again with the jobs `as they are`. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**. On a first release nothing was running before, so nothing is lost |
+| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again with the jobs `on` |
 | "There is an issue connecting to your database with your username/password" in the log | **The password isn't wrong.** The database had too many connections open, and Rails words it this way | Don't change the password or run `make`. It passes by itself within minutes. Tell Claude if it comes back |
 | "The webhook's key is only a stand-in" | Airwallex's real key was left for later. HiCoach refuses every message from Airwallex until it is there | `bash live.sh keys webhook`, then the workflow again |
 | Google won't make the database, and names a "flag" | One of its three settings isn't accepted | Nothing was made. Copy the line to Claude: it is one line in the script |
@@ -326,10 +326,14 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
-| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
+| A lesson, class, package, refund, payout or bank dispute fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
+| Airwallex refuses for a day to say anything about a dispute it told HiCoach of | "HiCoach: something failed", once a week for each dispute ("Airwallex refuses to say how") | A day; two nights for one that is over |
+| Airwallex refuses for a day to give its list of disputes, or gives one that can't be read whole. HiCoach reads it for a dispute whose first message got lost | "HiCoach: something failed", once a week ("HiCoach can't read Airwallex's list of disputes") | A day |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
+| A bank's dispute has a day to answer by | An email to hello@hicoach.app, with a link | 15 minutes |
+| Disputes, disagreements, failed refunds, payouts to approve or cases on Unpaid still wait | One email with the counts, to hello@hicoach.app | Each morning, 8:39 am |
 | Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
@@ -338,6 +342,45 @@ What to do then, and what never to do: `bad-days.md`.
 
 Addresses of personal links are left out of Google's request list: step 1 sets that, and `check` looks at it. HiCoach's own lines ("Started GET") stay, without the code. **To undo it:**
 `gcloud logging sinks update _Default --project hicoach-live --remove-exclusions=link-codes`
+
+### Every timed job
+
+What `backend/config/recurring.yml` starts by itself while the jobs are on, in Singapore time. "Timed work" in the admin panel lists only the eight that
+move money or ask about it; the last column says which. An unexpected error in any other is in "HiCoach: something failed".
+
+| Job | When | What it does | On "Timed work" |
+|---|---|---|---|
+| `lapse_requests` | Every minute | Requests, lesson links and reports whose time is up are closed or accepted. Reminders, and urgent emails that couldn't go |  |
+| `card_charges` | Every 5 min | Lessons that ended, and late cancellations, are charged | Yes |
+| `card_holds` | Every 5 min | The price of lessons in the next 6 days is held. A lesson with no card in time is cancelled | Yes |
+| `class_payments` | Every 5 min | The same for classes | Yes |
+| `cancel_small_classes` | Every 5 min | A class with too few students is cancelled |  |
+| `payouts` | Every 5 min | Approved payouts are sent, and asked after | Yes |
+| `refresh_rain` | Every 5 min | Rain on the lesson cards, and rain notices |  |
+| `card_refunds` | Every 10 min | Refunds are sent, and asked after | Yes |
+| `give_class_places` | Every 10 min | Open places go to a class's waiting list | Yes |
+| `lost_jobs` | Every 10 min | Work cut off by a release or a stopped machine is done once more |  |
+| `report_alert` | Every 15 min | Emails staff about something reported, and about a bank's dispute with a day to answer by |  |
+| `calendar_busy_times` | Every 15 min | Google Calendar is read, and lessons are written to it |  |
+| `package_credits` | Hourly, at 9 past | Packages renew. Credit that ended pays the coach. The notice 14 days before credit ends | Yes |
+| `clear_solid_queue_finished_jobs` | Hourly, at 19 past | Finished work is cleared from the list |  |
+| `money_watch` | Hourly, at 21 past | Does Airwallex answer, do its messages come in, is a lesson on with no money held |  |
+| `disputes` | Hourly, at 33 past | Airwallex is asked where each bank dispute stands | Yes |
+| `clear_ended_sign_ins` | 3:11 am | Ended sign-ins are deleted |  |
+| `clear_old_records` | 3:13 am | What the retention list says is old is deleted. Accounts not used for 3 years are emailed, then closed |  |
+| `extend_series` | 3:17 am | Weekly lessons are booked 4 weeks ahead |  |
+| `extend_weekly_classes` | 3:23 am | The same for weekly classes |  |
+| `clear_email_codes` | 3:29 am | Old email codes are deleted |  |
+| `day_hours` | 3:32 am | Each coach's day is saved, and old busy times are deleted |  |
+| `clear_invited_students` | 3:41 am | Names on invite lists go after 90 days |  |
+| `clear_place_positions` | 3:47 am | Map positions go after 30 days |  |
+| `clear_failed_jobs` | 3:49 am | Old failed work is cleared from the list |  |
+| `clear_disagreement_files` | 3:53 am | Files sent with a disagreement go after 2 years |  |
+| `trip_start_positions` | 3:59 am | Where a listed coach starts from is looked up again |  |
+| `staff_work` | 8:39 am | The morning email to staff: how much waits |  |
+| `stuck_money` | 9:13 am | Looks for money that has stopped moving |  |
+| `books` | 9:43 am | Airwallex's list is compared with HiCoach's records |  |
+| `tell_quiet_iphones` | 10:23 am | A coach whose iPhone calendar has gone quiet is told |  |
 
 ## The night: the pastes for the live server
 
@@ -511,8 +554,8 @@ It works only for v2's own versions, not for the old app.
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its
-summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs as they are. The server and
-the jobs both go back.
+summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs `as they are`. The server and
+the jobs both go back. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**: where they are off on purpose, `on` starts charging cards and sending emails.
 
 **Faster, web pages only:** `https://console.cloud.google.com` → **Cloud Run → hicoach-live-web → Revisions**, the three dots beside the one
 before → **Manage traffic → 100%** **(not checked)**. Do the full way after: the jobs still run the new version until then.
@@ -661,7 +704,7 @@ Claude read the code for this on 23 Dec 2026, and measured two and four web serv
 | Connections to the database | A web server answers 12 people at a time and opens up to 15 connections: 12 for the app's own data, and 1 each for the cache, the jobs' queue and the chats (pull request #983). The sum is below |
 
 **The sum of the connections.** 4 web servers at 15 are 60, and the jobs worker opens about 28: 88. While a release changes them the old and the new ones run side by side: 176 at the
-most. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
+most, and fewer since the old jobs stop first. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
 which even a busy release doesn't reach. Leave `JOB_CONCURRENCY` and `RAILS_MAX_THREADS` unset: the first starts a second set of jobs that isn't in this sum, and the second raises the 12.
 A test does the sum again when a setting in the code changes (`backend/test/config/connections_test.rb`, in #983).
 
@@ -717,7 +760,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_STATEMENTS_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people

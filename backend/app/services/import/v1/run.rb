@@ -47,7 +47,7 @@ module Import
           end
         end
         report
-      rescue AlreadyImported, ContactScrub::Refused
+      rescue AlreadyImported, ContactScrub::Refused, AboutCoaches::ColumnsNotAsExpected
         raise
       rescue StandardError => error
         raise Stopped.new(error, step), cause: nil

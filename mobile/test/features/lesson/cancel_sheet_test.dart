@@ -200,6 +200,10 @@ void main() {
     final app = await openCancelSheet(t);
     expect(find.byType(TextField), findsNothing);
     expect(cancelButton(t).onPressed, isNotNull);
+    expect(
+      t.getSize(find.byKey(const ValueKey('cancel-detail-unwell'))).height,
+      greaterThanOrEqualTo(44),
+    );
     // A why can be picked, and tapped again to unpick it.
     await t.tap(find.text('Sick'));
     await t.pump();
@@ -539,12 +543,18 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
-  testPhone('a refused preview shows the API message', (t) async {
+  testPhone('a refused preview shows the API message, with no Try again', (
+    t,
+  ) async {
     await openCancelSheet(
       t,
       previewReply: (_) => errorReply(409, 'not_cancellable'),
     );
     expect(find.text('test message for not_cancellable'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Keep the lesson'), findsNothing);
+    await t.tap(find.text('Back to the lesson'));
+    await t.pumpAndSettle();
+    expect(find.text('Why are you cancelling?'), findsNothing);
   });
 }

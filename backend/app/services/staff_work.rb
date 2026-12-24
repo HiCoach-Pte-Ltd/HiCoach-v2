@@ -1,0 +1,59 @@
+# Emails to staff about work that waits for them in the panel (Q40), to the same address as ReportAlert's. Only counts, dates
+# and links: no name and no amount. Money that is stuck at Airwallex is told by StuckMoneyJob, and is none of these.
+module StaffWork
+  # Every 15 minutes: a bank's dispute with a day to answer by, once at each stage: the bank can ask again at the next one,
+  # with a new day. Everything else waits for the morning, so that emails stay few.
+  def self.tell_new
+    return unless on?
+
+    CardDispute.needing_answer.where.not(respond_by: nil).group_by(&:stage).each do |stage, disputes|
+      untold = JobRun.untold("dispute_#{stage}", disputes)
+      next if untold.empty?
+
+      send_email("HiCoach: a bank needs an answer", [ [ disputes_said(untold), :admin_disputes_path ] ])
+      JobRun.told!("dispute_#{stage}", untold)
+    end
+  end
+
+  # Every morning, while there is any. A dispute whose day has passed is the bank's to decide, so it isn't counted here,
+  # though it stays in the menu's number.
+  def self.tell_waiting(now)
+    return unless on?
+
+    disputes = CardDispute.needing_answer.reject { _1.respond_by&.<= now }
+    disagreements = Disagreement.undecided.count
+    refunds, payouts, unpaid = CardRefund.waiting_for_staff.count, Payouts::List.due_count(now), unpaid_count
+    lines = [
+      ([ disputes_said(disputes), :admin_disputes_path ] if disputes.any?),
+      ([ said(disagreements, "disagreement about a lesson waits", "disagreements about lessons wait"), :admin_disagreements_path ] if disagreements.positive?),
+      ([ said(refunds, "card refund didn't go through", "card refunds didn't go through"), :admin_disagreements_path ] if refunds.positive?),
+      ([ said(payouts, "payout waits to be approved", "payouts wait to be approved"), :admin_payouts_path ] if payouts.positive?),
+      ([ said(unpaid, "case is on Unpaid", "cases are on Unpaid"), :admin_unpaid_lessons_path ] if unpaid.positive?)
+    ].compact
+    send_email("HiCoach: work is waiting", lines) if lines.any?
+  end
+
+  # The number beside "Unpaid" in the menu.
+  def self.unpaid_count
+    old_app = Lesson.old_app_to_give_back.left_joins(:cancellation)
+    UnpaidCharge.owing.count + LeftOverPayment.open.count +
+      old_app.where("COALESCE(cancellations.cancelled_at, lessons.updated_at) > ?", 14.days.ago).count +
+      GroupClasses::WasHeld.to_ask(Time.current).size
+  end
+
+  def self.on? = ReportAlert.to && Emails.on?
+
+  def self.send_email(subject, lines)
+    links = lines.map { |line, path| [ line, ReportAlert.link(path) ] }
+    ReportMailer.waiting(ReportAlert.to, links, subject: subject).deliver_later
+  end
+
+  def self.disputes_said(disputes)
+    first = disputes.filter_map(&:respond_by).min
+    said(disputes.size, "bank dispute needs HiCoach's answer", "bank disputes need HiCoach's answer") +
+      (first ? ". The #{"earliest " if disputes.many?}date to answer by is #{Copy.day_time(first)}" : "")
+  end
+
+  def self.said(count, one, many) = "#{count} #{count == 1 ? one : many}"
+  private_class_method :on?, :send_email, :disputes_said, :said
+end

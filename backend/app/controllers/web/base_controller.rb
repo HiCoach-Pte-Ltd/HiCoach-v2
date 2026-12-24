@@ -24,7 +24,9 @@ module Web
     # (layouts/web). A page reached from a tab keeps that tab marked.
     class_attribute :tab, default: :home
 
+    prepend_around_action :leave_unchanged_session
     before_action :keep_private
+    before_action :ask_parent_first
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages, :told_on_phone?
 
@@ -66,6 +68,22 @@ module Web
 
     def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
 
+    # The session is in a cookie, so an answer that writes it writes all of it, as it was when that request was sent.
+    # One that changes nothing leaves the cookie alone: a page asks for several things at once, and one answered late
+    # would put back the session from before a sign-in or a booking.
+    # shortcut: an answer to a refused request (rescue_from) still writes it, add it there if one is found to come late.
+    def leave_unchanged_session
+      before = session.to_hash.deep_dup
+      yield
+      commit_csrf_token(request) # Rails puts a new page's form token in the session only after this
+      return if session.to_hash != before || session.key?("flash") || request.flash_hash.present? || cookie_renewed?
+
+      request.session_options[:skip] = true
+    end
+
+    # Rails read a cookie of an old secret or format, and has today's ready to send in its place.
+    def cookie_renewed? = Rails.application.config.session_options[:key].then { |name| request.cookie_jar[name] != request.cookies[name] }
+
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
 
@@ -98,7 +116,7 @@ module Web
     def current_user
       return @current_user if defined?(@current_user)
 
-      @current_user = session[:user_id] && User.find_by(id: session[:user_id])
+      @current_user = session[:user_id] && EndedWebSignIn.person(session[:user_id], session)
       # Signed in before the account was switched off or closed: signed out now, and told why by the sign-in buttons.
       # Before the password is looked at, which closing an account takes away.
       if @current_user && ::Identity::Access.refused?(@current_user)
@@ -120,6 +138,7 @@ module Web
       ::Identity::Access.check!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
       find_from = session[:find_from]
+      EndedWebSignIn.add(session)
       reset_session
       # The way back to Find a coach from a coach's page (BookingPagesController), found before signing in.
       session[:find_from] = find_from if find_from
@@ -138,7 +157,8 @@ module Web
 
     # Someone signed in who hasn't given their WhatsApp number is asked for it before anything else
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
-    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
+    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14), and one of a student
+    # under 18 for a parent before that (Identity::ParentTakesOver).
     def ask_for_number(page)
       return unless ask_first
 
@@ -146,13 +166,20 @@ module Web
       if request.post?
         redirect_to page
       else
-        render ask_first, locals: { return_to: page }
+        render ask_first, formats: [ :html ], locals: { return_to: page }
       end
+    end
+
+    # The login of one of the old app's students under 18: every page asks for a parent before anything else
+    # (Identity::ParentTakesOver). Left out where somebody signs in or out or answers it.
+    def ask_parent_first
+      ask_for_number(request.get? || request.head? ? request.path : return_path_or_home) if current_user&.parent_needed
     end
 
     # The page that asks it, nil when nothing is missing.
     def ask_first
-      if current_user&.name_needed then "web/shared/your_name"
+      if current_user&.parent_needed then "web/shared/parent_takes_over"
+      elsif current_user&.name_needed then "web/shared/your_name"
       elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end

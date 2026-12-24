@@ -7,7 +7,7 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:hi_coach/features/payments/wallet_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, FilledButton, SizedBox, TextButton, ValueKey;
+    show AlertDialog, FilledButton, Material, SizedBox, TextButton, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -490,5 +490,13 @@ void main() {
     final column = t.getRect(find.byType(HcPageList));
     expect(column.width, 680);
     expect(column.center.dx, (HcSideMenu.width + 1280) / 2);
+    // Its question is no wider than on the pages beside the menu.
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    final question = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(Material),
+    );
+    expect(t.getSize(question.first).width, 480);
   });
 }

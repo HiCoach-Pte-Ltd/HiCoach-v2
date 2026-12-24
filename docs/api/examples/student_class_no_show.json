@@ -12,9 +12,8 @@
   },
   "title": "Daniel didn't show up?",
   "intro_lines": [
-    "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or doesn't answer, nothing is charged for Chloe's place.",
+    "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or doesn't answer, nothing is charged for Chloe's place, and nobody else in the class pays either.",
     "If Daniel says the class went ahead, Chloe's place is charged in full.",
-    "This is about Chloe's place only. The other students report their own.",
     "If Daniel turns out to be late, you can take this back."
   ],
   "button": "Yes, report it",

@@ -209,7 +209,7 @@ class EarningsCard extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
-                child: Text(
+                child: HcWholeWords(
                   title,
                   style: HiCoachText.title2.copyWith(color: c.ink),
                 ),
@@ -433,7 +433,7 @@ class EarningsNumber extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => HcWholeWords(
     text,
     semanticsLabel: SgFormat.spoken(text),
     textAlign: TextAlign.right,

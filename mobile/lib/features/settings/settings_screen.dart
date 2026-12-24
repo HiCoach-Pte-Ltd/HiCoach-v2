@@ -51,6 +51,7 @@ class SettingsScreen extends ConsumerWidget {
     final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
+    final about = ref.watch(settingsProvider).value?.about;
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.home),
@@ -71,6 +72,23 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Photo and showcase video',
               sub: 'What students see first',
               onTap: () => context.push(Routes.fromSettings(Routes.setupPhoto)),
+            ),
+            if (about != null)
+              HcListRow(
+                key: const ValueKey('settings-about'),
+                icon: Symbols.person_rounded,
+                title: 'About you',
+                sub: about.text == null
+                    ? 'Not written yet'
+                    : 'What your booking page says about you',
+                onTap: () => showAboutSheet(context, about),
+              ),
+            HcListRow(
+              key: const ValueKey('settings-name'),
+              icon: Symbols.badge_rounded,
+              title: 'Your name',
+              sub: name,
+              onTap: () => context.push(Routes.settingsName),
             ),
             HcListRow(
               key: const ValueKey('settings-number'),
@@ -213,6 +231,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space12),
         const SignOutButton(key: ValueKey('settings-sign-out'), icon: true),
+        const SignOutEverywhereButton(),
       ],
     );
   }
@@ -482,13 +501,13 @@ class _SettingSwitchState extends ConsumerState<_SettingSwitch> {
             key: ValueKey('setting-${widget.field}'),
             value: widget.on,
             onChanged: _sending ? null : _flip,
-            title: Text(
+            title: HcWholeWords(
               widget.title,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
             subtitle: line == null
                 ? null
-                : Text(
+                : HcWholeWords(
                     line,
                     style: HiCoachText.label.copyWith(
                       color: _error == null ? c.grey : c.danger,
@@ -592,7 +611,7 @@ class _TagsState extends ConsumerState<_Tags> {
                   onChanged: _sending ? null : (_) => _toggle(t),
                   controlAffinity: ListTileControlAffinity.leading,
                   activeColor: c.emerald700,
-                  title: Text(
+                  title: HcWholeWords(
                     t.label,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),

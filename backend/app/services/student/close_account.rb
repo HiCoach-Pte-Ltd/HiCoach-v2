@@ -69,6 +69,15 @@ module Student
       unused(CreditBatch.where(payer_id: Identity::Access.closed.select(:id)), now).group_by(&:payer)
     end
 
+    # The ids of those of these logins that HiCoach still has money to give back to: a refund that hasn't gone through
+    # and that staff haven't settled by hand, or money their card paid for nothing (LeftOverPayment).
+    def self.to_be_paid(users)
+      refunds = CardRefund.unfinished
+      left_over = CardPayment.where(id: LeftOverPayment.open.select(:card_payment_id))
+      [ CardPayment.where(id: refunds.select(:card_payment_id)).or(left_over), ClassMonth.where(id: refunds.select(:class_month_id)),
+        PackagePurchase.where(id: refunds.select(:package_purchase_id)) ].flat_map { _1.where(payer_id: users.select(:id)).distinct.pluck(:payer_id) }.uniq
+    end
+
     # The batches with credit that can still be booked with.
     def self.unused(batches, now)
       batches.bookable(Credits.today(now)).where("minutes > paid_back_minutes")
@@ -102,12 +111,13 @@ module Student
         ("A package payment you haven't finished is given up. Nothing is taken from your card." if PackagePurchase.exists?(payer_id: @user.id, status: "starting")),
         ("Your packages stop renewing by themselves." if PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
         ("Your saved card, #{card.label}, is removed. The records of your payments stay." if card),
-        ("Your children's profiles stay with the records of their lessons. A child with another parent linked stays on " \
+        ("Your children's names and birth years stay with the records of their lessons. A child with another parent linked stays on " \
          "that parent's account. Nobody can open the profile of a child without one." if Children.of(@user).any?) ].compact
     end
 
     # Nothing of a student's own is on the retention policy's "at once" list beyond what every login has.
     def deleted = []
+    def kept = nil
 
     # What closing does to a student's records, inside the closing's lock: the package links made for
     # them are cancelled, so no coach is left with a link nobody can buy through. Requests still
@@ -224,7 +234,7 @@ module Student
 
       return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.still_to_charge(payer_id: @user.id, now: @now).any? ||
-                    ended_classes.where(settled_at: nil).exists? ||
+                    ended_classes.where(settled_at: nil).exists? || theirs(GroupClassPlace).to_charge_after_all.exists? ||
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
@@ -240,7 +250,7 @@ module Student
     def reports
       lessons = theirs(Lesson).select(:id)
       if StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons) then what = "lesson"
-      elsif NoShowReport.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) then what = "class"
+      elsif [ StudentWeatherReport, NoShowReport ].any? { |report| report.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) } then what = "class"
       else return
       end
 
@@ -248,8 +258,13 @@ module Student
     end
 
     def deciding
-      count = Disagreement.undecided.where(lesson_id: theirs(Lesson).select(:id)).count
-      Item.new("my_deciding", "HiCoach is still deciding about #{some(count, 'lesson')} you booked.", "You can close once HiCoach has decided.") if count.positive?
+      open = Disagreement.undecided
+      counts = { "lesson" => open.where(lesson_id: theirs(Lesson).select(:id)).count,
+                 "class place" => open.where(group_class_place_id: theirs(GroupClassPlace).select(:id)).count }.select { _2.positive? }
+      return if counts.empty?
+
+      Item.new("my_deciding", "HiCoach is still deciding about #{counts.map { |what, count| some(count, what) }.to_sentence} you booked.",
+               "You can close once HiCoach has decided.")
     end
 
     # An unpaid lesson or class place, and credit used from a package whose payment the bank took back.

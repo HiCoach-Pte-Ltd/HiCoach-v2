@@ -30,16 +30,23 @@ class HcLessonAction {
 /// actions it is given; nothing when there are none. The words wrap rather than
 /// being cut off.
 class HcLessonActionBar extends StatelessWidget {
-  const HcLessonActionBar({super.key, required this.actions});
+  const HcLessonActionBar({
+    super.key,
+    required this.actions,
+    this.label = 'Lesson actions',
+  });
 
   final List<HcLessonAction> actions;
+
+  /// What a screen reader calls the row.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     return Semantics(
       container: true,
-      label: 'Lesson actions',
+      label: label,
       child: LayoutBuilder(
         builder: (context, box) {
           // One row while every item is wide enough for the longest word of

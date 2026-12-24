@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show BuildContext, RenderBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,12 +17,13 @@ abstract class Sharing {
   /// Opens [uri] outside the app; false when nothing can open it.
   Future<bool> open(Uri uri);
 
-  /// The phone's or browser's share sheet.
-  Future<void> share(String text, {String? subject});
+  /// The phone's or browser's share sheet. [origin] is the button's place on
+  /// the screen ([placeOf]), which an iPad points the sheet at.
+  Future<void> share(String text, {required Rect origin, String? subject});
 
   /// Gives the person a file: a browser downloads it, and a phone opens its
   /// share sheet, where it can be saved or sent. [origin] is the button's
-  /// place on the screen, which an iPad points the sheet at.
+  /// place on the screen, as for [share].
   Future<void> saveFile(
     Uint8List bytes, {
     required String name,
@@ -42,17 +44,30 @@ class PluginSharing implements Sharing {
   /// Android opens only the paths in AndroidManifest.xml in the app, and
   /// those leave out the pages the app sends people to.
   @override
-  Future<bool> open(Uri uri) => launchUrl(
-    uri,
-    mode: launchModeFor(
-      uri,
-      iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
-    ),
-  );
+  Future<bool> open(Uri uri) async {
+    try {
+      return await launchUrl(
+        uri,
+        mode: launchModeFor(
+          uri,
+          iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+        ),
+      );
+    } on PlatformException {
+      // How Android says that nothing opens it: a tablet without Messages.
+      return false;
+    }
+  }
 
   @override
-  Future<void> share(String text, {String? subject}) async {
-    await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {
+    await SharePlus.instance.share(
+      ShareParams(text: text, subject: subject, sharePositionOrigin: origin),
+    );
   }
 
   @override
@@ -75,6 +90,26 @@ class PluginSharing implements Sharing {
 }
 
 final sharingProvider = Provider<Sharing>((_) => PluginSharing());
+
+/// Where [button] is on the screen, for an iPad's share sheet to point at.
+Rect placeOf(BuildContext button) {
+  final box = button.findRenderObject()! as RenderBox;
+  return box.localToGlobal(Offset.zero) & box.size;
+}
+
+/// Said when [copyText] couldn't: a browser can refuse, and so can the one
+/// inside another app.
+const copyRefused = "Couldn't copy it here. Share it instead.";
+
+/// Copies [text]; false when the phone or browser refused.
+Future<bool> copyText(Sharing sharing, String text) async {
+  try {
+    await sharing.copy(text);
+    return true;
+  } on Object {
+    return false;
+  }
+}
 
 /// Goes to [uri] in the browser build's own tab. A new tab, which
 /// [Sharing.open] makes, is blocked when no tap asked for it.

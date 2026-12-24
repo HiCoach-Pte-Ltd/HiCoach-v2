@@ -96,15 +96,17 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     Lesson.where(status: "confirmed").update_all(status: "declined")
     assert_match "asked: 0 at the first run of the jobs, and 0 more in the day after the import if the jobs aren't running", line(check, words)
 
-    # Starting 27 hours after the import; 49 hours after it; and 40 hours after it with v1's free cancellation of 48 hours.
-    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).where(v2_id: Lesson.where(paid_in_old_app: nil)).limit(3).pluck(:v2_id)
-    assert_equal 3, ids.size
+    # Starting 27 and 48 hours after the import, both kept whatever the free cancellation is; then 50 hours after it with a
+    # free cancellation of 48 hours, and 49 hours after it with one of 72.
+    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).where(v2_id: Lesson.where(paid_in_old_app: nil)).limit(4).pluck(:v2_id)
+    assert_equal 4, ids.size
     CreditUse.where(lesson_id: ids).delete_all
-    { 27 => 24, 49 => 24, 40 => 48 }.zip(ids).each do |(hours, window), id|
+    { 27 => 24, 48 => 72, 50 => 48, 49 => 72 }.zip(ids).each do |(hours, window), id|
       Lesson.where(id: id).update_all(status: "confirmed", starts_at: NOW + hours.hours, ends_at: NOW + (hours + 1).hours,
                                       reserved_credit_minutes: 0, cancellation_window_hours: window)
+      V1Import.where(v2_id: id).update_all(booked_for: NOW + hours.hours)
     end
-    assert_match(/asked: 1 at the first run of the jobs, and 1 more in the day after the import if the jobs aren't running well before Mon 1 Mar, 3:00 pm\z/,
+    assert_match(/asked: 1 at the first run of the jobs, and 1 more in the day after the import if the jobs aren't running well before Mon 1 Mar, 2:00 pm\z/,
                  line(check, words))
   end
 
@@ -115,7 +117,7 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "one coach: 1", line(result, "pairs of lessons to come")
     assert_includes result.lines, "    v2 coach ids: #{daniel.id}"
     assert_match "in v2: 0 balances, 0 minutes", line(result, "credit below zero")
-    assert_match "rate in v2: 0", line(result, "card lessons to come with no price")
+    assert_match "unless a price is given: 0", line(result, "card lessons to come with no price")
 
     lesson = Lesson.find(V1Import.find_by!(v1_table: "bookings", v1_id: V1Database.id("booking-lisa_single")).v2_id)
     booking = V1Database.id("booking-lisa_single")
@@ -249,6 +251,21 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     used.credit_batch.update_columns(minutes: used.minutes - 1)
 
     assert_match(/\ANO  moved credit.* 1 with more taken than they hold/, line(check, "moved credit"))
+  end
+
+  test "every experience text and bullet point is counted, and a text no longer in its coach's bio fails" do
+    texts = "coaches' experience texts"
+    assert_match(/\Aok  .*: 8 in v1, 6 in the coach's bio in v2, 2 left out with a reason, 0 moved but not in the bio, 0 not accounted for/, line(check, texts))
+    assert_match(/\Aok  .*: 2 in v1, 0 in .* 2 left out with a reason/, line(check, "packages' bullet points"))
+
+    moved(:daniel).coach_profile.update_columns(bio: "Tennis coach in Bishan.")
+    assert_match(/\ANO  .* 3 moved but not in the bio/, line(check, texts))
+  end
+
+  test "an experience text the import didn't record fails" do
+    V1Import.find_by!(v1_table: "experiences", v1_id: V1Database.id("experience-maya_empty")).delete
+
+    assert_match(/\ANO  .* 1 not accounted for/, line(check, "coaches' experience texts"))
   end
 
   test "moved credit of somebody who never was in v1, such as the store reviewers' student, isn't counted" do

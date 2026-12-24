@@ -23,6 +23,9 @@ module GroupClasses
       # told of: the next one that opens is told afresh.
       WaitingList.waits(classes).where(learner: learners).finish!("given", now: now)
       WaitingList.waits(classes.select { _1.joined >= _1.capacity }).update_all(told_at: nil)
+      if series && WaitingList.spaces_every_week(series) < 1
+        GroupClassWait.where(status: "passed", group_class: series.group_classes).update_all(told_at: nil)
+      end
       classes.each { LateCancel.free_taken(_1) }
       # A one-off class holds the coach's time from its first student on.
       empty.each { Requests::DeclineCompeting.call(coach, starts_at: _1.starts_at, ends_at: _1.ends_at, except: [], now: now) }
@@ -56,7 +59,7 @@ module GroupClasses
       return place.save! if place.status == "confirmed" && place.payer_id && place.payer_id != payer.id
       return unless (place.persisted? && place.status == "confirmed") || group_class.joined < group_class.capacity
 
-      place.update!(payer: payer, status: "confirmed", free_until: free_until)
+      place.update!(payer: payer, status: "confirmed", free_until: free_until, free_from_notice: false)
     end
     private_class_method :join_series, :take
   end

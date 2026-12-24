@@ -12,6 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../holiday/date_range_grid.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -518,7 +519,7 @@ class _StudentHolidayChangeScreenState
       );
       sayNotice(messenger, notice);
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.studentHolidays);
+      leaveSaved(context, Routes.studentHolidays);
     } on Object catch (e) {
       if (confirmed && saidOnceClosed(this, messenger, e)) return;
       if (!mounted || _signedOut(e)) return;

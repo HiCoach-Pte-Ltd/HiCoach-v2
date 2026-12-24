@@ -44,16 +44,18 @@ module Student
         coach = @page.coach
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.past_day_time(@class.starts_at, @now),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          lines: [ class_line, @page.intro, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines ].compact,
+          lines: [ class_line, @page.intro, @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines, @page.money_back_line ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
-          buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
+          buttons: { join: (@page.join_button if @page.join_form?), wait: wait_button,
                      message: (@page.message_label if @page.chat_path && coach.user_id != @user.id),
                      coach_page: (@page.coach_page_label if @page.coach_page_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
+          report_weather: no_shows([ @page.weather_button ].compact, "weather").first,
           report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),
-          join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
+          disagreements: @page.disagreements.map { disagreement(_1) }, report_disagreement: @page.disagree_buttons.map { disagree_button(_1, _1.label) },
+          join: (join_step if @page.join_form?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
 
@@ -64,8 +66,8 @@ module Student
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
       def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
-      # A payment for a place the bank wants approved, or one that isn't paid: hicoach.app's page for it, which the app
-      # opens as its own screen (piece A5).
+      # A payment for a place the bank wants approved, one that isn't paid, or a place that is lost without a card:
+      # hicoach.app's page for it, which the app opens as its own screen (piece A5).
       def approvals
         @page.payments_waiting.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
       end
@@ -76,11 +78,11 @@ module Student
         @page.rows.map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
       end
 
-      # The page's two boxes under the rows.
+      # The page's two boxes under the rows, until the class starts.
       def notes
-        return [] unless details?
+        return [] unless details? && !@page.started?
 
-        prices = [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
+        prices = [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
         [ { label: "What each student pays", lines: prices },
           ({ label: "Before you join", lines: [ @page.prerequisite ] } if @page.prerequisite) ].compact
       end
@@ -96,10 +98,25 @@ module Student
         end
       end
 
-      # For each of the family's places, from 10 minutes into the class: reporting that the coach didn't show up, and
+      # For each of the family's places (report_weather: the one it is sent for), from 10 minutes into the class: reporting that the coach didn't show up, and
       # taking the report back while it waits. learner_id is sent with either.
       def no_shows(buttons, path)
         buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }
+      end
+
+      # What was written about one of the family's places, as a lesson's screen has it (LessonScreen), with the button to
+      # send this side or to add files; and reporting one nobody has written about.
+      def disagreement(disagreed)
+        page = disagreed.page
+        DisagreementScreen.box(page, page.subject).merge(
+          report: (disagree_button(disagreed, disagreed.label) if page.writable?),
+          add_files_button: (disagree_button(disagreed, Disagreements::Page::FILES_LABEL) if !page.writable? && page.files_form)
+        )
+      end
+
+      def disagree_button(disagreed, label)
+        place = disagreed.page.subject
+        { place_id: place.id, label: label, api_path: DisagreementScreen.api_path(place) }
       end
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
@@ -107,7 +124,7 @@ module Student
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
           one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
-          blocked: blocked("Add a card to join") }
+          blocked: blocked(@page.card_button) }
       end
 
       # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way).
@@ -157,12 +174,12 @@ module Student
       def blocked(card_button)
         card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
         if @page.owes? then { line: GroupClasses::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
-        elsif @page.card_missing? then { line: GroupClasses::Page::CARD_LINE, button: card_button, web_url: card_url }
+        elsif @page.card_missing? then { line: @page.card_line, button: card_button, web_url: card_url }
         end
       end
 
       def wait_button
-        return unless @page.can_wait?
+        return unless @page.wait_form?
 
         @page.state == :full ? GroupClasses::Page::WAIT_BUTTON : GroupClasses::Page::WAIT_OTHERS_BUTTON
       end

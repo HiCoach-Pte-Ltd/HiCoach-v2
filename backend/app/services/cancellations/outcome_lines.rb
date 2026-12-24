@@ -48,7 +48,7 @@ module Cancellations
       when "student"
         # Charged only inside the window; before it the cancellation is free (not_charged_line).
         if waivable?
-          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_name}. "             "You can waive some or all of it afterwards."
+          "#{charge_clause}: the lesson is inside your #{@lesson.cancellation_window_name}. "             "You can waive some or all of it #{@payment.no_card? && @payment.no_trip_card_cents.positive? ? 'once it is paid' : 'afterwards'}."
         else
           "#{charge_clause}."
         end
@@ -63,8 +63,8 @@ module Cancellations
     def weather_line
       credit = Copy.credits(@decision.credit_back_minutes)
       card = @payment.no_trip_card_cents
-      if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation."
-      elsif @payment.no_card? then "#{owes(Copy.money(card))} and gets #{credit} for this weather cancellation."
+      if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation#{Credits::AfterPayment.once_paid(@lesson, now: Time.current)}."
+      elsif @payment.no_card? then "#{owes(Copy.money(card))} and gets #{credit} for this weather cancellation once it is paid."
       elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
       else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
       end
@@ -84,7 +84,8 @@ module Cancellations
       elsif @payment.card_cents.positive?
         parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
-      parts += Credits.back_clauses(@payment.back_minutes, @payment.expired_minutes, @payer).map { "#{_1.upcase_first}." }
+      parts += Credits.back_clauses(@payment.back_minutes, @payment.expired_minutes, @payer, kept_until: Credits.kept_until_for(@decision.reason, Time.current))
+                      .map { "#{_1.upcase_first}." }
       parts.join(" ")
     end
 

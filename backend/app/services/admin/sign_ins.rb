@@ -3,7 +3,8 @@ module Admin
   # lists them.
   module SignIns
     SHOWN = 10
-    WAYS = { "google" => "Google", "apple" => "Apple", "password" => "Email and password", "password_reset" => "A code sent by email" }.freeze
+    WAYS = { "google" => "Google", "apple" => "Apple", "password" => "Email and password", "password_reset" => "A code sent by email",
+             "parent" => "A parent took the account over" }.freeze
     PLACES = { "app" => "The app", "web" => "hicoach.app", "admin" => "The admin panel" }.freeze
     KINDS = { "sign_in" => "Signed in", "password_changed" => "Set a new password" }.freeze
 
@@ -23,7 +24,8 @@ module Admin
     def self.unanswered_line(user)
       return if ::Identity::Access.refused?(user)
 
-      line = [ ("No name typed yet: this one is the start of their email." if user.name_needed),
+      made_up = ": this one is the start of their email" unless user.name == LessonLinks::Create::NEW_STUDENT
+      line = [ ("No name typed yet#{made_up}." if user.name_needed),
                ("No WhatsApp number yet: write to them by email." if user.whatsapp_number.blank?) ].compact.join(" ")
       "#{line} HiCoach asks for it when they next sign in." if line.present?
     end
