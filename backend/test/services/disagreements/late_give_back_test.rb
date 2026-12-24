@@ -39,6 +39,43 @@ module Disagreements
       Payments::Chargeback.new("dst_1", now: Time.current).call
     end
 
+    # M124 with M231.
+    test "the hour came back as credit and is used: only the distance charge goes back, and HiCoach pays it" do
+      with_payments do |fake|
+        travel_to t("2026-12-12 08:45")
+        give_card(sarah)
+        @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), surcharge_cents: 1000, surcharge_km: 5)
+        travel_to t("2026-12-15 11:01")
+        CardChargesJob.perform_now
+        Waivers::Set.new(daniel, lesson.reload, minutes: 60, now: Time.current).call
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"))
+        before = wallet_cents
+        give_back(60)
+        CardRefundsJob.perform_now
+        assert_equal [ [ 1000 ], before ], [ fake.refunds.values.map { _1[:amount_cents] }, wallet_cents ]
+      end
+    end
+
+    # M124 with a bank's enquiry HiCoach accepted (#1320).
+    test "HiCoach's own refund failed and one made at Airwallex for the bank's enquiry stands in for it: nothing comes off Daniel" do
+      with_payments do |fake|
+        teach
+        before = wallet_cents
+        fake.refuse_refund = true
+        give_back(60)
+        CardRefundsJob.perform_now
+        fake.refuse_refund = false
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        travel 1.hour
+        made = fake.refund_in_web_app(lesson.card_payments.sole.intent_id, 8000)
+        travel 1.hour
+        Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: User.find_by!(email: "samtrue@hicoach.app"))
+        assert_equal [ 8000, before ], [ CardDispute.sole.stands_in_cents, wallet_cents ]
+        assert_equal "HiCoach looked into it. S$80 went back to Sarah's card. HiCoach pays it, so nothing came off your wallet.", line("coach")
+      end
+    end
+
     test "S$80 goes back to Sarah's card once, Daniel keeps his pay, and both read who pays" do
       with_payments do |fake|
         teach
