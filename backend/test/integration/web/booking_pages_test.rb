@@ -889,8 +889,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_equal [ [ "Pick a time" ], [ "Book" ] ], steps
 
         needed = ->(**request) { get("#{PAGE}/money", params: request) && css_select("[data-book-money-line]").sole.then { [ _1.key?("data-card-needed"), _1.text ] } }
-        assert_equal [ false, "Paid with your credit. Free to cancel until 24 hours before." ], needed.(times: [ sunday ])
-        assert_equal [ true, "1 h of your credit is used. S$80 is held on your card, not taken. Free to cancel until 24 hours before." ],
+        assert_equal [ false, "Daniel has to accept first. Paid with your credit. Free to cancel until 24 hours before." ], needed.(times: [ sunday ])
+        assert_equal [ true, "Daniel has to accept first. 1 h of your credit is used. S$80 is held on your card, not taken. Free to cancel until 24 hours before." ],
                      needed.(times: [ sunday, wednesday ])
         assert needed.(times: [ sunday ], repeat: "1").first
         assert_not needed.().first
