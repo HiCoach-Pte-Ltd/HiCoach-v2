@@ -509,7 +509,7 @@ module Student
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \
         "#{not_charged(cancellation)}"
-      when SwitchedOff::REASON then SwitchedOff::LINE
+      when SwitchedOff::REASON then [ SwitchedOff::LINE, credit_gone ].compact.join(" ")
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled #{this_lesson(on)}.", not_charged(cancellation),
@@ -522,7 +522,7 @@ module Student
     # Airwallex couldn't be reached to hold the payment (Payments::OutOfReach): it wasn't their card.
     def out_of_reach_line(cancellation)
       money = still_checking? ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with #{whose_card} card."
-      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{money}", credit_back(cancellation) ].compact.join(" ")
+      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{money}", *credit_after(cancellation) ].compact.join(" ")
     end
 
     # "Daniel cancelled this lesson for the weather on Sat 12 Dec. S$80 is charged to your card. 1 credit refunded, 10 left
@@ -562,10 +562,19 @@ module Student
       "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
-    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." A lesson cancelled in the
-    # old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
+    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." or that it had expired. A lesson
+    # cancelled in the old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
     def not_charged(cancellation)
-      [ ("Nothing is charged." unless cancellation.in_old_app?), credit_back(cancellation) ].compact.join(" ").presence
+      [ ("Nothing is charged." unless cancellation.in_old_app?), *credit_after(cancellation) ].compact.join(" ").presence
+    end
+
+    def credit_after(cancellation)
+      back = credit_back(cancellation)
+      [ back, credit_gone(part: back.present?) ]
+    end
+
+    def credit_gone(part: false)
+      Credits.gone_line([ @lesson ], now: @now, part: part, payer: (Copy.first_name(other_payer.name) if other_payer))
     end
 
     def credit_back(cancellation)

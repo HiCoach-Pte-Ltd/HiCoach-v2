@@ -4,6 +4,9 @@ import 'package:hi_coach/core/format/sg_format.dart';
 void main() {
   test('money', () {
     expect(SgFormat.money(8000), 'S\$80');
+    expect(SgFormat.spoken('-S\$80 pending'), 'minus S\$80 pending');
+    expect(SgFormat.spoken('May · −S\$76.12'), 'May · minus S\$76.12');
+    expect(SgFormat.spoken('S\$80, 7-8 am'), 'S\$80, 7-8 am');
     expect(SgFormat.money(148600), 'S\$1,486');
     expect(SgFormat.money(9650), 'S\$96.50');
     expect(SgFormat.money(0), 'S\$0');

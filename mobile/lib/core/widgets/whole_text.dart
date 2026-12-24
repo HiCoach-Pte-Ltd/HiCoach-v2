@@ -1,6 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../format/sg_format.dart';
 import '../layout/wide_layout.dart';
+
+/// [style] as a Text draws it, for measuring words: heavier, so wider, when the
+/// phone is set to bold text.
+TextStyle drawnStyle(BuildContext context, TextStyle style) =>
+    MediaQuery.boldTextOf(context)
+    ? style.copyWith(fontWeight: FontWeight.bold)
+    : style;
 
 /// A figure or a single word that must stay whole: "S$1,598.52", "Schedule".
 /// When even the whole width is too narrow for it (very large text on a
@@ -25,17 +33,21 @@ class HcWholeText extends StatelessWidget {
   final TextAlign? textAlign;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: alignment,
-    child: Text(
-      text,
-      style: style,
-      textAlign: textAlign,
-      maxLines: 1,
-      softWrap: false,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final said = SgFormat.spoken(text);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(
+        text,
+        semanticsLabel: said == text ? null : said,
+        style: style,
+        textAlign: textAlign,
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+  }
 }
 
 /// Words that wrap between them, drawn smaller when one is wider than its
@@ -66,13 +78,14 @@ class HcWholeWords extends StatelessWidget {
   Widget _fitted(BuildContext context, double width) {
     // As it will be drawn: a list tile's title adds letter spacing.
     final style = DefaultTextStyle.of(context).style.merge(this.style);
+    final drawn = drawnStyle(context, style);
     final size = style.fontSize ?? 16;
     var scale = MediaQuery.textScalerOf(context).scale(size) / size;
     // Letter spacing doesn't shrink with the letters, so the size is found
     // against the measured width, a few times over. A pixel under, as a
     // measured width rounds up.
     for (var round = 0; round < 4; round++) {
-      final widest = _widest(style, TextScaler.linear(scale));
+      final widest = _widest(drawn, TextScaler.linear(scale));
       if (widest <= width - 1) break;
       scale *= (width - 1) / widest;
     }
