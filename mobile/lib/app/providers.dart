@@ -79,6 +79,12 @@ final classWordsStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_class_words'),
 );
 
+/// The weekly hours a coach had changed and not saved, kept the same way
+/// (HoursStepScreen).
+final changedHoursStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_changed_hours'),
+);
+
 /// Who was signed in, as the server last said it, so the app opens with no
 /// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(
