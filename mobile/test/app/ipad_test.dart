@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/students/students_screen_test.dart' show loadAppFonts;
 import '../support/coach_screens.dart';
+import '../support/fake_api.dart';
+import '../support/parse_example.dart';
 import '../support/student_screens.dart';
 
 /// An 11-inch iPad either way up, and half of it beside another app.
@@ -60,10 +62,30 @@ void main() {
     t,
   ) async {
     await t.runAsync(loadAppFonts);
-    final app = studentApp();
-    await app.pump(t);
-    app.container.read(routerProvider).go(Routes.studentMove('l1'));
-    await t.pumpAndSettle();
+    final booking = readExample('student_booking')! as Map<String, dynamic>;
+    final app = studentAppWith(
+      (o) => o.path == '/api/v1/student/coaches/daniel-reyes/booking'
+          ? jsonReply(200, {
+              ...booking,
+              'suggested': {
+                'label': 'Suggested',
+                'starts': [
+                  for (final hour in ['07', '08'])
+                    {
+                      'starts_at': '2026-12-13T$hour:00:00+08:00',
+                      'label': 'Sun 13 Dec, ${int.parse(hour)}:00 am',
+                      'ends_at': '2026-12-13T$hour:30:00+08:00',
+                      'span': 'Sun 13 Dec, ${int.parse(hour)}:00 am',
+                      'free': true,
+                      'taken_line': null,
+                      'busy': false,
+                    },
+                ],
+              },
+            })
+          : null,
+    );
+    await openStudent(t, app, Routes.studentMove('l1'));
     expect(_lines(t, 'Sun 13 Dec, 9:00 am'), 1);
     expect(_lines(t, 'Wed 16 Dec, 8:00 am'), 1);
 
