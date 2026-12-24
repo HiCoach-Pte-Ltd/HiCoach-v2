@@ -42,7 +42,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         sees "10 hours of tennis with Daniel Reyes", "S$750 · S$75 an hour", "Sign in to buy"
         web_sign_in(:lisa, to: link_page)
         get link_page
-        sees "Paying with Visa ending 4242", "Pay S$750", "S$750 is taken from your card now."
+        sees "Paying with Visa ending 4242", "Pay S$750", "S$750 is taken from your card now for 10 hours of tennis with Daniel."
         post "#{link_page}/buy"
         follow_redirect!
         sees "Your package is bought", "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."

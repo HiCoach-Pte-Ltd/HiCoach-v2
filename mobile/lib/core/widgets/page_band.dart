@@ -150,9 +150,17 @@ class _BackButton extends StatelessWidget {
 /// shown as it is. [dark] says its top is the dark area, which the row then
 /// joins on a phone.
 class HcTabPage extends StatelessWidget {
-  const HcTabPage({super.key, this.dark = true, required this.child});
+  const HcTabPage({
+    super.key,
+    this.dark = true,
+    this.wideSide = HiCoachShape.space32,
+    required this.child,
+  });
 
   final bool dark;
+
+  /// How far in the tab's title stands on a computer, where Back lines up with it.
+  final double wideSide;
   final Widget child;
 
   @override
@@ -160,9 +168,7 @@ class HcTabPage extends StatelessWidget {
     if (!(ModalRoute.canPopOf(context) ?? false)) return child;
     final c = context.colors;
     final dark = this.dark && HcPageBand.darkOf(context);
-    final side = HcLayout.wideOf(context)
-        ? HiCoachShape.space32
-        : HiCoachShape.space20;
+    final side = HcLayout.wideOf(context) ? wideSide : HiCoachShape.space20;
     final back = Padding(
       padding: EdgeInsets.fromLTRB(side, HiCoachShape.space8, side, 0),
       child: Align(

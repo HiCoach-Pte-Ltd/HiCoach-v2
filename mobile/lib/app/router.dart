@@ -93,6 +93,7 @@ import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
 import 'providers.dart' show isWebProvider, studentsOnWebsiteProvider;
+import 'theme/hicoach_theme.dart' show HiCoachShape;
 import 'web_links.dart';
 
 abstract final class Routes {
@@ -1087,6 +1088,7 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.schedule,
         builder: (_, state) => HcTabPage(
+          wideSide: HiCoachShape.space20,
           child: ScheduleScreen(
             showRequests: state.uri.queryParameters['show'] == 'requests',
           ),
