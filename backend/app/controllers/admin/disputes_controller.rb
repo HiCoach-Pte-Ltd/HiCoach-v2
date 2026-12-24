@@ -5,15 +5,16 @@ module Admin
   class DisputesController < BaseController
     OVER_SHOWN = 50
 
-    # GET /admin/disputes, and ?over=all for every one that is over
+    # GET /admin/disputes, and ?over=all&page=2 for every one that is over, a page at a time
     def index
-      disputes = CardDispute.includes(:coach_earnings, card_payment: [ :payer, :card_refunds, { lesson: [ :learner, { coach_profile: :user } ],
+      disputes = CardDispute.includes(:coach_earnings, card_payment: [ :payer, :card_refunds, :card_disputes, :left_over_payment, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
                                       package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ],
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
       @open = disputes.still_open.order(Arel.sql("status <> 'REQUIRES_RESPONSE', respond_by IS NULL, respond_by, opened_at"))
       @over_count = CardDispute.over.count
-      @over = disputes.over.order(updated_at: :desc).limit(params[:over] == "all" ? nil : OVER_SHOWN)
+      over = disputes.over.order(updated_at: :desc, id: :desc)
+      @over = params[:over] == "all" ? in_pages(over) : over.limit(OVER_SHOWN)
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and

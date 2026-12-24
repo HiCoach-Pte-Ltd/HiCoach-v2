@@ -126,6 +126,7 @@
   <h2 class="admin-subtitle">Penalty points: <%= points %> now</h2>
   <p class="admin-hint">Points reset 14 days after the last one. With <%= PenaltyPoint::HIDDEN_AT %> or more the coach is hidden from search, and shows again as soon as they have fewer.</p>
   <%= form_with url: admin_coach_penalty_points_path(@coach), method: :post, class: "admin-inline-form" do %>
+    <%= press_field %>
     <label class="admin-field">
       <span class="admin-label">Add a point: why?</span>
       <input type="text" name="note" required maxlength="<%= PenaltyPoint::NOTE_MAX %>">
@@ -268,8 +269,8 @@
       <% if (photo = @coach.photo_link) %>
         <img src="<%= photo %>" alt="<%= user.name %>'s photo" class="admin-photo">
         <% if @coach.photo_key %>
-          <%= button_to "Remove photo", admin_coach_media_path(@coach, kind: "photo"), method: :delete, class: "admin-link-button admin-danger",
-                        form: { onsubmit: "return confirm('Remove this photo? The coach can upload another.')" } %>
+          <%= button_to "Remove photo", admin_coach_media_path(@coach, kind: "photo"), method: :delete, params: { seen: @coach.photo_key }, class: "admin-link-button admin-danger",
+                        form: { data: { ask: "Remove this photo? The coach can upload another." } } %>
         <% end %>
       <% else %>
         <p class="admin-muted">No photo.</p>
@@ -278,8 +279,8 @@
     <div>
       <% if (video = @coach.video_link) %>
         <video src="<%= video %>" controls preload="metadata" class="admin-video"></video>
-        <%= button_to "Remove video", admin_coach_media_path(@coach, kind: "video"), method: :delete, class: "admin-link-button admin-danger",
-                      form: { onsubmit: "return confirm('Remove this video? The coach can upload another.')" } %>
+        <%= button_to "Remove video", admin_coach_media_path(@coach, kind: "video"), method: :delete, params: { seen: @coach.video_key }, class: "admin-link-button admin-danger",
+                      form: { data: { ask: "Remove this video? The coach can upload another." } } %>
       <% else %>
         <p class="admin-muted">No showcase video.</p>
       <% end %>

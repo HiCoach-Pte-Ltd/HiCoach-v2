@@ -10,15 +10,48 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
+
+/// What was typed in each chat and not sent, by the chat's id, for when the
+/// coach comes back to it. Gone once the app closes or somebody else signs in;
+/// a browser asks before a refresh takes it.
+class _HalfTyped {
+  final _words = <String, String>{};
+  bool _over = false;
+
+  String? operator [](String chat) => _words[chat];
+
+  void operator []=(String chat, String words) {
+    // An open chat closes after the sign-out that ended these.
+    if (_over) return;
+    words.trim().isEmpty ? _words.remove(chat) : _words[chat] = words;
+    TypedText.askBeforeRefresh(this, unsaved: _words.isNotEmpty);
+  }
+
+  void end() {
+    _over = true;
+    TypedText.askBeforeRefresh(this, unsaved: false);
+  }
+}
+
+final _halfTypedProvider = Provider((ref) {
+  ref.watch(
+    sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+  );
+  final halfTyped = _HalfTyped();
+  ref.onDispose(halfTyped.end);
+  return halfTyped;
+});
 
 /// What the "+" beside the box offers.
 enum _Add { lesson, bookingPage, whatsapp }
@@ -46,7 +79,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final _text = TextEditingController(text: widget.draft);
+  late final _HalfTyped _halfTyped;
+  late final _text = TextEditingController(
+    text: widget.draft ?? _halfTyped[widget.id],
+  );
   bool _sending = false;
   bool _loadingEarlier = false;
   String? _error;
@@ -57,7 +93,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   late final _provider = chatThreadProvider(widget.id);
 
   @override
+  void initState() {
+    super.initState();
+    _halfTyped = ref.read(_halfTypedProvider);
+    _text.addListener(_keep);
+  }
+
+  /// Words the chat opened with come back with the page (`_draft`), so they
+  /// aren't lost by a refresh until they are changed.
+  void _keep() =>
+      _halfTyped[widget.id] = _text.text == widget.draft ? '' : _text.text;
+
+  @override
   void dispose() {
+    // One on its way may arrive: kept, it could be sent twice.
+    _halfTyped[widget.id] = _sending ? '' : _text.text;
     _text.dispose();
     super.dispose();
   }

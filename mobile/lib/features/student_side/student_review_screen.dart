@@ -41,6 +41,13 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
   final _words = TextEditingController();
   bool _anonymous = false;
 
+  /// What the form was filled with.
+  ({int? stars, String words, bool anonymous}) _shown = (
+    stars: null,
+    words: '',
+    anonymous: false,
+  );
+
   /// The form shows the review as last read once, then what is picked and
   /// typed.
   bool _filled = false;
@@ -61,6 +68,7 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
     _stars = screen.review?.stars;
     _words.text = screen.review?.words ?? '';
     _anonymous = screen.review?.anonymous ?? false;
+    _shown = (stars: _stars, words: _words.text, anonymous: _anonymous);
   }
 
   Future<void> _send(
@@ -101,7 +109,16 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
 
   Future<void> _save() => _send(
     (c) async => (
-      notice: await c.save(_stars, _words.text, anonymous: _anonymous),
+      notice: await c.save(
+        _stars,
+        _words.text,
+        anonymous: _anonymous,
+        changed: [
+          if (_stars != _shown.stars) 'stars',
+          if (_words.text != _shown.words) 'words',
+          if (_anonymous != _shown.anonymous) 'anonymous',
+        ],
+      ),
       gone: false,
     ),
   );
@@ -217,6 +234,7 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                   HcTextField(
                     label: screen.wordsLabel,
                     controller: _words,
+                    saved: screen.review?.words ?? '',
                     enabled: !_sending,
                     maxLength: screen.wordsMax,
                     maxLines: 6,
@@ -433,11 +451,9 @@ class ReviewBand extends StatelessWidget {
               onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              child: IconButton(
+              builder: (back) => IconButton(
                 tooltip: 'Back',
-                onPressed: () => context.canPop()
-                    ? context.pop()
-                    : context.go(Routes.studentHome),
+                onPressed: back,
                 icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
               ),
             ),

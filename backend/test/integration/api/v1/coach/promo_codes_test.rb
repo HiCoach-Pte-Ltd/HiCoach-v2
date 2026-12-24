@@ -131,6 +131,8 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
   test "a word Daniel or HiCoach already has is refused; another coach may use Daniel's word" do
     make
     assert_response :created
+    # The same code with the same terms is the one just made, its answer lost.
+    assert_same_when_sent_again
     make(code: "SUMMER10", percent_off: 10)
     refused 422, "promo_taken", "That word is already a code. Pick another."
 

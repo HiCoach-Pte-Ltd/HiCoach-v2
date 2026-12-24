@@ -183,6 +183,18 @@ void main() {
     expect(find.text('Note for Lisa'), findsNothing);
   });
 
+  testPhone("a previous note the student's page leaves out says so", (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['notes'] as Map)['for_student_from'] = 'Sat 5 Dec';
+        (j['notes'] as Map)['for_student_hidden'] = true;
+      },
+    );
+    expect(find.text("Sat 5 Dec · Lisa doesn't see this"), findsOneWidget);
+    expect(find.text('Sat 5 Dec · Lisa sees this'), findsNothing);
+  });
+
   testPhone('only the actions the API allows are shown', (t) async {
     await pumpLesson(t, change: (j) => j['actions'] = ['message', 'cancel']);
     expect(find.text('Message'), findsOneWidget);
@@ -337,6 +349,27 @@ void main() {
     expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
     expect(find.textContaining('has moved'), findsNothing);
     expect(find.text('What changed'), findsNothing);
+  });
+
+  testPhone('a request nobody answered in time expired, and says no cancel', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      example: 'coach_lesson_cancelled_late',
+      change: (j) {
+        (j['lesson'] as Map)
+          ..['expired'] = true
+          ..['late_cancellation'] = false;
+        (j['cancellation'] as Map)
+          ..['reason'] = 'no_answer_from_coach'
+          ..['cancelled_by'] = null
+          ..['cancelled_by_name'] = null;
+      },
+    );
+    expect(find.text('Expired at 8:30 am today'), findsOneWidget);
+    expect(find.text('Expired'), findsNWidgets(2));
+    expect(find.text('Cancelled'), findsNothing);
   });
 
   testPhone("the child's other parent is named: who cancelled, who accepted", (

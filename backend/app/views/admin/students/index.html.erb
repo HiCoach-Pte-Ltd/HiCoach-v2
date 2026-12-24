@@ -2,16 +2,16 @@
 <h1 class="admin-title">Students</h1>
 
 <nav class="admin-tabs" aria-label="Student lists">
-  <%= link_to "All students", admin_students_path(q: @query.presence), class: ("is-current" if @view == "all") %>
-  <%= link_to "With unused credit", admin_students_path(view: "credit", q: @query.presence), class: ("is-current" if @view == "credit") %>
-  <%= link_to "Owes money", admin_students_path(view: "owes", q: @query.presence), class: ("is-current" if @view == "owes") %>
+  <%= link_to "All students", admin_students_path(q: @query.presence), open_tab(@view == "all") %>
+  <%= link_to "With unused credit", admin_students_path(view: "credit", q: @query.presence), open_tab(@view == "credit") %>
+  <%= link_to "Owes money", admin_students_path(view: "owes", q: @query.presence), open_tab(@view == "owes") %>
 </nav>
 
 <%= form_with url: admin_students_path, method: :get, class: "admin-inline-form" do %>
   <%= hidden_field_tag :view, @view %>
   <label class="admin-field">
     <span class="admin-label">Find a student</span>
-    <input type="search" name="q" value="<%= @query %>" placeholder="Name, email or WhatsApp number">
+    <input type="search" name="q" value="<%= @query %>" placeholder="Name, child, email or WhatsApp">
   </label>
   <button type="submit" class="admin-button admin-button-secondary">Search</button>
 <% end %>

@@ -30,7 +30,6 @@ class WhoCanFind extends StatelessWidget {
       spacing: HiCoachShape.space12,
       children: [
         HcRadioList(
-          label: 'Who can find it',
           children: [
             for (final (value, label) in const [
               (false, 'Only people with the link'),
@@ -69,23 +68,21 @@ final classHidingProvider = FutureProvider.autoDispose
       final json = await ref
           .watch(apiClientProvider)
           .get('/api/v1/coach/group_classes/$id/hiding');
-      try {
-        return jsonList(json, 'students', HidingStudent.fromJson);
-      } on FormatException {
-        throw const ApiError(
-          'unexpected_response',
-          'The server sent something the app does not understand.',
-          200,
-        );
-      }
+      return readAnswer(
+        () => jsonList(json, 'students', HidingStudent.fromJson),
+      );
     });
 
-/// "Hide from students". Answers the learner ids the class is to be hidden
-/// from, or null when the coach goes back; the class's screen sends them.
-Future<List<String>?> showHideClassSheet(
+/// The learner ids a class is to be hidden from, and the ones the coach ticked
+/// or unticked.
+typedef HideChoice = ({List<String> ids, List<String> changed});
+
+/// "Hide from students". Answers the coach's choice, or null when they go back;
+/// the class's screen sends it.
+Future<HideChoice?> showHideClassSheet(
   BuildContext context,
   GroupClassDetails details,
-) => showLessonSheet<List<String>>(
+) => showLessonSheet<HideChoice>(
   context,
   (_) => _HideClassSheet(details: details),
 );
@@ -208,10 +205,16 @@ class _HideClassSheetState extends ConsumerState<_HideClassSheet> {
                   FilledButton(
                     onPressed: students.every((s) => _hidden(s) == s.hidden)
                         ? null
-                        : () => Navigator.of(context).pop([
-                            for (final s in students)
-                              if (_hidden(s)) s.id,
-                          ]),
+                        : () => Navigator.of(context).pop<HideChoice>((
+                            ids: [
+                              for (final s in students)
+                                if (_hidden(s)) s.id,
+                            ],
+                            changed: [
+                              for (final s in students)
+                                if (_hidden(s) != s.hidden) s.id,
+                            ],
+                          )),
                     child: const Text('Save'),
                   ),
                 TextButton(

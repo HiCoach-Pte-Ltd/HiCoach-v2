@@ -232,7 +232,7 @@ class _Banner extends ConsumerWidget {
             }
           }
         : null;
-    return Semantics(
+    return HcTapSemantics(
       key: const ValueKey('find-coach-banner'),
       container: true,
       image: true,
@@ -309,12 +309,10 @@ class _Band extends StatelessWidget {
               onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              child: IconButton(
+              builder: (back) => IconButton(
                 tooltip: 'Back',
                 style: inkFocusRing(c),
-                onPressed: () => context.canPop()
-                    ? context.pop()
-                    : context.go(Routes.studentHome),
+                onPressed: back,
                 icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
               ),
             ),
@@ -514,7 +512,7 @@ class _PickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    return Semantics(
+    return HcTapSemantics(
       button: !checkbox,
       checked: checkbox ? picked : null,
       inMutuallyExclusiveGroup: !checkbox,

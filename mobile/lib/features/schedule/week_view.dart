@@ -440,7 +440,7 @@ class _Cell extends StatelessWidget {
       if (holiday) 'holiday',
       ?lessonsAndClasses(lessons, classes),
     ].join(', ');
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,
@@ -671,6 +671,7 @@ class _LessonRow extends StatelessWidget {
     StatusChipKind.stoppedByWeather ||
     StatusChipKind.cancelled ||
     StatusChipKind.cancelledLate ||
+    StatusChipKind.expired ||
     StatusChipKind.declined => _RowWeight.over,
     StatusChipKind.confirmed || StatusChipKind.rescheduleSent =>
       day == today ? _RowWeight.today : _RowWeight.plain,
@@ -686,7 +687,7 @@ class _LessonRow extends StatelessWidget {
         ? _weekdayAndDate(day)
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final large = HcLayout.largeTextOf(context);
     final weight = _weight(kind, day);
     final over = weight == _RowWeight.over;
@@ -824,7 +825,7 @@ class _ClassRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      groupClass.locationName,
+                      groupClass.placeLine,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                     const SizedBox(height: 6),

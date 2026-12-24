@@ -21,7 +21,7 @@ module PromoCodes
   # Minutes into the Singapore day, as a limit keeps a start time: 1050 -> "5:30 pm".
   def self.clock(minute) = format("%d:%02d %s", (minute / 60 - 1) % 12 + 1, minute % 60, minute < 720 ? "am" : "pm")
 
-  APPROVERS_ONLY = "Only the staff who approve payouts can make or stop a HiCoach code.".freeze
+  APPROVERS_ONLY = "Only staff named to approve payouts can make or stop a HiCoach code.".freeze
 
   # A HiCoach code, from what staff typed on the admin page (every value a string or nil). HiCoach pays for
   # it, so only the staff who approve payouts make one. Raises Admin::Refused with what to change.

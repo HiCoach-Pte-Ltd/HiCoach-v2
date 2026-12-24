@@ -34,6 +34,40 @@ module SkippedWeeks
       assert_equal week.id, boxing_day(at: t("2027-01-23 10:59")).id
     end
 
+    # Nothing is booked for the week, so its own page is where to pick again, not a new lesson at the booking page's price.
+    test "another time that came to nothing sends the parent back to the week's page while one can be picked, then to the booking page" do
+      travel_to now
+      CoachSport.create!(coach_profile: coach, sport: series.sport, hourly_rate_cents: 8000)   # his booking page is open
+      time = free_times(1).first
+      lesson = ask([ time ])
+      week, book = "/my/weeks/#{series_weeks(:chloe_dec_26_holiday).id}", "/my/coaches/daniel-reyes/book"
+      note = ->(kind) do
+        said = Push::Words.for(Notify.record(user: lisa, kind: kind, lesson: lesson, data: { starts_at: time.iso8601, ends_at: (time + 1.hour).iso8601 }))
+        [ said.body[/Pick .*/], said.address.split("?").first ]
+      end
+      button = ->(user) do
+        page = Student::LessonPage.new(Lesson.find(lesson.id), user, now: Time.current)
+        Student::App::Changes.other_times(page, week: page.skipped_week)&.fetch(:address)&.split("?")&.first
+      end
+      assert_nil button.(lisa), "it still waits"
+
+      lesson.update!(status: "declined")
+      pick = [ "Pick another time for the skipped week.", week ]
+      assert_equal [ pick, [ "Pick a new time for the skipped week.", week ], pick ], %w[booking_declined time_taken request_expired].map(&note)
+      assert_equal week, button.(lisa)
+
+      # Another time asked for since: the week is taken care of.
+      again = ask([ free_times(2).last ])
+      assert_equal [ "Pick another time on Daniel's booking page.", book ], note.("booking_declined")
+      Requests::TakeBack.new(lisa, again, now: now).call
+      assert_equal pick, note.("booking_declined")
+
+      travel_to t("2027-01-23 11:00")
+      assert_equal [ [ "Pick another time on Daniel's booking page.", book ], [ "Pick a new time on Daniel's booking page.", book ] ],
+                   %w[booking_declined time_taken].map(&note)
+      assert_equal book, button.(lisa)
+    end
+
     test "with travel time, a time next to another lesson is neither shown nor taken" do
       next_to_chloe = t("2027-01-02 10:00")   # Chloe's own lesson is at 11:00 that day
       assert_includes free_times(200), next_to_chloe
@@ -127,6 +161,7 @@ module SkippedWeeks
       times = free_times(3)
       assert_equal "book_times", refusal([]).code
       assert_equal "book_times", refusal([ nil ]).code
+      assert_equal [ "Pick at least one time.", "Pick no more than 12 times." ], [ refusal([]), refusal([ t("2026-12-15 07:00") ] * 13) ].map(&:message)
       assert_equal "slot_not_offered", refusal([ t("2026-12-15 03:00") ]).code
       assert_equal "slot_not_offered", refusal([ times.first, times.first ]).code
       assert_equal "slot_not_offered", refusal([ t("2027-01-20 07:00") ]).code, "more than 4 weeks ahead"
