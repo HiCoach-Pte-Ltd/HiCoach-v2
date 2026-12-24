@@ -10,6 +10,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/disagreement_files_test.dart'
@@ -566,7 +567,9 @@ void main() {
         expect(t.widget<FilledButton>(_send).onPressed, isNull);
         await _tap(t, find.text('Add a PDF'));
         expect(a.sentToBucket, hasLength(1));
+        final told = browserHistory(t);
         await _tap(t, _send);
+        expect(told.single.$2, isTrue, reason: "takes the form's place");
         expect(a.requests('PUT', _filesPath).single.data, {
           'file_ids': ['upload-1'],
         });

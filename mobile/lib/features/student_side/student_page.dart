@@ -14,6 +14,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -83,7 +84,8 @@ void openPage(BuildContext context, Sharing sharing, String url) {
 
 /// A lesson was found gone (`404`): says so in the API's [message] and goes
 /// back to Lessons, which no longer lists it. From a sheet, the sheet closes
-/// first. Does nothing once the page or sheet was left.
+/// first. Does nothing once the page or sheet was left. A browser's Back would
+/// find it gone again, so Lessons takes its place.
 void leaveGoneLesson(
   BuildContext context,
   String message, {
@@ -91,10 +93,9 @@ void leaveGoneLesson(
 }) {
   if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
-  final router = GoRouter.of(context);
   if (fromSheet) closeLessonSheet<Object>(context);
   sayNotice(messenger, message);
-  router.go(Routes.studentLessons);
+  openSaved(context, Routes.studentLessons);
 }
 
 /// Says [notice] in the bar at the bottom, over whichever page is on the
@@ -106,7 +107,10 @@ void sayNotice(ScaffoldMessengerState messenger, String notice) => messenger
 /// Goes back from the page at [page], unless the person already left it.
 void goBackFrom(GoRouter router, String page) {
   if (router.state.uri.path != page) return;
-  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+  leaveSaved(
+    router.routerDelegate.navigatorKey.currentContext!,
+    Routes.studentLessons,
+  );
 }
 
 /// Runs [change] on a lesson to its end, even if the person leaves [state]'s

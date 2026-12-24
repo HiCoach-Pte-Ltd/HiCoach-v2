@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import 'booking_steps.dart';
 import 'card_form.dart';
 import 'card_models.dart';
@@ -160,7 +161,9 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
       }
     }
     if (!mounted || !stillOpen(this) || !widget.closes) return;
-    if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
+    if (ref.read(cardScreenProvider).value?.owed == null) {
+      leaveSaved(context, Routes.studentAccount, true);
+    }
   });
 
   Future<void> _refresh() async {
@@ -617,8 +620,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
   AsyncNotifierProvider<PaymentScreenController, PaymentScreen> get _provider =>
       paymentScreenProvider(widget.path);
 
-  void _back() =>
-      context.canPop() ? context.pop() : context.go(Routes.studentCard);
+  void _back() => leavePage(context, Routes.studentCard);
 
   Future<void> _approve(PaymentScreen screen, CardForm form) async {
     if (_busy) return;
@@ -665,7 +667,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
     // Another lesson or place waits for the bank: its approval first, then
     // back from both.
     if (next != null && mounted && stillOpen(this)) await context.push(next);
-    if (stillOpen(this)) _back();
+    if (mounted && stillOpen(this)) leaveSaved(context, Routes.studentCard);
   }
 
   @override

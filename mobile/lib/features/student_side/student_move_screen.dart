@@ -13,6 +13,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
@@ -56,6 +57,8 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     _note.dispose();
     super.dispose();
   }
+
+  void _leaveSent() => leaveSaved(context, Routes.studentLesson(widget.id));
 
   void _leave() => context.canPop()
       ? context.pop()
@@ -128,7 +131,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           },
         ),
       );
-      if (open) _leave();
+      if (open) _leaveSent();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -142,7 +145,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
             .readAgain();
         if (now != null && now.buttons.move == null) {
           if (now.ownRequest == null) sayNotice(messenger, refusalMessage(e));
-          if (stillOpen(this)) _leave();
+          if (stillOpen(this)) _leaveSent();
           return;
         }
         if (saidOnceClosed(this, messenger, e)) return;

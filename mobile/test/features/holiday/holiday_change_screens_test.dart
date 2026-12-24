@@ -659,6 +659,26 @@ void main() {
     expect(find.text('Holiday dates changed'), findsNothing);
   });
 
+  testPhone("the browser's Back from new dates that are saved goes to "
+      'Schedule', (t) async {
+    final app = changeApp(previewReply: (_) => jsonReply(200, longerPreview()));
+    await openHoliday(t, app);
+    await t.tap(find.text('Change dates'));
+    await t.pumpAndSettle();
+    for (final day in ['Thu 24 Dec', 'Thu 31 Dec']) {
+      await t.tap(find.bySemanticsLabel(RegExp('^$day')));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new dates'));
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Set a holiday'), findsOneWidget);
+    expect(app.requestsTo('PATCH', christmasPath), hasLength(1));
+  });
+
   testPhone('a holiday that has started keeps its first day', (t) async {
     final app = changeApp(
       holidays: [

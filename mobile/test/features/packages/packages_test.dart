@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
 import '../../support/button_look.dart';
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
@@ -457,18 +458,7 @@ void main() {
 
   testPhone('with the keyboard, Continue hands the focus to Add package, and '
       "the list takes the form's place in the browser's history", (t) async {
-    final told = <(String, bool)>[];
-    final messenger = t.binding.defaultBinaryMessenger
-      ..setMockMethodCallHandler(SystemChannels.navigation, (call) async {
-        if (call.method == 'routeInformationUpdated') {
-          final to = call.arguments as Map<Object?, Object?>;
-          told.add((to['uri']! as String, to['replace']! as bool));
-        }
-        return null;
-      });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.navigation, null),
-    );
+    final told = browserHistory(t);
     final check = Completer<void>();
     final app = packagesApp(
       web: true,

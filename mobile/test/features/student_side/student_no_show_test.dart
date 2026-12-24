@@ -8,6 +8,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -213,7 +214,9 @@ void main() {
     'take-back button',
     (t) async {
       final app = await _open(t, _app());
+      final told = browserHistory(t);
       await _tap(t, _report);
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_posts(app).single.data, <String, dynamic>{});
       expect(_path(app), Routes.studentLesson(_id));
       expect(find.text(_notice), findsOneWidget);
