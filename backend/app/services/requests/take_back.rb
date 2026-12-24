@@ -28,10 +28,8 @@ module Requests
 
     # The record, taken back.
     def call
-      raise ArgumentError, "only the family that asked takes a request back" unless Family.member?(@user, @record)
-
       CoachLock.with(@coach) do
-        @record.reload
+        Family.member!(@user, @record.reload)
         next @record if taken_back_already?
 
         @record.is_a?(RecurringSeries) ? take_back_series : take_back_booking

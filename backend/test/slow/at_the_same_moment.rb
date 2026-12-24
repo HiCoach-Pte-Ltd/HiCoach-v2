@@ -547,6 +547,68 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   moments("a disagreement", happens: DISAGREED, at: "2027-01-05 09:00", now: "2027-01-08 09:00", ends: "2027-01-10 12:00") { ann_disagrees }
 
+  # --- a disagreement, as an account closes or is switched off ---------------------------------------------------
+
+  SHUT = [ "staff leave it", "staff decide for one side", "Ann closes her account", "Mia closes the account", "Ann's account is switched off", "Mia's account is switched off", "Mia is removed" ].freeze
+
+  # Staff decide it three days after the lesson, when nothing else is outstanding for either of them.
+  def decided_late(choice)
+    decides = ->(picked) { -> { Disagreements::Decide.new(Disagreement.sole, choice: picked, decision: "Both of you wrote.", by: User.find(@staff.id), now: now).call } }
+    closes = ->(id) { -> { Identity::CloseAccount.new(User.find(id), now: now).close!("CLOSE") } }
+    switches = ->(id) { -> { Admin::AccountSwitches.off(User.find(id), reason: "Asked to", by: User.find(@staff.id), now: now) } }
+    ann_id, mia_id = @ann.id, @mia.user_id
+    @after = -> { left_by_closing(ann_id) }
+    { "staff leave it" => decides.("unchanged"), "staff decide for one side" => decides.(choice),
+      "Ann closes her account" => closes.(ann_id), "Mia closes the account" => closes.(mia_id),
+      "Ann's account is switched off" => switches.(ann_id), "Mia's account is switched off" => switches.(mia_id),
+      "Mia is removed" => -> { Admin::CoachRemovals.remove(mia, reason: "Asked to", by: User.find(@staff.id), now: now) } }
+  end
+
+  # Nobody closes an account with credit in it or a lesson still to be charged.
+  def left_by_closing(ann_id)
+    return [] unless Identity::Access.closed?(User.find(ann_id))
+
+    [ ("Ann's account is closed with #{CreditBatch.all.sum(&:left_minutes)} minutes of credit" if CreditBatch.all.sum(&:left_minutes).positive?),
+      ("Ann's account is closed with a lesson still to be charged" if Lesson.exists?(status: "confirmed")) ].compact
+  end
+
+  # Ann's lesson, charged to her card, and she disagrees.
+  def charged_and_disagreed
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:05")
+    CardChargesJob.perform_now
+    Disagreements::Write.new(the_lesson, user: @ann, side: "student", text: "We played for 20 minutes.", now: now).call
+    decided_late("refunded-60")
+  end
+
+  # The same, paid with an hour of credit she was given: that hour comes back.
+  def paid_with_credit_and_disagreed
+    @ann = student("Ann")
+    CreditBatch.create!(payer: @ann, coach_profile: @mia, sport: @tennis, minutes: 60, source: "package", added_at: now, expires_on: Date.new(2027, 12, 1))
+    booked(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:05")
+    CardChargesJob.perform_now
+    Disagreements::Write.new(the_lesson, user: @ann, side: "student", text: "We played for 20 minutes.", now: now).call
+    decided_late("refunded-60")
+  end
+
+  # Mia said she wasn't there, and disagrees after all: staff can charge the lesson.
+  def not_there_and_disagreed
+    @ann = student("Ann")
+    booked(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 10:30")
+    NoShows::Report.new(@ann, the_lesson, now: now).call
+    NoShows::Answer.new(the_lesson, agree: true, now: now, by: @mia.user).call
+    travel_to t("2027-01-07 11:05")
+    Disagreements::Write.new(the_lesson, user: @mia.user, side: "coach", text: "I was on court 3.", now: now).call
+    decided_late("charged")
+  end
+
+  moments("a charged lesson, three days on", happens: SHUT, at: "2027-01-05 09:00", now: "2027-01-10 12:00", ends: "2027-01-13 12:00") { charged_and_disagreed }
+  moments("a lesson paid with credit, three days on", happens: SHUT, at: "2027-01-05 09:00", now: "2027-01-10 12:00", ends: "2027-01-13 12:00") { paid_with_credit_and_disagreed }
+  moments("a coach who wasn't there, three days on", happens: SHUT, at: "2027-01-05 09:00", now: "2027-01-10 12:00", ends: "2027-01-13 12:00") { not_there_and_disagreed }
+
   private
 
   def try(at, happens_at, ends, pair, &world)

@@ -154,7 +154,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_lesson_path(lesson)
     assert_match(/Given back to the card\s*S\$80, sent to the card/, money_section)
-    assert_match(/Off the coach for what went back to the card\s*-S\$80\b/, money_section)
+    assert_match(/Off the coach after HiCoach's decision\s*-S\$80\b/, money_section)
     assert_match(/Coach's earning in all\s*-S\$3\.88/, money_section)
   end
 

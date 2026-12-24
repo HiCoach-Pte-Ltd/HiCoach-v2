@@ -76,5 +76,22 @@ module Student
       assert_equal "You are away on 14 Jan. You also have a lesson with Mei on Thu 14 Jan, 9:00 am.",
                    line("2027-01-14 09:00", user: users(:marcus), learner: learners(:marcus))
     end
+
+    test "a coach who books for themself reads what they teach then, also at their first booking; for their child they don't" do
+      create_confirmed(learner: :marcus, coach_profile: daniel, starts_at: t("2027-01-14 09:00"), ends_at: t("2027-01-14 10:00"))
+      group = GroupClass.create!(coach_profile: daniel, sport: sports(:tennis), starts_at: t("2027-01-16 09:00"), ends_at: t("2027-01-16 10:00"),
+                                 location_name: "Kallang", capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      first = Learner.new(user: daniel.user, name: daniel.user.name)
+      own = ->(*starts, learner: first) { line(*starts, user: daniel.user, learner: learner, coach: mei) }
+      assert_equal "You also have a lesson with Marcus on Thu 14 Jan, 9:00 am and a class to teach on Sat 16 Jan, 9:00 am.",
+                   own.("2027-01-14 09:30", "2027-01-16 08:30")
+      assert_nil own.("2027-01-14 10:00", "2027-01-14 08:00")
+
+      GuardianLink.create!(parent: daniel.user, learner: chloe)
+      assert_nil own.("2027-01-14 09:30", learner: chloe)
+      Lesson.where(coach_profile: daniel, starts_at: t("2027-01-14 09:00")).update_all(status: "cancelled")
+      group.update!(status: "cancelled")
+      assert_nil own.("2027-01-14 09:30", "2027-01-16 08:30")
+    end
   end
 end
