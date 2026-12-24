@@ -39,6 +39,12 @@ class BlockedWordsTest < ActionDispatch::IntegrationTest
         assert_select "textarea", text: /You banana, Daniel/
         assert_includes response.body, ERB::Util.html_escape(asks("banana"))
 
+        # Nor hidden in a link, where a browser reads %62 as "b".
+        [ "https://example.com/banana", "https://example.com/?q=%62an%61na" ].each do |link|
+          post "/api/v1/student/chats/daniel-reyes/messages", params: { text: "See #{link}" }, headers: auth(:lisa), as: :json
+          assert_equal asks("banana"), response.parsed_body.dig("error", "message"), link
+        end
+
         post "/api/v1/student/chats/daniel-reyes/messages", params: { text: "banana" }, headers: auth(:lisa), as: :json
         assert_response :unprocessable_entity
         assert_equal [ "invalid_message", asks("banana") ], response.parsed_body["error"].values_at("code", "message")

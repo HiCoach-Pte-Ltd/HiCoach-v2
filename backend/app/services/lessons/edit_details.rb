@@ -15,6 +15,9 @@ module Lessons
   # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
   # asked for it, and the coach would be shown money that never comes. A lesson whose money Airwallex has taken already
   # keeps the charge it was paid with (Payments::TakenEarly).
+  #
+  # Whoever pays for a booked lesson is told where it is now when its place, or its court or meeting point, changes
+  # (lesson_place_changed, once for all the lessons changed). For a lesson whose charge changes, the notice above says it.
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -25,11 +28,30 @@ module Lessons
     SCOPES = %w[this_lesson all_later].freeze
     EDITABLE_STATUSES = %w[confirmed waiting_for_student].freeze
 
-    def initialize(coach_profile, lesson, params, now:)
+    # The distance charge before and after, of the first lesson whose charge changed, for staff's notice. Later only: the
+    # lesson itself keeps its charge, because its money was taken already.
+    attr_reader :new_charge
+
+    # A note the coach's screen showed (shown) reads otherwise by now: it was rewritten on another phone. Nothing is
+    # changed. notes: { note_for_student: "Bring water" }, as each reads now.
+    class NoteChanged < ::Requests::Refused
+      attr_reader :notes
+
+      def initialize(notes)
+        @notes = notes
+        super("note_changed", Copy.changed_since("you", "on another phone or computer"))
+      end
+    end
+
+    # params[:shown] ({ note_for_student:, private_note: }): the notes sent, as the screen showed them. An older app
+    # doesn't send it, and its notes are saved as before.
+    # by_hicoach: staff change it (Admin::ChangeLesson), who tell of the new place and its charge themselves.
+    def initialize(coach_profile, lesson, params, now:, by_hicoach: false)
       @coach = coach_profile
       @lesson = lesson
       @params = params
       @now = now
+      @by_hicoach = by_hicoach
     end
 
     # The lessons changed.
@@ -38,12 +60,19 @@ module Lessons
         @lesson.reload
         series = series_changed
         changes = read_changes
+        check_notes!(changes)
         lessons = [ @lesson, *(later(series) if series) ]
         charges = lessons.map { surcharge_changes(_1, changes) }
         series_charge = surcharge_changes(series, changes) if series
         repriced = repriced(lessons, charges)
         check_card!(repriced)
-        tell_payer(repriced) if repriced.any?
+        @new_charge = repriced.first&.then do |lesson, charge|
+          { was_surcharge_cents: lesson.surcharge_cents, surcharge_cents: charge[:surcharge_cents], surcharge_later_only: lesson != @lesson }
+        end
+        unless @by_hicoach
+          tell_payer(repriced, changes) if repriced.any?
+          tell_place(lessons - repriced.map(&:first), changes)
+        end
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         lessons
@@ -67,7 +96,9 @@ module Lessons
 
     # The weekly lesson that changes too, or nil for this lesson only.
     def series_changed
-      refuse("not_editable") unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+      unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+        raise ::Requests::Refused.new("not_editable", Copy.lesson_refusal("not_editable", @lesson))
+      end
       scope = @params[:scope].presence || "this_lesson"
       series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
       refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
@@ -96,6 +127,21 @@ module Lessons
       end
       changes.merge!(place_changes(changes)) if PLACE_PARAMS.any? { @params.key?(_1) }
       changes
+    end
+
+    def check_notes!(changes)
+      shown = @params[:shown]
+      return unless shown.respond_to?(:key?)
+
+      before = ::Coach::PreviousNotes.new(@lesson, now: @now)
+      now = { note_for_student: -> { before.note_for_student }, private_note: -> { before.private_note } }.filter_map do |key, previous|
+        column = FIELDS.dig(key, 0)
+        next unless changes.key?(column) && shown[key].is_a?(String)
+
+        note = (@lesson[column].presence || previous.call&.text).to_s
+        [ key, note.presence ] unless [ shown[key].strip, changes[column] ].include?(note.strip)
+      end.to_h
+      raise NoteChanged, now if now.any?
     end
 
     # The place the words were picked as, and the "Court or meeting point" line. New words need a
@@ -142,14 +188,31 @@ module Lessons
     end
 
     # repriced: [[lesson, its new charge]], the first being the earliest. Called before they are saved.
-    def tell_payer(repriced)
+    def tell_payer(repriced, changes)
       lesson, charge = repriced.first
       return unless lesson.payer
 
       Notify.record(user: lesson.payer, kind: "distance_charge_changed", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: repriced.size,
                             old_cents: lesson.surcharge_cents, new_cents: charge[:surcharge_cents],
-                            coach_name: @coach.user.name })
+                            coach_name: @coach.user.name, **place_of(lesson, changes) })
+    end
+
+    # lessons: those whose charge stays, the earliest first. Called before they are saved. A lesson link nobody has
+    # accepted shows its place itself.
+    def tell_place(lessons, changes)
+      moved = lessons.select { _1.status == "confirmed" && _1.payer && place_of(_1, changes) != place_of(_1) }
+      return if moved.empty?
+
+      lesson = moved.first
+      Notify.record(user: lesson.payer, kind: "lesson_place_changed", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: moved.size, coach_name: @coach.user.name,
+                            was_location_name: lesson.location_name, **place_of(lesson, changes) })
+    end
+
+    # The lesson's place, and its court or meeting point, once the changes are saved.
+    def place_of(lesson, changes = {})
+      %i[location_name location_detail].to_h { |column| [ column, changes.fetch(column, lesson[column]).presence ] }
     end
 
     def later(series)

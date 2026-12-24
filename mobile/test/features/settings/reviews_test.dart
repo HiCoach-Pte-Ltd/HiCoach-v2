@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -142,6 +143,7 @@ void main() {
       );
       await _open(t, app);
       expect(find.text("Couldn't load your reviews."), findsOneWidget);
+      expect(find.text('Reviews'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('reviews-retry')));
       await t.pumpAndSettle();
       expect(find.text('Lisa M.'), findsOneWidget);
@@ -321,6 +323,20 @@ void main() {
       expect(find.text(_reported), findsNothing);
     });
 
+    testPhone(
+      'an answer the app can\'t read doesn\'t blame the connection: the '
+      'report may have been sent',
+      (t) async {
+        final app = _app(report: () => jsonReply(200, {'review': 'sent'}));
+        await _open(t, app);
+        await _openSheet(t);
+        await t.tap(_send);
+        await t.pumpAndSettle();
+        expect(_send, findsOneWidget);
+        expect(find.text(unreadableAnswer), findsOneWidget);
+      },
+    );
+
     testPhone('closed before the answer, the list stays and says it was sent', (
       t,
     ) async {
@@ -397,7 +413,7 @@ void main() {
       findsOneWidget,
     );
     final report = t.getSemantics(_reportLisa).getSemanticsData();
-    expect(report.label, 'Report');
+    expect(report.label, 'Report the review by Lisa M.');
     expect(report.flagsCollection.isButton, isTrue);
     expect(t.getSize(_reportLisa).height, greaterThanOrEqualTo(48));
 

@@ -12,8 +12,8 @@ import 'review_widgets.dart';
 import 'student_providers.dart';
 
 // Reporting a review or a coach's profile to HiCoach (docs/api/README.md,
-// "Reporting a review or a coach's profile"). Every word but a lost
-// connection is the API's.
+// "Reporting a review or a coach's profile"). Every word but the
+// app's own for an answer that is lost or can't be read is the API's.
 
 /// A reason, then the button that sends it. It pops with the server's line
 /// ([onSend]'s answer); a refusal stays in the sheet, with what was typed
@@ -46,14 +46,13 @@ class _ReportSheetState extends State<ReportSheet> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    const other = "Couldn't send. Check your connection and try again.";
     try {
       final line = await widget.onSend(_reason.text);
       if (saidOnceClosed(this, messenger, line) || !mounted) return;
       closeLessonSheet(context, line);
     } on Object catch (e) {
-      if (saidOnceClosed(this, messenger, e, other: other)) return;
-      setState(() => _error = refusalMessage(e, other: other));
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

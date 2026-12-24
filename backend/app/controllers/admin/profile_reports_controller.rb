@@ -6,12 +6,14 @@ module Admin
     LIST_SIZE = 100
     VIEWS = %w[reported dealt_with].freeze
 
-    # GET /profile_reports?view=reported|dealt_with
+    # GET /profile_reports?view=reported|dealt_with, the second a page at a time (&page=2)
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "reported"
       @reported_count = ProfileReport.not_dealt_with.count
-      reports = @view == "reported" ? ProfileReport.not_dealt_with.order(:created_at, :id) : ProfileReport.dealt_with.order(dealt_with_at: :desc, id: :desc)
-      @reports = reports.includes(:dealt_with_by, reporter: :coach_profile, coach_profile: :user).limit(LIST_SIZE)
+      reports = ProfileReport.includes(:dealt_with_by, reporter: :coach_profile, coach_profile: :user)
+      @reports = if @view == "reported" then reports.not_dealt_with.order(:created_at, :id).limit(LIST_SIZE)
+      else in_pages(reports.dealt_with.order(dealt_with_at: :desc, id: :desc))
+      end
     end
 
     # POST /profile_reports/:id/dealt_with

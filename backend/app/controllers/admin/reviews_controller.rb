@@ -13,33 +13,41 @@ module Admin
     TYPED_MAX = ReviewReport::REASON_MAX * 2
     TYPED_BYTES = 1_500
 
-    # GET /reviews?view=reported|dealt_with
+    # GET /reviews?view=reported|dealt_with, the second a page at a time (&page=2)
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "reported"
       @reported_count = ReviewReport.open.count
       reports = ReviewReport.includes(:handled_by, reporter: :coach_profile, review: [ { author: :coach_profile }, { coach_profile: :user } ])
-      reports = @view == "reported" ? reports.open.order(:created_at, :id) : reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc)
-      @reports = reports.limit(LIST_SIZE)
+      @reports = if @view == "reported" then reports.open.order(:created_at, :id).limit(LIST_SIZE)
+      else in_pages(reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc))
+      end
     end
 
     # POST /reviews/:id/hide {reason, from}
     def hide
       review = Review.find(params[:id])
       ::Reviews::Hide.call(review: review, staff: current_staff, reason: params[:reason], now: Time.current)
-      redirect_to back_to(review), notice: "Review hidden."
+      # A colleague may have hidden it from another page since: theirs is the reason that is kept.
+      theirs = review.hidden_by != current_staff || review.hidden_reason != ::Reviews.reason(params[:reason])
+      return redirect_to(back_to(review), notice: "Review hidden.") unless theirs
+
+      redirect_to back_to(review), alert: "Already hidden by #{review.hidden_by&.name} on #{sg_time(review.hidden_at)}: " \
+                                          "#{review.hidden_reason.to_s.delete_suffix('.')}. The reason you typed wasn't kept."
     rescue ::Requests::Refused => e
       # What was typed comes back in that review's reason field.
       flash[:hide_review_id] = review.id
       typed = params[:reason].to_s.first(TYPED_MAX)
       flash[:hide_reason] = typed if typed.to_json.bytesize <= TYPED_BYTES
-      redirect_to back_to(review), alert: e.message
+      redirect_to back_to(review), **refusal(e, field: :reason)
     end
 
     # POST /reviews/:id/show_again {from}
     def show_again
       review = Review.find(params[:id])
       ::Reviews::Show.call(review: review, staff: current_staff, now: Time.current)
-      redirect_to back_to(review), notice: "Review shown again."
+      shown = review.moderations.where(action: "shown").order(:created_at).last
+      redirect_to back_to(review), notice: shown.nil? || shown.staff == current_staff ? "Review shown again."
+                                           : "Already shown again by #{shown.staff.name} on #{sg_time(shown.created_at)}."
     end
 
     # POST /review_reports/:id/leave {from}

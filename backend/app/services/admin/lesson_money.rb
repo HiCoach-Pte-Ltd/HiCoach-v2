@@ -27,24 +27,35 @@ module Admin
       UnpaidCharge::NOBODY => "let go when HiCoach decided a disagreement", UnpaidCharge::CREDIT => "paid with a renewed package's credit"
     }.freeze
 
+    IN_OLD_APP = "Cancelled in the old app: look there for its payment".freeze
+
     def initialize(lesson)
       @lesson = lesson
     end
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
-    def lines = [ *payer_lines, *earnings ]
+    def lines = [ *payer_lines, *left_over, *disputes, *earnings ]
 
     # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
     def payer_lines
-      [ *old_app, *to_give_back, *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back ]
+      [ *old_app, *promo, *to_give_back, *owed, *waiting, *held, *hold_lost, *charged, *credit, *refunds, *credit_back ]
     end
 
     private
 
-    # A lesson moved from the old app has no payment records here: whether the old app was paid for it.
+    # A lesson moved from the old app has no payment records here: whether the old app was paid for it, or where to look.
     def old_app
-      paid = Copy.old_app_paid(@lesson)
+      paid = Copy.old_app_paid(@lesson) || (IN_OLD_APP if @lesson.cancellation&.in_old_app?)
       Line.new("Payment", paid) if paid
+    end
+
+    # "HALF10, the coach's own: S$40 off S$80", as the student's page says it: why less than the price was charged, or nothing.
+    def promo
+      return if @lesson.promo_code.nil? || @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
+
+      off = Lessons::Payment.new(@lesson, now: Time.current).promo_off_in_all_cents
+      whose = @lesson.promo_code.hicoach? ? "HiCoach's" : "the coach's own"
+      Line.new("Promo code", "#{@lesson.promo_code.code}, #{whose}: #{Copy.money(off)} off #{Copy.money(@lesson.price_cents)}") if off.positive?
     end
 
     # The old app took the money and the coach didn't show up. Its price here is worked out from what the old app asked.
@@ -69,7 +80,7 @@ module Admin
     end
 
     def waiting
-      payment = @lesson.card_payments.find { _1.status == "needs_action" }
+      payment = @lesson.card_payments.find { _1.status == "needs_action" && _1.left_over_payment.nil? }
       Line.new("Waiting for the bank's approval", Copy.money(payment.amount_cents)) if payment
     end
 
@@ -79,6 +90,16 @@ module Admin
       return Line.new("Taken from the card before the lesson", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
 
       Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
+    end
+
+    # Lost close to a lesson that is still to come (LostHold): both sides read it in the app.
+    def hold_lost
+      lost = @lesson.lost_hold
+      return unless lost&.unresolved?(Time.current)
+
+      answer = lost.waiting? ? "The coach hasn't said yet whether to teach it" : "The coach teaches it, and the card is tried again when it ends"
+      Line.new(label: "Can't be held on the card", value: "#{Copy.money(lost.card_payment.amount_cents)}. #{answer}", at: lost.card_payment.settled_at,
+               word: "since")
     end
 
     def charged
@@ -99,12 +120,20 @@ module Admin
       elsif Credits::Settle.gone_back?(@lesson) then "Credit held, then given back"
       else "Paid with credit"
       end
-      Line.new(label, Copy.duration(minutes))
+      Line.new(label, [ Copy.duration(minutes), from_old_app ].compact.join(", "))
+    end
+
+    # Why a coach has no earning for it: moved credit adds nothing to the wallet.
+    def from_old_app
+      moved = @lesson.credit_uses.map { _1.credit_batch.source == "moved" }
+      return if moved.none?
+
+      moved.all? ? "from the old app" : "partly from the old app"
     end
 
     def refunds
       @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
-        Line.new(label: "Given back to the card", value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
+        Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end
 
@@ -113,11 +142,39 @@ module Admin
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
     end
 
+    # What was taken for this lesson and paid for nothing: it waits on the Unpaid page until staff have settled it.
+    # Not among the payer's lines: it is between HiCoach and the student.
+    def left_over
+      @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
+        value = "#{Copy.money(left.amount_cents)}: #{left.why}"
+        next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
+
+        Line.new("Left over, to settle on the Unpaid page", value, left.created_at)
+      end
+    end
+
+    # Not among the payer's lines: a dispute's evidence page says it itself, above the lesson's money.
+    def disputes
+      @lesson.card_payments.flat_map(&:card_disputes).sort_by(&:opened_at).map do |dispute|
+        Line.new(label: "Disputed with their bank", value: "#{Copy.money(dispute.amount_cents)}. #{dispute.standing}", at: dispute.opened_at, word: "since")
+      end
+    end
+
     def earned = CoachEarning.where(lesson: @lesson).to_a
+
+    # A lesson cancelled for weather is charged too, and isn't anyone's late cancellation.
+    # Credit can come from a card payment taken early, with no package behind it: "from credit", as the coach's wallet says.
+    def earning_label(earning)
+      source = earning.source
+      return "Coach's earning for the lesson cancelled for weather" if source == "cancellation_charge" && @lesson.cancellation&.reason == "weather"
+      return "Coach's earning from credit" if source == "package_credit_used" && earning.package_purchase&.package? == false
+
+      EARNING_LABELS.fetch(source, source.tr("_", " ").capitalize)
+    end
 
     def earnings
       rows = earned.sort_by { [ _1.earned_at, _1.id ] }
-      lines = rows.map { Line.new(EARNING_LABELS.fetch(_1.source, _1.source.tr("_", " ").capitalize), Copy.signed_money(_1.amount_cents), _1.earned_at) }
+      lines = rows.map { Line.new(earning_label(_1), Copy.signed_money(_1.amount_cents), _1.earned_at) }
       lines << Line.new("Coach's earning in all", Copy.signed_money(rows.sum(&:amount_cents))) if rows.size > 1
       lines
     end

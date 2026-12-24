@@ -9,6 +9,7 @@ import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:dio/dio.dart' show ResponseBody;
+import 'package:hi_coach/core/widgets/pressable.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,6 +87,51 @@ void main() {
       expect(_cut(t, l), isFalse, reason: '$l is cut');
     }
   });
+
+  // At 320 "Messages" read "Message" (23 Dec 2026).
+  for (final width in [320.0, 360.0, 390.0]) {
+    for (final text in [1.0, 1.3, 2.0]) {
+      testWidgets('both tab bars draw every word whole and full size at $width '
+          'wide, $text text', (t) async {
+        _phone(t, width, 568, text: text);
+        await t.runAsync(loadAppFonts);
+        for (final (name, bar, labels) in [
+          (
+            'coach',
+            HcTabBar(currentIndex: 3, onSelected: (_) {}, unreadMessages: 12),
+            ['Home', 'Schedule', 'Students', 'Messages', 'Wallet'],
+          ),
+          (
+            'student',
+            HcStudentTabBar(currentIndex: 2, onSelected: (_) {}),
+            ['Home', 'Lessons', 'Messages', 'Account'],
+          ),
+        ]) {
+          await t.pumpWidget(RepaintBoundary(child: _bar(bar)));
+          await _shot(t, '$name-tab-bar-${width.toInt()}-$text');
+          expect(t.takeException(), isNull);
+          var right = 0.0;
+          for (final l in labels) {
+            final word = find.text(l);
+            // As wide on the screen as the word is: neither cut nor shrunk.
+            final needs = t
+                .renderObject<RenderParagraph>(word)
+                .getMaxIntrinsicWidth(double.infinity);
+            final drawn = t.getRect(word);
+            expect(drawn.width, moreOrLessEquals(needs, epsilon: 0.5));
+            expect(drawn.left, greaterThanOrEqualTo(right), reason: l);
+            right = drawn.right;
+            final tab = find.ancestor(
+              of: word,
+              matching: find.byType(HcPressable),
+            );
+            expect(t.getSize(tab).width, greaterThanOrEqualTo(44), reason: l);
+          }
+          expect(right, lessThanOrEqualTo(width));
+        }
+      });
+    }
+  }
 
   testWidgets('the sign-in screen scrolls at 200% text on a 320 by 640 phone', (
     t,

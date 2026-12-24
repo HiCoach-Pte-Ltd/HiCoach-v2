@@ -81,12 +81,32 @@ module StudentHolidays
       assert_not Notification.exists?(kind: "week_skipped")
     end
 
+    test "with lessons with two coaches, each coach is told only of their own" do
+      mei = create_confirmed(learner: :chloe, coach_profile: coach_profiles(:mei), payer: lisa,
+                             starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
+      set
+      assert_equal "cancelled", mei.reload.status
+      starts = ->(user) { told.find_by!(user: user).data["lessons"].map { _1["starts_at"] } }
+      assert_equal %w[2026-12-19T11:00:00+08:00 2027-01-02T11:00:00+08:00], starts.(daniel)
+      assert_equal %w[2026-12-20T09:00:00+08:00], starts.(coach_profiles(:mei).user)
+      assert_empty told.find_by!(user: coach_profiles(:mei).user).data["skipped_dates"]
+    end
+
     test "a lesson inside the coach's cancellation window is still charged, with no penalty point" do
       set(from: "2026-12-12", to: "2026-12-13")
       c = lessons(:chloe_today).reload.cancellation
       assert_equal [ "student_holiday", true, true, true ], [ c.reason, c.inside_window, c.charged?, c.late? ]
       assert_equal 0, PenaltyPoint.count
       assert_equal [ true ], told.sole.data["lessons"].map { _1["charged"] }
+    end
+
+    test "a late lesson a promo code paid for in full isn't said to be charged; one its credit pays for is" do
+      code = PromoCode.create!(code: "FREE2", coach_profile: coach, percent_off: 100)
+      lessons(:chloe_today).update!(rate_cents: 8000, reserved_credit_minutes: 0, promo_code: code)
+      set(from: "2026-12-12", to: "2026-12-13")
+      assert_equal "Lisa set a holiday for Chloe, Sat 12 – Sun 13 Dec. Cancelled Sat 12 Dec. " \
+                   "The lesson on Sat 12 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", Push::Words.for(told.sole).body
+      assert_nil Lessons::Payment.new(lessons(:chloe_today).tap { _1.reserved_credit_minutes = 60 }, now: now).late_free_code
     end
 
     test "no lesson is made in the holiday afterwards, and the weekly lesson carries on after it" do
@@ -113,6 +133,14 @@ module StudentHolidays
       set(marcus, [ learners(:marcus) ], from: "2026-12-20", to: "2026-12-21")
       assert_equal [ "cancelled", "request_withdrawn" ], [ booking.reload.status, booking.cancellation.reason ]
       assert_not_includes Coach::Requests.waiting_bookings(coach), booking
+    end
+
+    test "a booking in the dates that somebody else pays for is left for them" do
+      mine, theirs = [ users(:marcus), users(:priya) ].map.with_index do |payer, i|
+        create_request(learner: :marcus, payer: payer, starts_at: t("2026-12-21 13:00") + i.days, ends_at: t("2026-12-21 14:00") + i.days)
+      end
+      set(users(:marcus), [ learners(:marcus) ])
+      assert_equal %w[cancelled waiting_for_coach], [ mine, theirs ].map { _1.reload.status }
     end
 
     test "dates that can't be a holiday, nobody ticked and a second holiday over the same days are refused" do

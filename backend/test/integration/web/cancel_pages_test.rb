@@ -61,7 +61,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{today.id}/cancel", params: { scope: "all_later" }
     end
     assert_includes response.body, "Cancel every lesson from Sat 12 Dec?"
-    assert_includes response.body, "Your Saturday 11:00 am lessons with Daniel stop"
+    assert_includes response.body, "Chloe&#39;s Saturday 11:00 am lessons with Daniel stop"
     assert_includes response.body, "Sat 19 Dec, 11:00 am"
     assert_includes response.body, "Sat 2 Jan, 11:00 am"
     assert_includes response.body, "Cancel these 3 lessons"
@@ -148,7 +148,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson" }
       follow_redirect!
     end
-    assert_includes response.body, "That lesson can&#39;t be cancelled: it has started, or it isn&#39;t booked."
+    assert_includes response.body, "This lesson is already cancelled."
     assert_equal 1, Cancellation.where(lesson: dec_19).count
   end
 
@@ -246,7 +246,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Every Thursday"
       assert_not_includes response.body, "Every Saturday"
       get "/home/lessons/#{dec_19.id}/cancel", params: { scope: "all_later" }
-      assert_includes response.body, "Your Thursday 7:00 pm lessons with Daniel stop"
+      assert_includes response.body, "Chloe&#39;s Thursday 7:00 pm lessons with Daniel stop"
     end
   end
 

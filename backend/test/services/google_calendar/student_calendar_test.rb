@@ -71,6 +71,20 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
     end
   end
 
+  test "nobody else's lesson or class goes into it, not even their own coach's others" do
+    google do |fake|
+      theirs = create_confirmed(learner: :marcus, starts_at: t("2026-12-17 07:00"), ends_at: t("2026-12-17 08:00"))
+      group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-18 18:00"),
+                                       ends_at: t("2026-12-18 19:30"), location_name: "Kallang Tennis Centre", capacity: 6,
+                                       min_students: 1, rates: (1..6).to_h { [ _1.to_s, 5000 ] })
+      GroupClassPlace.create!(group_class: group_class, learner: learners(:marcus), payer: users(:marcus))
+      write
+      assert_not_empty fake.titles(calendar)
+      assert_not connection.calendar_events.exists?(record_id: [ theirs.id, group_class.id ])
+      assert_empty fake.titles(calendar).grep_v(/Chloe/)
+    end
+  end
+
   test "an event the student deletes stays deleted, even when the lesson moves, and nobody is told" do
     google do |fake|
       lesson = chloe_wednesday
@@ -100,6 +114,24 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
       write
       assert_not shown?(lesson)
       assert_not fake.made.fetch(calendar).key?(event_id)
+    end
+  end
+
+  test "an event the student makes repeat is left, every day of it, until the lesson changes" do
+    google do |fake|
+      write
+      lesson = lessons(:chloe_today)
+      event_id = row_for(lesson).google_event_id
+      fake.coach_repeats(calendar, event_id)
+      fake.writes.clear
+      2.times { write }
+      assert_empty fake.writes
+
+      lesson.update!(title: "Volleys")
+      write
+      assert_not fake.made.fetch(calendar).key?(event_id)
+      event = fake.made.fetch(calendar).fetch(row_for(lesson).google_event_id)
+      assert_equal [ false, "[HiCoach] Chloe's Volleys with Daniel" ], [ event.repeats, event.summary ]
     end
   end
 

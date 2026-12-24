@@ -31,12 +31,39 @@ class FamilyTest < ActiveSupport::TestCase
     assert Family.member?(tom, dec_19)
     assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_not Family.member?(users(:alex), dec_19)
+    # Alex has a login of his own, so his lessons are his alone.
+    GuardianLink.create!(parent: tom, learner: learners(:alex))
+    assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_equal [ lisa, nil ], [ Family.payer_for(tom, dec_19), Family.payer_for(lisa, dec_19) ]
 
     # A lesson Tom pays for is Lisa's to see as well.
     dec_19.update!(payer: tom)
     assert_includes Family.lessons(lisa), dec_19
     assert_equal tom, Family.payer_for(lisa, dec_19)
+  end
+
+  test "the parent who pays is told what a late cancellation by the other parent costs them, and why" do
+    cost = -> { told.order(:created_at).last.data["cost_line"] }
+    dec_19.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    Lessons::CancelByStudent.new(tom, dec_19, scope: "this_lesson", now: now).call
+    assert_nil cost.call, "a week before, it is free"
+
+    today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    Lessons::CancelByStudent.new(tom, today, scope: "this_lesson", now: now, note: "Fever").call
+    assert_equal "It was less than 24 hours before the lesson, so you pay S$80 and get no credit.", cost.call
+    assert_not told.order(:created_at).last.data.key?("note"), "what Tom wrote is for the coach"
+    assert_match(/\ATom cancelled Chloe's lesson on Sat 12 Dec, 11:00 am. It was less than 24 hours before the lesson, so you pay S\$80 and get no credit.\z/,
+                 Push::Words.for(told.order(:created_at).last).body)
+    assert_not Notification.find_by!(user: daniel, kind: "lesson_cancelled_by_student", lesson: today).data.key?("cost_line")
+  end
+
+  test "two late lessons cancelled at once are named one by one: what is charged, and what a promo code paid for in full" do
+    code = PromoCode.create!(code: "FREE2", coach_profile: coach, percent_off: 100)
+    today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    dec_19.update!(starts_at: t("2026-12-13 08:00"), ends_at: t("2026-12-13 09:00"), rate_cents: 8000, reserved_credit_minutes: 0, promo_code: code)
+    Lessons::CancelByStudent.new(tom, today, scope: "all_later", now: now).call
+    assert_equal "Tom cancelled Chloe's weekly lessons from Sat 12 Dec on. The lesson on Sat 12 Dec is a late cancellation, so it is charged. " \
+                 "The lesson on Sun 13 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", Push::Words.for(told.sole).body
   end
 
   test "a parent who is removed sees Chloe's lessons no more" do
@@ -152,6 +179,22 @@ class FamilyTest < ActiveSupport::TestCase
     answer(ask(tom, t("2026-12-13 09:00")), by: daniel, accept: false)
     assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "reschedule_declined", lesson: dec_19).map(&:user).sort_by(&:id)
     assert_equal t("2026-12-19 11:00"), dec_19.reload.starts_at
+  end
+
+  test "the time Tom asked for goes to someone else: both parents hear it, and the lesson stays" do
+    request = ask(tom, t("2026-12-13 09:00"))
+    booking = create_request(learner: :marcus, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"))
+    Requests::AcceptBooking.new(coach, booking, now: now).call
+    assert_equal [ "declined", t("2026-12-19 11:00") ], [ request.reload.status, dec_19.reload.starts_at ]
+    assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "time_taken", lesson: dec_19).map(&:user).sort_by(&:id)
+  end
+
+  test "both parents hear what Daniel says to a weather report, whoever made it" do
+    { "weather_report_accepted" => [ today, true ], "weather_report_declined" => [ dec_19, false ] }.each do |kind, (lesson, agree)|
+      Weather::StudentReport.new(tom, lesson, stopped_at: nil, now: lesson.starts_at - 1.hour).call
+      Weather::AnswerStudentReport.new(lesson, agree: agree, now: lesson.starts_at - 50.minutes, by: daniel).call
+      assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: kind, lesson: lesson).map(&:user).sort_by(&:id)
+    end
   end
 
   test "Tom answers Daniel's request to move a lesson, and Lisa is told" do

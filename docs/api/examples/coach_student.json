@@ -34,10 +34,13 @@
       "learner_age": "9 this year",
       "payer_name": "Lisa Moh",
       "location_name": "Bishan court 2",
+      "place_line": "Bishan court 2",
       "private_note": null,
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "expired": false,
+      "new_student_title": null,
       "weather_stopped": false,
       "rain": null,
       "money": null,
@@ -47,6 +50,7 @@
       "reschedule": null
     }
   ],
+  "coming_up_classes": [],
   "history": {
     "lessons": [
       {
@@ -54,6 +58,7 @@
         "starts_at": "2026-12-08T16:00:00+08:00",
         "ends_at": "2026-12-08T17:00:00+08:00",
         "location_name": "Bishan court 2",
+        "class_title": null,
         "outcome": "S$76.12 earned"
       },
       {
@@ -61,6 +66,7 @@
         "starts_at": "2026-12-05T09:00:00+08:00",
         "ends_at": "2026-12-05T10:00:00+08:00",
         "location_name": null,
+        "class_title": null,
         "outcome": "Cancelled by Lisa"
       },
       {
@@ -68,6 +74,7 @@
         "starts_at": "2026-11-28T09:00:00+08:00",
         "ends_at": "2026-11-28T10:00:00+08:00",
         "location_name": "Bishan court 2",
+        "class_title": null,
         "outcome": "S$76.12 late cancel"
       },
       {
@@ -75,6 +82,7 @@
         "starts_at": "2026-11-21T09:00:00+08:00",
         "ends_at": "2026-11-21T10:00:00+08:00",
         "location_name": "Bishan court 2",
+        "class_title": null,
         "outcome": "Rained off"
       }
     ],

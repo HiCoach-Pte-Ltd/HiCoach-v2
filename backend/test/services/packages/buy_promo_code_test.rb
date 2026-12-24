@@ -285,6 +285,17 @@ module Packages
       end
     end
 
+    test "another code typed while the bank is waited for is the one that comes off, not the code kept" do
+      ten = code("TENPC", percent_off: 10)
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_raises(Requests::Refused) { buy("SUMMER").call }
+        setup = buy("TENPC").start
+        # 10% of S$955 is S$95.50, so S$859.50; SUMMER would make it S$915.
+        assert_equal [ 85_950, 0, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses, uses(ten) ]
+      end
+    end
+
     test "a kept code never comes off a price the student didn't press: the package's price changed while the bank was waited for" do
       ten = code("TENPC", percent_off: 10)
       with_payments do |fake|
@@ -398,6 +409,26 @@ module Packages
         assert_equal 0, uses
         setup = buy(nil).start
         assert_equal 95_500, fake.intent(setup[:intent_id]).amount_cents
+      end
+    end
+
+    test "after those 2 days the code can be used again at once, before the hourly job has given it back" do
+      with_payments do |fake|
+        @code.update!(max_uses: 1)
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        fake.needs_action = false
+        taken = -> { assert_raises(PromoCodes::Refused) { PromoCodes::Find.call(typed: "SUMMER", coach: daniel, sport: sports(:tennis), payer: users(:lisa), package: true) }.message }
+        travel_to now + 2.days - 1.minute
+        assert_equal "SUMMER has been used as many times as it allows.", taken.call
+
+        travel_to now + 2.days
+        page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
+        assert_equal [ "SUMMER", nil ], [ page.promo_code&.then { _1.try(:code) || _1 }, page.promo_refusal ]
+        bought = buy("SUMMER").call
+        assert_equal [ "paid", 91_500, 1 ], [ bought.status, bought.charged_cents, uses ]
+        assert_equal bought, @code.uses.counted.sole.package_purchase
+        assert_equal "SUMMER has been used as many times as it allows.", taken.call
       end
     end
 

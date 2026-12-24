@@ -25,18 +25,38 @@ class InMemoryTokenStore implements TokenStore {
 /// Keeps the value in the platform's secure storage (Keychain on iOS,
 /// Keystore-backed storage on Android) so it survives app restarts.
 class SecureTokenStore implements TokenStore {
-  const SecureTokenStore([this._key = 'hicoach_session_token']);
+  const SecureTokenStore([this._key = _signInKey]);
 
   final String _key;
 
+  static const _signInKey = 'hicoach_session_token';
   static const _storage = FlutterSecureStorage();
 
-  @override
-  Future<String?> read() => _storage.read(key: _key);
+  /// The sign-in the phone's storage refused to keep. It lasts until the app is
+  /// closed, so someone with a broken storage can still sign in. Only the
+  /// sign-in: what the app does once per phone must not be taken as kept.
+  static String? _refusedSignIn;
+
+  bool get _isSignIn => _key == _signInKey;
 
   @override
-  Future<void> write(String token) => _storage.write(key: _key, value: token);
+  Future<String?> read() async =>
+      (_isSignIn ? _refusedSignIn : null) ?? await _storage.read(key: _key);
 
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> write(String token) async {
+    try {
+      await _storage.write(key: _key, value: token);
+      if (_isSignIn) _refusedSignIn = null;
+    } on Object {
+      if (!_isSignIn) rethrow;
+      _refusedSignIn = token;
+    }
+  }
+
+  @override
+  Future<void> clear() {
+    if (_isSignIn) _refusedSignIn = null;
+    return _storage.delete(key: _key);
+  }
 }
