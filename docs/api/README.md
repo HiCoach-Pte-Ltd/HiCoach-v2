@@ -1772,7 +1772,7 @@ A coach closing their own account (`Identity::CloseAccount`, with the coach's si
 - `422 close_word`: the word is missing or wrong. Show `error.message` by the field.
 - `409 close_outstanding`: something became outstanding since the screen was read (a booking arrived). Show `error.message` and read the screen again.
 
-Closing asks for the withdrawal of whatever is available in the wallet (as `POST /api/v1/coach/withdrawals` does), deletes the photo, showcase video, password, sign-in tokens, device tokens and calendar connections, and leaves lessons, money records and chats as they are.
+Closing asks for the withdrawal of whatever is available in the wallet (as `POST /api/v1/coach/withdrawals` does), deletes the photo, showcase video, WhatsApp number, Google and Apple ids, password, sign-in tokens, device tokens and calendar connections, and leaves lessons, money records and chats as they are.
 
 ### GET /api/v1/coach/bank_account, PUT /api/v1/coach/bank_account
 
