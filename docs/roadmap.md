@@ -236,8 +236,8 @@ book are on Mon 28 Dec. That is right, not a fault.
   still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
   class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
   code on 24 Dec 2026, not measured. None is as small: a missing answer at a deadline decides whether a lesson or a
-  place goes on, and staff and the student are told of each purchase that waits too long. #1148, #1318 and others
-  change the first three, so do it after them.
+  place goes on, and staff and the student are told of each purchase that waits too long. #1148 and #1318 changed
+  the first three and are in.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
   made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
   (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
@@ -493,7 +493,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   118. Q83 (privacy): how does a coach get the Verified Coach mark? Recommended: a short video call, and no picture of an ID is sent or stored.
   119. M238 (money): staff marked money taken by a fault as settled: may it still pay for something later? Recommended: no.
   120. M239 (money): the cards were stopped, and a lesson took place, or was cancelled late, without a card: is it owed? Recommended: yes to both.
-  121. M240 (money): S$80 was taken by a fault for a lesson that is then cancelled free: back to the card? And if the coach was there after all, does it pay for the lesson? Recommended: yes to both.
+  121. M240 (money): S$80 was taken by a fault for a lesson that is then cancelled free: back to the card? And if the coach was there after all, does it pay for the lesson? The same for a class that is counted again after a refund the bank turned down. Recommended: yes to all.
   122. M241 (money): a package that the student's booked lessons use up at once: does "Renew automatically" start on or off? Recommended: off.
   123. Q84 (privacy): how long two small records are kept. Recommended: until the account closes or signs out everywhere, and 1 year.
   124. Q85: save a card for something already booked while HiCoach is closed for a short while? Recommended: yes.
