@@ -53,6 +53,7 @@ module Close
     taken_back = @bank.book.values.sum(&:disputed)
     cash = sums["taken"][0] - sums["given back"][0] - @bank.web_refunds.values.sum { _1[:amount_cents] } - sums["paid out"][0] - taken_back
     wrong!("CLOSE Airwallex's balance #{@bank.balance} isn't taken - given back - paid out - disputed = #{cash}") if cash != @bank.balance
+    check_months
     check_all(full: true)
     puts "RAIN #{(@rain || {}).keys.map(&:last).tally}"
     # How often each rule was at work: a check that met nothing proves nothing.
@@ -65,6 +66,47 @@ module Close
          "#{@facts[:by_hand].values.map { _1[:pays] || "undecided" }.tally} pay a refund made by hand, " \
          "#{@facts[:charged_after_all].to_a.size} lessons charged after all (#{@facts[:charged_after_all].to_a.count(&:positive?)} with credit)"
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
+  end
+
+  # What the Month page and its file say as a month ends. Nothing that happens later may change a cent of it (check_months).
+  def keep_month(month) = (@months ||= {})[month] = Admin::MonthFigures.new(month, now: now).to_csv
+
+  # The panel's Month page (Admin::MonthFigures) for each month: its three parts agree, and what moved is what Airwallex's
+  # own list has for that month, to the cent. A refund whose answer was lost counts on the day HiCoach heard of it (heard_at).
+  def check_months
+    lines = @bank.quietly { @bank.transactions(from: Time.at(0)) }
+    by_web = @bank.refunds.select { |_, r| r[:request_id].nil? }
+    first, last = Admin::MonthFigures.first_month, now.to_date.beginning_of_month
+    MoneyMove.missing.each { wrong!("MONTH the lines of #{_1.model} #{_1.id} are #{_1.cents} off") }
+    (first..last).select { _1.day == 1 }.each do |month|
+      figures = Admin::MonthFigures.new(month, now: now)
+      kept = @months&.fetch(month, nil)
+      # Said then that it couldn't be used yet, as a line was missing (MoneyMove.missing): it is there now.
+      if kept&.include?("Don't use yet") then puts "MONTH #{month} couldn't be used yet as it ended: #{kept.lines.last.strip}"
+      elsif kept && kept != figures.to_csv
+        kept.lines.zip(figures.to_csv.lines).each { |was, is| wrong!("MONTH #{month} changed after it ended: #{was.strip} is now #{is.strip}") if was != is }
+      end
+      heard = lines.select { heard_at(_1).in_time_zone.to_date.beginning_of_month == month }
+      theirs = lines.select { _1.at.in_time_zone.to_date.beginning_of_month == month }
+      sum = ->(*types) { theirs.select { types.include?(_1.type) }.sum(&:amount_cents) }
+      # A refund staff made in Airwallex's web app is in "Settled by hand", once they said what it was for. HiCoach never hears of one that failed.
+      sent_back = heard.select { %w[REFUND REFUND_FAILURE].include?(_1.type) && !by_web.include?(_1.source_id) }.sum(&:amount_cents)
+      disputed = heard.select { %w[DISPUTE DISPUTE_REVERSAL].include?(_1.type) }.sum(&:amount_cents)
+      paid_out = heard.select { %w[PAYOUT PAYOUT_FAILURE].include?(_1.type) }.sum(&:amount_cents)
+      ours = figures.moved.to_h { [ _1.key, _1.cents ] }
+      pairs = { "paid_in" => sum.("PAYMENT"), "refunded" => sent_back, "disputed" => disputed,
+                "paid_out" => paid_out, "moved_cost" => -theirs.sum(&:fee_cents) }
+      pairs.each { |key, cents| wrong!("MONTH #{month} #{key}: #{ours[key]} on the page, #{cents} at Airwallex") if ours[key] != cents }
+      wrong!("MONTH #{month} the page's parts differ by #{figures.unexplained_cents}") unless figures.unexplained_cents.zero?
+      puts "MONTH #{month} #{(figures.own + figures.moved + figures.held).map { "#{_1.key} #{_1.cents}" }.join(', ')}"
+    end
+  end
+
+  # When HiCoach counted a line on Airwallex's list about a refund, a dispute or a payout: within a day, or the line's own time.
+  def heard_at(line)
+    @refund_of ||= CardRefund.all.flat_map { |refund| [ refund.airwallex_id, *refund.earlier_ids.each_slice(2).map(&:first) ].compact.map { [ _1, refund.id ] } }.to_h
+    @other_of ||= (Payout.where.not(airwallex_id: nil).pluck(:airwallex_id, :id) + CardDispute.pluck(:airwallex_id, :id)).to_h
+    MoneyMove.where(record_id: @refund_of[line.source_id] || @other_of[line.source_id], kind: %w[refunded disputed paid_out], cents: -line.amount_cents, moved_at: line.at..line.at + 1.day).minimum(:moved_at) || line.at
   end
 end
 Sim.include(Close)

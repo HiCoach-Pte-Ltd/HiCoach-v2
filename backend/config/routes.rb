@@ -539,6 +539,8 @@ Rails.application.routes.draw do
         post :settle, on: :member
         post :refund_again, on: :member
       end
+      # HiCoach's own figures for a month, and the same as a file.
+      resource :month, only: :show, controller: "month"
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member

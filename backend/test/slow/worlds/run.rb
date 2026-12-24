@@ -74,6 +74,7 @@ class Sim
           @last_jobs = at
         end
         travel_to at
+        keep_month(at.to_date.prev_month) if ENV["CLOSE"] && at.day == 1 && at.to_date != clock.to_date
         clock = at
         cards_stopped(at)
         @bank.settle(@r) if chance(0.2)
@@ -93,7 +94,7 @@ class Sim
       $stdout.flush
       break if ENV["STOP_AT"] && @wrong.size >= ENV["STOP_AT"].to_i
     end
-    if ENV["CLOSE"] then require_relative "close"; close_books; audit_statements if ENV["YEAR2"] end
+    if ENV["CLOSE"] then close_books; audit_statements if ENV["YEAR2"] end
     report
   end
 
@@ -159,6 +160,7 @@ class Sim
   end
 end
 
+require_relative "close" if ENV["CLOSE"]
 require_relative "year2" if ENV["YEAR2"]
 require_relative "meet" if ENV["MEET"]
 require_relative "move" if ENV["MOVE"]
