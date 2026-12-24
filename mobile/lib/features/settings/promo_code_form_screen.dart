@@ -10,7 +10,6 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/dialogs.dart';
@@ -146,17 +145,16 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
   Future<void> _pickLastDay() async {
     if (_sending) return;
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _endsOn ?? today,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _endsOn ?? today,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _endsOn = DateTime.utc(picked.year, picked.month, picked.day);
+      _endsOn = picked;
       _error = null;
     });
   }
