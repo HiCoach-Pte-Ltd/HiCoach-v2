@@ -12,6 +12,7 @@ module GroupClasses
   # answer sets what everybody pays (Weather::AnswerStudentReport). A place with nothing to pay has its hold let go whoever's
   # account is off: letting a hold go is never a charge. A place that fails for a reason nobody expected is reported and
   # waits for the next call too, so that one student's trouble never leaves the coach unpaid for the others.
+  # A class that may not have been held waits for staff (WasHeld).
   class Settle
     def initialize(group_class, now:)
       @class = group_class
@@ -25,8 +26,8 @@ module GroupClasses
       # As it is now, not as the caller read it: the answer to a report changes the price. The class again after the reports,
       # so an answer that comes between the two is seen.
       return if NoShowReport.waiting.exists?(group_class_place: @class.places) || @class.reload.waiting_weather_report
+      return if WasHeld.unknown?(@class.reload)
 
-      @class.reload
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       refused = nil
       waiting = places.where(monthly: false).includes(:payer).order(:created_at, :id).reject do |place|

@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/line_names.dart';
 import '../../core/push/lock_screen.dart';
@@ -423,24 +424,28 @@ class _Foot extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Said once, by the screen's own hint, to screen readers.
-          ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Symbols.keyboard_arrow_up_rounded, color: c.grey),
-                const SizedBox(width: HiCoachShape.space4),
-                Flexible(
-                  child: Text(
-                    'Swipe up to dismiss',
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.label.copyWith(color: c.grey),
+          // Said once, by the screen's own hint, to screen readers. Left out
+          // with large text or on a phone on its side: it took the list's
+          // room, and there a swipe scrolls the list.
+          if (!HcLayout.lowOf(context)) ...[
+            ExcludeSemantics(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Symbols.keyboard_arrow_up_rounded, color: c.grey),
+                  const SizedBox(width: HiCoachShape.space4),
+                  Flexible(
+                    child: Text(
+                      'Swipe up to dismiss',
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: HiCoachShape.space12),
+            const SizedBox(height: HiCoachShape.space12),
+          ],
           FilledButton(
             key: const ValueKey('briefing-done'),
             onPressed: onDone,

@@ -15,8 +15,10 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/whole_text.dart';
 import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
@@ -94,28 +96,23 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   ? wideReadingWidth
                   : double.infinity,
             ),
-            child: Column(
-              children: [
-                HcTabBand(title: 'Students', about: overview?.countLine),
-                Expanded(
-                  child: RefreshIndicator(
-                    color: c.emerald700,
-                    backgroundColor: c.paper,
-                    onRefresh: () =>
-                        ref.refresh(studentsOverviewProvider.future),
-                    child: HcPageList(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        HiCoachShape.space20,
-                        HiCoachShape.space20,
-                        HiCoachShape.space20,
-                        HiCoachShape.space24,
-                      ),
-                      children: children,
-                    ),
+            child: HcPageTop(
+              top: HcTabBand(title: 'Students', about: overview?.countLine),
+              page: RefreshIndicator(
+                color: c.emerald700,
+                backgroundColor: c.paper,
+                onRefresh: () => ref.refresh(studentsOverviewProvider.future),
+                child: HcPageList(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    HiCoachShape.space20,
+                    HiCoachShape.space20,
+                    HiCoachShape.space20,
+                    HiCoachShape.space24,
                   ),
+                  children: children,
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -223,7 +220,7 @@ class NoStudentsCard extends StatelessWidget {
       OutlinedButton.icon(
         onPressed: () => context.push(Routes.inviteFrom(tabIndex)),
         icon: const Icon(Symbols.person_add_rounded, size: 18),
-        label: const Text('Invite students'),
+        label: const HcWholeWords('Invite students'),
       ),
     ],
   );

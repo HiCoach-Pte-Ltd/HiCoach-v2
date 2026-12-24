@@ -4,6 +4,7 @@ import 'package:hi_coach/features/lesson/lesson_details.dart';
 import 'package:hi_coach/features/lesson/series_scope_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../home/large_text_test.dart' show testAt;
 import 'lesson_support.dart';
 
 /// Opens the sheet of [kind] over a button and remembers what it answered.
@@ -92,4 +93,53 @@ void main() {
     expect(find.text('Reschedule which lessons?'), findsNothing);
     expect(find.text('Pick a new time'), findsOneWidget);
   });
+
+  for (final (name, phone, text, stays) in [
+    ('stay under what a sheet says', const Size(320, 568), 1.0, true),
+    ('scroll with it at large text', const Size(320, 568), 2.0, false),
+    ('scroll with it on a phone on its side', const Size(568, 320), 1.0, false),
+  ]) {
+    testAt("a sheet's title and buttons $name", phone, text, (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildHiCoachTheme(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showLessonSheet<void>(
+                  context,
+                  (_) => LessonSheetBody(
+                    top: const [Text('Skip weeks')],
+                    page: [for (var i = 0; i < 30; i++) Text('Week $i')],
+                    foot: [
+                      TextButton(
+                        onPressed: () {},
+                        child: const Text('Go back'),
+                      ),
+                    ],
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Go back').hitTestable(),
+        stays ? findsOneWidget : findsNothing,
+      );
+      await t.ensureVisible(find.text('Week 29'));
+      await t.pumpAndSettle();
+      expect(
+        find.text('Skip weeks').hitTestable(),
+        stays ? findsOneWidget : findsNothing,
+      );
+      await t.ensureVisible(find.text('Go back'));
+      await t.pumpAndSettle();
+      expect(find.text('Go back').hitTestable(), findsOneWidget);
+    });
+  }
 }

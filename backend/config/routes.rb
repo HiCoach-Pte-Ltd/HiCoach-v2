@@ -409,7 +409,9 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
-      resources :group_classes, only: :show
+      resources :group_classes, only: :show do
+        post :was_held, on: :member
+      end
       get "response_times", to: "response_times#index", as: :response_times
       # What the last runs of the money jobs couldn't do (Admin::TimedWork).
       get "timed_work", to: "timed_work#index", as: :timed_work
@@ -510,6 +512,7 @@ Rails.application.routes.draw do
       # Money taken from a card that paid for nothing, listed on the Unpaid page.
       resources :left_over_payments, only: [] do
         post :settle, on: :member
+        post :refund_again, on: :member
       end
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).

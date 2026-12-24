@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/label_and_value.dart';
+import '../../core/widgets/whole_text.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
 import 'stats_models.dart';
@@ -118,17 +120,12 @@ class StudentMixCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        again.label,
-                        style: HiCoachText.label.copyWith(color: c.ink),
-                      ),
-                    ),
-                    const SizedBox(width: HiCoachShape.space12),
-                    EarningsNumber(again.line),
-                  ],
+                HcLabelAndValue(
+                  label: HcWholeWords(
+                    again.label,
+                    style: HiCoachText.label.copyWith(color: c.ink),
+                  ),
+                  value: EarningsNumber(again.line),
                 ),
                 Text(
                   again.note,
