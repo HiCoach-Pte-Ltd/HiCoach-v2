@@ -287,7 +287,7 @@ module Payments
 
     # False when it was used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
     def self.untouched?(payment, purchase, lesson)
-      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.settled? &&
+      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.given_by_hand? &&
         lesson.card_payments.open.none?
     end
     private_class_method :untouched?
@@ -332,6 +332,11 @@ module Payments
     end
 
     def self.taken_line(payment, whose: "your") = "#{Copy.money(payment.charged_cents)} was already taken from #{whose} card."
+
+    # The same for a place in a class. what: what it pays for, "Mira's place" when the family has another there.
+    def self.class_line(cents, what = "this class")
+      "#{Copy.money(cents)} was already taken from your card. It pays for #{what}. When the class ends, what the class doesn't cost goes back to your card."
+    end
 
     # For the student, while the lesson is ahead: "S$80 was already taken from your card. It pays for this lesson, and
     # nothing more is taken." Nil when nothing was taken early. whose: "your", or "Lisa's" for the other parent.

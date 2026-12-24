@@ -1,0 +1,75 @@
+<% content_for :title, "Close HiCoach" %>
+<h1 class="admin-title">Close HiCoach</h1>
+<p class="admin-hint">For the night of the move and for a serious fault. While HiCoach is closed nobody can book, join a
+  class, buy a package, save a card or make an account, in the app or on hicoach.app. People can still see, move and
+  cancel what is booked, and write in their chats. This panel always works.</p>
+
+<section class="admin-card" aria-labelledby="pause-now">
+  <h2 class="admin-subtitle" id="pause-now"><%= @pause ? "Closed now" : "Open now" %></h2>
+  <% if @pause %>
+    <dl class="admin-facts">
+      <dt>Since</dt><dd><%= sg_time(@pause.started_at) %></dd>
+      <dt>By</dt><dd><%= @pause.started_by&.email || "Not known: that login was deleted" %></dd>
+      <dt>Why</dt><dd><%= @pause.reason %></dd>
+      <dt>What is shut</dt><dd><%= what(@pause) %></dd>
+      <dt>Let in besides staff</dt><dd><%= @pause.let_in_emails.presence&.join(", ") || "Nobody" %></dd>
+    </dl>
+    <% if @approver %>
+      <%= button_to "Open HiCoach", admin_pause_path("standing"), method: :delete, class: "admin-button",
+                    form: { onsubmit: "return confirm('Open HiCoach to everybody now?')" } %>
+    <% end %>
+  <% else %>
+    <p class="admin-hint">Everybody can use HiCoach.</p>
+  <% end %>
+</section>
+
+<% if @approver %>
+  <section class="admin-card" aria-labelledby="pause-form">
+    <h2 class="admin-subtitle" id="pause-form"><%= @pause ? "Change how it is closed" : "Close it" %></h2>
+    <%= form_with url: admin_pauses_path, class: "admin-stack-form",
+                  html: { onsubmit: "return #{'!this.cards_stopped.checked || ' if @pause}confirm(#{"'Close HiCoach now? Nobody can book, buy or save a card until you open it again.' + " unless @pause}(this.cards_stopped.checked ? '#{"\\n\\n" unless @pause}Hold and charge no card? #{j @waiting}' : ''))" } do %>
+      <label class="admin-field">
+        <span class="admin-label">Why (only staff see this)</span>
+        <textarea name="reason" rows="2" maxlength="<%= Pause::REASON_MAX %>" required><%= @boxes[:reason] %></textarea>
+      </label>
+      <div class="admin-field">
+        <label><input type="checkbox" name="sign_in_shut" value="1" aria-describedby="pause-sign-in" <%= "checked" if @boxes[:sign_in_shut] %>> Nobody can sign in either</label>
+        <p class="admin-hint" id="pause-sign-in">For the night of the move. Anyone already signed in stays signed in.</p>
+      </div>
+      <div class="admin-field">
+        <label><input type="checkbox" name="cards_stopped" value="1" aria-describedby="pause-cards pause-waiting" <%= "checked" if @boxes[:cards_stopped] %>> Hold and charge no card for what is booked</label>
+        <p class="admin-hint" id="pause-cards">Only when the amounts themselves are wrong. Lessons that end meanwhile are charged
+          once you open HiCoach. A lesson that starts within a day may be cancelled then, if its card says no.</p>
+        <p class="admin-note" id="pause-waiting"><%= @waiting %></p>
+      </div>
+      <label class="admin-field">
+        <span class="admin-label">Let these people in (their emails, one on each line; staff always are)</span>
+        <textarea name="let_in" rows="2"><%= @boxes[:let_in] %></textarea>
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary"><%= @pause ? "Save the change" : "Close HiCoach" %></button>
+    <% end %>
+  </section>
+<% else %>
+  <p class="admin-hint">Only staff who approve payouts can close or open HiCoach.</p>
+<% end %>
+
+<% if @past.any? %>
+  <h2 class="admin-subtitle" id="pause-past">Closed before</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-labelledby="pause-past">
+    <table class="admin-table">
+      <thead><tr><th>From</th><th>Until</th><th>Why</th><th>What was shut</th><th>Closed by</th><th>Ended by</th></tr></thead>
+      <tbody>
+        <% @past.each do |pause| %>
+          <tr>
+            <td><%= sg_time(pause.started_at) %></td>
+            <td><%= sg_time(pause.ended_at) %></td>
+            <td><%= pause.reason %></td>
+            <td><%= what(pause) %></td>
+            <td><%= pause.started_by&.email %></td>
+            <td><%= pause.ended_by&.email %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

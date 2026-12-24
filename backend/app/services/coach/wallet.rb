@@ -130,11 +130,18 @@ module Coach
 
     private
 
-    # Why a lesson they taught lately isn't here: only package credit pays the coach (Credits::Settle).
+    # What of the old app isn't here: for 30 days after the move, what they earned there; and a lesson they taught
+    # lately on its credit, as only package credit pays the coach (Credits::Settle).
     def moved_credit_line
-      MOVED_CREDIT if CreditUse.where(status: "used").joins(:credit_batch, :lesson)
-                               .exists?(credit_batches: { source: "moved" },
-                                        lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
+      moved_on = @coach.moved_on
+      lines = [ (MoneyPage::OLD_APP_LINE if moved_on && @now.to_date < moved_on + MOVED_CREDIT_SAID_FOR), (MOVED_CREDIT if taught_on_moved_credit?) ]
+      lines.compact.join(" ").presence
+    end
+
+    def taught_on_moved_credit?
+      CreditUse.where(status: "used").joins(:credit_batch, :lesson)
+               .exists?(credit_batches: { source: "moved" },
+                        lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
     end
 
     # Pending until HiCoach decides, so with no day to name.
@@ -204,15 +211,15 @@ module Coach
         line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
     end
 
-    # Where payouts go: nil where payments are off; else the coach's bank account ("Paid to your
-    # DBS / POSB account ending 4321.") or, with needed true, a line asking for one.
+    # Where payouts go: nil where payments are off; else the coach's bank account ("Withdrawals
+    # go to your DBS / POSB account ending 4321.") or, with needed true, a line asking for one.
     def bank_account
       return nil unless Payments.on?
 
       account = @coach.bank_accounts.current.first
       return { needed: true, line: BANK_NEEDED } unless account
 
-      { needed: false, line: "Paid to your #{account.line}." }
+      { needed: false, line: "Withdrawals go to your #{account.line}." }
     end
 
     # What a chargeback or a refund left the coach owing, when the wallet is below zero; else nil.

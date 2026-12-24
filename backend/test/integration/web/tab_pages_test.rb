@@ -103,6 +103,16 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-coach-card", 0
   end
 
+  test "a coach with no coach of their own is shown the way to the coach app, on every empty tab" do
+    sign_in(coach.user)
+    %w[/home /lessons /messages].each do |path|
+      get path
+      assert_select ".web-empty-title", Student::Home::COACH_TITLE
+      assert_select ".web-empty a[href='https://coach.hicoach.app']", "Open the coach app"
+      assert_select ".web-empty a[href='/explore']", "Find a coach"
+    end
+  end
+
   test "Home for someone whose coach's account is switched off asks for a coach's link, as it can be switched on again" do
     CoachStudent.create!(coach_profile: coach, learner: Learner.create!(user: newcomer, name: "Tom"), payer: newcomer, joined_on: Date.new(2026, 12, 1))
     coach.user.update!(switched_off_at: t("2026-12-10 09:00"))

@@ -29,14 +29,14 @@ module Student
         @approval = approval
       end
 
-      # With nothing to approve (any more): nothing_line, and no money_line or button. The app opened in a
+      # With nothing to approve (any more), or while the cards are stopped: nothing_line, and no money_line or button. The app opened in a
       # browser can't show Airwallex's screen: in place of the button it shows browser_line, with web_url.
       def call
-        waiting = !@approval.reason.nil?
+        waiting = @approval.offered?
         { kind: self.class.kind(@approval.lesson), id: @approval.lesson.id, title: @approval.title,
           coach: { name: @approval.coach_name, photo_url: @approval.coach_photo_url }, about: @approval.who_line,
-          deadline_line: @approval.deadline_line, rows: @approval.rows.map { |label, value| { label: label, value: value } },
-          nothing_line: (@approval.nothing_line unless waiting), money_line: (@approval.money_line if waiting),
+          deadline_line: (@approval.deadline_line if waiting), rows: @approval.rows.map { |label, value| { label: label, value: value } },
+          nothing_line: (@approval.instead_line unless waiting), money_line: (@approval.money_line if waiting),
           button: (@approval.button_label if waiting), shown_cents: (@approval.amount_cents if waiting), opening_label: Payments::PageBand::OPENING,
           failed_line: Copy.refusal("payment_not_approved"), facts_line: @approval.safe_line, not_now_label: Payments::PageBand::NOT_NOW,
           browser_line: (Payments::PageBand::BROWSER if waiting), web_url: self.class.web_url(@approval.lesson) }

@@ -55,6 +55,47 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "8 h 30 min of credit until 11 Dec 2027", "Another 1 h 30 min is kept for your coming lessons." ], body["coaches"].sole["credit_lines"]
   end
 
+  test "the bank took back the package's payment: the credit not used says why it can't be booked, until the bank gives it back" do
+    settle = lambda do |status|
+      dispute = CardDispute.find_or_initialize_by(airwallex_id: "dst_1")
+      dispute.update!(package_purchase: @purchase, amount_cents: 95_500, stage: "CHARGEBACK", status: status, opened_at: Time.current)
+      Packages::Chargeback.settle(@purchase.reload, now: Time.current)
+      get PACKAGES, headers: lisa_headers
+    end
+    lines = -> { body["coaches"].map { _1["credit_lines"] } }
+    @purchase.update!(charged_cents: 95_500)
+
+    settle.call("REQUIRES_RESPONSE")
+    assert_equal [ [ "Your 10 h of unused credit can't be booked: your bank took back the payment for the package." ] ], lines.call
+    assert_equal [ "No credit left to book with", 1 ], [ body["none_line"], body["next"].size ]
+    settle.call("WON")
+    assert_equal [ [ "10 h of credit until 11 Dec 2027" ], nil, [] ], [ lines.call.sole, *body.values_at("none_line", "next") ]
+
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:30"))
+    settle.call("CHALLENGED")
+    assert_equal [ [ "Your 1 h 30 min of credit is on lessons you've booked.",
+                     "Your 8 h 30 min of unused credit can't be booked: your bank took back the payment for the package." ] ], lines.call
+    travel_to t("2027-12-12 08:45")
+    get PACKAGES, headers: auth(:lisa)
+    assert_empty body["coaches"], "past its last day it couldn't be booked anyway"
+  end
+
+  test "an hour of the package that had come back for 4 weeks counts among the credit that can't be booked" do
+    @purchase.update!(charged_cents: 95_500)
+    CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), minutes: 60, source: Credits::KEPT_SOURCE, kept_from: @purchase,
+                        added_at: Time.current, expires_on: 4.weeks.from_now.to_date)
+    CardDispute.create!(airwallex_id: "dst_1", package_purchase: @purchase, amount_cents: 95_500, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", opened_at: Time.current)
+    Packages::Chargeback.settle(@purchase.reload, now: Time.current)
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ "Your 11 h of unused credit can't be booked: your bank took back the payment for the package." ], body["coaches"].sole["credit_lines"]
+
+    # Credit from money taken early for a lesson was never a package.
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    @purchase.update!(card_payment: CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), amount_cents: 95_500, charged_cents: 95_500, status: "credited"))
+    get PACKAGES, headers: lisa_headers
+    assert_no_match "can't be booked", response.body
+  end
+
   test "Lisa turns it off and on again; each sent twice answers the same and changes nothing more" do
     give_card(lisa)
     2.times do

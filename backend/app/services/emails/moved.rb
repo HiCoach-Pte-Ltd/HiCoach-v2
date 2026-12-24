@@ -1,6 +1,6 @@
 module Emails
   # A lesson the student booked gets another place or time, or the coach asks to move it, emailed by the rule of
-  # Emails::Cancelled when no notice reached their phone (question Q67, waits for Joshua): someone who only uses
+  # Emails::Cancelled when no notice reached their phone (Joshua, Q67): someone who only uses
   # hicoach.app could otherwise turn up at the old place or time.
   #
   #   lesson_place_changed, distance_charge_changed   the coach changed the place; the second when that changes the charge

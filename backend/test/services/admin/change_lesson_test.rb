@@ -184,7 +184,7 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
   # Tom, Chloe's other parent, asks to move the lesson; Lisa pays for it.
   def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: []).tap { |tom| [ lisa, tom ].each { GuardianLink.create!(parent: _1, learner: learners(:chloe)) } }
 
-  # Questions Q28 and P28, wait for Joshua.
+  # Q28 and P28.
   test "the child's other parent is told as the one who pays is, once" do
     tom
     change(one_off, starts_at: t("2026-12-18 09:00"))

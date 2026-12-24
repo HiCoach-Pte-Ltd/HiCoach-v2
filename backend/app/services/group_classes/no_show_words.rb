@@ -3,6 +3,13 @@ module GroupClasses
   # or parent: a lesson's own sentences (Coach::LessonDetailLines, Student::LessonPage). One student's report is
   # enough: once it is accepted nobody pays for the class, though it isn't cancelled.
   class NoShowWords
+    # For the coach, about a place nobody reported during the class, in place of a report's line:
+    # "Lisa reported a problem with Chloe's place after the class." What they wrote is under it (Disagreements::ClassPage).
+    def self.after_class_line(place)
+      by, learner = place.disagreement.opened_by, place.learner
+      "#{Copy.first_name(by.name)} reported a problem#{" with #{Copy.first_name(learner.name)}'s place" unless learner.user_id == by.id} after the class."
+    end
+
     # For a place whose student reported nothing: another's report can decide for them too.
     def self.about(place) = new(place.no_show_report, place)
 

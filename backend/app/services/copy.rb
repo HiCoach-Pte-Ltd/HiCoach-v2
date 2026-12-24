@@ -277,7 +277,7 @@ module Copy
     # A coach's own promo codes (Coach::PromoCodes)
     "promo_word" => "A code is 4 to 20 letters and digits.",
     "promo_taken" => "That word is already a code. Pick another.",
-    "promo_discount" => "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
+    "promo_discount" => "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
     "promo_weekly" => "Pick which lessons of a weekly lesson get the discount: the first, every one, or 1 to 52 weeks.",
     "promo_uses" => "The most uses is a whole number, 1 or more.",
     "promo_day" => "Pick a last day from today on.",

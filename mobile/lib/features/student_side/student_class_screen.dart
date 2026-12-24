@@ -50,6 +50,9 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// nothing.
   bool _busy = false;
 
+  /// The row of buttons at the page's end, always on it.
+  final _actions = GlobalKey();
+
   /// Why the last answer was refused, and the hicoach.app page that fixes it
   /// (a card, money owed, the bank's approval) when there is one.
   _Refusal? _refusal;
@@ -108,8 +111,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
       now.title,
       TextDirection.ltr,
     );
-    final scroll = PrimaryScrollController.maybeOf(context);
-    if (scroll == null || !scroll.hasClients) return;
+    // Asked of something on the page: only on a phone does a list also answer
+    // to PrimaryScrollController, so on a computer nothing scrolled.
+    final at = _actions.currentContext;
+    if (at == null || !at.mounted) return;
+    final scroll = Scrollable.maybeOf(at)?.position;
+    if (scroll == null) return;
     if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
     await scroll.animateTo(
       0,
@@ -305,10 +312,17 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 (page.waitLabel, page.wait),
               ])
                 if ((label, step) case (final label?, final step?))
-                  FilledButton(
-                    onPressed: _busy ? null : () => _join(label, step),
-                    child: Text(label, textAlign: TextAlign.center),
-                  ),
+                  // One main button: the refusal's, while there is one.
+                  if (_refusal?.webUrl == null)
+                    FilledButton(
+                      onPressed: _busy ? null : () => _join(label, step),
+                      child: Text(label, textAlign: TextAlign.center),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _join(label, step),
+                      child: Text(label, textAlign: TextAlign.center),
+                    ),
               if (page.bookingPageLabel case final label?)
                 FilledButton(
                   onPressed: () =>
@@ -316,6 +330,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                   child: Text(label, textAlign: TextAlign.center),
                 ),
               HcLessonActionBar(
+                key: _actions,
                 label: 'About this class',
                 actions: [
                   if (page.messageLabel case final label?)

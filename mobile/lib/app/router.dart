@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../core/auth/token_store.dart';
+import '../core/offline/last_loaded.dart';
 import '../core/sharing/sharing.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
@@ -95,7 +97,12 @@ import '../features/setup/rate_step_screen.dart';
 import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
-import 'providers.dart' show isWebProvider, studentsOnWebsiteProvider;
+import 'providers.dart'
+    show
+        phoneClockProvider,
+        isWebProvider,
+        studentsOnWebsiteProvider,
+        waitingLinkStoreProvider;
 import 'theme/hicoach_theme.dart' show HiCoachShape;
 import 'web_links.dart';
 
@@ -507,21 +514,56 @@ final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);
   ref.listen(sessionControllerProvider, (_, _) => changes.value++);
   ref.onDispose(changes.dispose);
+  final web = ref.read(isWebProvider);
+  final link = ref.read(waitingLinkStoreProvider);
+  final now = ref.read(phoneClockProvider);
   final router = buildRouter(
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,
     openInBrowser: ref.read(openInBrowserProvider),
-    web: ref.read(isWebProvider),
+    web: web,
     studentsOnWebsite: ref.read(studentsOnWebsiteProvider),
     installCoach: coachFromInstall(
       android: ref.read(isAndroidProvider),
       referrer: ref.read(installReferrerProvider),
       readBefore: ref.read(installReferrerReadProvider),
     ),
+    // A browser's own address keeps its link.
+    keptLink: web ? null : _linkKept(link, now()),
+    keepLink: web ? null : (screen) => _keepLink(link, screen, now()),
   );
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// How long a link waits on the phone for its sign-in: long enough to read the
+/// emailed code while the phone closes the app.
+const _linkWaitsFor = Duration(hours: 1);
+
+/// Keeps the [screen] of a link that waits for a sign-in, so that it still
+/// opens when the phone closes the app meanwhile. Null forgets it.
+Future<void> _keepLink(TokenStore store, String? screen, DateTime at) async {
+  if (screen != null) {
+    return LastLoaded.keep(store, userId: '', json: {'screen': screen}, at: at);
+  }
+  try {
+    await store.clear();
+  } on Object {
+    // It is too old to open within the hour.
+  }
+}
+
+Future<String?> _linkKept(TokenStore store, DateTime now) async {
+  final kept = await LastLoaded.read(store, '');
+  if (kept == null) return null;
+  final age = now.difference(kept.savedAt);
+  if (kept.json['screen'] case final String screen
+      when !age.isNegative && age <= _linkWaitsFor) {
+    return screen;
+  }
+  await _keepLink(store, null, now);
+  return null;
+}
 
 /// Opens a page the app doesn't show (a hicoach.app link's, a push's) in the
 /// browser. Android hands the app only its App Links' addresses, and would
@@ -606,6 +648,8 @@ GoRouter buildRouter({
   bool web = false,
   bool studentsOnWebsite = false,
   Future<String?>? installCoach,
+  Future<String?>? keptLink,
+  void Function(String? screen)? keepLink,
 }) {
   String? sideFor(SessionState s, String path) =>
       _redirect(s, path, studentsOnWebsite: studentsOnWebsite);
@@ -626,6 +670,12 @@ GoRouter buildRouter({
   final linkWaits = ValueNotifier(false);
   // [afterSignIn] is only the address a browser was refreshed at.
   var refreshed = false;
+  // The link's screen the phone keeps, should it close the app meanwhile.
+  String? onPhone;
+  void keep(String? screen) {
+    if (screen != onPhone) keepLink?.call(onPhone = screen);
+  }
+
   late final GoRouter router;
 
   // In a browser the address follows a pushed screen too, so a refresh, a
@@ -704,6 +754,7 @@ GoRouter buildRouter({
             onlyFor == null &&
             afterSignIn != null &&
             afterSignIn != Routes.home;
+        if (s is SignedOut) keep(linkWaits.value ? afterSignIn : null);
       }
       // In a browser, what follows a screen that is over (the one shown while
       // the app starts, or signing in) takes its place in the history. Left
@@ -722,13 +773,17 @@ GoRouter buildRouter({
         final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
           afterSignIn = onlyFor = null;
+          keep(null);
           // A screen of the other side opens the login's own Home.
           return to ?? waiting;
         }
         // Signing up isn't finished: the screen waits for the number and
         // the side. Choosing the coach side drops it, as a coach's login
         // opens its own Home.
-        if (uri.path == Routes.holding) afterSignIn = null;
+        if (uri.path == Routes.holding) {
+          afterSignIn = null;
+          keep(null);
+        }
       }
       final to = sideFor(s, link ? Routes.home : uri.path);
       // The address keeps the screen while HiCoach can't be reached, so a
@@ -1324,6 +1379,18 @@ GoRouter buildRouter({
   installCoach?.then((coach) {
     if (coach == null || linkOpened || session() is SignedIn) return;
     afterSignIn = Routes.studentBook(coach);
+    router.refresh();
+  });
+
+  // The phone closed the app while a link waited for its sign-in.
+  keptLink?.then((screen) {
+    if (screen == null) return;
+    if (linkOpened || session() is SignedIn) {
+      if (onPhone == null) keepLink?.call(null);
+      return;
+    }
+    linkOpened = true;
+    afterSignIn = onPhone = screen;
     router.refresh();
   });
   return router;

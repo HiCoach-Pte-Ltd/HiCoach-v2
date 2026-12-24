@@ -119,7 +119,7 @@ module Disagreements
     def as_charged
       @as_charged ||= begin
         uses = @lesson.credit_uses
-        kept = (uses.reject(&:returned?) + Credits::Settle.still_booked(uses, now: @now)).map { [ _1.credit_batch, _1.minutes ] }
+        kept = (uses.reject(&:returned?) + Credits::Settle.back_with(uses, Credits::Settle.kept(@lesson), now: @now)).map { [ _1.credit_batch, _1.minutes ] }
         open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).to_a
         paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
         wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)

@@ -28,7 +28,8 @@ module Student
       parts << refunded if refunded
       parts << Payments::TakenEarly.earlier_line(@subject) if lesson? && Payments::TakenEarly.earlier_credit(@subject).any?
       parts << left_over if left_over
-      parts.any? ? parts.join(", ").upcase_first : nothing_recorded
+      line = parts.any? ? parts.join(", ").upcase_first : nothing_recorded
+      [ line, (Credits.bank_line(@subject) if lesson? && yours?) ].compact.join(". ").presence
     end
 
     # What it cost, for History: "1 credit used, 9 left", "0.5 credits used, 0 left, S$40", "S$80, S$40 back",
@@ -154,6 +155,7 @@ module Student
     # What became of a month's money that is theirs again. failed: the refunds of it that didn't go through.
     # to: whose card, which for a week the other parent took back is the one who paid the month.
     def month_went_back(failed, to)
+      return CardRefund.not_sent(failed) if failed.any?(&:waits_for_bank?)
       return "went back to #{to.id == @user.id ? 'your' : "#{Copy.first_name(to.name)}'s"} card" if failed.empty?
 
       failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
@@ -245,7 +247,8 @@ module Student
       return @left_over if defined?(@left_over)
 
       open = LeftOverPayment.open.where(card_payment: @subject.card_payments.select { (_1.taken_early_at || _1 == charged) && _1.payer_id == @user.id }).to_a
-      cents = open.sum(&:amount_cents)
+      # Not what their bank has taken back of it.
+      cents = open.sum { [ _1.still_cents - _1.bank_took_cents, 0 ].max }
       what = if open.map(&:card_payment_id) == [ charged&.id ] then Payments::TakenEarly.left_words(cents, open.first.why)
       else "#{Copy.money(cents)} taken before the lesson"
       end
@@ -287,9 +290,14 @@ module Student
     def minutes_back
       return unless lesson?
 
-      @minutes_back ||= (@subject.credit_batches - Payments::TakenEarly.earlier_credit(@subject)).sum(&:minutes) + minutes_returned
+      @minutes_back ||= (@subject.credit_batches - Payments::TakenEarly.earlier_credit(@subject)).sum(&:minutes) + minutes_returned - kept_with_bank
       @minutes_back.nonzero?
     end
+
+    # Minutes that come back for 4 weeks only once the payer's bank gives their payment back (Packages::Kept).
+    # shortcut: the other parent still reads them as refunded; change it once P57 says what they read about the payer's bank.
+    def kept_with_bank = yours? ? kept.sum(&:paid_back_minutes) : 0
+    def kept = @subject.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def minutes_returned
       return 0 unless @subject.cancellation && Credits::Settle.gone_back?(@subject)
@@ -298,7 +306,7 @@ module Student
     end
 
     # The balance goes with the last thing that happened to the lesson's credit.
-    def refunded = (Credits::Said.refunded(minutes_back, left: @subject.credit_left_minutes, whose: whose) if minutes_back)
+    def refunded = (Credits::Said.refunded(minutes_back, left: Credits.left_then(@subject, minutes_returned + kept.sum(&:minutes)), whose: whose) if minutes_back)
 
     # Unless money was taken for it, or may have been (CardPayment.still_checking?), or the old app cancelled it.
     def nothing_charged

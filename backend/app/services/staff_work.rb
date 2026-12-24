@@ -22,10 +22,12 @@ module StaffWork
 
     disputes = CardDispute.needing_answer.reject { _1.respond_by&.<= now }
     disagreements = Disagreement.undecided.count
-    refunds, payouts, unpaid = CardRefund.waiting_for_staff.count, Payouts::List.due_count(now), unpaid_count
+    due, refunds = CardRefund.waiting_for_staff.partition(&:due_after_bank?).map(&:size)
+    payouts, unpaid = Payouts::List.due_count(now), unpaid_count
     lines = [
       ([ disputes_said(disputes), :admin_disputes_path ] if disputes.any?),
       ([ said(disagreements, "disagreement about a lesson waits", "disagreements about lessons wait"), :admin_disagreements_path ] if disagreements.positive?),
+      ([ said(due, "card refund can be sent now: the bank has finished", "card refunds can be sent now: the bank has finished"), :admin_disagreements_path ] if due.positive?),
       ([ said(refunds, "card refund didn't go through", "card refunds didn't go through"), :admin_disagreements_path ] if refunds.positive?),
       ([ said(payouts, "payout waits to be approved", "payouts wait to be approved"), :admin_payouts_path ] if payouts.positive?),
       ([ said(unpaid, "case is on Unpaid", "cases are on Unpaid"), :admin_unpaid_lessons_path ] if unpaid.positive?)

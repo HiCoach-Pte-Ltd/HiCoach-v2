@@ -129,7 +129,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       join_chloe(group_class)
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ "We hold S$60 on your card for each student now. When the class ends you pay the price above for the number " \
+      assert_equal [ "We hold S$60 on your card for each student now. When the class ends you pay the price for the number " \
                      "of students in it, and the rest goes back to your card.", "Paying with Visa ending 4242." ], body.dig("join", "lines")
       2.times do
         send_join(group_class)

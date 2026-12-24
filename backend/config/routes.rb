@@ -488,6 +488,7 @@ Rails.application.routes.draw do
           delete :notice, action: :remove_notice
         end
       end
+      resources :pauses, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]

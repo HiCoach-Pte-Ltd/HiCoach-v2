@@ -338,7 +338,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "not_found", "That holiday isn't on your list any more." ], error
   end
 
-  test "a holiday that has started ends yesterday when removed; removed again, it is over" do
+  test "a holiday that has started ends yesterday when removed; removed again, it is gone, as one that hadn't started" do
     holiday = StudentHoliday.create!(learner: chloe, starts_on: Date.new(2026, 12, 10), ends_on: Date.new(2026, 12, 20), set_by: lisa)
     get HOLIDAYS, headers: auth(:lisa)
     assert_equal [ true ], body["holidays"].pluck("first_day_stays")
@@ -347,9 +347,22 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "The holiday has ended.", body["notice"]
     assert_equal Date.new(2026, 12, 11), holiday.reload.ends_on
 
-    assert_no_changes -> { booked } do
-      delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa)
+    # The app then says that it is removed when it sent the removal itself; the other parent never reads who did it.
+    [ %w[delete], %w[get change_preview] ].each do |verb, page|
+      assert_no_changes -> { booked } do
+        send(verb, [ HOLIDAYS, holiday.id, page ].compact.join("/"), headers: auth(:lisa))
+      end
+      assert_response :not_found
+      assert_equal [ "not_found", "That holiday isn't on your list any more." ], error
     end
+    travel_to(t("2026-12-13 00:10")) { delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa) }
+    assert_response :not_found
+    assert_equal Date.new(2026, 12, 11), holiday.reload.ends_on
+  end
+
+  test "a holiday that ended by itself is over, and removing it says so" do
+    holiday = StudentHoliday.create!(learner: chloe, starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 20), set_by: lisa)
+    travel_to(t("2026-12-21 09:00")) { delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa) }
     assert_response :conflict
     assert_equal [ "holiday_over", "That holiday is over, so there is nothing to change." ], error
   end
