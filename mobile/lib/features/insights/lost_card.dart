@@ -275,6 +275,7 @@ class _ReasonRow extends StatelessWidget {
             borderRadius: radius,
           ),
           child: HcLabelAndValue(
+            oneStop: false,
             label: Text(
               reason.label,
               style: (picked ? HiCoachText.labelStrong : HiCoachText.label)
@@ -313,6 +314,7 @@ class _LessonRow extends StatelessWidget {
             border: Border(top: BorderSide(color: c.line)),
           ),
           child: HcLabelAndValue(
+            oneStop: false,
             label: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

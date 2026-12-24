@@ -101,11 +101,11 @@ module Payments
     # another card may not help, so nobody is asked for one.
     def what_it_means(error, payment)
       about = "#{name} #{@lesson.id}, so no money is held and it may be cancelled. The payer: admin.hicoach.app/students/#{@payer.id}."
-      if error.status == 403 || payment.intent_id.nil?
+      if error.is_a?(CardRefused)
+        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
+      else
         "Airwallex refuses the payment itself, not the card, for #{about} It can be HiCoach's own access at Airwallex. " \
           "Ask nobody for a new card yet. Send this line to Claude"
-      else
-        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
       end
     end
 
@@ -183,7 +183,17 @@ module Payments
         end
       end
 
+      confirm(payment)
+    end
+
+    # Only a no to this very question is about the card. Not when the payment itself is in the way there (closed, say), or
+    # HiCoach's key lacks a right (403).
+    def confirm(payment)
       gateway.confirm_hold(payment.intent_id, customer_id: payment.payer.airwallex_customer_id, consent_id: payment.payment_card.consent_id)
+    rescue Unavailable => e
+      raise if !answered_no?(e) || e.status == 403 || e.code == "invalid_status_for_operation"
+
+      raise CardRefused.new(e.message, code: e.code, status: e.status)
     end
 
     def finish(payment, hold)

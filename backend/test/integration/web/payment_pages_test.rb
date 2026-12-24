@@ -190,6 +190,28 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "moved more than 6 days ahead while the bank's form is open: the page says the money is let go and held again later" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        lesson.reload.move_to!(t("2026-12-22 10:00"), t("2026-12-22 11:00"))
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Your lesson moved to Tue 22 Dec, 10:00 am, so the S$80 your bank approved isn't taken now. " \
+                                                         "The hold on your card is let go within a few minutes, and the payment is held again on Wed 16 Dec."
+
+        CardHoldsJob.perform_now
+        assert_includes fake.released, intent_id
+        assert_empty fake.captured
+      end
+    end
+  end
+
   test "with Apple Pay on, the approval offers it too, and still only holds the amount" do
     give_card(sarah)
     lesson = sarahs_lesson
