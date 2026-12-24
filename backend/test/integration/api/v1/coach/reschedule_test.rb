@@ -71,9 +71,11 @@ class CoachRescheduleApiTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test "a second POST is 409 reschedule_waiting and changes nothing" do
+  test "sent again it answers the same and changes nothing; another time is 409 reschedule_waiting" do
     send_request(:chloe_today, starts_at: "2026-12-13T09:00:00+08:00")
-    assert_no_difference("RescheduleRequest.count") { send_request(:chloe_today, starts_at: "2026-12-13T09:00:00+08:00") }
+    assert_response :created
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
+    assert_no_difference("RescheduleRequest.count") { send_request(:chloe_today, starts_at: "2026-12-13T10:00:00+08:00") }
     assert_response :conflict
     assert_equal "reschedule_waiting", error_code
   end

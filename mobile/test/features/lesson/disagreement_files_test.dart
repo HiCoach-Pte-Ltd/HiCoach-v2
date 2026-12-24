@@ -59,10 +59,10 @@ class FakeSharing implements Sharing {
   }) async {}
 }
 
-PickedPdf pdf({int byteSize = 1000}) => PickedPdf(
+PickedPdf pdf({int byteSize = 1000, String start = '%PDF-1.7'}) => PickedPdf(
   name: 'court-booking.pdf',
   byteSize: byteSize,
-  read: () async => Uint8List(byteSize),
+  read: () async => Uint8List(byteSize)..setAll(0, start.codeUnits),
 );
 
 Map<String, dynamic> addFiles(int left) => {
@@ -108,12 +108,19 @@ Map<String, dynamic> lesson({List<String>? sent, int left = 5}) =>
               'add_files': left == 0 ? null : addFiles(left),
             };
 
+/// No signal, as a browser says it: never whether the request arrived.
+DioException _browserOffline(RequestOptions o) => DioException.connectionError(
+  requestOptions: o,
+  reason: 'The XMLHttpRequest onError callback was called.',
+);
+
 class FilesApp {
   FilesApp({
     MediaPicker? picker,
     List<String>? sent,
     int left = 5,
     int bucketStatus = 200,
+    bool noSignal = false,
   }) {
     var now = lesson(sent: sent, left: left);
     app = TestApp(
@@ -128,6 +135,7 @@ class FilesApp {
           return jsonReply(bucketStatus, null);
         }
         if (o.method == 'POST' && o.path == '$path/files') {
+          if (noSignal) throw _browserOffline(o);
           uploads++;
           return jsonReply(201, {
             'id': 'upload-$uploads',
@@ -252,6 +260,38 @@ void main() {
     await tapText(t, 'Add a PDF');
     expect(find.text('A file can be up to 10 MB.'), findsOneWidget);
     expect(big.uploads, 0);
+  });
+
+  testPhone('a file that is no PDF is refused by itself, before it is sent', (
+    t,
+  ) async {
+    final a = FilesApp(
+      picker: FakePicker(pdf: pdf(start: 'PK')),
+    );
+    await a.open(t);
+    await tapText(t, 'Report');
+    await tapText(t, 'Add a PDF');
+    expect(
+      find.text("court-booking.pdf isn't a PDF. Pick a PDF."),
+      findsOneWidget,
+    );
+    expect(find.text('Remove'), findsNothing);
+    expect(a.uploads, 0);
+  });
+
+  testPhone('with no signal in a browser it says to try again, as nothing was '
+      'added', (t) async {
+    final a = FilesApp(picker: FakePicker(pdf: pdf()), noSignal: true);
+    await a.open(t);
+    await tapText(t, 'Report');
+    await tapText(t, 'Add a PDF');
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('court-booking.pdf'), findsNothing);
   });
 
   testPhone('an upload that does not arrive is not listed', (t) async {

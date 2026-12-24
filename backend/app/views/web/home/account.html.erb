@@ -3,7 +3,7 @@
 <% if @account.nil? %>
   <% content_for :main_class, "web-main-detail" %>
   <%= render "web/shared/head", title: "Account", sheet: false, line: "Sign in to see your account." %>
-  <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account" %>
+  <%= render "web/shared/sign_in", heading: "Sign in", return_to: params[:return_to] ? return_path_or_home : "/account" %>
 <% else %>
   <% content_for :main_class, "web-main-tab" %>
   <h1 class="web-page-title">Account</h1>
@@ -20,12 +20,15 @@
     <% card = @account[:card] %>
     <% [ ([ :card, card, "/account/card" ] if card), [ :children, @account[:children], Student::ChildrenPage::PATH ], [ :holidays, @account[:holidays], Student::HolidaysPage::PATH ],
          ([ :calendar_sync, calendar, Student::CalendarPage::PATH ] if calendar), [ :whatsapp, @account[:whatsapp], Web::AccountsController::WHATSAPP_PATH ],
+         ([ :lock, { label: "Change password" }, change_password_page_path ] if current_user.password_set?),
          [ :person_search, { label: Explore::Words::TITLE }, "/explore" ] ].compact.each do |icon_name, row, path| %>
       <li>
         <a class="web-row-link" href="<%= path %>">
           <%= icon(icon_name) %>
-          <span class="web-row-name"><%= row[:label] %></span>
-          <% if row[:line] %><span class="web-row-value"><%= row[:line] %></span><% end %>
+          <span class="web-row-words">
+            <span class="web-row-name"><%= row[:label] %></span>
+            <% if row[:line] %><span class="web-row-value"><%= row[:line] %></span><% end %>
+          </span>
           <span class="web-row-chevron"><%= icon(:chevron) %></span>
         </a>
       </li>

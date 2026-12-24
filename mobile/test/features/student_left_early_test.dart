@@ -477,7 +477,7 @@ void main() {
       });
       await typed(t, app);
       await answeredAfter(t, app, _button('Save'), () => away(t, app));
-      expect(find.text('WhatsApp number saved'), findsOneWidget);
+      expect(find.text('WhatsApp number saved.'), findsOneWidget);
       expect(_at(app), Routes.studentAccount);
     });
   });

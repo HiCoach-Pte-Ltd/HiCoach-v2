@@ -6,7 +6,9 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/models/line_names.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'schedule_controller.dart' show joinNames;
 import 'schedule_models.dart';
@@ -274,7 +276,7 @@ class _NameChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       label: 'Show $fullName',
@@ -328,8 +330,6 @@ Future<SameTimeAnswer?> showSameTimeConfirm(
   (_) => _SameTimeConfirm(request: request),
 );
 
-String _first(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 class _SameTimeConfirm extends StatefulWidget {
   const _SameTimeConfirm({required this.request});
 
@@ -349,7 +349,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
         '${joinNames(others)} also asked for this time. You don\'t '
         'need to do anything else: HiCoach';
     if (others.length == 1) {
-      final other = _first(others.first);
+      final other = shortName(others.first);
       return "$also declines $other's request, tells $other the time is "
           'taken and suggests your other open times.';
     }
@@ -360,9 +360,9 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final first = _first(widget.request.learnerName);
+    final first = shortName(widget.request.learnerName);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,

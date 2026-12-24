@@ -20,7 +20,7 @@ module Student
         agenda = Agenda.new(@user, now: @now)
         home = Student::Home.new(@user, now: @now)
         theirs = agenda.coaches
-        coaches = theirs.filter_map { coach(_1, agenda.credit_lines(_1), home.renewals(_1)) }
+        coaches = theirs.filter_map { coach(_1, agenda, home.renewals(_1)) }
         { title: TITLE, coaches: coaches, none_line: (none_line if coaches.empty?), next: coaches.empty? ? next_steps(theirs) : [] }
       end
 
@@ -44,12 +44,12 @@ module Student
         offered.map { { label: _1.book_button, address: "/my/coaches/#{_1.coach.slug}/book" } }
       end
 
-      def coach(coach, credit_lines, renewals)
-        return if credit_lines.empty? && renewals.empty?
+      def coach(coach, agenda, renewals)
+        return if agenda.credit_lines(coach).empty? && renewals.empty?
 
         name = coach.user.name
         { name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-          credit_lines: credit_lines, packages: renewals.map { package(_1) } }
+          credit_lines: [ *agenda.coach_credit_lines(coach), *agenda.kept_credit_line(coach) ], packages: renewals.map { package(_1) } }
       end
 
       # api_path: POST it to turn auto-renew off or on; nil while a card is needed first, which web_url adds.

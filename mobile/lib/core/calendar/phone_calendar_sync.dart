@@ -213,9 +213,10 @@ class PhoneCalendarSync {
   /// /api/v1/calendar/phone`), [replace] taking it over from Google Calendar
   /// or another iPhone, then brings the phone up to date at once. Throws
   /// ApiError (`409 calendar_other_on` without [replace]). Asks nothing of
-  /// iOS: the screen has asked first.
-  Future<void> turnOn({required bool replace}) async {
-    await _ref
+  /// iOS: the screen has asked first. Gives the server's notice when lessons
+  /// may still be in the Google Calendar it replaced.
+  Future<String?> turnOn({required bool replace}) async {
+    final json = await _ref
         .read(apiClientProvider)
         .put(
           '/api/v1/calendar/phone',
@@ -223,6 +224,33 @@ class PhoneCalendarSync {
         );
     await _memo.write(appleCalendarOn);
     unawaited(run());
+    return json['notice'] as String?;
+  }
+
+  /// How long the phone may take to say what the HiCoach calendar holds.
+  static const lookWait = Duration(seconds: 2);
+
+  /// Whether events the person added go with this phone's HiCoach calendar;
+  /// true also when the phone can't tell.
+  Future<bool> ownEventsGo() async {
+    try {
+      if (await _phone.access() != CalendarAccess.full) return true;
+      return await _phone.holdsOwnEvents().timeout(lookWait) ?? true;
+    } on Object {
+      return true;
+    }
+  }
+
+  /// Whether signing out takes a HiCoach calendar off this phone with events
+  /// the person added.
+  Future<bool> signingOutTakesOwnEvents() async {
+    try {
+      return _phone.available &&
+          await _memo.read() == appleCalendarOn &&
+          await ownEventsGo();
+    } on Object {
+      return false; // Nothing is taken then either (signedOut).
+    }
   }
 
   /// Turns Apple Calendar off (`DELETE /api/v1/calendar/phone`; already off
@@ -294,27 +322,32 @@ class PhoneCalendarSync {
     final apple = screen['apple'] as Map<String, dynamic>;
     final on = await _memo.read() == appleCalendarOn;
     if (apple['on_this_iphone'] != true) {
-      // Off here: turned off elsewhere, or on another iPhone now.
+      // Off here: turned off elsewhere, or on another iPhone now, whose own
+      // HiCoach calendar can be on this one too, through iCloud.
       if (on) {
-        await _phone.removeHiCoachCalendar();
+        await _phone.removeHiCoachCalendar(keptOnly: apple['on'] == true);
         await _memo.clear();
       }
       return;
     }
     if (!on) await _memo.write(appleCalendarOn);
+    // The server's time, not the phone's, which can be set wrong by hand: with
+    // a clock hours ahead, the busy times in those hours would be left out.
+    final now =
+        DateTime.tryParse('${apple['server_time']}') ??
+        _ref.read(clockProvider)();
     // Two steps, each failing on its own: busy times that can't be sent
     // don't hold the lessons back.
     try {
-      await _sendBusy(login);
+      await _sendBusy(login, now);
     } on Object {
       // Sent again on the next run.
     }
     if (!_still(login)) return;
-    await _sync(login, confirming: false);
+    await _sync(login, now, confirming: false);
   }
 
-  Future<void> _sendBusy(String login) async {
-    final now = _ref.read(clockProvider)();
+  Future<void> _sendBusy(String login, DateTime now) async {
     // The coach's ticks; a student never ticks, so theirs is the default
     // calendar (spec, "Slice 9's choices", which calendars).
     final (_, chosen) = await tickedCalendars(_phone, ticksOf(login));
@@ -338,8 +371,11 @@ class PhoneCalendarSync {
   /// Sends what the HiCoach calendar holds and does what the server answers.
   /// After writing events, it sends them again at once ([confirming]), so the
   /// server sees them written and a deletion on the phone counts from then.
-  Future<void> _sync(String login, {required bool confirming}) async {
-    final now = _ref.read(clockProvider)();
+  Future<void> _sync(
+    String login,
+    DateTime now, {
+    required bool confirming,
+  }) async {
     final from = now.subtract(eventsBehind);
     final to = now.add(eventsAhead);
     final found = await _phone.findHiCoachCalendar();
@@ -359,6 +395,7 @@ class PhoneCalendarSync {
               'calendar_found': found,
               'events': [for (final e in sorted.take(most)) e.toJson()],
             },
+            asks: true,
           ),
     );
     if (!_still(login)) return;
@@ -367,7 +404,7 @@ class PhoneCalendarSync {
     }
     await _phone.apply(answer, from: from, to: to);
     if (answer.put.isNotEmpty && !confirming) {
-      await _sync(login, confirming: true);
+      await _sync(login, now, confirming: true);
     }
   }
 

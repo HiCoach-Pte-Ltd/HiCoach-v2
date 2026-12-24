@@ -34,7 +34,7 @@ void main() {
     expect(notice.fullScreen, isTrue);
 
     final android = androidDetailsFor(notice);
-    expect(android.channelId, 'requests');
+    expect(android.channelId, 'hicoach_requests');
     expect(android.channelName, 'Requests and alarms');
     expect(android.fullScreenIntent, isTrue);
     // No category: "alarm", "reminder" and "event" go through Do Not
@@ -107,7 +107,7 @@ void main() {
       expect(tried, hasLength(2));
       expect(tried.first.$2.fullScreenIntent, isTrue);
       expect(tried.last.$2.fullScreenIntent, isFalse);
-      expect(tried.last.$2.channelId, 'requests');
+      expect(tried.last.$2.channelId, 'hicoach_requests');
       expect(tried.last.$1, tried.first.$1);
 
       var calls = 0;
@@ -138,6 +138,24 @@ void main() {
       now.millisecondsSinceEpoch.remainder(1 << 31),
     );
     expect(localNoticeId('', now), localNoticeId(null, now));
+  });
+
+  test('the same notice of the list sent twice, as two Firebase messages, '
+      'shows once, and its tap says which it is', () async {
+    final notice = localNoticeFor({
+      ..._alarm(),
+      'notice': 'n1',
+    }, shownByPhone: false)!;
+    final shown = <int>{};
+    for (final message in ['0:1%a', '0:2%b']) {
+      await showLocalNotice(
+        notice,
+        messageId: message,
+        show: (id, _) async => shown.add(id),
+      );
+    }
+    expect(shown, hasLength(1));
+    expect(noticeFromPayload(jsonEncode(notice.data))!.id, 'n1');
   });
 
   test('tapping the notice, or its opening the app, opens what the push '

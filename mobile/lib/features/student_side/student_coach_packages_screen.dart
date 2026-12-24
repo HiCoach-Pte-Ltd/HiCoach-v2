@@ -84,7 +84,7 @@ class _StudentCoachPackagesScreenState
         setState(() => _refusal = null);
         return ref.refresh(provider.future);
       },
-      band: StudentPageBand(when: page?.title, back: back),
+      band: StudentPageBand(when: page?.title ?? 'Buy a package', back: back),
       children: page == null
           ? [
               StudentNotLoaded(

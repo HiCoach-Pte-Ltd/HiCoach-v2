@@ -84,9 +84,9 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       waiting = home.call(auth(:lisa))
       assert_equal "2 payments to approve", waiting["title"]
-      assert_equal "Your bank wants to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
+      assert_equal "Your bank wants to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
                    "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", waiting["payments"].first["line"]
-      assert_match(/payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
+      assert_match(/payment for Chloe's class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
       assert_equal [ path(lesson), place_path(place) ], waiting["payments"].map { _1["approve"]["api_path"] }
       assert_equal [ "Approve the payment" ], waiting["payments"].map { _1["approve"]["label"] }.uniq
       get place_path(place), headers: auth(:lisa)
@@ -94,6 +94,45 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_nil home.call(tom_headers)
     end
     assert_nil home.call(auth(:lisa))
+  end
+
+  test "Home lists a hold lost close to the lesson, with the way to fix it, until it is held again or the lesson starts" do
+    card = give_card(lisa)
+    lesson = chloes_lesson
+    lost = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "released", intent_id: "int_lost",
+                               held_at: t("2026-12-12 08:00"), settled_at: t("2026-12-14 15:00"))
+    record = LostHold.create!(lesson: lesson, card_payment: lost, status: "waiting")
+    travel_to t("2026-12-14 15:10")
+    home = lambda do |headers|
+      get "/api/v1/student/home", headers: headers
+      body.fetch("to_approve")
+    end
+    line = "We can't hold the payment for Chloe's lesson on Tue 15 Dec, 10:00 am any more. "
+    with_payments do
+      assert_equal({ "title" => "1 payment to fix", "payments" => [
+                     { "line" => "#{line}Fix it now: until it's held, Daniel can call the lesson off.",
+                       "approve" => { "label" => "Fix the payment", "api_path" => path(lesson) } } ] }, home.call(auth(:lisa)))
+      assert_nil home.call(tom_headers)
+      record.update!(status: "teaching")
+      assert_equal "#{line}Daniel is still teaching it. Fix it now, or your card is tried again when the lesson ends.",
+                   home.call(auth(:lisa))["payments"].sole["line"]
+
+      # The bank wants to approve the new hold: still one line. Another lesson waits for the bank too.
+      CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action", intent_id: "int_again")
+      assert_equal "1 payment to fix", home.call(auth(:lisa))["title"]
+      other = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"))
+      CardPayment.create!(lesson: other, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action", intent_id: "int_other")
+      both = home.call(auth(:lisa))
+      assert_equal [ "2 payments need you", [ "Fix the payment", "Approve the payment" ] ],
+                   [ both["title"], both["payments"].map { _1["approve"]["label"] } ]
+      other.card_payments.sole.update!(status: "held", held_at: Time.current)
+
+      lesson.card_payments.find_by!(intent_id: "int_again").update!(status: "held", held_at: Time.current)
+      assert_nil home.call(auth(:lisa))
+      lesson.card_payments.find_by!(intent_id: "int_again").update!(status: "failed")
+      travel_to t("2026-12-15 10:01")
+      assert_nil home.call(auth(:lisa))
+    end
   end
 
   test "only whoever pays has it: a stranger, the coach and the other parent get not found, and so does an id that is no lesson" do
@@ -148,7 +187,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "rows" => [ { "label" => "When", "value" => "Tue 15 Dec, 10:00 am" }, { "label" => "For", "value" => "Chloe" },
                                  { "label" => "Amount", "value" => "S$80" } ],
                      "nothing_line" => nil,
-                     "money_line" => "Your bank wants to approve this payment with you. S$80 is held on your card, not taken. " \
+                     "money_line" => "Your bank wants to approve this payment with you. Once it has, S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
                      "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
@@ -233,6 +272,14 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal [ [], nil ], body.values_at("alerts", "approve")
     end
+  end
+
+  test "a lesson still owed for says where to pay it" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments { get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa) }
+    assert_equal [ [ "This lesson isn't paid yet: your card was declined. Pay it on Your card." ],
+                   { "label" => "See what's owed", "api_path" => "/api/v1/student/card" } ], body.values_at("alerts", "approve")
   end
 
   test "two lessons whose payments wait for the bank: approving the first goes on to the second, as hicoach.app's page does" do

@@ -93,7 +93,8 @@ class CoachConfirmedLessonsApiTest < ActionDispatch::IntegrationTest
 
     assert_equal [ true, "Book as confirmed", "Book this lesson as confirmed?", 3 ],
                  check.call.then { [ _1["allowed"], _1["button"], _1["question"], _1["lines"].size ] }
-    assert_equal({ "allowed" => false, "line" => "Lisa has 2 h of tennis credit left, which doesn't cover this lesson. Send it as a lesson link." },
+    assert_equal({ "allowed" => false, "line" => "Lisa has 2 h of tennis credit left, which doesn't cover this lesson. Send it as a lesson link.",
+                   "price_note" => "Lisa sees the price before confirming. It is paid with 2 h of Lisa's tennis credit, then by card." },
                  check.call(duration_minutes: 180))
     assert_nil check.call(student: nil)
     # A time that can't be had offers nothing: the refusal says why.

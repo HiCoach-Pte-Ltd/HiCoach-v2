@@ -28,6 +28,31 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     response.parsed_body.fetch("intent_id")
   end
 
+  test "the email's link opened after the lesson was cancelled says that it is, not only that nothing waits" do
+    lesson = sarahs_lesson
+    give_card(sarah)
+    with_payments do
+      at_sample_time do
+        sign_in_sarah
+        lesson.update_columns(status: "cancelled")
+        get pay_path(lesson)
+        assert_select "main p", "This lesson is cancelled. There is nothing to approve for this lesson."
+
+        place = make_place(sarah)
+        get "/account/pay/class/#{place.id}"
+        assert_select "main p", "Sarah has no place in this class any more. There is nothing to approve for this class."
+      end
+    end
+  end
+
+  # A place that was given up, in a class of Daniel's.
+  def make_place(user)
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), capacity: 4, min_students: 1,
+                                     starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"), location_name: "Kallang Tennis Centre",
+                                     title: "Beginners' clinic", cancellation_window_hours: 24, rates: { "1" => 6000 })
+    group_class.places.create!(learner: Learner.find_by!(user: user), payer: user, status: "cancelled")
+  end
+
   test "there is no page while payments are off, signed out it asks to sign in, and someone else's lesson isn't there" do
     lesson = sarahs_lesson
     get pay_path(lesson)
@@ -40,7 +65,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         get pay_path(lesson)
         assert_response :ok
-        assert_includes response.body, "Sign in to approve a payment"
+        assert_includes response.body, "Sign in to see this payment"
         assert_not_includes response.body, "Daniel Reyes"
         assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
         post "#{pay_path(lesson)}/setup", as: :json
@@ -113,6 +138,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_not_includes response.body, "Your bank wants to approve"
         get pay_path(lesson)
         assert_includes response.body, "There is nothing to approve for this lesson."
+        assert_select "a.web-button[href='/home']", "Your lessons"
         post "#{pay_path(lesson)}/setup", as: :json
         assert_response :unprocessable_entity
       end
@@ -120,6 +146,69 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       at("2026-12-12 08:50") { CardHoldsJob.perform_now }
       assert_equal "confirmed", lesson.reload.status
       assert_equal %w[held released], lesson.card_payments.pluck(:status).sort
+    end
+  end
+
+  test "a child's lesson cancelled while the bank's form is open is named as the child's" do
+    lisa = users(:lisa)
+    lisa.update!(password: "correct-horse")
+    give_card(lisa)
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00"))
+    with_payments do |fake|
+      at_sample_time do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+        intent_id = start(lesson)
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Unwell").call
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Chloe's lesson on Tue 15 Dec, 12:00 pm isn't going ahead, so the S$80 your bank approved isn't taken."
+      end
+    end
+  end
+
+  test "cancelled by the coach while the bank's form is open: the page says the money is let go, not that it is held" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Unwell").call
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Your lesson on Tue 15 Dec, 10:00 am isn't going ahead, so the S$80 your bank approved isn't taken. " \
+                                                         "The hold on your card is let go within a few minutes."
+        assert_not_includes response.body, "S$80 is held on your card"
+
+        CardHoldsJob.perform_now
+        assert_includes fake.released, intent_id
+        assert_empty fake.captured
+      end
+    end
+  end
+
+  test "moved more than 6 days ahead while the bank's form is open: the page says the money is let go and held again later" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        lesson.reload.move_to!(t("2026-12-22 10:00"), t("2026-12-22 11:00"))
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Your lesson moved to Tue 22 Dec, 10:00 am, so the S$80 your bank approved isn't taken now. " \
+                                                         "The hold on your card is let go within a few minutes, and the payment is held again on Wed 16 Dec."
+
+        CardHoldsJob.perform_now
+        assert_includes fake.released, intent_id
+        assert_empty fake.captured
+      end
     end
   end
 
@@ -340,6 +429,11 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         # Home names both, each with its own way there, until they are approved.
         get "/home"
         assert_select "#home-approve", "2 payments to approve"
+        first.update!(learner: learners(:chloe))
+        get "/home"
+        assert_select ".web-ask p", text: /\AYour bank wants to approve the payment for Chloe's lesson on Sun 13 Dec, 9:00 am\./
+        first.update!(learner: second.learner)
+        get "/home"
         assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Sun 13 Dec, 9:00 am. " \
                                           "Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_select ".web-ask a[href='#{pay_path(second)}?return_to=%2Fhome']", text: "Approve the payment for Wed 16 Dec, 5:00 pm"

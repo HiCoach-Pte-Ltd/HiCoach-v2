@@ -29,6 +29,11 @@ module GroupClasses
       GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "left")
     end
 
+    # Whether that learner was given a place from the list: after class_not_in_line for "automatic", it was sent twice.
+    def self.given?(group_class, user, learner_id)
+      GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "given")
+    end
+
     # What changing the way tells the student, on hicoach.app and in the app.
     WAY_NOTICES = { "automatic" => "You'll join automatically when a place opens and you're first in line.",
                     "tell" => "We'll tell you when there's a place. You won't join automatically." }.freeze

@@ -4,6 +4,7 @@ import 'dart:ui' show AppLifecycleState, Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
@@ -178,6 +179,24 @@ void main() {
       await t.pumpAndSettle();
       expect(_switchOn(t), isTrue);
       expect(find.text('Something went wrong.'), findsOneWidget);
+    });
+
+    testPhone('a save whose answer is lost shows what HiCoach has', (t) async {
+      var on = true;
+      await _openAsCoach(
+        t,
+        _app(
+          settings: () => jsonReply(200, {'coach': true, 'daily_briefing': on}),
+          patch: () {
+            on = false;
+            return noAnswer(RequestOptions(path: _path));
+          },
+        ),
+      );
+      await t.tap(_switch);
+      await t.pumpAndSettle();
+      expect(_switchOn(t), isFalse);
+      expect(find.textContaining("HiCoach's answer didn't"), findsOneWidget);
     });
 
     testPhone('loading, then failed with Try again, then the switch', (
@@ -405,17 +424,14 @@ void main() {
     });
   });
 
-  testPhone('a save that fails for another reason says Couldn\'t save and '
-      'puts the switch back', (t) async {
+  testPhone('a save whose answer can\'t be read doesn\'t blame the connection, '
+      'and puts the switch back', (t) async {
     // An answer the app can't read: not an ApiError.
     await _openAsCoach(t, _app(patch: () => jsonReply(200, {'coach': 'yes'})));
     await t.tap(_switch);
     await t.pumpAndSettle();
     expect(_switchOn(t), isTrue);
-    expect(
-      find.text("Couldn't save. Check your connection and try again."),
-      findsOneWidget,
-    );
+    expect(find.text(unreadableAnswer), findsOneWidget);
   });
 
   testPhone('back at the front after leaving the app, the screen reads the '

@@ -15,14 +15,29 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
   def sarah = users(:sarah_koh)
   def sign_in_on_web(user) = post("/auth/password", params: { email: user.email, password: "correct-horse", return_to: "/account" })
 
-  test "Account has the way in, and signed out the page goes to Account's sign-in buttons" do
-    get PATH
-    assert_redirected_to "/account"
+  test "Account has the way in, and signed out the page says how to close an account, with the sign-in buttons" do
     post PATH, params: { confirm: "CLOSE" }
-    assert_redirected_to "/account"
+    assert_redirected_to PATH
     assert_nil sarah.reload.closed_at
 
+    # Google Play publishes this address, and asks for the app's name, the steps, and what is deleted and kept.
+    get PATH
+    assert_response :ok
+    assert_select "h1", "Close your HiCoach account"
+    assert_equal [ "How to close it", "Sign in", "What closing does", "What HiCoach keeps" ], css_select("h2").map { _1.text.strip }
+    assert_includes response.body, "your lessons and money records for 7 years"
+    assert_select "a[href='mailto:hello@hicoach.app']"
+
+    # After a slip in the password too, signing in goes on to the page itself.
+    assert_select "form[action='/auth/password'] input[name='return_to'][value=?]", PATH
+    post "/auth/password", params: { email: sarah.email, password: "wrong", return_to: PATH }
+    assert_redirected_to PATH
+    follow_redirect!
+    assert_includes response.body, "Email or password is not right."
+
     sign_in_on_web(sarah)
+    get PATH
+    assert_select "h1", "Close your account"
     get "/account"
     assert_select "a[href='/account/close']", "Close your account"
   end
@@ -50,6 +65,8 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select ".web-rows-list li:first-child a[href='/home']" do
       assert_select ".web-cost-when", "You still have 3 h of credit with Daniel Reyes."
       assert_select ".web-cost", "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back."
+      # In large text on a small phone the address breaks after its "@", not in "app".
+      assert_includes css_select(".web-cost").first.inner_html, "hello@<wbr>hicoach.app"
     end
     assert_select ".web-rows-list a[href='/lessons'] .web-cost", "Lessons. End each weekly lesson first."
     assert_select "h2", "What closing does"
@@ -108,7 +125,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     get "/account"
     assert_select "a[href='/account/close']", count: 0, text: "Close your account"
     get PATH
-    assert_redirected_to "/account"
+    assert_select "h1", "Close your HiCoach account"
 
     # A Google sign-in to the closed account is told why it can't be used, by the sign-in buttons.
     sarah.update_columns(google_uid: "g-sarah")

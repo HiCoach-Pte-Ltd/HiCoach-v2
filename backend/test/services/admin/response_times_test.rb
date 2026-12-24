@@ -33,6 +33,19 @@ module Admin
       assert_equal [ 1, 1, 40 * 60 ], [ cancellations.count, cancellations.answered, cancellations.typical ]
     end
 
+    test "cancellations: each is matched with its own first opening after it, never one from before or of another" do
+      lessons = (20..22).map { |day| create_confirmed(learner: :priya, starts_at: t("2026-12-#{day} 08:00"), ends_at: t("2026-12-#{day} 09:00")) }
+      note = ->(lesson, kind, at) { LessonEvent.record!(lesson, kind, at: t(at), user: users(:priya)) }
+      lessons.each { note.(_1, "cancelled", "2026-12-12 11:00") }
+      note.(lessons[0], "seen", "2026-12-12 10:00") # from an earlier time it was cancelled
+      note.(lessons[0], "seen", "2026-12-12 11:50")
+      note.(lessons[0], "seen", "2026-12-12 11:20")
+      note.(lessons[1], "seen", "2026-12-12 11:30")
+
+      cancellations = ResponseTimes.new(now: t("2026-12-14 12:00")).overall[:cancellations]
+      assert_equal [ 3, 2, 20 * 60, 30 * 60 ], [ cancellations.count, cancellations.answered, cancellations.typical, cancellations.slowest ]
+    end
+
     test "links: a declined link counts as answered" do
       CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
       params = ActionController::Parameters.new(student: { new: true },

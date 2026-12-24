@@ -1,12 +1,14 @@
 module Coach
   # The income statement as a one-page A4 PDF, written by hand: one table of text needs no library.
-  # It uses Helvetica, which every PDF reader has, so nothing is embedded; a name in letters it
-  # doesn't have (Chinese, Tamil) is left out rather than shown wrong.
+  # It uses Helvetica, which every PDF reader has, so nothing is embedded; the words of a name in letters it
+  # doesn't have (Chinese, Tamil) are left out rather than shown wrong, and the coach's page address says whose it is.
   class IncomeStatementPdf
     LEFT = 56
     RIGHT = 539
     TOP = 780
     ROW = 22
+    # A name fits the page's width in this many letters, capitals too.
+    NAME_LINE = 60
     # The right edges of the three amounts.
     COLUMNS = [ 330, 435, RIGHT ].freeze
     HEADINGS = [ "Students paid", "HiCoach's fee", "You received" ].freeze
@@ -41,9 +43,12 @@ module Coach
       text(LEFT, TOP, "Income statement #{@statement.year}", size: 20, bold: true)
       text_right(RIGHT, TOP, "HiCoach", size: 13, bold: true, color: GREEN)
       dates = [ @statement.from, @statement.to ].map { _1.strftime("%-d %B %Y") }.join(" to ")
-      text(LEFT, TOP - 24, [ name, dates ].compact.join(". ") + ". All amounts in Singapore dollars.", color: GREY)
+      y = TOP - 8
+      ActionController::Base.helpers.word_wrap(name, line_width: NAME_LINE).lines(chomp: true).each { text(LEFT, y -= 16, _1) }
+      text(LEFT, y -= 16, @statement.coach_page) if letters_left_out?
+      text(LEFT, y -= 16, "#{dates}. All amounts in Singapore dollars.", color: GREY)
 
-      y = TOP - 64
+      y -= 40
       row(y, "Month", HEADINGS, bold: true)
       @statement.months.each do |month|
         line(y - 7, 0.5, LINE)
@@ -73,11 +78,15 @@ module Coach
       @marks << "BT #{color} rg /F#{bold ? 2 : 1} #{size} Tf #{x} #{y} Td (".b + escaped + ") Tj ET".b
     end
 
+    # "李明 Li Ming" is Li Ming, and "Nguyễn An" Nguyen An.
     def name
-      @statement.coach_name.encode("Windows-1252") && @statement.coach_name
+      latin = @statement.coach_name.split.grep(/\p{Latin}/).join(" ")
+      latin.encode("Windows-1252") && latin
     rescue EncodingError
-      nil
+      ActiveSupport::Inflector.transliterate(latin.unicode_normalize(:nfd).gsub(/\p{Mn}/, ""), "")
     end
+
+    def letters_left_out? = @statement.coach_name.match?(/[\p{L}&&[^\p{Latin}]]/)
 
     def amount(cents)
       dollars, rest = cents.abs.divmod(100)

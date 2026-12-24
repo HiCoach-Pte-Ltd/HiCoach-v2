@@ -60,6 +60,32 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "when three pay more each than two, the price with three is held, and two are charged theirs" do
+    group_class = make_class(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 5000 }, { students: 3, hourly_rate_cents: 6000 } ])
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      assert_equal [ 6000, 6000 ], fake.held.map(&:last)
+      run_job(t("2026-12-16 09:00"))
+      assert_equal [ 5000, 5000 ], fake.captured.map(&:last)
+    end
+  end
+
+  # Its check for too few students is at 8 pm the evening before, which is sooner than 24 hours before it starts.
+  test "an evening class: a place whose card isn't approved goes at 7 pm the evening before, an hour before who comes is counted" do
+    group_class = make_class(starts_at: "2026-12-23T20:30:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-22 18:59"))
+      assert_equal [ t("2026-12-22 19:00") ], told(:marcus, "class_needs_approval").map { Time.zone.parse(_1.data["approve_by"]) }
+      assert_equal "confirmed", place_of(group_class, :marcus).status
+      run_job(t("2026-12-22 19:00"))
+      assert_equal [ "cancelled", "not_approved" ], place_of(group_class, :marcus).values_at(:status, :cancelled_reason)
+    end
+  end
+
   test "once the class is over its page says so, and what was charged for each place" do
     group_class = make_class
     %i[lisa priya].each { give_card(users(_1)) }
@@ -103,6 +129,63 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_empty UnpaidCharge.where(group_class_place: group_class.places)
       assert_empty told(:marcus, "class_unpaid") + told(:priya, "class_unpaid")
     end
+  end
+
+  test "a place that fails is reported and left for the next run; the others in the class are charged, and nobody twice" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      bad, good = group_class.places.order(:created_at, :id)
+      reports = failing(Payments::ClassCharge, bad) { run_job(t("2026-12-16 09:00")) }
+      assert_equal [ "GroupClassPlace #{bad.id}" ], reports.map { _1.context[:place_not_charged] }
+      assert_equal %w[held charged], [ bad, good ].map { _1.card_payments.sole.status }
+      assert_nil group_class.reload.settled_at
+
+      2.times { run_job(t("2026-12-16 09:05")) }
+      assert_equal %w[charged charged], [ bad, good ].map { _1.card_payments.sole.status }
+      assert_equal [ 2, 2, t("2026-12-16 09:05") ], [ fake.captured.size, earned(group_class).count, group_class.reload.settled_at ]
+    end
+  end
+
+  test "a class that fails, or a hold that can't be let go, is reported; the next class is charged and the next hold let go" do
+    classes = [ make_class, make_class(starts_at: "2026-12-16T10:00:00+08:00") ].sort_by(&:id)
+    given_up = [ make_class(starts_at: "2026-12-17T08:00:00+08:00"), make_class(starts_at: "2026-12-17T10:00:00+08:00") ]
+    give_card(users(:marcus))
+    with_payments do |fake|
+      [ *classes, *given_up ].each { join(_1, :marcus) }
+      GroupClassPlace.where(group_class: given_up).update_all(status: "cancelled")
+      stuck, let_go = CardPayment.where(group_class_place: GroupClassPlace.where(group_class: given_up)).sort_by(&:id)
+      reports = failing(Payments::ReleaseHold, stuck) { failing(GroupClasses::Settle, classes.first) { run_job(t("2026-12-16 11:00")) } }
+      assert_equal [ "Payment #{stuck.id}" ], reports.filter_map { _1.context[:hold_not_released] }
+      assert_equal [ nil, t("2026-12-16 11:00") ], classes.map { _1.reload.settled_at }
+      assert_equal %w[held released], [ stuck, let_go ].map { _1.reload.status }
+
+      run_job(t("2026-12-16 11:05"))
+      assert_equal [ 2, "released" ], [ fake.captured.size, stuck.reload.status ]
+    end
+  end
+
+  test "a place whose hold fails for no known reason keeps its place, also past the deadline, and the next one is held" do
+    group_class = make_class(starts_at: "2026-12-20T08:00:00+08:00")
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      bad, good = group_class.places.sort_by(&:id)
+      late = t("2026-12-19 12:00")
+      reports = failing(Payments::ClassHold, bad) { run_job(late) }
+      assert_equal [ "GroupClassPlace #{bad.id}" ], reports.map { _1.context[:place_not_held] }
+      assert_equal [ %w[confirmed confirmed], [ good ] ], [ [ bad, good ].map { _1.reload.status }, CardPayment.all.map(&:group_class_place) ]
+
+      run_job(late + 5.minutes)
+      assert_equal [ "held", 2 ], [ bad.card_payments.sole.status, fake.held.size ]
+    end
+  end
+
+  # What is reported while the service can't be made for this one record.
+  def failing(service, bad, &)
+    real = service.method(:new)
+    service.stub(:new, ->(about, *rest, **with) { about == bad ? raise(KeyError) : real.call(about, *rest, **with) }) { capture_error_reports(KeyError, &) }
   end
 
   test "the coach's money is pending for 48 hours after the class, and counts for each student" do
@@ -264,6 +347,25 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a place given up at its deadline because Airwallex couldn't be reached: nobody reads that it was the card, and it counts as before" do
+    series = make_class(repeats: true).group_class_series
+    weeks = series.group_classes.order(:starts_at).to_a
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(weeks.first, :marcus)
+      fake.down = true
+      weeks[1..3].each { run_job(Payments::ClassHold.deadline(_1)) }
+      assert_equal [ "out_of_reach" ] * 3, weeks[1..3].map { place_of(_1, :marcus).cancelled_reason }
+
+      student, coach = %i[marcus daniel].map { |name| told(name, "class_place_lost").order(:created_at).map(&:body) }
+      assert_match(/\AHiCoach couldn't reach the bank to hold the payment for your place in .+, so it's given up\. Nothing was charged, and nothing is wrong with your card\. You keep the other weeks\. You can join again if there is still space\.\z/, student.first)
+      assert_match(/\AHiCoach couldn't reach the bank to hold Marcus's payment, so Marcus's place in .+ is given up\. Nothing was charged, and nothing is wrong with Marcus's card\. Marcus keeps the other weeks\.\z/, coach.first)
+      assert_match "It was the third time a payment couldn't be held, so the later weeks are given up too.", student.last
+      assert_match "It was the third time a payment couldn't be held, so Marcus is out of the weekly class.", coach.last
+      assert_not series.members.confirmed.exists?(learner: learners(:marcus))
+    end
+  end
+
   test "the bank wants to approve a later class: the student is told once, and the place goes at the deadline" do
     group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
     give_card(users(:marcus))
@@ -285,6 +387,46 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  def replace_card(user, at:)
+    travel_to(at) do
+      user.payment_cards.active.update_all(status: "replaced", replaced_at: at)
+      give_card(user)
+    end
+  end
+
+  test "a new card whose bank wants an approval too: the student is told again, once, for the class" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(marcus = users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      2.times { run_job(t("2026-12-17 08:00")) }
+      assert_equal 1, told(:marcus, "class_needs_approval").count
+
+      replace_card(marcus, at: t("2026-12-17 08:30"))
+      2.times { run_job(t("2026-12-17 08:35")) }
+      assert_equal [ 2, 2 ], [ told(:marcus, "class_needs_approval").count, place_of(group_class, :marcus).card_payments.count ]
+    end
+  end
+
+  test "a card replaced during the class while the bank wants approval on the old one: the place ends owed, whatever Airwallex says" do
+    group_class = make_class
+    marcus = users(:marcus)
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      place = place_of(group_class, :marcus)
+      payment = place.card_payments.sole
+      payment.update!(status: "needs_action", held_at: nil)
+      fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+      replace_card(marcus, at: t("2026-12-16 08:30"))
+
+      2.times { run_job(t("2026-12-16 09:00")) }
+      assert_equal [ [ payment ], "needs_approval" ], [ place.card_payments.reload.to_a, place.reload.unpaid_charge&.reason ]
+      assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
+    end
+  end
+
   test "in a weekly class a declined card gives up that week, and the third time every later one" do
     series = make_class(repeats: true).group_class_series
     weeks = series.group_classes.order(:starts_at).to_a
@@ -300,7 +442,20 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))
       assert_not series.members.confirmed.exists?(learner: learners(:marcus))
-      assert_equal [ false, false, true ], told(:marcus, "class_place_lost").order(:created_at).map { _1.data["weekly_ended"] }
+      assert_equal [ [ false, true ], [ false, true ], [ true, false ] ],
+                   told(:marcus, "class_place_lost").order(:created_at).map { _1.data.values_at("weekly_ended", "keeps_other_weeks") }
+      lines = told(:daniel, "class_place_lost").order(:created_at).map { Push::Words.for(_1).to_s }
+      assert_includes lines.first, "is given up. Marcus keeps the other weeks."
+      assert_includes lines.last, "is given up. It was the third time, so Marcus is out of the weekly class."
+      assert_equal "confirmed", place_of(weeks.first, :marcus).status, "the week that was held and is over stays his"
+
+      # Back with a new start: the three times before don't count against him.
+      back = t("2027-01-02 09:00")
+      week = travel_to(back) { GroupClasses::ExtendWeekly.new(series, now: back).call }.first
+      join(week, :marcus, at: back)
+      run_job(week.starts_at - 5.days)
+      assert_equal "card", place_of(week, :marcus).cancelled_reason
+      assert series.members.confirmed.exists?(learner: learners(:marcus))
     end
   end
 

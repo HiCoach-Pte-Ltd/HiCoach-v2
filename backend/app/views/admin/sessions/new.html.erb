@@ -29,7 +29,7 @@
       })
         .then(function (r) { return r.json(); })
         .then(function (j) {
-          if (j.ok) { window.location.href = "<%= j admin_root_path %>"; return; }
+          if (j.ok) { window.location.href = j.open; return; }
           show(j.error || "That sign-in didn't work. Try again.");
         })
         .catch(function () { show("That sign-in didn't work. Try again."); });
