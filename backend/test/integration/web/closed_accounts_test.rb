@@ -82,9 +82,10 @@ class WebClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "p#sign-in-error[role=alert]:not([hidden])", CLOSED
     assert_not_includes response.body, "Signed in as"
 
-    # Signing in again with Google is refused with the same sentence.
-    Identity::GoogleToken.stub(:verify, google) { post "/auth/google", params: { credential: "x" }, as: :json }
-    assert_equal [ 422, { "error" => CLOSED } ], [ response.status, response.parsed_body ]
+    # Signing in again with the same Google account starts a new, empty one.
+    Identity::GoogleToken.stub(:verify, google) { post "/auth/google", params: { credential: "x", adult: true }, as: :json }
+    assert_response :ok
+    assert_nil User.find_by!(google_uid: "g-ben").coach_profile
   end
 
   test "a browser the coach signed in on with a password is signed out, as after any change of password" do

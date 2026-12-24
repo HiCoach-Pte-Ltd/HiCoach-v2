@@ -49,17 +49,17 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       get path, headers: auth(:lisa)
       assert_response :ok
       assert_matches_example "student_package_link.json", body
-      assert_equal [ "open", "10 hours of tennis with Daniel Reyes", nil ], body.values_at("state", "title", "intro")
-      assert_equal [ [ "Package", "10 hours of tennis" ], [ "Price", "S$955 · S$95.50 an hour" ], [ "Use it by", "11 Dec 2027" ] ],
+      assert_equal [ "open", "10 hours of tennis", nil ], body.values_at("state", "title", "intro")
+      assert_equal [ [ "Price", "S$955 · S$95.50 an hour" ], [ "Use it by", "11 Dec 2027" ] ],
                    body["rows"].map { _1.values_at("label", "value") }
       assert_equal "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can't be used for group classes. " \
                    "Credit you haven't used or booked by 11 Dec 2027 is lost, and it can't be refunded.", body["terms"]
       buy = body["buy"]
-      assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now.", "Paying with Visa ending 4242", card_page ],
+      assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now for 10 hours of tennis with Daniel.", "Paying with Visa ending 4242", card_page ],
                    buy.values_at("api_path", "blocked", "button", "payment_line", "paying_with", "card_url")
       assert_equal [ "Renew automatically", true ], buy["auto_renew"].values_at("label", "checked")
       assert_equal "When your last hour is booked, we buy this package again, if Daniel's price is the same or lower. " \
-                   "If it has gone up, we ask you first. We tell you when you have 1 hour left. " \
+                   "If it has gone up, or the credit then lasts shorter, we ask you first. We tell you when you have 1 hour left. " \
                    "You can turn this off in Your packages.", buy["auto_renew"]["hint"]
       assert_equal [ "https://hicoach.app/p/#{@link.display_code}", "https://hicoach.app/chat/#{coach.slug}", nil ],
                    body.values_at("web_url", "chat_url", "book_button")
@@ -73,7 +73,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal({ "was" => "S$800", "now" => "S$720", "badge" => "10% off", "an_hour" => "S$72 an hour",
                    "line" => "You save S$80 on Daniel's S$80 hourly rate." }, body["deal"])
-    assert_equal [ "Package", "Use it by" ], body["rows"].map { _1["label"] }
+    assert_equal [ "Use it by" ], body["rows"].map { _1["label"] }
 
     with_payments do
       give_card(lisa)
@@ -167,7 +167,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       send_buy({ auto_renew: false })
       assert_response :conflict
       assert_matches_example "student_package_needs_approval.json", body
-      assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
+      assert_equal [ "card_needs_approval", "Your bank wants you to approve this payment.",
                      "https://hicoach.app/p/#{@link.display_code}?approve=1&auto_renew=0" ], error
       assert_empty fake.captured
       assert_equal [ "failed" ], purchases.map(&:status)
@@ -200,7 +200,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     give_card(lisa)
     with_payments do |fake|
       step = refused_by_the_bank(fake, { auto_renew: false, shown_cents: 95_500 })
-      assert_equal [ "Your bank wants to approve this payment with you. S$955 is taken from your card once it has.",
+      assert_equal [ "Your bank wants you to approve this payment. S$955 is taken from your card once you have.",
                      "Approve with your bank", path("setup"), path("pay") ], step.values_at("line", "button", "setup_path", "pay_path")
 
       send_setup({ auto_renew: false, shown_cents: 95_500 })
@@ -282,7 +282,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
     with_payments do |fake|
       step = refused_by_the_bank(fake, { promo_code: "summer", shown_cents: 91_500 })
-      assert_match(/S\$915 is taken from your card once it has/, step["line"])
+      assert_match(/S\$915 is taken from your card once you have/, step["line"])
       send_setup({ promo_code: "summer", shown_cents: 91_500 })
       session = body["session"]
       assert_equal 91_500, session["amount_cents"]

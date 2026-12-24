@@ -340,7 +340,7 @@ void main() {
                 ..._example('skipped_week_sent'),
                 'approve': {
                   'lesson_id': _lessonId,
-                  'line': 'Your bank wants to approve the S\$80 hold.',
+                  'line': 'Your bank wants you to approve the S\$80 hold.',
                   'web_url': 'https://hicoach.app/account/pay/$_lessonId',
                 },
               })
@@ -352,7 +352,7 @@ void main() {
     expect(_path(app), Routes.studentLessonPayment(_lessonId));
     expect(sharing.opened, isEmpty);
     expect(
-      find.textContaining('Your bank wants to approve the S\$80 hold.'),
+      find.textContaining('Your bank wants you to approve the S\$80 hold.'),
       findsOneWidget,
     );
 

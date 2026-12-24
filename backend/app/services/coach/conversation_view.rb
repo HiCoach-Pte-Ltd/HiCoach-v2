@@ -39,14 +39,15 @@ module Coach
     # write in it (Identity::Access.check_chat!), as a closed coach's chat is for their student
     # (Chat::StudentView). It reads as blocked "by_them", with its own line in place of the box to
     # write in (blocked_line, nil for a block: the app has those words), no WhatsApp link, and nobody
-    # to block (can_block).
+    # to block (can_block). While the person blocks the coach there is no WhatsApp link either (question P29).
     def header
       person = @conversation.person
       closed = Identity::Access.closed?(person)
+      reachable = !closed && @conversation.blocked_by_person_at.nil?
       { id: @conversation.id, person_id: person.id, name: person.name, line: Chat::People.new(@coach).line(person.id),
-        whatsapp_url: (WhatsappNumber.chat_url(person.whatsapp_number) if person.whatsapp_number && !closed),
+        whatsapp_url: (WhatsappNumber.chat_url(person.whatsapp_number) if person.whatsapp_number && reachable),
         blocked: closed ? "by_them" : @conversation.blocked_for("coach"),
-        blocked_line: ("#{Copy.first_name(person.name)} is no longer on HiCoach. You can still read this chat, but no new messages can be sent." if closed),
+        blocked_line: (Copy.sentences("#{Copy.first_name(person.name)} is no longer on HiCoach. You can still read this chat, but no new messages can be sent.") if closed),
         can_block: !closed,
         unread: Chat::Unread.for_coach(@coach, conversation_ids: [ @conversation.id ]).fetch(@conversation.id, 0) }
     end

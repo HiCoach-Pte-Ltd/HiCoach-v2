@@ -14,7 +14,7 @@ module GroupClasses
   # The payer and the coach are each told (class_place_lost). The payer's email also names money that was taken
   # for it all the same, until staff have settled it (taken_cents).
   #
-  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
+  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card, and it isn't one of the 3.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing
   # was charged. Nor when Airwallex took the money it was only to hold (LeftOverPayment): both read that HiCoach is still
   # checking the payment, and nothing about money once staff have settled it.
@@ -58,7 +58,7 @@ module GroupClasses
 
     # Since they last joined the weekly class: the member's row changes only then.
     def times_lost
-      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: GroupClassPlace::LOST, cancelled_at: member.updated_at..)
+      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: %w[card not_approved], cancelled_at: member.updated_at..)
                      .joins(:group_class).where(group_classes: { group_class_series_id: member.group_class_series_id }).count
     end
 
@@ -84,6 +84,7 @@ module GroupClasses
       money = @taken && !@taken.settled? ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
       Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
       Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
+      OtherParents.tell_of_class("cancelled", @class, [ OtherParents.place(@class, learner: @place.learner, payer: @place.payer) ], weekly: weekly_ended || nil)
     end
   end
 end

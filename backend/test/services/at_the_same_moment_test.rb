@@ -221,6 +221,38 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_empty @bank.captured
   end
 
+  test "a run comes late to a lesson another run has ended as owed, and credit has come: none of it is kept for the lesson" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    late = Payments::Charge.new(anns, now: now)
+    @bank.intent_becomes(anns.card_payments.sole.intent_id, "CANCELLED")
+    @bank.declines << @ann.airwallex_customer_id
+    CardChargesJob.perform_now
+    ann_buys_an_hour
+    assert_not late.credit_first
+    assert_equal [ "completed", 0, 8000 ], [ anns.status, CreditUse.count, UnpaidCharge.owing.sole.amount_cents ]
+  end
+
+  test "a hold Airwallex has let go, as another run gives the lesson credit for all of it: no payment of nothing is begun" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:01")
+    @bank.intent_becomes(anns.card_payments.sole.intent_id, "CANCELLED")
+    charge = Payments::Charge.new(anns, now: now)
+    assert charge.credit_first
+    credit_comes = method(:ann_buys_an_hour)
+    charge.define_singleton_method(:still_owed?) do
+      super().tap do
+        credit_comes.call
+        CardChargesJob.perform_now
+      end
+    end
+    assert_nil charge.call
+    assert_equal [ "completed", 60, %w[released] ], [ anns.status, anns.reserved_credit_minutes, anns.card_payments.pluck(:status) ]
+    assert_books("2027-01-07 13:00")
+  end
+
   def class_of_two(start = "2027-01-07 10:00", repeats: false)
     params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
@@ -384,7 +416,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   def anns_package_is_used_up
     @package = package(2, 19_000)
     @first = buy(@ann, @package, renew: true)
-    travel 1.minute
+    travel 11.minutes
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
     @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now).start[:intent_id]) if yield
@@ -430,7 +462,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @first = buy(@ann, @package, renew: true)
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    travel 1.minute
+    travel 11.minutes
     last_hours = lambda do
       travel 1.second
       book_for(@ann, "2027-01-07 10:00")
@@ -450,7 +482,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @first = buy(@ann, @package, renew: true)
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    travel 1.minute
+    travel 11.minutes
     book_for(@ann, "2027-01-08 10:00")
     ask(@ann, "2027-01-07 10:00")
     accept = lambda do
