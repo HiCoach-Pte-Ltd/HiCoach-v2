@@ -10,6 +10,8 @@ module Coach
   class SaveBankAccount
     # Airwallex's limits for the name on an account.
     NAME_LENGTH = (2..200)
+    # The same account sent again this soon was pressed again after a lost answer.
+    PRESSED_AGAIN = 10.minutes
 
     def initialize(coach_profile, bank:, account_number:, account_name:, now:)
       @coach = coach_profile
@@ -19,18 +21,30 @@ module Coach
       @now = now
     end
 
+    # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told in
+    # the app and by email, also when it is the same one typed again: HiCoach keeps only the last 4 digits, so it can't know that it is the same account.
+    #
     # Returns the CoachBankAccount. Raises ::Requests::Refused (bank_unknown, bank_account_number,
     # bank_account_name, bank_account_refused, payouts_off) and Payments::Unavailable.
     def call
       check!
       gateway = Payments.gateway
       recipient_id = create_recipient(gateway)
-      old = nil
+      old, again = nil
       account = begin
         CoachLock.with(@coach) do
           old = @coach.bank_accounts.current.first
           old&.update!(replaced_at: @now)
-          @coach.bank_accounts.create!(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4))
+          saved = @coach.bank_accounts.new(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4))
+          again = old && pressed_again?(old)
+          if again
+            # Everything stays as the first press left it, its day too.
+            saved.update!(old.slice(:pays_from, :created_at))
+          else
+            saved.update!(pays_from: (CoachBankAccount.pays_from(@now) if old))
+            tell_changed(saved) if old
+          end
+          saved
         end
       rescue ActiveRecord::ConnectionFailed
         # The database may have saved it and only the answer was lost. Without its recipient the coach couldn't be
@@ -40,7 +54,7 @@ module Coach
         remove(gateway, recipient_id)
         raise
       end
-      tell(account) if old
+      tell(account) if old && !again
       old.destroy! if old && remove(gateway, old.recipient_id)
       account
     end
@@ -56,6 +70,14 @@ module Coach
       refuse("payouts_off") unless Payments.on?
     end
 
+    def pressed_again?(old)
+      old.bank == @bank.code && old.last4 == @number.last(4) && @now - old.created_at < PRESSED_AGAIN
+    end
+
+    def tell_changed(account)
+      Notify.record(user: @coach.user, kind: "bank_account_changed", data: { bank_account: account.line, pays_from: account.pays_from.iso8601 })
+    end
+
     def create_recipient(gateway)
       gateway.create_recipient(swift_code: @bank.swift, account_number: @number, account_name: @name)
     rescue Payments::BankAccountRefused => e
@@ -65,7 +87,7 @@ module Coach
 
     # The new account already stands, so a queue that can't take the email must not turn it into an error.
     def tell(account)
-      BankAccountMailer.replaced(@coach.user, account.last4, @now).deliver_later if Emails.can_reach?(@coach.user)
+      BankAccountMailer.replaced(@coach.user, account.last4, @now, account.pays_from).deliver_later if Emails.can_reach?(@coach.user)
     rescue StandardError => e
       Rails.logger.error("SaveBankAccount: the email about a new bank account wasn't queued (#{e.class})")
     end
