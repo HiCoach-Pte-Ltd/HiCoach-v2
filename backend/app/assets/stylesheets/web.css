@@ -639,6 +639,8 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 .web-past-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .web-past-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .web-past-cost { flex: 0 1 auto; max-width: 128px; font-size: 14px; line-height: 20px; text-align: right; }
+/* A month's total on "Payments". */
+.web-paid-total { margin: 0 0 var(--space-2); font: 600 20px/28px var(--font-display); letter-spacing: -0.01em; }
 /* What credit paid ("1 credit used, 9 left") goes under the lesson, as in the app: beside it, it would be three short lines. */
 .web-past-row-under { flex-direction: column; gap: 2px; }
 .web-past-row-under .web-past-cost { max-width: none; text-align: left; }
@@ -1559,7 +1561,10 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 
 /* Printed or saved as a PDF: the page without its tabs and foot, and the Ink band's words in Ink, as paper has no band. */
 @media print {
-  .web-tabs, .web-signout, .web-foot, .web-head-back { display: none; }
+  .web-tabs, .web-signout, .web-foot, .web-head-back, .web-history-pages { display: none; }
   .web-tabbed { padding-bottom: 0; }
+  .web-past { break-inside: avoid; }
+  /* A month keeps its name and total with its first payment. */
+  .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
   .web-band, .web-band *, .web-head, .web-head * { color: var(--ink); }
 }
