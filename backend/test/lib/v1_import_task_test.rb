@@ -61,8 +61,11 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     ApplicationRecord.connection.execute("ANALYZE v1_imports")
     assert_equal 0, counted.call
 
-    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+    asked = []
+    ActiveSupport::Notifications.subscribed(->(event) { asked << event.payload[:sql] }, "sql.active_record") { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
 
+    # Only HiCoach's own tables: for Postgres's own, the live login is told "permission denied" eleven times.
+    assert_match(/\AANALYZE "\w+", .*"v1_imports"/, asked.grep(/\AANALYZE/).sole)
     assert_operator V1Import.count, :>, 0
     assert_equal V1Import.count, counted.call
   end

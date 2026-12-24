@@ -505,11 +505,12 @@ class _ChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       enabled: onTap != null,
       label: address == null ? name : '$name, $address',
       excludeSemantics: true,
+      onTap: onTap,
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(

@@ -52,8 +52,6 @@ module Web
       state = page.state
       return head(:not_found) unless %i[open signed_out].include?(state)
 
-      # Several of these are on their way at once: none may put back the session cookie from before a sign-in or a booking.
-      request.session_options[:skip] = true
       render partial: "length_parts", locals: { page: page, pick: state == :open }
     end
 
@@ -71,12 +69,15 @@ module Web
     end
 
     # POST /:slug/packages/:id: the package picked. It opens its package link page, hicoach.app/p/CODE, through
-    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController).
+    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController). Its way back
+    # is this list, through a refused Buy or the card page, until the person is on Home again (HomeController).
     def package
       offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
       return redirect_to(offered.path) unless current_user
 
-      redirect_to "/p/#{offered.link_for(params[:id]).display_code}"
+      link = offered.link_for(params[:id])
+      session[:packages_of] = [ link.code, offered.path ]
+      redirect_to "/p/#{link.display_code}"
     rescue Requests::Refused => e
       flash[:package_error] = e.message
       redirect_to offered.path
@@ -276,13 +277,13 @@ module Web
       @coach = CoachProfile.find_by(slug: params[:slug])
       old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
       # A coach whose account is switched off is not found, by any address and before any forwarding.
-      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
+      return no_coach_here unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
       if request.get? || request.head?
         return redirect_to("/#{old.slug}#{"/reviews" if action_name == "reviews"}", status: :moved_permanently)
       end
 
-      not_found
+      no_coach_here
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.

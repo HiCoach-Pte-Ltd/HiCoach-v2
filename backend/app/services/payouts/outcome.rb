@@ -112,7 +112,7 @@ module Payouts
       # What a payment that went back took off a failed one before it is sent again (recover, in follow): all of it
       # when nothing is left.
       less = status == "failed" ? @payout.amount_cents - withdrawal.reload.amount_cents : 0
-      data.merge!(less_cents: less, less_for: withdrawal.reduced_for, covers: withdrawal.reduced_for(went_back: "a payment that went back to a student")) if less.positive?
+      data.merge!(less_cents: less, less_for: withdrawal.reduced_for, covers: withdrawal.reduced_for) if less.positive?
       Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}", data: data)
     end
   end

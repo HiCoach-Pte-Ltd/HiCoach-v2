@@ -400,6 +400,28 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a replaced payout that turns out to be made, and is then turned back: Daniel hears only of the one sent since" do
+    with_payments do |fake|
+      first, second = two_payouts(fake) do |payout|
+        fake.refuse_payout = false
+        send_job(payout, at: sunday + 1.hour)
+      end
+      heard = -> { [ told("payout_failed"), told("payout_paid") ] }
+      assert_equal [ 1, 0 ], heard.call, "the first one's refusal"
+
+      made = late_transfer(fake, first)
+      heard_of(first, sunday + 2.hours)
+      fake.payout_becomes(made, "FAILED", failure_reason: "Account closed")
+      heard_of(first, sunday + 3.hours)
+      assert_equal [ "failed", "sending", [ 1, 0 ] ], [ first.reload.status, first.withdrawal.reload.status, heard.call ]
+
+      fake.payout_becomes(second.reload.airwallex_id, "PAID")
+      heard_of(second, sunday + 4.hours)
+      assert_equal [ 1, 1 ], heard.call
+      assert_equal second.amount_cents, Notification.find_by!(user: daniel.user, kind: "payout_paid").data["amount_cents"]
+    end
+  end
+
   test "an earlier payout was made after all, and the one sent since is turned back a week later: it isn't sent again" do
     with_payments do |fake|
       first, second = two_payouts(fake) do |payout|

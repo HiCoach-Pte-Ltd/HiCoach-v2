@@ -62,6 +62,38 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "their own Home and lesson page say by when the card is needed, before any notice and until nothing is at stake" do
+    page = ->(user = sarah, at: now) { Student::LessonPage.new(booked.reload, user, now: at).add_card_line }
+    home = ->(at: now) { Student::Home.new(sarah.reload, now: at).expired_card }
+    with_payments do
+      booked
+      # Not from the old app: nothing cancels it for a card.
+      assert_nil page.call
+      assert_nil home.call
+
+      moved
+      assert_equal "This lesson is cancelled if there is no card by Mon 14 Dec, 10:00 am. Add your card in Account, Your card.", page.call
+      one = "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am."
+      assert_equal({ title: "Add your card", line: one, button: "Add a card" }, home.call)
+      later = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-06 10:00"), ends_at: t("2027-01-06 11:00"))
+      assert_equal "#{one} Later lessons need it too.", home.call[:line]
+      later.destroy!
+
+      # The time has passed: the next run cancels it, and there is nothing left to add a card for.
+      assert_nil page.call(at: t("2026-12-14 10:00"))
+      assert_nil home.call(at: t("2026-12-14 10:00"))
+
+      booked.update!(reserved_credit_minutes: 60)
+      assert_nil page.call
+      assert_nil home.call
+      booked.update!(reserved_credit_minutes: 0)
+
+      give_card(sarah)
+      assert_nil page.call
+      assert_nil home.call
+    end
+  end
+
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
     travel_to(now)
     moved
@@ -159,6 +191,18 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       run_at(t("2026-12-14 10:00"))
       assert_equal %w[cancelled confirmed], [ near, far ].map { _1.reload.status }
       assert_equal "Add your card to keep your lesson on Thu 17 Dec", told.last.title
+    end
+  end
+
+  test "after a day on which nothing ran, the next reminder still waits for 10 am" do
+    moved
+    lesson_on(17)
+    with_payments do
+      run_at(now)
+      run_at(t("2026-12-14 03:00"))
+      assert_equal 1, told.count
+      run_at(t("2026-12-14 10:00"))
+      assert_equal 2, told.count
     end
   end
 

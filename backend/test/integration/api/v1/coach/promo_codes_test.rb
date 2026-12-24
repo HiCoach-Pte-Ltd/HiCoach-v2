@@ -23,7 +23,7 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     get "/api/v1/coach/promo_codes", headers: auth(:daniel)
     assert_response :ok
     assert_equal [], body["codes"]
-    assert_equal [ "Promo codes", "No codes yet.", "New code" ], body.values_at("title", "empty_line", "add_label")
+    assert_equal [ "Promo codes", "No codes yet", "New code" ], body.values_at("title", "empty_line", "add_label")
 
     make(packages: true, new_students_only: true, max_uses: 10, ends_on: "2027-01-31")
     assert_response :created
