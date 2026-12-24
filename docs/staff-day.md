@@ -266,7 +266,7 @@ you.
 
 **A group class?** A student in it can report rain too, and the coach's answer is for everybody. These replies are for lessons: read what **Reports** says and
 write "Thank you. I'm asking about it and will write to you again." When the coach never answered a report made before the class, nobody is charged
-until an approver settles it: [section 5](staff-handbook.md#5-the-two-disagree-about-a-lesson).
+until an approver settles it, or the coach answers after all: [section 5](staff-handbook.md#5-the-two-disagree-about-a-lesson).
 
 **Both reported it?** Only the first report counts. A coach who comes second reads "Answer that report instead.": they open the lesson and answer it there.
 Never add the two together.
