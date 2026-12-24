@@ -347,7 +347,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
                   form.newStudentsLabel,
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
-                subtitle: Text(
+                subtitle: HcWholeWords(
                   form.newStudentsHint,
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),

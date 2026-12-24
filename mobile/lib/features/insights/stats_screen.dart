@@ -144,7 +144,7 @@ class _Band extends ConsumerWidget {
           Text(hours.title, style: title),
           if (hours.line != null) ...[
             const SizedBox(height: 2),
-            Text(
+            HcWholeWords(
               hours.line!,
               style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
             ),

@@ -82,6 +82,12 @@ class ChatHeader extends StatelessWidget {
     // Large text gives the name and the line a second row before cutting, and
     // so does "Book" beside the line. With large text "Book" is an icon.
     final large = HcLayout.crowdedOf(context);
+    // Above 200%, where the words beside the photo took half of a small screen,
+    // the name keeps to one row and the line goes under it all.
+    final under = MediaQuery.textScalerOf(context).scale(1) > 2;
+    final lineStyle = HiCoachText.caption.copyWith(
+      color: dark ? c.greyOnDark : c.grey,
+    );
     final bookLabel = 'Book a lesson with $name';
     final row = Row(
       children: [
@@ -103,7 +109,7 @@ class ChatHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: short
+                  child: short || under
                       ? HcWholeText(
                           name,
                           style: HiCoachText.bodyStrong.copyWith(color: ink),
@@ -114,17 +120,11 @@ class ChatHeader extends StatelessWidget {
                           style: HiCoachText.bodyStrong.copyWith(color: ink),
                         ),
                 ),
-                if (line case final line? when !short)
+                if (line case final line? when !short && !under)
                   HcWholeWords(
                     line,
-                    maxLines: large
-                        ? 3
-                        : onBook != null
-                        ? 2
-                        : 1,
-                    style: HiCoachText.caption.copyWith(
-                      color: dark ? c.greyOnDark : c.grey,
-                    ),
+                    maxLines: large || onBook != null ? 2 : 1,
+                    style: lineStyle,
                   ),
               ],
             ),
@@ -161,13 +161,26 @@ class ChatHeader extends StatelessWidget {
       HiCoachShape.space16,
       HiCoachShape.space12,
     );
+    final top = switch (line) {
+      final line? when under && !short && name != null => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row,
+          Padding(
+            padding: const EdgeInsets.only(left: HiCoachShape.space12),
+            child: HcWholeWords(line, style: lineStyle),
+          ),
+        ],
+      ),
+      _ => row,
+    };
     return dark
-        ? HcInkBand(padding: padding, child: row)
+        ? HcInkBand(padding: padding, child: top)
         : DecoratedBox(
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.line)),
             ),
-            child: Padding(padding: padding, child: row),
+            child: Padding(padding: padding, child: top),
           );
   }
 }

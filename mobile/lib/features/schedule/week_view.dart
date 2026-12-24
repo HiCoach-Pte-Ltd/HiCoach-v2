@@ -703,14 +703,14 @@ class _LessonRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    HcWholeWords(
                       lesson.whoLabel,
                       style: HiCoachText.bodyStrong.copyWith(
                         color: over ? c.grey : c.ink,
                       ),
                     ),
                     if (place != null)
-                      Text(
+                      HcWholeWords(
                         place,
                         style: HiCoachText.label.copyWith(
                           color: weight == _RowWeight.needsAnswer
@@ -793,13 +793,13 @@ class _ClassRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    HcWholeWords(
                       groupClass.title,
                       style: HiCoachText.bodyStrong.copyWith(
                         color: over ? c.grey : c.ink,
                       ),
                     ),
-                    Text(
+                    HcWholeWords(
                       groupClass.placeLine,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),

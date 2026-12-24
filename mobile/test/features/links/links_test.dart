@@ -320,11 +320,15 @@ void main() {
       final button = t.getRect(find.widgetWithText(FilledButton, 'New lesson'));
       final filters = t.getRect(find.byType(HcSegmentedControl).last);
       expect(filters.top, greaterThan(button.bottom));
-      // Nothing of the dark top is cut off: there is nothing to scroll.
-      final top = Scrollable.of(
-        t.element(find.byType(HcSegmentedControl).last),
+      // The dark top stands whole over the list: it is in nothing that scrolls.
+      expect(
+        Scrollable.maybeOf(t.element(find.byType(HcSegmentedControl).last)),
+        isNull,
       );
-      expect(top.position.maxScrollExtent, 0);
+      expect(
+        find.byType(HcSegmentedControl).last.hitTestable(),
+        findsOneWidget,
+      );
     });
   });
 

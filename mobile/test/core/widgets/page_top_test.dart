@@ -71,7 +71,10 @@ void main() {
     // What the keyboard's Tab, a screen reader and a refusal do.
     testWidgets('$name a row further down is brought into view', (t) async {
       await _pump(t, size: size, text: text);
-      final row = find.text('Row ${size == _side ? 6 : 12}');
+      final row = find.text(
+        'Row ${size == _side ? 4 : 12}',
+        skipOffstage: false,
+      );
       expect(row.hitTestable(), findsNothing);
       t.renderObject(row).showOnScreen();
       await t.pumpAndSettle();
