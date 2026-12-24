@@ -17,7 +17,7 @@
 #   bash rehearsal.sh link      by hand only: make the one-time upload link for the AWS steps
 #   bash rehearsal.sh site      put the test site's newest code on the rehearsal site
 #   bash rehearsal.sh import X  run one step of the v1 import on the rehearsal site's database, where X is
-#                               dry | write | fill-dry | fill | check | credit | cards | files | empty (docs/deploy/rehearsal.md,
+#                               dry | write | fill-dry | fill | check | credit | cards | files | statements-dry | empty (docs/deploy/rehearsal.md,
 #                               "Running the import")
 #   bash rehearsal.sh stop      switch the database machine off between rehearsals
 #   bash rehearsal.sh start     switch it on again
@@ -32,7 +32,7 @@
 #   bash rehearsal.sh live key        show the public half of its encryption key
 #   bash rehearsal.sh live load       load v1's last copy beside the live database, as a second one named v1_copy
 #   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write |
-#                                     files | files-dry | files-write, on the live database
+#                                     files | files-dry | files-write | statements-dry | statements-write, on the live database
 #   bash rehearsal.sh live cards-list FILE   keep Airwallex's list of moved cards, uploaded to Cloud Shell as FILE
 #   bash rehearsal.sh live cards-lookup      ask Airwallex about each card in that list; writes nothing
 #   bash rehearsal.sh live status     what exists
@@ -138,6 +138,9 @@ use_live() {
   # The copies of v1's photos and videos (docs/deploy/joshua-steps.md, R), and where v2 keeps its own.
   FILES_BUCKET=hicoach-live-v1-files
   MEDIA_BUCKET=hicoach-live-media
+  # What each coach earned in the old app, a PDF each (docs/deploy/cutover.md, "Each coach's statement").
+  STATEMENTS_BUCKET=hicoach-live-v1-statements
+  STATEMENTS_JOB=hicoach-live-statements
   RUN_SA=hicoach-live-run@$PROJECT.iam.gserviceaccount.com
   # What this makes here. The live server's own secrets are only read, never made or deleted.
   SECRETS=("$PRIVATE_KEY" "$PUBLIC_KEY" "$READER_PASSWORD" "$V1_URL" "$CARDS_LIST")
@@ -553,6 +556,7 @@ make_import_account() {
 #   credit    bin/rails v1:credit_left                  whose credit in v1 didn't move, by id; writes nothing
 #   cards     bin/rails v1:cards_expected               who should have a saved card in v2; writes nothing
 #   files     bin/rails v1:files                         the names of the photos and videos to copy; writes nothing
+#   statements-dry   bin/rails v1:coach_statements       what coaches earned in v1, in counts, and the payments to look up; writes nothing
 #   empty     bin/rails db:schema:load                  empties the rehearsal v2, for another try
 # What the job prints is counts, v1 and v2 ids, never a name or an address (backend/lib/tasks/
 # v1_import.rake), and this shows it. HICOACH_REHEARSAL_DATABASE is what makes the import replace
@@ -568,8 +572,9 @@ run_import() {
     credit) tasks="v1:credit_left" ;;
     cards) tasks="v1:cards_expected" ;;
     files) tasks="v1:files" ;;
+    statements-dry) tasks="v1:coach_statements" ;;
     empty) tasks="db:schema:load" ;;
-    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | credit | cards | files | empty" ;;
+    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | credit | cards | files | statements-dry | empty" ;;
   esac
   step "The v1 import on the rehearsal site: $what"
   need_running
@@ -656,8 +661,10 @@ run_import_job() {
 #   cards-dry, cards-write   bin/rails v1:cards    the moved cards, from the list kept by cards-list. Asks Airwallex about
 #                                            each, and writes only those it may charge
 #   files-dry, files-write   bin/rails v1:files    coaches' photos and videos, from the bucket of copies
-# The rest are the rehearsal's steps, by the same names. The cards and the files can also be moved on a later day, so
-# those steps run with the jobs on too.
+#   statements-dry, statements-write   bin/rails v1:coach_statements    a PDF for each coach of what they earned in v1, into a
+#                                            private bucket. Reads v1's copy only, and nobody is sent one
+# The rest are the rehearsal's steps, by the same names. The cards, the files and the statements can also wait for a later
+# day, so those steps run with the jobs on too.
 run_live_import() {
   local what=${1:-} money=0 people=0 settled="" given tasks write=0 word=yes warning="" typed workers
   local -a folder=()
@@ -674,7 +681,9 @@ run_live_import() {
     cards-write) tasks="v1:cards"; write=1; word="WRITE LIVE"; warning="This gives people in the live v2 the cards in Airwallex's list. The jobs then charge those cards." ;;
     files | files-dry) tasks="v1:files" ;;
     files-write) tasks="v1:files"; write=1; word="WRITE LIVE"; warning="This puts coaches' photos and videos in the live v2, for everyone to see." ;;
-    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write | files | files-dry | files-write" ;;
+    statements-dry) tasks="v1:coach_statements" ;;
+    statements-write) tasks="v1:coach_statements"; write=1; word="WRITE STATEMENTS"; warning="This writes a PDF for each coach, with their name and what they earned, into the private folder gs://$STATEMENTS_BUCKET. PDFs from an earlier time are deleted first. Nobody is sent one." ;;
+    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write | files | files-dry | files-write | statements-dry | statements-write" ;;
   esac
   for given in "${@:2}"; do
     if [ "$what" = empty ] && [[ $given =~ ^rows=([0-9]+)$ ]]; then money=${BASH_REMATCH[1]}
@@ -684,9 +693,13 @@ run_live_import() {
   done
   step "The v1 import on the LIVE server: $what"
   need_running
-  if [[ $what == files-* ]]; then one_at_a_time "$FILES_JOB"; else one_at_a_time "$IMPORT_JOB"; fi
+  case "$what" in
+    files-*) one_at_a_time "$FILES_JOB" ;;
+    statements-write) one_at_a_time "$STATEMENTS_JOB" ;;
+    *) one_at_a_time "$IMPORT_JOB" ;;
+  esac
   # With the jobs on, imported lessons would be charged and people told before the check has passed.
-  if [[ $what != cards* && $what != files* ]]; then
+  if [[ $what != cards* && $what != files* && $what != statements* ]]; then
     workers=$(gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format=json 2> /dev/null) ||
       halt "Couldn't see whether the jobs are off. Nothing was changed. Tell Claude."
     if grep -q "$WORKER" <<< "$workers"; then
@@ -742,11 +755,42 @@ run_live_import() {
     gcloud storage buckets add-iam-policy-binding "gs://$MEDIA_BUCKET" \
       --member="serviceAccount:$IMPORT_SA" --role=roles/storage.objectUser > /dev/null
   fi
+  if [ "$what" = statements-write ]; then
+    make_statements_folder
+    # A job of its own, so no other step has that folder. The code runs as user 1000 (backend/Dockerfile), so the folder is theirs.
+    IMPORT_JOB=$STATEMENTS_JOB
+    folder=(--add-volume "name=v1-statements,type=cloud-storage,bucket=$STATEMENTS_BUCKET,mount-options=uid=1000;gid=1000"
+      --add-volume-mount "volume=v1-statements,mount-path=/v1-statements")
+    settings="$settings|V1_STATEMENTS_DIR=/v1-statements"
+  fi
   gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
     --image "$image" --command ./bin/rails --args "$tasks" --service-account "$IMPORT_SA" \
     --set-cloudsql-instances "$CLOUD_SQL" --max-retries 0 --task-timeout 30m --memory 2Gi \
     ${folder[@]+"${folder[@]}"} --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
   run_import_job "$what"
+  if [ "$what" = statements-write ]; then
+    say "The PDFs: https://console.cloud.google.com/storage/browser/$STATEMENTS_BUCKET?project=$PROJECT"
+    say "Google deletes them there after 30 days."
+  fi
+}
+
+# The private folder for the coaches' statements, empty. They hold real names and money, and each file's name is the
+# coach's address. A coach who gets none this time mustn't keep the one from before.
+make_statements_folder() {
+  if have gcloud storage buckets describe "gs://$STATEMENTS_BUCKET"; then
+    if have gcloud storage ls "gs://$STATEMENTS_BUCKET/**"; then
+      gcloud storage rm "gs://$STATEMENTS_BUCKET/**" --quiet > /dev/null 2>&1 ||
+        halt "The PDFs from an earlier time couldn't be deleted, so no new ones were made. Tell Claude."
+    fi
+  else
+    gcloud storage buckets create "gs://$STATEMENTS_BUCKET" --project "$PROJECT" --location="$REGION" \
+      --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
+  fi
+  work_folder
+  printf '%s\n' '{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 30}}]}' > "$WORK/statements.json"
+  gcloud storage buckets update "gs://$STATEMENTS_BUCKET" --lifecycle-file="$WORK/statements.json" > /dev/null
+  gcloud storage buckets add-iam-policy-binding "gs://$STATEMENTS_BUCKET" \
+    --member="serviceAccount:$IMPORT_SA" --role=roles/storage.objectUser > /dev/null
 }
 
 # Airwallex's list of moved cards (docs/deploy/joshua-steps.md, Q) is kept as a secret: it holds no card number, but
@@ -817,11 +861,11 @@ remove_live_copy() {
   step "Delete v1's copy from the LIVE database machine"
   say "This deletes the database $V1_DATABASE, its login $V1_ROLE, its secrets, Airwallex's list, the import's jobs and the bucket."
   say "It does not touch HiCoach's live database, its backups, or anything on AWS."
-  say "After it, no more cards, photos or videos can be moved from v1. If any are still to come, wait."
+  say "After it, no more cards, photos or videos can be moved from v1, and no coach's statement can be made. If any are still to come, wait."
   local typed secret job
   read -r -p "Type $V1_DATABASE to delete it, or anything else to stop: " typed
   [ "$typed" = "$V1_DATABASE" ] || halt "Nothing was deleted."
-  for job in "$IMPORT_JOB" "$FILES_JOB" "$LOOKUP_JOB"; do
+  for job in "$IMPORT_JOB" "$FILES_JOB" "$LOOKUP_JOB" "$STATEMENTS_JOB"; do
     gcloud run jobs delete "$job" --project "$PROJECT" --region "$REGION" --quiet || true
   done
   gcloud sql databases delete "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" --quiet || true
@@ -839,6 +883,9 @@ remove_live_copy() {
   say "The live database's backups hold it for up to 14 more days, then Google deletes them."
   if have gcloud storage buckets describe "gs://$FILES_BUCKET"; then
     say "The copies of v1's photos and videos are still there. To delete them: gcloud storage rm -r gs://$FILES_BUCKET"
+  fi
+  if have gcloud storage buckets describe "gs://$STATEMENTS_BUCKET"; then
+    say "The coaches' statements are still there. Once each coach has theirs: gcloud storage rm -r gs://$STATEMENTS_BUCKET"
   fi
 }
 
