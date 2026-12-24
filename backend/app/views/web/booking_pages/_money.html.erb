@@ -1,4 +1,5 @@
 <%# The one line above "Book now" about the money and cancelling (Student::BookingPage#money_line).
     GET /:slug/money answers this alone, and the page copies its words across as the form changes. shown_cents: what
-    the card pays as the line says it, which the form sends back with the booking; not given before a time is picked. %>
-<p class="web-book-money" role="status" data-book-money-line data-shown-cents="<%= local_assigns[:shown_cents] %>"><%= line %></p>
+    the card pays as the line says it, which the form sends back with the booking; not given before a time is picked. card_needed: whether
+    a card must be added first, as Student::BookingPage says it. %>
+<p class="web-book-money" role="status" data-book-money-line data-shown-cents="<%= local_assigns[:shown_cents] %>"<%= " data-card-needed" if local_assigns[:card_needed] %>><%= line %></p>
