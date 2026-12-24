@@ -171,6 +171,25 @@ class QueryGrowthTest < ActiveSupport::TestCase
     assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} being sent back" }, lines.call
   end
 
+  test "the income statement, with lessons and classes paid by card, some with money nobody earned" do
+    paid = lambda do |payment, n, **about|
+      LeftOverPayment.create!(card_payment: payment, amount_cents: 1000, why: "longer") if n.even?
+      CoachEarning.create!(coach_profile: coach, amount_cents: 5000, source: about.key?(:lesson) ? "lesson_charge" : "class_charge", earned_at: now - n.days, **about)
+    end
+    statement = -> { Coach::IncomeStatement.new(coach, now: now).call }
+    assert_no_growth(statement) do |n|
+      parent, learner = student(n)
+      taught = lesson(parent, learner, now - n.days, status: "completed")
+      paid.call(held(taught, status: "charged", charged_cents: 8000, settled_at: now), n, lesson: taught)
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), location_name: "Kallang Tennis Centre", capacity: 6,
+                                       rates: { "1" => 9000 }, starts_at: now - n.days - 3.hours, ends_at: now - n.days - 2.hours)
+      place = GroupClassPlace.create!(group_class: group_class, learner: learner, payer: parent)
+      paid.call(CardPayment.create!(group_class_place: place, payer: parent, payment_card: PaymentCard.find_by(user: parent), status: "charged",
+                                    amount_cents: 9000, charged_cents: 9000, held_at: now, settled_at: now), n, group_class_place: place)
+    end
+    assert_equal "S$640", statement.call[:paid]   # four times S$80 and S$90, less S$10 of two of each
+  end
+
   # What the minute's and the 5 minutes' jobs ask stays quick however many notices were sent and rows were moved: the
   # database can find the rows by an index. It chooses by what the tables hold, so they get a thousand old rows each:
   # on an empty table any index is as good as another, and which one it took was chance.
