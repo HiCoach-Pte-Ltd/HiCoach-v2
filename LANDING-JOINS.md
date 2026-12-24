@@ -223,3 +223,4 @@ Git joins these without a word, and the result is wrong.
 | #1134 (landed) with M172's older tests | "Sarah's own place isn't changed by this" is no longer so (her own money pays now): leave that test out |
 | #937 (landed) with M232 (#1613) | `part_let_go?` and the panel's outcome line ask `let_go_cents` only of a lesson (`@lesson` can be a class place); send_refund.rb keeps main's `about`, the old `lesson` goes; `cover_note` says `this #{noun}` |
 | #1158 with the drafts, once more | emails/urgent_class.rb: main's `lines << again if again && !taken`; the older line comes back without a clash |
+| #1795 (landed) with the drafts | main's new lines in `why_no_refund`, with `name.upcase_first` where a name starts the sentence |
