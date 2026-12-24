@@ -380,7 +380,7 @@ void main() {
     expect(find.byKey(const ValueKey('bank-account-save')), findsOneWidget);
 
     await _save(t);
-    await t.tap(find.widgetWithText(TextButton, 'Replace'));
+    await t.tap(find.widgetWithText(FilledButton, 'Replace'));
     await t.pumpAndSettle();
     // The page under this one reads its news again as this one goes.
     await t.pumpAndSettle();

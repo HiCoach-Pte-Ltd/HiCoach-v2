@@ -86,7 +86,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               onPressed: () => Navigator.of(context).pop(false),
               child: const Text('Not now'),
             ),
-            TextButton(
+            FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('Replace'),
             ),
