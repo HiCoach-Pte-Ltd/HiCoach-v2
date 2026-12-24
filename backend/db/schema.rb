@@ -493,9 +493,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.datetime "updated_at", null: false
     t.uuid "package_purchase_id"
     t.integer "paid_back_minutes", default: 0, null: false
+    t.uuid "kept_from_id"
     t.date "ends_soon_told_for"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
-    t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true
+    t.index ["kept_from_id"], name: "index_credit_batches_on_kept_from_id"
+    t.index ["lesson_id", "kept_from_id"], name: "index_credit_batches_on_lesson_id_and_kept_from_id", unique: true, where: "(kept_from_id IS NOT NULL)"
+    t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true, where: "(kept_from_id IS NULL)"
     t.index ["lesson_id"], name: "index_credit_batches_on_lesson_id"
     t.index ["package_purchase_id"], name: "index_credit_batches_on_package_purchase_id"
     t.index ["payer_id"], name: "index_credit_batches_on_payer_id"
@@ -576,9 +579,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.integer "refunded_credit_minutes", default: 0, null: false
     t.integer "credit_taken_back_minutes", default: 0, null: false
     t.integer "by_hand_cents", default: 0, null: false
+    t.integer "made_up_cents", default: 0, null: false
+    t.text "made_up_reason"
+    t.datetime "made_up_at"
+    t.uuid "made_up_by_id"
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
+    t.index ["made_up_by_id"], name: "index_disagreements_on_made_up_by_id"
     t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
   end
@@ -840,7 +848,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "settled_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "card_refund_id"
     t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
+    t.index ["card_refund_id"], name: "index_left_over_payments_on_card_refund_id", unique: true
     t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"
   end
 
@@ -1800,6 +1810,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "credit_batches", "coach_profiles"
   add_foreign_key "credit_batches", "lessons"
   add_foreign_key "credit_batches", "package_purchases"
+  add_foreign_key "credit_batches", "package_purchases", column: "kept_from_id"
   add_foreign_key "credit_batches", "sports"
   add_foreign_key "credit_batches", "users", column: "payer_id"
   add_foreign_key "credit_extensions", "credit_batches"
@@ -1813,6 +1824,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "disagreement_files", "users", column: "uploaded_by_id"
   add_foreign_key "disagreements", "lessons"
   add_foreign_key "disagreements", "users", column: "decided_by_id"
+  add_foreign_key "disagreements", "users", column: "made_up_by_id"
   add_foreign_key "disagreements", "users", column: "opened_by_id"
   add_foreign_key "disagreements", "users", column: "replied_by_id"
   add_foreign_key "favourites", "coach_profiles"
@@ -1848,6 +1860,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "invited_students", "coach_profiles"
   add_foreign_key "learners", "users"
   add_foreign_key "left_over_payments", "card_payments"
+  add_foreign_key "left_over_payments", "card_refunds"
   add_foreign_key "left_over_payments", "users", column: "settled_by_id"
   add_foreign_key "lesson_changes", "lessons"
   add_foreign_key "lesson_changes", "users", column: "staff_id"

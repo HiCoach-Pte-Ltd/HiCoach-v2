@@ -73,7 +73,8 @@ module Admin
     # Where a batch of credit came from: "10 h package", "Weather credit" ...
     ORIGINS = { "weather" => "Weather credit", "waiver" => "Waived by the coach", "refund" => "Given back by the coach",
                 "decision" => "Given back by HiCoach", "moved" => "Moved from the old app",
-                "taken_early" => "Paid before a cancelled lesson" }.freeze
+                "taken_early" => "Paid before a cancelled lesson",
+                "coach_cancelled" => "Expired credit, the coach cancelled" }.freeze
 
     def self.origin(batch)
       batch.source == "package" ? "#{Copy.duration(batch.minutes)} package" : ORIGINS.fetch(batch.source, batch.source)

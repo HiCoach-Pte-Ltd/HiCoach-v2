@@ -177,7 +177,7 @@ module Push
         unless coach?
           money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}".strip, "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
@@ -256,6 +256,24 @@ module Push
 
         said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
         [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]
+      end
+
+      # Staff's next try for it went through (Payments::SendRefund.tell_sent).
+      def refund_sent
+        shows = "It can take a few days to show."
+        if @lesson
+          return [ "Refund sent", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your card " \
+                                  "after all. #{shows}", disagreement_screen ]
+        end
+
+        bought = CardRefund.find_by(id: @data["refund_id"])&.package_purchase or return
+        [ "Refund sent", "#{package_refund(bought, @data.fetch('amount_cents'))} was sent back to the #{package_paid_from(bought)} after all. #{shows}", "/my/packages" ]
+      end
+
+      # refund_failed for the coach: what HiCoach decided is off their wallet already.
+      def student_refund_failed
+        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
+                                      "#{payer}'s card yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", lesson_screen ] if @lesson
       end
 
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"

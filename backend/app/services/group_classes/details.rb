@@ -34,7 +34,7 @@ module GroupClasses
   #   student_weather  a student's weather report waiting for the coach's answer, which is for the whole class
   #                   (Weather::AnswerStudentReport), {id, learner_name, line, answer_by_line}: id is the place's; else null
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
-  #   weather_line    what the students pay when weather stopped it partway, else null
+  #   weather_line    what the students pay when weather stopped it partway, else null (nobody pays when the coach missed it)
   #   cancelled_line  why a cancelled class isn't happening, else null
   #   can_share       false once a one-off class has started, as nobody can join it any more. A weekly class's one
   #                   link still opens its later weeks
@@ -116,7 +116,7 @@ module GroupClasses
         change_terms: change_terms(group_class, reads, now),
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, no_show_reports: no_show_reports(places), student_weather: student_weather(group_class, now), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
-        weather_line: WeatherStop.line(group_class),
+        weather_line: (WeatherStop.line(group_class) unless group_class.missed_by_coach?),
         calendar_file_url: (LessonCalendarFile.url(group_class) if reads.calendar_file?(group_class)),
         can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
     end

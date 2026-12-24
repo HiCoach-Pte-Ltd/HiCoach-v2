@@ -9,9 +9,28 @@ module Disagreements
       @now = now
     end
 
-    def open?
+    def open? = no_show? && money_waiting.nil?
+
+    def no_show?
       @lesson.status == "cancelled" && @lesson.cancellation&.reason == "coach_no_show" &&
         @lesson.payer_id.present? && !Cancellations::Rules.free?(@lesson)
+    end
+
+    # Money a charge asked for whose answer was lost before the no-show report was accepted: nobody knows yet whether it was
+    # taken, or staff still have to settle it (Payments::ReleaseHold). Charged now, the card would pay twice.
+    def money_waiting
+      payment = @lesson.card_payments.find do |asked|
+        left = asked.left_over_payment
+        asked.asked_for? || (left && !left.settled? && left.why == LeftOverPayment::ASKED_FOR)
+      end
+      return unless payment
+      if (left = payment.left_over_payment)
+        return "#{Copy.money(left.amount_cents)} was taken from the card for this lesson, so it can't be charged after all yet: the card would pay twice. " \
+               "That money is on the Unpaid page. Settle it there first."
+      end
+
+      "HiCoach asked the card for #{Copy.money(payment.charged_cents)} for this lesson and the answer was lost, so it can't be charged after all " \
+        "yet: the card could pay twice. If the money was taken, it is on the Unpaid page within minutes. Settle it there first."
     end
 
     # "Charge it after all: S$80, from Lisa's credit first, then the card". A promo code comes off what the card
@@ -45,6 +64,7 @@ module Disagreements
 
     # What charging it does then, for staff before they pick it; nil when the card is charged as usual.
     def note
+      return money_waiting if no_show? && money_waiting
       return unless open? && (cents = not_charged_cents)
 
       shut = "#{payer_name}'s account is #{Identity::Access.shut_how(@lesson.payer)}, so"
@@ -66,7 +86,8 @@ module Disagreements
 
     # Call it inside CoachLock, with the disagreement locked. Raises Admin::Refused.
     def call
-      raise Admin::Refused, "Only a lesson cancelled because the coach didn't show up can be charged after all." unless open?
+      raise Admin::Refused, "Only a lesson cancelled because the coach didn't show up can be charged after all." unless no_show?
+      raise Admin::Refused, money_waiting if money_waiting
 
       @lesson.cancellation.destroy!
       @lesson.reload.update!(status: "confirmed")
@@ -90,9 +111,12 @@ module Disagreements
       @as_charged ||= begin
         uses = @lesson.credit_uses
         kept = (uses.reject(&:returned?) + Credits::Settle.still_booked(uses, now: @now)).map { [ _1.credit_batch, _1.minutes ] }
-        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
+        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).to_a
         paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
         wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)
+        # Freed for this lesson once it is booked again (TakenEarly.take_back). Here only as it is read, never saved.
+        freed = Payments::TakenEarly.credit_instead(@lesson, now: @now)
+        open.each { _1.lesson_id = nil if _1 == freed }
         own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
         shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
         @its_payment = paid if shares.sum(&:last) >= wanted

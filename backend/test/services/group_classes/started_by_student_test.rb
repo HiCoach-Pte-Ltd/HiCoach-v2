@@ -5,6 +5,8 @@ require "test_helper"
 # each for four, and adds S$30 for a place 5 km from his home. Marcus asks for a class of up to 4 on Wed 16
 # Dec, 7:00 to 8:00 am, 7.2 km away. Free cancellation ends 24 hours before.
 class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   KALLANG = "ChIJkallang01".freeze
 
   def now = t("2026-12-12 08:45")
@@ -61,6 +63,40 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
 
   def charged(group_class)
     group_class.places.reload.includes(:learner, :card_payments).to_h { |place| [ place.learner.name, place.card_payments.sum { _1.charged_cents.to_i } ] }
+  end
+
+  # What Marcus, who has no phone, is emailed when the block runs after the coach's answer and before the email leaves.
+  def emailed(made)
+    yield made
+    travel_to(now) { perform_enqueued_jobs(only: SendEmailJob) }
+    ActionMailer::Base.deliveries.select { _1.to == [ users(:marcus).email ] }.map(&:subject)
+  end
+
+  def cancel(group_class, scope)
+    travel_to(now) { GroupClasses::Cancel.new(coach, group_class, scope: scope, reason: "other", now: now).call }
+  end
+
+  test "an accepted class is emailed as booked (Q27)" do
+    assert_equal [ "Your class is booked" ], emailed(start_class) { nil }
+  end
+
+  test "an accepted class isn't emailed as booked once the coach has cancelled it (Q27)" do
+    assert_equal [ "Tennis group class is cancelled on Wed 16 Dec" ], emailed(start_class) { cancel(_1, "this_class") }
+  end
+
+  test "an accepted class isn't emailed as booked once Marcus has left it (Q27)" do
+    assert_empty emailed(start_class) { leave(_1, :marcus, at: now) }
+  end
+
+  test "an accepted weekly class is emailed as booked, also when only its first week is off by then (Q27)" do
+    said = emailed(start_weekly) { |series| cancel(series.group_classes.order(:starts_at).first, "this_class") }
+    assert_equal [ "Tennis group class is cancelled on Wed 16 Dec", "Your weekly class is booked" ], said.sort
+  end
+
+  test "an accepted weekly class isn't emailed as booked once all of it is cancelled (Q27)" do
+    said = emailed(start_weekly) { |series| cancel(series.group_classes.order(:starts_at).first, "all_later") }
+    assert_equal 1, said.size
+    assert_match(/cancelled/, said.sole)
   end
 
   test "asking keeps the coach's rates up to the size asked for, and the coach sees what it would be" do

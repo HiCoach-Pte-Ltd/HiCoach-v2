@@ -13,13 +13,14 @@ module Admin
 
     # GET /disagreements, and ?decided=all&page=2 for every decided one, a page at a time
     def index
-      all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
+      all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :made_up_by, :files,
                                   lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
       @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
-      @failed = CardRefund.waiting_for_staff.includes(card_payment: { card_disputes: :coach_earnings },
+      @came_off = Disagreements::MakeUp.came_off(@decided.map(&:lesson_id))
+      @failed = CardRefund.waiting_for_staff.includes(:left_over_payment, card_payment: { card_disputes: :coach_earnings },
                                            class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                            package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
                                            lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
@@ -61,10 +62,21 @@ module Admin
       show_again(decided_already(disagreement) || "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
+    # POST /disagreements/:id/make_up {amount, reason}: HiCoach pays the coach what went back by mistake.
+    def make_up
+      disagreement = Disagreement.find(params[:id])
+      Disagreements::MakeUp.new(disagreement, by: current_staff, now: Time.current).call(amount: text_param(:amount), reason: text_param(:reason))
+      redirect_to admin_disagreements_path(anchor: "decided"),
+                  notice: "HiCoach paid #{Copy.money(disagreement.made_up_cents)} into #{disagreement.lesson.coach_profile.user.name}'s wallet."
+    rescue Refused => e
+      show_again(e.message, field: e.field)
+    end
+
     # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
     # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
-      refunds = CardRefund.joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      # Not a distance charge's (CardPayment#earned_refunds): that one has a row of its own.
+      refunds = CardRefund.where.missing(:left_over_payment).joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
       refund = refunds.waiting_for_staff.first || refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
@@ -115,7 +127,7 @@ module Admin
       return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refunds = disagreement.lesson.card_payments.flat_map(&:card_refunds)
+      refunds = disagreement.lesson.card_payments.flat_map(&:earned_refunds)
       parts = [ *refunds.map { "#{Copy.money(_1.amount_cents)} to the card (#{_1.standing})" }, by_hand,
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
