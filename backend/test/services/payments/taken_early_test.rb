@@ -769,6 +769,34 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_includes page.intro, "The S$160 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the other S$80."
   end
 
+  test "made shorter, cancelled and booked again: the lesson has its money back, and staff have nothing left to settle until it is over" do
+    lesson(minutes: 120)
+    taken_after(minutes: 60)
+    cancel
+    assert_left_over 8000, LeftOverPayment::CHANGED
+    book_again
+    assert_equal 0, LeftOverPayment.count
+    finish
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+    assert_left_over 8000, LeftOverPayment::CHANGED
+  end
+
+  test "charged from two places at once, the money taken early pays the coach once" do
+    payment = taken
+    travel_to lesson.ends_at + 5.minutes
+    other = Lesson.find(lesson.id)
+    charge = Payments::Charge.new(lesson, now: Time.current)
+    first = true
+    charge.define_singleton_method(:keep) do |early|
+      Payments::Charge.new(other, now: Time.current).call if first
+      first = false
+      super(early)
+    end
+    charge.call
+    assert_equal "charged", payment.reload.status
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+  end
+
   test "made longer while her bank's screen was open: as a hold that no longer covers it, the money is let go, pays its part as credit, and the card is held for the rest" do
     payment = taken_after(minutes: 120)
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
