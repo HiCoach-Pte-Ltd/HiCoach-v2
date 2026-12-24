@@ -23,7 +23,7 @@ module Admin
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :list_as_left
+    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :out_of_reach, :list_as_left
 
     # The card holds check runs every 5 minutes; this late, staff are warned on every page.
     HOLDS_LATE_AFTER = 30.minutes
@@ -107,6 +107,9 @@ module Admin
       end
       "Card holds last checked #{ago} ago: lessons may go unheld."
     end
+
+    # What was cancelled lately because Airwallex couldn't be reached.
+    def out_of_reach = @out_of_reach ||= OutOfReach.new(now: Time.current)
 
     # A button on a page that is out of date: back to that page, as it is now, saying so. An address that was
     # never on a page of the panel is still "not found".

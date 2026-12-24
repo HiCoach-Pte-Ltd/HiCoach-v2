@@ -58,6 +58,11 @@ under "To give back by hand" stay in it for 14 days, whatever you did.
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
+**A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
+means the money for them couldn't be held in time, and it wasn't the students' cards. **See which** lists them, the
+soonest first, with the classes where a student lost the place. The student and the coach have been told, and nothing was charged. There is
+nothing to press: help anyone who writes to book again. The line goes by itself after a day.
+
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
 approvers. A few buttons are only for them, and other staff see the page without the buttons, with the names of
 the people to ask.
