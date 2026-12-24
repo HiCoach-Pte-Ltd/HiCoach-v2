@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
@@ -85,7 +86,7 @@ class StudentHolidayDraft {
   );
 }
 
-/// Kept while the app runs; each [start], [startChange] and [startRemove]
+/// Kept while the app runs and the same login is signed in; each [start], [startChange] and [startRemove]
 /// begins afresh, so a lesson screen can start one and push the dates.
 final studentHolidayProvider =
     NotifierProvider<StudentHolidayController, StudentHolidayDraft?>(
@@ -96,7 +97,13 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
   Future<String>? _sending;
 
   @override
-  StudentHolidayDraft? build() => null;
+  StudentHolidayDraft? build() {
+    ref.watch(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+    );
+    _sending = null;
+    return null;
+  }
 
   DateTime get _today => sgDay(ref.read(clockProvider)());
 
@@ -211,6 +218,7 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ? {'starts_on': isoDate(draft.from!), 'ends_on': isoDate(draft.to!)}
         : <String, String>{};
     final path = '/api/v1/coach/student_holidays/${draft.holidayId}';
+    final seen = draft.review?.value?.seen ?? const <String, String>{};
     final json = switch (draft.mode) {
       StudentHolidayMode.set => await api.post(
         '/api/v1/coach/student_holidays',
@@ -218,9 +226,9 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
       ),
       StudentHolidayMode.change => await api.patch(
         path,
-        body: {...dates, 'waive': draft.waive},
+        body: {...dates, 'waive': draft.waive, ...seen},
       ),
-      StudentHolidayMode.remove => await _remove(api, path),
+      StudentHolidayMode.remove => await _remove(api, path, seen),
     };
     final notice = json['notice'];
     if (notice is! String) throw unexpectedAnswer;
@@ -236,9 +244,13 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
   }
 
   /// One removed by a press whose answer was lost is gone: that is the answer.
-  Future<Map<String, dynamic>> _remove(ApiClient api, String path) async {
+  Future<Map<String, dynamic>> _remove(
+    ApiClient api,
+    String path,
+    Map<String, String> seen,
+  ) async {
     try {
-      return await api.delete(path);
+      return await api.delete(path, body: seen);
     } on ApiError catch (e) {
       if (e.code != 'not_found') rethrow;
       return {'notice': 'The holiday is removed.'};

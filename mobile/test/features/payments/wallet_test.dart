@@ -7,10 +7,11 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:hi_coach/features/payments/wallet_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, FilledButton, TextButton, ValueKey;
+    show AlertDialog, FilledButton, Material, SizedBox, TextButton, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -99,6 +100,8 @@ Future<void> openWallet(WidgetTester t, TestApp app) async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   test('the example parses', () {
     final wallet = Wallet.fromJson(_example('coach_wallet'));
     expect(wallet.availableCents, 139956);
@@ -263,6 +266,28 @@ void main() {
     );
     expect(find.text('Wed 9 Dec'), findsOneWidget);
     expect(find.text('Thu 10 Dec'), findsNothing);
+  });
+
+  testPhone('Pending stands beside Available, and under it from the same edge '
+      'when the amounts are too big', (t) async {
+    Offset at(String label) => t.getTopLeft(find.text(label));
+    await openWallet(t, walletApp());
+    expect(at('Pending').dy, at('Available').dy);
+    expect(at('Pending').dx, greaterThan(at('Available').dx));
+
+    t.view.physicalSize = const Size(320, 2400);
+    final json = _example('coach_wallet')
+      ..['available_cents'] = 123456789
+      ..['pending_cents'] = 9876543;
+    final app = walletApp(
+      replies: {('GET', _wallet): (_) => jsonReply(200, json)},
+    );
+    await t.pumpWidget(const SizedBox());
+    await openWallet(t, app);
+    expect(at('Pending').dy, greaterThan(at('Available').dy));
+    expect(at('Pending').dx, at('Available').dx);
+    expect(t.getTopLeft(find.text(r'S$98,765.43')).dx, at('Available').dx);
+    expect(t.takeException(), isNull);
   });
 
   testPhone('with nothing pending and nothing on the way it says when money '
@@ -465,5 +490,13 @@ void main() {
     final column = t.getRect(find.byType(HcPageList));
     expect(column.width, 680);
     expect(column.center.dx, (HcSideMenu.width + 1280) / 2);
+    // Its question is no wider than on the pages beside the menu.
+    await t.tap(find.byKey(const ValueKey('wallet-withdraw')));
+    await t.pumpAndSettle();
+    final question = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(Material),
+    );
+    expect(t.getSize(question.first).width, 480);
   });
 }

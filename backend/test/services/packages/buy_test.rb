@@ -35,6 +35,12 @@ module Packages
         assert_equal [ [ setup[:intent_id], 95_500 ] ], fake.captured
         assert_equal [ 600, Date.new(2027, 12, 11) ], [ credit.sole.minutes, credit.sole.expires_on ]
         assert_empty CoachEarning.where(package_purchase: purchase)
+
+        buy.finish(setup[:intent_id])   # as Airwallex's own message does
+        message = Push::Words.new(Notification.where(user: sarah).sole).message
+        assert_equal [ "Package bought", "/my/packages" ], [ message.title, message.address ]
+        assert_equal "You bought 10 hours of tennis with Daniel: S$955 was charged to your card. 10 h of credit is left to book with Daniel. " \
+                     "The credit lasts until 11 Dec 2027.", message.body
       end
     end
 

@@ -14,7 +14,8 @@ module Admin
     EARNING_LABELS = {
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
       "package_credit_used" => "Coach's earning from the package", "class_charge" => "Coach's earning",
-      "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach for what went back to the card",
+      "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach after HiCoach's decision",
+      "refund_made_up" => "Paid to the coach by HiCoach: too much went back",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
       "promo_code" => "Paid to the coach by HiCoach for its promo code",
       "promo_code_returned" => "Taken back from the coach for the promo code: credit paid the lesson"
@@ -27,23 +28,34 @@ module Admin
       UnpaidCharge::NOBODY => "let go when HiCoach decided a disagreement", UnpaidCharge::CREDIT => "paid with a renewed package's credit"
     }.freeze
 
+    IN_OLD_APP = "Cancelled in the old app: look there for its payment".freeze
+
     def initialize(lesson)
       @lesson = lesson
     end
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
-    def lines = [ *payer_lines, *disputes, *earnings ]
+    def lines = [ *payer_lines, *left_over, *disputes, *earnings ]
 
     # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
     def payer_lines
-      [ *old_app, *promo, *to_give_back, *owed, *waiting, *held, *hold_lost, *charged, *credit, *refunds, *credit_back ]
+      [ *old_app, *promo, *to_give_back, *owed, *waiting, *held, *hold_lost, *charged, *credit, *at_airwallex, *refunds, *credit_back ]
+    end
+
+    # What somebody at HiCoach gave back in Airwallex's web app, which no CardRefund says: before staff decided a
+    # disagreement, and for a bank's enquiry that HiCoach accepted.
+    def at_airwallex
+      before = @lesson.disagreement&.by_hand_cents.to_i
+      asked = @lesson.card_payments.flat_map(&:card_disputes).select { _1.refunded_cents.positive? }.sort_by { _1.refund_recorded_at.to_i }
+      [ (Line.new("Given back at Airwallex", "#{Copy.money(before)}, before HiCoach's decision") if before.positive?),
+        *asked.map { Line.new(label: "Given back at Airwallex", value: "#{Copy.money(_1.refunded_cents)}, for the bank's enquiry", at: _1.refund_recorded_at, word: "recorded") } ].compact
     end
 
     private
 
-    # A lesson moved from the old app has no payment records here: whether the old app was paid for it.
+    # A lesson moved from the old app has no payment records here: whether the old app was paid for it, or where to look.
     def old_app
-      paid = Copy.old_app_paid(@lesson)
+      paid = Copy.old_app_paid(@lesson) || (IN_OLD_APP if @lesson.cancellation&.in_old_app?)
       Line.new("Payment", paid) if paid
     end
 
@@ -78,14 +90,14 @@ module Admin
     end
 
     def waiting
-      payment = @lesson.card_payments.find { _1.status == "needs_action" }
+      payment = @lesson.card_payments.find { _1.status == "needs_action" && _1.left_over_payment.nil? }
       Line.new("Waiting for the bank's approval", Copy.money(payment.amount_cents)) if payment
     end
 
     def held
       payment = @lesson.card_payments.find(&:held?)
       return unless payment
-      return Line.new("Taken from the card before the lesson", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
+      return Line.new("Taken from the card before the #{payment.noun}", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
 
       Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
     end
@@ -102,9 +114,9 @@ module Admin
 
     def charged
       payment = CardPayment.taken(@lesson)
-      return unless payment
+      return if payment.nil? || payment.held? # held says it
 
-      Line.new(payment.taken_early_at ? "Taken from the card before the lesson" : "Charged to the card",
+      Line.new(payment.taken_early_at ? "Taken from the card before the #{payment.noun}" : "Charged to the card",
                Copy.money(payment.charged_cents), payment.taken_early_at || payment.settled_at)
     end
 
@@ -130,7 +142,9 @@ module Admin
     end
 
     def refunds
-      @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
+      # A class place has no disagreement.
+      packages = @lesson.disagreement&.card_refunds if @lesson.is_a?(Lesson)
+      [ *@lesson.card_payments.flat_map(&:card_refunds), *packages ].sort_by(&:created_at).map do |refund|
         Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end
@@ -138,6 +152,18 @@ module Admin
     def credit_back
       minutes = CreditBatch.where(lesson_id: @lesson.id).sum(:minutes)
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
+    end
+
+    # What was taken for this lesson and paid for nothing: it waits on the Unpaid page until staff have settled it.
+    # Not among the payer's lines: it is between HiCoach and the student.
+    def left_over
+      @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
+        value = "#{Copy.money(left.settled? ? left.amount_cents : left.still_cents)}: #{left.why}"
+        next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
+        next Line.new("Left over, goes back to the card", value, left.created_at) if left.card_refund_id
+
+        Line.new("Left over, to settle on the Unpaid page", value, left.created_at)
+      end
     end
 
     # Not among the payer's lines: a dispute's evidence page says it itself, above the lesson's money.
@@ -150,15 +176,20 @@ module Admin
     def earned = CoachEarning.where(lesson: @lesson).to_a
 
     # A lesson cancelled for weather is charged too, and isn't anyone's late cancellation.
-    def earning_label(source)
+    # Credit can come from a card payment taken early, with no package behind it: "from credit", as the coach's wallet says.
+    def earning_label(earning)
+      source = earning.source
       return "Coach's earning for the lesson cancelled for weather" if source == "cancellation_charge" && @lesson.cancellation&.reason == "weather"
+      # HiCoach won back what the bank had taken, and pays itself what went back at Airwallex (Payments::Chargeback).
+      return "Back to the coach: HiCoach pays it" if source == "refund" && earning.amount_cents.positive?
+      return "Coach's earning from credit" if source == "package_credit_used" && earning.package_purchase&.package? == false
 
       EARNING_LABELS.fetch(source, source.tr("_", " ").capitalize)
     end
 
     def earnings
       rows = earned.sort_by { [ _1.earned_at, _1.id ] }
-      lines = rows.map { Line.new(earning_label(_1.source), Copy.signed_money(_1.amount_cents), _1.earned_at) }
+      lines = rows.map { Line.new(earning_label(_1), Copy.signed_money(_1.amount_cents), _1.earned_at) }
       lines << Line.new("Coach's earning in all", Copy.signed_money(rows.sum(&:amount_cents))) if rows.size > 1
       lines
     end

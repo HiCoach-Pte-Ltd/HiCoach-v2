@@ -114,6 +114,22 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "staff hold a payout back and let it go: the coach hears both, without staff's reason" do
+    asked = travel_to(saturday) { Coach::Withdraw.new(daniel, now: saturday).call }
+    hold = Payouts::Hold.new(asked, by: approver, now: saturday)
+    sum = Copy.money(asked.amount_cents)
+    news = -> { Notification.where(user: daniel.user, kind: %w[payout_held payout_released]).order(:created_at).map { [ _1.title, _1.body ] } }
+
+    travel_to(saturday) { hold.release! }
+    assert_empty news.call, "it wasn't held"
+    travel_to(saturday) { hold.hold!("Two accounts with one name") }
+    assert_raises(Admin::Refused) { hold.hold!("Again") }
+    held = [ "Withdrawal on hold", "Your withdrawal of #{sum} is on hold while HiCoach checks it. You don't need to do anything. We tell you when it goes on." ]
+    assert_equal [ held ], news.call
+    travel_to(saturday + 1.hour) { hold.release! }
+    assert_equal [ held, [ "Withdrawal goes on", "Your withdrawal of #{sum} is no longer on hold. To be paid on Sun 13 Dec." ] ], news.call
+  end
+
   test "an Airwallex balance of exactly the total is enough" do
     with_payments do |fake|
       fake.balance = 139_956
@@ -400,6 +416,28 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a replaced payout that turns out to be made, and is then turned back: Daniel hears only of the one sent since" do
+    with_payments do |fake|
+      first, second = two_payouts(fake) do |payout|
+        fake.refuse_payout = false
+        send_job(payout, at: sunday + 1.hour)
+      end
+      heard = -> { [ told("payout_failed"), told("payout_paid") ] }
+      assert_equal [ 1, 0 ], heard.call, "the first one's refusal"
+
+      made = late_transfer(fake, first)
+      heard_of(first, sunday + 2.hours)
+      fake.payout_becomes(made, "FAILED", failure_reason: "Account closed")
+      heard_of(first, sunday + 3.hours)
+      assert_equal [ "failed", "sending", [ 1, 0 ] ], [ first.reload.status, first.withdrawal.reload.status, heard.call ]
+
+      fake.payout_becomes(second.reload.airwallex_id, "PAID")
+      heard_of(second, sunday + 4.hours)
+      assert_equal [ 1, 1 ], heard.call
+      assert_equal second.amount_cents, Notification.find_by!(user: daniel.user, kind: "payout_paid").data["amount_cents"]
+    end
+  end
+
   test "an earlier payout was made after all, and the one sent since is turned back a week later: it isn't sent again" do
     with_payments do |fake|
       first, second = two_payouts(fake) do |payout|
@@ -418,6 +456,63 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       assert_equal [ "paid", 139_956, 0, later - 8000 ], stands(first)
       assert_equal [ sunday.to_date, 0 ], [ first.withdrawal.paid_on, Payouts::List.due_count(sunday + 7.days) ]
       assert_raises(Admin::Refused) { travel_to(sunday + 7.days) { Payouts::Approve.new(staff: approver, now: Time.current).call } }
+    end
+  end
+
+  # M212. S$1,399.56 and S$1,319.56 were both sent for one withdrawal, and both arrive.
+  test "a withdrawal that arrived twice: the second amount is off the wallet, the coach is told once, and the next withdrawal is what is left" do
+    with_payments do |fake|
+      first, second = two_payouts(fake) do |payout|
+        fake.refuse_payout = false
+        send_job(payout, at: sunday + 1.hour)
+      end
+      wallet = -> { Coach::Wallet.available_cents(daniel, sunday + 9.days) }
+      later = wallet.call
+      fake.payout_becomes(late_transfer(fake, first), "PAID")
+      heard_of(first, sunday + 2.hours)
+      # The newer one is still being sent, so nothing has arrived twice.
+      assert_equal [ later, 0, 0 ], [ wallet.call, first.withdrawal.reload.extra_cents, told("payout_paid") ]
+
+      fake.payout_becomes(second.reload.airwallex_id, "PAID")
+      heard_of(second, sunday + 3.hours)
+      assert_equal [ later - 139_956, [ "paid", 131_956, 8000 ] ], [ wallet.call, stands(first).first(3) ]
+      assert_equal [ "S$1,319.56 was paid to your #{second.bank_line}.",
+                     "S$1,399.56 was paid to your #{first.bank_line} a second time. It is off your wallet, and your next earnings make it up." ].sort,
+                   Notification.where(user: daniel.user, kind: "payout_paid").map { Push::Words.new(_1).message.body }.sort
+
+      # The wallet at the time says why, and nothing can be withdrawn.
+      at = sunday + 4.hours
+      page = Coach::Wallet.new(daniel, now: at).call
+      assert page[:available_cents].negative?
+      assert_equal "You owe #{Copy.money(-page[:available_cents])} for a payment a student gets back and a withdrawal that was paid twice. " \
+                   "It comes off your next earnings, and you can withdraw again once it's cleared.", page[:owed_line]
+      assert_equal "Paid on Sun 13 Dec, less S$80 for a payment a student gets back, and S$1,399.56 was paid a second time", page[:withdrawals].first[:line]
+      travel_to(at) { assert_raises(Requests::Refused) { Coach::Withdraw.new(daniel, now: at).call } }
+
+      # A bank turns one of them back a week later: it is on the wallet again.
+      fake.payout_becomes(second.airwallex_id, "FAILED", failure_reason: "Account closed")
+      heard_of(second, sunday + 7.days)
+      assert_equal [ 0, nil, "paid", 139_956, later - 8000 ], [ *first.withdrawal.reload.values_at(:extra_cents, :extra_at, :status, :amount_cents), wallet.call ]
+    end
+  end
+
+  test "a withdrawal that arrived twice comes off one asked for and not sent yet, and that one says why" do
+    with_payments do |fake|
+      first = approved
+      fake.refuse_payout = true
+      send_job(first)
+      fake.refuse_payout = false
+      second = travel_to(sunday + 1.hour) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
+      send_job(second, at: sunday + 1.hour)
+      CoachEarning.create!(coach_profile: daniel, amount_cents: 200_000, source: "package_upfront", earned_at: sunday + 90.minutes)
+      asked = travel_to(sunday + 90.minutes) { Coach::Withdraw.new(daniel, now: Time.current).call }
+      was = asked.amount_cents
+      [ late_transfer(fake, first), second.reload.airwallex_id ].each { fake.payout_becomes(_1, "PAID") }
+      heard_of(first, sunday + 2.hours)
+      heard_of(second, sunday + 2.hours)
+      assert_equal [ was - 139_956, 139_956 ], asked.reload.values_at(:amount_cents, :reduced_cents)
+      assert_equal "a withdrawal that was paid twice", asked.reduced_for
+      assert_equal 0, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
     end
   end
 

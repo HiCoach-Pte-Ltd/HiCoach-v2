@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -244,8 +246,11 @@ class _BalanceState extends ConsumerState<_Balance> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: HcDialogTitle('Withdraw $amount?'),
-        content: Text(
+        // As wide as the questions on the pages beside the menu: over the whole
+        // tab it was as wide as its longest line.
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
+        title: HcDialogWords('Withdraw $amount?'),
+        content: HcDialogWords(
           [
             'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
                 "withdrawal can't be taken back.",
@@ -259,7 +264,7 @@ class _BalanceState extends ConsumerState<_Balance> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Withdraw'),
+            child: const HcDialogWords('Withdraw', inset: HiCoachShape.space12),
           ),
         ],
       ),
@@ -315,27 +320,37 @@ class _BalanceState extends ConsumerState<_Balance> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // With large text, what is pending goes under what is available.
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: HiCoachShape.space16,
-              runSpacing: HiCoachShape.space12,
-              children: [
-                _Figure(
-                  label: 'Available',
-                  amount: SgFormat.signedMoney(w.availableCents),
-                  big: true,
-                ),
-                if (w.pendingCents != 0)
-                  _Figure(
-                    label: 'Pending',
-                    amount: SgFormat.signedMoney(w.pendingCents),
-                    alignEnd: !_largeText(context),
-                  ),
-              ],
-            ),
+          // When both don't fit side by side (large text, a very big amount),
+          // what is pending goes under what is available, from the same edge.
+          LayoutBuilder(
+            builder: (context, space) {
+              final available = _Figure(
+                label: 'Available',
+                amount: SgFormat.signedMoney(w.availableCents),
+                big: true,
+              );
+              if (w.pendingCents == 0) return available;
+              _Figure pending({required bool alignEnd}) => _Figure(
+                label: 'Pending',
+                amount: SgFormat.signedMoney(w.pendingCents),
+                alignEnd: alignEnd,
+              );
+              final beside =
+                  available.widthIn(context) +
+                      HiCoachShape.space16 +
+                      pending(alignEnd: true).widthIn(context) <=
+                  space.maxWidth;
+              return Flex(
+                direction: beside ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: beside ? 0 : HiCoachShape.space12,
+                children: [
+                  available,
+                  pending(alignEnd: beside),
+                ],
+              );
+            },
           ),
           if (w.pending.isNotEmpty ||
               w.disagreedLine != null ||
@@ -386,7 +401,7 @@ class _BalanceState extends ConsumerState<_Balance> {
                           color: c.ink,
                         ),
                       )
-                    : Text(
+                    : HcWholeWords(
                         'Withdraw ${SgFormat.signedMoney(w.withdraw.amountCents)}',
                       ),
               ),
@@ -428,6 +443,25 @@ class _Figure extends StatelessWidget {
   final bool big;
   final bool alignEnd;
 
+  TextStyle get _amountStyle =>
+      big ? HiCoachText.displayLarge : HiCoachText.price;
+
+  /// How much room its widest line takes.
+  double widthIn(BuildContext context) => [
+    for (final (words, style) in [
+      (label, HiCoachText.label),
+      (amount, _amountStyle),
+    ])
+      TextPainter.computeWidth(
+        text: TextSpan(
+          text: words,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
+  ].reduce(math.max);
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -445,9 +479,7 @@ class _Figure extends StatelessWidget {
             alignment: alignEnd
                 ? AlignmentDirectional.centerEnd
                 : AlignmentDirectional.centerStart,
-            style: big
-                ? HiCoachText.displayLarge.copyWith(color: c.emerald400)
-                : HiCoachText.price.copyWith(color: c.paper),
+            style: _amountStyle.copyWith(color: big ? c.emerald400 : c.paper),
           ),
         ],
       ),
@@ -476,8 +508,9 @@ class _MoneyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final large = _largeText(context);
-    final money = Text(
+    final money = HcWholeWords(
       amount,
+      semanticsLabel: SgFormat.spoken(amount),
       style: HiCoachText.price.copyWith(color: waiting ? c.grey : c.ink),
     );
     return MergeSemantics(
@@ -494,11 +527,14 @@ class _MoneyRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  HcWholeWords(
                     title,
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
-                  Text(sub, style: HiCoachText.label.copyWith(color: c.grey)),
+                  HcWholeWords(
+                    sub,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                   if (large) money,
                 ],
               ),
@@ -528,7 +564,10 @@ class _BankAccountRow extends StatelessWidget {
         sub: bank.line,
         action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
-          child: Text(bank.needed ? 'Add' : 'Change'),
+          child: HcWholeWords(
+            bank.needed ? 'Add' : 'Change',
+            semanticsLabel: '${bank.needed ? 'Add' : 'Change'} bank account',
+          ),
         ),
       ),
     ],

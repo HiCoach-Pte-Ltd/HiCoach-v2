@@ -6,12 +6,12 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   include V1Database::Connected
 
   # The last two are never set where these tests run; they are cleared so a stray one can't decide a test.
-  KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
+  KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR V1_STATEMENTS_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
     travel_to Time.utc(2027, 3, 1, 4)   # the sample copy of v1 has lessons still to come on this day
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left].each { Rake::Task[_1].reenable }
+    %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left v1:coach_statements].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
@@ -61,8 +61,11 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     ApplicationRecord.connection.execute("ANALYZE v1_imports")
     assert_equal 0, counted.call
 
-    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+    asked = []
+    ActiveSupport::Notifications.subscribed(->(event) { asked << event.payload[:sql] }, "sql.active_record") { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
 
+    # Only HiCoach's own tables: for Postgres's own, the live login is told "permission denied" eleven times.
+    assert_match(/\AANALYZE "\w+", .*"v1_imports"/, asked.grep(/\AANALYZE/).sole)
     assert_operator V1Import.count, :>, 0
     assert_equal V1Import.count, counted.call
   end
@@ -193,5 +196,28 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_no_match(/no_credit_left/, output)
     User.pluck(:name, :email).flatten.compact.each { assert_not_includes output, _1 }
     assert_equal before, [ V1Import.count, CreditBatch.count ]
+  end
+
+  test "v1:coach_statements that can't write a file never prints its name, which is a coach's address" do
+    refuse = ->(*, **) { raise Errno::EACCES, "/v1-statements/daniel@example.com 1234.pdf" }
+    printed = nil
+    Dir.mktmpdir do |folder|
+      Import::V1::CoachStatements.stub(:call, refuse) do
+        printed = assert_raises(SystemExit) { run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url, V1_STATEMENTS_DIR: folder) }.message
+      end
+    end
+    assert_equal "A statement couldn't be written to the folder (EACCES). Some may be there. Run it again.", printed
+  end
+
+  test "v1:coach_statements needs no import, prints counts only, and won't write into the code's own folder, which is public" do
+    output = run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url)
+    assert_includes output, "Nothing was written."
+    assert_no_match(/@|Daniel|Reyes/, output)
+
+    { Rails.root.join("tmp").to_s => "inside the code's own folder", "/no/such/folder" => "There is no folder" }.each do |folder, words|
+      Rake::Task["v1:coach_statements"].reenable
+      error = assert_raises(SystemExit) { run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url, V1_STATEMENTS_DIR: folder) }
+      assert_match words, error.message
+    end
   end
 end

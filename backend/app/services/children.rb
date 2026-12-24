@@ -21,6 +21,28 @@ module Children
     Learner.where(id: ids, user_id: nil).order(:name, :created_at).to_a
   end
 
+  # Deletes the birth year of each child of these closed accounts who has no parent left with an account that isn't
+  # closed; the name stays with the lessons (Joshua, P2). A parent is who acting_for has it. One whose account is switched
+  # off still counts: it can be switched on again. Inside a closing, call it before anything else that a new parent's
+  # link could wait for (ParentLinks.accept has the child's lock first).
+  def self.forget_birth_years(closed)
+    listed = [ GuardianLink.where(parent_id: closed.select(:id)), *paid_for_by(closed) ].flat_map { _1.distinct.pluck(:learner_id) }
+    known = Learner.where(id: listed, user_id: nil).where.not(birth_year: nil)
+    # Locked before the parents are read: with both closing at once, the second one sees that the first has gone.
+    ids = known.order(:id).lock("FOR NO KEY UPDATE").pluck(:id)
+    return if ids.empty?
+
+    here = User.where(closed_at: nil)
+    links = GuardianLink.where(learner_id: ids)
+    unlinked = ids - links.pluck(:learner_id)
+    kept = links.where(parent_id: here.select(:id)).pluck(:learner_id) |
+           paid_for_by(here).flat_map { _1.where(learner_id: unlinked).distinct.pluck(:learner_id) }
+    Learner.where(id: ids - kept).update_all(birth_year: nil)
+  end
+
+  def self.paid_for_by(users) = [ CoachStudent, Lesson ].map { _1.where(payer_id: users.select(:id)) }
+  private_class_method :paid_for_by
+
   # The children the login acts for: books for, changes, sets holidays for. A parent another parent
   # removed (ParentLinks.remove) may still have the child on their list, because they paid for a
   # lesson, but no longer acts for them. Whoever pays acts for a child nobody is linked to yet.
@@ -45,6 +67,15 @@ module Children
 
   # The login's child of that name (any case), or nil.
   def self.named(user, name) = of(user).find { _1.name.casecmp?(name.to_s.strip) }
+
+  # The child the block finds, whom nobody can take off a list (remove) until this transaction has booked for them. One
+  # taken off since the block found them is looked for again: they may not be this login's to book for any more.
+  def self.kept
+    child = yield or return
+
+    Learner.lock("FOR KEY SHARE").find_by(id: child.id)
+    Learner.uncached { yield }
+  end
 
   # The birth years offered, this year first (Singapore time).
   def self.years(now)
@@ -74,7 +105,7 @@ module Children
   def self.find_or_add(user, name:, birth_year:, now:)
     name = name!(name)
     year = year(birth_year, now)
-    child = named(user, name)
+    child = kept { named(user, name) }
     return create(user, name, year || refuse("child_birth_year", Copy.child_birth_year(name))) unless child
 
     parent!(user, child)
@@ -84,14 +115,23 @@ module Children
   end
 
   # Changes a child's name and birth year. The year the child already has stays allowed.
-  def self.change(user, child, name:, birth_year:, now:)
+  # shown: { name:, birth_year: }, what the page or the app showed of what it sends; one changed since by somebody else
+  # is refused (child_changed) with what it is now. Without it (an older app) nothing is compared.
+  def self.change(user, child, name:, birth_year:, now:, shown: {})
     parent!(user, child)
     name = name!(name)
     year = child.birth_year && birth_year.to_s == child.birth_year.to_s ? child.birth_year : year!(birth_year, now, name)
     other = named(user, name)
     refuse("child_twice", Copy.child_twice(other.name)) if other && other.id != child.id
 
-    child.update!(name: name, birth_year: year)
+    child.with_lock do
+      now_words = { name: [ "name", name ], birth_year: [ "birth year", year ] }.filter_map do |field, (word, sent)|
+        is = child[field].to_s
+        "The #{word} now: #{is}." if shown[field].is_a?(String) && ![ shown[field].strip, sent.to_s ].include?(is)
+      end
+      refuse("child_changed", [ Copy.changed_since("somebody"), *now_words ].join(" ")) if now_words.any?
+      child.update!(name: name, birth_year: year)
+    end
     child
   end
 
@@ -117,19 +157,28 @@ module Children
 
   # Takes the child off the login's list. An only parent's child is deleted; with another parent
   # linked, only this parent's link goes, and the child stays the other parent's.
+  # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
+  # going through is seen.
   def self.remove(user, child)
-    refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
+    ActiveRecord::Base.transaction do
+      # They come off the waiting lists they are on: before the child is locked, as whoever gives a place from one
+      # has the coach's lock first.
+      ParentLinks.leave_lines(user, child, Time.current)
+      child.lock!
+      refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
-    # They come off the waiting lists they are on.
-    waits = GroupClassWait.where(learner_id: child.id)
-    if other_parents?(user, child)
-      waits.where(payer_id: user.id).delete_all
-      child.guardian_links.where(parent_id: user.id).destroy_all
-    else
-      waits.delete_all
-      child.destroy!
+      waits = GroupClassWait.where(learner_id: child.id)
+      if other_parents?(user, child)
+        waits.where(payer_id: user.id).delete_all
+        child.guardian_links.where(parent_id: user.id).destroy_all
+      else
+        waits.delete_all
+        child.destroy!
+      end
     end
     child
+  rescue ActiveRecord::RecordNotFound
+    child # removed already, by a second press or the other parent
   end
 
   def self.create(user, name, year)

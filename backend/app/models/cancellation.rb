@@ -9,8 +9,8 @@ class Cancellation < ApplicationRecord
   # Why, when the coach cancels because the student asked or because they can't make it themselves
   # (Lessons::CancelByCoach): optional, one of these (Copy.cancel_detail words them).
   DETAILS = %w[cant_make_it family_emergency unwell].freeze
-  # The detail of failed_hold, and of series_cancelled when it was the last of the 3: Airwallex couldn't be reached to
-  # hold the money (Payments::OutOfReach), so it wasn't the card's fault.
+  # The detail of failed_hold: Airwallex couldn't be reached to hold the money (Payments::OutOfReach), so it wasn't the
+  # card's fault.
   OUT_OF_REACH = "out_of_reach".freeze
   # The same two, when the bank asked the payer to approve the payment and they hadn't by the deadline.
   NOT_APPROVED = "not_approved".freeze
@@ -20,6 +20,8 @@ class Cancellation < ApplicationRecord
   belongs_to :coach_holiday, optional: true
   belongs_to :student_holiday, optional: true
   belongs_to :waived_by, class_name: "User", optional: true
+  # The import's row for the lesson, when it came from the old app.
+  has_many :moves, -> { where(v2_table: "lessons") }, class_name: "V1Import", foreign_key: :v2_id, primary_key: :lesson_id, inverse_of: false
 
   before_validation { self.cancelled_at ||= Time.current }
   # The lesson's history (LessonEvent): cancelled, or expired, taken or withdrawn.
@@ -27,6 +29,11 @@ class Cancellation < ApplicationRecord
     LessonEvent.record!(lesson, LessonEvent::CANCELLATION_KINDS.fetch(reason, "cancelled"), at: cancelled_at, user: cancelled_by,
                                                                                             data: { reason: reason, detail: detail }.compact)
   end
+
+  # Cancelled in the old app, before the lesson moved here. What became of its money is only known there, so nobody is
+  # told that nothing is charged: it may have been paid back, or still be owed (Coach::LostLessons.over_in_v1_ids is the
+  # same for a list).
+  def in_old_app? = moves.any? { _1.created_at >= cancelled_at }
 
   def out_of_reach? = detail == OUT_OF_REACH
   def not_approved? = detail == NOT_APPROVED

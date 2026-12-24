@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../features/lesson/series_scope_sheet.dart'
     show SheetGrabber, showLessonSheet;
 import 'apple_calendar_part.dart';
+import '../widgets/whole_text.dart';
 import 'phone_calendar.dart';
 import 'phone_calendar_sync.dart';
 
@@ -167,26 +168,28 @@ class CalendarAskSheet extends StatelessWidget {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 words.title,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
-            Text(
+            HcWholeWords(
               words.line,
               style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),
-            FilledButton(
-              key: const ValueKey('calendar-sheet-confirm'),
-              style: danger
-                  ? FilledButton.styleFrom(
-                      backgroundColor: c.danger,
-                      foregroundColor: c.paper,
-                    )
-                  : null,
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(words.confirmLabel),
-            ),
+            if (danger)
+              OutlinedButton(
+                key: const ValueKey('calendar-sheet-confirm'),
+                style: dangerButtonStyle(c),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(words.confirmLabel, textAlign: TextAlign.center),
+              )
+            else
+              FilledButton(
+                key: const ValueKey('calendar-sheet-confirm'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(words.confirmLabel, textAlign: TextAlign.center),
+              ),
             TextButton(
               key: const ValueKey('calendar-sheet-keep'),
               onPressed: () => Navigator.of(context).pop(false),

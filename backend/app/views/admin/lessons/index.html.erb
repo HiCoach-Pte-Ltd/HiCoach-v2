@@ -3,7 +3,7 @@
 <p class="admin-hint">Find a coach's or a student's lessons and classes, then open one to see each step with its time.
   <%= link_to "Response times", admin_response_times_path %> shows how long people take to answer.</p>
 
-<%= form_with url: admin_lessons_path, method: :get, class: "admin-inline-form" do %>
+<%= form_with url: admin_lessons_path, class: "admin-inline-form" do %>
   <label class="admin-field">
     <span class="admin-label">Coach or student</span>
     <input type="search" name="q" value="<%= @query %>" placeholder="Name, email or WhatsApp number">
@@ -16,13 +16,17 @@
 <% end %>
 
 <% on_day = " on #{Copy.day_year(@day)}" if @day %>
+<% lately = "in the last 24 hours because Airwallex couldn't be reached" if @only_out_of_reach %>
+<% if lately && @lessons.empty? && @classes.empty? %>
+  <p class="admin-empty">Nothing was cancelled <%= lately %>.</p>
+<% end %>
 <% if (@query.present? || @day) && @lessons.empty? && @classes.empty? %>
   <p class="admin-empty">No lesson or class<%= " matches “#{@query}”" if @query.present? %><%= on_day %>.</p>
 <% end %>
 
 <% if @lessons.any? %>
   <section class="admin-card">
-    <h2 class="admin-subtitle">Lessons<%= on_day || ", latest made first" %></h2>
+    <h2 class="admin-subtitle">Lessons<%= lately ? " cancelled #{lately}" : on_day || ", latest made first" %></h2>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lessons">
     <table class="admin-table">
       <thead><tr><th>Made</th><th>Lesson</th><th>Coach</th><th>Student</th><th>State</th></tr></thead>
@@ -45,7 +49,7 @@
 
 <% if @classes.any? %>
   <section class="admin-card">
-    <h2 class="admin-subtitle">Group classes<%= on_day || ", latest made first" %></h2>
+    <h2 class="admin-subtitle">Group classes<%= lately ? " where a student lost the place #{lately}" : on_day || ", latest made first" %></h2>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Group classes">
     <table class="admin-table">
       <thead><tr><th>Made</th><th>Class</th><th>Coach</th><th>State</th></tr></thead>
@@ -55,7 +59,7 @@
             <td><%= sg_time(group_class.created_at) %></td>
             <td><%= link_to "#{group_class.shown_title}, #{sg_time(group_class.starts_at)}", admin_group_class_path(group_class) %></td>
             <td><%= person_link group_class.coach_profile.user %></td>
-            <td><%= Admin::Reasons.state(group_class) %></td>
+            <td><%= Admin::Reasons.class_state(group_class, Time.current) %></td>
           </tr>
         <% end %>
       </tbody>

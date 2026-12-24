@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'milestone_row.dart' show HcList;
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// One choice in a short list where exactly one answer applies
 /// (design/system/project/components/RadioRow): an empty Grey 2 ring and
@@ -39,7 +40,8 @@ class HcRadioRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         inMutuallyExclusiveGroup: !multiple,
@@ -99,7 +101,7 @@ class HcRadioRow extends StatelessWidget {
                       : null,
                 ),
               Expanded(
-                child: Text(
+                child: HcWholeWords(
                   label,
                   style:
                       (selected ? HiCoachText.bodyStrong : HiCoachText.bodyText)
@@ -116,10 +118,11 @@ class HcRadioRow extends StatelessWidget {
 
 /// The rows of one choice, in a list with dividers, as a radio group.
 class HcRadioList extends StatelessWidget {
-  const HcRadioList({super.key, required this.label, required this.children});
+  const HcRadioList({super.key, this.label, required this.children});
 
-  /// What is being chosen, for screen readers.
-  final String label;
+  /// What is being chosen, for screen readers. Null when the words right above
+  /// the list say it: a screen reader would read them twice.
+  final String? label;
   final List<Widget> children;
 
   @override

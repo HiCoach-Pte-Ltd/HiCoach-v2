@@ -8,22 +8,24 @@ module Web
     self.tab = :lessons
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
-    before_action -> { ask_for_number(lesson_path) }
+    before_action -> { ask_for_number(return_path) }
     before_action :find_lesson
 
     # GET /home/lessons/:id/disagree
     def show
       @page = page
-      redirect_to lesson_path unless @page.writable?
+      redirect_to return_path unless @page.writable?
     end
 
     # POST /home/lessons/:id/disagree {text, file_ids}. Words that can't be sent as typed stay in the
     # form, with the files that arrived.
     def create
       text = ::Disagreements::Page.text_sent(text_param(:text))
-      ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: Time.current).call
+      once(done: -> { sent_again.disagreement?(@lesson, text: text, file_ids: params[:file_ids]) }) do
+        ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: Time.current).call
+      end
       flash[:notice] = page.sent_line
-      redirect_to lesson_path
+      redirect_to return_path
     rescue Requests::Refused => e
       return back_with(e.message) if e.code == "cant_disagree"
 
@@ -36,14 +38,14 @@ module Web
     # GET /home/lessons/:id/disagree/files: adding files to words already sent.
     def files
       @page = page
-      redirect_to lesson_path if @page.writable? || @page.files_form.nil?
+      redirect_to return_path if @page.writable? || @page.files_form.nil?
     end
 
     # PUT /home/lessons/:id/disagree/files {file_ids}
     def add_files
-      uploads.add!(params[:file_ids])
+      once(done: -> { sent_again.files_added?(@lesson, params[:file_ids]) }) { uploads.add!(params[:file_ids]) }
       flash[:notice] = page.files_added_line
-      redirect_to lesson_path
+      redirect_to return_path
     rescue Requests::Refused => e
       back_with(e.message)
     rescue MediaStore::Unavailable => e
@@ -77,7 +79,7 @@ module Web
 
     private
 
-    def page = ::Disagreements::Page.new(@lesson, side: "student", viewer: current_user, now: Time.current)
+    def page = ::Disagreements::Page.for(@lesson, side: "student", viewer: current_user, now: Time.current)
 
     def uploads = ::Disagreements::Files.new(@lesson, user: current_user, side: "student", now: Time.current)
 
@@ -93,7 +95,7 @@ module Web
 
     def back_with(message)
       flash[:error] = message
-      redirect_to lesson_path
+      redirect_to return_path
     end
 
     def find_lesson
@@ -103,7 +105,9 @@ module Web
       not_yours("lesson") unless @lesson
     end
 
-    def lesson_path = "/home/lessons/#{params[:id]}"
-    helper_method :lesson_path
+    # The page of what it is about, and this one's own address.
+    def return_path = "/home/lessons/#{params[:id]}"
+    def disagree_path = "/home/lessons/#{params[:id]}/disagree"
+    helper_method :return_path, :disagree_path
   end
 end

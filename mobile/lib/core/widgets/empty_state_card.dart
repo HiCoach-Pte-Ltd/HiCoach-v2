@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
+import 'whole_text.dart';
 
 /// Fills an empty section with a calm line, never a zero
 /// (design/system/project/components/EmptyStateCard). Emerald 50 fill, radius
@@ -20,6 +21,7 @@ class HcEmptyStateCard extends StatelessWidget {
     this.sectionLabel,
     this.actionLabel,
     this.onAction,
+    this.buttons = const [],
     this.row = false,
   });
 
@@ -32,6 +34,9 @@ class HcEmptyStateCard extends StatelessWidget {
   final String text;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Two ways on, where one [actionLabel] isn't enough. Not with [row].
+  final List<Widget> buttons;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +52,7 @@ class HcEmptyStateCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(child: Text(actionLabel!)),
+                Flexible(child: HcWholeWords(actionLabel!)),
                 const SizedBox(width: HiCoachShape.space4),
                 const Icon(Symbols.chevron_right_rounded, size: 20),
               ],
@@ -64,10 +69,10 @@ class HcEmptyStateCard extends StatelessWidget {
           ),
           const SizedBox(height: HiCoachShape.space4),
         ],
-        Text(title, style: HiCoachText.title2.copyWith(color: c.ink)),
+        HcWholeWords(title, style: HiCoachText.title2.copyWith(color: c.ink)),
         if (text.isNotEmpty) ...[
           const SizedBox(height: HiCoachShape.space4),
-          Text(text, style: HiCoachText.label.copyWith(color: c.grey)),
+          HcWholeWords(text, style: HiCoachText.label.copyWith(color: c.grey)),
         ],
       ],
     );
@@ -113,6 +118,14 @@ class HcEmptyStateCard extends StatelessWidget {
                   ],
                   words,
                   ?action,
+                  if (buttons.isNotEmpty) ...[
+                    const SizedBox(height: HiCoachShape.space16),
+                    Wrap(
+                      spacing: HiCoachShape.space8,
+                      runSpacing: HiCoachShape.space8,
+                      children: buttons,
+                    ),
+                  ],
                 ],
               ),
       ),

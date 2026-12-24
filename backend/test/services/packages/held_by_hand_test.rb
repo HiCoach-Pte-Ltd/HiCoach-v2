@@ -196,11 +196,23 @@ module Packages
       end
     end
 
+    test "the account is switched off as the hold is let go: they are told nothing" do
+      with_payments do |fake|
+        held(fake)
+        hourly(24)
+        let_go = fake.method(:release)
+        payer = nina
+        fake.define_singleton_method(:release) { |id| let_go.call(id).tap { payer.update_columns(switched_off_at: Time.current) } }
+        hourly(2)
+        assert_equal [ "failed", "not_finished", [], 0 ], [ *tries.sole.values_at(:status, :failure_code), fake.held, told.count ]
+      end
+    end
+
     test "the package was waiting to renew by itself: the hold is let go, then it renews once, and nobody is asked to buy it" do
       with_payments do |fake|
         first = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), nina, now: Time.current).call
         fake.captured.clear
-        travel 1.minute
+        travel 11.minutes
         mended = wont_take(fake)
         assert_equal "card_hold_unavailable", refused { buy.call }
         by_hand = tries.last

@@ -10,8 +10,8 @@ module Packages
   #   accepts it: one they decline gives its credit back and nothing is bought (Joshua, 11 Dec 2026). Buy.grant gives the credit, tells the coach (package_bought) and
   #   tells the student (package_renewed). The new purchase renews in turn.
   # - It is tried once. It doesn't go ahead, and the student is told why (package_renewal_stopped),
-  #   when the coach has paused or deleted the package, changed its hours or raised its price (the
-  #   student is asked first: a fresh link to buy it at the new price), or the student has no saved
+  #   when the coach has paused or deleted the package, changed its hours, raised its price or made its
+  #   credit last shorter (the student is asked first: a fresh link to buy it as it is now), or the student has no saved
   #   card or is stopped from booking.
   # - A student who owes for a lesson is still renewed, and the new credit pays off their unpaid
   #   lessons with that coach in that sport (PayOwed, from Buy.grant).
@@ -23,6 +23,8 @@ module Packages
   #   they buy renews in turn.
   # - Nothing while the student's bank has the package's payment (a dispute; Packages::Chargeback): its
   #   credit was taken, not used.
+  #
+  # - Nothing while HiCoach is closed for a short while (Paused): the next hour's run takes it up.
   #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
   # less, and when the coach accepts a request that took some of it (RenewPackageJob);
@@ -46,7 +48,7 @@ module Packages
     NOT_RENEWED = %w[package_renewal_stopped package_renewal_declined package_renewal_needs_approval].freeze
 
     # What the student hears with an hour left: that it renews (nil), or one of these that stops it.
-    SAID_BEFORE = [ nil, "price_changed", "no_card" ].freeze
+    SAID_BEFORE = [ nil, "price_changed", "shorter_credit", "no_card" ].freeze
 
     # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
     # still bookable, and its payment not back with the payer's bank (nothing renews then).
@@ -100,6 +102,7 @@ module Packages
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
+        KeepsFailures.not_done("PackagePurchase #{purchase.id}", e)
       rescue StandardError => e
         # Whatever is wrong with one package, the rest still renew.
         Rails.error.report(e, handled: true, context: { package_not_renewed: purchase.id })
@@ -130,6 +133,7 @@ module Packages
         new(renewal.renewed_from, now: now).cut_short(renewal)
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{renewal.id}: #{e.message}")
+        KeepsFailures.not_done("PackagePurchase #{renewal.id}", e)
         if renewal.created_at < now - LIMIT
           Rails.error.report(e, handled: true, context: { package_purchase: renewal.id })
           new(renewal.renewed_from, now: now).tell_waiting
@@ -149,6 +153,8 @@ module Packages
     # Nothing at all while the student's account, or the coach's, is switched off (Identity::Access):
     # no card is charged, and nobody is told of a renewal that can't happen.
     def call
+      return if Paused.on?
+
       batch = @purchase.credit_batch
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
       return unless renewable?(batch)
@@ -205,6 +211,7 @@ module Packages
       # HiCoach's fee changed and now passes the package's price: nobody can buy it until the coach sets one.
       return "package_under_fee" if package.under_its_fee?
       return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
+      return "shorter_credit" if package.expiry_weeks < @purchase.expiry_weeks
       return "account_stopped" if BookingStop.stopped?(payer)
       return unless Payments.on?
 
@@ -221,11 +228,15 @@ module Packages
       package.price_cents if batch.left_minutes.positive? || waiting_for_coach?(batch)
     end
 
-    # The sentence for that, before the last hour is booked: on Home, and where the same package is bought by hand
-    # (PackageLinks::Page).
+    # The sentence for that, before the last hour is booked, or while the last of it waits for the coach's answer: on
+    # Home, and where the same package is bought by hand (PackageLinks::Page).
     def last_hour_line
       cents = price_soon_cents
       return unless cents
+      unless @purchase.credit_batch.left_minutes.positive?
+        coach = Copy.first_name(@purchase.coach_profile.user.name)
+        return "All of its credit is booked or asked for: once #{coach} accepts what you asked for, #{Copy.money(cents)} is taken from your card."
+      end
 
       [ "It is down to its last hour: once that is booked, #{Copy.money(cents)} is taken from your card.", weekly_line ].compact.join(" ")
     end
@@ -235,8 +246,6 @@ module Packages
     # week, or with none before the credit's last day. Recommended: Claude's choice, 23 Dec 2026.
     def weekly_line
       batch = @purchase.credit_batch
-      return unless batch.left_minutes.positive?
-
       day = RecurringSeries.where(status: "active", payer: payer, coach_profile: @purchase.coach_profile, sport_id: batch.sport_id)
                            .filter_map { Series::Extend.new(_1, now: @now).next_made_on(before: batch.expires_on) }.min
       "Your weekly lesson can book it by itself, as soon as #{Copy.day(day)}." if day
@@ -294,7 +303,7 @@ module Packages
       # one that writes the time is the one that tells.
       return if PackagePurchase.where(id: @purchase.id, renew_notice_at: nil).update_all(renew_notice_at: @now, updated_at: @now).zero?
 
-      tell("package_renews_soon", price_cents: package.price_cents, reason: reason)
+      tell("package_renews_soon", price_cents: package.price_cents, reason: reason, **weeks)
     end
 
     # The new purchase is made in the same lock, so under_way? never misses it.
@@ -321,8 +330,11 @@ module Packages
 
     def stop(reason)
       link = fresh_link if package.on_sale?
-      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
+      tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url, **weeks)
     end
+
+    # How long the credit would last bought again, and how long it lasted.
+    def weeks = { weeks: package.expiry_weeks, weeks_before: @purchase.expiry_weeks }
 
     def charge(purchase)
       return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?

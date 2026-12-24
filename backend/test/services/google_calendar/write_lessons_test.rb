@@ -63,6 +63,18 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "the place has its address after its name, unless the address names it already" do
+    google do
+      place = Place.create!(google_place_id: "ChIJfarrer", address: "1 Farrer Park Rd, Singapore")
+      lessons(:marcus_today).update!(place: place)
+      write
+      assert_equal "Farrer Park Tennis Centre, 1 Farrer Park Rd, Singapore", event_for(lessons(:marcus_today)).location
+      place.update!(address: "Farrer Park Tennis Centre, 1 Farrer Park Rd, Singapore")
+      write
+      assert_equal "Farrer Park Tennis Centre", event_for(lessons(:marcus_today)).location
+    end
+  end
+
   test "class titles: its own title, fewer names, and none before anyone joins" do
     google do |fake|
       make_class("2026-12-14 18:00", joined: %i[chloe alex], title: "Beginners' clinic")
@@ -86,6 +98,21 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       assert_not_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Alex"
       assert_nil connection.calendar_events.find_by(record_id: lessons(:alex_next_sunday).id)
       assert_empty notices
+    end
+  end
+
+  test "a lesson still waiting for an answer isn't in the calendar; once Daniel accepts it, it is" do
+    google do |fake|
+      request = create_request(learner: :sarah_koh, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"), title: "First try")
+      create_confirmed(learner: :nina, starts_at: t("2026-12-17 14:00"), ends_at: t("2026-12-17 15:00"), title: "Second try",
+                       status: "waiting_for_student")
+      write
+      assert_empty fake.titles(calendar).grep(/ try /)
+
+      Requests::AcceptBooking.new(coach_profiles(:daniel), request, now: now).call
+      write
+      assert_equal [ "[HiCoach] First try with Sarah" ], fake.titles(calendar).grep(/ try /)
+      assert_equal t("2026-12-17 10:00"), event_for(request).starts_at
     end
   end
 

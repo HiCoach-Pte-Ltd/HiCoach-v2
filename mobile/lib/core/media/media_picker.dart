@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui' show VoidCallback;
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -53,6 +55,9 @@ class PickedPdf {
   final Future<Uint8List> Function() read;
 }
 
+/// What the phone kept of a pick: a photo, or a video.
+typedef LostPick = ({PickedPhoto? photo, PickedVideo? video});
+
 /// The photo as a plain JPEG the right way up, without what the phone saved
 /// inside it (such as the place it was taken): someone else will open it.
 /// Null when it can't be read as a photo.
@@ -83,6 +88,27 @@ abstract class MediaPicker {
 
   /// Null when the coach closed the picker.
   Future<PickedPdf?> pickPdf();
+
+  /// Android only: the photo or video picked while Android had closed the app,
+  /// or null. The phone hands it over once. See [OffersLostPick].
+  Future<LostPick?> lost();
+}
+
+/// What [pick] gave. When the phone can't hand the file over (a photo that is
+/// only in iCloud, with no signal), [failed] says so and this is null, as for a
+/// closed picker.
+Future<T?> pickOrSay<T>(
+  Future<T?> Function() pick, {
+  required VoidCallback failed,
+}) async {
+  try {
+    return await pick();
+  } on Object catch (e) {
+    // A second tap before the picker opened: the picker is open.
+    const open = {'multiple_request', 'already_active'};
+    if (e is! PlatformException || !open.contains(e.code)) failed();
+    return null;
+  }
 }
 
 final mediaPickerProvider = Provider<MediaPicker>((_) => PluginMediaPicker());
@@ -120,14 +146,32 @@ class PluginMediaPicker implements MediaPicker {
   @override
   Future<PickedVideo?> pickVideo() async {
     final file = await _picker.pickVideo(source: ImageSource.gallery);
-    if (file == null) return null;
-    return PickedVideo(
-      name: file.name,
-      byteSize: await file.length(),
-      contentType: videoContentType(file.name, file.mimeType),
-      length: await _length(file),
-      open: file.openRead,
-    );
+    return file == null ? null : _video(file);
+  }
+
+  Future<PickedVideo> _video(XFile file) async => PickedVideo(
+    name: file.name,
+    byteSize: await file.length(),
+    contentType: videoContentType(file.name, file.mimeType),
+    length: await _length(file),
+    open: file.openRead,
+  );
+
+  // Made as small as the pick asked for, like any other.
+  @override
+  Future<LostPick?> lost() async {
+    final answer = await _picker.retrieveLostData();
+    return switch ((answer.type, answer.file)) {
+      (RetrieveType.image, final file?) => (
+        photo: PickedPhoto(await file.readAsBytes()),
+        video: null,
+      ),
+      (RetrieveType.video, final file?) => (
+        photo: null,
+        video: await _video(file),
+      ),
+      _ => null,
+    };
   }
 
   @override

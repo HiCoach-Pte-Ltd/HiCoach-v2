@@ -1,6 +1,7 @@
 module Payments
   # Money Airwallex took for a lesson where HiCoach asked it only to hold it (spec, "Money taken early", Joshua,
-  # 23 Dec 2026). HiCoach keeps it: nothing goes back to the card, because sending money back can cost a fee.
+  # 23 Dec 2026). HiCoach keeps it: nothing goes back to the card, because sending money back can cost a fee. The one
+  # exception is a distance charge for a trip nobody made (LeftOverPayment; M126).
   #
   # - It pays for the lesson. The CardPayment is "held", with taken_early_at set and charged_cents what was taken, so
   #   everything that asks whether the lesson has its money finds it: no hold is placed and nothing more is taken.
@@ -16,23 +17,35 @@ module Payments
   #   a dispute with the bank go as they do for one (Packages::Earn, PayBack and Chargeback). If the lesson
   #   is booked again (a holiday taken back, a disagreement decided for the coach) that credit is its money again,
   #   unless anything has become of it by then: the credit is then left, and the card pays as usual.
-  # - A distance charge that isn't due, because no trip was made, is neither the coach's nor credit: staff are asked to
-  #   settle it (LeftOverPayment). So is what the lesson no longer costs, when it was made shorter while the bank's screen
-  #   was open.
+  # - A distance charge that isn't due, because no trip was made, is neither the coach's nor credit: it goes back to the
+  #   card (LeftOverPayment). What the lesson no longer costs, when it was made shorter while the bank's screen was open,
+  #   is staff's to settle.
   # - It is less than the lesson costs, because the lesson was made longer while the bank's screen was open: it goes as a
   #   hold that no longer covers the lesson does. It is let go, which makes it credit, that credit pays its part of the
-  #   lesson, and the card is held for the rest (split). What both then come to above the price of a lesson that long from
-  #   the start is staff's to settle too (paid_part).
+  #   lesson, and the card is held for the rest (split). Once the lesson is over, or its cancellation is charged, the rest
+  #   is owed instead (pay_part). What both come to above the price of a lesson that long from the start is staff's to
+  #   settle too (paid_part).
+  #   So does a lesson link whose place was changed to one further away after the money was taken, when the one who paid
+  #   accepts it (toward, accept).
   # - It only ever pays for a lesson of the login it came from. A lesson link can be opened by one and confirmed by
   #   another: the first then has credit.
   #
-  # Only for lessons. A place in a group class, or a booking that asks for one, has no credit to give back, and what
-  # happens to its money isn't decided: Sync tells staff.
+  # A place in a group class keeps its money while the class is ahead (keeps?). When the class ends the price is charged
+  # from it and the rest goes back to the card (ClassCharge). There is no credit to give back, so for a place that doesn't
+  # go ahead nothing is decided: the money is staff's to settle (LeftOverPayment). So is that of a booking that asks for a class.
   module TakenEarly
     SOURCE = "taken_early".freeze
-    NOTHING_CHARGED = /Nothing (is|was) charged\./
+    # With what comes after it when Airwallex couldn't be reached to hold the payment (Payments::OutOfReach).
+    NOTHING_CHARGED = /Nothing (is|was) charged(, and nothing is wrong with [^.]+ card)?\./
 
     def self.for?(subject) = subject.is_a?(Lesson) && !subject.for_class?
+
+    # Whether money just taken stays with what it was taken for: a lesson (for?), or the payer's own place in a class not settled yet.
+    def self.keeps?(payment)
+      place = payment.group_class_place or return for?(payment.lesson)
+
+      place.payer_id == payment.payer_id && payment.left_over_payment.nil? && place.group_class.settled_at.nil? && !place.nothing_to_pay?
+    end
 
     # The money taken early from the lesson's payer for it, whatever has become of it since. Nil for none, once a later
     # payment is the lesson's, or once it is credit that pays for the lesson as any credit does (split). Read from the
@@ -43,9 +56,9 @@ module Payments
     end
 
     # The same for one login, whoever the lesson is booked for: a new student's lesson link has no payer yet, and someone
-    # else can accept it.
+    # else can accept it. A later try of the card that brought nothing doesn't change it.
     def self.paid_by(user, lesson)
-      last = CardPayment.where(lesson_id: lesson.id, payer_id: user.id).order(:created_at).last
+      last = CardPayment.where(lesson_id: lesson.id, payer_id: user.id).where.not(status: %w[failed released]).order(:created_at).last
       last if last&.taken_early_at && !split?(last)
     end
 
@@ -61,7 +74,7 @@ module Payments
     def self.waiting(lesson) = unspent(lesson)&.then { _1 unless anothers?(_1, lesson) }
 
     # Money taken early that nothing has become of yet, whoever's it is.
-    def self.unspent(lesson) = CardPayment.where.not(taken_early_at: nil).find_by(lesson_id: lesson.id, status: "held")
+    def self.unspent(lesson) = CardPayment.about(lesson).where.not(taken_early_at: nil).find_by(status: "held")
 
     # Whether the lesson was booked by another login than the one who paid. Nobody's yet: a lesson link not confirmed.
     def self.anothers?(payment, lesson) = lesson.payer_id.present? && payment.payer_id != lesson.payer_id
@@ -79,17 +92,43 @@ module Payments
         Credits::Settle.new(lesson.reload, now: now).call
         split(payment, now: now) if short?(payment.reload, lesson, now: now)
       end
-      Charge.new(lesson, now: now).call if lesson.status == "completed"
+      Charge.new(lesson, now: now).call if lesson.status == "completed" || lesson.unpaid_charge
     end
 
     # In place of letting a hold go (ReleaseHold): a lesson going ahead keeps its money. A lesson link not confirmed
     # yet doesn't: the money was for another login or another amount than what is confirmed now, and becomes credit.
+    # Under the coach's lock, as all credit is given, and with the lesson read again there. So never call it, or ReleaseHold,
+    # with the payment's row held and that lock not: whoever has the lock waits for the row.
     def self.let_go(payment, now:)
-      lesson = payment.lesson.reload
-      unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
-               lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
-      if unused then to_credit(payment, now: now)
-      elsif short?(payment, lesson, now: now) then CoachLock.with(lesson.coach_profile) { split(payment, now: now) }
+      return to_staff(payment) if payment.group_class_place
+
+      CoachLock.with(payment.lesson.coach_profile) do
+        lesson = payment.lesson.reload
+        unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
+                 lesson.card_payments.where.not(id: payment.id).exists?(status: "charged")
+        if unused then to_credit(payment, now: now)
+        elsif short?(payment, lesson, now: now) then split(payment, now: now)
+        end
+      end
+    end
+
+    # A place that doesn't go ahead: the payment is again what it was before the money came.
+    def self.to_staff(payment)
+      payment.with_lock do
+        next unless payment.held?
+
+        LeftOverPayment.record(payment, payment.charged_cents, LeftOverPayment::ONLY_HELD)
+        payment.update!(status: "needs_action", taken_early_at: nil, charged_cents: nil)
+      end
+    end
+    private_class_method :to_staff
+
+    # A place that was given up is taken again: money taken for it before doesn't stand in the way of its new payment.
+    # free: giving it up cost nothing.
+    def self.taken_again(place, free:)
+      place.card_payments.open.find_each do |payment|
+        to_staff(payment) if free && payment.taken_early_at
+        payment.left_to_staff!(now: Time.current) if payment.left_over_payment
       end
     end
 
@@ -98,8 +137,37 @@ module Payments
       payment.held? && lesson.status == "confirmed" && lesson.starts_at > now && !anothers?(payment, lesson) && too_little?(payment, lesson, now: now)
     end
 
-    # Whether the lesson costs the card more than was taken, beside the credit it reserves.
-    def self.too_little?(payment, lesson, now:) = Lessons::Payment.new(lesson, now: now).card_cents > payment.charged_cents
+    # Whether the lesson costs the card more than was taken, beside the credit it uses. What has gone back of it doesn't pay
+    # for the lesson if it is booked again.
+    def self.too_little?(payment, lesson, now:)
+      gone = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+      beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone
+    end
+
+    # How the lesson is paid beside the payer's own credit: what it reserves, or, for a lesson link they are accepting, what
+    # they have for it. No more of that than when the money was taken: what they got since is left for other lessons.
+    def self.beside_credit(payment, lesson, now:)
+      pays = Lessons::Payment.new(lesson, now: now, confirming: payment.payer)
+      return pays unless lesson.status == "waiting_for_student"
+
+      Lessons::Payment.new(lesson, now: now, credit: [ pays.credit_minutes, credit_beside(payment, lesson, now: now) ].min)
+    end
+
+    # The same money for a lesson link the one who paid is accepting, which costs more since: they picked a place further
+    # away. What accepting does with it (accept), said before (LessonLinks::Page).
+    # minutes: of the lesson, that it pays for. left_cents: what is left over of it. rest: how the lesson is then paid.
+    # spare: not all of it is for this lesson, as they have credit that pays for it too.
+    Toward = Data.define(:minutes, :left_cents, :rest, :spare)
+
+    def self.toward(payment, lesson, now:)
+      minutes, left = paid_part(payment, lesson, now: now)
+      credit = Lessons::Payment.new(lesson, now: now, confirming: payment.payer).credit_minutes + minutes
+      Toward.new(minutes: minutes, left_cents: left, spare: credit > lesson.duration_minutes,
+                 rest: Lessons::Payment.new(lesson, now: now, credit: [ credit, lesson.duration_minutes ].min))
+    end
+
+    # The credit pays its part once the lesson is booked, as any credit of theirs does; the card is held for the rest first.
+    def self.accept(payment, now:) = CoachLock.with(payment.lesson.coach_profile) { to_credit(payment, now: now, goes_ahead: true) }
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
     def self.split(payment, now:)
@@ -108,31 +176,59 @@ module Payments
     end
     private_class_method :split
 
+    # The money is less than the lesson, now over, costs: as credit it pays its part, the coach is paid for that part, and
+    # what wasn't taken is owed (UnpaidCharge). The card isn't asked for it by itself: the student approved less.
+    # Nil when HiCoach has paid the coach for all of it meanwhile (Unpaid.cover): the money is then HiCoach's (Charge#keep).
+    def self.pay_part(payment, now:)
+      lesson = payment.lesson
+      CoachLock.with(lesson.coach_profile) do
+        # The payment, then what is owed: the order Sync takes them in.
+        payment.lock!
+        next if lesson.reload_unpaid_charge&.lock!&.covered?
+
+        to_credit(payment, now: now, goes_ahead: true) do |purchase|
+          Packages::PayOwed.use(lesson.reload, purchase.credit_batch, purchase.credit_batch.minutes, now: now)
+          Unpaid.rest(lesson, payment, now: now)
+        end
+        payment
+      end
+    end
+
+    # For a lesson that is over and booked again (Disagreements::ChargeAfterAll): the credit it had beside this money can be
+    # in another lesson since. The money then pays its part and the card the rest, as for a lesson made longer (split).
+    def self.cover(lesson, now:)
+      payment = waiting(lesson)
+      split(payment, now: now) if payment && too_little?(payment, lesson, now: now)
+    end
+
     # The credit is the payer's own, who can be another login than the lesson's (a lesson link anyone can open).
-    # goes_ahead: the lesson does, and this credit pays its part of it (split).
+    # goes_ahead: the lesson does, and this credit pays its part of it (split, pay_part). The block is given the credit's
+    # purchase, when there is one, before a dispute about the money can take what isn't used of it.
     def self.to_credit(payment, now:, goes_ahead: false)
       purchase = nil
       payment.with_lock do
         next unless payment.held?
 
         lesson = payment.lesson
-        minutes, left = if goes_ahead then paid_part(lesson, payment.charged_cents, now: now)
-        else [ minutes_paid(lesson, payment.charged_cents, now: now), left_over_cents(lesson, payment.charged_cents, now: now) ]
+        minutes, left = if goes_ahead then paid_part(payment, lesson, now: now)
+        else [ minutes_paid(payment, lesson, now: now), left_over_cents(payment, lesson, now: now) ]
         end
         payment.update!(status: "credited", settled_at: now)
-        LeftOverPayment.record(payment, left, goes_ahead ? LeftOverPayment::IN_TWO : LeftOverPayment.why(lesson, left))
+        LeftOverPayment.record(payment, left, LeftOverPayment.why(payment, lesson, left, in_two: goes_ahead && lesson.status != "waiting_for_student"))
         # Credit given back for a lesson can't pay for that same lesson, and a link can still be confirmed.
         from = lesson unless goes_ahead || lesson.status == "waiting_for_student" || anothers?(payment, lesson)
         kept = payment.charged_cents - left
         purchase = hold_for_coach(payment, lesson, minutes, kept, now, from: from) if minutes.positive? && kept.positive?
         Credits::TopUp.soon(lesson) if lesson.payer_id == payment.payer_id && !goes_ahead
       end
+      yield purchase if purchase && block_given?
       move_disputes(payment, purchase, now) if purchase
     end
 
     def self.hold_for_coach(payment, lesson, minutes, cents, now, from:)
       purchase = PackagePurchase.create!(card_payment: payment, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id,
                                          payer_id: payment.payer_id, fee_id: lesson.fee_id, price_cents: cents, charged_cents: cents,
+                                         hicoach_adds_cents: PromoCodes::HicoachPays.off_credit_cents(lesson, minutes, cents),
                                          expiry_weeks: Credits::GIVEN_BACK_LASTS.in_weeks.to_i, payout: "per_lesson", status: "paid", paid_at: payment.taken_early_at,
                                          intent_id: payment.intent_id)
       purchase.create_credit_batch!(payer_id: payment.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, source: SOURCE,
@@ -153,41 +249,67 @@ module Payments
     # the payer's own money: when another login confirms a lesson link, the first keeps the credit.
     # Nor for a lesson that costs more: there it pays its part as credit (split), and did if it was split before.
     def self.take_back(lesson, now:)
-      payment = CardPayment.find_by(lesson_id: lesson.id, status: "credited", payer_id: lesson.payer_id) or return
-      return if split?(payment)
+      credit_instead(lesson, now: now)&.update!(lesson: nil)
+      payment = comes_back(lesson, now: now) or return
 
       payment.with_lock do
         purchase = PackagePurchase.lock.find_by(card_payment_id: payment.id) or next
         batch = purchase.credit_batch.lock!
-        left_over = LeftOverPayment.find_by(card_payment_id: payment.id)
-        # Used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
-        next if batch.taken_minutes.positive? || purchase.settled? || purchase.card_disputes.any? || left_over&.settled? ||
-                lesson.card_payments.open.exists? || too_little?(payment, lesson, now: now)
+        next unless untouched?(payment, purchase, lesson) && !too_little?(payment, lesson, now: now)
 
         batch.destroy!
         purchase.reload.destroy!
-        left_over&.destroy!
+        # What has gone back to the card stays gone.
+        LeftOverPayment.find_by(card_payment_id: payment.id, card_refund_id: nil)&.destroy!
         payment.update!(status: "held", settled_at: nil)
       end
     end
 
+    # The money that pays for this lesson again once it is booked again (take_back), or nil. Both parts of a lesson can
+    # have been taken early: the first is its credit (split) and the second its payment.
+    def self.comes_back(lesson, now:) = still_credit(lesson).find { !too_little?(_1, lesson, now: now) }
+
+    # The credit that pays for the lesson booked again in place of the money: its distance charge has gone back to the card,
+    # and the lesson has a trip again. It pays as any credit does (split), and the card pays for the distance. Or nil.
+    def self.credit_instead(lesson, now:)
+      payment = still_credit(lesson).find { _1.left_over_payment&.card_refund_id && too_little?(_1, lesson, now: now) }
+      PackagePurchase.find_by!(card_payment_id: payment.id).credit_batch if payment
+    end
+
+    # The money taken early for this lesson that became credit nobody has touched.
+    def self.still_credit(lesson)
+      CardPayment.where(lesson_id: lesson.id, status: "credited", payer_id: lesson.payer_id).order(:id).select do |payment|
+        purchase = PackagePurchase.find_by(card_payment_id: payment.id) unless split?(payment)
+        purchase && untouched?(payment, purchase, lesson)
+      end
+    end
+    private_class_method :still_credit
+
+    # False when it was used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
+    def self.untouched?(payment, purchase, lesson)
+      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.given_by_hand? &&
+        lesson.card_payments.open.none?
+    end
+    private_class_method :untouched?
+
     # The part of the money that isn't for the lesson, when it doesn't go ahead: the distance charge, as there is no trip,
     # and what a lesson made shorter meanwhile no longer costs.
-    def self.left_over_cents(lesson, cents, now:)
-      payment = Lessons::Payment.new(lesson, now: now, credit: credit_beside(lesson, cents, now: now))
-      [ cents - lesson.fee.charge_cents(payment.card_lesson_cents), 0 ].max
+    def self.left_over_cents(payment, lesson, now:)
+      pays = Lessons::Payment.new(lesson, now: now, credit: credit_beside(payment, lesson, now: now))
+      [ payment.charged_cents - lesson.fee.charge_cents(pays.card_lesson_cents), 0 ].max
     end
 
     # The minutes of the lesson the money pays for: all of it, or what the credit used beside it left for the card.
-    def self.minutes_paid(lesson, cents, now:) = lesson.duration_minutes - credit_beside(lesson, cents, now: now)
+    def self.minutes_paid(payment, lesson, now:) = lesson.duration_minutes - credit_beside(payment, lesson, now: now)
 
     # The part of a lesson that goes ahead the money pays for (split): the minutes, beside the credit it has, and the cents
     # that are left over. Left over is what this money and the card's rest come to above what the card would pay for a
     # lesson that long from the start: the distance charge the card pays again, when this money's own part of the lesson
     # costs less than was taken.
-    def self.paid_part(lesson, cents, now:)
-      whole = Lessons::Payment.new(lesson, now: now)
-      minutes = lesson.duration_minutes - [ credit_beside(lesson, cents, now: now, trip: false), whole.credit_minutes ].max
+    def self.paid_part(payment, lesson, now:)
+      cents = payment.charged_cents
+      whole = beside_credit(payment, lesson, now: now)
+      minutes = lesson.duration_minutes - [ credit_beside(payment, lesson, now: now, trip: false), whole.credit_minutes ].max
       part = Lessons::Payment::Early.new(minutes: minutes, cents: cents, paid_minutes: minutes) if minutes.positive?
       rest = Lessons::Payment.new(lesson, now: now, credit: whole.credit_minutes + minutes, early: [ *whole.early, *part ])
       [ minutes, (cents + rest.card_cents - whole.card_cents).clamp(0, cents) ]
@@ -195,10 +317,12 @@ module Payments
     private_class_method :paid_part
 
     # The credit the lesson uses beside this money: what it reserves now when the card's part is then what was taken,
-    # else the least that leaves no more than that for the card. trip: false for money that pays for the lesson alone,
-    # and none of its distance charge.
-    def self.credit_beside(lesson, cents, now:, trip: true)
-      distance = trip ? lesson.surcharge_cents : 0
+    # else the least that leaves no more than that for the card. The distance charge is the one that was in the money: a
+    # lesson link's place can change after it was taken. trip: false for money that pays for the lesson alone, and none of
+    # its distance charge.
+    def self.credit_beside(payment, lesson, now:, trip: true)
+      cents = payment.charged_cents
+      distance = trip ? payment.surcharge_cents || lesson.surcharge_cents : 0
       # As it was booked: a lesson cancelled since has no trip to charge for, and the money was taken with it.
       card = ->(minutes) { lesson.fee.charge_cents(Lessons::Payment.new(lesson, now: now, credit: minutes).card_lesson_cents + distance) }
       reserved = [ lesson.reserved_credit_minutes, lesson.duration_minutes ].min
@@ -209,39 +333,73 @@ module Payments
 
     def self.taken_line(payment, whose: "your") = "#{Copy.money(payment.charged_cents)} was already taken from #{whose} card."
 
+    # The same for a place in a class. what: what it pays for, "Mira's place" when the family has another there.
+    def self.class_line(cents, what = "this class")
+      "#{Copy.money(cents)} was already taken from your card. It pays for #{what}. When the class ends, what the class doesn't cost goes back to your card."
+    end
+
     # For the student, while the lesson is ahead: "S$80 was already taken from your card. It pays for this lesson, and
     # nothing more is taken." Nil when nothing was taken early. whose: "your", or "Lisa's" for the other parent.
     def self.paid_line(lesson, whose: "your")
       taken = payment(lesson)
       return unless taken&.held?
 
-      "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken."
+      [ "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken.", over_line(taken, lesson, now: Time.current) ].compact.join(" ")
+    end
+
+    # What such money is more than the lesson costs, while the lesson is ahead. At its end (Charge) the distance charge for
+    # an earlier place goes back to the card, and staff are asked about anything else.
+    def self.over_line(payment, lesson, now:)
+      left = payment.charged_cents - beside_credit(payment, lesson, now: now).card_cents
+      return unless left.positive?
+
+      why = LeftOverPayment.why(payment, lesson, left)
+      back = why == LeftOverPayment::OTHER_PLACE && LeftOverPayment.goes_back?(payment, why)
+      "#{left_clause(left, why, to_card: back).upcase_first}#{" after the lesson" if back}."
+    end
+
+    # The same for money that is credit paying for part of the lesson (split): "S$80 was taken from your card. It is 1 h of
+    # credit with Daniel now, and pays for part of this lesson." Nil for none.
+    def self.split_line(lesson, whose: "your")
+      early = lesson.card_payments.select { _1.payer_id == lesson.payer_id && _1.taken_early_at && split?(_1) }.max_by(&:created_at)
+      credited_line(early, whose: whose) if early
     end
 
     # "the S$80 already taken from the card comes back as 1 h of credit", for a lesson whose cancellation isn't charged; nil as above.
     def self.back_clause(lesson, now:, taken: payment(lesson))
       return unless taken
 
-      minutes = minutes_paid(lesson, taken.charged_cents, now: now)
+      minutes = minutes_paid(taken, lesson, now: now)
+      left = left_over_cents(taken, lesson, now: now)
+      why = LeftOverPayment.why(taken, lesson, left)
       back_words("the #{Copy.money(taken.charged_cents)} already taken from the card", "comes back as #{Copy.credits(minutes)}", minutes,
-                 left_over_cents(lesson, taken.charged_cents, now: now), lesson)
+                 left, why, to_card: LeftOverPayment.goes_back?(taken, why))
     end
 
-    # What isn't credit is on staff's list (LeftOverPayment), and the student is told so.
-    def self.back_words(money, back, minutes, left, lesson)
-      part = LeftOverPayment.why(lesson, left) == LeftOverPayment::DISTANCE ? "the #{Copy.money(left)} distance charge in it" : "the other #{Copy.money(left)}"
-      looked_at = "HiCoach is asked to settle #{part}" if left.positive?
-      return "#{money} doesn't come back as credit. #{looked_at}" if minutes.zero?
+    # What isn't credit goes back to the card, or is on staff's list (LeftOverPayment), and the student is told so.
+    def self.back_words(money, back, minutes, left, why, to_card:)
+      rest = left_clause(left, why, to_card: to_card) if left.positive?
+      return [ "#{money} doesn't come back as credit", rest&.upcase_first ].compact.join(". ") if minutes.zero?
 
-      [ "#{money} #{back}", looked_at ].compact.join(", and ")
+      [ "#{money} #{back}", rest ].compact.join(", and ")
     end
     private_class_method :back_words
 
+    # What becomes of what is left over: "the S$10 distance charge in it goes back to the card", or staff settle it.
+    def self.left_clause(left, why, to_card:)
+      to_card ? "#{left_words(left, why)} goes back to the card" : "HiCoach is asked to settle #{left_words(left, why)}"
+    end
+
+    # "the S$10 distance charge in it", or "the other S$80". why: staff's reason (LeftOverPayment).
+    def self.left_words(left, why)
+      LeftOverPayment::DISTANCES.include?(why) ? "the #{Copy.money(left)} distance charge in it" : "the other #{Copy.money(left)}"
+    end
+
     # After the bank approved, for money that is credit already: "S$80 was taken from your card. It is 1 h of credit with
-    # Daniel now, and pays for part of this lesson." With what is left over of it, which staff settle.
-    def self.credited_line(payment)
+    # Daniel now, and pays for part of this lesson." With what is left over of it, which goes back to the card or is staff's to settle.
+    def self.credited_line(payment, whose: "your")
       batch = PackagePurchase.find_by(card_payment_id: payment.id)&.credit_batch
-      line = "#{Copy.money(payment.charged_cents)} was taken from your card."
+      line = "#{Copy.money(payment.charged_cents)} was taken from #{whose} card."
       kept = payment.earned_from_cents
       left = payment.charged_cents - kept
       if batch
@@ -249,7 +407,11 @@ module Payments
         line += " #{left.positive? ? "#{Copy.money(kept)} of it" : "It"} is #{Copy.credits(batch.minutes)} with " \
                 "#{Copy.first_name(payment.lesson.coach_profile.user.name)} now#{used}."
       end
-      left.positive? ? "#{line} HiCoach is asked to settle #{batch ? "the other #{Copy.money(left)}" : "it"}." : line
+      left_over = payment.left_over_payment
+      return line if left.zero? || left_over.settled?
+
+      rest = batch ? left_words(left, left_over.why) : "it"
+      "#{line} #{left_over.card_refund_id ? "#{rest.upcase_first} goes back to the card" : "HiCoach is asked to settle #{rest}"}."
     end
 
     # A student's sentences about a lesson called off: when its money had been taken, what became of that money is said
@@ -264,6 +426,20 @@ module Payments
     # what they read about the cancellation leaves out that nothing is charged.
     def self.came_back?(lesson) = payment(lesson)&.status == "credited"
 
+    # The credit that money taken early came back as, once another payment is the lesson's: charged after all
+    # (Disagreements::ChargeAfterAll) while that credit was in another lesson. No part of the lesson's own payment went back.
+    def self.earlier_credit(lesson)
+      lesson.card_payments.any? { _1.status == "charged" } ? lesson.credit_batches.select { _1.source == SOURCE } : []
+    end
+
+    # "S$80 taken before the lesson came back as 1 h of credit", beside the lesson's own payment; nil with none.
+    def self.earlier_line(lesson)
+      batches = earlier_credit(lesson)
+      return if batches.empty?
+
+      "#{Copy.money(batches.sum { _1.package_purchase.price_cents })} taken before the lesson came back as #{Copy.credits(batches.sum(&:minutes))}"
+    end
+
     # line in place of "Nothing is charged.", or after the words.
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }
 
@@ -271,9 +447,16 @@ module Payments
     def self.came_back_line(taken, whose: "your")
       lesson = taken.lesson
       minutes = PackagePurchase.find_by(card_payment_id: taken.id)&.credit_batch&.minutes.to_i
-      left_over = LeftOverPayment.open.find_by(card_payment_id: taken.id)&.amount_cents.to_i
-      back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
-                 "came back as #{Copy.credits(minutes)} for booked or new lessons with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over, lesson) + "."
+      left_over = LeftOverPayment.find_by(card_payment_id: taken.id)
+      if left_over&.settled?
+        # With no credit from it, the money would read as lost.
+        settled = "HiCoach has settled #{left_words(left_over.amount_cents, left_over.why)}." if minutes.zero?
+        left_over = nil
+      end
+      line = back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
+                        "came back as #{Copy.credits(minutes)} for booked or new lessons with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes,
+                        left_over&.amount_cents.to_i, left_over&.why, to_card: left_over&.card_refund_id) + "."
+      [ line, settled ].compact.join(" ")
     end
   end
 end

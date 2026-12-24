@@ -74,7 +74,7 @@ class AdminStudentsTest < ActiveSupport::TestCase
                             charged_cents: 75_000, paid_at: t("2026-06-01 09:00"))
     CardDispute.create!(card_payment: disputed, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                         amount_cents: 6000, reason: "PRODUCT_NOT_RECEIVED", respond_by: t("2026-04-20 10:00"),
-                        opened_at: t("2026-04-10 08:45"))
+                        opened_at: t("2026-04-10 08:45"), taken_at: t("2026-04-10 08:45"))
 
     # Money Airwallex took for a package payment that never became a purchase, and that went back: in neither sum.
     PackagePurchase.create!(package: package, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), payer: @hana,
@@ -82,6 +82,33 @@ class AdminStudentsTest < ActiveSupport::TestCase
                    .card_refunds.create!(amount_cents: 75_000)
 
     assert_equal 8000 + 6000 + 75_000 - 6000, page.spent_cents
+  end
+
+  test "money the bank took before the lesson counts in the year and on the day it took it" do
+    payment = CardPayment.create!(lesson: lesson("2026-01-02"), payer: @hana, payment_card: give_card(@hana), status: "held", amount_cents: 6000,
+                                  charged_cents: 6000, intent_id: "int_early", held_at: t("2025-12-30 09:00"), taken_early_at: t("2025-12-30 09:00"))
+    spent = -> { [ "2025-12-31 23:00", "2026-01-03 09:00" ].map { Admin::Students::Page.new(@hana, now: t(_1)).spent_cents } }
+    assert_equal [ 6000, 0 ], spent.call
+
+    payment.update!(status: "charged", settled_at: t("2026-01-02 11:00"))
+    assert_equal [ 6000, 0 ], spent.call
+    assert_equal t("2025-12-30 09:00"), Admin::StudentPayments.new(@hana).rows.sole.at
+  end
+
+  test "a dispute counts in the year the bank took the money, and a refund for its question in the year staff recorded it, as on Payments" do
+    payment = CardPayment.create!(lesson: lesson("2025-12-20"), payer: @hana, payment_card: give_card(@hana), status: "charged", amount_cents: 8000,
+                                  charged_cents: 8000, intent_id: "int_year", settled_at: t("2025-12-20 12:00"))
+    dispute = CardDispute.create!(card_payment: payment, airwallex_id: "dst_year", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000,
+                                  opened_at: t("2025-12-29 09:00"), taken_at: t("2026-01-04 09:00"))
+    years = lambda do
+      spent = [ "2025-12-31 23:00", "2026-01-31 09:00" ].map { Admin::Students::Page.new(@hana, now: t(_1)).spent_cents }
+      history = [ 2025, 2026 ].map { |year| Student::PaymentHistory.new(@hana, year: year).months.sum(&:cents) }
+      [ spent, history ]
+    end
+    assert_equal [ [ 8000, -8000 ] ] * 2, years.call
+
+    dispute.update!(stage: "RFI", status: "ACCEPTED", refunded_cents: 3000, refund_recorded_by: users(:nina), refund_recorded_at: t("2026-01-05 09:00"))
+    assert_equal [ [ 8000, -3000 ] ] * 2, years.call
   end
 
   test "a lesson credit pays only a part of says what is held on the card for the rest" do

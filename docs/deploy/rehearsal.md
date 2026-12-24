@@ -236,6 +236,7 @@ number, or a reference that reaches a person or their account outside v2:
 | `users.airwallex_customer_id` | The person's customer record at Airwallex, which holds their real details | Emptied. Kept for a login on the keep list. |
 | `staff_members.email` | The staff list of the admin panel | Replaced with `staff-` and the row's id. An address on the keep list stays. |
 | `email_codes.email` | An address a sign-in or password code was emailed to, for 15 minutes | Replaced with `code-` and the row's id. The code no longer works. |
+| `pauses.let_in_emails` | Who may still sign in while HiCoach is closed for a short while | Emptied. |
 | `invited_students.mobile` | The number of someone a coach meant to invite by WhatsApp | Emptied. |
 | `calendar_connections.google_account` | The Google account a calendar is connected with, an address | Replaced with `calendar-` and the row's id. |
 | `calendar_connections.access_token`, `refresh_token` | The keys to a person's Google Calendar | Emptied. v2 can then neither read nor write that calendar. |
@@ -256,7 +257,8 @@ Left as they are, each for its reason:
 | `places.google_place_id`, `address` | A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address. |
 | `push_messages.push_device_id`, `address` | A push v2 tried to send: the phone's row, whose token is replaced, and the app screen the push opens. The import writes none. |
 | `review_reports.handled_at`, `handled_by_id` | When staff dealt with a coach's report of a review, and which staff login. The name has "handle" in it, not a social handle. |
-| The JSON columns for prices, a lesson's history, notices and the weather forecast | v2 puts no address or number in them. |
+| `account_switches.apple_calendar_was_on` | Yes or no: whether Apple Calendar was on when staff switched the account off. |
+| The JSON columns for prices, a lesson's history, notices, what a money job couldn't do and the weather forecast | v2 puts no address or number in them. |
 
 Lesson links, package links and second-parent invitations hold a code and the ids of logins, and no
 address or number of their own.

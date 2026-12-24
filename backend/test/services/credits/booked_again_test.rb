@@ -191,7 +191,7 @@ class CreditsBookedAgainTest < ActiveSupport::TestCase
     assert_equal [ 60, 0, 0 ], [ @lesson.reload.reserved_credit_minutes, card, good.reload.left_minutes ]
   end
 
-  test "two lessons on the holiday with an hour each: each has its own again" do
+  test "two lessons on the holiday with an hour each: one hour went to a later lesson meanwhile and stays there, each hour is used once" do
     first = @lesson.starts_at.in_time_zone + 3.hours
     weekly = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:chloe), payer: lisa, status: "active",
                                      weekday: first.to_date.cwday, start_minute: first.hour * 60 + first.min, duration_minutes: 60,
@@ -205,13 +205,15 @@ class CreditsBookedAgainTest < ActiveSupport::TestCase
     assert_equal 22_936, earned.sum(&:last)
     travel 1.hour
     holiday_off
-    assert_match(/Your 2 h of credit pays for them\.\z/, off_line)
-    assert_equal [ 60, 60 ], [ @lesson.reload, other.reload ].map(&:reserved_credit_minutes)
+    # The hour the coach's holiday gave back goes first to a booked lesson the card would pay for (M158, part 2).
+    later = CreditUse.joins(:credit_batch).find_by!(credit_batches: { source: Credits::KEPT_SOURCE, lesson_id: [ @lesson.id, other.id ] }).lesson
+    assert_match(/Your 1 h of credit pays for part of them, and S\$80 is charged to your card as they end\.\z/, off_line)
+    assert_equal [ 60, 60 ], [ [ @lesson.reload, other.reload ].sum(&:reserved_credit_minutes), later.reserved_credit_minutes ]
     ends
     travel_to other.ends_at + 1.minute
     jobs
     assert_equal 22_936, earned.sum(&:last)
-    assert_empty CardPayment.where(lesson: [ @lesson, other ])
+    assert_equal 8000, CardPayment.where(lesson: [ @lesson, other ]).sum(:charged_cents)
   end
 
   test "set, off, set, off: once each" do

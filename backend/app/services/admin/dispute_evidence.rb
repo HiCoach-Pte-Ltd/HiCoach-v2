@@ -79,15 +79,22 @@ module Admin
     # The coach's earnings are left out, as on a package's evidence: HiCoach's own bookkeeping, not the bank's.
     # A class has no LessonMoney: what the card paid for the place, and a late cancellation's charge.
     def money
-      return LessonMoney.new(@lesson).payer_lines if @lesson
+      # Taken where it was only to be held, or for what was paid already: no charge says it.
+      # Where HiCoach doesn't know when the card paid, the day is when it was recorded: it can have paid days before.
+      nothing = @payment.paid_for_nothing?
+      left = @payment.left_over_payment
+      taken = LessonMoney::Line.new(label: "Taken from the card", value: Copy.money(@payment.taken_cents), at: left&.taken_at || left&.created_at,
+                                    word: ("recorded" unless left&.taken_at)) if nothing
+      return [ taken, *LessonMoney.new(@lesson).payer_lines ].compact if @lesson
 
-      [ LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
-        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
+      [ taken || LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
+        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents),
+        *ClassPlaceMoney.new(@place).at_airwallex ].compact
     end
 
-    # What had gone back to the card already, for the bank: Airwallex's number is the receipt. A package's are with
-    # the package.
-    def refunds = @payment ? @payment.card_refunds.reject(&:failed?).sort_by(&:created_at) : []
+    # What had gone back to the card already, or Airwallex is sending, for the bank: Airwallex's number is the receipt.
+    # A package's are with the package.
+    def refunds = @payment ? @payment.card_refunds.reject { _1.failed? || _1.status == "starting" }.sort_by(&:created_at) : []
 
     def history = LessonTimeline.new(@record).rows
 
@@ -97,10 +104,10 @@ module Admin
     end
 
     # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
-    # only its student's no-show report: the class's weather stop and who left are in its history.
+    # its student's own reports and a disagreement about it: the class's weather stop and who left are in its history.
     def reports
       return [] if @purchase
-      return [ LessonReports.no_show(@place.no_show_report) ].compact unless @lesson
+      return LessonReports.place(@place) unless @lesson
 
       changes = @lesson.lesson_changes.includes(:staff).map do |change|
         LessonReports::Row.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)

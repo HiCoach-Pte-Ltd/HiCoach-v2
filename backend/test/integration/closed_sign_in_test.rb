@@ -52,6 +52,7 @@ class ClosedSignInTest < ActionDispatch::IntegrationTest
       assert_equal [ [ [ ALEX ], "Your HiCoach account is closed" ] ], sent
       words = ActionMailer::Base.deliveries.sole.text_part.body.to_s
       assert_includes words, "The account it belonged to is closed, so nobody can sign in to it."
+      assert_includes words, "sign in with Google or Apple and this email, and you get a new account with nothing in it."
       refute_match(/http/, words)
 
       travel 23.hours
@@ -74,6 +75,18 @@ class ClosedSignInTest < ActionDispatch::IntegrationTest
     with_a_cache do
       perform_enqueued_jobs { [ "nobody@example.sg", users(:daniel).email, users(:marcus).email, "", nil ].each { post "/api/v1/sessions", params: { email: _1, password: "nope" }, as: :json } }
     end
+    assert_empty sent
+  end
+
+  test "an account started again with the same email gets no word about the closed one" do
+    User.create!(@alex.attributes.slice("name").merge(email: ALEX, password: "another-horse"))
+    with_a_cache { perform_enqueued_jobs { in_the_app(ALEX) } }
+    assert_empty sent
+  end
+
+  test "an account staff switched off, and HiCoach closed later, gets no email: it can't start again" do
+    @alex.update_columns(switched_off_at: 3.years.ago)
+    with_a_cache { perform_enqueued_jobs { in_the_app(ALEX) } }
     assert_empty sent
   end
 

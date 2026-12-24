@@ -30,6 +30,12 @@ module Student
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
     GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
+    # On hicoach.app's empty tabs, to a coach with no coach of their own, who would read that their lessons are gone: where
+    # they are (Recommended: Claude's choice, 24 Dec 2026). In the app a coach opens on their own side.
+    COACH_TITLE = "Your coaching is in the coach app".freeze
+    COACH_LINE = "Your lessons, students and wallet are in the HiCoach app on your phone, and in a browser. This page is for lessons you take yourself.".freeze
+    COACH_BUTTON = "Open the coach app".freeze
+
     # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
     def self.find_coach(user, now: Time.current)
       return if HasCoach.call(user)
@@ -41,10 +47,9 @@ module Student
       { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
     end
 
-    # A weekly class's week opens a page of its own for someone who doesn't come every week, and for everyone once it
-    # has started: the class's own link shows the next one then.
-    def self.class_path(group_class, every_week)
-      group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
+    # A weekly class's card opens its own week, as in the app: the class's own link always shows the next one.
+    def self.class_path(group_class)
+      group_class.weekly? ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them ("3 h of credit until 1 Oct"; Agenda#coach_credit_lines).
@@ -55,12 +60,11 @@ module Student
     # A package of theirs and whether it renews by itself: the button turns that off or on (a form
     # posted to path), or, with no saved card, takes them to add one (a link). id: the purchase's; renews: whether it
     # renews by itself now. now_cents: what turning it on takes from the card at once, because that buys the next
-    # package (Packages::Renew#price_now_cents); else nil.
-    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents) do
-      def initialize(now_cents: nil, **rest) = super
+    # package (Packages::Renew#price_now_cents); else nil. now_line says it before it is turned on (Recommended: Claude's
+    # choice, 16 Dec 2026).
+    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents, :now_line) do
+      def initialize(now_cents: nil, now_line: nil, **rest) = super
 
-      # Said before it is turned on (Recommended: Claude's choice, 16 Dec 2026).
-      def now_line = ("Turning this on buys the next package now: #{Copy.money(now_cents)} from your card." if now_cents)
       # "Turn on and pay S$955" when it is paid now.
       def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
     end
@@ -118,8 +122,9 @@ module Student
     # The button under a line of to_approve, as the lesson's own page has it.
     def approve_label(approval) = approval.hold_lost? ? LessonPage::FIX_LABEL : LessonPage::APPROVE_LABEL
 
-    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
-    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)
+    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home), or no card at all where a
+    # moved lesson needs one (missing_on_home); or nil. The app shows either as sent, under this name.
+    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now) || CardPage.missing_on_home(@user, now: @now)
 
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 
@@ -278,8 +283,12 @@ module Student
         Renewal.new(id: purchase.id, renews: true, line: renews_line(purchase, title), button: "Turn off", path: "#{path}_off", post: true)
       elsif @user.usable_card(Credits.today(@now))
         # shortcut: one more read for each package that is off; a login has a handful at most.
+        now_cents = Packages::Renew.new(purchase, now: @now).price_now_cents
+        if now_cents
+          now_line = Packages::AutoRenew.buying_line(purchase, "Turning this on buys the next package now: #{Copy.money(now_cents)} from your card.", now: @now)
+        end
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true,
-                    now_cents: Packages::Renew.new(purchase, now: @now).price_now_cents)
+                    now_cents: now_cents, now_line: now_line)
       else
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
                     path: "/account/card", post: false)
@@ -297,6 +306,7 @@ module Student
         renew.last_hour_line,
         case renew.why_not
         when "price_changed" then "#{coach} has changed it since, so you are asked before anything is bought."
+        when "shorter_credit" then "Bought again, its credit would last #{purchase.package.expiry_weeks} weeks, not #{purchase.expiry_weeks}, so you are asked before anything is bought."
         when "no_card" then "It needs a saved card to renew."
         end ].compact.join(" ")
     end

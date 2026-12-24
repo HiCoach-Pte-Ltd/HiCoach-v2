@@ -11,6 +11,7 @@ import 'package_progress.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
 import 'time_block.dart';
+import 'whole_text.dart';
 
 /// The series mark: a repeat icon plus the rule in words ("Every Sat").
 /// Grey on light: it can't be tapped, and Emerald words read as a link.
@@ -86,7 +87,7 @@ class HcLessonCard extends StatelessWidget {
     final note = lesson.privateNote?.split('\n').first.trim();
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
-    final place = lesson.placeLine;
+    final place = lesson.placeOrMissing;
     final rain = lesson.rain;
     final ask = onAskAboutRain == null ? null : rain?.check?.ask;
     // A lesson weather stopped is still confirmed until its end time, but play
@@ -106,12 +107,16 @@ class HcLessonCard extends StatelessWidget {
         ? (c.emerald50, c.emerald800, c.emerald800)
         : (c.paper2, over ? c.grey : c.ink, c.grey);
     final large = HcLayout.largeTextOf(context);
+    // Beside the lesson the time block is as tall as it.
+    Widget oneHeight(Widget card) =>
+        large ? card : IntrinsicHeight(child: card);
 
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -132,8 +137,8 @@ class HcLessonCard extends StatelessWidget {
           // With large text the time goes above the lesson, not beside it:
           // beside, on a phone, the big time leaves the rest a column too
           // narrow for a word (coach screens audit, finding 1).
-          child: IntrinsicHeight(
-            child: Flex(
+          child: oneHeight(
+            Flex(
               direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -167,7 +172,7 @@ class HcLessonCard extends StatelessWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             alignment: WrapAlignment.spaceBetween,
                             children: [
-                              Text(
+                              HcWholeWords(
                                 lesson.whoLabel,
                                 style: HiCoachText.bodyStrong.copyWith(
                                   color: c.ink,
@@ -255,7 +260,7 @@ class _AskButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: label,
       excludeSemantics: true,
@@ -280,7 +285,7 @@ class _AskButton extends StatelessWidget {
               Icon(Symbols.chat_bubble_rounded, size: 18, color: c.emerald700),
               const SizedBox(width: HiCoachShape.space8),
               Expanded(
-                child: Text(
+                child: HcWholeWords(
                   label,
                   style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
                 ),
@@ -347,7 +352,7 @@ class HcIconLine extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
+            child: HcWholeWords(
               text,
               style: HiCoachText.label.copyWith(color: textColor),
             ),

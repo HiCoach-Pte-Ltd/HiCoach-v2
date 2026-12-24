@@ -14,10 +14,13 @@ module Identity
       Rails.error.report(e, handled: true)
     end
 
-    # The job's work: nothing, unless the address is a closed account's.
+    # The job's work: nothing, unless the address is only a closed account's. Not when its person has started again with
+    # it (Q54), nor for an account staff had switched off before it was closed: that person can't start again (Access.found).
     def self.tell(email)
-      user = User.find_by(email: EmailCodes.normal(email))
-      return unless user && Access.closed?(user) && Emails.on? && !Emails.sample?(user)
+      return if Access.by_email(email)
+
+      user = Access.closed.order(closed_at: :desc).find_by(email: EmailCodes.normal(email))
+      return unless user && Emails.on? && !Emails.sample?(user)
       return unless Rails.cache.write("closed_sign_in:#{user.id}", true, unless_exist: true, expires_in: ONCE_IN)
 
       ClosedMailer.closed(user).deliver_later

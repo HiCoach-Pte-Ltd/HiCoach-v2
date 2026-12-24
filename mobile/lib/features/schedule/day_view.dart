@@ -14,12 +14,14 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/widgets/class_card.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../rain/rain.dart';
 import '../links/link_times.dart' show sgDateIso;
 import 'schedule_models.dart';
@@ -116,16 +118,19 @@ class DayView extends StatelessWidget {
           onPick: onPickDay,
         ),
         const SizedBox(height: HiCoachShape.space16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(child: HcSectionLabel(title)),
-            if (count != null)
-              Text(count, style: HiCoachText.caption.copyWith(color: c.grey)),
-          ],
-        ),
+        if (count == null)
+          HcSectionLabel(title)
+        else
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            label: HcSectionLabel(title),
+            value: Text(
+              count,
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ),
         const SizedBox(height: HiCoachShape.space8),
         if (holiday != null || busy.isNotEmpty) ...[
           HcList(
@@ -147,45 +152,28 @@ class DayView extends StatelessWidget {
         if (cards.isEmpty) ...[
           // A holiday's own row says why there is nothing on.
           if (holiday == null)
-            _Note(
-              day.isBefore(today) || busy.isNotEmpty
+            HcEmptyStateCard(
+              title: day.isBefore(today) || busy.isNotEmpty
                   ? 'No lessons'
                   : 'Free day',
-            ),
-          if (holiday == null && !day.isBefore(today))
-            Center(
-              child: TextButton(
-                onPressed: () => context.go(
-                  Routes.lessonLinkFrom(
-                    1,
-                    date: isToday ? null : sgDateIso(day),
-                  ),
-                ),
-                style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-                child: const Text('Send a lesson link'),
+              text: '',
+              actionLabel: day.isBefore(today) ? null : 'Send a lesson link',
+              onAction: () => context.go(
+                Routes.lessonLinkFrom(1, date: isToday ? null : sgDateIso(day)),
               ),
             ),
         ] else if (isToday)
-          const Padding(
-            padding: EdgeInsets.only(top: HiCoachShape.space8),
-            child: _Note('No more lessons today'),
+          Padding(
+            padding: const EdgeInsets.only(top: HiCoachShape.space8),
+            child: Text(
+              'No more lessons today',
+              textAlign: TextAlign.center,
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
           ),
       ],
     );
   }
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    textAlign: TextAlign.center,
-    style: HiCoachText.caption.copyWith(color: context.colors.grey),
-  );
 }
 
 /// The week on show ("Mon 14 – Sun 20 Dec") between arrows that move Day
@@ -283,7 +271,7 @@ class _Strip extends StatelessWidget {
         ('${d.day}', HiCoachText.price),
       ]) {
         final painter = TextPainter(
-          text: TextSpan(text: words, style: style),
+          text: TextSpan(text: words, style: drawnStyle(context, style)),
           textDirection: TextDirection.ltr,
         )..layout();
         widest = math.max(widest, painter.width);
@@ -306,7 +294,7 @@ class _Strip extends StatelessWidget {
                 final isSelected = d == selected;
                 final isToday = d == today;
                 final name = SgFormat.day(d).split(' ').first;
-                return Semantics(
+                return HcTapSemantics(
                   button: true,
                   selected: isSelected,
                   label: isToday

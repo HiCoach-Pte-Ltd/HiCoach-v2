@@ -7,7 +7,7 @@ module Identity
   # owner then hears by email that it is closed (ClosedSignIn).
   module PasswordLogin
     def self.call(email:, password:)
-      user = User.find_by(email: email.to_s.strip.downcase)
+      user = Access.by_email(email)
       stored = user&.encrypted_password.presence
       matches = Devise::Encryptor.compare(User, stored || dummy_digest, password.to_s)
       return Access.check!(user) if stored && matches

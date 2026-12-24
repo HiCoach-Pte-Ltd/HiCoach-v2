@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../app/providers.dart';
+import '../../core/auth/token_store.dart';
+import '../../core/offline/keeps_unfinished.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -16,7 +19,11 @@ import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/side_by_side.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../lesson/series_scope_sheet.dart';
+import '../links/link_form_widgets.dart' show LinkNotice;
 import 'setup_controller.dart';
 import 'setup_models.dart';
 import 'setup_scaffold.dart';
@@ -47,12 +54,45 @@ class HoursStepScreen extends ConsumerStatefulWidget {
   ConsumerState<HoursStepScreen> createState() => _HoursStepScreenState();
 }
 
-class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
+class _HoursStepScreenState extends ConsumerState<HoursStepScreen>
+    with KeepsUnfinished {
   /// The days the coach has changed, by weekday; the others are the saved
   /// week's, also when that is read again.
   final _changed = <int, List<HoursBlock>>{};
   bool _sending = false;
   String? _error;
+
+  /// Days in [_changed] are from before the phone closed the app.
+  bool _broughtBack = false;
+
+  @override
+  Provider<TokenStore> get keptIn => changedHoursStoreProvider;
+
+  @override
+  Map<String, dynamic> toKeep() => {
+    // With no signal the week isn't there to compare with.
+    if (!_sending &&
+        (ref.read(weeklyHoursProvider).value == null ||
+            ref.read(weeklyHoursProvider.notifier).unsaved))
+      for (final e in _changed.entries)
+        '${e.key}': [
+          for (final b in e.value) [b.startMinute, b.endMinute],
+        ],
+  };
+
+  @override
+  void bringBack(Map<String, dynamic> kept) {
+    for (final e in kept.entries) {
+      _changed.putIfAbsent(
+        int.parse(e.key),
+        () => [
+          for (final b in (e.value as List).cast<List<dynamic>>())
+            HoursBlock.fromMinutes(b[0] as int, b[1] as int),
+        ],
+      );
+    }
+    _broughtBack = true;
+  }
 
   Future<void> _editDay(List<HoursDay> days, int index) async {
     final change = await showLessonSheet<_DayChange>(
@@ -91,7 +131,10 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
       if (mounted) {
         // What the API answered is the week now, also when it put the hours
         // another way: nothing is left to ask about.
-        setState(_changed.clear);
+        setState(() {
+          _changed.clear();
+          _broughtBack = false;
+        });
         ref.read(weeklyHoursProvider.notifier).unsaved = false;
         setupStepSaved(context, ref, 'Weekly hours saved.');
       } else {
@@ -173,6 +216,14 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
                 ),
               ]
             : [
+                if (_broughtBack && unsaved) ...[
+                  const LinkNotice(
+                    text:
+                        "The hours you changed are still here. They aren't "
+                        'saved yet.',
+                  ),
+                  const SizedBox(height: HiCoachShape.space12),
+                ],
                 HcList(
                   children: [
                     for (var i = 0; i < days.length; i++)
@@ -226,7 +277,12 @@ class _DayRow extends StatelessWidget {
     final lines = off
         ? [day.line ?? 'Day off']
         : [for (final b in day.blocks) b.label];
-    return Semantics(
+    final large = HcLayout.largeTextOf(context);
+    final name = Text(
+      day.name,
+      style: HiCoachText.bodyStrong.copyWith(color: off ? c.grey : c.ink),
+    );
+    return HcTapSemantics(
       button: true,
       label: '${day.name}, ${lines.join(', ')}',
       excludeSemantics: true,
@@ -242,21 +298,17 @@ class _DayRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: MediaQuery.textScalerOf(context).scale(48),
-                child: Text(
-                  day.name,
-                  style: HiCoachText.bodyStrong.copyWith(
-                    color: off ? c.grey : c.ink,
-                  ),
-                ),
-              ),
+              // With large text the day goes above its hours: beside them,
+              // "7:00 am" had room for two figures a line.
+              if (!large)
+                SizedBox(width: 48 * HcLayout.textSizeOf(context), child: name),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (large) name,
                     for (final l in lines)
-                      Text(
+                      HcWholeWords(
                         l,
                         style: HiCoachText.bodyText.copyWith(
                           color: off ? c.grey : c.ink,
@@ -384,11 +436,11 @@ class _DaySheetState extends State<_DaySheet> {
       // Scrolls, so a day with many stretches still reaches its button on a
       // short screen.
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space12,
           HiCoachShape.space20,
-          HiCoachShape.space16 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space16,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -416,23 +468,26 @@ class _DaySheetState extends State<_DaySheet> {
                   spacing: HiCoachShape.space8,
                   children: [
                     Expanded(
-                      child: _TimePick(
-                        label: 'From',
-                        value: b.start,
-                        times: _halfHours.where((m) => m + 60 <= 24 * 60),
-                        // A stretch is an hour or more: To moves along.
-                        onChanged: (m) => setState(() {
-                          b.start = m;
-                          b.end = math.max(b.end, m + 60);
-                        }),
-                      ),
-                    ),
-                    Expanded(
-                      child: _TimePick(
-                        label: 'To',
-                        value: b.end,
-                        times: _halfHours.where((m) => m >= b.start + 60),
-                        onChanged: (m) => setState(() => b.end = m),
+                      child: HcSideBySide(
+                        spacing: HiCoachShape.space8,
+                        children: [
+                          _TimePick(
+                            label: 'From',
+                            value: b.start,
+                            times: _halfHours.where((m) => m + 60 <= 24 * 60),
+                            // A stretch is an hour or more: To moves along.
+                            onChanged: (m) => setState(() {
+                              b.start = m;
+                              b.end = math.max(b.end, m + 60);
+                            }),
+                          ),
+                          _TimePick(
+                            label: 'To',
+                            value: b.end,
+                            times: _halfHours.where((m) => m >= b.start + 60),
+                            onChanged: (m) => setState(() => b.end = m),
+                          ),
+                        ],
                       ),
                     ),
                     IconButton(
@@ -460,30 +515,28 @@ class _DaySheetState extends State<_DaySheet> {
               ],
             ),
             const SizedBox(height: HiCoachShape.space12),
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
-                      style: HiCoachText.label.copyWith(
-                        color: c.grey,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+            HcLabelAndValue(
+              oneStop: false,
+              gap: 0,
+              label: Semantics(
+                header: true,
+                child: Text(
+                  _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
+                  style: HiCoachText.label.copyWith(
+                    color: c.grey,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                TextButton(
-                  key: const ValueKey('hours-also-all'),
-                  onPressed: () => setState(() {
-                    final all = _everyDay;
-                    _also.clear();
-                    if (!all) _also.addAll(_others);
-                  }),
-                  child: Text(_everyDay ? 'Clear' : 'Every day'),
-                ),
-              ],
+              ),
+              value: TextButton(
+                key: const ValueKey('hours-also-all'),
+                onPressed: () => setState(() {
+                  final all = _everyDay;
+                  _also.clear();
+                  if (!all) _also.addAll(_others);
+                }),
+                child: Text(_everyDay ? 'Clear' : 'Every day'),
+              ),
             ),
             Row(
               spacing: 6,
@@ -537,7 +590,7 @@ class _DayPick extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: picked,
       label: name,
@@ -546,7 +599,7 @@ class _DayPick extends StatelessWidget {
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(
-          height: math.max(52, MediaQuery.textScalerOf(context).scale(52)),
+          height: math.max(52, 52 * HcLayout.textSizeOf(context)),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: picked || pressed ? c.emerald50 : c.paper,

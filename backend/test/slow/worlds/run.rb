@@ -4,8 +4,13 @@
 #   ruby test/slow/worlds/run.rb usual 1
 WORLDS = {
   "usual" => { DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "rain" => { RAIN: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "classes" => { CLASSES: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "meeting" => { MEET: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 6, STUDENTS: 60, FR: 0.01, RARE: 0.1 },
+  "jobs_off" => { JOBS_OFF: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "first_month" => { MOVE: 1, DAYS: 30, START: "2027-03-01 09:30", COACHES: 3, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "year_end" => { YEAR2: 1, DAYS: 38, START: "2027-12-06 00:00", COACHES: 3, STUDENTS: 180, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01 },
+  "real_size" => { REAL: 1, DAYS: 7, START: "2027-01-18 00:00", COACHES: 58, STUDENTS: 1500, EDGE: 1, FR: 0.0005 },
   "failing_database" => { DBF: 300, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01 }
 }.freeze
 settings = WORLDS[ARGV[0]] or abort "Which world? #{WORLDS.keys.join(', ')}. Then a seed number."
@@ -27,8 +32,8 @@ class Sim
     @days, @start, @faults = days, t(start), faults
     @scale = students / 100.0
     @counts, @tries = Hash.new(0), Hash.new(0)
-    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {} }, [], [], []
-    @recipients = {}
+    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {}, nobody_books: {}, by_hand: {}, won: {}, has_at: {} }, [], [], []
+    @recipients, @classes, @taught_without_card, @credit_as_money, @bank_took_credit, @paid_early, @class_decided = {}, {}, Set.new, Set.new, Set.new, {}, {}
     @outage_ends = Time.at(0)
     out = ENV.fetch("OUT", "#{APP}/tmp/worlds")
     FileUtils.mkdir_p(out)
@@ -60,7 +65,12 @@ class Sim
       stops.each do |at|
         next if at <= clock
         outages(at)
-        if chance(0.01) then note("the jobs stop for a while") else run_jobs(clock, at); @last_jobs = at end
+        if jobs_off?(at) then note("the jobs are off")
+        elsif chance(0.01) then note("the jobs stop for a while")
+        else
+          run_jobs(clock, at)
+          @last_jobs = at
+        end
         travel_to at
         clock = at
         @bank.settle(@r) if chance(0.2)
@@ -84,6 +94,16 @@ class Sim
     report
   end
 
+  # Every 3 days or so the server's jobs are off for a day, every second time from just before the 8 pm check of classes.
+  # What was due then and is over by the end isn't made up for by itself.
+  def jobs_off?(at)
+    return false unless ENV["JOBS_OFF"]
+    @off_from ||= (2..@days - 4).step(3).map { |d| (@start + d.days + (d.odd? ? 19.hours : 0) + @r.rand(d.odd? ? 55 : 24 * 60).minutes).then { |x| x..(x + (20 + @r.rand(16)).hours) } }
+    off = @off_from.find { _1.cover?(at) }
+    @outage_ends = [ @outage_ends, off.end + 1.hour ].max if off
+    @jobs_off = !off.nil?
+  end
+
   def outages(at)
     if @bank.down && at > @outage_ends
       @bank.down = false
@@ -100,7 +120,11 @@ class Sim
   end
 
   def report
-    puts "=== seed #{SEED}: #{@days} days, #{Lesson.count} lessons, #{GroupClass.count} classes, #{PackagePurchase.where(status: 'paid').count} packages, #{@bank.captured.size} payments of #{@bank.captured.sum(&:last)}, #{@bank.refunds.size} refunds, #{@bank.payouts.size} transfers, #{@disputes.size} disputes, #{UnpaidCharge.count} unpaid, faults #{@bank.faults.values.sum}"
+    puts "=== seed #{SEED}: #{@days} days, #{Lesson.count} lessons (#{Lesson.where(status: "completed").count} taught), #{GroupClass.count} classes, #{PackagePurchase.where(status: 'paid').count} packages, #{@bank.captured.size} payments of #{@bank.captured.sum(&:last)}, #{@bank.refunds.size} refunds, #{@bank.payouts.size} transfers, #{@disputes.size} disputes, #{UnpaidCharge.count} unpaid, faults #{@bank.faults.values.sum}"
+    taught = Lesson.where(status: "completed")
+    by_card = taught.where(id: CardPayment.where(status: "charged").select(:lesson_id)).count
+    by_credit = taught.where(id: CreditUse.where(status: "used").select(:lesson_id)).count
+    puts "TAUGHT #{taught.count} of #{Lesson.count} lessons: #{by_card} charged to a card, #{by_credit} paid with credit#{'. HARDLY ANY: this run says little about charging a lesson at its end' if taught.count < Lesson.count / 5}"
     if defined?(DbFault)
       puts "DB #{DbFault::COUNT.map { |k, n| "#{k.join(' ')} #{n}" }.sort.join(', ')}"
       Risk::SEEN.sort_by { -_2 }.each { |place, n| puts "RISK #{n} x #{place}" }
@@ -113,7 +137,9 @@ class Sim
 end
 
 require_relative "year2" if ENV["YEAR2"]
+require_relative "meet" if ENV["MEET"]
 require_relative "move" if ENV["MOVE"]
+require_relative "real_size" if ENV["REAL"]
 
 module AdminSignIn
   def self.call(s, staff)

@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/whole_text.dart';
+import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
@@ -47,6 +49,9 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// A sheet is open, or leaving the line is on its way, so a second tap does
   /// nothing.
   bool _busy = false;
+
+  /// The row of buttons at the page's end, always on it.
+  final _actions = GlobalKey();
 
   /// Why the last answer was refused, and the hicoach.app page that fixes it
   /// (a card, money owed, the bank's approval) when there is one.
@@ -86,14 +91,44 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   Future<void> _leave(ClassLearner learner) =>
       _sheet((_) => _LeaveSheet(classKey: widget.classKey, learner: learner));
 
-  Future<void> _join(String title, ClassJoinStep step) => _sheet(
-    (_) => _JoinSheet(
-      classKey: widget.classKey,
-      title: title,
-      step: step,
-      onFix: (url) => _fixThenJoin(url, step),
-    ),
-  );
+  /// Joined, or in line: the title says so ("Your place is booked"), so it is
+  /// scrolled to and read out. The button pressed is far below it.
+  Future<void> _join(String title, ClassJoinStep step) async {
+    final before = ref.read(_provider).value;
+    await _sheet(
+      (_) => _JoinSheet(
+        classKey: widget.classKey,
+        title: title,
+        step: step,
+        onFix: (url) => _fixThenJoin(url, step),
+      ),
+    );
+    if (!mounted || _refusal != null) return;
+    final now = ref.read(_provider).value;
+    if (now == null || identical(now, before)) return;
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      now.title,
+      TextDirection.ltr,
+    );
+    // Asked of something on the page: only on a phone does a list also answer
+    // to PrimaryScrollController, so on a computer nothing scrolled.
+    final at = _actions.currentContext;
+    if (at == null || !at.mounted) return;
+    final scroll = Scrollable.maybeOf(at)?.position;
+    if (scroll == null) return;
+    if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
+    await scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _disagree(GroupClassPage page, ClassDisagreeAction action) {
+    setState(() => _refusal = null);
+    context.push(Routes.studentClassDisagreement(page.id, action.placeId));
+  }
 
   /// The card [step] waits for, in the app, then the same sheet again: the
   /// card alone takes no place, and the page looks as it did before.
@@ -152,7 +187,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
         return leaveGoneLesson(context, e.message);
       }
       final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      setState(() => _refusal = (message: refusalMessage(e), webUrl: webUrl));
+      final code = e is ApiError ? e.code : null;
+      setState(
+        () =>
+            _refusal = (message: refusalMessage(e), webUrl: webUrl, code: code),
+      );
       // The class may have changed meanwhile (left on another phone).
       if (e is ApiError && e.status >= 400) ref.invalidate(_provider);
     } finally {
@@ -185,7 +224,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 if (refusal.webUrl case final url?)
                   FilledButton(
                     onPressed: () => _open(url),
-                    child: Text(fixButtonFor(url)),
+                    child: Text(fixButtonFor(url, code: refusal.code)),
                   ),
               ],
               for (final line in page.lines)
@@ -199,6 +238,31 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                               c.answerNoShow(report.apiPath, report.learnerId),
                         ),
                   child: Text(report.label, textAlign: TextAlign.center),
+                ),
+              // As on a lesson: the family's own button sits under what was
+              // written about the place.
+              for (final one in page.disagreements)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    DisagreementBox(
+                      // The API names where each file opens.
+                      filesPath: '',
+                      disagreement: one.said,
+                      asked: one.report != null,
+                    ),
+                    if (one.report case final report?)
+                      FilledButton(
+                        onPressed: () => _disagree(page, report),
+                        child: Text(report.label, textAlign: TextAlign.center),
+                      )
+                    else if (one.addFiles case final add?)
+                      OutlinedButton(
+                        onPressed: () => _disagree(page, add),
+                        child: Text(add.label, textAlign: TextAlign.center),
+                      ),
+                  ],
                 ),
               for (final wait in page.waits)
                 _WaitBox(
@@ -248,10 +312,17 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 (page.waitLabel, page.wait),
               ])
                 if ((label, step) case (final label?, final step?))
-                  FilledButton(
-                    onPressed: _busy ? null : () => _join(label, step),
-                    child: Text(label, textAlign: TextAlign.center),
-                  ),
+                  // One main button: the refusal's, while there is one.
+                  if (_refusal?.webUrl == null)
+                    FilledButton(
+                      onPressed: _busy ? null : () => _join(label, step),
+                      child: Text(label, textAlign: TextAlign.center),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _join(label, step),
+                      child: Text(label, textAlign: TextAlign.center),
+                    ),
               if (page.bookingPageLabel case final label?)
                 FilledButton(
                   onPressed: () =>
@@ -259,6 +330,8 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                   child: Text(label, textAlign: TextAlign.center),
                 ),
               HcLessonActionBar(
+                key: _actions,
+                label: 'About this class',
                 actions: [
                   if (page.messageLabel case final label?)
                     HcLessonAction(
@@ -274,6 +347,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () =>
                           context.push(Routes.studentBook(page.coachSlug)),
                     ),
+                  if (page.reportWeather case final report?)
+                    HcLessonAction(
+                      icon: Symbols.cloud_rounded,
+                      label: report.label,
+                      onTap: () => context.push(
+                        Routes.studentClassWeather(page.id, report.learnerId),
+                      ),
+                    ),
                   for (final report in page.reportNoShow)
                     HcLessonAction(
                       icon: Symbols.person_off_rounded,
@@ -281,6 +362,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () => context.push(
                         Routes.studentClassNoShow(page.id, report.learnerId),
                       ),
+                    ),
+                  for (final report in page.reportDisagreement)
+                    HcLessonAction(
+                      icon: disagreementIcon,
+                      label: report.label,
+                      onTap: () => _disagree(page, report),
                     ),
                   for (final learner in page.learners)
                     HcLessonAction(
@@ -296,7 +383,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   }
 }
 
-typedef _Refusal = ({String message, String? webUrl});
+typedef _Refusal = ({String message, String? webUrl, String? code});
 
 /// Says the API's notice, if any, and goes back from the class's [page] to
 /// where the person came from when the class is no longer theirs to open. With
@@ -351,7 +438,7 @@ class _ApprovalBox extends StatelessWidget {
             Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
             FilledButton(
               onPressed: onTap,
-              child: Text(button, textAlign: TextAlign.center),
+              child: HcWholeWords(button, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -396,10 +483,13 @@ class _InviteBox extends StatelessWidget {
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
           ),
-          Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          HcWholeWords(
+            line,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
           OutlinedButton(
             onPressed: onTap,
-            child: Text(button, textAlign: TextAlign.center),
+            child: HcWholeWords(button, textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -513,7 +603,11 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       }
       if (e is ApiError && e.status == 409) {
         ref.invalidate(provider);
-        closeLessonSheet<_Refusal>(context, (message: e.message, webUrl: null));
+        closeLessonSheet<_Refusal>(context, (
+          message: e.message,
+          webUrl: null,
+          code: e.code,
+        ));
         return;
       }
       setState(() {
@@ -618,6 +712,10 @@ const _hasPlace = 'Has a place';
 
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
   late bool _myself = widget.step.who.myselfTicked;
+
+  /// The person has ticked or unticked "Me". Until then adding a child unticks
+  /// it, so that a parent there for a child doesn't pay for a second place.
+  bool _myselfChosen = false;
   final _children = <String>{};
 
   /// The way to wait that is picked, sent as `way`; the API says so when
@@ -711,6 +809,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         closeLessonSheet<_Refusal>(context, (
           message: e.message,
           webUrl: webUrl,
+          code: e.code,
         ));
         return;
       }
@@ -756,7 +855,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                 onPicked: _sending ? null : (way) => setState(() => _way = way),
               ),
             for (final line in step.lines)
-              Text(line, style: HiCoachText.label.copyWith(color: c.ink2)),
+              HcWholeWords(
+                line,
+                style: HiCoachText.label.copyWith(color: c.ink2),
+              ),
             if (blocked != null) ...[
               Text(
                 blocked.line,
@@ -826,7 +928,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           tick(
             who.myself,
             _myself,
-            (on) => setState(() => _myself = on),
+            (on) => setState(() {
+              _myself = on;
+              _myselfChosen = true;
+            }),
             placed: who.myselfIn,
           ),
           for (final child in who.children)
@@ -864,7 +969,12 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       ],
       if (_children.length + _newChildren.length < who.mostChildren)
         OutlinedButton.icon(
-          onPressed: _sending ? null : () => setState(_addChild),
+          onPressed: _sending
+              ? null
+              : () => setState(() {
+                  _addChild();
+                  if (!_myselfChosen) _myself = false;
+                }),
           icon: const Icon(Symbols.add_rounded, size: 18),
           label: Text(newChild.button),
         ),
@@ -925,7 +1035,7 @@ class _Ways extends StatelessWidget {
                         option.label,
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
-                      subtitle: Text(
+                      subtitle: HcWholeWords(
                         option.line,
                         style: HiCoachText.label.copyWith(color: c.ink2),
                       ),

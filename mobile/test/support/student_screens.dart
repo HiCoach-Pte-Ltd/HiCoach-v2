@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
 import 'fake_api.dart';
 import 'parse_example.dart';
+import 'read_aloud.dart';
 
 /// Every page of the student side, by name and address, with an example in
 /// docs/api/examples for each (closing an account and Notifications settings
@@ -19,6 +21,7 @@ final studentScreens = <(String, String)>[
   ('A review', Routes.studentReview('daniel-reyes')),
   ("A coach's reviews", Routes.studentReviews('daniel-reyes')),
   ('Your card', Routes.studentCard),
+  ('Payments', Routes.studentPayments),
   ('A payment to approve', Routes.studentLessonPayment('l1')),
   ('Your packages', Routes.studentPackages),
   ('A package link', Routes.studentPackageLink('K7QM4-XP2RD')),
@@ -31,6 +34,7 @@ final studentScreens = <(String, String)>[
   ('Weather', Routes.studentWeather('l1')),
   ('A no-show', Routes.studentNoShow('l1')),
   ('A disagreement', Routes.studentDisagreement('l1')),
+  ('A disagreement about a class', Routes.studentClassDisagreement('c1', 'p1')),
   ('A skipped week', Routes.studentSkippedWeek('w1')),
   ('A group class', Routes.studentClass('c1')),
   ('A full class', Routes.studentClass('full')),
@@ -64,6 +68,7 @@ String? _exampleFor(String path) {
     ['lesson_links', _] => 'student_lesson_link',
     ['package_links', _] => 'student_package_link',
     ['group_classes', 'full'] => 'student_group_class_full',
+    ['group_classes', _, 'disagreements', _] => 'student_disagreement',
     ['group_classes', _] => 'student_group_class',
     ['skipped_weeks', _] => 'student_skipped_week',
     ['coaches', _, 'packages'] => 'student_coach_packages',
@@ -81,24 +86,30 @@ String? _exampleFor(String path) {
 TestApp studentApp() => studentAppWith((_) => null);
 
 /// The same, with [first] asked before the examples.
-TestApp studentAppWith(ResponseBody? Function(RequestOptions o) first) =>
-    TestApp(
-      token: 'tok',
-      now: DateTime.utc(2026, 12, 12, 0, 45),
-      reply: (RequestOptions o) {
-        if (first(o) case final answer?) return answer;
-        if (o.path == '/api/v1/me') {
-          return jsonReply(200, {
-            'user': userJson(sides: ['student']),
-          });
-        }
-        final name = _exampleFor(o.path);
-        return name != null &&
-                File('../docs/api/examples/$name.json').existsSync()
-            ? jsonReply(200, readExample(name))
-            : errorReply(404, 'not_found');
-      },
-    );
+TestApp studentAppWith(
+  ResponseBody? Function(RequestOptions o) first, {
+  String? token = 'tok',
+  bool android = false,
+  DateTime? now,
+  List<Override> overrides = const [],
+}) => TestApp(
+  token: token,
+  android: android,
+  now: now ?? DateTime.utc(2026, 12, 12, 0, 45),
+  overrides: overrides,
+  reply: (RequestOptions o) {
+    if (first(o) case final answer?) return answer;
+    if (o.path == '/api/v1/me') {
+      return jsonReply(200, {
+        'user': userJson(sides: ['student']),
+      });
+    }
+    final name = _exampleFor(o.path);
+    return name != null && File('../docs/api/examples/$name.json').existsSync()
+        ? jsonReply(200, readExample(name))
+        : errorReply(404, 'not_found');
+  },
+);
 
 /// Opens [route] in [app] and waits for it, with what it asks for answered.
 Future<void> openStudent(WidgetTester t, TestApp app, String route) async {
@@ -115,9 +126,7 @@ typedef Spoken = ({String words, bool heading, bool control});
 /// What a screen reader reads on the screen, one stop after another.
 List<Spoken> spoken(WidgetTester t) {
   final out = <Spoken>[];
-  void visit(SemanticsNode node) {
-    if (node.isMergedIntoParent) return;
-    final data = node.getSemanticsData();
+  for (final data in readingOrder(t)) {
     final flags = data.flagsCollection;
     final words = [
       data.label,
@@ -130,11 +139,6 @@ List<Spoken> spoken(WidgetTester t) {
     if (!flags.isHidden && (words.isNotEmpty || control)) {
       out.add((words: words, heading: flags.isHeader, control: control));
     }
-    node
-        .debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)
-        .forEach(visit);
   }
-
-  visit(t.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
   return out;
 }

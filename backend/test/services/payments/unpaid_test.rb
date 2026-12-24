@@ -119,7 +119,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     with_payments do |fake|
       fake.needs_action = true
       charge = end_unpaid(fake, ended)
-      assert_equal [ "needs_approval", "your bank wanted to approve the payment" ], [ charge.reason, charge.why ]
+      assert_equal [ "needs_approval", "your bank wanted you to approve the payment" ], [ charge.reason, charge.why ]
       waiting = ended.card_payments.sole
       assert_equal "needs_action", waiting.status
 
@@ -211,6 +211,61 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  # What Daniel was told of it, oldest first.
+  def coach_told = Notification.where(user: daniel.user, kind: %w[lesson_not_paid_yet lesson_paid_later]).order(:created_at).map { [ _1.title, _1.body ] }
+  def not_paid_yet = [ "Not paid for yet", "Sarah's payment for the lesson on Tue 15 Dec, 10:00 am didn't go through. Sarah can't book again until it's paid, and you're paid once the money arrives." ]
+  def paid_now = [ "Paid for now", "Sarah has paid for the lesson on Tue 15 Dec, 10:00 am, so you're paid for it too." ]
+
+  test "the coach reads that a lesson isn't paid, and once that it was paid later" do
+    with_payments do |fake|
+      owed(fake)
+      assert_equal [ not_paid_yet ], coach_told
+      fake.decline_with = "issuer_declined"
+      pay
+      assert_equal [ not_paid_yet ], coach_told, "declined again is no news"
+      fake.decline_with = nil
+      2.times { pay(at: later + 1.day) }
+      assert_equal [ not_paid_yet, paid_now ], coach_told
+    end
+  end
+
+  test "HiCoach covers the coach: they read that, and nothing more when the student pays" do
+    with_payments do |fake|
+      Payments::Unpaid.cover(owed(fake), by: approver, now: later)
+      pay(at: later + 1.day)
+      assert_equal [ not_paid_yet, [ "HiCoach has paid you", "Sarah hasn't paid for the lesson on Tue 15 Dec, 10:00 am yet. HiCoach has paid you for it." ] ], coach_told
+    end
+  end
+
+  { "hicoach" => 1, "coach" => 0 }.each do |to, times|
+    test "staff mark it paid to the #{to} outside the app: the coach hears that they are paid for it #{times} times" do
+      with_payments { |fake| Payments::Unpaid.mark_paid(owed(fake), to: to, by: approver, now: later) }
+      assert_equal [ not_paid_yet, *([ paid_now ] * times) ], coach_told
+    end
+  end
+
+  test "a notice for the coach that fails doesn't undo the payment" do
+    with_payments do |fake|
+      charge = owed(fake)
+      Notify.stub(:record, ->(**) { raise "no notices today" }) { pay }
+      assert charge.reload.paid?
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
+    end
+  end
+
+  test "a notice for the coach that fails: what is owed is recorded all the same, and the payer is told" do
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      record = Notify.method(:record)
+      ended = lesson
+      Notify.stub(:record, ->(**given) { given[:kind] == "lesson_not_paid_yet" ? Notification.connection.execute("SELECT no_such_column") : record.call(**given) }) do
+        ended.transaction { end_unpaid(fake, ended) }
+      end
+      assert_equal [ "completed", 8000 ], [ ended.reload.status, ended.unpaid_charge.amount_cents ]
+      assert_equal %w[lesson_unpaid], Notification.where(lesson: ended).pluck(:kind)
+    end
+  end
+
   test "for a place in a class the refusals say class, not lesson" do
     lisa = users(:lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -222,10 +277,13 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     refused = ->(&act) { assert_raises(Admin::Refused, &act).message }
 
     Payments::Unpaid.cover(charge, by: approver, now: later)
+    assert_empty coach_told, "Daniel never read that it wasn't paid"
     assert_equal "HiCoach has covered that class already.", refused.call { Payments::Unpaid.cover(charge, by: approver, now: later) }
     assert_match "HiCoach has paid the coach for this class already",
                  refused.call { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: later) }
     Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
+    assert_equal [ [ "S$60 is marked as paid", "HiCoach marked the S$60 for Chloe's class on Thu 10 Dec, 8:00 am as paid to HiCoach. You can book again.",
+                     "/my/classes/#{group_class.id}" ] ], told_paid(lisa)
     assert_equal "That class is paid already.", refused.call { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later) }
     assert_equal "That class is paid already.", refused.call { Payments::Unpaid.cover(charge, by: approver, now: later) }
   end
@@ -262,6 +320,41 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       Payments::Unpaid.mark_paid(covered, to: "hicoach", by: approver, now: later)
       assert covered.reload.paid?
       assert_equal [ [ 7612, "lesson_charge" ] ], earnings(covered.lesson)
+    end
+  end
+
+  # What the payer was told when staff marked it paid: the title, the words and the page it opens.
+  def told_paid(user = sarah)
+    Notification.where(user: user, kind: "owed_marked_paid").order(:created_at).map { Push::Words.for(_1).then { |message| [ message.title, message.body, message.address ] } }
+  end
+
+  test "marked as paid by staff, the payer is told, and that they can book again only once nothing is owed" do
+    with_payments do |fake|
+      first = owed(fake)
+      second = owed(fake, create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00")))
+      Payments::Unpaid.cover(first, by: approver, now: later)
+      assert_empty told_paid, "she still owes it"
+
+      Payments::Unpaid.mark_paid(first, to: "hicoach", by: approver, now: later)
+      assert_equal [ [ "S$80 is marked as paid", "HiCoach marked the S$80 for your lesson on Tue 15 Dec, 10:00 am as paid to HiCoach. " \
+                                                 "You still have S$80 to pay before you can book again.", "https://hicoach.app/account/card" ] ], told_paid
+
+      Payments::Unpaid.mark_paid(second, to: "coach", by: approver, now: later)
+      assert_equal [ "S$80 is marked as paid", "HiCoach marked the S$80 for your lesson on Tue 15 Dec, 12:00 pm as paid to Daniel. You can book again.",
+                     "/my/lessons/#{second.lesson_id}" ], told_paid.last
+
+      assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(second, to: "coach", by: approver, now: later) }
+      assert_equal 2, told_paid.size
+    end
+  end
+
+  test "nobody whose account is switched off is told that it is marked paid" do
+    with_payments do |fake|
+      charge = owed(fake)
+      sarah.update_columns(switched_off_at: later)
+      Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
+      assert_predicate charge.reload, :paid?
+      assert_empty told_paid
     end
   end
 
@@ -418,6 +511,9 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     assert ended.unpaid_charge.reload.paid?
     assert_equal [ [ ended.fee.coach_receives_cents(owed), source ] ], earnings(ended)
     assert_equal [ [ payment.id, taken - owed, LeftOverPayment::OWED_LESS ] ], LeftOverPayment.pluck(:card_payment_id, :amount_cents, :why)
+    assert_equal "#{Copy.money(taken)} charged to your card, HiCoach is asked to settle the other #{Copy.money(taken - owed)}",
+                 Student::PaymentLine.new(Lesson.find(ended.id), sarah).call
+    assert_includes Coach::LessonDetails.new(daniel, Lesson.find(ended.id), now: later).call[:payment].to_s, "HiCoach settles the other #{Copy.money(taken - owed)} with Sarah."
     assert_equal 0, CardRefund.count
     assert_not UnpaidCharge.owing_by?(sarah)
   end
@@ -521,7 +617,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
   end
 
   # The bank's screen asks for S$80. The lesson is made 30 minutes longer, S$120, and ends before the bank's answer comes.
-  # The jobs stood still, or it would have been let go and asked for again. Whether the S$40 is owed is M166.
+  # The jobs stood still, or it would have been let go and asked for again. The S$40 is owed (M166).
   def made_longer_at_the_bank(fake)
     give_card(sarah)
     fake.needs_action = true
@@ -533,26 +629,26 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
   end
 
   def run_charges(at) = travel_to(t(at)) { CardChargesJob.perform_now }
-  def hear(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
+  def hear_on_the_day(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
 
   { "all of it was owed by then" => true, "nothing was owed yet" => false }.each do |order, owed_first|
-    test "S$80 is taken for a lesson that now costs S$120, and #{order}: it counts as paid, and staff are told once" do
+    test "S$80 is taken for a lesson that now costs S$120, and #{order}: it pays its part, and S$40 is owed" do
       with_payments do |fake|
         booked, payment = made_longer_at_the_bank(fake)
         if owed_first
           fake.stub(:intent, fake.intent(payment.intent_id).with(status: "REQUIRES_CUSTOMER_ACTION")) { run_charges("2026-12-15 11:35") }
           assert_equal 12_000, booked.reload.unpaid_charge.amount_cents
         end
-        reports = capture_error_reports(Payments::Charge::LessTaken) do
-          2.times { hear(payment.reload) }
+        assert_no_error_reported do
+          2.times { hear_on_the_day(payment.reload) }
           2.times { |n| run_charges("2026-12-15 11:4#{5 + n}") }
         end
 
-        assert_equal [ "Lesson #{booked.id}: S$80 was taken and S$120 was to be paid" ], reports.map { _1.error.message }
-        assert_match(/isn't asked for the other S\$40/, reports.sole.context[:what_it_means])
-        assert_equal [ [ "charged", 8000 ] ], booked.card_payments.pluck(:status, :charged_cents)
-        assert_equal [ [ 7612, "lesson_charge" ] ], earnings(booked)
-        assert_not UnpaidCharge.owing_by?(sarah)
+        owed = booked.reload.unpaid_charge
+        assert_equal [ 4000, UnpaidCharge::MADE_LONGER, false ], [ owed.amount_cents, owed.reason, owed.paid? ]
+        assert_equal [ [ "credited", 8000 ] ], booked.card_payments.pluck(:status, :charged_cents)
+        assert_equal [ [ 7612, "package_credit_used" ] ], earnings(booked)
+        assert UnpaidCharge.owing_by?(sarah)
         assert_empty fake.captured
       end
     end

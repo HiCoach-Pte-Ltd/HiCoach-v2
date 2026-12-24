@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/app/router.dart';
@@ -104,6 +105,9 @@ void main() {
     await t.tap(find.text('Day'));
     await t.pumpAndSettle();
     await smallPhoneLargeText(t);
+    // The heading scrolls away there and the week is under it.
+    await t.drag(find.byType(NestedScrollView), const Offset(0, -300));
+    await t.pumpAndSettle();
     final heights = {
       for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
         t.getRect(find.text(day)).height.round(),
@@ -132,7 +136,7 @@ void main() {
     // A past day with nothing on is no time to fill.
     await t.tap(semantic('Mon 7 Dec'));
     await t.pumpAndSettle();
-    expect(find.text('No lessons'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons'), findsOneWidget);
     expect(find.text('Free day'), findsNothing);
     expect(find.text('Send a lesson link'), findsNothing);
     // A day to come with nothing on: the link starts on that day.
@@ -140,7 +144,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(semantic('Fri 18 Dec'));
     await t.pumpAndSettle();
-    expect(find.text('Free day'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Free day'), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
     await t.pumpAndSettle();
     expect(find.text('Send lesson link'), findsOneWidget); // New lesson
@@ -159,7 +163,7 @@ void main() {
     await t.tap(semantic('Tue 15 Dec'));
     await t.pumpAndSettle();
     expect(find.text('Busy · Google Calendar'), findsOneWidget);
-    expect(find.text('No lessons'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons'), findsOneWidget);
     expect(find.text('Free day'), findsNothing);
     expect(find.text('Send a lesson link'), findsOneWidget);
     // On holiday: nothing to send a link for.
@@ -198,7 +202,10 @@ void main() {
     final lessons = (schedule['lessons'] as List).cast<Map<String, dynamic>>();
     lessons.removeRange(0, 4); // Sat 12 and Sun 13 Dec
     await openSchedule(t, scheduleApp(schedule: schedule));
-    expect(find.text('Nothing more this week'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'Nothing more this week'),
+      findsOneWidget,
+    );
     expect(find.text('Free week'), findsNothing);
   });
 
@@ -207,7 +214,7 @@ void main() {
   ) async {
     final schedule = example('coach_schedule')..['lessons'] = [];
     await openSchedule(t, scheduleApp(schedule: schedule));
-    expect(find.text('Free week'), findsWidgets);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Free week'), findsWidgets);
     expect(find.text('No lessons this week'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link').first);
     await t.pumpAndSettle();
@@ -420,6 +427,18 @@ void main() {
             end: '2026-12-12T07:00:00+08:00',
             ended: 'stopped_by_weather',
           ),
+          classCard(
+            id: 'c3',
+            start: '2026-12-12T05:00:00+08:00',
+            end: '2026-12-12T06:00:00+08:00',
+            ended: 'missed_by_coach',
+          ),
+          classCard(
+            id: 'c4',
+            start: '2026-12-12T04:00:00+08:00',
+            end: '2026-12-12T05:00:00+08:00',
+            ended: 'waiting_for_answer',
+          ),
         ];
       await openSchedule(t, scheduleApp(schedule: schedule));
       Finder chip(String text) => find.descendant(
@@ -427,6 +446,8 @@ void main() {
         matching: find.text(text),
       );
       expect(chip('Stopped by weather'), findsOneWidget);
+      expect(chip("You didn't show up"), findsOneWidget);
+      expect(chip('Waiting for your answer'), findsOneWidget);
       // Grey words, as a lesson that is over.
       expect(
         t.widget<Text>(find.text("Beginners' clinic").first).style?.color,

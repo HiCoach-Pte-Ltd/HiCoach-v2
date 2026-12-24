@@ -20,6 +20,8 @@ module Payments
     PAYOUTS_VERSION = "2025-06-30".freeze
 
     CONSENT_PAGES = 20
+    # Of 100 each, in LostHours: more than HiCoach makes in the 7 days a database can go back to the second.
+    LIST_PAGES = 100
 
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
@@ -49,7 +51,8 @@ module Payments
       consent_id = answer["payment_consent_id"] || answer.dig("latest_payment_attempt", "payment_consent_id")
       Intent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"], consent_id: consent_id,
                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
-                 issuer_country: country(card_in(answer.dig("latest_payment_attempt", "payment_method"))))
+                 issuer_country: country(card_in(answer.dig("latest_payment_attempt", "payment_method"))),
+                 captured_cents: (cents(answer["captured_amount"]) if answer["status"] == "SUCCEEDED" && answer["captured_amount"]))
     end
 
     def consent(id) = consent_from(get("/api/v1/pa/payment_consents/#{path_part(id)}"))
@@ -114,14 +117,18 @@ module Payments
     end
 
     # Takes the money from a hold: all of it or less, never more. One Airwallex has already taken
-    # counts as taken (an earlier try whose answer never arrived).
+    # counts as taken: an earlier try whose answer never arrived, or all of it, before HiCoach asked. Then the answer is
+    # the cents it says were taken, or nil when it doesn't say.
     def capture(intent_id, amount_cents)
       post("/api/v1/pa/payment_intents/#{path_part(intent_id)}/capture", request_id: SecureRandom.uuid, amount: amount_cents / 100.0)
       nil
     rescue Unavailable => e
-      raise unless e.code == "invalid_status_for_operation" && intent(intent_id).status == "SUCCEEDED"
+      raise unless e.code == "invalid_status_for_operation"
 
-      nil
+      now = intent(intent_id)
+      raise unless now.status == "SUCCEEDED"
+
+      now.captured_cents
     end
 
     # Lets a hold go. One Airwallex has already cancelled counts as let go.
@@ -162,6 +169,18 @@ module Payments
                   amount_cents: cents(answer["amount"]),
                   reason: (reason["type"].presence || reason["description"]).to_s.first(200).presence,
                   respond_by: time(answer["due_at"]))
+    end
+
+    # shortcut: one page, of the most Airwallex gives. Read the next ones when 1,000 disputes can change in 90 days.
+    # Half a list is Unavailable, as in listed: it would read as if the rest weren't there.
+    def disputes_changed_since(time)
+      found = get("/api/v1/pa/payment_disputes?from_updated_at=#{time.utc.iso8601}&size=1000")
+      items = found["items"] if found.is_a?(Hash)
+      raise Unavailable, "a list that can't be read" unless items.is_a?(Array)
+      raise Unavailable, "more than is read at once" if items.size >= 1000
+
+      # nil for one without an id, so that the others are still heard of.
+      items.map { _1["id"].presence if _1.is_a?(Hash) }
     end
 
     # Saves a coach's Singapore bank account with Airwallex as someone to pay out to, by instant
@@ -225,6 +244,23 @@ module Payments
       raise Unavailable, "more lines than are read at once"
     end
 
+    def payments_made(from:)
+      listed("/api/v1/pa/payment_intents?from_created_at=#{from.utc.iso8601}", size: 100, more: "has_more") { |_, page| "page_num=#{page}" }.map do |item|
+        PaymentMade.new(id: item.fetch("id"), status: item["status"], order_id: item["merchant_order_id"].to_s, customer_id: item["customer_id"],
+                        amount_cents: cents(item["amount"]), taken_cents: cents(item["captured_amount"] || item["amount"]), at: utc(item))
+      end
+    end
+
+    # Its pages have bookmarks in place of numbers, and hold 2,000 unless asked for fewer (Airwallex's Transfers page, 23 Dec 2026).
+    def payouts_made(from:)
+      listed("/api/v1/transfers?from_created_at=#{from.utc.iso8601}", size: 1000, more: "page_after", version: PAYOUTS_VERSION) do |bookmark, _|
+        "page=#{URI.encode_www_form_component(bookmark)}"
+      end.map do |item|
+        PayoutMade.new(id: item.fetch("id"), status: item["status"], request_id: item["request_id"], recipient_id: item["beneficiary_id"],
+                       amount_cents: cents(item["transfer_amount"]), reference: item["reference"], at: utc(item))
+      end
+    end
+
     def attempt_id(intent_id) = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}").dig("latest_payment_attempt", "id")
 
     def balance_cents
@@ -236,14 +272,35 @@ module Payments
 
     private
 
+    # Every page of one of Airwallex's lists, each thing in it once, or Unavailable: half a list would read as if the rest
+    # weren't there. `more` is the field that says whether a page follows. The block is given it and the next page's
+    # number, and says how to ask for that page.
+    def listed(path, size:, more:, version: nil)
+      all = {}
+      asks = nil
+      (1..LIST_PAGES).each do |following|
+        found = get([ path, "page_size=#{size}", asks ].compact.join("&"), version: version)
+        items = found["items"] if found.is_a?(Hash)
+        # A full page that doesn't say whether more follow may have left some out.
+        raise Unavailable, "a list that can't be read" if !items.is_a?(Array) || (items.size >= size && !found.key?(more))
+
+        # Something new moves the others to the next page while this reads, so one can come twice. The later answer counts.
+        items.each { all[it.fetch("id")] = it }
+        return all.values if items.empty? || found[more].blank?
+
+        asks = yield(found[more], following)
+      end
+      raise Unavailable, "more than is read at once"
+    end
+
     # Its times have been seen without a time zone (Airwallex's own example): those are read as UTC.
     def transaction(item)
       Transaction.new(source_id: item["source_id"], type: item["transaction_type"].to_s, currency: item["currency"],
                       amount_cents: cents(item["amount"]), fee_cents: item["fee"] && cents(item["fee"]),
-                      at: ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s))
+                      at: utc(item))
     end
 
-    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
+    def utc(item) = ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s)
 
     # Airwallex gives its reason for a failure as "90101: Invalid account name/number".
     def transfer(answer)

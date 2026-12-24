@@ -66,6 +66,12 @@ module StudentHolidays
     told(lesson.learner) | (lesson.learner.user_id ? [] : [ lesson.payer ].compact)
   end
 
+  # The same about a lesson or a place in a class that is reported or disagreed about. For a place, whoever pays for it and
+  # whoever paid the month that covers it always hear: it is about their money.
+  def self.told_about(subject)
+    told_of(subject) | (subject.is_a?(GroupClassPlace) ? [ subject.payer, subject.month_payer ].compact : [])
+  end
+
   # Every coach the learner has a lesson, a weekly lesson or a class place with, in one fixed order.
   def self.coaches_of(learner)
     ids = Lesson.where(learner_id: learner.id).distinct.pluck(:coach_profile_id) |
@@ -80,5 +86,12 @@ module StudentHolidays
     StudentHoliday.where(learner_id: learner_ids)
                   .where("coach_profile_id IS NULL OR coach_profile_id = ?", coach_profile.id)
                   .where("starts_on <= :d AND ends_on >= :d", d: date).pluck(:learner_id)
+  end
+
+  # Of these dates, the ones the learner isn't away from this coach on, for the times a page suggests: a day they are
+  # away can still be picked, but isn't put first.
+  def self.at_home(dates, learner, coach_profile)
+    away = StudentHoliday.where(learner: learner, coach_profile: [ nil, coach_profile ]).pluck(:starts_on, :ends_on)
+    dates.reject { |date| away.any? { |from, to| date.between?(from, to) } }
   end
 end

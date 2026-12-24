@@ -345,7 +345,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         assert_equal "/account/pay/#{owed.lesson_id}?return_to=%2Faccount%2Fcard", add_card(fake)
         # Not now: the line's reason is this card's, no longer the first one's.
         get "/account/card"
-        assert_select "section.web-ask p", text: /isn't paid: your bank wanted to approve the payment\./
+        assert_select "section.web-ask p", text: /isn't paid: your bank wanted you to approve the payment\./
         assert_select "section.web-ask a", text: "Approve it with your bank"
 
         fake.needs_action = false
@@ -366,6 +366,21 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         get add_card(fake)
         assert_select ".web-error[role=alert]", Copy.refusal("card_hold_unavailable")
         assert_select ".web-fact dt", text: "Visa ending 1111"
+      end
+    end
+  end
+
+  test "Pay now with a card Airwallex itself refuses says to try a different one" do
+    owed_lesson
+    give_card(users(:lisa))
+    refused = ->(*, **) { raise Payments::Unavailable.new("refused", status: 404, code: "resource_not_found") }
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        fake.stub(:confirm_hold, refused) { post "/account/card/pay" }
+        follow_redirect!
+        assert_select ".web-error[role=alert]", "That payment didn't go through. Try a different card."
+        assert_select "button#card-start", "Use a different card"
       end
     end
   end

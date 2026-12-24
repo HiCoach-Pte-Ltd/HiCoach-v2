@@ -1,6 +1,6 @@
 <% user = @page.user %>
 <% content_for :title, user.name %>
-<p class="admin-back"><%= link_to "← Students", admin_students_path(list_as_left("students")) %></p>
+<p class="admin-back"><%= link_to "← Students", admin_students_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
@@ -9,10 +9,22 @@
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
+<%= render "admin/shared/shared_whatsapp", user: user %>
 
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 
 <%= render "admin/shared/account_switch", user: user %>
+<%= render "admin/shared/name", user: user %>
+
+<% if user.parent_needed %>
+  <section class="admin-card" id="parent">
+    <h2 class="admin-subtitle">Under 18 in the old app</h2>
+    <p>At the next sign-in HiCoach asks for a parent, who takes this account over. <%= user.name %> then becomes a student under it.</p>
+    <p class="admin-hint">If the birth date in the old app is wrong and they are 18 or over, stop the question here.</p>
+    <%= button_to "They are 18 or over", parent_question_admin_student_path(user), method: :delete, class: "admin-button admin-button-secondary",
+                  form: { data: { ask: "Is #{user.name} 18 or over? HiCoach stops asking for a parent, and they keep their own sign-in." } } %>
+  </section>
+<% end %>
 
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
@@ -66,7 +78,7 @@
         <% end %>
       <% end %>
     </ul>
-    <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid lessons", admin_unpaid_lessons_path %></p>
+    <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid", admin_unpaid_lessons_path %></p>
   </section>
 <% end %>
 
@@ -190,7 +202,7 @@
     <% if lessons.any? %>
       <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= title %>">
       <table class="admin-table">
-        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th></th><% end %></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th>Actions</th><% end %></tr></thead>
         <tbody>
           <% lessons.each do |lesson| %>
             <tr>
@@ -208,7 +220,7 @@
         </tbody>
       </table>
       </div>
-      <%= cut_short lessons, "last", link_to("Find an older one", admin_lessons_path(q: user.email)) %>
+      <%= cut_short lessons, "last", link_to("Find an older one", admin_lessons_path(person: user.id)) %>
     <% else %>
       <p class="admin-muted"><%= none %></p>
     <% end %>
@@ -233,3 +245,5 @@
 <%= render "admin/shared/phone_notices", user: user %>
 
 <%= render "admin/shared/sign_ins", user: user %>
+
+<%= render "admin/shared/data_copy", user: user %>

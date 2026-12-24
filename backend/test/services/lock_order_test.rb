@@ -376,11 +376,119 @@ class LockOrderTest < ActiveSupport::TestCase
 
   test "the lesson is booked again as her bank takes the money back: no deadlock, and the money is the lesson's" do
     week, message, booked_again = money_that_became_credit
-    # The message looked the credit up before it had the lock, and by then the credit is gone. Airwallex sends it again.
-    assert_equal [ :done, "ActiveRecord::InvalidForeignKey" ], one_then_the_other(LeftOverPayment, :find_by, booked_again, message)
-    message.call
+    # The message looked the credit up before it had the lock, and by then the credit is gone: it looks again under the lock.
+    assert_equal [ :done, :done ], one_then_the_other(LeftOverPayment, :find_by, booked_again, message)
     assert_equal [ "confirmed", "held", 0 ], [ week.reload.status, week.card_payments.where.not(taken_early_at: nil).sole.status, CreditBatch.count ]
     assert_equal [ week ], CardDispute.all.map { _1.card_payment&.lesson }
+  end
+
+  # Both parents leaving, and a booking as an only parent does: ChildrenLocksTest.
+  # --- a child's row, then their lessons and places; the coach, a place in line, then the child's row ------
+
+  def chloe_of(*parents)
+    Learner.create!(name: "Chloe Tan", birth_year: 2016).tap do |chloe|
+      parents.each { GuardianLink.create!(parent: _1, learner: chloe, invited_by: (parents.first unless _1 == parents.first)) }
+    end
+  end
+
+  # What a parent who takes Chloe off their list is told, or :done.
+  def takes_off(parent, chloe)
+    Children.remove(User.find(parent.id), Learner.find(chloe.id))
+    :done
+  rescue Requests::Refused => e
+    e.message
+  end
+
+  # The first is stopped between seeing that Chloe can be taken off the list and doing it; the other then goes as far as
+  # it gets. What each answered.
+  def as_the_child_is_removed(parent, chloe, &other)
+    stopping(Children, :other_parents?, nth: 2, at: [ :first ]) do |places|
+      first = as(:first) { @first = takes_off(parent, chloe) }
+      arrived(places, :first)
+      second = as(:second) { @second = other.call }
+      wait_until("the other is done, or waits") { !second.alive? || waiting_for_a_row.positive? }
+      go_on(places, :first)
+      assert_equal [ :done, :done ], ended(first, second)
+    end
+    [ @first, @second ]
+  end
+
+  def children = Learner.where(user_id: nil).map { |child| child.guardian_links.map { Copy.first_name(_1.parent.name) }.sort }
+
+  test "Ann takes a child off her list as she removes Ben from it on another phone: Ben stays, and she is told" do
+    chloe = chloe_of(@ann, @ben)
+    first, second = as_the_child_is_removed(@ann, chloe) do
+      ParentLinks.remove(ann, Learner.find(chloe.id), @ben.id)
+    rescue Requests::Refused => e
+      e.message
+    end
+    assert_equal [ :done, Copy.not_parent("Chloe Tan") ], [ first, second ]
+    assert_equal [ %w[Ben] ], children
+    assert_empty Notification.where(user: @ben)
+  end
+
+  test "Ben accepts the coach's new time as Ann removes him from the child: the lesson isn't moved, and he is told why" do
+    chloe = chloe_of(@ann, @ben)
+    Requests::Book.new(@ann, @mia, times: [ t("2027-01-07 10:00") ], learner_id: chloe.id, now: now).call
+    accept(@ann, "2027-01-07 10:00")
+    move = Reschedules::Propose.new(mia, anns, starts_at: t("2027-01-07 15:00"), now: now).call
+    @answers = Queue.new
+    go = gate
+    blocker = hold_lock_of(@mia, go)
+    answering = side { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: ben, accept: true, now: now, starts_at: t("2027-01-07 15:00")).call }
+    wait_until("he waits for the coach's lock") { waiting_for_a_coach == 1 }
+    ParentLinks.remove(ann, chloe, @ben.id)
+    go << true
+    assert_equal [ Copy.not_parent("Chloe Tan") ], answers(blocker, answering)
+    assert_equal [ t("2027-01-07 10:00"), "waiting" ], [ anns.starts_at, move.reload.status ]
+  end
+
+  test "Ben cancels, asks to move a lesson, and takes back what waits, as Ann removes him from the child: nothing changes, and he is told why" do
+    chloe = chloe_of(@ann, @ben)
+    booked, waiting = [ "2027-01-07 10:00", "2027-01-08 10:00" ].map do |time|
+      Requests::Book.new(@ann, @mia, times: [ t(time) ], learner_id: chloe.id, now: now).call
+      Lesson.find_by!(starts_at: t(time))
+    end
+    accept(@ann, "2027-01-07 10:00")
+    move = Reschedules::Ask.new(ben, booked.reload, times: [ t("2027-01-07 15:00") ], now: now).call
+    @answers = Queue.new
+    go = gate
+    blocker = hold_lock_of(@mia, go)
+    sides = [ -> { Lessons::CancelByStudent.new(ben, Lesson.find(booked.id), scope: "this_lesson", now: now).call },
+              -> { Reschedules::Ask.new(ben, Lesson.find(booked.id), times: [ t("2027-01-07 17:00") ], now: now).call },
+              -> { Reschedules::TakeBack.new(RescheduleRequest.find(move.id), by: ben, now: now).call },
+              -> { Requests::TakeBack.new(ben, Lesson.find(waiting.id), now: now).call } ].map { side(&_1) }
+    wait_until("they wait for the coach's lock") { waiting_for_a_coach == 4 }
+    ParentLinks.remove(ann, chloe, @ben.id)
+    go << true
+    assert_equal [ Copy.not_parent("Chloe Tan") ] * 4, answers(blocker, *sides)
+    assert_equal [ "confirmed", "waiting_for_coach", [ "waiting" ] ], [ booked.reload.status, waiting.reload.status, RescheduleRequest.pluck(:status) ]
+  end
+
+  test "a child first in line is taken off the list as a place opens: no place is given for them, and neither waits for the other" do
+    chloe = chloe_of(@ann)
+    cat = student("Cat")
+    full = group_class("2027-01-15 10:00", weekly: false)
+    full.update!(capacity: 2)
+    join(full, @ben, cat)
+    GroupClasses::JoinWaitingList.new(full, ann, way: "automatic", child_names: [ "Chloe Tan" ], child_birth_years: [ 2016 ], now: now).call
+    GroupClasses::Leave.new(full, cat, learner_id: own(cat).id, scope: "this_class", now: now).call
+    first, given = as_the_child_is_removed(@ann, chloe) { GroupClasses::GivePlaces.new(GroupClass.find(full.id), now: now).call }
+    assert_equal [ :done, 0 ], [ first, given ]
+    assert_equal [ [], [ @ben ] ], [ children, full.places.confirmed.map(&:payer) ]
+    assert_empty Notification.where(user: @ann)
+  end
+
+  test "a holiday is set for a child as they are taken off the list: it isn't set, and the child isn't found" do
+    chloe = chloe_of(@ann)
+    set = StudentHolidays::Set.new(ann, learners: [ Learner.find(chloe.id) ], starts_on: Date.new(2027, 1, 7), ends_on: Date.new(2027, 1, 8), now: now)
+    first, second = as_the_child_is_removed(@ann, chloe) do
+      set.call
+    rescue ActiveRecord::RecordNotFound => e
+      e.model
+    end
+    assert_equal [ :done, "Learner" ], [ first, second ]
+    assert_empty StudentHoliday.all
   end
 
   # The tables a service has changed or locked rows of while it waits for a coach's lock.
