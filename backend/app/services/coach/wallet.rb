@@ -315,7 +315,9 @@ module Coach
       when "package_credit_used"
         from = earning.package_purchase&.package? == false ? "from credit" : "from a package"
         name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
-      when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
+      when "chargeback"
+        said = earning.card_dispute&.stays_off_though_won? ? "Dispute won, already refunded" : "Disputed payment"
+        name ? "#{said}, #{name}" : said
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
       when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
