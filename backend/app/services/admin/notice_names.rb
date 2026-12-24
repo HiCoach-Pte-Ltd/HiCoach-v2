@@ -100,6 +100,7 @@ module Admin
       "lesson_dispute_lost" => "Payment not coming back",
       "distance_charge_changed" => "Distance charge changed",
       "lesson_place_changed" => "Lesson place changed",
+      "lesson_price_lowered" => "Lesson price lowered",
       "payout_paid" => "Withdrawal paid",
       "payout_failed" => "Withdrawal not paid",
       "payout_held" => "Withdrawal on hold",
