@@ -154,6 +154,50 @@ module Lessons
       assert_not_includes body, "Nothing is charged"
     end
 
+    # Three Fridays of a weekly lesson: true for a week the old app was paid for, false for one it wasn't.
+    def weeks(*paid)
+      series = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:chloe), payer: lisa, weekday: 5,
+                                       start_minute: 10 * 60, duration_minutes: 60, starts_on: Date.new(2026, 12, 18), status: "active", rate_cents: 8000)
+      paid.each_with_index.map do |old, week|
+        starts = t("2026-12-18 10:00") + week.weeks
+        lesson(starts.strftime("%F %R"), recurring_series: series, series_usual_starts_at: starts, paid_in_old_app: old || nil)
+      end
+    end
+
+    def told(lesson, user, kind) = Push::Words.for(Notification.find_by!(user: user, lesson: lesson, kind: kind)).body
+    def preview(lesson, reason) = Coach::CancellationPreview.new(daniel, lesson, scope: "all_later", reason: reason, now: Time.current).call[:outcome].join(" ")
+
+    ALL = "HiCoach gives Lisa back what was paid in the old app for Fri 18 Dec and Fri 25 Dec.".freeze
+    MIXED = "HiCoach gives Lisa back what was paid in the old app for Fri 25 Dec. Lisa isn't charged for the other 2 lessons".freeze
+
+    test "weekly lessons cancelled together: the coach reads what is true of each, before and in the notice" do
+      { [ true, true ] => ALL, [ false, true, false ] => MIXED, [ false, false ] => "Lisa isn't charged" }.each do |paid, said|
+        ActiveRecord::Base.transaction do
+          first = weeks(*paid).first
+          %w[student_asked other].each { assert_includes preview(first, _1), "lessons are cancelled. #{said}" }
+          CancelByStudent.new(lisa, first, scope: "all_later", now: Time.current).call
+          assert_equal "Lisa cancelled Chloe's weekly lessons from Fri 18 Dec on. #{said.delete_suffix('.')}.", told(first, daniel.user, "lesson_cancelled_by_student")
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    test "weekly lessons stopped late: the first counts as late, and the later ones' money goes back" do
+      first = weeks(true, true, false).first
+      travel_to t("2026-12-17 20:00")
+      assert_includes preview(first, "student_asked"), "HiCoach gives Lisa back what was paid in the old app for Fri 25 Dec. Lisa isn't charged for the other lesson;"
+      CancelByStudent.new(lisa, first, scope: "all_later", now: Time.current).call
+      assert_equal "Lisa cancelled Chloe's weekly lessons from Fri 18 Dec on. Counts as Lisa's late cancellation. " \
+                   "HiCoach gives Lisa back what was paid in the old app for Fri 25 Dec.", told(first, daniel.user, "lesson_cancelled_by_student")
+    end
+
+    test "the coach stops weekly lessons: the student reads of each later one whose money goes back" do
+      first = weeks(false, true).first
+      CancelByCoach.new(daniel, first, reason: "other", scope: "all_later", now: Time.current).call
+      assert_includes told(first, lisa, "lesson_cancelled_by_coach"),
+                      "Nothing is charged. The 1 later lesson is cancelled too. Chloe's lesson on Fri 25 Dec was paid for in the old app, so HiCoach gives the money back."
+    end
+
     test "whatever the reason, exactly the cancellations that aren't charged are on the list" do
       booked = lesson
       booked.update!(status: "cancelled")

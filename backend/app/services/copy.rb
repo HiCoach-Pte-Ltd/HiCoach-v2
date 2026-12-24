@@ -650,6 +650,14 @@ module Copy
   # The same for the coach.
   def self.old_app_money_back_to(payer) = "HiCoach gives #{payer} back what was paid for it in the old app."
 
+  # The same where several lessons are cancelled at once: "HiCoach gives Lisa back what was paid in the old app for Fri 18 Dec."
+  def self.old_app_money_back_for(payer, lessons)
+    "HiCoach gives #{payer} back what was paid in the old app for #{lessons.map { day(_1.starts_at) }.to_sentence}."
+  end
+
+  # Then what is said of the rest of them.
+  def self.others_not_charged(payer, count) = "#{payer} isn't charged for the other #{count == 1 ? 'lesson' : "#{count} lessons"}"
+
   # Before a holiday that cancels such a lesson is set: taking the holiday away doesn't bring it back (Lesson#old_app_money_back?).
   OLD_APP_STAYS_CANCELLED = "The lesson stays cancelled, even if the holiday is removed.".freeze
 
