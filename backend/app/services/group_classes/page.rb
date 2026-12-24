@@ -240,11 +240,11 @@ module GroupClasses
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
 
-    # The coach didn't show up, so nothing is to be paid for it. Money that was taken all the same goes back to the card,
-    # unless the bank is dealing with it.
+    # The coach didn't show up, so nothing is to be paid for it. That money taken all the same goes back is in
+    # money_back_line; while the bank is dealing with it, it doesn't.
     def missed_late_line(place)
-      money = Payments::PlaceMoneyBack.line([ place ], @user) || (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place))
-      [ NoShowWords.about(place).student_line(@user), money ].compact.join(" ")
+      checking = CardPayment.still_checking?(place) && Payments::PlaceMoneyBack.line([ place ], @user).nil?
+      [ NoShowWords.about(place).student_line(@user), (CardPayment::STILL_CHECKING if checking) ].compact.join(" ")
     end
     private :late_places, :missed_late_line
 
