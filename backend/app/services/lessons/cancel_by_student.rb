@@ -141,6 +141,7 @@ module Lessons
       series = @lesson.recurring_series
       Notify.record(user: @lesson.coach_profile.user, kind: "lesson_cancelled_by_student", lesson: @lesson, series: series, data: data)
       Family.tell_payer(@lesson, by: @user, change: "cancelled", data: data.except(:note).merge({ cost_line: cost_line }.compact))
+      OtherParents.tell_of("cancelled", @lesson, by: @user, weekly: @scope == "all_later" || nil)
       return unless @scope == "all_later"
 
       Notify.record(user: @user, kind: "series_cancelled_by_student", lesson: @lesson, series: series, data: data.except(:note))

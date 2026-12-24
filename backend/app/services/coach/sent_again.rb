@@ -126,6 +126,10 @@ module Coach
     def student_holiday(learner, starts_on:, ends_on:, waive:, now:)
       set = StudentHoliday.find_by(coach_profile: @coach, learner: learner, starts_on: starts_on, ends_on: ends_on) || return
       return unless set.cancellations.select(&:charged?).all? { _1.waived_at.present? == waive }
+      # The same for a class place it gave up late: waived, it costs nothing.
+      late = GroupClassPlace.where(learner: learner, cancelled_at: set.created_at..).joins(:group_class).where(group_classes: { coach_profile_id: @coach.id })
+                            .select { GroupClasses::LateCancel.late?(_1, now: _1.cancelled_at) }
+      return unless late.all? { _1.late_charge_cents.nil? == waive }
 
       plan = StudentHolidays::Plan.new(@user, learners: [ learner ], starts_on: starts_on, ends_on: ends_on, now: now, except: set, coach: @coach)
       [ set, plan ] if plan.items.empty? && plan.places.empty?

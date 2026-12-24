@@ -77,6 +77,26 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "class_started", error_code
   end
 
+  test "the coach plans another price for a weekly class, and the class says so" do
+    create_class(repeats: true)
+    id = response.parsed_body.dig("group_class", "id")
+    terms = response.parsed_body.dig("group_class", "change_terms")
+    assert_equal [ "Kallang Tennis Centre", nil, "2026-12-27", nil ], terms.values_at("location_name", "starts_on", "earliest_on", "line")
+    change = ->(as: :daniel, **body) { at_sample_time { patch "/api/v1/coach/group_classes/#{id}/terms", params: body, headers: auth(as), as: :json } }
+
+    change.call(rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 8000 } })
+    assert_response :ok
+    terms = response.parsed_body.dig("group_class", "change_terms")
+    assert_equal [ "2026-12-27", [ 8000 ] * 3 ], [ terms["starts_on"], terms["rates"].pluck("hourly_rate_cents") ]
+    assert_match(/\AFrom Wed 30 Dec each student pays S\$120\./, terms["line"])
+    assert_includes response.parsed_body.dig("group_class", "lines"), terms["line"]
+
+    change.call(rates: [ { students: 2, hourly_rate_cents: 8000 } ])
+    assert_equal [ 422, "class_rates" ], [ response.status, error_code ]
+    change.call(as: :other_coach, location_name: "Bishan")
+    assert_response :not_found
+  end
+
   test "the coach changes a class's title and description until it is over, and nobody is told" do
     create_class
     id = response.parsed_body.dig("group_class", "id")
@@ -323,7 +343,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     body = response.parsed_body["group_class"]
     whys = [ { "detail" => "unwell", "label" => "Sick" }, { "detail" => "family_emergency", "label" => "Family emergency" },
              { "detail" => "cant_make_it", "label" => "No longer able to make it" } ]
-    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil, "pays_monthly" => false } ], true,
+    assert_equal [ [ { "learner_name" => "Marcus Tan", "learner_age" => nil, "payer_name" => nil, "pays_monthly" => false, "unpaid_line" => nil } ], true,
                    [ { "scope" => "this_class", "label" => "Cancel this class",
                        "reasons" => [ { "reason" => "other", "label" => "I'm not able to make it", "penalty_line" => nil, "details" => whys } ] } ],
                    "Its student is told, and nobody is charged.", nil ],
