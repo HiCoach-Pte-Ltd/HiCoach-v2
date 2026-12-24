@@ -165,6 +165,44 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ chloe ], Children.of(tom)
   end
 
+  # P53 (waits for Joshua): a shut co-parent doesn't count, so a parent leaving by themselves can't
+  # strand a child with nobody. The only open parent follows the only-parent rule.
+  test "a co-parent leaving can't strand an unused child whose only other parent is shut" do
+    join
+    ethan = Children.add(lisa, name: "Ethan", birth_year: Children.years(now).first, now: now)
+    GuardianLink.create!(parent: tom, learner: ethan)
+    lisa.update!(closed_at: now)
+
+    assert_not Children.other_parents?(tom, ethan), "a shut co-parent doesn't count"
+    assert_difference("Learner.count", -1) { Children.remove(tom, ethan) }
+    assert_not Learner.exists?(ethan.id)
+  end
+
+  test "a co-parent leaving a used child whose only other parent is shut is refused, not stranded" do
+    join
+    ethan = Children.add(lisa, name: "Ethan", birth_year: Children.years(now).first, now: now)
+    GuardianLink.create!(parent: tom, learner: ethan)
+    CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: lisa, learner: ethan, joined_on: Date.new(2026, 12, 12))
+    lisa.update!(closed_at: now)
+
+    assert_not Children.removable?(tom, ethan, now: now)
+    assert_equal "child_in_use", refusal { Children.remove(tom, ethan) }.code
+    assert Learner.exists?(ethan.id)
+  end
+
+  # P53 (waits for Joshua): a co-parent who paid for a lesson keeps the child on their list after they
+  # stop being a parent, so the sentence says that, not that the child comes off their list.
+  test "removing a co-parent who paid says what really happens" do
+    join
+    travel_to(now) { create_confirmed(learner: :chloe, payer: tom, starts_at: now - 2.days, ends_at: now - 2.days + 1.hour, status: "completed") }
+    row = Student::ChildrenPage.new(tom, now: now).children.find { _1.name == "Chloe" }
+    assert row.removable, "nothing still to come, so he can stop being a parent"
+    lines = Student::ChildrenPage.new(tom, now: now).remove_lines(row)
+    assert_match "You stop being Chloe's parent", lines.first
+    assert_match "stays on your list", lines.last
+    assert_no_match(/comes off your list/, lines.join(" "))
+  end
+
   # Tom has paid Daniel for a lesson of Chloe's, so she stays on his list after Lisa removes him.
   def remove_tom_who_paid
     join

@@ -135,7 +135,12 @@ module Children
       CoachStudent.exists?(learner_id: child.id, payer_id: user.id)
   end
 
-  def self.other_parents?(user, child) = child.guardian_links.where.not(parent_id: user.id).exists?
+  # Another parent who can still act: a shut account (closed or switched off) is left out, so a child
+  # with only a shut co-parent left follows the only-parent rule and can't be stranded with nobody
+  # (question P53, waits for Joshua). ParentLinks.parents leaves shut accounts out the same way.
+  def self.other_parents?(user, child)
+    child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.shut.select(:id)).exists?
+  end
 
   # Whether the login can take the child off their list. An only parent: a child who has never had
   # a lesson or class booked. With another parent (ParentLinks): a child they pay for nothing still
