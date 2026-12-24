@@ -118,6 +118,7 @@
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
+                  <input type="hidden" name="held_at" value="<%= withdrawal.held_at.iso8601(6) %>">
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>
@@ -213,6 +214,7 @@
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
+                  <input type="hidden" name="held_at" value="<%= withdrawal.held_at.iso8601(6) %>">
                   <button type="submit" class="admin-link-button">Release</button>
                 <% end %>
               <% else %>
