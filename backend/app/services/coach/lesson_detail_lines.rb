@@ -163,6 +163,8 @@ module Coach
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_no_card
         "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_rest
+        "#{payer} paid for part of the lesson before it was made longer. #{payer} can't book again until the rest is paid, and you're paid for it once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s payment couldn't be held."
       when :out_of_reach

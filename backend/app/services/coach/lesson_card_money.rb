@@ -150,6 +150,7 @@ module Coach
         note = if unpaid.covered? then :unpaid_covered
         elsif unpaid.reason == "needs_approval" then :unpaid_approval
         elsif unpaid.reason == UnpaidCharge::NO_CARD then :unpaid_no_card
+        elsif unpaid.reason == UnpaidCharge::MADE_LONGER then :unpaid_rest
         else @lesson.status == "cancelled" ? :unpaid_declined_cancelled : :unpaid_declined
         end
         return Money.new(state: :unpaid, cents: unpaid.amount_cents, note: note)

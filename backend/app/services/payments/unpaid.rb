@@ -32,6 +32,15 @@ module Payments
       charge
     end
 
+    # What is still owed for a lesson once money taken early has paid its part (TakenEarly.pay_part): recorded, or brought
+    # down when all of it was owed already. Call it inside CoachLock.
+    def self.rest(lesson, payment, now:)
+      charge = record(lesson, payment, now: now, reason: UnpaidCharge::MADE_LONGER) or return
+      charge.with_lock do
+        charge.update!(amount_cents: Lessons::Payment.new(lesson, now: now).card_cents, reason: UnpaidCharge::MADE_LONGER) unless charge.paid?
+      end
+    end
+
     # The same for a student's place in a group class that has ended. payment is nil when the payer
     # has no card left to try. Nil when the place's money has been taken (another run charged it meanwhile).
     def self.record_class(place, payment, now:, reason: nil)
