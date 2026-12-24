@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/lesson/lesson_details.dart';
+import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/read_aloud.dart';
@@ -89,9 +91,7 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
     expect(
-      find.text(
-        'Saved. Nobody pays for this class, and everyone in it is told.',
-      ),
+      find.text(classNoShowSaid(StudentReportKind.noShow, agree: true)),
       findsOneWidget,
     );
   });

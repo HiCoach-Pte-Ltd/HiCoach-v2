@@ -9,9 +9,9 @@ import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 
-/// A student's report in a group class: that the coach didn't show up, or of
-/// the weather. Either answer is for everybody in the class. Both sentences are
-/// the API's.
+/// A student's report in a group class: that the coach didn't show up, or
+/// of the weather. Either answer is for everybody in the class. Both sentences
+/// are the API's.
 class ClassNoShow {
   const ClassNoShow({
     required this.kind,
@@ -61,8 +61,8 @@ Future<Map<String, dynamic>> sendClassNoShowAnswer(
   '${agree ? 'agree' : 'decline'}',
 );
 
-/// What the coach is told once the answer is in. A yes is for the whole class:
-/// nobody pays, and everyone with a place is told.
+/// What the coach is told once the answer is in. A yes is for the whole class,
+/// and everyone with a place is told.
 String classNoShowSaid(StudentReportKind kind, {required bool agree}) =>
     switch ((kind, agree)) {
       (StudentReportKind.weather, true) =>
