@@ -85,6 +85,15 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_nil GroupClasses::Page.new(third, users(:lisa), now: t("2026-12-31 09:00")).change_line&.then { _1[HELD] }
   end
 
+  test "another court called off after money was held: that class keeps the court, and everyone reads so" do
+    change(location_name: "Kallang Tennis Centre", location_detail: "Court 3", starts_on: "2026-12-30")
+    third = @series.group_classes.order(:starts_at).third
+    CardPayment.create!(group_class_place: third.places.first, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")
+    change(at: t("2026-12-29 09:00"), location_name: "Kallang Tennis Centre")
+    assert_equal "Court 3", third.reload.location_detail
+    assert_equal "But on Wed 30 Dec the class is at Kallang Tennis Centre · Court 3, the place it had when money was held for it.", lines.last
+  end
+
   # It moves to Bishan from 30 Dec by the plan. Calling that off on 29 Dec would move it back after the class can be left free.
   test "a planned place called off or replaced after money was held: that class keeps its place, and everyone reads so" do
     change(location_name: "Bishan Sports Hall", starts_on: "2026-12-30")
