@@ -35,6 +35,15 @@ class RetentionTest < ActiveSupport::TestCase
     assert_equal [ 1, 1 ], [ cleared.notices, cleared.pushes ]
   end
 
+  test "a visit to a coach's booking page goes after 2 years" do
+    old, kept = [ now - 2.years - 1.day, now - 2.years + 1.day ].map do |at|
+      BookingPageView.create!(coach_profile: coach_profiles(:daniel), visitor: SecureRandom.uuid, viewed_at: at)
+    end
+
+    assert_equal 1, Retention.clear_old!(now:).page_visits
+    assert_equal [ kept.id ], BookingPageView.where(id: [ old, kept ]).pluck(:id)
+  end
+
   test "chat text goes 2 years after each message; the chat, its block and its reports stay" do
     quiet = chat(now - 2.years - 1.day)
     quiet.update!(blocked_by_coach_at: now - 3.years)
@@ -126,7 +135,7 @@ class RetentionTest < ActiveSupport::TestCase
     logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(StringIO.new).tap { |l| l.formatter = ->(_, _, _, msg) { lines << msg } }
     ClearOldRecordsJob.perform_now
-    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports, 0 chat_blocks, 0 other_reports, 0 sign_ins, 0 staff_actions",
+    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports, 0 chat_blocks, 0 other_reports, 0 sign_ins, 0 staff_actions, 0 page_visits",
                    "Retention: emailed 0 inactive accounts and closed 0" ], lines.grep(/Retention/)
   ensure
     Rails.logger = logger

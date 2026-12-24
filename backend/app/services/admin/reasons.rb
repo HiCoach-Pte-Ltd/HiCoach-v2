@@ -48,6 +48,7 @@ module Admin
     # declined Airwallex's word too, which staff can look up there.
     def self.unpaid(charge)
       return "not charged while the account was switched off" if charge.reason == SwitchedOff::REASON
+      return "the bank wanted the payer to approve the payment" if charge.reason == "needs_approval"
 
       words = charge.why.sub(/\Ayour /, "the ")
       declined = charge.why == UnpaidCharge::DECLINED && charge.reason != "declined"

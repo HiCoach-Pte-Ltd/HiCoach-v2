@@ -145,7 +145,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     tom = tom_headers
     with_payments do
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ { "line" => "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the " \
+      assert_equal [ { "line" => "Your bank wants you to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the " \
                                  "place is given up.",
                        "button" => "Approve the payment", "web_url" => "https://hicoach.app/account/pay/class/#{place.id}" } ], body["approvals"]
 

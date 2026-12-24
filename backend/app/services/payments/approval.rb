@@ -105,7 +105,7 @@ module Payments
         else
           "It is charged when the lesson ends."
         end
-        "Your bank wants to approve this payment with you. Once it has, #{money} is held on your card, not taken. #{rest}"
+        "Your bank wants you to approve this payment. Once you have, #{money} is held on your card, not taken. #{rest}"
       end
     end
 
@@ -121,7 +121,7 @@ module Payments
     def home_line
       return lost_home_line if hold_lost?
 
-      money = "Your bank wants to approve the payment for #{whose} #{noun} on #{when_line}."
+      money = "Your bank wants you to approve the payment for #{whose} #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
 
