@@ -16,7 +16,7 @@ module NoShows
     def self.open?(subject, now:)
       occasion = ForLessonOrClass.occasion(subject)
       now >= occasion.starts_at + MINUTES_IN.minutes && now < occasion.ends_at && NoShowReport.about(subject).new.going? &&
-        !weather?(subject) && !NoShowReport.where.not(status: "withdrawn").about(subject).exists? && !disagreed?(subject)
+        !weather?(subject) && !NoShowReport.where.not(status: "withdrawn").about(subject).exists? && !settled?(subject)
     end
 
     # The coach reported weather, so they were there; or the student's own weather report waits.
@@ -25,10 +25,10 @@ module NoShows
 
       subject.weather_report.present? || Weather.student_report_waiting?(subject)
     end
-    # One sent in the lesson's last second and saved after someone disagreed about it: HiCoach decides then, and the
-    # report would cancel the lesson at midnight whatever was decided.
-    def self.disagreed?(subject) = subject.is_a?(Lesson) && subject.disagreement.present?
-    private_class_method :weather?, :disagreed?
+    # One sent in the lesson's last second and saved after someone disagreed about it, or after the coach gave credit back:
+    # the report would cancel the lesson at midnight whatever HiCoach decided, and on top of the credit.
+    def self.settled?(subject) = subject.is_a?(Lesson) && (subject.disagreement || subject.credit_refund).present?
+    private_class_method :weather?, :settled?
 
     def initialize(user, subject, now:)
       @user = user
