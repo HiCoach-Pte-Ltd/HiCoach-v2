@@ -89,7 +89,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     end
   end
 
-  test "a coach with no phone is emailed when a lesson is cancelled over its payment; the payer's email stays the reminder" do
+  test "a coach with no phone is emailed when a lesson is cancelled for a missing card; the payer's email stays the reminder" do
     lesson = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
     mails = emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }
 
@@ -113,11 +113,18 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     end
   end
 
+  test "a coach isn't emailed when there was a card and the payment couldn't be held" do
+    give_card(users(:marcus))
+    lesson = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
+    assert_empty emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }
+  end
+
   test "a class: the coach is emailed when the place given up was the last one, not while others are in it" do
     clinic = make_class("2026-12-19")
     give_card(users(:marcus))
     GroupClasses::Join.new(clinic, users(:marcus), now: Time.current, myself: true).call
-    first, last = clinic.places.confirmed.order(:created_at).to_a
+    users(:marcus).payment_cards.each { _1.update!(status: "disabled") }
+    last, first = clinic.places.confirmed.partition { _1.payer == users(:marcus) }.map(&:sole)
     assert_empty emails(to: coach.user) { GroupClasses::PlaceLost.new(first, now: Time.current).call }
 
     mails = emails(to: coach.user) { GroupClasses::PlaceLost.new(last, now: Time.current).call }

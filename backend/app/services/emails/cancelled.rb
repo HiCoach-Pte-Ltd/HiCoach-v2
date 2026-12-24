@@ -13,7 +13,7 @@ module Emails
   #
   # To the coach too, by the same rules (Q65), so that nobody waits at a court for a lesson that isn't on:
   #
-  #   lesson_hold_failed          a lesson HiCoach cancelled because no card was saved, or the payment couldn't be held
+  #   lesson_hold_failed          a lesson HiCoach cancelled because no card was saved
   #   class_place_lost            the same for a place in a class, when it was the last one in it
   #
   # shortcut: only the cancellation is emailed, not a lesson that comes back when the holiday is taken away
@@ -50,9 +50,9 @@ module Emails
       when "coach_holiday" then data["skipped_dates"].present?
       when "coach_holiday_changed" then data["cancelled_dates"].present? || data["classes"].present?
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
-      when "lesson_hold_failed" then true
+      when "lesson_hold_failed" then card_missing?(data)
       # Read again as the email goes: somebody may have joined since.
-      when "class_place_lost" then group_class(notification).joined.zero?
+      when "class_place_lost" then card_missing?(data) && group_class(notification).joined.zero?
       end
     end
 
@@ -89,6 +89,9 @@ module Emails
       CancelledMailer.cancelled(untold).deliver_later
       mark(untold, :emailed_at)
     end
+
+    # As the notice words it: no card was saved, and none had been declined.
+    def self.card_missing?(data) = data["no_card"] && !data["card_failed"] && !data["not_approved"]
 
     # The notices of the same cancellation that are neither emailed nor left out yet.
     def self.together(notification)
