@@ -1311,6 +1311,41 @@ module Disagreements
       end
     end
 
+    # M126 with staff's answer on who pays, and with a bank's enquiry HiCoach accepted: the distance charge was never Daniel's.
+    def distance_goes_back
+      LeftOverPayment.record(lesson.card_payments.sole, 1000, LeftOverPayment::DISTANCE)
+      CardRefundsJob.perform_now
+    end
+
+    test "HiCoach sent the distance charge back, and Daniel pays the S$70 given back by hand: all of the S$70 comes off his wallet" do
+      with_payments do |fake|
+        before = wallet_cents
+        teach
+        disagree
+        distance_goes_back
+        by_hand(fake, 7000)
+        decide_seeing(7000, "unchanged", paid_by: "coach")
+        assert_equal [ 7000, before + 7612 - 7000 ], [ @disagreement.reload.by_hand_coach_cents, wallet_cents ]
+      end
+    end
+
+    test "the distance charge's refund failed, and S$30 made at Airwallex was for the bank's enquiry: all of the S$30 comes off Daniel" do
+      with_payments do |fake|
+        before = wallet_cents
+        teach
+        fake.refuse_refund = true
+        distance_goes_back
+        fake.refuse_refund = false
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        travel 1.hour
+        made = by_hand(fake, 3000)
+        travel 1.hour
+        Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
+        assert_equal [ "failed", 0, before + 7612 - 3000 ], [ CardRefund.sole.status, CardDispute.sole.stands_in_cents, wallet_cents ]
+      end
+    end
+
     test "a refund whose answer was lost isn't sent twice" do
       with_payments do |fake|
         teach

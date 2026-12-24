@@ -12,8 +12,7 @@
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - What was taken for a lesson or a class that is owed for, more than is owed by then (Payments::Sync).
-# - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
-#   The first goes back to the card once the place has nothing to pay (card_refund; Payments::PlaceMoneyBack).
+# - A payment for something paid meanwhile (Payments::Sync).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
 class LeftOverPayment < ApplicationRecord

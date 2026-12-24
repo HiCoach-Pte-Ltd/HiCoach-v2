@@ -614,17 +614,20 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       ClassPaymentsJob.perform_now
       assert_equal "cancelled", place.reload.status
       get place_path(place), headers: headers
-      assert_equal taken, body["nothing_line"]
+      # The S$70 goes back by itself (Payments::PlaceMoneyBack): the page has nothing to say of it.
+      gone = "Chloe has no place in this class any more. There is nothing to approve for this class."
+      assert_equal gone, body["nothing_line"]
+      assert_equal [ 7000 ], CardRefund.pluck(:amount_cents)
       lost = Notification.where(kind: "class_place_lost")
       # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
       assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
       assert_empty fake.captured
 
-      LeftOverPayment.sole.update!(settled_at: Time.current)
+      # Settled by staff before the place is given up: the email still can't say that nothing was charged.
+      LeftOverPayment.sole.update!(settled_at: Time.current, card_refund: nil)
+      place.card_payments.sole.update_columns(status: "needs_action", charged_cents: nil, settled_at: nil)
       get place_path(place), headers: headers
-      assert_equal "Chloe has no place in this class any more. There is nothing to approve for this class.", body["nothing_line"]
-
-      # Settled before the place is given up: the email still can't say that nothing was charged.
+      assert_equal gone, body["nothing_line"]
       Notification.where(kind: "class_place_lost").delete_all
       place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
