@@ -105,6 +105,9 @@ void main() {
     await t.tap(find.text('Day'));
     await t.pumpAndSettle();
     await smallPhoneLargeText(t);
+    // The heading scrolls away there and the week is under it.
+    await t.drag(find.byType(NestedScrollView), const Offset(0, -300));
+    await t.pumpAndSettle();
     final heights = {
       for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
         t.getRect(find.text(day)).height.round(),
@@ -424,6 +427,12 @@ void main() {
             end: '2026-12-12T07:00:00+08:00',
             ended: 'stopped_by_weather',
           ),
+          classCard(
+            id: 'c3',
+            start: '2026-12-12T05:00:00+08:00',
+            end: '2026-12-12T06:00:00+08:00',
+            ended: 'missed_by_coach',
+          ),
         ];
       await openSchedule(t, scheduleApp(schedule: schedule));
       Finder chip(String text) => find.descendant(
@@ -431,6 +440,7 @@ void main() {
         matching: find.text(text),
       );
       expect(chip('Stopped by weather'), findsOneWidget);
+      expect(chip("You didn't show up"), findsOneWidget);
       // Grey words, as a lesson that is over.
       expect(
         t.widget<Text>(find.text("Beginners' clinic").first).style?.color,

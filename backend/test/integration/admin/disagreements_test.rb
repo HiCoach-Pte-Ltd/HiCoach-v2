@@ -170,6 +170,29 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "unchanged", disagreement.reload.outcome
   end
 
+  test "someone who approves payouts pays the coach what went back by mistake, once, and the page keeps why" do
+    sign_in_approver
+    disagreement.update!(outcome: "refunded", decision: "All of it.", refunded_minutes: 60, refunded_cents: 8000, decided_at: t("2026-12-12 14:00"),
+                         decided_by: users(:priya))
+    CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 14:00"))
+    assert_includes page, "S$80 came off the coach's wallet."
+    path = make_up_admin_disagreement_path(disagreement)
+    assert_asks path, "Pay S${amount} of HiCoach's money into Daniel Reyes's wallet? This is final. The student keeps what went back."
+
+    post path, params: { amount: "90", reason: "Half was meant." }
+    assert_response :unprocessable_entity
+    assert_includes CGI.unescapeHTML(response.body), "S$80 came off Daniel's wallet for this lesson. Type that much or less."
+    assert_select "details[open] input[name=amount][value='90']"
+
+    post path, params: { amount: "40", reason: "Half was meant." }
+    follow_redirect!
+    text = CGI.unescapeHTML(response.body)
+    [ "HiCoach paid S$40 into Daniel Reyes's wallet.", "HiCoach paid S$40 to the coach, because too much went back:", "Half was meant." ].each { assert_includes text, _1 }
+    assert_select "form[action='#{path}']", count: 0
+    get admin_lesson_path(lesson)
+    assert_includes response.body, "Paid to the coach by HiCoach: too much went back"
+  end
+
   # Lisa closed her account after the lesson was cancelled because Daniel didn't show up; Daniel disagrees.
   test "before S$80 is charged after all, staff read that a closed account isn't charged, and the answer says the same" do
     lesson.update_columns(status: "cancelled", reserved_credit_minutes: 0)
@@ -297,6 +320,25 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes CGI.unescapeHTML(response.body), "S$36 is being sent back to the card again."
     assert_equal "starting", refund.reload.status
     assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
+  end
+
+  test "a distance charge that couldn't go back to the card is listed, and an approver sends it again" do
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 9000,
+                                  charged_cents: 9000, intent_id: "int_left", settled_at: Time.current)
+    left = LeftOverPayment.record(payment, 1000, LeftOverPayment::DISTANCE)
+    left.card_refund.update!(status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    assert_includes Nokogiri::HTML(page).text.squish, "S$10 to Lisa Moh's card, taken before the lesson with Daniel Reyes on Thu 10 Dec 2026, 10:00 am " \
+                                                      "(the distance charge: no trip was made, so nobody has earned it). The coach was never paid it."
+    assert_asks refund_again_admin_left_over_payment_path(left), "Send S$10 back to Lisa Moh's card again? It can't be taken back."
+    post refund_again_admin_left_over_payment_path(left)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$10 is being sent back to the card again."
+    assert_equal "starting", left.card_refund.reload.status
+    # Staff can't also mark it as settled by hand.
+    post settle_admin_left_over_payment_path(left)
+    assert_response :not_found
   end
 
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do

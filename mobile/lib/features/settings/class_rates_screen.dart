@@ -92,8 +92,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Remove these rates?'),
-        content: const Text(
+        title: const HcDialogWords('Remove these rates?'),
+        content: const HcDialogWords(
           "New classes will start with your last class's rates instead. "
           "Classes you've already made keep theirs.",
         ),

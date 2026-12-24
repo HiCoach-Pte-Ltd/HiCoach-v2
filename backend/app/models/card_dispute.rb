@@ -11,6 +11,8 @@
 # - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
 # - refunded_cents: what HiCoach refunded in Airwallex's web app for an enquiry (RFI) it accepted, once staff recorded it
 #   (refund_recorded_by, refund_recorded_at, and Airwallex's ids of them, recorded_refund_ids; Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
+# - enquired_cents: what the bank asked about when HiCoach accepted its enquiry; 0 for any other dispute.
+# - taken_before_ids: the payment's other disputes (airwallex_id) with which the bank had money already when this one came.
 # - no_refund_at, no_refund_by: staff said that no refund is made for it, so a removed coach's payout needn't wait.
 # - ended_by, ended_at, ended_note, ended_as: staff ended an enquiry Airwallex never says the end of, what they checked, and
 #   the stage and status it had then (Payments::Chargeback.end_enquiry!). When the bank goes on after all, it is open again.
@@ -74,12 +76,20 @@ class CardDispute < ApplicationRecord
 
   # What of refunded_cents was off the coach already, for a refund of HiCoach's own that failed and that it stands in for
   # (stood_in_cents, set as staff record it). Nothing any more once that one turns out to have gone through.
-  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.card_refunds.select(&:failed?).sum(&:amount_cents) ].min
+  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.earned_refunds.select(&:failed?).sum(&:amount_cents) ].min
 
   def newly_refunded_cents = refunded_cents - stands_in_cents
 
   # Whether HiCoach refunded the student and the bank hasn't got the money.
   def refunded_by_hicoach? = refunded_cents.positive? && !money_taken?
+
+  # Whether the bank gave back what it took (the dispute won or dropped), and what HiCoach refunded for this enquiry stays off the coach all the same.
+  def stays_off_though_won?
+    return false unless refunded_cents.positive? && off_coach?
+
+    all = card_payment.card_disputes
+    all.all?(&:over?) && all.none?(&:money_taken?) && all.any? { TAKEN_STAGES.include?(_1.stage) && RETURNED_STATUSES.include?(_1.status) }
+  end
 
   # What it holds of the coach's wallet: less than the disputed amount when some of the payment had been refunded.
   def taken_cents = -coach_earnings.sum(&:amount_cents)
@@ -101,6 +111,9 @@ class CardDispute < ApplicationRecord
 
   # Still open, though Airwallex may never say how it ends: an enquiry that was answered, or that ran out of time.
   def may_never_end? = !over? && (status == "EXPIRED" || (stage == "RFI" && status == "CHALLENGED"))
+
+  # Won, or dropped by the bank: the money is HiCoach's again.
+  def returned? = RETURNED_STATUSES.include?(status)
 
   # Of a payment that never became a package or a paid month: the money goes back to the card (Packages::Buy.send_back,
   # GroupClasses::PayMonth.after_failing), and nothing of it was ever the coach's.

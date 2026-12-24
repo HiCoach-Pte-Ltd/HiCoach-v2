@@ -8,6 +8,13 @@ module Payments
     # A lesson that starts just after the cards go on again can begin before the first run looks at it.
     FIRST_RUN_WITHIN = 10.minutes
 
+    # Whether staff had stopped the cards when this lesson started: then CardChargesJob doesn't take it for one the jobs
+    # missed because they were off, which is owed (M163).
+    def self.stopped_at_start?(lesson)
+      Pause.where(cards_stopped: true, started_at: ..lesson.starts_at)
+           .where("ended_at IS NULL OR ended_at >= ?", lesson.starts_at - FIRST_RUN_WITHIN).exists?
+    end
+
     def self.lessons(now:)
       Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", now - LOOKS_BACK).flat_map do |pause|
         during = pause.started_at..(pause.ended_at ? pause.ended_at + FIRST_RUN_WITHIN : now)

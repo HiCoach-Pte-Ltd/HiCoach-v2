@@ -11,18 +11,19 @@ module Payments
   #   each person, which lists every lesson of theirs that needs the card (remind).
   # - The coach sees "card missing" on the lesson (missing_ids).
   #
-  # A lesson that came over as booked and starts within 24 hours of the import, so already past its hold's
-  # deadline, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that
-  # lesson"; paid_at_once). Its payer is asked to pay at once (ask). A missing card, a declined one, an approval the
-  # bank wants or Airwallex being down never cancels it, and what isn't paid when it ends, or when it is cancelled
-  # late, is owed (Payments::Unpaid). It is read from what the import wrote, never from who was told. One moved in
-  # v2 to later than those 24 hours, a week v2 made and a request accepted later keep the rule above.
+  # A lesson that came over as booked and starts within 48 hours of the import, so past its hold's deadline already or
+  # within a day, perhaps at night, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point
+  # in time for that lesson", for the first 24 hours; M116 for the second; paid_at_once). Its payer is asked to pay at
+  # once (ask). A missing card, a declined one, an approval the bank wants or Airwallex being down never cancels it, and
+  # what isn't paid when it ends, or when it is cancelled late, is owed (Payments::Unpaid). It is read from what the
+  # import wrote, never from who was told. One moved in v2 to later than those 48 hours, a week v2 made and a request
+  # accepted later keep the rule above.
   #
   # A card that did move, and that its bank says no to in the 2 weeks after the move, gets the same (Joshua, M122): the
-  # lesson stays until its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for another at once and then
-  # daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold, counts_as_declined?). CardHoldsJob
-  # tries the card again once a day, in case what was wrong was HiCoach's to put right or the money is there now. A place
-  # in a class keeps its own rule: no class came from the old app.
+  # lesson stays until its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for
+  # another at once and then daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold,
+  # counts_as_declined?). CardHoldsJob tries the card again once a day, in case what was wrong was HiCoach's to put
+  # right or the money is there now. A place in a class keeps its own rule: no class came from the old app.
   #
   # Those 2 weeks, for a declined card alone, count from the first row the import wrote (V1Import.minimum(:created_at)).
   # Adding a card stops both the next run: the hold is placed
@@ -31,6 +32,7 @@ module Payments
     KIND = "lesson_card_missing".freeze
     DAYS = 14
     REMIND_HOUR = 10
+    PAID_AT_ONCE_HOURS = 48
 
     def self.ends_at
       first = V1Import.minimum(:created_at)
@@ -67,24 +69,24 @@ module Payments
             .select { cards[_1.payer].nil? && Lessons::Payment.new(_1, now: now).card_cents.positive? }
     end
 
-    # The lessons that came over as booked, starting within 24 hours of the import, and still start within them.
+    # The lessons that came over as booked, starting within PAID_AT_ONCE_HOURS of the import, and still start within them.
     def self.paid_at_once
       Lesson.where("EXISTS (SELECT 1 FROM v1_imports WHERE v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id " \
-                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '24 hours' " \
-                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '24 hours')")
+                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours' " \
+                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours')")
     end
 
     # Whether the lesson goes ahead so: one of those, or one that staff made longer too late to ask for a card first.
     def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id) || MadeLonger.late?(lesson)
 
     # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
-    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob).
+    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob). card_ended as in add_by.
     def self.pay_now(lesson, now)
       declined = declined_payment(lesson)
       return unless declined || PlaceHold.card_for(lesson.payer).nil?
 
       { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents,
-        longer: MadeLonger.at(lesson) && true }.compact
+        longer: MadeLonger.at(lesson) && true, card_ended: (true if !declined && lesson.payer.payment_cards.any?) }.compact
     end
 
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is

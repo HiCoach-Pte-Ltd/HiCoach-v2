@@ -312,7 +312,8 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal [ "completed", "failed" ], [ booked.reload.status, booked.card_payments.sole.status ]
       owed = booked.unpaid_charge
       assert_equal [ sarah, 8000, "issuer_declined", nil ], [ owed.payer, owed.amount_cents, owed.reason, owed.paid_at ]
-      assert_equal %w[lesson_unpaid], Notification.where(lesson: booked).pluck(:kind)
+      # Q68: the coach hears it too.
+      assert_equal({ sarah => "lesson_unpaid", booked.coach_profile.user => "lesson_not_paid_yet" }, Notification.where(lesson: booked).to_h { [ _1.user, _1.kind ] })
 
       # Later runs don't try the card again on their own.
       fake.decline_with = nil
@@ -592,6 +593,66 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal 1, Notification.where(user: sarah, kind: "lesson_unpaid").count
       assert_empty CoachEarning.where(lesson: taught)
     end
+  end
+
+  # The lesson is on Tue 15 Dec, 10 to 11 am, so with no card it is cancelled on Mon 14 Dec at 10 am.
+  def back_at(time)
+    travel_to(t(time)) { [ CardHoldsJob, CardChargesJob ].each(&:perform_now) }
+  end
+
+  def assert_owed_once(taught)
+    2.times { back_at("2026-12-15 11:05") }
+    assert_equal [ "completed", 8000, "no_card" ], [ taught.reload.status, taught.unpaid_charge&.amount_cents, taught.unpaid_charge&.reason ]
+    assert_equal 1, Notification.where(user: sarah, kind: "lesson_unpaid").count
+    assert_empty CoachEarning.where(lesson: taught)
+  end
+
+  test "a lesson with no card, taught because the jobs were off from a day before it, is owed, and paying it pays the coach" do
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "removed")
+    taught = lesson
+    with_payments do
+      back_at("2026-12-14 09:59")
+      assert_equal "confirmed", taught.reload.status
+      assert_owed_once(taught)
+
+      travel_to(t("2026-12-15 12:00")) do
+        give_card(sarah)
+        Payments::Unpaid.pay(sarah, now: Time.current)
+      end
+      assert taught.unpaid_charge.reload.paid?
+      assert_equal [ 7612 ], CoachEarning.where(lesson: taught).pluck(:amount_cents)
+    end
+  end
+
+  test "so is one of a payer moved from the old app who never had a card here" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: sarah.id, created_at: booked_at)
+    taught = lesson
+    with_payments { assert_owed_once(taught) }
+  end
+
+  test "with the jobs back before the lesson starts it is cancelled free, not owed" do
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "removed")
+    late = lesson
+    with_payments do
+      back_at("2026-12-15 09:59")
+      back_at("2026-12-15 11:05")
+    end
+    assert_equal [ "cancelled", "failed_hold", false ], [ late.reload.status, late.cancellation.reason, late.cancellation.charged? ]
+    assert_nil late.unpaid_charge
+  end
+
+  test "a week the coach confirmed, whose payer was never sent the link to accept it, isn't owed" do
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "removed")
+    week = lesson(recurring_series: RecurringSeries.create!(coach_profile: daniel, learner: learners(:sarah_koh), payer: sarah, sport: sports(:tennis),
+                                                            weekday: 2, start_minute: 600, duration_minutes: 60, starts_on: "2026-12-15", status: "active",
+                                                            rate_cents: 8000, coach_confirmed_at: booked_at),
+                  series_usual_starts_at: t("2026-12-15 10:00"))
+    with_payments { back_at("2026-12-15 11:05") }
+    assert_equal "completed", week.reload.status
+    assert_nil week.unpaid_charge
   end
 
   test "a late cancellation that credit paid for in full is left alone once its hold is let go" do
