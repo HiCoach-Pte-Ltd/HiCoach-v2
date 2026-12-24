@@ -168,6 +168,14 @@ module Push
           back ? "/my/classes/#{back.id}" : "/my/home" ]
       end
 
+      # The class started and nobody on its list was given a place any more (GroupClasses::WaitedInVain).
+      def class_wait_passed
+        names = Array(@data["learner_names"])
+        whom = " for #{names.map { _1 == user.name ? 'you' : Copy.first_name(_1) }.to_sentence}" unless names.all? { _1 == user.name }
+        later = " We'll tell you if a place for every week comes free." if @data["every_week"]
+        [ "No place opened in the class", "No place opened#{whom} in #{class_title} on #{Copy.day_time(class_starts)}.#{later}", "/my/home" ]
+      end
+
       def class_wait_ended
         dates = " on #{Copy.day_time(class_starts)}" unless @data["every_week"]
         names = Array(@data["learner_names"])

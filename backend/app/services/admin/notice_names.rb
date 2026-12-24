@@ -69,6 +69,8 @@ module Admin
       "class_place_missed" => "Class place went to the next in line",
       "class_place_open" => "A place is free in a class",
       "class_wait_ended" => "Waiting list closed",
+      "class_wait_passed" => "No place opened in a class",
+      "class_every_week_open" => "A place is free every week in a class",
       "class_needs_approval" => "Approve the payment for a class",
       "class_unpaid" => "Class not paid for yet",
       "class_month_unpaid" => "Pay for the month to keep a class place",
