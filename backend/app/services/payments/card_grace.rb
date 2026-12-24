@@ -18,14 +18,15 @@ module Payments
   # late, is owed (Payments::Unpaid). It is read from what the import wrote, never from who was told. One moved in
   # v2 to later than those 48 hours, a week v2 made and a request accepted later keep the rule above.
   #
-  # A card that did move, and that its bank says no to in the 2 weeks, gets the same (Joshua, M122): the lesson stays until
-  # its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for another at once and then
+  # A card that did move, and that its bank says no to in the 2 weeks after the move, gets the same (Joshua, M122): the
+  # lesson stays until its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for another at once and then
   # daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold, counts_as_declined?). CardHoldsJob
   # tries the card again once a day, in case what was wrong was HiCoach's to put right or the money is there now. A place
   # in a class keeps its own rule: no class came from the old app.
   #
-  # Those 2 weeks count from the first row the import wrote (V1Import.minimum(:created_at)); with no import there are none.
-  # Adding a card stops both the next run: the hold is placed and there is no card missing any more.
+  # Those 2 weeks, for a declined card alone, count from the first row the import wrote (V1Import.minimum(:created_at)).
+  # Adding a card stops both the next run: the hold is placed
+  # and there is no card missing any more.
   module CardGrace
     KIND = "lesson_card_missing".freeze
     # How long a card that did move is asked for again when it is declined (moved_card_failed?).
@@ -90,15 +91,14 @@ module Payments
 
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
     # asked for one. After a moved card was declined: by when it needs another. longer: staff made it longer than its
-    # credit. card_ended: they had one in v2, which
-    # Airwallex says can't be charged any more.
+    # credit. card_ended: they had a card in v2, which Airwallex says can't be charged any more.
     def self.add_by(lesson, now)
       by = { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 }
       if moved_card_failed?(lesson)
         { **by, declined: true } if declined_payment(lesson) || PlaceHold.card_for(lesson.payer).nil?
       elsif waits_for_card?(lesson)
-        why = MadeLonger.at(lesson) ? { longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents } : { card_ended: (true if lesson.payer.payment_cards.any?) }
-        { **by, **why }.compact
+        by[:card_ended] = true if lesson.payer.payment_cards.any?
+        MadeLonger.at(lesson) ? { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents } : by
       end
     end
 

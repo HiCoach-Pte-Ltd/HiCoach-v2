@@ -300,9 +300,9 @@ module Emails
 
     # Why there is no card to hold.
     def no_card
-      return "You have no card saved" if @data["lessons"]&.any? { _1["longer"] }
+      return "Your saved card can't be used any more" if @data["card_ended"]
 
-      @data["card_ended"] ? "Your saved card can't be used any more" : "Your card didn't move over from the old HiCoach app"
+      @data["lessons"].to_a.any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
     end
 
     # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
