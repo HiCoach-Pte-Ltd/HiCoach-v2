@@ -14,6 +14,18 @@ module Credits
 
   def self.today(now) = now.in_time_zone(ZONE).to_date
 
+  # How long an hour past its last day lasts when the coach cancels the lesson it was booked with in time, from the day of
+  # the cancellation (M158, waits for Joshua).
+  KEPT_LASTS = 4.weeks
+  KEPT_SOURCE = "coach_cancelled".freeze
+  # The cancellations that are the coach's: one lesson or later ones cancelled, a holiday, and a coach who didn't show up.
+  KEPT_REASONS = %w[coach coach_holiday coach_no_show].freeze
+
+  def self.kept_until(cancelled_at) = today(cancelled_at) + KEPT_LASTS
+
+  # The same for a cancellation of this reason; nil when an hour past its last day doesn't come back.
+  def self.kept_until_for(reason, cancelled_at) = (kept_until(cancelled_at) if KEPT_REASONS.include?(reason))
+
   # The last day credit added at `added_at` can be booked with.
   def self.given_back_expires_on(added_at) = today(added_at) + GIVEN_BACK_LASTS
 
@@ -76,10 +88,42 @@ module Credits
 
   # The same for the coach's screens, as clauses: "1 h of credit goes back to Lisa's credits", "Lisa's 1 h of credit for
   # the lesson doesn't go back, because it has expired", or both for part of it. Nothing when no credit was reserved.
-  def self.back_clauses(back_minutes, expired_minutes, payer)
+  # kept_until: the coach is the one who cancels, so what has expired goes back as well, to book with until then.
+  def self.back_clauses(back_minutes, expired_minutes, payer, kept_until: nil)
     back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s credits" if back_minutes.positive?
+    return [ back ].compact unless expired_minutes.positive?
+
+    if kept_until
+      kept = back ? "the other #{Copy.duration(expired_minutes)} goes back too" : "#{Copy.credits(expired_minutes)} goes back to #{payer}'s credits"
+      return [ back, "#{kept}, to book with until #{Copy.day(kept_until)}" ].compact
+    end
     left = back ? "the other #{Copy.duration(expired_minutes)}" : "#{payer}'s #{Copy.credits(expired_minutes)}"
-    [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
+    [ back, "#{left} doesn't go back, because it has expired" ].compact
+  end
+
+  # For the student, after "Nothing is charged." for lessons cancelled free: "Your 1 h of credit for the lesson doesn't come
+  # back: it expired on 8 Dec." part: some of it did come back, "The other 30 min doesn't come back: it expired on 8 Dec."
+  # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
+  # Nil when none of it had passed its last day, and for what a removed coach pays back as money: package_paid_back says so.
+  # When the coach cancelled, it does come back: "Your 1 h of credit for the lesson comes back, to book with until 9 Jan.",
+  # and only "comes back." once a booked lesson uses it.
+  def self.gone_line(lessons, now:, part: false, payer: nil)
+    gone = lessons.flat_map do |lesson|
+      ended = lesson.cancellation&.cancelled_at or next []
+      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) && !Packages::PayBack.goes_back?(_1) }
+    end
+    return if gone.empty?
+
+    length = gone.sum(&:minutes)
+    credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
+    kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE, paid_back_minutes: 0).includes(:credit_uses).to_a
+    if kept.any?
+      # Some of it can have gone to a lesson already booked (TopUp): then it isn't there to book with.
+      free = ", to book with#{" until #{expiry_day(kept.map(&:expires_on).max, now)}" unless payer}" if kept.all? { _1.left_minutes == _1.minutes }
+      return "#{credit} comes back#{' too' if part}#{free}."
+    end
+
+    "#{credit} doesn't come back: #{payer ? 'it has expired' : "it expired on #{expiry_day(gone.map { _1.credit_batch.expires_on }.max, now)}"}."
   end
 
   # "3 h of tennis credit, expires 1 Oct"; "3 h of tennis credit, 1 h expires 1 Oct" when only part

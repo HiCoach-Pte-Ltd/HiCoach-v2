@@ -51,7 +51,7 @@ module Packages
     # So what goes back and what the coach keeps always add up to what the coach received.
     def self.split(batch, now:)
       unused = batch.expires_on < Credits.today(now) ? 0 : batch.left_minutes
-      used = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes)
+      used = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes) + Kept.used_minutes(batch.package_purchase)
       Split.new(unused_minutes: unused, back_cents: unused.zero? ? 0 : PayBack.worth(batch, unused),
                 used_minutes: used, owed_cents: kept_cents(batch.package_purchase, used))
     end
@@ -64,7 +64,8 @@ module Packages
       unless purchase.upfront?
         paid = purchase.coach_earnings.where(source: "package_credit_used").group(:lesson_id).sum(:amount_cents)
         used = CreditUse.where(status: "used").joins(:credit_batch).where(credit_batches: { package_purchase_id: purchase.id })
-        return used.sum { [ paid[_1.lesson_id].to_i, purchase.hour_cents * _1.minutes / 60 ].max }
+        return used.sum { [ paid[_1.lesson_id].to_i, purchase.hour_cents * _1.minutes / 60 ].max } +
+               purchase.hour_cents * Kept.used_minutes(purchase) / 60
       end
 
       used_minutes >= purchase.minutes ? purchase.coach_cents : purchase.hour_cents * used_minutes / 60
@@ -138,10 +139,11 @@ module Packages
           minutes += taking.include?(dispute) ? take(dispute, purchase, batch, now) : -give_back(dispute, purchase, batch)
           cents += move_wallet(dispute, purchase, now, smaller)
         end
+        kept = Kept.settle(purchase, taking: taking.any?, now: now)
         owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase, whole_since(purchase, taking)) : 0
         change, owing = owe(purchase, [ owed, 0 ].max)
         tell_coach(purchase, minutes, cents, smaller)
-        tell_payer(purchase, taking.any?, minutes, change, owing)
+        tell_payer(purchase, taking.any?, minutes + kept, change, owing)
       end
     end
 

@@ -11,6 +11,7 @@ module Admin
   # Someone who approves payouts is switched off only by another who does, as they are taken off the
   # staff list (StaffList), so nobody else can shut an approver out of the panel.
   module AccountSwitches
+    # A block runs once the account is off, before anything it has is closed (CoachRemovals.remove).
     def self.off(user, reason:, by:, now:)
       reason = reason.to_s.strip
       raise Refused, "You can't switch off your own account." if user.id == by.id
@@ -32,6 +33,7 @@ module Admin
         Identity::Access.shut!(user, :switched_off_at, now: now)
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, apple_calendar_was_on: apple, created_at: now)
       end
+      yield if block_given?
       SwitchedOff.follow(user, now: now)
       user
     end
