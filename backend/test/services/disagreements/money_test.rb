@@ -1397,7 +1397,7 @@ module Disagreements
       end
     end
 
-    test "Daniel paid what was given back by hand, and then the bank takes all S$80: S$80 is off his wallet in all, and what he gave back stays off when it is won" do
+    test "Daniel paid what was given back by hand, and then the bank takes all S$80: S$80 is off his wallet in all, and nothing once it is won" do
       with_payments do |fake|
         before = wallet_cents
         teach
@@ -1410,14 +1410,16 @@ module Disagreements
         assert_equal before + 7612 - 8000, wallet_cents
         fake.dispute_becomes("dst_1", intent_id: paid.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
         Payments::Chargeback.new("dst_1", now: Time.current).call
-        assert_equal before + 7612 - 4000, wallet_cents
+        # M234 isn't decided: as before staff could say who pays, HiCoach pays the S$40 then.
+        2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
+        assert_equal [ before + 7612, 0 ], [ wallet_cents, @disagreement.reload.by_hand_coach_cents ]
+        assert_operator read("coach"), :end_with?, "HiCoach pays it, so nothing comes off your wallet for it."
       end
     end
 
-    # Staff's answer and the bank's dispute, in both orders: how much is off Daniel's wallet while the bank has the money,
-    # and once it is won.
-    [ [ 8000, "coach", 8000, 4000 ], [ 5000, "coach", 8000, 4000 ], [ 3000, "coach", 7000, 4000 ],
-      [ 8000, "hicoach", 8000, 0 ], [ 5000, "hicoach", 5000, 0 ] ].each do |disputed, paid_by, off, off_when_won|
+    # Staff's answer and the bank's dispute, in both orders: how much is off Daniel's wallet while the bank has the money.
+    # Once it is won, nothing (M234 isn't decided).
+    [ [ 8000, "coach", 8000 ], [ 5000, "coach", 8000 ], [ 3000, "coach", 7000 ], [ 8000, "hicoach", 8000 ], [ 5000, "hicoach", 5000 ] ].each do |disputed, paid_by, off|
       %w[decided disputed].each do |first|
         test "S$40 given back by hand that #{paid_by} pays and a dispute of S$#{disputed / 100}, #{first} first: the same comes off Daniel" do
           with_payments do |fake|
@@ -1434,10 +1436,10 @@ module Disagreements
             assert_equal before - off, wallet_cents
             assert_match(/never more than the payment comes off your wallet/, read("coach")) if paid_by == "coach"
             bank.call("WON")
-            assert_equal before - off_when_won, wallet_cents
-            assert_operator read("coach"), :end_with?, paid_by == "coach" ? "It comes off your wallet." : "nothing comes off your wallet for it."
+            assert_equal before, wallet_cents
+            assert_operator read("coach"), :end_with?, "nothing comes off your wallet for it."
             bank.call("LOST")
-            assert_equal before - off, wallet_cents
+            assert_equal before - disputed, wallet_cents
           end
         end
       end
@@ -1558,23 +1560,6 @@ module Disagreements
     end
 
     # M140 with M177.
-    test "Daniel paid the S$80 given back by hand, HiCoach made up S$40 of it, and the bank takes the S$80 too: S$80 is off Daniel in all" do
-      with_payments do |fake|
-        before = wallet_cents
-        teach
-        disagree
-        by_hand(fake, 8000)
-        decide_seeing(8000, "unchanged", paid_by: "coach")
-        make_up("40")
-        assert_equal before + 7612 - 4000, wallet_cents
-        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
-        2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
-        assert_equal before + 7612 - 8000, wallet_cents
-        assert_equal "S$40 of it off the coach's wallet; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
-      end
-    end
-
-    # M126 with staff's answer on who pays, and with a bank's enquiry HiCoach accepted: the distance charge was never Daniel's.
     def distance_goes_back
       LeftOverPayment.record(lesson.card_payments.sole, 1000, LeftOverPayment::DISTANCE)
       CardRefundsJob.perform_now
@@ -1766,6 +1751,27 @@ module Disagreements
         # Decided again, with the cover seen: it comes off his wallet.
         decide("refunded-60")
         assert_equal [ before, "nobody" ], [ wallet_cents, owed.reload.paid_to ]
+      end
+    end
+
+    # M140 with M177.
+    test "Daniel paid the S$80 given back by hand, HiCoach made up S$40 of it, and the bank takes the S$80 too: S$80 is off Daniel in all" do
+      with_payments do |fake|
+        before = wallet_cents
+        teach
+        disagree
+        by_hand(fake, 8000)
+        decide_seeing(8000, "unchanged", paid_by: "coach")
+        make_up("40")
+        assert_equal before + 7612 - 4000, wallet_cents
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+        2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
+        assert_equal before + 7612 - 8000, wallet_cents
+        assert_equal "S$40 of it off the coach's wallet; HiCoach bears S$40", Payments::Chargeback.note(CardDispute.sole)
+        # Won: what Daniel paid of it comes back, and the S$40 HiCoach made up isn't paid to him twice.
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+        2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
+        assert_equal before + 7612, wallet_cents
       end
     end
   end
