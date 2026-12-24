@@ -92,6 +92,16 @@ module Push
         [ "Withdrawal not paid", "#{Copy.money(cents)} to your #{@data.fetch('bank_account')} couldn't be paid#{what}", "/wallet" ]
       end
 
+      # Staff hold a withdrawal back, or let it go (Payouts::Hold). Why is staff's own note.
+      def payout_held
+        [ "Withdrawal on hold", "Your withdrawal of #{Copy.money(@data.fetch('amount_cents'))} is on hold while HiCoach checks it. " \
+                                "You don't need to do anything. We tell you when it goes on.", "/wallet" ]
+      end
+
+      def payout_released
+        [ "Withdrawal goes on", "Your withdrawal of #{Copy.money(@data.fetch('amount_cents'))} is no longer on hold. #{@data.fetch('standing')}.", "/wallet" ]
+      end
+
       # HiCoach's fee changes, or a change is off: the email's words (Fees::Told), told to every coach.
       def fee_change = [ Fees::Told.title(@kind, @data), Fees::Told.lines(@kind, @data).join(" "), "/wallet" ]
       def fee_change_cancelled = fee_change

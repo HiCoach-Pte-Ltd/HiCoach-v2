@@ -1,6 +1,6 @@
 module Payouts
   # Staff hold a coach's payout back from the list, with a reason, and release it later (decided
-  # 9 Dec 2026). Only one that isn't with Airwallex can be held or released.
+  # 9 Dec 2026). The coach is told both times, without the reason. Only one that isn't with Airwallex can be held or released.
   class Hold
     def initialize(withdrawal, by:, now:)
       @withdrawal = withdrawal
@@ -18,14 +18,25 @@ module Payouts
         raise Admin::Refused, "That payout is held back already." if @withdrawal.held?
 
         @withdrawal.update!(held_at: @now, held_by: @by, held_reason: reason)
+        tell_coach("payout_held")
       end
     end
 
     def release!
-      change { @withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil) }
+      change do
+        was_held = @withdrawal.held?
+        @withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil)
+        tell_coach("payout_released", standing: Coach::Wallet.new(@withdrawal.coach_profile, now: @now).standing(@withdrawal)) if was_held
+      end
     end
 
     private
+
+    # A coach whose account is off is told nothing: staff talk to them.
+    def tell_coach(kind, **more)
+      coach = @withdrawal.coach_profile.user
+      Notify.record(user: coach, kind: kind, data: { amount_cents: @withdrawal.amount_cents, **more }) unless Identity::Access.refused?(coach)
+    end
 
     def change
       CoachLock.with(@withdrawal.coach_profile) do

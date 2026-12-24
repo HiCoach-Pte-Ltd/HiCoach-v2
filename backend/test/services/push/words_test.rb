@@ -100,7 +100,7 @@ class Push::WordsTest < ActiveSupport::TestCase
       author_name: "Lisa Moh", stars: 5
     }
     # Kinds that read a key in a shape of their own.
-    only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+    only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "payout_released" => { standing: "To be paid on Sun 20 Dec" }, "class_place_missed" => { reason: "declined" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
     only.merge!("fee_change" => rules, "fee_change_cancelled" => rules)
