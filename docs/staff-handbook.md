@@ -88,6 +88,7 @@ the people to ask.
 | Change the fee | Change a booked lesson, make credit last longer |
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
+| Make a copy of somebody's data | |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. A child has no page:
@@ -212,7 +213,8 @@ HiCoach has no button for "refund this person". What works depends on when they 
 | The lesson hasn't started | They cancel it in the app. It shows what is charged, if anything, before they confirm. |
 | Up to 48 hours after the lesson ended | They press "Report" on the lesson. It becomes a disagreement, and an approver can send all or part back. See [the next section](#5-the-two-disagree-about-a-lesson). |
 | Up to 2 weeks after the lesson | The coach can press "Give credit back" on the lesson in the app. The student gets credit with that coach, not money. |
-| Later than that | Nothing in the panel does it. |
+| Later than 48 hours, and a card paid | An approver opens the lesson and uses "Give money back": pick how much, type why, press "Give it back". HiCoach pays it, the coach keeps the pay, and both sides read what was typed. It can be done once for a lesson. **Can't be undone.** |
+| Later than 2 weeks, and credit paid | Nothing in the panel does it. |
 | Unused hours of a package | Nothing in the panel does it for one student. "Extend" on their page gives them longer to use it. |
 | A place in a group class | Nothing in the panel does it by hand. |
 
@@ -401,7 +403,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
 | "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
-| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. When a WhatsApp number is on more than one account, the person's page names the other account with a link, its email and "(closed)" if it is closed, so you can jump to it (waits for Joshua's yes to P45). Families share numbers. Only when the name and email show it is the same person, tell them about the other account. Otherwise say nothing of it: a number alone doesn't make two accounts the same person's. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
@@ -565,17 +567,27 @@ sport, or the card paid only the distance charge. "Credit and cards" on the same
 
 ## 17. Someone asks for a copy of their data
 
-The panel has no button that makes a copy. The privacy policy sends such questions to hello@hicoach.app.
+The privacy policy sends such questions to hello@hicoach.app. **Who may make the copy:** an approver.
 
 1. Be sure it is really them: the question comes from the email address on their page. If it doesn't, ask them to
    write again from that address.
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
-3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
+3. If they want a copy, open their page and go to "A copy of their data" at the end. Press "Make a copy". A file is saved on
+   your computer.
+4. Open the file and read it. It holds their details, children, lessons, payments and the chat messages they wrote. HiCoach
+   puts nobody else's name in it, but their own messages can name somebody, and so can the name of a sport a coach
+   added. If one does, ask Joshua before you send it.
+5. Send the file to the email address on their page, and nowhere else. Then delete it from your computer.
+6. For a correction or a deletion, tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other
+   people are in them.
 
-**What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
-email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
+The Staff page keeps who made a copy, of whose data, and when. The person isn't told by HiCoach.
 
-**Not settled, ask Joshua:** what a copy holds, who makes it, and by when (P31).
+**What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
+Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
+keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
+
+**Not settled, ask Joshua:** by when a copy must be sent.
 
 ## 18. The other pages
 

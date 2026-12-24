@@ -49,7 +49,7 @@ class StudentAmountShownTest < ActionDispatch::IntegrationTest
       assert_empty fake.held
 
       now = details(times: [ SUNDAY, WEDNESDAY ])
-      assert_equal [ 18_000, "S$180 is held on your card, not taken. Free to cancel until 24 hours before." ], now.values_at("shown_cents", "money_line")
+      assert_equal [ 18_000, "Daniel has to accept first. S$180 is held on your card, not taken. Free to cancel until 24 hours before." ], now.values_at("shown_cents", "money_line")
       book(times: [ SUNDAY, WEDNESDAY ], shown_cents: now["shown_cents"])
       assert_response :ok
       assert_equal [ 9000, 9000 ], asked.flat_map(&:card_payments).map(&:amount_cents)
@@ -82,7 +82,7 @@ class StudentAmountShownTest < ActionDispatch::IntegrationTest
       dearer
       book(times: [ SUNDAY ], shown_cents: 8000)
       asking = body.dig("error", "asking")
-      assert_equal [ 9000, "S$90 is held on your card, not taken. Free to cancel until 24 hours before." ], asking.values_at("shown_cents", "money_line")
+      assert_equal [ 9000, "Daniel has to accept first. S$90 is held on your card, not taken. Free to cancel until 24 hours before." ], asking.values_at("shown_cents", "money_line")
       give_card(lisa)
       book(times: [ SUNDAY ], shown_cents: asking["shown_cents"])
       assert_response :ok
