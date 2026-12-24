@@ -268,7 +268,7 @@ Forgotten password, step one: asks for a code by email. No sign-in is needed.
 
 Body: `{"email": "..."}` (matched ignoring case and spaces)
 
-`202` `{"code_digits": 8, "code_lasts_minutes": 15, "password_min_length": 8}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (8 digits, good for 15 minutes, once; a new code replaces the one before). An account HiCoach has switched off gets the same answer and no email. The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
+`202` `{"code_digits": 8, "code_lasts_minutes": 15, "password_min_length": 8}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password, or that was moved from the old app without one and has no Google or Apple linked, is emailed a code (8 digits, good for 15 minutes, once; a new code replaces the one before). An account HiCoach has switched off gets the same answer and no email. The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
 
 `429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 200 asks from one connection in an hour. The app and hicoach.app share the count. A connection is an IPv4 address or an IPv6 /64.
 
