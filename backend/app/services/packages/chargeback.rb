@@ -93,6 +93,7 @@ module Packages
           cents += move_wallet(dispute, purchase, now)
         end
         change, owing = owe(purchase, taking.any? ? split(batch, now: now).owed_cents : 0)
+        move_fee(purchase, taking.any?, now)
         tell_coach(purchase, minutes, cents)
         tell_payer(purchase, taking.any?, minutes, change, owing)
       end
@@ -184,6 +185,12 @@ module Packages
       change
     end
 
+    # Makes the fee the coach's yearly statement shows match (M237): while the bank has the whole payment HiCoach keeps none.
+    def self.move_fee(purchase, taking, now)
+      change = (taking ? -purchase.fee_so_far_cents : 0) - purchase.fee_changes.sum(:amount_cents)
+      purchase.fee_changes.create!(amount_cents: change, changed_at: now) unless change.zero?
+    end
+
     # Makes what the student owes for the used credit match: cents in all while the bank has the
     # money, nothing once it is back. What they have paid stays paid and counts towards it, so only
     # the rest is owing, in one charge. Returns [ the change in what is owing, what is owing now ].
@@ -225,6 +232,6 @@ module Packages
       { purchase_id: purchase.id, hours: purchase.hours, credit_title: (purchase.title unless purchase.package?), sport_name: purchase.sport.name,
         price_cents: (purchase.card_payment || purchase).charged_cents }.compact
     end
-    private_class_method :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
+    private_class_method :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :move_fee, :owe, :tell_coach, :tell_payer, :package_data
   end
 end

@@ -16,6 +16,8 @@ class CoachEarning < ApplicationRecord
 
   SOURCES = %w[lesson_charge cancellation_charge class_charge class_month package_upfront package_credit_used package_credit_expired chargeback
                chargeback_returned refund package_paid_back promo_code promo_code_returned].freeze
+  # The coach's part of a package's price.
+  PACKAGE_SOURCES = %w[package_upfront package_credit_used package_credit_expired].freeze
 
   # When an earning counts, for the monthly figures and the yearly statement (Joshua, 23 Dec 2026): money taken as a
   # lesson or class ended (at_end?) counts from its start, so 11:00 pm to midnight on 31 December is December's, though

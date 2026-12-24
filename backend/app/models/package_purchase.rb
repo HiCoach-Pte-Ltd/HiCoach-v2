@@ -47,6 +47,7 @@ class PackagePurchase < ApplicationRecord
   # had used (Packages::Chargeback).
   has_many :card_disputes, dependent: :restrict_with_exception
   has_many :unpaid_charges, dependent: :restrict_with_exception
+  has_many :fee_changes, class_name: "PackageFeeChange", dependent: :delete_all
   # Auto-renew (Packages::Renew): the purchase this one renewed, and the latest try at renewing it.
   belongs_to :renewed_from, class_name: "PackagePurchase", optional: true
   has_one :renewal, -> { order(created_at: :desc) }, class_name: "PackagePurchase", foreign_key: :renewed_from_id,
@@ -97,6 +98,27 @@ class PackagePurchase < ApplicationRecord
 
   # What the coach receives for it in all.
   def coach_cents = package? ? fee.package_coach_receives_cents(charged_cents, hours) : fee.coach_receives_cents(charged_cents)
+
+  # { earning id => cents }: what the student paid for each of the coach's payments out of it, in step with what the coach
+  # has received, so the parts add up to exactly what the student paid. entries: all its CoachEarnings, the first first.
+  def paid_shares(entries)
+    return {} unless coach_cents.positive?
+
+    so_far = 0
+    price = ->(received) { Rational(received * charged_cents, coach_cents).round }
+    entries.to_h do |entry|
+      share = price[so_far + entry.amount_cents] - price[so_far]
+      so_far += entry.amount_cents
+      [ entry.id, share ]
+    end
+  end
+
+  # HiCoach's fee on what the coach has been paid out of it so far.
+  def fee_so_far_cents
+    entries = coach_earnings.order(:earned_at, :created_at, :id).to_a
+    shares = paid_shares(entries)
+    entries.select { CoachEarning::PACKAGE_SOURCES.include?(_1.source) }.sum { shares.fetch(_1.id, _1.amount_cents) - _1.amount_cents }
+  end
 
   # One hour of its credit, to the coach: rounded down to the cent (spec, "Rounding a credit's value").
   def hour_cents = coach_cents * 60 / minutes
