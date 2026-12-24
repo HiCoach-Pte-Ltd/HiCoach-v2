@@ -1913,6 +1913,8 @@ All of these are merged, except where it says "not merged yet".
   to take the money back. On the lesson's page Lisa now reads "S$130 charged to Dan's card, S$130 taken back by the bank". So she learns about something
   between Dan, his bank and HiCoach. The same goes for money that Dan's bank took early and that paid for nothing: before the lesson Lisa also reads
   "HiCoach is asked to settle the other S$80". Recommended: Lisa reads only "S$130 charged to Dan's card", and Dan goes on reading all of it. No amount changes.
+  Your answer also covers one more line. When the coach cancels while Dan's bank has the money for an hour that comes back for 4 weeks (M158), Lisa still reads
+  "1 of Dan's credits refunded", which isn't true then.
   Nothing is changed until you answer.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
@@ -3621,6 +3623,12 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S584. An hour of credit with a coach whom HiCoach removed** (#1833). The lesson's page says "can't be used: Daniel is no longer on HiCoach", and no longer until when to book with it. Whether she gets money for it is M246.
 - **S585. Two people on one lesson link, as the first one's bank screen opens.** If the second gets the lesson in that moment, the first
   one's screen no longer opens, and they are told to try again in a minute. Before, their bank could take the money for nothing.
+- **S586. A price rise pressed again after midnight** (#1861, about money). The first press was saved and its answer got lost. The second press now shows what was saved. It said to pick a later day. Nobody pays anything else or from another day, and nobody is told twice. Any other rise still needs its 14 days.
+- **S587. A holiday that has started, removed twice** (#1861). The second press reads as removed, or "That holiday isn't on your list any more." on hicoach.app. It said that the holiday was over.
+- **S588. A chat page on hicoach.app after signing out** (#1859, about privacy). It can't go live again once that browser has signed out. For up to a minute it still could.
+- **S589. A lesson cancelled while the bank has the payment for its package** (#1866, #1869). The coach reads "Sarah's 1 h of credit didn't come back, because the bank took back the payment for it". Sarah reads "Your 1 h of unused credit can't be booked: your bank took back the payment for the package." If HiCoach wins, both read "1 credit refunded". A child's other parent reads what they read before (P57).
+- **S590. "HiCoach settles the other S$80 with Sarah"** (#1866) also shows on the coach's page beside a refund or a question from the bank. It is left out while the bank has some of that money.
+- **S591. "HiCoach is asked to settle the other S$80"** (#1869), on the payer's page, leaves out what their bank has taken back. If the bank took S$40 of it, it reads "the other S$40".
 
 ### Seen on 24 Dec, and left for now
 
