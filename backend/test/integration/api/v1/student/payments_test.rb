@@ -619,13 +619,14 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal gone, body["nothing_line"]
       assert_equal [ 7000 ], CardRefund.pluck(:amount_cents)
       lost = Notification.where(kind: "class_place_lost")
+      assert_equal [ nil, nil ], lost.map { _1.data["taken_cents"] }
       # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
       assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
       assert_empty fake.captured
 
       # Settled by staff before the place is given up: the email still can't say that nothing was charged.
       LeftOverPayment.sole.update!(settled_at: Time.current, card_refund: nil)
-      place.card_payments.sole.update_columns(status: "needs_action", charged_cents: nil, settled_at: nil, updated_at: 1.day.ago)
+      place.card_payments.sole.then { _1.update_columns(status: "needs_action", charged_cents: nil, settled_at: nil, updated_at: _1.created_at) }
       get place_path(place), headers: headers
       assert_equal gone, body["nothing_line"]
       Notification.where(kind: "class_place_lost").delete_all

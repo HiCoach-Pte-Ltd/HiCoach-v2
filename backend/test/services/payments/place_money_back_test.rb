@@ -59,6 +59,17 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_includes Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map(&:label), "Left over, goes back to the card"
   end
 
+  test "a charge asked for less without hearing back, and Airwallex had taken all that was held: all of it goes back" do
+    ClassPaymentsJob.perform_now
+    payment = @place.card_payments.sole
+    assert_equal [ "held", 6000 ], payment.values_at(:status, :amount_cents)
+    payment.update!(charged_cents: 4000)
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 6000 ]
+    leave
+    assert_all_back(payment)
+  end
+
   test "her bank is asked about it after it went back: staff read that it was sent back already" do
     payment = taken
     leave
@@ -83,6 +94,34 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_match(/so the place is given up\. The S\$60 already taken from your card goes back to it\./, Emails::UrgentClass.new(told).message.lines.first)
     assert_no_match(/checking|charged/, Notification.find_by!(user: daniel.user, kind: "class_place_lost").body)
     assert_all_back(payment)
+  end
+
+  test "the place is given up while her bank has the money: nothing goes back by itself, so the email names it" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    travel_to t("2026-12-15 08:00")
+    GroupClasses::PlaceLost.new(@place, now: Time.current).call
+    told = Notification.find_by!(user: sarah, kind: "class_place_lost")
+    assert_match(/But S\$60 was taken from your card for it\. HiCoach is sorting it out\.\z/, Emails::UrgentClass.new(told).message.lines.first)
+    3.times { jobs }
+    assert_empty sent_back
+  end
+
+  test "its record is closed while she still owes for the place: it isn't sent, as it can pay that, and goes back once that is paid another way" do
+    payment = taken
+    travel_to t("2026-12-15 20:00")
+    leave
+    travel_to t("2026-12-16 09:05")
+    owed = UnpaidCharge.create!(group_class_place: @place, payer: sarah, amount_cents: 6000, reason: "declined")
+    payment.update!(status: "released", settled_at: Time.current)
+    2.times { Payments::PlaceMoneyBack.call(now: Time.current) }
+    assert_equal [ 0, 1 ], [ CardRefund.count, LeftOverPayment.open.count ]
+
+    owed.update!(paid_at: Time.current)
+    2.times { Payments::PlaceMoneyBack.call(now: Time.current) }
+    assert_equal [ [ payment.id, 6000 ] ], CardRefund.pluck(:card_payment_id, :amount_cents)
+    assert_equal "returned", payment.reload.status
   end
 
   test "somebody gave it back at Airwallex by hand first: HiCoach doesn't send it a second time, and staff look at it" do
@@ -113,7 +152,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     jobs
     assert_empty sent_back
     left = LeftOverPayment.open.sole
-    assert left.with_the_bank?
+    assert left.why_not_settle
     assert_match(/\ASarah disputed this payment with the bank \(see Disputes\)\. Wait until the dispute is over/, left.bank_note)
 
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 6000)
@@ -131,7 +170,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
       jobs
       assert_empty sent_back
       left = LeftOverPayment.open.sole
-      assert_equal [ note, false ], [ left.bank_note, left.with_the_bank? ]
+      assert_equal [ note, nil ], [ left.bank_note, left.why_not_settle ]
     end
   end
 
@@ -160,6 +199,26 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     # Given up a second time, only the new hold is let go: the S$60 of before isn't promised again.
     travel 1.hour
     assert_equal "The place is cancelled. Daniel has been told.", GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
+  end
+
+  test "she joins again after it went back, and the card says no at the end of the class: her page and History name what is still to pay" do
+    @class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    give_card(users(:marcus))
+    payment = taken
+    leave
+    assert_all_back(payment)
+    @place.reload.update!(status: "confirmed")
+    ClassPaymentsJob.perform_now
+    @bank.intent_becomes(@place.card_payments.find_by!(status: "held").intent_id, "CANCELLED")
+    @bank.decline_with = "card_declined"
+    travel_to t("2026-12-16 09:05")
+    3.times { jobs }
+    owed = UnpaidCharge.owing.find_by!(group_class_place: @place)
+    line = -> { Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).then { [ _1.call, _1.short ] } }
+    assert_equal [ "S$60 charged to your card, S$60 is going back, S$60 not paid yet", "S$60, S$60 going back, S$60 to pay" ], line.call
+
+    owed.update!(paid_at: Time.current, paid_to: "hicoach")
+    assert_equal [ "S$60 charged to your card, S$60 is going back, S$60 paid to HiCoach", "S$60, S$60 going back, S$60" ], line.call
   end
 
   test "she gives up the place late: the money pays for that after the class, on a card that says no by then too, and nothing goes back" do
@@ -201,6 +260,20 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     travel_to t("2026-12-16 09:05")
     assert_all_back(payment)
     assert_not_nil @class.reload.settled_at
+  end
+
+  test "rain, it went back, and then her bank is asked about it: the class's screen says nothing of Daniel's wallet, which it never was in" do
+    payment = taken
+    travel_to t("2026-12-16 08:05")
+    @class.update!(weather_stopped_at: @class.starts_at, weather_played_minutes: 0)
+    travel_to t("2026-12-16 09:05")
+    assert_all_back(payment)
+    %w[REQUIRES_RESPONSE LOST].each do |status|
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      assert_equal [ nil ], GroupClasses::Details.call(@class.reload, now: Time.current)[:students].pluck(:dispute_line)
+    end
+    assert_empty CoachEarning.where(group_class_place: @place)
   end
 
   test "Daniel didn't show up: it goes back, once, and the class is settled" do

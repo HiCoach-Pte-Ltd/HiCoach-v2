@@ -780,6 +780,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       place.card_payments.where(status: "held").update_all(status: "released")
       travel_to(t("2026-12-22 08:00")) { GroupClasses::PlaceLost.new(place, now: Time.current).call }
       told = Notification.where(kind: "class_place_lost")
+      assert_equal [ nil, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
       mail = Emails::UrgentClass.new(told.find_by!(user: lisa)).message.lines.join(" ")
       assert_includes mail, "The S$60 already taken from your card goes back to it."
       assert_not_includes mail, "Nothing was charged"

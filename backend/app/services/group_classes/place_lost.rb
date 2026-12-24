@@ -50,10 +50,8 @@ module GroupClasses
 
     # The money their card paid for the place where it was only to be held, the one staff haven't settled first. Not what
     # went back already, from when they had the place before.
-    def money_taken
-      LeftOverPayment.where(card_refund_id: nil).joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
-                     .order(settled_at: :desc).first
-    end
+    def money_taken = left_over.order(settled_at: :desc).first
+    def left_over = LeftOverPayment.where(card_refund_id: nil).joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
 
     def member
       @member ||= @class.group_class_series&.members&.confirmed&.find_by(learner_id: @place.learner_id)
@@ -85,7 +83,10 @@ module GroupClasses
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !known : @unsure, taken_settled: known || false,
                                                    joined: @class.joined, capacity: @class.capacity, for_everyone: (true if @place.starter?))
-      [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      # It doesn't go back by itself: the student's bank is dealing with it.
+      money = @taken && !known ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
+      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
+      Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
       OtherParents.tell_of_class("cancelled", @class, [ OtherParents.place(@class, learner: @place.learner, payer: @place.payer) ], weekly: weekly_ended || nil)
     end
   end

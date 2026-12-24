@@ -66,18 +66,17 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     payment
   end
 
-  # It goes back to the card by itself, once (PlaceMoneyBack), the class is settled, and the student isn't told that nothing was charged.
-  def assert_sent_back(payment, cents: payment.amount_cents)
+  # The money goes back to the card once, and the student isn't told that nothing was charged.
+  def assert_goes_back(payment, cents: payment.amount_cents)
     left = LeftOverPayment.sole
     assert_equal [ payment, cents, false ], [ left.card_payment, left.amount_cents, left.settled? ]
-    assert_equal "returned", payment.reload.status
-    assert_equal [ left.card_refund, cents ], CardRefund.sole.then { [ _1, _1.amount_cents ] }
-    assert_equal "S$60 charged to your card, S$60 is going back", line(payment)
+    assert_equal [ "returned", CardRefund.sole, cents ], [ payment.reload.status, left.card_refund, left.card_refund.amount_cents ]
+    assert_equal "#{Copy.money(cents)} charged to your card, #{Copy.money(cents)} is going back", line(payment)
   end
 
   def line(payment) = Student::PaymentLine.new(payment.group_class_place.reload, payment.payer).call
 
-  test "agreed, and that place's money was taken without HiCoach hearing: it goes back, and the class is settled" do
+  test "agreed, and that place's money was taken without HiCoach hearing: it goes back to the card, and the class is settled" do
     with_payments do |fake|
       everyone_joins
       report(place(:marcus), by: users(:marcus))
@@ -89,7 +88,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       assert_equal %w[released released], [ place(:priya), place ].map { _1.card_payments.sole.status }
       assert_equal 0, CoachEarning.where(group_class_place: @class.places).count
       assert_equal at("09:00"), @class.reload.settled_at
-      travel_to(at("09:05")) { assert_sent_back(payment) }
+      travel_to(at("09:05")) { assert_goes_back(payment) }
     end
   end
 
@@ -105,18 +104,18 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
 
       run_job(at("09:00"))
       assert_equal at("09:00"), @class.reload.settled_at
-      travel_to(at("09:05")) { assert_sent_back(payment) }
+      travel_to(at("09:05")) { assert_goes_back(payment) }
     end
   end
 
-  test "a place given up in time whose money was taken gets it back too" do
+  test "a place given up in time whose money was taken: it goes back too" do
     with_payments do |fake|
       everyone_joins
       payment = money_taken(fake, place(:marcus))
       travel_to(now) { GroupClasses::Leave.new(@class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: now).call }
 
       2.times { run_job(now + 5.minutes) }
-      travel_to(now + 10.minutes) { assert_sent_back(payment) }
+      travel_to(now + 10.minutes) { assert_goes_back(payment) }
     end
   end
 
@@ -286,8 +285,8 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       payment = money_taken(fake, place(:priya))
       run_job(at("09:00"))
       travel_to(at("09:05")) do
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$60 already taken from your card goes back to it." ], said.call
-        assert_sent_back(payment)
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
+        assert_goes_back(payment)
       end
     end
   end

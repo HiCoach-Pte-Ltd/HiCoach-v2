@@ -95,7 +95,7 @@ class LeftOverPayment < ApplicationRecord
 
     taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
     name = Copy.first_name(card_payment.payer.name)
-    if with_the_bank?
+    if why_not_settle
       "#{name.upcase_first} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
     elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
     elsif taken.positive?
@@ -104,9 +104,6 @@ class LeftOverPayment < ApplicationRecord
       "HiCoach accepted #{name}'s dispute of this payment (see Disputes). Check at Airwallex that the money went back, then mark it settled"
     end
   end
-
-  # The bank hasn't decided, so nobody can say yet whose the money is.
-  def with_the_bank? = why == ONLY_HELD && card_payment.card_disputes.any? { !_1.over? && !_1.may_never_end? }
 
   # Why staff can't mark it settled now, as they read it; nil when they can. While the student's bank is deciding, the money
   # can still pay what is owed (Payments::Sync), and what was settled is taken for money that nobody earned. An enquiry

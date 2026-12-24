@@ -267,16 +267,6 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_nil left.reload.settled_by
   end
 
-  test "while the lesson is still owed for, the question at Settled says so" do
-    left = left_over
-    owed = UnpaidCharge.create!(lesson: left.card_payment.lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
-    sign_in_approver
-    question = -> { page; css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").attr("data-ask").value }
-    assert_includes question.call, "S$80 is still owed for this lesson. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again."
-    owed.update!(paid_at: Time.current)
-    assert_not_includes question.call, "still owed"
-  end
-
   test "money for a class place the bank is asked about: the row says so in place of settling it" do
     left = left_over
     left.update!(why: LeftOverPayment::ONLY_HELD)
@@ -299,6 +289,16 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     post settle_admin_left_over_payment_path(left)
     assert_equal "#{lisa.name}'s S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
     assert_not left.reload.settled?
+  end
+
+  test "while the lesson is still owed for, the question at Settled says so" do
+    left = left_over
+    owed = UnpaidCharge.create!(lesson: left.card_payment.lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    sign_in_approver
+    question = -> { page; css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").attr("data-ask").value }
+    assert_includes question.call, "S$80 is still owed for this lesson. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again."
+    owed.update!(paid_at: Time.current)
+    assert_not_includes question.call, "still owed"
   end
 
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do

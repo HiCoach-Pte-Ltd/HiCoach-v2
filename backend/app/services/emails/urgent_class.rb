@@ -79,10 +79,14 @@ module Emails
 
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
-      taken = @data["checking"] || @data["taken_settled"]
-      not_the_card = @data["out_of_reach"] || @data["not_approved"] || taken
-      nothing = "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
-      money = Payments::PlaceMoneyBack.line([ @place ], @place.payer) || (taken ? (CardPayment::STILL_CHECKING if @data["checking"]) : nothing)
+      goes_back = Payments::PlaceMoneyBack.line([ @place ], @place.payer)
+      taken = @data["taken_cents"] unless goes_back
+      not_the_card = @data["out_of_reach"] || @data["not_approved"] || @data["checking"] || @data["taken_settled"]
+      money = if goes_back then goes_back
+      elsif taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
+      elsif @data["checking"] then CardPayment::STILL_CHECKING
+      elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
+      end
       place = "the payment for #{whose} place in #{title} on #{day_time}"
       why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
