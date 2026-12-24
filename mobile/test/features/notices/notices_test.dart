@@ -6,6 +6,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/notices/notices.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -488,6 +489,24 @@ void main() {
           await t.tap(_row(row['id'] as String));
           await t.pumpAndSettle();
           expect(_at(app), address);
+          if (address == Routes.schedule) {
+            final arrow = find.descendant(
+              of: back,
+              matching: find.byType(Icon),
+            );
+            expect(
+              t.getTopLeft(arrow).dx,
+              t
+                  .getTopLeft(
+                    find.descendant(
+                      of: find.byType(HcInkBand),
+                      matching: find.text('Schedule'),
+                    ),
+                  )
+                  .dx,
+              reason: 'in line with the title',
+            );
+          }
 
           await t.tap(back);
           await t.pumpAndSettle();

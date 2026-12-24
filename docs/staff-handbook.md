@@ -278,6 +278,10 @@ over, and give nothing back before they say so. Did it become a dispute after yo
 already settled by hand" once the bank has taken the payment, but don't wait for that. Tell Joshua the same day: the bank must be told
 that the money went back.
 
+**It is on the list again, and says "S$40 came back from the bank after staff had marked S$40 as settled"?** HiCoach won the
+dispute after all, so the money the student had from their bank is gone again. Press "Send it again", unless you gave the
+student that sum yourself meanwhile.
+
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
 left to do.
