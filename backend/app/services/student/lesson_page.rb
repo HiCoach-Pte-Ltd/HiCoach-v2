@@ -635,15 +635,17 @@ module Student
       whose = whose_card
       if payment.taken_early_at
         back = Payments::TakenEarly.minutes_paid(payment, @lesson, now: @now)
-        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
+        return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the #{asked_for} isn't booked, it comes back as " \
                "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
       end
 
-      line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
+      line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the #{asked_for} isn't booked."
       return line unless payment.amount_cents > to_pay
 
-      "#{line} If it is, #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose} card."
+      "#{line} If it is, #{Copy.money(to_pay)} is charged when the #{asked_for} ends and the rest goes back to #{whose} card."
     end
+
+    def asked_for = @lesson.for_class? ? "class" : "lesson"
 
     # "S$80 is held on your card, not taken. It is charged when the lesson ends.", on a booked lesson: only once the
     # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold).
