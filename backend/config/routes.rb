@@ -482,6 +482,8 @@ Rails.application.routes.draw do
         end
         # Staff change the sign-in email after proof (question P54, waits for Joshua).
         resource :email, only: :create, controller: "email_changes"
+        # The copy of their data somebody asked for.
+        resource :data_copy, only: :create
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
