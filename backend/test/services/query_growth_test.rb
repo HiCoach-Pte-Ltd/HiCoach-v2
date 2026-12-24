@@ -21,12 +21,12 @@ class QueryGrowthTest < ActiveSupport::TestCase
   end
 
   # Makes one of whatever the block makes, then three more, and asks for the screen after each.
-  def assert_no_growth(screen, &make)
+  def assert_no_growth(screen, count: :queries, &make)
     make.call(1)
     screen.call   # what is read once for the process is read here
-    one = queries(&screen)
+    one = send(count, &screen)
     (2..4).each(&make)
-    assert_equal one, queries(&screen)
+    assert_equal one, send(count, &screen)
   end
 
   # The nth student of the coach: a child whose parent pays.
@@ -70,6 +70,65 @@ class QueryGrowthTest < ActiveSupport::TestCase
     end
     assert_equal [ 1, 2, 3, 4 ].map { "Parent has #{_1} h of tennis credit left, expires 1 Jun 2027" },
                  overview.call[:students].sort_by { _1[:name] }.flat_map { |row| row[:credit].map { _1[:line] } }
+  end
+
+  # A package of 2 or 10 hours the student bought, renewing by itself or not, and its credit.
+  def bought(parent, package, auto_renew:)
+    purchase = PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: parent, hours: package.hours,
+                                       price_cents: package.price_cents, expiry_weeks: 52, payout: "per_lesson", auto_renew: auto_renew, status: "paid")
+    CreditBatch.create!(payer: parent, coach_profile: coach, sport: sports(:tennis), source: "package", package_purchase: purchase,
+                        minutes: package.hours * 60, added_at: now, expires_on: Date.new(2027, 12, 1))
+  end
+
+  def package(hours) = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: hours, price_cents: hours * 8000)
+
+  test "the students whose package is about to finish, with others whose package renews by itself" do
+    short, long = package(2), package(10)
+    finishing = -> { Coach::StudentsToContact.new(coach, now: now).finishing_packages }
+    with_payments do
+      assert_no_growth(finishing, count: :uncached_queries) do |n|
+        parent, learner = student(n)
+        bought(parent, short, auto_renew: false)
+        lesson(parent, learner, now + n.days)   # takes an hour of it
+        other, = student(n + 10)
+        give_card(other)
+        bought(other, long, auto_renew: true)
+      end
+      assert_equal (1..4).map { "Parent #{_1}" }, finishing.call.map { _1.payer.name }.sort
+    end
+  end
+
+  test "lesson cards that finish a package, each student's own" do
+    short = package(2)
+    cards = -> { Coach::LessonCredit.for(Lesson.where(coach_profile: coach).includes(:payer, :coach_profile).order(:starts_at).to_a, now: now) }
+    with_payments do
+      assert_no_growth(cards, count: :uncached_queries) do |n|
+        parent, learner = student(n)
+        bought(parent, short, auto_renew: false)
+        [ 0, 1 ].each { lesson(parent, learner, now + n.days + _1.hours) }   # each takes an hour of it
+      end
+      assert_equal [ [ "First lesson of Parent's 2-hour package", "A good time to offer Parent the next package" ],
+                     [ "Last lesson of Parent's 2-hour package", "A good time to offer Parent the next package" ] ],
+                   cards.call.values.map { _1.values_at(:line, :offer_line) }.uniq
+    end
+  end
+
+  test "the coach's requests, with bookings paid by package and reports about classes" do
+    long = package(10)
+    requests = -> { Coach::Requests.new(coach).call(now: now) }
+    assert_no_growth(requests) do |n|
+      parent, learner = student(n)
+      bought(parent, long, auto_renew: false)
+      lesson(parent, learner, now + n.days, status: "waiting_for_coach")   # holds an hour of it
+      parent, learner = student(n + 10)
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), location_name: "Kallang Tennis Centre", capacity: 6,
+                                       rates: { "1" => 9000 }, starts_at: now - n.minutes - 1.hour, ends_at: now - n.minutes)
+      place = GroupClassPlace.create!(group_class: group_class, learner: learner, payer: parent)
+      NoShowReport.create!(group_class_place: place, reported_by: coach.user, reported_at: now - 1.hour)
+    end
+    page = requests.call
+    assert_equal [ "First lesson of Parent's 10-hour package" ] * 4, page[:requests].map { _1.dig(:lesson, :credit, :line) }
+    assert_equal 4, page[:class_no_show_reports].size
   end
 
   test "hiding a group class from students" do
