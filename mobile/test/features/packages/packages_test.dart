@@ -698,9 +698,13 @@ void main() {
   testPhone('Paid upfront stays closed, with the reason, until it is allowed', (
     t,
   ) async {
-    final app = packagesApp();
+    final sharing = _FakeSharing();
+    final app = packagesApp(sharing: sharing);
     await openNew(t, app);
     expect(find.textContaining('Paid upfront opens once'), findsOneWidget);
+    expect(find.textContaining('on a short video call'), findsOneWidget);
+    await tapKey(t, 'get-checked');
+    expect(sharing.opened.single.path, '/6597375966');
     await tapKey(t, 'package-hours-5');
     await t.enterText(box('package-price'), '400');
     await tapKey(t, 'payout-upfront');
