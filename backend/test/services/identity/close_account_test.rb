@@ -34,7 +34,7 @@ module Identity
                      "Your coaches can still read their chats with you. Nobody can send new messages.",
                      "Reviews you wrote stay, without your name.",
                      "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-                     "Your photo, showcase video, password and calendar connection are deleted at once.",
+                     "Your photo, showcase video and password are deleted at once.",
                      "You are signed out on every phone and browser. This account can't be opened again.",
                      "If you sign in with the same email later, you start a new account with nothing in it." ], closing.call.dig(:does, :lines)
       assert_equal "CLOSE", closing.call.dig(:confirm, :word)

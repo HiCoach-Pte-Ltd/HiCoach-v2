@@ -140,8 +140,8 @@ class _StudentDisagreementScreenState
     }
   }
 
-  /// Adding files again after an answer was lost: the API says
-  /// `media_missing` for files it already has, as it does for one that never
+  /// Adding files again after an answer was lost: an API from before 24 Dec
+  /// 2026 says `media_missing` for files it already has, as for one that never
   /// arrived, so the screen is read again to see whether they are there.
   Future<bool> _sentAlready(
     Object e,

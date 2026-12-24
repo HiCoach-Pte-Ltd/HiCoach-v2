@@ -10,6 +10,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/small_large.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'schedule_support.dart';
 
 Finder semantic(String label) => find.bySemanticsLabel(label);
@@ -93,6 +95,21 @@ void main() {
       handle.dispose();
     },
   );
+
+  testPhone('with large text the seven days of Day view are one size', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    await openSchedule(t, scheduleApp());
+    await t.tap(find.text('Day'));
+    await t.pumpAndSettle();
+    await smallPhoneLargeText(t);
+    final heights = {
+      for (final day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+        t.getRect(find.text(day)).height.round(),
+    };
+    expect(heights, hasLength(1));
+  });
 
   testPhone('day view shows today and "No more lessons today"', (t) async {
     final handle = t.ensureSemantics();

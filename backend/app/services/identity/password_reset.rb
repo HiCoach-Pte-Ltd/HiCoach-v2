@@ -56,7 +56,7 @@ module Identity
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
         user.password = password
         user.save!(validate: false)
-        user.allowlisted_jwts.delete_all
+        user.allowlisted_jwts.end_all
         SecurityEvent.create!(user: user, kind: "password_changed", way: "password_reset", place: place)
         user
       end

@@ -55,6 +55,16 @@ module Student
 
     # --- The screen -----------------------------------------------------------------------------
 
+    test "the screen names a password and a calendar connection only to somebody who has one" do
+      deleted = -> { closing.call.dig(:does, :lines).grep(/deleted at once/) }
+      assert_nil sarah.encrypted_password
+      assert_empty deleted.call, "Sarah signs in with Google"
+      CalendarConnection.create!(user: sarah, google_account: "sarah@gmail.example")
+      assert_equal [ "Your calendar connection is deleted at once." ], deleted.call
+      sarah.update!(password: "correct-horse")
+      assert_equal [ "Your password and calendar connection are deleted at once." ], deleted.call
+    end
+
     test "with nothing outstanding the screen says what closing does, what is kept, and the word to type" do
       assert_equal(
         { title: "Close your account",
@@ -63,7 +73,6 @@ module Student
                            "Your coaches can still read their chats with you. Nobody can send new messages.",
                            "Reviews you wrote stay, without your name.",
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-                           "Your password and calendar connection are deleted at once.",
                            "You are signed out on every phone and browser. This account can't be opened again.",
                            "If you sign in with the same email later, you start a new account with nothing in it." ] },
           own_events: nil,

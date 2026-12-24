@@ -96,6 +96,53 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "p#removal-owes", "Daniel Reyes owes HiCoach S$815.12. It comes off any later earnings."
   end
 
+  test "removing Daniel while Sarah's bank asks about the payment: staff read that her money isn't sent yet" do
+    sign_in_approver
+    CardDispute.create!(package_purchase: @purchase, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 95_500, opened_at: Time.current)
+    post path, params: { reason: "Left" }
+    assert_equal "Daniel Reyes is removed. S$915.12 is going back to 1 student. S$915.12 of it isn't sent yet, because of a dispute with the bank: see below.",
+                 flash[:notice]
+  end
+
+  test "a package paid by PayNow over 90 days ago: staff read to wait for Airwallex's answer, and only then to send it another way" do
+    sign_in_approver
+    @purchase.update!(paynow: true, paid_at: 91.days.ago)
+    get admin_coach_path(coach)
+    wait = "S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back as a rule, so it will most likely have to go another way. " \
+           "HiCoach asks Airwallex first: wait until this page says that it was refused."
+    assert_includes page.squish, wait
+
+    post path, params: { reason: "Left" }
+    assert_equal "Daniel Reyes is removed. S$915.12 is due to 1 student. #{wait}", flash[:notice]
+    # Airwallex can still make it: whoever paid Sarah by bank transfer now would have paid twice.
+    assert_equal "starting", CardRefund.sole.status
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_not_includes page, "HiCoach still has to send"
+    end
+
+    @fake.refuse_refund = true
+    perform_enqueued_jobs(only: CardRefundsJob)
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_includes page.squish, "Airwallex refused this: Sarah paid by PayNow more than 90 days ago. HiCoach still has to send the S$915.12 another way. " \
+                                   "Then mark it settled by hand on Disagreements."
+    end
+
+    # It may be made after all, or was given back already: nobody is told to send it.
+    refund = CardRefund.sole
+    [ Payments::NOTHING_SHOWN, "S$915.12 of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent." ].each do |reason|
+      refund.update!(failure_reason: reason)
+      get admin_disagreements_path
+      assert_not_includes page, "HiCoach still has to send"
+    end
+    refund.update!(failure_reason: CardRefund::REFUSED)
+
+    @purchase.update!(paid_at: 80.days.ago)
+    get admin_coach_path(coach)
+    assert_not_includes page, "more than 90 days ago"
+  end
+
   test "a pay-back Airwallex refused is on the coach's page and on Disagreements, and an approver sends it again" do
     sign_in_approver
     @fake.refuse_refund = true

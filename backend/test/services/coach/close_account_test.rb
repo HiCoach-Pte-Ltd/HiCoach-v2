@@ -63,7 +63,7 @@ module Coach
                   lines: [ "Your profile and booking page are hidden at once. Nobody can find you or book you.",
                            "Your students can still read their chats with you. Nobody can send new messages.",
                            "Your wallet is empty, so nothing is paid out.",
-                           "Your photo, showcase video, password and calendar connection are deleted at once.",
+                           "Your photo, showcase video and password are deleted at once.",
                            "You are signed out on every phone and browser. This account can't be opened again.",
                            "If you sign in with the same email later, you start a new account with nothing in it." ] },
           own_events: nil,
@@ -116,6 +116,13 @@ module Coach
       assert_equal "/students", address("credit")
       assert_equal %w[credit], codes
       assert_not_closed
+
+      # A package on offer is bought, or renews by itself, while the coach waits for the credit to be used.
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 5, price_cents: 37_500)
+      assert_equal "Students. To leave before the credit is used, write to hello@hicoach.app. " \
+                   "Pause your packages too (Settings, Packages), so nobody buys or renews one.", item("credit").last
+      package.update!(status: "paused")
+      assert_no_match(/Pause/, item("credit").last)
     end
 
     test "credit that is used up, past its last day or paid back as money is not outstanding" do
