@@ -451,6 +451,10 @@ module Packages
       # owes for the 4 hours she used. The S$549.08 she now has twice is for staff.
       recorded = dispute(purchase, "CHARGEBACK", "LOST", at: now + 1.hour)
       assert_equal [ 0, [], 36_604 ], [ recorded.credit_minutes, off_wallet(purchase), owed(purchase) ]
+      assert_equal "the student owes S$366.04 for the credit used; S$549.08 that HiCoach gave back isn't sent yet: look here again in 10 minutes",
+                   Chargeback.note(recorded)
+      purchase.card_refunds.update_all(status: "sent")
+      recorded.reload
       assert_equal "the student owes S$366.04 for the credit used; S$549.08 of this payment was already refunded to the card: " \
                    "it is not in what the student owes, settle it by hand", Chargeback.note(recorded)
 

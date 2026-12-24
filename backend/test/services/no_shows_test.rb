@@ -124,6 +124,22 @@ class NoShowsTest < ActiveSupport::TestCase
     assert CreditRefund.for(lesson, now: t("2026-12-12 12:30"))
   end
 
+  # Credit given on top of a report that is then accepted came to more than the lesson: 1 hour from Daniel and 1 hour for the rain.
+  test "while a report of rain waits Daniel can't give credit back either, so the lesson never gives back more than it lasted" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
+    after = t("2026-12-12 12:30")
+    refused = assert_raises(Requests::Refused) { Waivers::Set.new(coach_profiles(:daniel), lesson, minutes: 60, now: after).call }
+    assert_equal "not_waivable", refused.code
+    Weather::AnswerStudentReport.new(lesson, agree: true, now: after, by: daniel).call
+    assert_equal lesson.duration_minutes, CreditBatch.where(lesson: lesson).sum(:minutes)
+  end
+
+  test "once Daniel said no to a report of rain, he can give credit back" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
+    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 12:30"), by: daniel).call
+    assert CreditRefund.for(lesson.reload, now: t("2026-12-12 12:31"))
+  end
+
   test "not while weather waits or stopped the lesson, but yes after Daniel said no to weather" do
     Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
     assert_not NoShows::Report.open?(lesson.reload, now: t("2026-12-12 11:15"))

@@ -6,7 +6,23 @@ module Packages
     # The paid purchase, if this login bought it; else nil.
     def self.find(user, id) = PackagePurchase.packages.paid.find_by(id: id.to_s, payer_id: user.id)
 
-    def self.off(purchase) = purchase.update!(auto_renew: false)
+    # On a page read before the package renewed, what renews by now is the package that followed it: that one is
+    # turned off too. Nothing goes back: what it renewed for stays taken. Under the coach's lock, as the renewal is
+    # (Renew), so it comes before this or after it. Recommended: Claude's choice, 24 Dec 2026.
+    def self.off(purchase)
+      CoachLock.with(purchase.coach_profile) do
+        all = with_renewals(purchase).each { _1.update!(auto_renew: false) }
+        # One being given up too: Airwallex can still turn out to have taken its money (Buy.settle).
+        PackagePurchase.where(renewed_from: all, status: "starting").find_each { _1.update!(auto_renew: false) }
+      end
+    end
+
+    # The purchase and the renewals that followed it, one after another; the last may still be asking the card. A
+    # package the student bought by hand is never among them.
+    def self.with_renewals(purchase)
+      renewal = PackagePurchase.where(renewed_from: purchase, status: %w[paid starting], failure_code: nil).order(:status).first
+      [ purchase, *(with_renewals(renewal) if renewal) ]
+    end
 
     # Needs a package that can still renew (Renew.switchable?) and a saved card. A package already used up
     # renews now (RenewPackageJob), so shown_cents, what the button said is paid now, has to be what it would take:
@@ -17,7 +33,7 @@ module Packages
     # Raises Requests::Refused.
     def self.on(purchase, user, now:, shown_cents:)
       price = Renew.new(purchase, now: now).price_now_cents
-      return price if purchase.auto_renew
+      return price if with_renewals(purchase).last.auto_renew
       Identity::Access.check_coach!(purchase.coach_profile)
       raise Requests::Refused.new("package_renew_closed", Copy.refusal("package_renew_closed")) unless Renew.switchable?(purchase, now: now)
       raise Requests::Refused.new("card_needed", Copy.refusal("renew_card_needed")) unless user.usable_card(Credits.today(now))
@@ -33,9 +49,22 @@ module Packages
     # "Your 10 hours of tennis renews automatically." or "... won't renew automatically."
     # buying_cents: what on returned. The next package is bought just after the answer, so it says so:
     # "The next package is being bought now for S$955."
+    # Turned off after it renewed: "Your 10 hours of tennis won't renew again. It had already renewed on Wed 30 Dec:
+    # S$750 was charged to your card."
     def self.notice(purchase, buying_cents: nil)
-      [ "Your #{Copy.package_title(purchase.hours, purchase.sport.name)} #{purchase.auto_renew ? 'renews' : "won't renew"} automatically.",
+      latest = with_renewals(purchase).last
+      return renewed_notice(latest) if latest != purchase && !latest.auto_renew
+
+      [ "Your #{latest.title} #{latest.auto_renew ? 'renews' : "won't renew"} automatically.",
         ("The next package is being bought now for #{Copy.money(buying_cents)}." if buying_cents) ].compact.join(" ")
     end
+
+    def self.renewed_notice(renewal)
+      return "Your #{renewal.title} is renewing now: #{Copy.money(renewal.due_cents)} is taken if your card is accepted. It won't renew again after that." unless renewal.paid?
+
+      charged = ": #{Copy.money(renewal.charged_cents)} was charged to your card" if renewal.charged_cents.positive?
+      "Your #{renewal.title} won't renew again. It had already renewed on #{Copy.past_day(renewal.paid_at, Time.current)}#{charged}."
+    end
+    private_class_method :renewed_notice
   end
 end
