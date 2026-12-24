@@ -95,6 +95,27 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "a lesson cancelled in the old app says to look there for its payment, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: 1.hour.from_now)
+    Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false)
+    lesson.update_columns(status: "cancelled")
+    text = page
+    assert_includes text, "look in the old app for its payment"
+    assert_not_includes text, "nothing charged to a card"
+  end
+
+  test "a lesson whose card said no shows what is still owed, until it is paid" do
+    sign_in_staff
+    disagreement
+    assert_not_includes page, "not paid yet"
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lesson.payer, amount_cents: 8000, reason: "declined")
+    assert_match(/nothing charged to a card ·\s+S\$80 not paid yet ·/, page)
+    owed.update!(paid_at: Time.current, paid_to: "hicoach")
+    assert_not_includes page, "not paid yet"
+  end
+
   test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
     sign_in_staff
     disagreement
@@ -137,6 +158,60 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     [ "Decided: the lesson stays as it is. Both sides are told.", "No open disagreements.", "The chat shows the lesson ran to 12." ]
       .each { assert_includes text, _1 }
     assert_equal "unchanged", disagreement.reload.outcome
+
+    # Pressed again because the answer was lost, with another choice by now.
+    post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows the lesson ran to 12." }
+    assert_response :unprocessable_entity
+    assert_select ".admin-flash-error", text: /\AAlready decided by Sam Staff on .+\. Stays as it is\.\z/
+    assert_equal "unchanged", disagreement.reload.outcome
+  end
+
+  # Staff opened the page with Lisa's words only. Daniel sends his, then Lisa a photo, while they type.
+  test "nothing is decided on a page opened before the other side answered or a file came: staff read it first, and what they typed is kept" do
+    sign_in_approver
+    form = -> { css_select("#disagreement-#{disagreement.id} input[name=sent]").sole["value"] }
+    disagreement
+    page
+    { "Daniel answers" => -> { Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played to 12.", now: Time.current).call },
+      "Lisa adds a photo" => lambda do
+        DisagreementFile.create!(lesson: lesson, disagreement: disagreement, side: "student", uploaded_by: users(:lisa),
+                                 key: "disagreements/x.jpg", name: "court.jpg", content_type: "image/jpeg", attached_at: Time.current)
+      end }.each do |what, sends|
+      seen = form.call
+      sends.call
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30.", sent: seen }
+      assert_response :unprocessable_entity, what
+      assert_select ".admin-flash-error", text: "Nothing is decided yet. More was sent about this lesson after you opened this page. Read it, then decide."
+      assert_select "#disagreement-#{disagreement.id} textarea", text: "Both photos show 11:30."
+      assert_nil disagreement.reload.decided_at
+    end
+    assert_includes CGI.unescapeHTML(response.body), "We played to 12."
+    post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The photo shows 12:00.", sent: form.call }
+    assert_redirected_to admin_disagreements_path
+    assert_equal "unchanged", disagreement.reload.outcome
+  end
+
+  test "someone who approves payouts pays the coach what went back by mistake, once, and the page keeps why" do
+    sign_in_approver
+    disagreement.update!(outcome: "refunded", decision: "All of it.", refunded_minutes: 60, refunded_cents: 8000, decided_at: t("2026-12-12 14:00"),
+                         decided_by: users(:priya))
+    CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 14:00"))
+    assert_includes page, "S$80 came off the coach's wallet."
+    path = make_up_admin_disagreement_path(disagreement)
+    assert_asks path, "Pay S${amount} of HiCoach's money into Daniel Reyes's wallet? This is final. The student keeps what went back."
+
+    post path, params: { amount: "90", reason: "Half was meant." }
+    assert_response :unprocessable_entity
+    assert_includes CGI.unescapeHTML(response.body), "S$80 came off Daniel's wallet for this lesson. Type that much or less."
+    assert_select "details[open] input[name=amount][value='90']"
+
+    post path, params: { amount: "40", reason: "Half was meant." }
+    follow_redirect!
+    text = CGI.unescapeHTML(response.body)
+    [ "HiCoach paid S$40 into Daniel Reyes's wallet.", "HiCoach paid S$40 to the coach, because too much went back:", "Half was meant." ].each { assert_includes text, _1 }
+    assert_select "form[action='#{path}']", count: 0
+    get admin_lesson_path(lesson)
+    assert_includes response.body, "Paid to the coach by HiCoach: too much went back"
   end
 
   # Lisa closed her account after the lesson was cancelled because Daniel didn't show up; Daniel disagrees.
@@ -198,9 +273,46 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
       CardRefundsJob.perform_now
       assert_not_waiting refund_again_admin_disagreement_path(disagreement)
-      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow"
+      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow", hicoach_paid: "yes", paid: "40"
       CardRefundsJob.perform_now
       assert_equal 4000, fake.refunds.values.sole[:amount_cents]
+      assert_not_includes page, "Refunds that didn't go through"
+    end
+  end
+
+  test "part of a refund that came back from the bank after staff had settled it: only that part is sent again, and both parts are named" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do |fake|
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      disagreement
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "Both photos show it." }
+      bank = ->(status) do
+        travel 1.hour
+        fake.dispute_becomes("dst_1", intent_id: CardPayment.last.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+      end
+      bank.("LOST")
+      CardRefundsJob.perform_now
+      assert_includes page, "S$20 of the S$80 is still Lisa's, so settle that by hand."
+      travel 1.hour
+      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow", hicoach_paid: "yes", paid: "20" }
+      bank.("WON")
+
+      text = page
+      [ "Disagreements (1)", "S$60 to Lisa Moh's card", "S$60 came back from the bank after staff had marked S$80 as settled (\"S$20 by PayNow\")",
+        "S$20 to the card (didn't go through, settled by hand)", "S$60 to the card (didn't go through: S$60 came back" ].each { assert_includes text, _1 }
+      done = Lesson.find(lesson.id)
+      money = Coach::LessonCardMoney.new(done, Lessons::Payment.new(done, now: Time.current), now: Time.current).call
+      assert_equal [ :not_back, 8000 ], [ money.note, money.note_cents ]
+      post refund_again_admin_disagreement_path(disagreement)
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "S$60 is being sent back to the card again."
+      CardRefundsJob.perform_now
+      assert_equal [ 6000 ], fake.refunds.values.map { _1[:amount_cents] }
       assert_not_includes page, "Refunds that didn't go through"
     end
   end
@@ -231,6 +343,47 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
   end
 
+  # M141: S$81.07 taken early for a class that cost S$50.
+  test "a refund that failed of money taken early for a class says so, and is sent again from the same page" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               rates: (1..2).map { { students: _1, hourly_rate_cents: 5000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    paid = place.card_payments.create!(payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 5000, charged_cents: 8107,
+                                       taken_early_at: t("2026-12-12 09:00"), settled_at: t("2026-12-16 09:00"), intent_id: "int_class")
+    refund = paid.card_refunds.create!(amount_cents: 3107, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = page
+    [ "S$31.07 to Lisa Moh's card</strong>, for the class with Daniel Reyes on", "The coach was never paid for it.", "Card closed" ].each { assert_includes text.squish, _1 }
+    assert_asks place_refund_again_admin_disagreements_path(refund.id), "Send S$31.07 back to Lisa Moh's card again? It can't be taken back."
+    post place_refund_again_admin_disagreements_path(refund.id)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$31.07 is being sent back to the card again."
+    assert_equal "starting", refund.reload.status
+    assert_not_waiting place_refund_again_admin_disagreements_path(refund.id)
+  end
+
+  test "a distance charge that couldn't go back to the card is listed, and an approver sends it again" do
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 9000,
+                                  charged_cents: 9000, intent_id: "int_left", settled_at: Time.current)
+    left = LeftOverPayment.record(payment, 1000, LeftOverPayment::DISTANCE)
+    left.card_refund.update!(status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    assert_includes Nokogiri::HTML(page).text.squish, "S$10 to Lisa Moh's card, taken before the lesson with Daniel Reyes on Thu 10 Dec 2026, 10:00 am " \
+                                                      "(the distance charge: no trip was made, so nobody has earned it). The coach was never paid it."
+    assert_asks refund_again_admin_left_over_payment_path(left), "Send S$10 back to Lisa Moh's card again? It can't be taken back."
+    post refund_again_admin_left_over_payment_path(left)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$10 is being sent back to the card again."
+    assert_equal "starting", left.card_refund.reload.status
+    # Staff can't also mark it as settled by hand.
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "Lisa Moh's S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
+    assert_not left.reload.settled?
+  end
+
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do
     daniel = coach_profiles(:daniel)
     package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
@@ -248,6 +401,146 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     post refund_again_admin_coach_removal_path(daniel, refund.id)
     assert_equal "starting", refund.reload.status
     assert_not_waiting refund_again_admin_coach_removal_path(daniel, refund.id)
+  end
+
+  # Every staff member reads this page, so a refund it can't show would close it to all of them.
+  test "a failed refund of every kind is on the page, and one that has no disagreement is there without its button" do
+    coach, lisa = coach_profiles(:daniel), users(:lisa)
+    give_card(lisa)
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    create_class = lambda do |date, repeats: false|
+      params = { starts_at: "#{date}T08:00:00+08:00", duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 4,
+                 min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    end
+    place = ->(date) { create_class.(date).places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed") }
+    charged = lambda do |subject|
+      subject.card_payments.create!(payer: lisa, payment_card: lisa.payment_cards.first, amount_cents: 9000, charged_cents: 9000, status: "charged",
+                                    intent_id: "int_#{subject.id}")
+    end
+    weekly = create_class.("2026-12-17", repeats: true).group_class_series
+    month = lambda do |status, first|
+      ClassMonth.create!(group_class_series: weekly, learner: learners(:chloe), payer: lisa, month: first, value_cents: 9000, amount_cents: 9000,
+                         status: status, intent_id: "int_#{status}")
+    end
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    bought = lambda do |**more|
+      PackagePurchase.create!(package: package, coach_profile: coach, sport: sports(:tennis), payer: lisa, hours: 10, price_cents: 95_500,
+                              charged_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", status: "paid", **more)
+    end
+    disagreement
+    disagreed = place.("2026-12-15")
+    NoShowReport.create!(group_class_place: disagreed, status: "declined", reported_by: lisa, reported_at: t("2026-12-15 08:12"),
+                         answered_by: coach.user, answered_at: t("2026-12-15 08:20"))
+    Disagreement.create!(group_class_place: disagreed, side: "student", opened_by: lisa, opened_at: t("2026-12-15 09:30"), reason: "Nobody came.",
+                         outcome: "refunded", refunded_minutes: 60, decision: "The camera shows it.", decided_at: t("2026-12-15 18:00"), decided_by: users(:nina))
+
+    with_button = { "the lesson with Daniel Reyes" => charged.(lesson), "8:00 am. It is already off the coach's wallet." => charged.(disagreed),
+                    "It is what the class didn't cost" => charged.(place.("2026-12-16")),
+                    "missed or cancelled in December" => month.("paid", Date.new(2026, 12, 1)), "that was given up" => month.("failed", Date.new(2027, 1, 1)),
+                    "card, for unused package credit" => bought.call, "bank account, for unused package credit" => bought.(paynow: true),
+                    "card, for a payment for a package" => bought.(status: "failed"),
+                    "bank account, for a payment for a package" => bought.(status: "failed", paynow: true),
+                    # Credit of a payment taken early (Payments::TakenEarly): no package and no hours.
+                    "for unused package credit with Daniel Reyes" => bought.(card_payment: charged.(lessons(:chloe_jan_2)), package: nil, hours: nil) }
+    without = { "the lesson with Daniel Reyes" => charged.(lessons(:chloe_dec_19)) }
+    kinds = with_button.to_a + without.to_a
+    kinds.each_with_index { |(_, paid), i| travel_to(t("2026-12-20 10:00") + i.minutes) { paid.card_refunds.create!(amount_cents: 100 * (i + 1), status: "failed", failure_reason: "Card closed") } }
+
+    sign_in_approver
+    page
+    cards = css_select("section.admin-card").select { _1.text.include?("Card closed") }
+    assert_equal kinds.size, cards.size
+    kinds.zip(cards).each_with_index do |((words, _), card), i|
+      text = card.text.squish
+      assert text.start_with?("S$#{i + 1} to Lisa Moh's "), text
+      assert_includes text, words
+      assert_includes text, "Settled another way?"
+      assert_equal i < with_button.size, text.include?("Send it again"), text
+      assert_equal i >= with_button.size, text.include?("It has no disagreement, so it can't be sent again from here."), text
+    end
+  end
+
+  test "a place in a class and a cancelled lesson are open together while payments are on, each with its own choices" do
+    coach, lisa = coach_profiles(:daniel), users(:lisa)
+    give_card(lisa)
+    params = { starts_at: "2026-12-15T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
+               rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    place = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+                                .places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    place.card_payments.create!(payer: lisa, payment_card: lisa.payment_cards.first, amount_cents: 6000, charged_cents: 6000, status: "charged", intent_id: "int_place")
+    NoShowReport.create!(group_class_place: place, status: "declined", reported_by: lisa, reported_at: t("2026-12-15 08:12"), answered_by: coach.user, answered_at: t("2026-12-15 08:20"))
+    Disagreement.create!(group_class_place: place, side: "student", opened_by: lisa, opened_at: t("2026-12-15 09:30"), reason: "Nobody came.")
+    Disagreement.create!(lesson: lessons(:james_wong_cancelled), side: "student", opened_by: users(:lisa), opened_at: t("2026-12-15 09:40"), reason: "It was dry.")
+
+    sign_in_approver
+    with_payments do
+      travel_to(t("2026-12-15 10:00")) { page }
+      choices = css_select("section.admin-card[id^=disagreement-]").to_h { |card| [ card.css("h2").text.squish[/a place in a group class/] || "lesson", card.css("option, label").map { _1.text.squish } ] }
+      assert_includes choices["a place in a group class"], "Give back 1 h (all of it): S$60 to Lisa's card"
+      assert_includes choices["lesson"], "Leave it as it is"
+    end
+  end
+
+  test "Daniel disagrees that he missed a class another student had reported the rain for: staff read who reported it and when" do
+    coach, lisa, marcus = coach_profiles(:daniel), users(:lisa), users(:marcus)
+    params = { starts_at: "2026-12-15T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
+               rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    group_class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    chloe = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    his = group_class.places.create!(learner: learners(:marcus), payer: marcus, status: "confirmed")
+    NoShowReport.create!(group_class_place: chloe, status: "accepted", reported_by: lisa, reported_at: t("2026-12-15 08:12"), answered_by: coach.user, answered_at: t("2026-12-15 08:20"))
+    StudentWeatherReport.create!(group_class_place: his, status: "closed", reported_by: marcus, reported_at: t("2026-12-15 08:15"), stopped_at: t("2026-12-15 08:10"), answered_at: t("2026-12-15 08:20"))
+    Disagreement.create!(group_class_place: chloe, side: "coach", opened_by: coach.user, opened_at: t("2026-12-15 09:30"), reason: "I was there.")
+    disagreement
+
+    sign_in_staff
+    travel_to(t("2026-12-15 10:00")) { page }
+    said = css_select("section.admin-card[id^=disagreement-] p").map { _1.text.squish }.grep(/weather/)
+    assert_equal [ "Marcus Tan reported the weather, Tue 15 Dec 2026, 8:15 am. Stopped at 8:10 am, the coach didn't show up, so it wasn't asked any more." ], said
+  end
+
+  test "a refund for the package credit a lesson used, with a coach who has left, says so and is sent again" do
+    with_payments do |fake|
+      daniel = coach_profiles(:daniel)
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 3, price_cents: 41_926, payout: "per_lesson")
+      intent_id = fake.create_payment(customer_id: "cus_lisa", amount_cents: 41_926, order_id: "package")
+      purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: package.sport, payer: users(:lisa), hours: 3, price_cents: 41_926,
+                                         charged_cents: 41_926, payout: "per_lesson", expiry_weeks: 52, status: "paid", intent_id: intent_id, paid_at: 1.day.ago)
+      disagreement.update!(outcome: "refunded", decision: "Sorry.", decided_by: users(:nina), decided_at: Time.current, refunded_minutes: 60, refunded_cents: 13_405)
+      refund = purchase.card_refunds.create!(amount_cents: 13_405, disagreement: disagreement, status: "failed", failure_reason: "insufficient balance")
+
+      sign_in_approver
+      assert_includes Nokogiri::HTML(page).text.squish, "S$134.05 to Lisa Moh's card, for package credit used for the lesson with Daniel Reyes on"
+      again = refund_again_admin_disagreement_path(disagreement, refund_id: refund.id)
+      assert_asks again, "Send S$134.05 back to Lisa Moh's card again? It can't be taken back."
+      assert_includes Nokogiri::HTML(page).text.squish, "Gave back 1 h: S$134.05 to the card (didn't go through: insufficient balance)"
+      post again
+      assert_equal "S$134.05 is being sent back to the card again.", flash[:notice]
+      assert_equal "starting", refund.reload.status
+      assert_not_waiting again
+    end
+  end
+
+  test "a decision from a page that said money for a package's credit is refused when none would go back, and can then be made" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      path = decide_admin_disagreement_path(disagreement)
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      seen = -> { css_select("form[action='#{path}'] input[name=bought_cents]").sole["value"] }
+      decide = ->(cents) { post path, params: { choice: "refunded-30", decision: "Sorry.", bought_cents: cents } }
+      decide["13405"]
+      assert_includes CGI.unescapeHTML(response.body), "What goes back for the package's credit has changed. Choose again."
+      assert_equal [ "0", false ], [ seen[], disagreement.reload.decided? ]
+      decide[seen[]]
+      assert disagreement.reload.decided?
+    end
   end
 
   test "staff open the photos and PDFs each side sent" do
@@ -292,6 +585,12 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen }
         assert_select "#{card} option[value=refunded-25]", count: 0
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen }
+        assert_select ".admin-flash-error", text: "Say who pays the S$40 that already went back at Airwallex."
+        assert_select "#{card} legend", "Who pays the S$40 that already went back at Airwallex?"
+        assert_select "#{card} input[name=by_hand_paid_by][checked]", count: 0
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen, by_hand_paid_by: "coach" }
+        assert_select "#{card} input[name=by_hand_paid_by][value=coach][checked]"
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen, by_hand_paid_by: "coach" }
         assert_redirected_to admin_disagreements_path
       end
     end

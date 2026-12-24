@@ -189,6 +189,7 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       get "/l/#{link.display_code}"
       assert_select "h1", "Waiting for Lisa"
       assert_includes response.body, "Daniel sent this lesson to Lisa. Only Lisa can accept or decline it, because Lisa pays for it."
+      assert_includes response.body, "Lisa books it"
       assert_select "main a, main button", text: /Accept|Decline|Sign out/, count: 0
 
       sign_out

@@ -5,7 +5,7 @@ require "test_helper"
 # at 11 today and every Saturday after.
 class WebTabPagesTest < ActionDispatch::IntegrationTest
   TABS = { "/home" => "/home", "/lessons" => "/lessons", "/home/history" => "/lessons", "/messages" => "/messages",
-           "/account" => "/account", "/account/children" => "/account", "/account/holidays" => "/account",
+           "/account" => "/account", "/account/payments" => "/account", "/account/children" => "/account", "/account/holidays" => "/account",
            "/chat/daniel-reyes" => "/messages" }.freeze
 
   def coach = coach_profiles(:daniel)
@@ -101,6 +101,16 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-empty a.web-button[href='/explore']", "Find a coach"
     assert_select ".web-agenda", 0
     assert_select ".web-coach-card", 0
+  end
+
+  test "a coach with no coach of their own is shown the way to the coach app, on every empty tab" do
+    sign_in(coach.user)
+    %w[/home /lessons /messages].each do |path|
+      get path
+      assert_select ".web-empty-title", Student::Home::COACH_TITLE
+      assert_select ".web-empty a[href='https://coach.hicoach.app']", "Open the coach app"
+      assert_select ".web-empty a[href='/explore']", "Find a coach"
+    end
   end
 
   test "Home for someone whose coach's account is switched off asks for a coach's link, as it can be switched on again" do
@@ -216,7 +226,7 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
   test "the old addresses still answer, and messages can't be a coach's address" do
     at_sample_time do
       sign_in(lisa)
-      %w[/home /home/history /account/children /account/holidays /account/calendar].each do |path|
+      %w[/home /home/history /account/payments /account/children /account/holidays /account/calendar].each do |path|
         get path
         assert_response :ok, path
       end

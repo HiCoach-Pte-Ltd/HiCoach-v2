@@ -73,6 +73,16 @@ module Weather
 
       again = report(t("2026-12-12 16:10"), now: t("2026-12-12 16:12"))
       assert_equal [ "waiting", nil, t("2026-12-12 16:10"), t("2026-12-12 18:00") ], [ again.status, again.answered_at, again.stopped_at, again.answer_by ]
+      assert_equal 2, Notification.where(user: users(:daniel), kind: "student_weather_reported").count
+      assert_equal "not_reportable", refusal(t("2026-12-12 16:20"), now: t("2026-12-12 16:25"))
+    end
+
+    test "a lesson moved after Daniel said no: his no stands, and rain can't be reported again" do
+      report(now: t("2026-12-12 09:35"))
+      AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 09:40"), by: users(:daniel)).call
+      lesson.move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"), by: users(:lisa))
+      assert_equal "declined", lesson.reload.student_weather_report.status
+      refute StudentReport.open?(lesson, now: t("2026-12-12 15:00"))
     end
 
     test "a lesson only made longer keeps the report that waits" do

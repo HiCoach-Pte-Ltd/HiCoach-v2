@@ -18,6 +18,8 @@ module Lessons
   #
   # Whoever pays for a booked lesson is told where it is now when its place, or its court or meeting point, changes
   # (lesson_place_changed, once for all the lessons changed). For a lesson whose charge changes, the notice above says it.
+  #
+  # hourly_rate_cents lowers the price of this lesson only (LowerPrice).
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -75,6 +77,9 @@ module Lessons
         end
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
+        tell_other_parents(series) if %i[location_name place_id location_detail].any? { @lesson.saved_change_to_attribute?(_1) }
+        # Last: it saves the lesson again, which would hide the new place from the line above.
+        LowerPrice.new(@lesson, now: @now).call(@params[:hourly_rate_cents]) if @params.key?(:hourly_rate_cents)
         lessons
       end
     end
@@ -102,6 +107,7 @@ module Lessons
       scope = @params[:scope].presence || "this_lesson"
       series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
       refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
+      refuse("invalid_scope", "price_scope") if scope == "all_later" && @params.key?(:hourly_rate_cents)
       series if scope == "all_later"
     end
 
@@ -117,6 +123,8 @@ module Lessons
 
         value = @params[key]&.strip.presence
         refuse("text_too_long") if value && value.length > max
+        # Only the coach reads the private note.
+        BlockedWords.check!(value, code: "text_too_long") unless key == :private_note
         changes[column] = value || (NOTE_COLUMNS.include?(column) ? "" : nil)
       end
       if @params.key?(:court_booker)
@@ -211,6 +219,13 @@ module Lessons
     # The lesson's place, and its court or meeting point, once the changes are saved.
     def place_of(lesson, changes = {})
       %i[location_name location_detail].to_h { |column| [ column, changes.fetch(column, lesson[column]).presence ] }
+    end
+
+    # Not of a lesson link nobody has accepted, nor when staff change it (Admin::ChangeLesson tells every parent).
+    def tell_other_parents(series)
+      return if @by_hicoach || @lesson.status != "confirmed"
+
+      OtherParents.tell_of("place", @lesson, place: Places.words(@lesson.location_name, @lesson.location_detail), weekly: !series.nil? || nil)
     end
 
     def later(series)

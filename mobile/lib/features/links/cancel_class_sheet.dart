@@ -5,9 +5,11 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/why_picker.dart';
 import '../lesson/cancel_sheet.dart' show HappensLines;
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../lesson/series_scope_sheet.dart'
+    show LessonSheetBody, showLessonSheet;
 import 'group_class_models.dart';
 
 /// What the coach chose in the cancel sheet: which classes, why (null when
@@ -103,39 +105,9 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   @override
   Widget build(BuildContext context) {
     final choice = _choice;
-    final List<Widget> body;
-    if (choice == null) {
-      // Large text can make it taller than the phone.
-      body = [
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space16,
-              children: _whichClasses(context),
-            ),
-          ),
-        ),
-      ];
-    } else {
-      body = _why(context, choice);
-    }
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [const SheetGrabber(), ...body],
-        ),
-      ),
-    );
+    return choice == null
+        ? LessonSheetBody(page: _whichClasses(context))
+        : _why(context, choice);
   }
 
   /// "Cancel which classes?", or "Cancel this class?" for a one-off class
@@ -157,7 +129,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
         spacing: HiCoachShape.space4,
         children: [
           if (_weekly && repeats != null)
-            Text(
+            HcWholeWords(
               '${widget.details.title}, ${_lowerFirst(repeats)}',
               style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),
@@ -170,8 +142,10 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
         spacing: HiCoachShape.space12,
         children: [
           for (final (i, choice) in _choices.indexed)
-            // The smaller change is the primary button.
-            if (_weekly && i == 0)
+            // As for a weekly lesson (Series-edit-sheet.dc.html), the smaller
+            // change is the primary button. A choice that cancels at once has
+            // the look of what can't be undone instead.
+            if (choice.reasons.isNotEmpty && i == 0)
               FilledButton(
                 onPressed: () => _pick(choice),
                 child: Text(choice.label, textAlign: TextAlign.center),
@@ -179,7 +153,7 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
             else
               OutlinedButton(
                 onPressed: () => _pick(choice),
-                style: dangerButtonStyle(c),
+                style: choice.reasons.isEmpty ? dangerButtonStyle(c) : null,
                 child: Text(choice.label, textAlign: TextAlign.center),
               ),
           const _KeepButton(),
@@ -199,83 +173,77 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
   }
 
   /// "Why are you cancelling?" for the classes chosen.
-  List<Widget> _why(BuildContext context, CancelChoice choice) {
+  Widget _why(BuildContext context, CancelChoice choice) {
     final c = context.colors;
     final reason = _reason;
     final whys = reason?.details ?? const <String, String>{};
     final happens = [?widget.details.cancelLine, ?reason?.penaltyLine];
-    return [
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HiCoachShape.space16,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'Why are you cancelling?',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
-                ),
-              ),
-              Text(
-                _subtitle(choice),
-                style: HiCoachText.bodyText.copyWith(color: c.grey),
-              ),
-              HcRadioList(
-                label: 'Reason',
-                children: [
-                  for (final offered in choice.reasons)
-                    HcRadioRow(
-                      label: offered.label,
-                      selected: reason?.reason == offered.reason,
-                      onTap: () => setState(() {
-                        if (reason?.reason != offered.reason) _detail = null;
-                        _reason = offered;
-                      }),
-                    ),
-                ],
-              ),
-              if (whys.isNotEmpty)
-                HcWhyPicker(
-                  whys: whys,
-                  chosen: _detail,
-                  caption: 'Your students and HiCoach see this.',
-                  onChanged: (why) => setState(() => _detail = why),
-                ),
-              if (happens.isNotEmpty) _WhatHappens(lines: happens),
-            ],
+    return LessonSheetBody(
+      page: [
+        Semantics(
+          header: true,
+          child: HcWholeWords(
+            'Why are you cancelling?',
+            style: HiCoachText.title2.copyWith(color: c.ink),
           ),
         ),
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HiCoachShape.space4,
-        children: [
-          // The outcome is shown above the button before it is tapped.
-          OutlinedButton(
-            onPressed: reason == null ? null : _confirm,
-            style:
-                OutlinedButton.styleFrom(
-                  backgroundColor: c.paper,
-                  foregroundColor: c.danger,
-                  disabledForegroundColor: c.grey,
-                  disabledBackgroundColor: c.paper2,
-                ).copyWith(
-                  side: hcButtonSide(
-                    c,
-                    rest: BorderSide(
-                      color: reason == null ? c.line : c.danger,
-                      width: 1.5,
+        HcWholeWords(
+          _subtitle(choice),
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        HcRadioList(
+          label: 'Reason',
+          children: [
+            for (final offered in choice.reasons)
+              HcRadioRow(
+                label: offered.label,
+                selected: reason?.reason == offered.reason,
+                onTap: () => setState(() {
+                  if (reason?.reason != offered.reason) _detail = null;
+                  _reason = offered;
+                }),
+              ),
+          ],
+        ),
+        if (whys.isNotEmpty)
+          HcWhyPicker(
+            whys: whys,
+            chosen: _detail,
+            caption: 'Your students and HiCoach see this.',
+            onChanged: (why) => setState(() => _detail = why),
+          ),
+        if (happens.isNotEmpty) _WhatHappens(lines: happens),
+      ],
+      foot: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space4,
+          children: [
+            // The outcome is shown above the button before it is tapped.
+            OutlinedButton(
+              onPressed: reason == null ? null : _confirm,
+              style:
+                  OutlinedButton.styleFrom(
+                    backgroundColor: c.paper,
+                    foregroundColor: c.danger,
+                    disabledForegroundColor: c.grey,
+                    disabledBackgroundColor: c.paper2,
+                  ).copyWith(
+                    side: hcButtonSide(
+                      c,
+                      rest: BorderSide(
+                        color: reason == null ? c.line : c.danger,
+                        width: 1.5,
+                      ),
                     ),
                   ),
-                ),
-            child: Text(_confirmLabel(choice)),
-          ),
-          const _KeepButton(),
-        ],
-      ),
-    ];
+              child: Text(_confirmLabel(choice)),
+            ),
+            const _KeepButton(),
+          ],
+        ),
+      ],
+    );
   }
 }
 

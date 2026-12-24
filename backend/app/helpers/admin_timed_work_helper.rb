@@ -13,6 +13,7 @@ module AdminTimedWorkHelper
     when ClassMonth then safe_join([ "#{record.name} of #{record.group_class_series.shown_title}, paid by ", person_link(record.payer) ])
     when PackagePurchase then safe_join([ "#{record.title}, bought by ", person_link(record.payer), " from ", person_link(record.coach_profile.user) ])
     when Payout then safe_join([ "Payout of #{Copy.money(record.amount_cents)} to ", person_link(record.withdrawal.coach_profile.user) ])
+    when CardDispute then safe_join([ link_to("Dispute #{record.airwallex_id}", admin_disputes_path), " of ", person_link(record.payer), "'s payment to ", person_link(record.coach_profile.user) ])
     when CoachProfile then person_link(record.user)
     when User then person_link(record)
     end

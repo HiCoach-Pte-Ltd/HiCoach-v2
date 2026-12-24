@@ -109,6 +109,13 @@ module Coach
       assert_equal (1..7).map { "#{_1} 0 obj" }, starts.map { pdf.byteslice(_1, 7) }, "each object is where the list says"
     end
 
+    test "several statements are one PDF with a page each" do
+      pdf = IncomeStatementPdf.new(statement, statement).render
+      assert_includes pdf, "/Kids [5 0 R 7 0 R] /Count 2"
+      starts = pdf[/xref.*trailer/m].scan(/^(\d{10}) 00000 n/).flatten.map(&:to_i)
+      assert_equal (1..9).map { "#{_1} 0 obj" }, starts.map { pdf.byteslice(_1, 7) }
+    end
+
     # The words drawn under the heading, before the dates: [how far down, what].
     def named(name)
       coach.user.update!(name: name)

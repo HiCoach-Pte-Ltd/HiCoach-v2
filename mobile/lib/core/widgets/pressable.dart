@@ -141,6 +141,7 @@ class HcTapSemantics extends StatefulWidget {
     this.container = false,
     this.explicitChildNodes = false,
     this.excludeSemantics = false,
+    this.header,
     this.button,
     this.link,
     this.image,
@@ -160,6 +161,7 @@ class HcTapSemantics extends StatefulWidget {
   final bool container;
   final bool explicitChildNodes;
   final bool excludeSemantics;
+  final bool? header;
   final bool? button;
   final bool? link;
   final bool? image;
@@ -204,6 +206,7 @@ class _HcTapSemanticsState extends State<HcTapSemantics> {
       container: w.container,
       explicitChildNodes: w.explicitChildNodes,
       excludeSemantics: w.excludeSemantics,
+      header: w.header,
       button: w.button,
       link: w.link,
       image: w.image,

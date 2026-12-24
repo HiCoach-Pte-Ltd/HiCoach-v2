@@ -1,8 +1,8 @@
 # Releases and the phones that haven't updated
 
 The server changes at once. A phone changes days later, when its owner updates the app. So for a while each new server
-answers old apps, and for some minutes during a release the old and the new server, and the old jobs worker, run side by
-side on the same database. These rules keep that safe. They come from trying it on 23 Dec 2026: the apps and servers of
+answers old apps, and for some minutes during a release the old and the new server run side by side on the same database.
+These rules keep that safe. They come from trying it on 23 Dec 2026: the apps and servers of
 16, 22 and 23 Dec against each other, on Claude's machine, in a browser. Nothing here was tried on a phone or on the live server.
 
 ## Seven rules for a change
@@ -11,16 +11,43 @@ side on the same database. These rules keep that safe. They come from trying it 
    being null. What is new gets a new name. `backend/test/lib/released_app_test.rb` stops the rest.
 2. **A new word goes under a new key** when the app knows only some words of the old one: status, state, kind, scope,
    blocked, sent_by. An older app that meets a word it doesn't know there can't open the whole screen.
+   No test stops this one. The first app refuses an unknown word in a lesson's `status` and `court_booker`, a move's
+   `status`, `requested_by` and `scope`, the `state` of a time in the coach's picker, a request's `kind`, and the `state` of
+   a card on the student's Home and Lessons. A new kind of request for the coach goes in a list of its own, as `class_no_show_reports`
+   does. An older app doesn't show it, so whatever waits there must also end by itself.
 3. **The server never starts demanding something new in a request.** Without it, the server does what it did before, or
    refuses with a sentence the person can act on. The app shows the server's own sentence.
+   A check of what the person was shown (`shown`, `seen_starts_on`, `shown_place`) runs only when the app sends it.
 4. **A migration only adds.** Taking away, renaming or demanding a column takes two releases: first the code stops using
    it, then it goes. `backend/test/db/release_safe_migrations_test.rb` stops the rest.
-5. **A job's name and arguments keep working for one release,** and a new argument has a default. The old worker runs for
-   some minutes after the new server starts. A job it doesn't know fails, and `LostJobs` runs it once more on the new worker.
+5. **A job's name and arguments keep working for one release,** and a new argument has a default. A job the old server asked for
+   may run on the new worker. On the test site the jobs run inside the old server too, for some minutes. A job it doesn't know
+   fails, and `LostJobs` runs it once more on the new one.
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
-7. **Each store release raises the version name** (below).
+7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
+   after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
+
+### Why the old jobs stop first
+
+Tried on 23 Dec 2026: the server of 16 Dec beside the one of 23 Dec, on one database, with test payments and clocks 30 seconds apart.
+Nothing was held, charged, refunded or paid out twice. But the older one didn't know what the newer one had begun to keep:
+
+| What the older one did | What came of it |
+|---|---|
+| Its jobs renewed a package | It couldn't save the new one, had already marked the old one as renewed, and nobody tried again or told the student |
+| Its jobs held and charged a lesson with a promo code | S$80 taken, not S$72 |
+| Its jobs charged a lesson with a promo code that the newer one held | The student paid S$72, and the coach got S$68.40, not S$76.12 |
+| It used credit that had been paid back | An hour was used again, and the coach was paid S$76.37 for it |
+| Its web server was told of a dispute of a package | It answered Airwallex and kept nothing: a dispute of S$160 that HiCoach never heard of |
+| Its web server was asked for a booking or a package | An error, and nothing was taken |
+
+Every live version is newer than all of these, so none can happen there again as it did here. The next new thing can. Stopping the old jobs
+first ends the first three for good. The old web server still answers for some minutes, so:
+
+**After each release, look for a dispute HiCoach doesn't show.** In Airwallex, open the disputes, and compare those of today with **Disputes** in the
+admin panel **(the clicks in Airwallex aren't checked)**. One is missing? Send Claude its id, not the student's name.
 
 ## Each store release
 
@@ -34,6 +61,31 @@ side on the same database. These rules keep that safe. They come from trying it 
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
+**The first store release** also ends an allowance: the test build 2.0.0 (28), on Joshua's own phones only, can't ask "I'm 18 or over",
+so the server makes an account for someone new who comes from it without the tick. The store app always asks. Once the store app is on
+those phones, Claude takes the allowance out, in one pull request:
+
+- `backend/app/controllers/api/v1/sessions_controller.rb`, at the end: `def adult? = !params.key?(:adult) || params[:adult] == true`
+  becomes `def adult? = params[:adult] == true`, and the three lines of comment above it go.
+- `backend/test/integration/api/v1/sessions_test.rb`: the test "an app that can't ask, and so sends no `adult`, still makes an
+  account" now expects `409 adult_needed` and no new account.
+- `docs/api/README.md`, "POST /api/v1/sessions/google": the sentence that starts "Without `adult` nobody is asked" goes.
+
+**To check:** on the test site, build 28 can't make a new account any more, and somebody who has one still signs in.
+
+## Trying an app that is out against a newer server
+
+Claude does this in a copy of the code, before a release that changes many answers:
+
+1. **What the app asks.** Take `backend/test` from the commit the app was built from, and run `test/integration/api` against
+   the new server. Read each failure. Changed words and a second press that now answers as the first are fine. A refusal
+   where there was none, or a key that is gone, isn't.
+2. **What the app reads.** Keep every answer the new server's own tests get, and read each with the older app's models.
+
+Done on 24 Dec 2026 with the app of 1cc4c5111 and the server of f05a56d21, about an hour of merges later: 1,244 tests of the
+app's requests, 19 that read differently, none that harms. The app read all of about 5,600 answers. Some small answers (a link
+to open, "done") were only compared by reading the code. Not tried on a phone.
+
 ## Before a release that changes money
 
 Ask Claude to run the worlds, each with two new seed numbers: `backend/test/slow/worlds/README.md`. A made-up HiCoach lives
@@ -44,8 +96,11 @@ on Claude's machine and touches nothing outside it.
 
 **For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
 
-**Actions → Live** goes in this order: with the jobs `off` they are taken away first of all, then it prepares the database, changes the web server, and changes
-the jobs. One run at a time: a second press waits until the first is over.
+**Actions → Live** goes in this order: with the jobs `off` they are taken away first of all, else the old jobs stop first ("Why the old jobs stop first"). Then it prepares the
+database, changes the web server, and starts the new jobs if there were any or you asked for `on`. One run at a time: a second press waits until the first is over.
+
+**An email saying that HiCoach's jobs don't run is expected during a release.** The jobs are away for some minutes, and that alert looks every minute. It
+matters only if the run is red, or if it hasn't cleared some minutes after a green run.
 
 **Which version**, the box:
 
@@ -63,8 +118,18 @@ the jobs. One run at a time: a second press waits until the first is over.
 | Green, "Jobs: on, and running." | Everything runs the version in the summary | Compare the 40 letters with your paper |
 | "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
 | Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
+| Red, and the summary says "THE JOBS ARE OFF" | The old jobs were stopped, or were being stopped, and the new ones didn't start. No lesson is charged and no notice goes out. The site itself works | Below, "Red, and the jobs are off" |
 | Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
+| Red: "There is no version …" | Nothing was changed, and the jobs still run if they did. With the jobs `off` they are off already | A letter is wrong. Copy all 40 from the summary of the last green run |
 | Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
+
+**Red, and the jobs are off.** Who sees it: whoever pressed the button, in the run's summary; and the `/up/jobs` alert emails staff within about
+10 minutes. Press **Live** again with the same version and the jobs **`on`**. Not `as they are`: there are none to keep, so they would stay off.
+**Don't press "Re-run"**, GitHub's own button on the red run: it repeats what was asked the first time, so after `as they are` the run turns green and the
+jobs stay off.
+If the run stopped at "The old jobs stop", the old jobs may still be running and charging: `https://api.hicoach.app/up/jobs` says so.
+If it is red again, press it with the version before, the jobs `on`, and send Claude the red line. Nothing is harmed within 20 hours, if
+they are back before the first class of the day (`bad-days.md`, "The jobs stop"). Until then nobody gets the email that sets a new password.
 
 **Nothing on this button can only be done once.** Pressed again with the same version, each stop came out as if it had never happened. What can't be
 taken back on the night is in `cutover.md`, "Going back": the emails once the jobs are on, a payout, and the release in the stores.
@@ -82,7 +147,7 @@ account didn't open. So:
   the commit that app was built from) into the older version's code and runs the test. It lists every key and address
   that app would miss. Nothing listed means that nothing the examples show is missing.
 
-`live.md`, "Going back to the version before", has the steps, and the one release that must not be gone back past.
+`live.md`, "Going back to the version before", has the steps. The oldest version that is safe is in `bad-days.md`, "A release goes wrong".
 
 ## A fault in the app
 
@@ -112,8 +177,8 @@ This is from extracts of Google's help; the page itself couldn't be opened from 
 
 | Part | When its service fails | What can be turned off at once | What can't |
 |---|---|---|---|
-| Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow | Cards. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
-| Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | Nothing. One coach can put a holiday in the app, so nobody books those days | All bookings. "Close HiCoach" (#1148) does it, and waits for Joshua (Q29) |
+| Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow. All cards, for what is booked and what is new: **Close HiCoach** with "Hold and charge no card for what is booked" ticked. It stops new bookings too | Cards alone, with bookings open. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
+| Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | All new bookings and purchases: admin panel, **Close HiCoach** (`staff-handbook.md`). One coach can put a holiday in the app, so nobody books those days | One kind of booking alone |
 | Chat | "Couldn't load your messages." with **Try again**. The rest of the app works | Nothing | Chat alone. Use the line on top |
 | Calendars | Google: tried again every 15 minutes, lessons go on. Apple: the phone writes them itself, the server plays no part | All of Google Calendar: Claude gives you the line that takes the two `live-google-calendar-` keys out of Secret Manager, then the Live workflow. Lessons are then not written and busy hours not read, so a coach can be booked over something of their own | Apple Calendar on the phone. Each person can turn it off in Settings |
 | One request of one broken version | | With a small server release: each phone app says its kind and version with every request (`X-HiCoach-App: ios 2.0.0 (41)`), so the server can refuse just that request, with a sentence and `"on_top": true`, which the app shows on top of the screen | A fault that never asks the server. Then only the line and an update help |

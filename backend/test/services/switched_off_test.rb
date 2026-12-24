@@ -266,6 +266,7 @@ class SwitchedOffTest < ActiveJob::TestCase
 
       switch_off(sarah)
       assert_not purchase.reload.auto_renew
+      assert_empty told(sarah, "package_renewal_off"), "she can't read it, and it is her own account"
       switch_on(sarah)
       assert_not purchase.reload.auto_renew
 
@@ -275,6 +276,27 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_empty fake.captured
       assert_nil purchase.reload.renewal
       assert_empty Notification.where(user: sarah, kind: %w[package_renews_soon package_renewed])
+    end
+  end
+
+  test "a coach who is switched off: who has a package that would have renewed hears once that it won't, and nobody reads why" do
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    lisa = users(:lisa)
+    buy = ->(user) { Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), user, now: Time.current, auto_renew: true).call }
+    [ sarah, lisa ].each { give_card(_1) }
+    with_payments do
+      renews = buy.call(sarah)
+      # Lisa's renewed long ago: its next one is another purchase.
+      over = buy.call(lisa)
+      over.update!(renewed_at: Time.current)
+
+      switch_off(daniel)
+      SwitchedOff.sweep(now: 1.minute.from_now)
+      assert_equal [ false, false ], [ renews, over ].map { _1.reload.auto_renew }
+      notice = Notification.where(kind: "package_renewal_off").sole
+      assert_equal [ sarah, "Your package with Daniel won't renew", "HiCoach turned off automatic renewal for your 10 hours of tennis with Daniel. " \
+                                                                    "Nothing is charged for it when the last hour is booked.", "/my/packages" ],
+                   [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
     end
   end
 
@@ -354,6 +376,17 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_equal "completed", lesson.reload.status
       assert_equal 1, CoachEarning.where(lesson: lesson).count
       assert_empty SwitchedOff.not_charged(sarah, now: Time.current)
+    end
+  end
+
+  test "what isn't charged is listed for staff in order of date, lessons and classes together" do
+    give_card(sarah)
+    with_payments do
+      join(make_class, :sarah_koh)
+      lesson_for(starts_at: t("2026-12-16 10:00"))
+      lesson_for(starts_at: t("2026-12-15 10:00"))
+      travel_to t("2026-12-16 11:02")
+      assert_equal [ "Lesson taught", "Group class", "Lesson taught" ], SwitchedOff.not_charged(sarah, now: Time.current).map { _1[:what] }
     end
   end
 
@@ -555,7 +588,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       Packages::Renew.sweep(now: Time.current)
       assert_nil purchase.reload.renewal
       assert_empty fake.captured
-      assert_empty Notification.where(user: sarah)
+      assert_equal %w[package_bought_by_you], Notification.where(user: sarah).pluck(:kind), "only what she bought herself, before"
 
       travel_to t("2026-12-31 03:23")
       GroupClasses::ExtendWeekly.new(series, now: Time.current).call

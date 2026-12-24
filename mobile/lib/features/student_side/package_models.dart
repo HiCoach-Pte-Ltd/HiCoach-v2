@@ -310,8 +310,8 @@ class PackageApproval {
       setupPath = jsonString(j, 'setup_path'),
       payPath = jsonString(j, 'pay_path');
 
-  /// "Your bank wants to approve this payment with you. S$955 is taken from
-  /// your card once it has."
+  /// "Your bank wants you to approve this payment. S$955 is taken from
+  /// your card once you have."
   final String line;
 
   /// "Approve with your bank", then [openingLabel] while Airwallex's screen

@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
+import 'whole_text.dart';
 
 /// The room the widest start time ("10:00 pm") takes at the phone's text size,
 /// so the times of a list line up whatever hour each one is.
@@ -14,7 +15,10 @@ double hcTimeWidth(BuildContext context) {
       // Merged with the inherited style, as the Text widget draws it.
       text: TextSpan(
         text: sample,
-        style: DefaultTextStyle.of(context).style.merge(HiCoachText.startTime),
+        style: drawnStyle(
+          context,
+          DefaultTextStyle.of(context).style.merge(HiCoachText.startTime),
+        ),
       ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),

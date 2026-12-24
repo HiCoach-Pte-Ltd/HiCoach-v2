@@ -55,14 +55,31 @@ module Student
 
     # --- The screen -----------------------------------------------------------------------------
 
-    test "the screen names a password and a calendar connection only to somebody who has one" do
+    test "money is owed back for a month of a class only while its refund hasn't gone through" do
+      CoachSport.find_or_create_by!(coach_profile: daniel, sport: tennis) { _1.hourly_rate_cents = 8000 }
+      asked = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 2, min_students: 1, title: "Clinic",
+                repeats: true, rates: [ 1, 2 ].map { { students: _1, hourly_rate_cents: 6000 } } }
+      weekly = GroupClasses::Create.new(daniel, ActionController::Parameters.new(asked), now: now).call.group_class_series
+      month = ClassMonth.create!(group_class_series: weekly, learner: learners(:sarah_koh), payer: sarah, month: Date.new(2027, 1, 1),
+                                 joining: false, value_cents: 18_000, amount_cents: 18_000, status: "paid", paid_at: now, intent_id: "int_m")
+      owed = -> { Student::CloseAccount.to_be_paid(User.where(id: sarah.id)) }
+      assert_empty owed.()
+      refund = CardRefund.create!(class_month: month, amount_cents: 6000, status: "failed")
+      assert_equal [ sarah.id ], owed.()
+      refund.update!(status: "done", airwallex_id: "rfd_m")
+      assert_empty owed.()
+    end
+
+    test "the screen names only what the login has: number, Google or Apple, password, calendar connection" do
       deleted = -> { closing.call.dig(:does, :lines).grep(/deleted at once/) }
+      sarah.update!(whatsapp_number: nil)
       assert_nil sarah.encrypted_password
-      assert_empty deleted.call, "Sarah signs in with Google"
+      assert_empty deleted.call
+      sarah.update!(google_uid: "g-sarah", whatsapp_number: "+6591230009")
       CalendarConnection.create!(user: sarah, google_account: "sarah@gmail.example")
-      assert_equal [ "Your calendar connection is deleted at once." ], deleted.call
-      sarah.update!(password: "correct-horse")
-      assert_equal [ "Your password and calendar connection are deleted at once." ], deleted.call
+      assert_equal [ "Your WhatsApp number, Google or Apple sign-in and calendar connection are deleted at once." ], deleted.call
+      sarah.update!(google_uid: nil, password: "correct-horse")
+      assert_equal [ "Your WhatsApp number, password and calendar connection are deleted at once." ], deleted.call
     end
 
     test "with nothing outstanding the screen says what closing does, what is kept, and the word to type" do
@@ -73,13 +90,15 @@ module Student
                            "Your coaches can still read their chats with you. Nobody can send new messages.",
                            "Reviews you wrote stay, without your name.",
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-                           "You are signed out on every phone and browser, and can't sign in again." ] },
+                           "Your WhatsApp number is deleted at once.",
+                           "You are signed out on every phone and browser. This account can't be opened again.",
+                           "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
-                           "They are used for nothing else.",
+                           "The people you had lessons or chats with still see your name there.",
                            "Chat messages are deleted 2 years after they were sent.",
-                           "Reports and blocks in your chats are deleted 2 years after your account closes." ] },
+                           "Reports, and blocks in your chats, are deleted 2 years after your account closes." ] },
           outstanding: nil,
           confirm: { word: "CLOSE", label: "Type CLOSE to confirm", button: "Close my account", line: "Closing can't be undone." } },
         screen
@@ -96,8 +115,8 @@ module Student
 
       ella
       assert_includes screen(tom).dig(:does, :lines),
-                      "Your children's profiles stay with the records of their lessons. A child with another parent linked stays on " \
-                      "that parent's account. Nobody can open the profile of a child without one."
+                      "Your children's names stay with the records of their lessons. A child with another parent linked stays on " \
+                      "that parent's account. Nobody can open the profile of a child without one, and that child's birth year is deleted."
     end
 
     # --- What stops a student or parent closing -------------------------------------------------
@@ -325,6 +344,12 @@ module Student
       assert_nil address("my_disputes")
       assert_equal %w[my_disputes], codes
       assert_not_closed
+      dispute.update!(stage: "RFI", status: "EXPIRED")
+      assert_equal %w[my_disputes], codes
+      # Staff ended it by hand.
+      dispute.update!(ended_as: "RFI EXPIRED")
+      assert_empty codes
+      dispute.update!(stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", ended_as: nil)
 
       dispute.update!(status: CardDispute::ENDED_STATUSES.first)
       assert_empty codes
@@ -373,9 +398,58 @@ module Student
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
-      # Nothing else of the account goes: the name and email stay for the money records.
-      assert_equal [ "Sarah Koh", "sarah.koh@example.sg", "+6591230009" ], user.values_at(:name, :email, :whatsapp_number)
+      # The name and email stay for the money records.
+      assert_equal [ "Sarah Koh", "sarah.koh@example.sg", nil ], user.values_at(:name, :email, :whatsapp_number)
       assert Learner.exists?(learners(:sarah_koh).id)
+    end
+
+    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account starts a new one" do
+      ids = { google_uid: "g-1", apple_uid: "a-1", v1_google_uid: "g-1", v1_apple_uid: "a-1" }
+      sarah.update!(ids)
+      close
+      assert_equal [ nil ] * 4, sarah.reload.values_at(*ids.keys)
+      [ -> { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }) },
+        -> { Identity::SocialLogin.apple({ uid: "a-1", email: sarah.email }, name: "Sarah") } ].each do |sign_in|
+        assert_raises(Identity::SocialLogin::AdultNeeded, &sign_in)
+      end
+
+      sarah.update_columns(ids.merge(whatsapp_number: "+6591230009"))
+      users(:marcus).update_columns(google_uid: "g-2")
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal [ nil ] * 5, sarah.reload.values_at(*ids.keys, :whatsapp_number)
+      assert_equal "g-2", users(:marcus).reload.google_uid
+    end
+
+    test "closing deletes the ids of an account staff had switched off too, and it stays refused" do
+      sarah.update_columns(google_uid: "g-1", switched_off_at: now - 3.years, closed_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.google_uid
+      refused = assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }, adult: true) }
+      assert_equal Identity::Access::CLOSED, refused.message
+    end
+
+    test "while HiCoach still has money to give back, the WhatsApp number stays, the screen says so, and it goes once that is settled" do
+      gone = "Your Google or Apple sign-in is deleted at once."
+      stays = "HiCoach still has money to give back to you. Your WhatsApp number stays until that is done, and is then deleted."
+      number = "+6591230009"
+      paid = CardPayment.create!(lesson: lesson("2026-12-01 10:00", status: "completed"), payer: sarah, payment_card: give_card(sarah), amount_cents: 8000, charged_cents: 8000,
+                                 status: "charged", intent_id: "int_back")
+      sarah.update!(whatsapp_number: number, google_uid: "g-sarah")
+      back = CardRefund.create!(card_payment: paid, amount_cents: 8000, status: "failed", failure_reason: "The card is closed")
+      assert_equal [ gone, stays ], screen[:does][:lines].last(4).first(2)
+
+      close
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal number, sarah.reload.whatsapp_number
+
+      back.update!(settled_at: now, settled_by: users(:nina), settled_note: "Paid by PayNow")
+      left = LeftOverPayment.create!(card_payment: paid, amount_cents: 1000, why: LeftOverPayment::DISTANCE)
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal number, sarah.reload.whatsapp_number
+
+      left.update!(settled_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil sarah.reload.whatsapp_number
     end
 
     test "a closed account is refused at sign-in with the closed account's sentence, and a second close changes nothing" do
@@ -654,6 +728,74 @@ module Student
       assert_equal :closed, ParentLinks.state(invite.reload, may, now: Time.current)
       assert_raises(Requests::Refused) { ParentLinks.accept(invite, may, now: Time.current) }
       assert_empty Children.of(may)
+    end
+
+    # --- A child's birth year (Joshua, P2) ------------------------------------------------------
+
+    def parent(first) = User.create!(email: "#{first.downcase}.lee@example.sg", name: "#{first} Lee", roles: %w[student parent])
+    def also_parent(first) = parent(first).tap { GuardianLink.create!(parent: _1, learner: ella, invited_by: tom) }
+
+    test "when a child's last parent closes, the birth year goes and the name stays with the lessons" do
+      ella_played
+      age = -> { Coach::LessonCard.call(ella_played.reload, now: now)[:learner_age] }
+      assert_equal "10 this year", age.call
+
+      close(tom)
+
+      assert_equal [ "Ella", nil ], ella.reload.values_at(:name, :birth_year)
+      assert_equal ella, ella_played.reload.learner
+      assert_nil age.call, "the coach reads no age, as for any child without a birth year"
+      assert_includes Admin::DataCopy.new(tom.reload, now: now).sections.find { _1.title == "Your children" }.rows, [ "Ella", nil ]
+      assert_equal 2017, learners(:chloe).reload.birth_year, "nobody else's child changes"
+    end
+
+    test "of two parents the first to close leaves the birth year, and the last one takes it along" do
+      may = also_parent("May")
+      close(tom)
+      assert_equal 2016, ella.reload.birth_year
+      close(may)
+      assert_nil ella.reload.birth_year
+    end
+
+    test "a parent whose account is switched off is still a parent: the birth year stays until that account closes too" do
+      may = also_parent("May")
+      may.update!(switched_off_at: now)
+      close(tom)
+      assert_equal 2016, ella.reload.birth_year
+
+      may.update!(closed_at: now)
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil ella.reload.birth_year
+    end
+
+    test "a child nobody is linked to stays with whoever else pays for them; a removed parent who paid is no parent" do
+      ella_played
+      ella.guardian_links.delete_all
+      may = parent("May")
+      theirs = ella_played.dup.tap { _1.update!(payer: may, starts_at: t("2026-12-02 10:00"), ends_at: t("2026-12-02 11:00")) }
+      close(tom)
+      assert_equal 2016, ella.reload.birth_year, "May books for her"
+
+      GuardianLink.create!(parent: tom, learner: ella)
+      assert_equal may, theirs.reload.payer
+      Identity::CloseAccount.sweep(now: now)
+      assert_nil ella.reload.birth_year, "her one parent has closed, and May only paid"
+    end
+
+    test "someone with their own login keeps their birth year when a person who paid for them closes" do
+      learners(:sarah_koh).update!(birth_year: 1990)
+      lesson("2026-12-01 10:00", status: "completed").update!(payer: tom)
+      close(tom)
+      assert_equal 1990, learners(:sarah_koh).reload.birth_year
+    end
+
+    test "the hourly run does it for parents who closed before, and leaves everybody else's children alone" do
+      ella
+      tom.update!(closed_at: now - 20.days)
+      others = Learner.where.not(id: ella.id).order(:id).pluck(:id, :birth_year)
+      2.times { Identity::CloseAccount.sweep(now: now) }
+      assert_nil ella.reload.birth_year
+      assert_equal others, Learner.where.not(id: ella.id).order(:id).pluck(:id, :birth_year)
     end
 
     # --- What other people see after ------------------------------------------------------------

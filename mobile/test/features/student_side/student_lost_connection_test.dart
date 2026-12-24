@@ -1,12 +1,21 @@
-import 'dart:io' show SocketException;
-
-import 'package:dio/dio.dart' show DioException, DioExceptionType;
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_api.dart';
 import '../../support/student_screens.dart';
 import '../home/large_text_test.dart' show testAt;
+
+final _faults = <(String, ResponseBody Function(RequestOptions), String)>[
+  (
+    'with no signal',
+    offline,
+    'Could not reach HiCoach. Check your connection and try again.',
+  ),
+  ("when a cafe's Wi-Fi wants a sign-in", (_) => htmlReply(200), wifiWords),
+  ('when the server is down', (_) => htmlReply(503), serverDownWords),
+];
 
 /// With the connection gone, what was typed stays in its box, the page says
 /// why, and the button can be pressed again.
@@ -76,42 +85,33 @@ void main() {
       find.text('Close my account'),
     ),
   ]) {
-    testAt('$name is kept when it cannot be sent', const Size(390, 4000), 1, (
-      t,
-    ) async {
-      final h = t.ensureSemantics();
-      var tries = 0;
-      final app = studentAppWith((o) {
-        // Opening a chat marks it read by itself.
-        if (o.method == 'GET' || o.path.endsWith('/read')) return null;
-        tries++;
-        throw DioException(
-          requestOptions: o,
-          type: DioExceptionType.connectionError,
-          error: const SocketException('offline'),
-        );
+    for (final (fault, answer, words) in _faults) {
+      testAt('$name is kept, $fault', const Size(390, 4000), 1, (t) async {
+        final h = t.ensureSemantics();
+        var tries = 0;
+        final app = studentAppWith((o) {
+          // Opening a chat marks it read by itself.
+          if (o.method == 'GET' || o.path.endsWith('/read')) return null;
+          tries++;
+          return answer(o);
+        });
+        await openStudent(t, app, route);
+        if (first != null) {
+          await t.tap(first());
+          await t.pumpAndSettle();
+        }
+        final box = find.byType(TextField).first;
+        await t.enterText(box, typed);
+        await t.pumpAndSettle();
+        for (var time = 1; time <= 2; time++) {
+          await t.tap(send);
+          await t.pumpAndSettle();
+          expect(tries, time);
+          expect(find.text(words), findsOneWidget);
+          expect(t.widget<TextField>(box).controller!.text, typed);
+        }
+        h.dispose();
       });
-      await openStudent(t, app, route);
-      if (first != null) {
-        await t.tap(first());
-        await t.pumpAndSettle();
-      }
-      final box = find.byType(TextField).first;
-      await t.enterText(box, typed);
-      await t.pumpAndSettle();
-      for (var time = 1; time <= 2; time++) {
-        await t.tap(send);
-        await t.pumpAndSettle();
-        expect(tries, time);
-        expect(
-          find.text(
-            'Could not reach HiCoach. Check your connection and try again.',
-          ),
-          findsOneWidget,
-        );
-        expect(t.widget<TextField>(box).controller!.text, typed);
-      }
-      h.dispose();
-    });
+    }
   }
 }

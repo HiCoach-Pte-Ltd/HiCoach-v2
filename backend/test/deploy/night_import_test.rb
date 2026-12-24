@@ -19,11 +19,14 @@ class NightImportTest < ActiveSupport::TestCase
       "run services describe"*) echo "the-image:abc" ;;
       "run jobs executions list"*runningCount*) printf 'earlier-run\t\n%b' "${RUNNING:-}" ;;
       "run jobs executions list"*) echo "the-run" ;;
-      "logging read"*) echo "What the job said" ;;
+      "logging read"*) echo "What the job said"; echo 'open "daniel.reyes@oldapp.example 1234.pdf": denied' ;;
+      "storage ls"*) if [ -n "${LISTED:-}" ]; then echo "$LISTED" >&2; exit 1; fi ;;
     esac
   SH
 
-  def run_it(line, typed: line.include?("empty") ? "EMPTY LIVE" : "WRITE LIVE", **env)
+  TYPED = { "empty" => "EMPTY LIVE", "statements-write" => "WRITE STATEMENTS" }.freeze
+
+  def run_it(line, typed: TYPED.fetch(line.split[2], "WRITE LIVE"), **env)
     Dir.mktmpdir do |fake|
       { "gcloud" => GCLOUD, "sleep" => "#!/bin/sh\n" }.each { |name, text| File.write(File.join(fake, name), text, perm: 0o755) }
       said, status = Open3.capture2e({ "PATH" => "#{fake}:#{ENV['PATH']}", "FAKE" => fake }.merge(env.transform_keys(&:to_s)),
@@ -38,9 +41,45 @@ class NightImportTest < ActiveSupport::TestCase
       said, well, calls = run_it(line)
       assert well, "#{line}\n#{said}"
       assert_includes said, "What the job said", line
+      assert_no_match(/@oldapp/, said, "Joshua sends Claude what it prints")
       assert_match(/run jobs execute hicoach-live-/, calls, line)
       assert_equal line.match?(/write|fill\z/), calls.include?("WRITE=1"), line
     end
+  end
+
+  test "the coaches' statements go into an empty private folder that Google clears, by a job of its own, with the jobs on too" do
+    on = '[{"metadata": {"name": "hicoach-live-jobs"}}]'
+    bucket = "gs://hicoach-live-v1-statements"
+    said, well, calls = run_it("live import statements-write", WORKERS: on)
+    assert well, said
+    assert_operator calls.index("storage rm #{bucket}/**"), :<, calls.index("run jobs execute hicoach-live-statements")
+    assert_includes calls, "buckets update #{bucket} --lifecycle-file="
+    assert_match(/jobs deploy hicoach-live-statements .*bucket=hicoach-live-v1-statements,mount-options=uid=1000;gid=1000 .*V1_STATEMENTS_DIR=\/v1-statements/, calls)
+    assert_includes said, "storage/browser/hicoach-live-v1-statements"
+
+    # Made the first time, for nobody but the project's own people.
+    _, _, calls = run_it("live import statements-write", QUIETLY: "storage buckets describe")
+    assert_match(/buckets create #{bucket} .*--public-access-prevention/, calls)
+
+    # The counts write nothing and get no folder. PDFs that can't be cleared stop it before new ones are made.
+    said, well, calls = run_it("live import statements-dry", WORKERS: on)
+    assert well, said
+    assert_no_match(/v1-statements|STATEMENTS_DIR/, calls)
+    said, well, calls = run_it("live import statements-write", QUIETLY: "storage rm")
+    assert_not well
+    assert_match(/no new ones were made/, said)
+    assert_no_match(/run jobs execute/, calls)
+  end
+
+  test "the statements' folder counts as empty only when Google says so" do
+    said, well, calls = run_it("live import statements-write", LISTED: "ERROR: (gcloud.storage.ls) One or more URLs matched no objects.")
+    assert well, said
+    assert_no_match(/storage rm/, calls)
+
+    said, well, calls = run_it("live import statements-write", LISTED: "ERROR: (gcloud.storage.ls) There was a problem refreshing your sign-in.")
+    assert_not well
+    assert_match(/STOPPED: Couldn't see whether PDFs/, said)
+    assert_no_match(/run jobs (deploy|execute)/, calls)
   end
 
   test "all that empty named and Joshua dealt with is passed on, in any order" do

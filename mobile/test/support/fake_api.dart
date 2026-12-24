@@ -77,11 +77,29 @@ ResponseBody noAnswer(RequestOptions o) => throw DioException.receiveTimeout(
   requestOptions: o,
 );
 
+/// A page of HTML in place of the API's answer: a cafe's Wi-Fi asking to sign
+/// in (200), or a server that is down (500, 502, 503).
+ResponseBody htmlReply(int status) => ResponseBody.fromString(
+  '<html><head><title>Welcome</title></head></html>',
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+  },
+);
+
+const wifiWords =
+    'The Wi-Fi may need you to sign in first. Open any website to check, then '
+    'come back and look again.';
+
+const serverDownWords =
+    'Something went wrong at HiCoach. Try again in a minute.';
+
 /// The user object the API returns.
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
   bool nameNeeded = false,
+  Map<String, dynamic>? parentQuestion,
   bool hasPassword = false,
 }) => {
   'id': 'u1',
@@ -90,6 +108,7 @@ Map<String, dynamic> userJson({
   'sides': sides,
   'whatsapp_number': whatsappNumber,
   'name_needed': nameNeeded,
+  'parent_question': parentQuestion,
   'has_password': hasPassword,
 };
 
@@ -229,6 +248,18 @@ class TestApp {
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
   final TokenStore lastStudentHome = InMemoryTokenStore();
+
+  /// What was written about a class not made yet, as the phone keeps it.
+  final TokenStore classWords = InMemoryTokenStore();
+
+  /// The weekly hours changed and not saved, as the phone keeps them.
+  final TokenStore changedHours = InMemoryTokenStore();
+
+  /// The page that last opened Android's photo picker, as the phone keeps it.
+  final TokenStore picking = InMemoryTokenStore();
+
+  /// The link that waits for a sign-in, as the phone keeps it.
+  final TokenStore waitingLink = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -275,9 +306,13 @@ class TestApp {
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
+      classWordsStoreProvider.overrideWithValue(classWords),
+      changedHoursStoreProvider.overrideWithValue(changedHours),
+      pickingStoreProvider.overrideWithValue(picking),
+      waitingLinkStoreProvider.overrideWithValue(waitingLink),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
-      clockProvider.overrideWithValue(
+      phoneClockProvider.overrideWithValue(
         clock ?? (now == null ? _afterAQuarter() : () => now!),
       ),
       isWebProvider.overrideWithValue(web),
@@ -294,12 +329,18 @@ class TestApp {
     ],
   );
 
-  Future<void> pump(WidgetTester t) async {
+  /// [around] puts the app inside something, such as Android's own text sizes
+  /// (android_text.dart).
+  Future<void> pump(
+    WidgetTester t, {
+    Widget Function(Widget app)? around,
+  }) async {
     addTearDown(container.dispose);
+    const app = HiCoachApp();
     await t.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const HiCoachApp(),
+        child: around?.call(app) ?? app,
       ),
     );
     await t.pumpAndSettle();

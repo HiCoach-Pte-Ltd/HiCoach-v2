@@ -11,10 +11,15 @@ import '../../core/widgets/typed_text.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
-/// Home), or the path when the step was opened directly. [skipped] tells the
-/// path to offer the step after this one.
+/// Home), or [_under]. [skipped] tells the path to offer the step after this
+/// one.
 void leaveSetupStep(BuildContext context, {bool skipped = false}) =>
-    context.canPop() ? context.pop(skipped) : context.go(Routes.setup);
+    context.canPop() ? context.pop(skipped) : context.go(_under(context));
+
+/// Where a step leads with no page under it (opened directly, or loaded again
+/// in a browser): Settings, if it was opened there, or the path.
+String _under(BuildContext context) =>
+    openedFromSettings(context) ? Routes.settings : Routes.setup;
 
 /// The step was opened from Settings (`Routes.fromSettings`): it has no
 /// step count or Skip, and saving goes back to Settings.
@@ -129,6 +134,6 @@ void setupStepSaved(BuildContext context, WidgetRef ref, String message) {
         .showSnackBar(SnackBar(content: Text(message)));
   }
   if (ModalRoute.of(context)?.isActive ?? false) {
-    leaveSaved(context, Routes.setup, false);
+    leaveSaved(context, _under(context), false);
   }
 }

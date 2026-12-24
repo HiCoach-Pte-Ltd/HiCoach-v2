@@ -5,6 +5,7 @@ require "test_helper"
 # Saturdays, paid by Lisa. Alex has a one-off lesson booked.
 class PricesPriceEmailsTest < ActionMailer::TestCase
   include ActiveJob::TestHelper
+  include SentAgain
 
   NOW = "2026-12-12 08:45".freeze
   CANCEL_FREE = "If you don't want the new price, you can cancel your weekly lessons free. Only a lesson already inside " \
@@ -20,6 +21,11 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
   # The emails a change sends, by address. Emails of earlier changes are left out.
   def change(cents, at: NOW, **params)
     sent { travel_to(t(at)) { @lines = Prices::Change.new(daniel, @tennis.id, { hourly_rate_cents: cents, **params }, now: Time.current).call } }
+  end
+
+  # The code it is refused with.
+  def refused(cents, at:, **params)
+    travel_to(t(at)) { assert_raises(Requests::Refused) { Prices::Change.new(daniel, @tennis.id, { hourly_rate_cents: cents, **params }, now: Time.current).call }.code }
   end
 
   def sent(&)
@@ -157,6 +163,36 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_equal t("2026-12-27 00:00"), later.rises_from
   end
 
+  test "the same rise sent again after midnight, for the day it was saved for: the coach reads the same, and nothing moves" do
+    midnight = "2026-12-13 00:01"
+    asked = { applies_to: "all_series", starts_on: "2026-12-27" }
+    change(9000, at: "2026-12-12 23:59", **asked)
+    said = @lines.second
+    assert_equal "3 weekly lessons go up to S$90 an hour from Sun 27 Dec. Their students have been told.", said
+
+    assert_no_changes -> { every_row } do
+      assert_empty change(9000, at: midnight, **asked)
+      assert_equal said, @lines.second
+      # Anything else needs its 14 days from now.
+      assert_equal "rise_date", refused(9100, at: midnight, **asked)
+      assert_equal "rise_date", refused(9000, at: midnight, **asked, starts_on: "2026-12-26")
+      assert_equal "rise_date", refused(9000, at: midnight, **asked, applies_to: "new_bookings")
+    end
+    # Nor is a rise that has started pressed again.
+    assert_equal "rise_date", refused(9000, at: "2026-12-27 00:01", **asked)
+  end
+
+  test "after midnight, a rise a weekly lesson wasn't told of, or that is off, isn't the same press" do
+    change(9000, applies_to: "some_series", series_ids: [ ravi.id ], starts_on: "2026-12-27")
+    asked = { at: "2026-12-13 00:01", starts_on: "2026-12-27" }
+    assert_equal "rise_date", refused(9000, applies_to: "all_series", **asked)
+    assert_nil recurring_series(:chloe_saturdays).reload.next_rate_cents
+
+    travel_to(t("2026-12-13 00:01")) { Prices::Planned.new(daniel, now: Time.current).cancel!(PriceChange.sole.id) }
+    assert_equal "rise_date", refused(9000, applies_to: "some_series", series_ids: [ ravi.id ], **asked)
+    assert_nil ravi.reload.next_rate_cents
+  end
+
   test "the same rise the next day starts a day later, so everyone is told of the new day" do
     change(9000, applies_to: "all_series")
     mails = change(9000, at: "2026-12-13 08:45", applies_to: "all_series")
@@ -176,6 +212,44 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_includes text, "goes up from S$90 an hour to S$95 an hour"
     assert_not_includes text, "is off"
     assert_equal 9000, lessons(:ravi_nair_dec_28).reload.rate_cents
+  end
+
+  # The mail server is silent, so the emails of every change wait and leave together.
+  def after_an_outage
+    yield
+    sent { perform_enqueued_jobs }.transform_values { words(_1) }
+  end
+
+  def changes(cents, at, **params) = travel_to(t(at)) { Prices::Change.new(daniel, @tennis.id, { hourly_rate_cents: cents, **params }, now: Time.current).call }
+
+  test "a rate that was put back while the email waited: nobody reads that it has gone up" do
+    assert_empty(after_an_outage { changes(9000, NOW) and changes(8000, "2026-12-12 09:20") })
+  end
+
+  test "a rate that changed twice while the emails waited: only the last one is told" do
+    mails = after_an_outage { changes(9000, NOW) and changes(9500, "2026-12-12 09:20") }
+    assert_includes mails.fetch(users(:alex).email), "Daniel's rate for tennis is now S$95 an hour for new bookings."
+    assert_includes mails.fetch(users(:ravi_nair).email), "has kept your weekly lesson on Mondays at 7:00 pm at S$80 an hour"
+  end
+
+  test "up, down and up again to the same rate while the emails waited is one email" do
+    mails = after_an_outage { changes(9000, NOW) and changes(8000, "2026-12-12 09:20") and changes(9000, "2026-12-12 09:40") }
+    assert_includes mails.fetch(users(:alex).email), "is now S$90 an hour for new bookings"
+  end
+
+  test "a weekly lesson's rise called off while the email waited: only that it is off" do
+    mails = after_an_outage { changes(9000, NOW, applies_to: "all_series") and changes(8000, "2026-12-12 09:20", applies_to: "all_series") }
+    assert_includes mails.fetch(users(:ravi_nair).email), "The rise to S$90 an hour we told you about is off."
+  end
+
+  test "a weekly lesson cancelled, or the emails stopped, while the email waited: no email" do
+    mails = after_an_outage do
+      changes(9000, NOW, applies_to: "all_series")
+      ravi.update!(status: "cancelled")
+      users(:lisa).update!(reminder_emails_stopped_at: t("2026-12-12 09:00"))
+    end
+    assert_not mails.key?(users(:ravi_nair).email)
+    assert_not mails.key?(users(:lisa).email)
   end
 
   test "someone who stopped the emails gets none, and still has the notice in the app" do

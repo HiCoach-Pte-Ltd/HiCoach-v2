@@ -10,7 +10,6 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/dialogs.dart';
@@ -20,6 +19,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../links/link_form_widgets.dart' show LinkFieldButton;
 import '../links/link_models.dart' show parsePriceCents;
@@ -146,17 +146,16 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
   Future<void> _pickLastDay() async {
     if (_sending) return;
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      dayBuilder: hcCalendarDay,
-      initialDate: _endsOn ?? today,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _endsOn ?? today,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _endsOn = DateTime.utc(picked.year, picked.month, picked.day);
+      _endsOn = picked;
       _error = null;
     });
   }
@@ -344,11 +343,11 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
                 onChanged: _sending
                     ? null
                     : (on) => edited(() => _newStudentsOnly = on),
-                title: Text(
+                title: HcWholeWords(
                   form.newStudentsLabel,
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
-                subtitle: Text(
+                subtitle: HcWholeWords(
                   form.newStudentsHint,
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),

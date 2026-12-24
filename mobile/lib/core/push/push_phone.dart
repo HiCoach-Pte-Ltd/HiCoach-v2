@@ -233,6 +233,9 @@ abstract class PushPhone {
   /// only opens the page; the Notifications screen reads again when the app
   /// comes back to the front.
   Future<void> openNotificationSettings();
+
+  /// Takes HiCoach's notices off the phone's own list of them.
+  Future<void> clearNotices();
 }
 
 /// No push: [start] always fails, so nothing else is ever asked of it.
@@ -281,6 +284,9 @@ class NoPushPhone implements PushPhone {
 
   @override
   Future<void> openNotificationSettings() async {}
+
+  @override
+  Future<void> clearNotices() async {}
 }
 
 /// The app's Firebase settings, set at build time with `--dart-define` (from

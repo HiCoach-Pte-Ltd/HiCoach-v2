@@ -148,7 +148,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
         assert_includes response.body, "Pay S$955"
-        assert_includes response.body, "S$955 is taken from your card now."
+        assert_includes response.body, "S$955 is taken from your card now for 10 hours of tennis with Daniel."
 
         post "#{path}/buy"
         assert_redirected_to path
@@ -391,7 +391,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/buy"
         assert_redirected_to path
         get path
-        assert_includes response.body, "Your bank wants to approve this payment with you. S$955 is taken from your card once it has."
+        assert_includes response.body, "Your bank wants you to approve this payment. S$955 is taken from your card once you have."
         assert_includes response.body, "Approve with your bank"
         assert_includes response.body, %(data-busy="Opening the payment form")
         assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."
