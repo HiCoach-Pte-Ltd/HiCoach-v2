@@ -105,6 +105,14 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     # Someone without a WhatsApp number has no link for the WhatsApp button.
     users(:lisa).update!(whatsapp_number: nil)
     assert_nil get_at("/api/v1/coach/conversations/#{@lisa.id}").dig("conversation", "whatsapp_url")
+
+    # While Lisa blocks the coach her number isn't given; the coach's own block takes nothing away.
+    users(:lisa).update!(whatsapp_number: "+6591234567")
+    shown = -> { get_at("/api/v1/coach/conversations/#{@lisa.id}")["conversation"].values_at("blocked", "whatsapp_url") }
+    @lisa.update!(blocked_by_person_at: t("2026-12-12 08:00"))
+    assert_equal [ "by_them", nil ], shown.call
+    @lisa.update!(blocked_by_person_at: nil, blocked_by_coach_at: t("2026-12-12 08:00"))
+    assert_equal [ "by_you", "https://wa.me/6591234567" ], shown.call
   end
 
   test "earlier messages come a page of 30 at a time" do

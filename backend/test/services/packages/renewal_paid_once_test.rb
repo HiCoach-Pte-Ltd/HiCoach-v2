@@ -280,6 +280,24 @@ module Packages
       end
     end
 
+    test "it renews while her bank is asked about the payment she pressed for, and the bank says no: she reads that it renewed, not that her card was declined" do
+      with_payments do |fake|
+        first = first_package(fake)
+        test, begun = self, false
+        fake.define_singleton_method(:confirm_hold) do |id, **asked|
+          next super(id, **asked) if begun # the renewal's own
+
+          begun = true
+          test.travel 1.second
+          test.take_all
+          RenewPackageJob.perform_now(first.id)
+          Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+        end
+        assert_equal Copy.refusal("package_renewed"), refusal { by_hand.call }
+        assert_paid_once(fake, first.reload.renewal)
+      end
+    end
+
     test "Airwallex won't cancel that payment either: she isn't shown it, and money that comes all the same goes back" do
       with_paynow do |fake|
         first = first_package(fake)
@@ -366,6 +384,7 @@ module Packages
         fake.singleton_class.remove_method(:intent)
         assert_paid_once(fake, open)
         assert_equal [ LATE_NOTICE, "Your payment of S$190 for 2 hours of tennis with Daniel went through, and you have the credit." ], waiting_told
+        assert_not told("package_bought_by_you").exists?([ "data ->> 'purchase_id' = ?", open.id.to_s ]), "she isn't told of one payment twice"
         assert_empty on_home
         assert_not_nil first.reload.renewed_at
       end
@@ -396,7 +415,7 @@ module Packages
       with_payments do |fake|
         first = first_package(fake)
         line = -> { Student::App::PackageLinkScreen.new(PackageLinks::Page.new(new_link, sarah, now: Time.current)).call.dig(:buy, :payment_line) }
-        alone = "S$190 is taken from your card now."
+        alone = "S$190 is taken from your card now for 2 hours of tennis with Daniel."
         assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$190 is taken from your card. #{alone}",
                      line.call, "2 hours left"
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))

@@ -43,6 +43,7 @@ module Import
         GROUP BY ur.user_id
         HAVING bool_or(r.name = 'admin') AND NOT bool_or(r.name IN ('coach', 'student'))
       SQL
+      COACHES = "SELECT user_id FROM coaches WHERE deleted_at IS NULL".freeze
       COUNT = "SELECT count(*) FROM users".freeze
 
       def initialize(test_accounts: TEST_ACCOUNTS)
@@ -69,6 +70,10 @@ module Import
                             notes: notes(kept, users))
       end
 
+      def test_account?(email)
+        @test_accounts.any? { |entry| entry.start_with?("@") ? email.end_with?(entry) : email == entry }
+      end
+
       private
 
       def own_reason(person, staff)
@@ -81,10 +86,6 @@ module Import
       end
 
       def switched_off?(person) = person["deactivate_at"].present? || !person["active"]
-
-      def test_account?(email)
-        @test_accounts.any? { |entry| entry.start_with?("@") ? email.end_with?(entry) : email == entry }
-      end
 
       # v2 keeps one login per email, in small letters. Which of two v1 accounts is the real one can't
       # be told from the data, so neither is written: a person settles it in v1 before the last run.
@@ -105,16 +106,22 @@ module Import
       # google_uid and apple_uid stay empty: v2 fills them only after checking a sign-in itself. What
       # v1 held is kept beside them, unread by sign-in (findings 9.12).
       # switched_off_at is the day v1 switched it off, or the time of this run where v1 kept no day.
-      # A login with no name gets the part of its email before the "@" and is asked for a real name at
-      # its first sign-in (name_needed; findings 9.14). A name longer than v2 takes is cut.
+      # A login with no name is asked for one at its first sign-in (name_needed; findings 9.14). Until then it is
+      # "New student", so nobody is shown a part of its email. A coach's can't be: their page and its address
+      # are made from it, so theirs is still the start of the email, and the check lists them to be named in v1 first.
+      # A name longer than v2 takes is cut.
       def user(person, now)
         { id: SecureRandom.uuid, email: person["email"],
           switched_off_at: (person["deactivate_at"] || now if switched_off?(person)),
-          name: (name(person).presence || person["email"].split("@").first).first(User::NAME_MAX).strip, name_needed: name(person).blank?,
+          name: (name(person).presence || no_name(person)).first(User::NAME_MAX).strip, name_needed: name(person).blank?,
           encrypted_password: person["encrypted_password"].to_s[BCRYPT],
           v1_google_uid: person["google_uid"].presence, v1_apple_uid: person["apple_uid"].presence,
           roles: [], created_at: person["created_at"], updated_at: person["updated_at"] }
       end
+
+      def no_name(person) = coaches.include?(person["id"]) ? person["email"].split("@").first : LessonLinks::Create::NEW_STUDENT
+
+      def coaches = @coaches ||= Source.rows(COACHES).to_set { _1["user_id"] }
 
       def name(person) = person.values_at("first_name", "last_name").join(" ").squish
 

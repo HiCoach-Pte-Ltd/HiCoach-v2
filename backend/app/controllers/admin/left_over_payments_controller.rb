@@ -8,6 +8,10 @@ module Admin
 
       left = LeftOverPayment.find(params[:id])
       money = "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)}"
+      if !left.settled? && (why_not = left.why_not_settle)
+        return redirect_to(admin_unpaid_lessons_path, alert: why_not)
+      end
+
       settled = left.with_lock { left.update!(settled_at: Time.current, settled_by: current_staff) unless left.settled? }
       return redirect_to(admin_unpaid_lessons_path, notice: "#{money} is marked as settled.") if settled
 
