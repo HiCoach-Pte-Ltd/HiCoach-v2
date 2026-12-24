@@ -29,8 +29,8 @@ module Payments
     # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
     # twice. Raises Admin::Refused.
     def self.by_hand!(refund, note:, by:, now:)
-      raise Admin::Refused, "Write what you checked at Airwallex and how it was settled." if note.blank?
-      raise Admin::Refused, "Keep it to #{NOTE_LENGTH} characters." if note.length > NOTE_LENGTH
+      raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
+      raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
 
       to_settle(refund, by) { nil }
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
@@ -140,7 +140,7 @@ module Payments
       return made if made
 
       Rails.logger.warn("Card refund #{@refund.id} refused: #{e.message}")
-      @refund.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund (#{e.message})".first(250))
+      @refund.update!(status: "failed", failure_reason: "#{CardRefund::REFUSED} (#{e.message})".first(250))
       nil
     rescue Unavailable => e
       # Since it was decided or last sent again: nothing else changes one that is starting.

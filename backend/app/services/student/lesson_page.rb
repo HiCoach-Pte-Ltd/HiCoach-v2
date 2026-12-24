@@ -128,8 +128,14 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) || booked_held_line if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked?) ].compact.join(" ").presence
       end
+    end
+
+    # What was already taken from the card for a booked lesson, and what is held on it.
+    def money_lines
+      whose = whose_card
+      [ Payments::TakenEarly.split_line(@lesson, whose: whose), Payments::TakenEarly.paid_line(@lesson, whose: whose) || booked_held_line ]
     end
 
     # Until when a request waits: at that time it lapses (Requests::Lapse).
@@ -480,7 +486,7 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ cancelled, ("Reason: #{why}." if why), charge ].compact.join(" ")
-      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
+      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time.#{' Nothing is charged.' unless cancellation.in_old_app?}"
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
@@ -497,7 +503,8 @@ module Student
         end
 
         why = Payments::HoldFailed.no_card?(@lesson) ? "no card was saved" : "the payment for it couldn't be held"
-        "This lesson was cancelled because #{why}. #{not_charged(cancellation)}"
+        "This lesson was cancelled because #{why}. " \
+        "#{still_checking? ? [ CardPayment::STILL_CHECKING, credit_back(cancellation) ].compact.join(" ") : not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \
@@ -505,15 +512,17 @@ module Student
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
-        [ "#{coach_first_name} cancelled #{this_lesson(on)}. #{not_charged(cancellation)}",
+        [ "#{coach_first_name} cancelled #{this_lesson(on)}.", not_charged(cancellation),
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
 
+    def still_checking? = CardPayment.still_checking?(@lesson)
+
     # Airwallex couldn't be reached to hold the payment (Payments::OutOfReach): it wasn't their card.
     def out_of_reach_line(cancellation)
-      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. " \
-        "Nothing was charged, and nothing is wrong with #{whose_card} card.", credit_back(cancellation) ].compact.join(" ")
+      money = still_checking? ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with #{whose_card} card."
+      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{money}", credit_back(cancellation) ].compact.join(" ")
     end
 
     # "Daniel cancelled this lesson for the weather on Sat 12 Dec. S$80 is charged to your card. 1 credit refunded, 10 left
@@ -553,8 +562,11 @@ module Student
       "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
-    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."
-    def not_charged(cancellation) = [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ")
+    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." A lesson cancelled in the
+    # old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
+    def not_charged(cancellation)
+      [ ("Nothing is charged." unless cancellation.in_old_app?), credit_back(cancellation) ].compact.join(" ").presence
+    end
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
@@ -622,7 +634,7 @@ module Student
 
       whose = whose_card
       if payment.taken_early_at
-        back = Payments::TakenEarly.minutes_paid(@lesson, payment.charged_cents, now: @now)
+        back = Payments::TakenEarly.minutes_paid(payment, @lesson, now: @now)
         return "#{Payments::TakenEarly.paid_line(@lesson, whose: whose)} If the lesson isn't booked, it comes back as " \
                "#{Copy.credits(back)} for booked or new lessons with #{coach_first_name}."
       end

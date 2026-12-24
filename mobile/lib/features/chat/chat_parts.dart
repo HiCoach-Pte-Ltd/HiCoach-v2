@@ -538,7 +538,8 @@ class ChatCardView extends StatelessWidget {
       onTap: tap,
       radius: BorderRadius.circular(HiCoachShape.radiusMd),
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         button: true,
         container: true,
         onTap: tap,
@@ -867,11 +868,8 @@ class ChatBlockSheet extends StatelessWidget {
           'you unblock. Lessons already booked stay as they are.',
           style: HiCoachText.bodyText.copyWith(color: c.grey),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: c.danger,
-            foregroundColor: c.paper,
-          ),
+        OutlinedButton(
+          style: dangerButtonStyle(c),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text('Block $name'),
         ),
@@ -1009,7 +1007,8 @@ class ChatRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         onTap: onTap,

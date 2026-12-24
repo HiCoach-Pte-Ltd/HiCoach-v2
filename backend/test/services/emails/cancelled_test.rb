@@ -92,7 +92,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
   test "weekly lessons from a day on are one email that lists every one" do
     mails = emails { cancel(scope: "all_later") }
 
-    assert_equal [ "Your lessons from Mon 14 Dec are cancelled" ], mails.map(&:subject)
+    assert_equal [ "Your weekly lessons stop from Mon 14 Dec" ], mails.map(&:subject)
     later = Lesson.where(recurring_series: ravi_lesson.recurring_series, status: "cancelled").where("starts_at > ?", ravi_lesson.starts_at).order(:starts_at)
     assert_operator later.size, :>, 1
     assert_includes words(mails.first), "Also cancelled: #{later.map { Copy.day_time(_1.starts_at) }.join('; ')}."
