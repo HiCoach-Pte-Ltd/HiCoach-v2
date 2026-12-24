@@ -107,6 +107,10 @@ class StudentMixCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (s.note case final note?) ...[
+            const SizedBox(height: HiCoachShape.space8),
+            Text(note, style: HiCoachText.label.copyWith(color: c.grey)),
+          ],
         ],
         if (s.packages case final again?) ...[
           const SizedBox(height: HiCoachShape.space12),

@@ -214,10 +214,14 @@ class StudentMix {
     required this.fresh,
     required this.returning,
     required this.packages,
+    this.note,
   });
 
   final int fresh;
   final int returning;
+
+  /// Who isn't in the two numbers; null when everyone is.
+  final String? note;
 
   /// "Packages bought again", "3 of 4"; null when no package was finished.
   final ({String label, String line, String note})? packages;
@@ -225,6 +229,7 @@ class StudentMix {
   factory StudentMix.fromJson(Map<String, dynamic> json) => StudentMix(
     fresh: json['new']! as int,
     returning: json['returning']! as int,
+    note: json['note'] as String?,
     packages: switch (json['packages'] as Map<String, dynamic>?) {
       null => null,
       final p => (

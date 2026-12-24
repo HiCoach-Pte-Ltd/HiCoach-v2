@@ -53,9 +53,24 @@ module Coach
       lesson("2026-12-02 17:00", learner: :priya)
       lesson("2026-12-03 17:00", learner: :priya)
       lesson("2026-12-20 17:00", learner: :alex, status: "confirmed")
-      assert_equal({ new: 1, returning: 1, packages: nil }, stats[:students])
+      assert_equal({ new: 1, returning: 1, note: nil, packages: nil }, stats[:students])
       assert_equal [ 1, 0 ], stats("2026-11")[:students].values_at(:new, :returning)
       assert_nil stats("all")[:students], "everyone is new once"
+    end
+
+    test "new and returning students says that classes aren't counted, to a coach who taught one in the period" do
+      lesson("2026-11-10 17:00")
+      lesson("2026-12-01 17:00")
+      group_class = lambda do |starts|
+        GroupClass.create!(coach_profile: coach, sport: sports(:tennis), title: "Clinic", starts_at: t(starts), ends_at: t(starts) + 1.hour,
+                           location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1, rates: (1..4).to_h { [ _1.to_s, 6000 ] })
+      end
+      done = group_class["2026-12-05 09:00"]
+      group_class["2026-12-19 09:00"].places.create!(learner: learners(:priya), payer: users(:priya), status: "confirmed")
+      assert_nil stats[:students][:note], "nobody came to the first, and the second is still to come"
+      done.places.create!(learner: learners(:priya), payer: users(:priya), status: "confirmed")
+      assert_equal "Lessons only: students in your group classes aren't counted here.", stats[:students][:note]
+      assert_nil stats("2026-11")[:students][:note]
     end
 
     test "packages bought again within 30 days of the last lesson" do

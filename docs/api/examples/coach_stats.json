@@ -306,6 +306,7 @@
   "students": {
     "new": 3,
     "returning": 14,
+    "note": null,
     "packages": {
       "label": "Packages bought again",
       "line": "3 of 4",

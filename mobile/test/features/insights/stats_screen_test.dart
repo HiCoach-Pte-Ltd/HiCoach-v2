@@ -123,6 +123,15 @@ void main() {
     expect(find.text('5 lessons'), findsOneWidget);
   });
 
+  testPhone('the coach reads who the students card leaves out', (t) async {
+    const note =
+        "Lessons only: students in your group classes aren't counted here.";
+    final json = _stats();
+    (json['students'] as Map)['note'] = note;
+    await openStats(t, earningsApp(stats: json));
+    expect(find.text(note), findsOneWidget);
+  });
+
   testPhone('parts with nothing to show are left out', (t) async {
     const none = 'This fills in when someone opens your booking page.';
     final json = _stats()
