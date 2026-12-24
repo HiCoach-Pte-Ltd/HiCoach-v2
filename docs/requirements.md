@@ -909,7 +909,7 @@ Coach no-show (Decided): if the coach does not show up and the student cancels f
 
 Every cancellation deletes the lesson from the coach's and the student's Google Calendar (Decided).
 
-When one side cancels just before the other presses Cancel, Reschedule or saves a change, the second reads "This lesson is already cancelled.", and the lesson's page says who cancelled it (Recommended: Claude's choice, 23 Dec 2026). A lesson that has started or isn't booked keeps its own sentence. A coach who presses "Weather stop" just after the student reported reads "Your student reported that you didn't show up. Answer that report first.", or "Your student has already reported the weather. Answer that report instead."
+When one side cancels just before the other presses Cancel, Reschedule or saves a change, the second reads "This lesson is already cancelled.", and the lesson's page says who cancelled it (Recommended: Claude's choice, 23 Dec 2026). So does moving or cancelling "this and all future lessons" from a page left open while the weekly lesson was stopped (24 Dec 2026). A lesson that has started or isn't booked keeps its own sentence. A coach who presses "Weather stop" just after the student reported reads "Your student reported that you didn't show up. Answer that report first.", or "Your student has already reported the weather. Answer that report instead."
 
 ### Coach journeys: rules decided 6 Dec 2026
 
