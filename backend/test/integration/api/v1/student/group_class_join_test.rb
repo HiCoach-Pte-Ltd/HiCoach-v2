@@ -468,7 +468,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       GroupClasses::Leave.new(group_class, lisa, learner_id: chloe.id, scope: "this_class", now: Time.current).call
       headers = tom_headers
       get path(group_class), headers: headers
-      assert_equal [ "Add to the class", [ { "name" => "Chloe", "in" => false } ] ], [ body.dig("join", "button"), body.dig("join", "who", "children") ]
+      assert_equal [ "Join the class", [ { "name" => "Chloe", "in" => false } ] ], [ body.dig("join", "button"), body.dig("join", "who", "children") ]
 
       send_join(group_class, { child_names: [ "Chloe" ] }, headers: headers)
       assert_response :conflict

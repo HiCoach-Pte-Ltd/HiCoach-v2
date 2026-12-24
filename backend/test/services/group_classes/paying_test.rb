@@ -227,6 +227,49 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "with no card that can pay, the page says which place is lost and when, and that is what happens" do
+    weeks = make_class(repeats: true).group_class_series.group_classes.order(:starts_at).to_a
+    card = give_card(users(:marcus))
+    with_payments do |fake|
+      join(weeks.first, :marcus)
+      ask = ->(at) { GroupClasses::Page.new(weeks.first.reload, users(:marcus), now: at).payments_waiting.map { [ _1.line, _1.button, _1.path ] } }
+      assert_empty ask.(now)
+
+      # This week's money is held already, so the next one is named. An expired card is tried 6 days before.
+      card.update!(expiry_month: 11, expiry_year: 2026)
+      assert_equal [ [ "Your card has expired. Change it by Thu 17 Dec, 8:00 am, or your place on Wed 23 Dec is given up if your bank says no. " \
+                       "The weeks after it need a card too.", "Change your card", "/account/card" ] ], ask.(now)
+
+      card.update!(status: "disabled")
+      by = Payments::ClassHold.deadline(weeks.second)
+      assert_equal [ [ "You have no card saved. Add one by #{Copy.day_time(by)}, or your place on Wed 23 Dec is given up. " \
+                       "The weeks after it need a card too.", "Add a card", "/account/card" ] ], ask.(now)
+      run_job(by - 1.minute)
+      assert_equal "confirmed", place_of(weeks.second, :marcus).status
+      run_job(by)
+      assert_equal "cancelled", place_of(weeks.second, :marcus).status
+      assert_includes ask.(by).first.first, "your place on Wed 30 Dec is given up"
+
+      give_card(users(:marcus))
+      assert_empty ask.(by)
+      assert_equal 1, fake.captured.size
+    end
+  end
+
+  test "an expired card the bank says no to gives up the place 6 days before, as the page said" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    card = give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      card.update!(expiry_month: 11, expiry_year: 2026)
+      fake.decline_with = "card_expired"
+      run_job(t("2026-12-17 07:55"))
+      assert_equal "confirmed", place_of(group_class, :marcus).status
+      run_job(t("2026-12-17 08:00"))
+      assert_equal "cancelled", place_of(group_class, :marcus).status
+    end
+  end
+
   test "a declined card joins nobody and leaves nothing held; the card that works then joins everyone" do
     group_class = make_class
     give_card(lisa)
@@ -459,6 +502,11 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       fake.decline_with = "issuer_declined"
       run_job(t("2026-12-18 09:00"))
       assert_equal %w[confirmed cancelled confirmed confirmed], weeks.map { place_of(_1, :marcus).status }
+      lost = GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:00"))
+      assert_equal [ "No place on Wed 23 Dec", "Join the class", true ], [ lost.title, lost.join_button, lost.myself_ticked? ], "one press gives it back"
+      Children.add(users(:marcus), name: "Max", birth_year: 2018, now: t("2026-12-18 09:00"))
+      parent = GroupClasses::Page.new(weeks.second, User.find(users(:marcus).id), now: t("2026-12-18 09:00"))
+      assert_not parent.myself_ticked?, "with children nobody starts ticked"
       run_job(t("2026-12-25 09:00"))
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))

@@ -753,6 +753,38 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('once joined, the title is in view and read out', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {
+              'notice': null,
+              'group_class': _class({'title': 'Your places are booked'}),
+            }),
+          ),
+        ),
+      );
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      await openSheet(t);
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Chloe')));
+      expect(find.text('Your places are booked').hitTestable(), findsNothing);
+      await _tap(t, send);
+
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
+      expect(find.text('Your places are booked').hitTestable(), findsOneWidget);
+      expect([
+        for (final said in t.takeAnnouncements()) said.message,
+      ], contains('Your places are booked'));
+    });
+
     testPhone('someone with no children starts ticked', (t) async {
       final page = _page(
         _class({
