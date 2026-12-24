@@ -300,7 +300,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
         assert_empty credit
 
         post "#{path}/promo", params: { promo_typed: "SUMMER", auto_renew: "1", authenticity_token: token }
-        assert_redirected_to "#{path}?promo_code=SUMMER#buy"
+        assert_redirected_to "#{path}?auto_renew=1&promo_code=SUMMER#buy"
         post "#{path}/buy", params: { promo_code: "SUMMER", auto_renew: "1", authenticity_token: token }
         assert_redirected_to path
         assert_equal [ 91_500 ], fake.captured.map(&:last)
@@ -346,7 +346,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     code
     sign_in
     post "#{path}/promo", params: { promo_typed: "A" * 60, auto_renew: "1" }
-    assert_redirected_to "#{path}?promo_code=#{'A' * 40}#buy"
+    assert_redirected_to "#{path}?auto_renew=1&promo_code=#{'A' * 40}#buy"
     assert_equal [ 40, 40 ], [ PackageLinks::Page.new(@link, lisa, now: Time.current).promo_max,
                                Student::BookingPage.new(coach, lisa, now: Time.current).promo_max ]
   end
