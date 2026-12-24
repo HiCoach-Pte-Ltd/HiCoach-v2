@@ -179,8 +179,9 @@ module Admin
       # never a purchase is in neither (Packages::Buy.send_back).
       def spent_cents
         range = @now.in_time_zone.beginning_of_year..@now
-        charges = CardPayment.where(payer: user, status: "charged", settled_at: range)
-                             .or(CardPayment.where(payer: user, status: %w[held credited], taken_early_at: range)).sum(:charged_cents)
+        # On the day the bank took it, also when its lesson ended in another year (M153).
+        charges = CardPayment.where(payer: user, status: "charged", taken_early_at: nil, settled_at: range)
+                             .or(CardPayment.where(payer: user, status: %w[held charged credited], taken_early_at: range)).sum(:charged_cents)
         packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
         taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
