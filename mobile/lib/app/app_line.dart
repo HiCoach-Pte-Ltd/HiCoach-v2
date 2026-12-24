@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_error.dart';
+import '../core/auth/session_controller.dart';
 import '../core/widgets/ink_band.dart';
 import 'theme/hicoach_colors.dart';
 import 'theme/hicoach_text.dart';
@@ -20,11 +21,22 @@ class AppLine extends Notifier<String?> {
   String? _staffs;
   String? _refusal;
 
-  /// What the person closed. It is back the next time the app starts.
+  /// What the person closed. It is back the next time the app starts, and
+  /// for the next person who signs in.
   final _closed = <String>{};
 
   @override
-  String? build() => null;
+  String? build() {
+    ref.listen(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+      (before, _) {
+        if (before == null) return;
+        _closed.clear();
+        forgetRefusal();
+      },
+    );
+    return null;
+  }
 
   /// The server's answer at the start and at each return: [words] or none.
   void fromStaff(Object? words) {

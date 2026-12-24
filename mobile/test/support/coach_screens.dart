@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 
@@ -193,9 +194,17 @@ Object? _answerTo(String path) {
 TestApp coachApp() => coachAppWith((_) => null);
 
 /// The same, with [first] asked before the examples.
-TestApp coachAppWith(ResponseBody? Function(RequestOptions o) first) => TestApp(
-  token: 'tok',
-  now: DateTime.utc(2026, 12, 12, 0, 45),
+TestApp coachAppWith(
+  ResponseBody? Function(RequestOptions o) first, {
+  String? token = 'tok',
+  bool android = false,
+  DateTime? now,
+  List<Override> overrides = const [],
+}) => TestApp(
+  token: token,
+  android: android,
+  now: now ?? DateTime.utc(2026, 12, 12, 0, 45),
+  overrides: overrides,
   reply: (RequestOptions o) {
     if (first(o) case final answer?) return answer;
     if (o.path == '/api/v1/me') return jsonReply(200, {'user': userJson()});

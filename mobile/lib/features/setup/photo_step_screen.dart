@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/media/lost_pick.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart' show shownPixels;
@@ -32,7 +33,11 @@ class PhotoStepScreen extends ConsumerStatefulWidget {
   ConsumerState<PhotoStepScreen> createState() => _PhotoStepScreenState();
 }
 
-class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
+class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen>
+    with OffersLostPick {
+  @override
+  String get pickPage => 'profile';
+
   /// A call is on its way; [_sending] is the file being sent ("photo" or
   /// "video") while one is, with how much has gone.
   bool _busy = false;
@@ -88,10 +93,14 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
   Future<void> _addPhoto() async {
     setState(() => _error = null);
     final picked = await pickOrSay(
-      ref.read(mediaPickerProvider).pickPhoto,
+      () => pickHere(ref.read(mediaPickerProvider).pickPhoto),
       failed: () => _notOpened('photo'),
     );
-    if (picked == null || !mounted) return;
+    if (picked != null && mounted) await _usePhoto(picked);
+  }
+
+  Future<void> _usePhoto(PickedPhoto picked) async {
+    leaveLostPick();
     final square = await cropPhotoSquare(context, picked.bytes);
     if (square == null || !mounted) return;
     await _run(
@@ -106,10 +115,14 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
   Future<void> _addVideo(CoachMedia media) async {
     setState(() => _error = null);
     final video = await pickOrSay(
-      ref.read(mediaPickerProvider).pickVideo,
+      () => pickHere(ref.read(mediaPickerProvider).pickVideo),
       failed: () => _notOpened('video'),
     );
-    if (video == null || !mounted) return;
+    if (video != null && mounted) await _useVideo(media, video);
+  }
+
+  Future<void> _useVideo(CoachMedia media, PickedVideo video) async {
+    leaveLostPick();
     final limit = media.limitFor('video');
     final length = video.length;
     final String? problem;
@@ -251,6 +264,12 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                   ),
                 ],
               ),
+              if (lostPick case (photo: final photo?, video: _) && final pick)
+                LostPickOffer(
+                  pick: pick,
+                  onAdd: _busy ? null : () => _usePhoto(photo),
+                  onLeave: leaveLostPick,
+                ),
               ..._status('photo'),
               const SizedBox(height: HiCoachShape.space24),
               const HcSectionLabel('Showcase video'),
@@ -302,6 +321,12 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                   ],
                 ],
               ),
+              if (lostPick case (photo: _, video: final video?) && final pick)
+                LostPickOffer(
+                  pick: pick,
+                  onAdd: _busy ? null : () => _useVideo(media, video),
+                  onLeave: leaveLostPick,
+                ),
               ..._status('video'),
             ],
     );
