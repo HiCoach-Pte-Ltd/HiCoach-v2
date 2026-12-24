@@ -36,7 +36,7 @@ module Identity
                      "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
                      "Your photo, showcase video and password are deleted at once.",
                      "You are signed out on every phone and browser. This account can't be opened again.",
-                     "If you sign in with the same email later, you start a new account with nothing in it." ], closing.call.dig(:does, :lines)
+                     "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ], closing.call.dig(:does, :lines)
       assert_equal "CLOSE", closing.call.dig(:confirm, :word)
     end
 
