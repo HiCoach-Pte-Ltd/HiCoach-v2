@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/dialogs.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -60,7 +61,6 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(promoCodesProvider);
     final value = state.value;
     return SettingsPage(
@@ -83,11 +83,7 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
             ]
           : [
               if (value.codes.isEmpty)
-                Text(
-                  value.emptyLine,
-                  key: const ValueKey('promo-empty'),
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
+                HcEmptyStateCard(title: value.emptyLine, text: ''),
               for (final code in value.codes) ...[
                 _CodeCard(
                   code: code,
