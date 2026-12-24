@@ -134,7 +134,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   test "two students join for the last place at once: one is in, and the other's hold is let go" do
     group_class = class_of_two
     joins(group_class, student("Cat")).call
-    assert_equal [ :done, Copy.refusal("class_full") ].map(&:to_s), at_once(joins(group_class, @ann), joins(group_class, @ben)).map(&:to_s).sort_by { _1 == "done" ? 0 : 1 }
+    assert_equal [ :done, Copy.refusal("class_full_one") ].map(&:to_s), at_once(joins(group_class, @ann), joins(group_class, @ben)).map(&:to_s).sort_by { _1 == "done" ? 0 : 1 }
     assert_equal [ 2, 2 ], [ group_class.reload.joined, @bank.held.size ]
     assert_books("2027-01-07 12:00")
     assert_equal 2, @bank.captured.size
