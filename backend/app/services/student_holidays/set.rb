@@ -77,6 +77,7 @@ module StudentHolidays
         end
       end
       plan.bookings.each { ::Requests::TakeBack.new(by, _1, now: now).call }
+      plan.places.each { _1.assign_attributes(given_up_by: by, for_holiday: true) }
       # A holiday the coach sets never charges for a class.
       GroupClasses::GiveUp.call(plan.places, now: now, free: plan.coach.present?)
       waive_all(plan, by: by, now: now) if waive
