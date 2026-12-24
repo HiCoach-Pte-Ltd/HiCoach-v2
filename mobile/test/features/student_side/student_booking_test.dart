@@ -1858,6 +1858,12 @@ void main() {
               case ('POST', '/api/v1/student/card'):
                 saved = true;
                 return jsonReply(200, card);
+              case (_, '$_booking/details') when !saved:
+                return jsonReply(200, {
+                  ..._details(),
+                  'card_line': next,
+                  'steps': steps,
+                });
               case ('POST', _booking) when !saved:
                 return jsonReply(409, {
                   'error': {
@@ -1928,6 +1934,63 @@ void main() {
           'Pick a time, done',
           'Add a card, done',
           'Book, current step',
+        ]);
+      });
+
+      testPhone('with credit, the details say whether a card comes next', (
+        t,
+      ) async {
+        // The screen, before a time is picked, asks for none.
+        Map<String, Object?> request(List<String> steps, String? line) => {
+          ..._details(),
+          'steps': steps,
+          'card_line': line,
+        };
+        var covered = false;
+        final short = [steps.first, steps.last];
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': null, 'steps': short}),
+            reply: (o) => o.path == '$_booking/details'
+                ? jsonReply(
+                    200,
+                    covered ? request(short, null) : request(steps, next),
+                  )
+                : null,
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
+        ]);
+
+        covered = true;
+        await _tap(t, find.byType(Switch));
+        expect(find.text(next), findsNothing);
+        expect(_steps(t), ['Pick a time, done', 'Book, current step']);
+      });
+
+      testPhone('an older server says it only once for the screen', (t) async {
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': next, 'steps': steps}),
+            details: _details()
+              ..remove('card_line')
+              ..remove('steps'),
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
         ]);
       });
 

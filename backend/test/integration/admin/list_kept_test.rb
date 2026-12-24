@@ -68,6 +68,8 @@ class AdminListKeptTest < ActionDispatch::IntegrationTest
   end
 
   test "a person's lessons and chats open from their page with only their number in the address" do
+    # The page shows the 50 made last, and Daniel has more lessons than that, made at the same moment.
+    lessons(:chloe_dec_19).update!(created_at: 1.minute.from_now)
     lisas = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa), last_message_at: Time.current)
     get admin_coach_path(coach_profiles(:daniel))
     their = css_select("a").select { _1.text.in?([ "Their lessons", "Their chats" ]) }.map { _1["href"] }

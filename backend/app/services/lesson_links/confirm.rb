@@ -93,6 +93,9 @@ module LessonLinks
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
       # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
       refuse("card_needed") if payment.nil?
+      # Someone else opened the link meanwhile: their try let this one go, or this is the payment their own card is asked
+      # for, which never pays for this login's lesson. No bank said no.
+      overtaken(lesson) if payment.payer_id != @user.id || payment.status == "released"
       return payment if payment.held?
 
       # A bank that wants the student's approval: this try is let go, and the student approves a
@@ -101,6 +104,15 @@ module LessonLinks
       let_go(payment)
       refuse(code)
     rescue Payments::Unavailable
+      refuse("card_hold_unavailable")
+    end
+
+    # Says that the link has closed when they have the lesson by now; else it can still be had, so to try again.
+    def overtaken(lesson)
+      CoachLock.with(@coach) do
+        @link.reload
+        check(lesson.reload)
+      end
       refuse("card_hold_unavailable")
     end
 

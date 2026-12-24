@@ -1,6 +1,7 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../places/place_models.dart';
+import '../lesson/lesson_details.dart' show StudentReportKind;
 import 'class_no_show.dart';
 import 'late_cancel.dart';
 import 'link_models.dart';
@@ -112,6 +113,7 @@ class ClassStudent {
     this.learnerAge,
     this.paysMonthly = false,
     this.unpaidLine,
+    this.disputeLine,
     this.wayLine,
   });
 
@@ -131,6 +133,10 @@ class ClassStudent {
   /// else null.
   final String? unpaidLine;
 
+  /// What the bank did since the payment was disputed: "Lisa disputed this
+  /// payment and the bank took it back. ..."; else null.
+  final String? disputeLine;
+
   /// On the waiting list, what they picked: "Joins automatically" or "Asked to
   /// be told". Null for someone in the class.
   final String? wayLine;
@@ -145,6 +151,9 @@ class ClassStudent {
     paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
     unpaidLine: j.containsKey('unpaid_line')
         ? jsonOptString(j, 'unpaid_line')
+        : null,
+    disputeLine: j.containsKey('dispute_line')
+        ? jsonOptString(j, 'dispute_line')
         : null,
     wayLine: j.containsKey('way_line') ? jsonOptString(j, 'way_line') : null,
   );
@@ -240,6 +249,44 @@ class HidingStudent {
   );
 }
 
+/// What "Change price or place" starts from, for a weekly class: the change
+/// already planned, else what counts now.
+class ClassTerms {
+  const ClassTerms({
+    required this.rates,
+    required this.locationName,
+    required this.earliestOn,
+    this.placeId,
+    this.locationDetail,
+    this.startsOn,
+    this.line,
+  });
+
+  /// Hourly rates in cents by class size.
+  final Map<int, int> rates;
+  final String locationName;
+  final String? placeId;
+  final String? locationDetail;
+
+  /// The soonest a higher price or another place can start.
+  final DateTime earliestOn;
+
+  /// The day of the planned change, and what it is (the API's sentence); null
+  /// with none planned.
+  final DateTime? startsOn;
+  final String? line;
+
+  factory ClassTerms.fromJson(Map<String, dynamic> j) => ClassTerms(
+    rates: ratesBySize(j, 'rates'),
+    locationName: jsonString(j, 'location_name'),
+    placeId: _text(j, 'place_id'),
+    locationDetail: _text(j, 'location_detail'),
+    earliestOn: jsonDate(j, 'earliest_on'),
+    startsOn: j['starts_on'] == null ? null : jsonDate(j, 'starts_on'),
+    line: _text(j, 'line'),
+  );
+}
+
 /// One group class of the coach (`GET /api/v1/coach/group_classes/:id`, and
 /// the answer to making one).
 class GroupClassDetails {
@@ -266,11 +313,13 @@ class GroupClassDetails {
     this.hiddenFrom = const [],
     this.cancelChoices = const [],
     this.editChoices = const [],
+    this.changeTerms,
     this.cancelLine,
     this.cancelledLine,
     this.calendarFileUrl,
     this.lateCancels = const [],
     this.noShowReports = const [],
+    this.studentWeather,
     this.canReportWeather = false,
     this.canShare = true,
     this.weatherLine,
@@ -337,6 +386,10 @@ class GroupClassDetails {
   /// class, two for a week of a weekly class; empty once it is over.
   final List<({String scope, String label})> editChoices;
 
+  /// The price and place of a weekly class that can change; null for any
+  /// other class, and from a server from before that.
+  final ClassTerms? changeTerms;
+
   /// Under the choices: "Its 3 students are told, and nobody is charged."
   final String? cancelLine;
 
@@ -353,6 +406,9 @@ class GroupClassDetails {
 
   /// Students' reports that the coach didn't show up, waiting and settled.
   final List<ClassNoShow> noShowReports;
+
+  /// A student's weather report waiting for the coach's answer.
+  final ClassNoShow? studentWeather;
 
   /// The class is on, so the coach can say that weather stopped it.
   final bool canReportWeather;
@@ -423,6 +479,10 @@ class GroupClassDetails {
               ),
             )
           : const [],
+      changeTerms: switch (j['change_terms']) {
+        final Map<String, dynamic> terms => ClassTerms.fromJson(terms),
+        _ => null,
+      },
       cancelLine: j.containsKey('cancel_line') ? _text(j, 'cancel_line') : null,
       cancelledLine: j.containsKey('cancelled_line')
           ? _text(j, 'cancelled_line')
@@ -439,6 +499,12 @@ class GroupClassDetails {
       noShowReports: j.containsKey('no_show_reports')
           ? jsonList(j, 'no_show_reports', ClassNoShow.fromJson)
           : const [],
+      studentWeather: switch (j.containsKey('student_weather')
+          ? jsonOptMap(j, 'student_weather')
+          : null) {
+        final r? => ClassNoShow.fromJson(r, kind: StudentReportKind.weather),
+        null => null,
+      },
       canReportWeather:
           j.containsKey('can_report_weather') &&
           jsonBool(j, 'can_report_weather'),

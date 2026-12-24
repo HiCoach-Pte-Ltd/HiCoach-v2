@@ -196,7 +196,7 @@ The WhatsApp draft has the same pairs.
 >
 > Please add your card on the first day. A lesson that is paid by card needs one at least 24 hours before it starts, or
 > earlier if your coach's free cancellation ends sooner. Without a card by then, the lesson is cancelled. A lesson in the
-> first 24 hours after the move isn't cancelled. If it is paid by card, we'll ask you to add your card for it at once.
+> first 48 hours after the move isn't cancelled. If it is paid by card, we'll ask you to add your card for it at once.
 >
 > **If your phone is old or full**
 > The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and

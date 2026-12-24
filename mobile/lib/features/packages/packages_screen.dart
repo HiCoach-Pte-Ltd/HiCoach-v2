@@ -52,8 +52,8 @@ class PackagesScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Cancel this link?'),
-        content: const Text(
+        title: const HcDialogWords('Cancel this link?'),
+        content: const HcDialogWords(
           'It closes for good: no one can buy through it. You can send a '
           'new one at any time.',
         ),

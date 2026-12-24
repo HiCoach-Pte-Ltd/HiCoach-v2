@@ -609,7 +609,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/student/home", headers: headers
       assert_not_includes response.body, place_path(place)
 
-      # Taken again, it is paid for anew: her card is held, and the first S$70 stays with staff.
+      # Taken again, it is paid for anew: her card is held.
       place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_empty Notification.where(user: lisa, kind: "class_needs_approval")
@@ -618,7 +618,8 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal [ "confirmed", 1 ], [ place.reload.status, fake.held.size ]
       get place_path(place), headers: headers
       assert_equal "There is nothing to approve for this class.", body["nothing_line"]
-      assert_equal [ 7000 ], LeftOverPayment.open.pluck(:amount_cents)
+      # The first S$70 goes back by itself (Payments::PlaceMoneyBack).
+      assert_equal [ [ 7000 ], 0 ], [ CardRefund.pluck(:amount_cents), LeftOverPayment.open.count ]
     end
   end
 

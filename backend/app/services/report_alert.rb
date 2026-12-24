@@ -32,11 +32,14 @@ module ReportAlert
   def self.lines(times)
     KINDS.filter_map do |what, open, path|
       count = open.call.where(created_at: times).count
-      [ said(count, what), "#{base}#{path.call(Rails.application.routes.url_helpers)}" ] if count.positive?
+      [ said(count, what), link(path) ] if count.positive?
     end
   end
 
+  # path: a route's name, or what makes the path from all of them.
+  def self.link(path) = "#{base}#{path.to_proc.call(Rails.application.routes.url_helpers)}"
+
   def self.said(count, what) = count == 1 ? "1 #{what} was reported" : "#{count} #{what.pluralize} were reported"
   def self.base = ENV["ADMIN_HOST"].present? ? "https://#{ENV["ADMIN_HOST"]}" : WebAddress.base
-  private_class_method :to, :lines, :said, :base
+  private_class_method :lines, :said, :base
 end

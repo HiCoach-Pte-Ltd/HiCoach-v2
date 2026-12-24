@@ -1,3 +1,5 @@
+require "support/paid_pages"
+
 # What the tests of two things at the same moment and of five weeks of jobs share: a stand-in for Airwallex, people
 # who book, and the sums that must be right whatever happened. A test that includes it sets @bank, @tennis, @mia and
 # @ned (its two coaches).
@@ -5,9 +7,10 @@ module Books
   # Airwallex, with cards that behave each in their own way.
   class Bank < Payments::Fake
     # declines, asks_first: the customers whose card is declined, or whose bank wants to approve the payment.
+    # old_card: a card's consent, declined while its owner's other cards aren't.
     # turned_away: while set, the coaches' bank turns every transfer away.
     attr_reader :declines, :asks_first
-    attr_accessor :turned_away
+    attr_accessor :turned_away, :old_card
 
     def initialize
       super
@@ -16,7 +19,7 @@ module Books
     end
 
     def confirm_hold(intent_id, customer_id:, consent_id:)
-      self.decline_with = ("insufficient_funds" if declines.include?(customer_id))
+      self.decline_with = ("insufficient_funds" if declines.include?(customer_id) || consent_id == old_card)
       self.needs_action = asks_first.include?(customer_id)
       super
     end
@@ -132,9 +135,13 @@ module Books
   # Every cent Airwallex took is a payment HiCoach recorded, and every payment has the coach's one earning.
   def wrong_money
     taken = @bank.captured.sum(&:last)
-    recorded = CardPayment.where(status: "charged").sum(:charged_cents) + PackagePurchase.paid.sum(:charged_cents)
+    # Money taken early counts from the moment it is recorded, whatever it pays for in the end.
+    recorded = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil)).sum(:charged_cents) + PackagePurchase.packages.paid.sum(:charged_cents)
     wrong = []
     wrong << "Airwallex took #{taken}, HiCoach recorded #{recorded}" if taken != recorded
+    moved = taken - CardRefund.all.reject(&:failed?).sum(&:amount_cents) - CardDispute.all.select(&:money_taken?).sum(&:amount_cents)
+    pages = User.where(id: CardPayment.select(:payer_id)).or(User.where(id: PackagePurchase.select(:payer_id))).sum { PaidPages.moved_cents(_1) }
+    wrong << "Airwallex took #{moved} in all, and the Payments pages add up to #{pages}" if moved != pages
     { lesson_id: [ lessons, %w[lesson_charge cancellation_charge] ], group_class_place_id: [ places, %w[class_charge] ] }.each do |key, (things, sources)|
       things.includes(:card_payments, :unpaid_charge).find_each do |thing|
         charged = thing.card_payments.select { _1.status == "charged" }
@@ -173,7 +180,8 @@ module Books
 
       free = %w[declined expired].include?(lesson.status) || (lesson.status == "cancelled" && !lesson.cancellation.charged?)
       # A promo code comes off what the card pays, down to the lowest card payment.
-      due = free ? 0 : lesson.fee.charge_cents(PromoCodes::Price.after_cents(lesson.promo_code, Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit)))
+      trip = lesson.status == "completed" || lesson.surcharge_when_no_trip ? lesson.surcharge_cents : 0
+      due = free ? 0 : lesson.fee.charge_cents(PromoCodes::Price.after_cents(lesson.promo_code, Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit)) + trip)
       wrong = []
       wrong << "#{title(lesson)} is #{lesson.status}, and it is over" unless %w[completed cancelled declined expired].include?(lesson.status)
       wrong << "#{title(lesson)} (#{lesson.status}, #{credit} min of credit) should cost the card #{due}: #{card} charged, #{owed} owed, #{outside} settled outside" if card + owed + outside != due
@@ -217,7 +225,7 @@ module Books
   # The same words, about the same thing, twice.
   def wrong_notices
     # A package bought again, or a payout of the same amount, has the same words: one notice for each.
-    bought = PackagePurchase.paid.where(coach_profile: coaches)
+    bought = PackagePurchase.packages.paid.where(coach_profile: coaches)
     wrong = { "package_bought" => bought.count, "package_renewed" => bought.where.not(renewed_from_id: nil).count,
               "package_bought_by_you" => bought.where(renewed_from_id: nil).count,
               "payout_paid" => Payout.where(status: "paid").count }
@@ -257,7 +265,7 @@ module Books
   # they are made. One that has ended has no lesson to come, and nobody is asked about it any more.
   def wrong_weeks(now)
     RecurringSeries.where(coach_profile: coaches).includes(:payer).flat_map do |series|
-      whose = "#{series.payer.name}'s weekly lesson"
+      whose = "#{series.payer&.name || "Nobody"}'s weekly lesson"
       to_come = series.lessons.where(status: Lesson::OPEN_STATUSES, starts_at: now..)
       next to_come.map { "#{whose} is #{series.status}, and #{_1.starts_at.in_time_zone} is still booked" } unless series.status == "active"
 

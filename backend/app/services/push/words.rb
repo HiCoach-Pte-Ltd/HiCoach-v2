@@ -59,7 +59,8 @@ module Push
                     rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
-                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled calendar_quiet].freeze
+                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled
+                    calendar_quiet lesson_not_paid_yet lesson_paid_later payout_held payout_released student_refund_failed].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
@@ -105,7 +106,8 @@ module Push
       title, body, address = words
       # The lesson page's words (page_intro) say it already.
       body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
-      # "New student" reads "the student" (Copy.first_name), which can open a sentence.
+      # "New student" reads "the student" (Copy.first_name), which can open a title or a sentence.
+      title = title.sub(/\Athe student\b/, "The student")
       body = body.gsub(/(\A|[.?!] )the student\b/, '\1The student')
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
@@ -156,7 +158,7 @@ module Push
       when "booking_requested" then @lesson.answer_by
       when "series_requested" then series.answer_by
       when "reschedule_requested", "reschedule_proposed" then waiting_move&.answer_by
-      when "student_weather_reported" then @lesson.student_weather_report.answer_by
+      when "student_weather_reported" then (@lesson || class_place).student_weather_report.answer_by
       when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
       when "lesson_hold_lost" then (@lesson.starts_at if coach?)
       when "lesson_link_sent" then @lesson.starts_at
@@ -180,7 +182,7 @@ module Push
       when "series_requested" then series.first_starts_at
       when "reschedule_requested" then [ @lesson.starts_at, at("starts_at") ].min
       when "no_show_reported" then nil
-      else @lesson.starts_at
+      else @lesson ? @lesson.starts_at : class_starts
       end
     end
 
@@ -260,7 +262,7 @@ module Push
 
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
-      message = Emails::Urgent.message(@notification)
+      message = Emails::Urgent.message(@notification) or return
       address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
@@ -320,7 +322,12 @@ module Push
     end
 
     def student_weather_reported
-      report = @lesson.student_weather_report or return
+      report = (@lesson || class_place)&.student_weather_report or return
+      unless @lesson
+        words = GroupClasses::StudentWeatherWords.new(report, now: Time.current)
+        return [ "Weather report", "#{words.notice_line} #{words.answer_by_line}", report.answerable? ? REQUESTS : class_screen ]
+      end
+
       who = Copy.first_name(report.reported_by.name)
       line = if report.stopped_at
         "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{childs_lesson} on #{Copy.day(@lesson.starts_at)}."
@@ -425,7 +432,11 @@ module Push
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
       money = money_of_lost(payer) if @data["out_of_reach"] || @data["checking"]
       line += " #{money}" if money
-      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      if @data["for_everyone"]
+        line += " #{name} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone."
+      elsif @data["weekly_ended"]
+        line += " #{third_time}, so #{name} is out of the weekly class."
+      end
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end

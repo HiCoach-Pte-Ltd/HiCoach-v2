@@ -1,10 +1,11 @@
 <%# How far a booking has got (Joshua, 23 Dec 2026: "theres no stages of completion"): Student::BookingPage.steps in one
     row, a bar over each name; a finished one has a tick. The booking page moves it on as a time is ticked
     (_starts_script). Locals: steps; at, the index of the step the person is on (steps.size once all are done); hidden,
-    true to leave them out of sight. %>
+    true to leave them out of sight; unseen, the name of a step left out for now, which the booking page shows once
+    what is picked needs it (_details_script). %>
 <ol class="web-steps" aria-label="Booking steps" data-steps<%= " hidden" if local_assigns[:hidden] %>>
   <% steps.each_with_index do |step, i| %>
-    <li class="web-step<%= " web-step-done" if i < at %>"<%= ' aria-current="step"'.html_safe if i == at %>>
+    <li class="web-step<%= " web-step-done" if i < at && step != local_assigns[:unseen] %>"<%= ' aria-current="step"'.html_safe if i == at %><%= " hidden" if step == local_assigns[:unseen] %><%= " data-card-step" if step == Student::BookingPage::CARD_STEP %>>
       <span class="web-step-name"><%= icon(:check) %><%= step %><span class="web-sr web-step-said">, done</span></span>
     </li>
   <% end %>

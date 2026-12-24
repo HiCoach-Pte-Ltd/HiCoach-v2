@@ -14,7 +14,8 @@
 # - Months paid before monthly payments were taken out run to their end (GroupClasses::Subscriptions):
 #   a place a paid month covers is never held or charged for, and every other place is. The payer is
 #   told before the first of those holds (class_month_ending), so that goes before the holds here.
-# - Holds left on places given up in time, and on classes that aren't happening, are let go.
+# - Holds left on places given up in time, and on classes that aren't happening, are let go. Where Airwallex had taken the
+#   money in place of holding it, it goes back to the card (Payments::PlaceMoneyBack).
 #
 # Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals).
 #
@@ -37,6 +38,7 @@ class ClassPaymentsJob < ApplicationJob
     hold(now, subscriptions)
     finish_joining(now)
     subscriptions.call
+    Payments::PlaceMoneyBack.call(now: now)
     release(now)
   end
 
@@ -67,8 +69,18 @@ class ClassPaymentsJob < ApplicationJob
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
     due = GroupClassPlace.confirmed.where(monthly: false).joins(:group_class).where.not(id: held)
                          .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
+    # The card of the student who started a class goes first: if it fails there is no class (PlaceLost), and nobody
+    # else's card is held for it, nor are they asked to approve anything.
+    starters = "group_classes.started_by_id = group_class_places.learner_id"
+    hold_each(due.where(starters), now, subscriptions)
+    hold_each(due.where("(#{starters}) IS NOT TRUE"), now, subscriptions)
+  end
+
+  def hold_each(due, now, subscriptions)
     due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
+      # Cancelled since the places were read.
+      next unless GroupClass.exists?(id: place.group_class_id, status: "open")
       # Its payer couldn't be told that it is held from now on, after a month paid in one payment.
       next if subscriptions.untold?(place)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.

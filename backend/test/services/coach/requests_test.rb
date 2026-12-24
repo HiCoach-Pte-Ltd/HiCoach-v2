@@ -473,7 +473,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # 33 with whether the coach teaches several sports, asked once.
     # 35 with who asked to move a lesson and the weeks a change skips: one query each for the whole list.
     # 36 with what the coach has on themselves then: the coach's own learner and children, read once.
-    assert_operator count, :<=, 36
+    # 37 with students' weather reports about group classes: one more for the whole list.
+    assert_operator count, :<=, 37
   end
 
   test "another series request adds no query" do

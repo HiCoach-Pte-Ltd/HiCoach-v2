@@ -15,6 +15,7 @@ module Admin
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
       "package_credit_used" => "Coach's earning from the package", "class_charge" => "Coach's earning",
       "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach after HiCoach's decision",
+      "refund_made_up" => "Paid to the coach by HiCoach: too much went back",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
       "promo_code" => "Paid to the coach by HiCoach for its promo code",
       "promo_code_returned" => "Taken back from the coach for the promo code: credit paid the lesson"
@@ -148,6 +149,7 @@ module Admin
       @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
         value = "#{Copy.money(left.amount_cents)}: #{left.why}"
         next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
+        next Line.new("Left over, goes back to the card", value, left.created_at) if left.card_refund_id
 
         Line.new("Left over, to settle on the Unpaid page", value, left.created_at)
       end

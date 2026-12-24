@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Waits for Joshua, M141, answer A: Airwallex took the money for a place in a class still ahead, where it was only to hold
+# Joshua, M141: Airwallex took the money for a place in a class still ahead, where it was only to hold
 # it. It pays for that place, and what the class doesn't cost goes back to the card when it ends. Sums worked by hand:
 # S$80 alone and S$50 each for two, HiCoach's fee 3.6% rounded up and S$1.
 class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
@@ -40,6 +40,14 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
   def finish
     travel_to @class.ends_at + 1.minute
     jobs
+  end
+
+  # M127: all of the first payment for the place went back to her card, once (Payments::PlaceMoneyBack).
+  def assert_all_back(paid = payment)
+    2.times { jobs }
+    assert_equal [ "returned", 8000, [ [ 8000, "sent" ] ] ], [ paid.reload.status, paid.charged_cents, paid.card_refunds.pluck(:amount_cents, :status) ]
+    assert_equal [ [ paid.intent_id, 8000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_empty LeftOverPayment.open
   end
 
   test "S$80 taken for a class that costs S$50: the place stays, the coach gets S$47.20 and S$30 goes back to the card, once" do
@@ -82,17 +90,14 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_empty CardRefund.all
   end
 
-  test "the place given up in time, or the class cancelled: nothing changes from today, the money is on staff's list (M127)" do
+  test "the place given up in time: all of the money goes back to her card, once (M127)" do
     taken
     @place.update!(status: "cancelled", cancelled_at: Time.current)
-    jobs
-    assert_equal [ 8000, "nothing was owed for it: the money was only to be held" ], payment.left_over_payment.then { [ _1.amount_cents, _1.why ] }
-    assert_equal [ "needs_action", nil, nil ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
+    assert_all_back
     hear
     finish
+    assert_all_back
     assert_empty earnings
-    assert_empty CardRefund.all
-    assert_equal 1, LeftOverPayment.count
   end
 
   test "the place becomes another payer's: the money doesn't pay for it, and staff have it" do
@@ -105,8 +110,8 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_empty earnings
   end
 
-  { "at once" => false, "once the job has given the money to staff" => true }.each do |when_, job_ran|
-    test "given up in time and taken again #{when_}: it is paid for anew, and the first S$80 is staff's" do
+  { "at once" => false, "once the job has sent the money back" => true }.each do |when_, job_ran|
+    test "given up in time and taken again #{when_}: it is paid for anew, and the first S$80 goes back" do
       taken
       @place.update!(status: "cancelled", cancelled_at: Time.current)
       jobs if job_ran
@@ -115,12 +120,11 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
       assert_equal "held", Payments::ClassHold.new(@place, now: Time.current).call.status
       @place.update!(status: "confirmed")
       jobs
-      assert_equal [ [ "held", nil ], [ "released", 8000 ] ], @place.card_payments.map { [ _1.status, _1.left_over_payment&.amount_cents ] }.sort_by(&:first)
+      assert_equal [ [ "held", nil ], [ "returned", 8000 ] ], @place.card_payments.map { [ _1.status, _1.left_over_payment&.amount_cents ] }.sort_by(&:first)
       finish
       assert_equal [ [ "class_charge", 7612 ] ], earnings
       assert_equal [ 8000, 8000 ], @bank.captured.map(&:last)
-      assert_empty CardRefund.all
-      assert_equal [ 8000 ], LeftOverPayment.open.pluck(:amount_cents)
+      assert_all_back @place.card_payments.find_by!(status: "returned")
     end
   end
 
@@ -144,34 +148,53 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     travel_to Payments::ClassHold.deadline(@class) + 1.minute
     jobs
     assert_equal [ "confirmed", 1 ], [ @place.reload.status, @bank.held.size ]
-    assert_equal [ [ sarah, 8000 ] ], LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] }
+    assert_all_back @place.card_payments.find_by!(payer: sarah)
   end
 
-  test "a class weather stopped before it began costs nothing: the money is on staff's list too" do
+  test "a class weather stopped before it began costs nothing: the money goes back too" do
     taken
     @class.update!(weather_played_minutes: 0)
     finish
+    assert_all_back
     assert_empty earnings
-    assert_empty CardRefund.all
-    assert_equal 8000, payment.left_over_payment.amount_cents
+  end
+
+  { "comes" => {}, "cancelled late" => { status: "cancelled", late_charge_cents: 5000 } }.each do |how, change|
+    test "Sarah #{how}, and another student reports that the coach didn't show up: nothing is charged while it waits, then the S$80 goes back" do
+      taken
+      other = chloe_comes
+      @place.update!(change.merge(cancelled_at: (Time.current if change.any?)))
+      report = NoShowReport.create!(group_class_place: other, reported_by: other.payer, reported_at: @class.starts_at + 20.minutes, status: "waiting")
+      finish
+      assert_equal [ [], "held", 0 ], [ earnings, payment.status, LeftOverPayment.count ]
+      report.update!(status: "accepted")
+      assert_all_back
+      assert_equal [ [], true ], [ earnings, !@class.reload.settled_at.nil? ]
+    end
   end
 
   # Airwallex's message comes only then. A place given up in time is above.
   { "rain stopped the class before it began" => ->(place) { place.group_class.update!(weather_played_minutes: 0) },
     "the coach didn't show up" => ->(place) { NoShowReport.create!(group_class_place: place, reported_by: place.payer, reported_at: Time.current, status: "accepted") },
+    "the coach didn't show up, by another student's report" => lambda { |_|
+      other = chloe_comes
+      NoShowReport.create!(group_class_place: other, reported_by: other.payer, reported_at: Time.current, status: "accepted")
+    },
     "the coach called the class off after a late cancellation" => lambda { |place|
       place.update!(status: "cancelled", cancelled_at: Time.current, late_charge_cents: 5000)
       place.group_class.update!(status: "cancelled")
     } }.each do |how, story|
-    test "#{how}, so there is nothing to pay: money heard of after that is staff's at once, and nobody reads that it pays" do
+    test "#{how}, so there is nothing to pay: money heard of after that goes back, and nobody reads that it pays" do
       intent = approval.start.fetch(:intent_id)
       @bank.intent_becomes(intent, "SUCCEEDED")
+      @bank.captured << [ intent, 8000 ]
       instance_exec(@place, &story)
       hear
       assert_equal [ "needs_action", nil, 8000 ], [ payment.status, payment.taken_early_at, payment.left_over_payment&.amount_cents ]
       assert_no_match(/It pays for this class/, approval.nothing_line)
       finish
-      assert_equal [ [], 0, [ 8000 ] ], [ earnings, CardRefund.count, LeftOverPayment.open.pluck(:amount_cents) ]
+      assert_all_back
+      assert_empty earnings
     end
   end
 
@@ -304,5 +327,27 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ false, true ], [ owed.paid?, LeftOverPayment.sole.settled? ]
     assert_empty earnings
     assert_empty @bank.refunds
+  end
+
+  # The bank only asks, HiCoach accepts and makes the refund in Airwallex's web app (Chargeback#record_refund).
+  test "HiCoach refunds all S$80 for the bank's enquiry before the class: it is recorded once the class is charged, and the coach bears S$50" do
+    taken_for_two
+    bank_says("RFI", "ACCEPTED")
+    travel 1.minute
+    @bank.refund_in_web_app(payment.intent_id, 8000)
+    assert_equal "S$80 was taken before the class, and Daniel hasn't earned it yet. Record the refund once the class on Wed 16 Dec, 8:00 am is over and charged. " \
+                 "If there is nothing to pay for the place, the money is on the Unpaid page: don't give it back a second time.",
+                 Payments::Chargeback.not_yet(CardDispute.sole)
+
+    finish
+    travel 31.minutes
+    jobs
+    made = @bank.refunds_of(payment.intent_id).sole.refund.id
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_equal [ 8000, 3000 ], CardDispute.sole.values_at(:refunded_cents, :stood_in_cents)
+    assert_equal "Sarah already got all of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
   end
 end

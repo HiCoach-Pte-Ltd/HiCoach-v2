@@ -13,15 +13,17 @@
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once for each card (lesson_needs_approval), and again when the lesson is moved or gets
 #   dearer meanwhile (tell_new_terms). The one lesson left alone is one whose payer was never set up
-#   to pay by card: it was booked before payments were turned on. A payer moved from
+#   to pay by card: it was booked before payments were turned on (PlaceHold.left_alone?;
+#   one that credit paid for until staff made it longer isn't left alone). A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
-#   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
+#   "Cards that don't transfer"). Such a payer is told to add a card, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
-#   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
-#   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
-# - A card that came over from the old app and is declined in those 2 weeks doesn't cancel the lesson before its
-#   deadline: its payer is asked for another, and it is tried once a day (Joshua, M122; CardGrace.moved_card_failed?).
+#   that came over as booked for the 48 hours after the move is never cancelled for its card: its payer is asked
+#   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once). So is one that staff made longer
+#   than its credit after the deadline (Payments::MadeLonger).
+# - A card that came over from the old app and is declined in the 2 weeks after the move doesn't cancel
+#   the lesson before its deadline: its payer is asked for another, and it is tried once a day (Joshua, M122; CardGrace.moved_card_failed?).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -111,8 +113,8 @@ class CardHoldsJob < ApplicationJob
       # Got past the switching off: SwitchedOff.sweep cancels it as every lesson of that account was,
       # not as a failed hold.
       next if Identity::Access.refused_now?(lesson.payer)
-      next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
-      next unless lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?
+      next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson) && !Payments::MadeLonger.late?(lesson)
+      next if Payments::PlaceHold.left_alone?(lesson)
 
       take_up("Lesson #{lesson.id}")
       lost = LostHold.payment_for(lesson)
@@ -141,7 +143,7 @@ class CardHoldsJob < ApplicationJob
         ask_to_approve(lesson, payment)
         tell_new_terms(lesson, payment, now)
       elsif payment.nil? || payment.status == "failed"
-        needs_card[lesson] = Payments::CardGrace.add_by(lesson)
+        needs_card[lesson] = Payments::CardGrace.add_by(lesson, now)
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
