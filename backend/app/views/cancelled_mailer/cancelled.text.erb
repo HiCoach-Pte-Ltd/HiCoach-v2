@@ -1,5 +1,5 @@
-Hi <%= @name %>,
+<%= @hi %>,
 
 <% @message.lines.each do |line| %><%= line %>
 
-<% end %><%= @message.button %>: <%= @message.url %>
+<% end %><% if @message.url %><%= @message.button %>: <%= @message.url %><% end %>

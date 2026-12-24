@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_top.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../insights/insights_frame.dart';
@@ -139,22 +140,20 @@ class WalletFrame extends ConsumerWidget {
                 ),
               ),
             )
-          : Column(
-              children: [
-                HcInkBand(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: HiCoachShape.space20,
-                    vertical: HiCoachShape.space16,
-                  ),
-                  joined: joined,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: HiCoachShape.space12,
-                    children: [title, parts, ?period],
-                  ),
+          : HcPageTop(
+              top: HcInkBand(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space20,
+                  vertical: HiCoachShape.space16,
                 ),
-                Expanded(child: child),
-              ],
+                joined: joined,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space12,
+                  children: [title, parts, ?period],
+                ),
+              ),
+              page: child,
             ),
       bottomNavigationBar: HcTabBar(
         currentIndex: HcTabBar.walletIndex,

@@ -37,6 +37,7 @@ module Coach
       "What you earned in the old app, before #{moved_on.strftime('%-d %B %Y')}, isn't included." if moved_on&.year == @year
     end
 
+    def notes = [ NOTE, old_app_note ].compact
     def coach_name = @coach.user.name
     def coach_page = WebAddress.shown(@coach.booking_page_url)
     def from = Date.new(@year, 1, 1)
@@ -89,13 +90,13 @@ module Coach
         lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when *CoachEarning::PACKAGE_SOURCES then package_shares.fetch(earning.id, earning.amount_cents)
-      when "refund" then never_paid_cents(earning.lesson) || earning.amount_cents
+      when "refund" then (never_paid_cents(earning.lesson) unless earning.package_purchase_id) || earning.amount_cents
       else earning.amount_cents
       end
     end
 
     # HiCoach paid the coach for a lesson the student owed, then decided that nobody pays (Disagreements::GiveBack): what was
-    # counted as paid goes off again, not only the coach's part of it.
+    # counted as paid goes off again, not only the coach's part of it. What a package paid for is a row of its own.
     def never_paid_cents(lesson)
       owed = lesson&.unpaid_charge
       -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
@@ -105,8 +106,8 @@ module Coach
     def package_shares
       @package_shares ||= begin
         purchases = by_month.values.flatten.filter_map(&:package_purchase).uniq
-        entries = CoachEarning.where(package_purchase: purchases).order(:earned_at, :created_at, :id).group_by(&:package_purchase_id)
-        purchases.map { |purchase| purchase.paid_shares(entries.fetch(purchase.id)) }.reduce({}, :merge)
+        entries = CoachEarning.where(package_purchase: purchases).where.not(source: "promo_code").order(:earned_at, :created_at, :id).group_by(&:package_purchase_id)
+        purchases.map { |purchase| purchase.paid_shares(entries.fetch(purchase.id, [])) }.reduce({}, :merge)
       end
     end
   end

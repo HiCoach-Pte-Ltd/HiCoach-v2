@@ -84,6 +84,7 @@ module Prices
       else
         tell(series, "price_rise_cancelled", rate_cents: rate, **taken_back) if planned_rate
       end
+      SeriesRates.cap_lowered(series, @now)
       kind
     end
 

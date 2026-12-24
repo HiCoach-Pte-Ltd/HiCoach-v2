@@ -265,6 +265,21 @@ class RemindersRunTest < ActiveSupport::TestCase
     end
   end
 
+  test "a reminder whose moment can't be worked out is left out and staff hear of it; the others still go" do
+    bad = lessons(:james_wu_request)
+    moment = Reminders::Schedule.method(:due_moment)
+    failing = ->(thing, **options) { thing.record_id == bad.id ? raise(ArgumentError) : moment.call(thing, **options) }
+
+    due = nil
+    reports = Reminders::Schedule.stub(:due_moment, failing) do
+      capture_error_reports(ArgumentError) { due = Reminders::Run.new(now: t("2026-12-14 08:00")).plan }
+    end
+    assert_equal [ "booking #{bad.id}" ], reports.map { _1.context[:not_reminded] }.uniq
+    left = due.flat_map(&:things).map(&:record_id)
+    assert_not_includes left, bad.id
+    assert_includes left, lessons(:priya_request).id
+  end
+
   test "a record that can't be read is left out, not everything after it" do
     bad = lessons(:james_wu_request)
     waiting = Reminders::Waiting.new(now: t("2026-12-14 08:00"))

@@ -117,6 +117,17 @@ module Packages
       assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
     end
 
+    test "Paid upfront, with a withdrawal asked for: the coach reads what it is now" do
+      purchase = buy(payout: "upfront")
+      travel_to now
+      asked = Coach::Withdraw.new(daniel, now: now).call
+      was = asked.amount_cents
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal was - 91_512, asked.reload.amount_cents
+      assert_operator told(daniel.user, "package_charge_disputed").sole.body, :end_with?,
+                      " Your withdrawal of #{Copy.money(was)} is now #{Copy.money(was - 91_512)}."
+    end
+
     test "Paid upfront, part used: the unused credit's value comes off the wallet, the credit is taken, and she owes for what she used" do
       purchase = buy(payout: "upfront")
       %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }
@@ -398,6 +409,14 @@ module Packages
       assert_empty @fake.captured.select { _1.second == 95_500 }.drop(2)
     end
 
+    test "a refund settled by hand is named to staff only while the bank has the money: then the student can have it twice" do
+      purchase = buy
+      purchase.card_refunds.create!(amount_cents: 9500, status: "failed", failure_reason: "expired", settled_at: now, settled_by: users(:nina))
+      assert_not_includes Chargeback.note(dispute(purchase, "RFI", "REQUIRES_RESPONSE")).to_s, "settled by hand"
+      assert_match(/S\$95 was already settled by hand.*check that nobody got it twice/, Chargeback.note(dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")))
+      assert_not_includes Chargeback.note(dispute(purchase, "CHARGEBACK", "WON")).to_s, "settled by hand"
+    end
+
     test "a dispute of only part of the payment takes nothing: staff settle it by hand" do
       purchase = buy(payout: "upfront")
       play("2026-12-02 13:00")
@@ -409,6 +428,115 @@ module Packages
       assert_equal [ 30_000, before, 540, nil ], [ recorded.amount_cents, wallet, left(purchase), owed(purchase) ]
       assert_equal "part of the payment: nothing is taken, settle it by hand once the dispute is over", Chargeback.note(recorded)
       assert_equal "part of the payment: nothing is taken, settle it by hand", Chargeback.note(dispute(purchase, "CHARGEBACK", "LOST", amount_cents: 30_000))
+    end
+
+    # The bank takes the S$955 in two parts, S$500 and then S$455 (M221).
+    PARTS = { "dst_a" => 50_000, "dst_b" => 45_500 }.freeze
+    def part(purchase, id, status, at:) = dispute(purchase, "CHARGEBACK", status, id: id, at: at, amount_cents: PARTS.fetch(id))
+    # [ what she owes, her unused minutes, what is off the wallet ].
+    def taken_of(purchase) = [ owed(purchase), left(purchase), off_wallet(purchase).sum(&:last) ]
+
+    { "upfront" => -54_908, "per_lesson" => 0 }.each do |payout, off|
+      test "a payment taken back in two parts (#{payout}) counts as if it had been taken at once, and comes back when one part does" do
+        purchase = buy(payout: payout)
+        %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }
+        first = part(purchase, "dst_a", "REQUIRES_RESPONSE", at: now)
+        assert_equal [ nil, 360, 0 ], taken_of(purchase)
+
+        second = part(purchase, "dst_b", "REQUIRES_RESPONSE", at: now + 1.hour)
+        assert_equal [ 36_604, 0, off ], taken_of(purchase)
+        assert_equal [ 360, 0 ], [ first, second ].map { _1.reload.credit_minutes }
+        assert_equal [ 1, 1 ], [ told(sarah, "package_payment_taken_back").count, told(daniel.user, "package_charge_disputed").count ]
+        together = "counted with the bank's other disputes of this payment, which make up all of it; "
+        assert_equal [ true, true ], [ first, second ].map { Chargeback.note(_1.reload).start_with?(together) }
+
+        # Either message again, and credit that is settled, change nothing.
+        part(purchase, "dst_a", "CHALLENGED", at: now + 2.hours)
+        Chargeback.follow([ purchase.id ], now: Time.current)
+        assert_equal [ 36_604, 0, off ], taken_of(purchase)
+
+        # HiCoach wins the second: the bank has a part again, and that is for staff.
+        part(purchase, "dst_b", "WON", at: now + 3.hours)
+        assert_equal [ nil, 360, 0 ], taken_of(purchase)
+        assert_equal "part of the payment: nothing is taken, settle it by hand once the dispute is over", Chargeback.note(first.reload)
+        assert_equal [ 1, 1 ], [ told(sarah, "package_payment_given_back").count, told(daniel.user, "package_dispute_returned").count ]
+      end
+    end
+
+    test "two parts that don't make up the payment, or of which the bank only asks about one, take nothing" do
+      purchase = buy(payout: "upfront")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", id: "dst_a", amount_cents: 50_000)
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", id: "dst_b", amount_cents: 45_499)
+      dispute(purchase, "RFI", "REQUIRES_RESPONSE", id: "dst_c", amount_cents: 45_500)
+      assert_equal [ nil, 600, 0 ], taken_of(purchase)
+      assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
+    end
+
+    test "two disputes that may be the same money under two numbers take nothing, and staff are sent to look" do
+      # What the bank's disputes are of, of S$955, and what they come to.
+      [ [ [ 50_000, 50_000 ], "S$1,000" ], [ [ 47_750, 47_750 ], "S$955" ], [ [ 50_000, 60_000 ], "S$1,100" ] ].each do |amounts, sum|
+        ActiveRecord::Base.transaction do
+          purchase = buy(payout: "upfront")
+          first = dispute(purchase, "CHARGEBACK", "LOST", id: "dst_a", amount_cents: amounts.first)
+          second = dispute(purchase, "PRE_ARBITRATION", "REQUIRES_RESPONSE", id: "dst_b", amount_cents: amounts.last, at: now + 1.hour)
+          assert_equal [ nil, 600, 0 ], taken_of(purchase)
+          assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
+          look = "the bank's disputes of this payment come to #{sum}, and S$955 was paid, so two of them may be the same money: " \
+                 "nothing is taken. Look them up in Airwallex, then settle it by hand"
+          assert_equal [ look, "#{look} once the dispute is over" ], [ first, second ].map { Chargeback.note(CardDispute.find(_1.id)) }
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    test "a part that comes again under another number changes nothing, whichever of the two goes back" do
+      purchase = buy(payout: "upfront")
+      PARTS.each_key { |id| part(purchase, id, "LOST", at: now) }
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      again = -> { dispute(purchase, "PRE_ARBITRATION", _1, id: "dst_c", amount_cents: 50_000, at: now + 1.hour) }
+      again.call("REQUIRES_RESPONSE")
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      part(purchase, "dst_a", "WON", at: now + 2.hours)
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      again.call("WON")
+      assert_equal [ nil, 600, 0 ], taken_of(purchase)
+    end
+
+    test "two parts: the coach reads that it doesn't come back once both are lost, and not before" do
+      purchase = buy(payout: "upfront")
+      PARTS.each_key { |id| part(purchase, id, "REQUIRES_RESPONSE", at: now) }
+      assert_includes said(told(daniel.user, "package_charge_disputed").sole).second, "goes back if the dispute is won"
+      part(purchase, "dst_a", "LOST", at: now + 1.hour)
+      assert_empty told(daniel.user, "package_dispute_lost")
+      2.times { part(purchase, "dst_b", "LOST", at: now + 2.hours) }
+      assert_equal [ 91_512, 600 ], told(daniel.user, "package_dispute_lost").sole.data.values_at("amount_cents", "minutes")
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+    end
+
+    test "S$500 lost, S$500 again under another number and open, S$455 lost: the lost two are all of it, so Daniel reads that it is gone" do
+      purchase = buy(payout: "upfront")
+      part(purchase, "dst_a", "LOST", at: now)
+      again = -> { dispute(purchase, "PRE_ARBITRATION", _1, id: "dst_c", amount_cents: 50_000, at: Time.current + 1.hour) }
+      again.call("REQUIRES_RESPONSE")
+      part(purchase, "dst_b", "LOST", at: now + 2.hours)
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+      again.call("LOST")
+      assert_match(/S\$915\.12 is off your wallet for the 10 h not used\.\z/, said(told(daniel.user, "package_charge_disputed").sole).second)
+      assert_empty told(daniel.user, "package_dispute_lost")
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+    end
+
+    test "she pays for the hours used while two parts had it all, and one is won: staff read at both that she paid" do
+      purchase = buy(payout: "upfront")
+      4.times { play("2026-12-0#{_1 + 2} 13:00") }
+      PARTS.each_key { |id| part(purchase, id, "REQUIRES_RESPONSE", at: now) }
+      assert_equal 36_604, owed(purchase)
+      UnpaidCharge.owing.find_by!(package_purchase: purchase).update!(paid_at: now, paid_to: "hicoach", marked_paid_by: users(:nina))
+      part(purchase, "dst_b", "WON", at: now + 1.hour)
+      paid = "the student paid S$366.04 for the credit used while the bank had the money: look at it by hand"
+      assert_equal [ "part of the payment: nothing is taken, settle it by hand once the dispute is over; #{paid}",
+                     "part of the payment: nothing is taken, settle it by hand; #{paid}" ],
+                   PARTS.keys.map { Chargeback.note(CardDispute.find_by!(airwallex_id: _1)) }
     end
 
     test "two disputes of one purchase: its credit and what she owes follow whichever has the money, in any order" do
@@ -557,6 +685,9 @@ module Packages
       assert_equal [ "hicoach", nina, now ], [ charge.reload.paid_to, charge.marked_paid_by, charge.paid_at ]
       assert_equal earned, CoachEarning.where(coach_profile: daniel).sum(:amount_cents)
       assert_not UnpaidCharge.owing_by?(sarah)
+      paid = Push::Words.for(told(sarah, "owed_marked_paid").sole)
+      assert_equal [ "HiCoach marked the #{Copy.money(charge.amount_cents)} for the credit you used with Daniel as paid to HiCoach. You can book again.", "/my/packages" ],
+                   [ paid.body, paid.address ]
       assert_equal "That package is paid already.", assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: nina, now: now) }.message
 
       # Paid, and then the dispute is won: the payment stays on record, for staff to look at.

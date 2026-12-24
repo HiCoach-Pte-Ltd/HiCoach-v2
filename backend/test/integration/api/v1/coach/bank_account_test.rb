@@ -75,6 +75,51 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a coach whose bank account is replaced is emailed: the last 4 digits, when, and what to do if it wasn't them" do
+    daniel.user.update!(reminder_emails_stopped_at: Time.current)
+    with_payments do
+      travel_to(t("2026-12-12 09:05")) do
+        assert_no_enqueued_emails { save :daniel, bank: "dbs", account_number: "12345678" }
+        save :daniel, bank: "uob", account_number: "9988776655", account_name: "Daniel Lim"
+      end
+    end
+    perform_enqueued_jobs
+    mail = ActionMailer::Base.deliveries.sole
+    assert_equal [ [ daniel.user.email ], "Your HiCoach bank account was changed" ], [ mail.to, mail.subject ]
+    [ mail.text_part, mail.html_part ].each do |part|
+      words = CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(part.body.to_s)).squish
+      assert_includes words, "Hi Daniel, The bank account HiCoach pays you to was changed on Sat 12 Dec, 9:05 am, Singapore time. " \
+                             "Your payouts now go to the account ending 6655. If you did this, there is nothing to do. " \
+                             "If it wasn't you, tell us at once: write to hello@hicoach.app, or message HiCoach on WhatsApp at +65 9737 5966."
+      [ "8776655", "4321", "UOB", "Daniel Lim", "receive reminders" ].each { assert_not_includes words, _1 }
+    end
+  end
+
+  test "replaced twice before the first email leaves: both are sent" do
+    with_payments { %w[1234567890 9988776655].each { |number| save :daniel, bank: "uob", account_number: number } }
+    perform_enqueued_jobs
+    assert_equal %w[7890 6655], ActionMailer::Base.deliveries.map { _1.text_part.body.to_s[/account ending (\d+)/, 1] }
+  end
+
+  test "a first bank account replaces nothing, so nobody is emailed" do
+    with_payments { assert_no_enqueued_emails { save :other_coach, bank: "ocbc", account_number: "5012345678" } }
+    assert_response :ok
+  end
+
+  test "no email goes to an address HiCoach can't write to, such as a store reviewer's" do
+    daniel.user.update!(email: "coach#{Emails::REVIEWERS}")
+    with_payments { assert_no_enqueued_emails { save :daniel, bank: "uob", account_number: "9988776655" } }
+    assert_response :ok
+  end
+
+  test "an email that can't be queued doesn't undo the new bank account" do
+    with_payments do
+      BankAccountMailer.stub(:replaced, ->(*) { raise "the queue is down" }) { save :daniel, bank: "uob", account_number: "1234567890" }
+    end
+    assert_response :ok
+    assert_equal "7890", daniel.bank_accounts.current.sole.last4
+  end
+
   test "an old one Airwallex couldn't remove just now is kept to remove later" do
     with_payments do |fake|
       fake.keep_recipients = true

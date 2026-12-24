@@ -9,6 +9,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/layout/wide_layout.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -130,78 +132,99 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final agreeText = Text(
+    final agreeText = HcWholeWords(
       _sending ? 'Sending…' : widget.report.kind.agreeLabel,
     );
     final onAgree = _sending ? null : () => _answer(agree: true);
     // Either answer can cost the coach the lesson's pay, so neither stands out.
     final even = widget.report.kind != StudentReportKind.weather;
+    final agree = even
+        ? OutlinedButton(onPressed: onAgree, child: agreeText)
+        : FilledButton(onPressed: onAgree, child: agreeText);
+    final decline = OutlinedButton(
+      onPressed: _sending ? null : () => _answer(agree: false),
+      child: HcWholeWords(widget.report.kind.declineLabel),
+    );
     return Column(
       key: const ValueKey('student-report'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        Container(
-          padding: const EdgeInsets.all(HiCoachShape.space16),
-          decoration: BoxDecoration(
-            color: c.amberSoft,
-            border: Border.all(color: c.amber),
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        StudentReportBox(
+          kind: widget.report.kind,
+          line: widget.report.line,
+          answerByLine: widget.report.answerByLine,
+        ),
+        // One under the other with large text, as on Requests.
+        if (HcLayout.largeTextOf(context)) ...[
+          decline,
+          agree,
+        ] else
+          Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              Expanded(flex: even ? 1 : 10, child: decline),
+              Expanded(flex: even ? 1 : 16, child: agree),
+            ],
           ),
-          child: Column(
+      ],
+    );
+  }
+}
+
+/// What a student reported and until when to answer, in amber because it waits
+/// for the coach: on a lesson and on a group class.
+class StudentReportBox extends StatelessWidget {
+  const StudentReportBox({
+    super.key,
+    required this.kind,
+    required this.line,
+    required this.answerByLine,
+  });
+
+  final StudentReportKind kind;
+  final String line;
+  final String answerByLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.amberSoft,
+        border: Border.all(color: c.amber),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(kind.title),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HiCoachShape.space8,
             children: [
-              HcSectionLabel(widget.report.kind.title),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: HiCoachShape.space8,
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      widget.report.kind.icon,
-                      size: 20,
-                      color: c.amberDeep,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.report.line,
-                      style: HiCoachText.label.copyWith(color: c.ink),
-                    ),
-                  ),
-                ],
+              ExcludeSemantics(
+                child: Icon(kind.icon, size: 20, color: c.amberDeep),
               ),
-              Text(
-                widget.report.answerByLine,
-                style: HiCoachText.label.copyWith(
-                  color: c.ink,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  line,
+                  style: HiCoachText.label.copyWith(color: c.ink),
                 ),
               ),
             ],
           ),
-        ),
-        Row(
-          spacing: HiCoachShape.space8,
-          children: [
-            Expanded(
-              flex: even ? 1 : 10,
-              child: OutlinedButton(
-                onPressed: _sending ? null : () => _answer(agree: false),
-                child: Text(widget.report.kind.declineLabel),
-              ),
+          Text(
+            answerByLine,
+            style: HiCoachText.label.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w600,
             ),
-            Expanded(
-              flex: even ? 1 : 16,
-              child: even
-                  ? OutlinedButton(onPressed: onAgree, child: agreeText)
-                  : FilledButton(onPressed: onAgree, child: agreeText),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

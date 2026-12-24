@@ -35,15 +35,14 @@ module Packages
         lesson = charge.lesson
         next if charge.paid? || charge.covered? || Payments::Unpaid.card_paying?(charge)
 
-        unpaid_minutes = lesson.duration_minutes - Lessons::Payment.new(lesson, now: now).credit_minutes
+        credit = Lessons::Payment.new(lesson, now: now).credit_minutes
+        next if Credits::Settle.code_pays_the_rest?(lesson, credit) # only its distance charge is owed
+
+        unpaid_minutes = lesson.duration_minutes - credit
         minutes = [ unpaid_minutes, batch.left_minutes ].min
         next unless minutes.positive?
 
-        use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
-        lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
-        Credits::Settle.keep_what_is_left(lesson, now: now)
-        Earn.used(use, lesson, now: now)
-        PromoCodes::HicoachPays.lower(lesson, now: now)
+        use(lesson, batch, minutes, now: now)
         cents = Lessons::Payment.new(lesson, now: now).card_cents
         if cents.zero?
           charge.update!(paid_at: now, paid_to: UnpaidCharge::CREDIT)
@@ -53,6 +52,16 @@ module Packages
         end
         { "starts_at" => lesson.starts_at.iso8601, "minutes" => minutes }
       end
+    end
+
+    # Credit pays these minutes of a lesson that is over, and the coach is paid for them (also Payments::TakenEarly.pay_part).
+    def self.use(lesson, batch, minutes, now:)
+      use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
+      lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
+      Credits::Settle.keep_what_is_left(lesson, now: now)
+      Earn.used(use, lesson, now: now)
+      PromoCodes::HicoachPays.lower(lesson, now: now)
+      PromoCodes::Uses.settle(lesson, now: now)
     end
 
     def self.let_go_approvals(lesson, now)

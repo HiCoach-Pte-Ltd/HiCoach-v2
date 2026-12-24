@@ -6,13 +6,17 @@ require "net/smtp"
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
-# (Emails::Cancelled); nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
+# (Emails::Cancelled), for one that gets another place or time (Emails::Moved) and for what became of a request or a
+# lesson the coach booked (Emails::Answered), and to the coach for one HiCoach cancelled over its payment, likewise, and
+# to a coach whose bank account was replaced (Coach::SaveBankAccount); nothing else is
+# emailed. Staff get two kinds: somebody was reported (ReportAlert), and work waits for them in the panel (StaffWork).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
 module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
-  # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
+  # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026), and where an answer to
+  # one goes (Q51): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
   # The mail server is busy, or can't be reached at all: worth another try. A refusal of the address or the email isn't one of these.
   UNREACHABLE = [ Net::SMTPServerBusy, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError ].freeze

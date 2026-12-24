@@ -81,6 +81,8 @@ class PackagePurchase < ApplicationRecord
   def paid? = status == "paid"
   def upfront? = payout == "upfront"
   def package? = card_payment_id.nil?
+  # With what went back of a payment taken early, whose distance charge was no part of this (LeftOverPayment).
+  def all_refunds = card_refunds.to_a + (card_payment ? card_payment.card_refunds.to_a : [])
   def minutes = package? ? hours * 60 : credit_batch.minutes
 
   # What was bought: "10 hours of tennis", or "1 h of tennis credit" for a payment taken early.
@@ -100,7 +102,7 @@ class PackagePurchase < ApplicationRecord
   def coach_cents = package? ? fee.package_coach_receives_cents(charged_cents, hours) : fee.coach_receives_cents(charged_cents)
 
   # { earning id => cents }: what the student paid for each of the coach's payments out of it, in step with what the coach
-  # has received, so the parts add up to exactly what the student paid. entries: all its CoachEarnings, the first first.
+  # has received, so the parts add up to exactly what the student paid. entries: all its CoachEarnings but a promo code's, the first first.
   def paid_shares(entries)
     return {} unless coach_cents.positive?
 
@@ -115,7 +117,7 @@ class PackagePurchase < ApplicationRecord
 
   # HiCoach's fee on what the coach has been paid out of it so far.
   def fee_so_far_cents
-    entries = coach_earnings.order(:earned_at, :created_at, :id).to_a
+    entries = coach_earnings.where.not(source: "promo_code").order(:earned_at, :created_at, :id).to_a
     shares = paid_shares(entries)
     entries.select { CoachEarning::PACKAGE_SOURCES.include?(_1.source) }.sum { shares.fetch(_1.id, _1.amount_cents) - _1.amount_cents }
   end
