@@ -223,6 +223,24 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_nil left.reload.settled_by
   end
 
+  test "money left over from a payment the bank gave back, or still may, says so before staff send it" do
+    payment = left_over.card_payment
+    dispute = CardDispute.create!(card_payment: payment, airwallex_id: "dst_left", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 9000,
+                                  opened_at: Time.current)
+    sign_in_approver
+    said = -> { get(admin_unpaid_lessons_path); css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish }
+    assert_includes said.(), "nobody has earned it. Lisa disputed S$90 of this payment with the bank, which could still give it back. Don't send any until that is over."
+
+    dispute.update!(status: "ACCEPTED")
+    assert_includes said.(), "HiCoach accepted the bank's enquiry about S$90 of this payment, which Airwallex refunds. Check what is still Lisa's before you send any."
+
+    dispute.update!(stage: "CHARGEBACK", status: "LOST")
+    assert_includes said.(), "The bank gave Lisa S$90 of this payment back. Check what is still Lisa's before you send any."
+
+    dispute.update!(status: "WON")
+    assert_no_match(/bank/, said.())
+  end
+
   test "staff who don't approve payouts see it, and can't mark it" do
     left = left_over
     sign_in_staff

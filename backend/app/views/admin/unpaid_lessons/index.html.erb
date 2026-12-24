@@ -97,7 +97,7 @@
           <td><%= person_link occasion.coach_profile.user %></td>
           <td><%= Copy.money(left.amount_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.why.upcase_first %></td>
+          <td class="admin-text"><%= [ left.why.upcase_first, left.bank_line ].compact.join(". ") %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>
           <td class="admin-actions">

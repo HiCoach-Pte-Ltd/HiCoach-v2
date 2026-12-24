@@ -43,4 +43,19 @@ class LeftOverPayment < ApplicationRecord
   end
 
   def settled? = settled_at.present?
+
+  # What the student's bank did with this payment, for staff before they send any of it back: the student would have it
+  # twice. Nil when nobody disputed it, or the bank decided for HiCoach.
+  def bank_line
+    name = Copy.first_name(card_payment.payer.name)
+    disputes = card_payment.card_disputes
+    sum = ->(those) { Copy.money(those.sum(&:amount_cents)) }
+    taken, others = disputes.partition(&:money_taken?)
+    refunded, others = others.partition { _1.stage == "RFI" && _1.status == "ACCEPTED" }
+    open = others.reject(&:over?)
+    [ ("The bank gave #{name} #{sum.(taken)} of this payment back. Check what is still #{name}'s before you send any." if taken.any?),
+      ("HiCoach accepted the bank's enquiry about #{sum.(refunded)} of this payment, which Airwallex refunds. Check what is still #{name}'s before you send any." if refunded.any?),
+      ("#{name} disputed #{sum.(open)} of this payment with the bank, which could still give it back. Don't send any until that is over." if open.any?)
+    ].compact.join(" ").presence
+  end
 end

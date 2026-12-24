@@ -288,7 +288,8 @@ nobody has earned it or got credit for it: a distance charge when no trip was ma
 place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
 longer come to above its price, what was taken for a lesson above what was still owed for it, or a place in a class that
 was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
-"Settled". The button moves no money.
+"Settled". The button moves no money. When "Why" also says that the student's bank gave the payment back, or still may,
+do what it says first: money sent as well would reach the student twice.
 
 ## 7. The bank took a payment back
 
