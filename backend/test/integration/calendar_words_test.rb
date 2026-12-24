@@ -46,9 +46,10 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     token = on_iphone(:daniel)
     send_busy(token, "2026-12-15 19:00", "2026-12-15 20:00")
 
-    get "/api/v1/coach/calendar", headers: bearer(token)
+    travel_to(now) { get "/api/v1/coach/calendar", headers: bearer(token) }
     assert_response :ok
     apple = body["apple"]
+    assert_equal now.iso8601, apple["server_time"]
     assert_equal [ "Apple Calendar connected", false ], [ body["calendar_label"], body["connected"] ]
     assert_equal [ "Apple Calendar", true, true, now.iso8601, nil ], apple.values_at("title", "on", "on_this_iphone", "busy_read_at", "other_iphone")
     assert_equal "Your lessons and group classes go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and times " \

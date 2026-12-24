@@ -383,6 +383,7 @@ class LockOrderTest < ActiveSupport::TestCase
     assert_equal [ week ], CardDispute.all.map { _1.card_payment&.lesson }
   end
 
+  # Both parents leaving, and a booking as an only parent does: ChildrenLocksTest.
   # --- a child's row, then their lessons and places; the coach, a place in line, then the child's row ------
 
   def chloe_of(*parents)
@@ -415,31 +416,6 @@ class LockOrderTest < ActiveSupport::TestCase
 
   def children = Learner.where(user_id: nil).map { |child| child.guardian_links.map { Copy.first_name(_1.parent.name) }.sort }
 
-  { "their only parent" => false, "one of their two parents, who books it," => true }.each do |who, two|
-    test "a lesson is being saved for a child as #{who} takes them off the list: the lesson and the child stay, and the parent is told why" do
-      chloe = chloe_of(*[ @ann, (@ben if two) ].compact)
-      saved, go = Queue.new, gate
-      make = Lesson.method(:create!)
-      # In the database, and not there for the others to see yet.
-      Lesson.stub(:create!, ->(**columns) { make.call(**columns).tap { saved << true; go.pop } }) do
-        booking = as(:booking) { Requests::Book.new(ann, mia, times: [ t("2027-01-07 10:00") ], learner_id: chloe.id, now: now).call }
-        assert saved.pop(timeout: 15), "nothing was booked"
-        removing = as(:removing) { @told = takes_off(@ann, chloe) }
-        one_waits
-        go << true
-        assert_equal [ :done, :done ], ended(booking, removing)
-      end
-      assert_equal Copy.child_in_use("Chloe Tan"), @told
-      assert_equal [ [ two ? %w[Ann Ben] : %w[Ann] ], "waiting_for_coach", [ 8000 ] ], [ children, anns.status, @bank.held.map(&:last) ]
-    end
-  end
-
-  test "both parents take a child off their lists at once: the child goes with the second, and isn't kept with no parent" do
-    chloe = chloe_of(@ann, @ben)
-    assert_equal [ :done, :done ], as_the_child_is_removed(@ann, chloe) { takes_off(@ben, chloe) }
-    assert_empty children
-  end
-
   test "Ann takes a child off her list as she removes Ben from it on another phone: Ben stays, and she is told" do
     chloe = chloe_of(@ann, @ben)
     first, second = as_the_child_is_removed(@ann, chloe) do
@@ -466,12 +442,6 @@ class LockOrderTest < ActiveSupport::TestCase
     go << true
     assert_equal [ Copy.not_parent("Chloe Tan") ], answers(blocker, answering)
     assert_equal [ t("2027-01-07 10:00"), "waiting" ], [ anns.starts_at, move.reload.status ]
-  end
-
-  test "a parent takes a child off the list twice at once: the child is gone, and both are told so" do
-    chloe = chloe_of(@ann)
-    assert_equal [ :done, :done ], as_the_child_is_removed(@ann, chloe) { takes_off(@ann, chloe) }
-    assert_empty children
   end
 
   test "a child first in line is taken off the list as a place opens: no place is given for them, and neither waits for the other" do

@@ -235,6 +235,11 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
   worked under it. Before it is switched on, the real scripts of Airwallex, Google and Apple have to be tried on the test site,
   and every page added since has to follow it: no script inside a button, a form or a box, and the page's own mark on each `<script>`.
+- An order number made from facts, and Airwallex asked for it before a payment is made. The number says what is paid (the lesson, or
+  the package that renews) and which try it is. Today it is new each time. Why: when the database has gone back to an earlier time,
+  HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
+  changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
+  coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
 
 ## Decisions made for Joshua
 
@@ -426,6 +431,11 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   95. Q68: six kinds of money news that nobody is told today: a notice in the app for each? Recommended: yes.
   96. M227 (money): the coach never came to a class and the student didn't press the button before it ended: may they
      report it for 48 hours, as for a lesson? Recommended: yes, for their own place, and staff decide.
+  97. Q70 (money): a lesson booked and given in hours that are lost when the data is set back: who pays the coach?
+      Recommended: HiCoach.
+  98. Q69: take out what is left of monthly payments for classes? Recommended: yes, after the opening.
+  99. M231 (money): the whole hour went back as credit: may staff still give back the S$10 distance charge?
+      Recommended: yes, staff decide.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

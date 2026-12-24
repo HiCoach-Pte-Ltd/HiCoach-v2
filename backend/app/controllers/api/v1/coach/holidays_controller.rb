@@ -44,7 +44,7 @@ module Api
         def update
           return unless (holiday = find_holiday)
 
-          render json: ::Holidays::Change.new(holiday, **dates, now: Time.current).call
+          render json: ::Holidays::Change.new(holiday, **dates, now: Time.current, seen: seen_dates).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
@@ -53,7 +53,7 @@ module Api
         def destroy
           return unless (holiday = find_holiday)
 
-          render json: ::Holidays::Change.new(holiday, now: Time.current).call
+          render json: ::Holidays::Change.new(holiday, now: Time.current, seen: seen_dates).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end

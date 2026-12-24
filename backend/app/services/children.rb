@@ -84,14 +84,23 @@ module Children
   end
 
   # Changes a child's name and birth year. The year the child already has stays allowed.
-  def self.change(user, child, name:, birth_year:, now:)
+  # shown: { name:, birth_year: }, what the page or the app showed of what it sends; one changed since by somebody else
+  # is refused (child_changed) with what it is now. Without it (an older app) nothing is compared.
+  def self.change(user, child, name:, birth_year:, now:, shown: {})
     parent!(user, child)
     name = name!(name)
     year = child.birth_year && birth_year.to_s == child.birth_year.to_s ? child.birth_year : year!(birth_year, now, name)
     other = named(user, name)
     refuse("child_twice", Copy.child_twice(other.name)) if other && other.id != child.id
 
-    child.update!(name: name, birth_year: year)
+    child.with_lock do
+      now_words = { name: [ "name", name ], birth_year: [ "birth year", year ] }.filter_map do |field, (word, sent)|
+        is = child[field].to_s
+        "The #{word} now: #{is}." if shown[field].is_a?(String) && ![ shown[field].strip, sent.to_s ].include?(is)
+      end
+      refuse("child_changed", [ Copy.changed_since("somebody"), *now_words ].join(" ")) if now_words.any?
+      child.update!(name: name, birth_year: year)
+    end
     child
   end
 
@@ -117,13 +126,12 @@ module Children
 
   # Takes the child off the login's list. An only parent's child is deleted; with another parent
   # linked, only this parent's link goes, and the child stays the other parent's.
-  #
-  # With the child's row locked: a lesson or place being booked for them right now is saved first and refuses this, and
-  # the other parent leaving at the same moment goes first or after, so the last one out takes the child with them.
+  # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
+  # going through is seen.
   def self.remove(user, child)
     ActiveRecord::Base.transaction do
-      # They come off the waiting lists they are on: before the child is locked, as whoever gives a place locks the
-      # coach first.
+      # They come off the waiting lists they are on: before the child is locked, as whoever gives a place from one
+      # has the coach's lock first.
       ParentLinks.leave_lines(user, child, Time.current)
       child.lock!
       refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
@@ -139,8 +147,7 @@ module Children
     end
     child
   rescue ActiveRecord::RecordNotFound
-    # Removed by the same tap on another device.
-    child
+    child # removed already, by a second press or the other parent
   end
 
   def self.create(user, name, year)

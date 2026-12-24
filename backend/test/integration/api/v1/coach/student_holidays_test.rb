@@ -79,6 +79,32 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec. Lisa has been told.", body["notice"]
   end
 
+  test "changed by Lisa since the review: nothing moves, today's late lesson is not charged; read again, it does what the review says" do
+    as_coach(:post, PATH, dates)
+    id = body.dig("holiday", "id")
+    longer = { starts_on: "2026-12-12", ends_on: "2026-12-26" }
+    as_coach(:get, "#{PATH}/#{id}/change_preview", longer)
+    seen = body.slice("seen_starts_on", "seen_ends_on")
+    assert_equal %w[2026-12-19 2027-01-09], seen.values
+    travel_to(now) { StudentHolidays::Change.new(StudentHoliday.find(id), by: users(:lisa), now: now, dates: [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ]).call }
+
+    moved = -> { [ Lesson, Cancellation, CreditUse, CardPayment, SeriesWeek, StudentHoliday, Notification ].map { |m| m.order(:id).map(&:attributes) } }
+    assert_no_changes(moved) do
+      as_coach(:patch, "#{PATH}/#{id}", longer.merge(seen, waive: false))
+      assert_equal [ 409, "holiday_changed", "Nothing was done: somebody changed this, after you opened it. The dates now: Sat 19 Dec – Sat 2 Jan." ],
+                   [ response.status, *body["error"].values_at("code", "message") ]
+      as_coach(:delete, "#{PATH}/#{id}", seen)
+      assert_equal "holiday_changed", body.dig("error", "code")
+    end
+
+    as_coach(:get, "#{PATH}/#{id}/change_preview", longer)
+    assert_equal [ [ "Sat 12 Dec, 11:00 am", true ] ], body["lines"].select { _1["charged"] }.map { _1.values_at("title", "charged") }
+    as_coach(:patch, "#{PATH}/#{id}", longer.merge(body.slice("seen_starts_on", "seen_ends_on"), waive: false))
+    assert_response :ok
+    assert_equal [ "cancelled", true, "confirmed" ],
+                 [ lessons(:chloe_today).reload.status, lessons(:chloe_today).cancellation.charged?, lessons(:chloe_jan_2).reload.status ]
+  end
+
   test "only Daniel's students and his own holidays for them" do
     as_coach(:get, "#{PATH}/preview", dates, coach: :other_coach)
     assert_response :not_found

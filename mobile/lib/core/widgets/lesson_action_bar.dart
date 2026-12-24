@@ -111,9 +111,11 @@ class _Item extends StatelessWidget {
     final c = context.colors;
     final color = action.danger ? c.danger : c.ink;
     return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusMd),
       onTap: action.onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         button: true,
         container: true,
         excludeSemantics: true,
