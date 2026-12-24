@@ -25,6 +25,8 @@ module Payments
       @deleted_recipients = []
       @payouts = {}
       @refunds = {}
+      @made = {}
+      @orders = {}
       @balance = 10_000_000
       @down = false
     end
@@ -53,7 +55,7 @@ module Payments
       @consents[id] = Consent.new(id: id, status: status, customer_id: intent.customer_id, next_triggered_by: next_triggered_by,
                                   payment_method_id: "mtd_test_#{@count}", brand: brand, last4: last4,
                                   expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country,
-                                  wallet: wallet)
+                                  wallet: wallet, first_intent_id: intent_id, created_at: Time.current)
       @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id, issuer_country: issuer_country)
       id
     end
@@ -68,9 +70,15 @@ module Payments
       @consents.fetch(id) { raise Unavailable.new("no such consent", code: "resource_not_found", status: 404) }
     end
 
+    def consents(customer_id)
+      check!
+      @consents.values.select { _1.customer_id == customer_id }
+    end
+
     def disable_consent(id)
       check!
       @disabled << id
+      @consents[id] = @consents[id].with(status: "DISABLED") if @consents.key?(id)
       nil
     end
 
@@ -100,6 +108,8 @@ module Payments
       id = "int_test_#{@count += 1}"
       @intents[id] = Intent.new(id: id, status: "REQUIRES_PAYMENT_METHOD", customer_id: customer_id, consent_id: nil,
                                 amount_cents: amount_cents, issuer_country: nil)
+      @orders[id] = order_id
+      @made[id] = Time.current
       id
     end
 
@@ -183,6 +193,20 @@ module Payments
       id && refund(id)
     end
 
+    def refunds_of(intent_id)
+      check!
+      @refunds.select { |_, made| made[:intent_id] == intent_id }.map do |id, made|
+        RefundMade.new(refund: refund(id), request_id: made[:request_id], amount_cents: made[:amount_cents], made_at: made[:made_at])
+      end
+    end
+
+    # A refund staff make in Airwallex's web app: it has no request_id. Its id.
+    def refund_in_web_app(intent_id, amount_cents, state: "ACCEPTED")
+      id = create_refund(intent_id, amount_cents: amount_cents, request_id: "web_#{@count}").id
+      @refunds[id].merge!(request_id: nil, state: state, made_at: Time.current)
+      id
+    end
+
     # What happens at Airwallex without HiCoach asking: the card's side accepts a refund, or it fails.
     def refund_becomes(id, state, failure_reason: nil)
       @refunds.fetch(id).merge!(state: state, failure_reason: failure_reason)
@@ -216,6 +240,7 @@ module Payments
       id = "tfr_test_#{@count += 1}"
       @payouts[id] = { recipient_id: recipient_id, amount_cents: amount_cents, request_id: request_id, reference: reference,
                        state: "SCHEDULED", failure_reason: nil }
+      @made[id] = Time.current
       @balance -= amount_cents
       raise Unavailable, "the answer was lost" if lose_answer
 
@@ -242,6 +267,21 @@ module Payments
     def transactions(from:)
       check!
       Array(@transactions).select { _1.at >= from }
+    end
+
+    def payments_made(from:)
+      check!
+      @intents.values.select { @made[_1.id]&.>=(from) }.map do |intent|
+        PaymentMade.new(id: intent.id, status: intent.status, order_id: @orders[intent.id].to_s, customer_id: intent.customer_id, amount_cents: intent.amount_cents,
+                        taken_cents: @captured.select { |id, _| id == intent.id }.sum(&:last), at: @made[intent.id])
+      end
+    end
+
+    def payouts_made(from:)
+      check!
+      @payouts.select { |id, _| @made[id]&.>=(from) }.map do |id, made|
+        PayoutMade.new(id: id, status: made[:state], request_id: made[:request_id], recipient_id: made[:recipient_id], amount_cents: made[:amount_cents], reference: made[:reference], at: @made[id])
+      end
     end
 
     def attempt_id(intent_id)

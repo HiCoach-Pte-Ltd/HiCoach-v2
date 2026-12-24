@@ -26,7 +26,7 @@ module Student
 
       def child(row)
         removable = row.others.index_by(&:id)
-        { id: row.id, name: row.name, birth_year: row.birth_year, age_line: row.age_line, years: row.years,
+        { id: row.id, name: row.name, birth_year: row.birth_year, age_line: row.age_line, years: row.years, editable: row.editable,
           removable: row.removable, remove_label: (@page.remove_label(row) if row.removable),
           remove_line: (@page.remove_lines(row).join(" ") if row.removable),
           kept_line: (@page.kept_line(row) unless row.removable), parents_line: row.parents_line,

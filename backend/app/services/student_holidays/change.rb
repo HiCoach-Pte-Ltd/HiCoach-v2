@@ -53,7 +53,9 @@ module StudentHolidays
 
     # dates: nil removes the holiday; [first day, last day] changes its dates (each a Date, or nil
     # for one that couldn't be read).
-    def initialize(holiday, by:, now:, dates: nil, waive: false)
+    # seen: [first day, last day] as the question showed them ("2026-12-19"): when somebody changed the dates since,
+    # nothing is done (holiday_changed). Without it (an older app) nothing is compared.
+    def initialize(holiday, by:, now:, dates: nil, waive: false, seen: nil)
       @holiday = holiday
       @learner = holiday.learner
       @coach = holiday.coach_profile
@@ -61,6 +63,7 @@ module StudentHolidays
       @now = now
       @new_dates = dates
       @waive = by_coach? && waive
+      @seen = Array(seen).map(&:to_s).compact_blank
     end
 
     # The coach of a coach's holiday is making the change.
@@ -93,6 +96,7 @@ module StudentHolidays
         StudentHolidays.coaches_of(@learner).each { |coach| CoachLock.with(coach) { coach } }
         @holiday.reload
         validate!
+        refuse_other_dates
         sort_out
         # Read before anything changes: what the days added cancel, and who is told.
         added_plans.each { _1.coaches && _1.resumes }
@@ -103,7 +107,8 @@ module StudentHolidays
         class_back.each { take_place_again(_1) }
         added_plans.each { Set.apply(_1, { @learner.id => @holiday }, by: @by, now: @now, waive: @waive) }
         @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
-        tell(told)
+        # The same dates again (a second press after a lost answer) change nothing: everyone has been told.
+        tell(told) unless after == was
         self
       end
     end
@@ -163,6 +168,13 @@ module StudentHolidays
 
       own = @learner.user_id == @by.id
       refuse("holiday_overlaps", own ? Copy.refusal("holiday_overlaps") : Copy.child_holiday_overlaps(@learner.name))
+    end
+
+    # The same change again, its answer lost, is let through: it changes nothing.
+    def refuse_other_dates
+      return if @seen.empty? || @seen == was.map(&:iso8601) || after == was
+
+      refuse("holiday_changed", "#{Copy.changed_since('somebody')} The dates now: #{Student::HolidaysPage.dates(*was)}.")
     end
 
     def refuse(code, message = Copy.refusal(code))

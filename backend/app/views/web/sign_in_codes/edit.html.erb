@@ -21,14 +21,14 @@
 
 <div class="web-detail">
   <% if flash[:code_error] %>
-    <p class="web-error" role="alert"><%= flash[:code_error] %></p>
+    <p class="web-error" id="code-error" role="alert"><%= flash[:code_error] %></p>
   <% end %>
   <% if flash[:code_again] %>
     <p class="web-notice" role="status">A new code is on its way. Only the newest code works.</p>
   <% end %>
   <div class="web-lines">
     <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>Your <%= provider %> account is linked to a HiCoach account under another email address.
-      HiCoach emails a code to <strong><%= Identity::SignInCode.hint(@sign_in.user.email) %></strong>.
+      HiCoach emails a code to <strong><%= break_addresses(Identity::SignInCode.hint(@sign_in.user.email)) %></strong>.
       Each code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
   </div>
   <%= form_with url: sign_in_code_page_path, method: :post, class: "web-form web-box" do %>
@@ -36,7 +36,7 @@
     <label class="web-field">
       <span class="web-label">Code from the email</span>
       <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
-             aria-describedby="code-rule">
+             <%= flash[:code_error] ? 'aria-invalid="true" aria-describedby="code-error code-rule"'.html_safe : 'aria-describedby="code-rule"'.html_safe %>>
       <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits. The email can take a few minutes. Look in your spam folder too.</span>
     </label>
     <button type="submit" class="web-button">Sign in</button>
@@ -50,7 +50,7 @@
   <div class="web-lines web-lines-quiet">
     <p>You do this once. After that, <%= provider %> signs you in straight away.
       Can't open that inbox? Go back and sign in with your email and password,
-      or write to <%= Emails::HELP %>.</p>
+      or write to <%= break_addresses(Emails::HELP) %>.</p>
     <p>New to HiCoach, and that address isn't yours?
       Go back and start with a different <%= ways %> account.</p>
   </div>

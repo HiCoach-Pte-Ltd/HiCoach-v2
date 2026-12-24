@@ -9,6 +9,7 @@ class Disagreement < ApplicationRecord
   # - refunded: for the student. refunded_minutes of the lesson went back, as refunded_cents to the
   #   card and refunded_credit_minutes of new credit, or it isn't owed any more. Credit given back for
   #   it before and not used, credit_taken_back_minutes, is gone (Disagreements::GiveBack).
+  # by_hand_cents: what had gone back to the card at Airwallex before the decision, without HiCoach.
   # - charged: for the coach. A lesson cancelled because the coach didn't show up went ahead after
   #   all, and is charged (Disagreements::ChargeAfterAll).
   OUTCOMES = %w[unchanged refunded charged].freeze
@@ -42,4 +43,7 @@ class Disagreement < ApplicationRecord
 
   # Whether this side has sent its words.
   def written_by?(asked) = side == asked || replied_at.present?
+
+  # What both sides have sent so far: it changes with the other side's answer and with each file (Disagreements::Decide).
+  def sent = [ replied_at.to_i, files.size ].join("-")
 end

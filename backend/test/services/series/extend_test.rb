@@ -143,6 +143,27 @@ module Series
       assert_no_difference([ "Lesson.count", "SeriesWeek.count", "Notification.count" ]) { Extend.new(ravi, now: now).call }
     end
 
+    test "a week made later keeps the weekly lesson's own cancellation time, the night before" do
+      ravi.update!(cancellation_night_before_minute: 21 * 60)
+      made = Extend.new(ravi, now: now).call.sole
+      assert_equal [ t("2027-01-04 19:00"), t("2027-01-03 21:00") ], [ made.starts_at, made.cancellation_window_closes_at ]
+    end
+
+    test "a week made later still charges the distance when no trip happens, when the coach chose so at booking" do
+      ravi.update!(surcharge_cents: 1000, surcharge_km: 5, surcharge_when_no_trip: true)
+      made = Extend.new(ravi, now: now).call.sole
+      made.update!(status: "cancelled")
+      assert_equal Lesson.price_cents_for(made.rate_cents, made.duration_minutes) + 1000, Lessons::Payment.new(made, now: now).card_cents
+    end
+
+    test "a weekly lesson with a last day ends once its last lesson is over, not before" do
+      ravi.update!(ends_on: Date.new(2026, 12, 28))   # its last lesson is Mon 28 Dec, 7:00 to 8:00 pm
+      assert_empty Extend.new(ravi, now: t("2026-12-28 19:30")).call
+      assert_equal "active", ravi.reload.status
+      assert_empty Extend.new(ravi, now: t("2026-12-29 03:17")).call
+      assert_equal "ended", ravi.reload.status
+    end
+
     test "a series that is not active is not extended" do
       series = recurring_series(:sarah_koh_wednesdays)
       assert_empty Extend.new(series, now: now).call

@@ -884,6 +884,63 @@ void main() {
       expect(find.text(_held), findsOneWidget);
     });
 
+    testPhone('a lesson to pay for since: said with "Your card" in place of '
+        'the form, and the times are open again once it is paid', (t) async {
+      var owes = false;
+      final app = await _book(
+        t,
+        _app(
+          sharing: _FakeSharing(),
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '$_booking/details') when owes => errorReply(
+              409,
+              'payment_owed',
+            ),
+            ('GET', _booking) when owes => jsonReply(
+              200,
+              _screen(
+                changes: {
+                  'state': 'owes',
+                  'state_line': "A lesson you've had isn't paid for yet.",
+                  'web_label': 'Your card',
+                  'web_url': _cardUrl,
+                },
+              ),
+            ),
+            _ => null,
+          },
+        ),
+      );
+      owes = true;
+      await _toDetails(t);
+      expect(find.text("Couldn't load the price."), findsNothing);
+      expect(
+        find.text("A lesson you've had isn't paid for yet."),
+        findsOneWidget,
+      );
+      await _tap(t, find.widgetWithText(FilledButton, 'Your card'));
+      owes = false;
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('test message for payment_owed'), findsNothing);
+    });
+
+    for (final code in ['book_closed', 'account_stopped']) {
+      testPhone('$code since: its own sentence, on the times', (t) async {
+        await _book(
+          t,
+          _app(
+            reply: (o) =>
+                o.path == '$_booking/details' ? errorReply(409, code) : null,
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text('test message for $code'), findsOneWidget);
+        expect(find.text("Couldn't load the price."), findsNothing);
+      });
+    }
+
     testPhone('the rows show what is set and it is sent', (t) async {
       final app = await _book(t, _app());
       await _toDetails(t);
@@ -1764,7 +1821,8 @@ void main() {
 
     // Joshua, 22 Dec 2026: "Pick time first".
     group('no card yet:', () {
-      const next = 'You add a card next. Nothing is taken when you add it.';
+      const next =
+          'You add a card next. Nothing is taken when you add your card.';
       const asking = 'Add a card and your booking goes to Daniel.';
       const creditFirst =
           'Lessons are paid by card, after any credit you have with Daniel.';

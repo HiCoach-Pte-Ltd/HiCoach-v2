@@ -54,7 +54,8 @@ class HcTextField extends StatefulWidget {
   final bool search;
 
   /// What HiCoach has now, on a page that stays open once it is saved: the
-  /// same words in the box aren't unsaved.
+  /// same words in the box aren't unsaved. Empty when the box starts with words
+  /// HiCoach doesn't have.
   final String? saved;
 
   @override

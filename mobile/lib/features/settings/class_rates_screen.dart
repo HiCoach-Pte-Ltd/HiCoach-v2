@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
 import '../links/link_form_widgets.dart';
@@ -33,7 +35,9 @@ class ClassRatesScreen extends ConsumerStatefulWidget {
 class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
   /// One rate box for each class size the coach has looked at.
   final _rates = <int, TextEditingController>{};
-  bool _filled = false;
+
+  /// The rates the boxes were filled with, null until they are.
+  Map<int, int>? _shown;
   int _most = minClassSize;
   Set<int> _badRates = const {};
   bool _sending = false;
@@ -51,8 +55,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       _rates.putIfAbsent(students, TextEditingController.new);
 
   void _fill(CoachSport sport) {
-    if (_filled) return;
-    _filled = true;
+    if (_shown != null) return;
+    _shown = sport.classRates;
     for (final e in sport.classRates.entries) {
       _rate(e.key).text = rateBoxText(e.value);
       if (e.key > _most) _most = e.key;
@@ -72,7 +76,14 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       _error = bad.isEmpty ? null : 'Type a rate for every class size.';
     });
     if (bad.isEmpty) {
-      await _send({for (final e in rates.entries) e.key: e.value!});
+      final shown = _shown!;
+      await _send(
+        {for (final e in rates.entries) e.key: e.value!},
+        changed: [
+          for (final n in {...shown.keys, ...rates.keys})
+            if (rates[n] != shown[n]) n,
+        ],
+      );
     }
   }
 
@@ -80,7 +91,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove these rates?'),
+        scrollable: true,
+        title: const HcDialogTitle('Remove these rates?'),
         content: const Text(
           "New classes will start with your last class's rates instead. "
           "Classes you've already made keep theirs.",
@@ -90,17 +102,14 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep them'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
+          const HcDangerAnswer('Remove'),
         ],
       ),
     );
     if (sure == true && mounted) await _send(const {});
   }
 
-  Future<void> _send(Map<int, int> rates) async {
+  Future<void> _send(Map<int, int> rates, {List<int>? changed}) async {
     setState(() {
       _sending = true;
       _error = null;
@@ -109,9 +118,9 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
     try {
       await ref
           .read(sportsProvider.notifier)
-          .setClassRates(widget.sportId, rates);
+          .setClassRates(widget.sportId, rates, changed: changed);
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsRates);
+      leaveSaved(context, Routes.settingsRates);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -134,11 +143,13 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
           else ...[
-            Text(
-              sports.hasError
-                  ? "Couldn't load your sports."
-                  : "This sport isn't one you teach.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            HcTold(
+              child: Text(
+                sports.hasError
+                    ? "Couldn't load your sports."
+                    : "This sport isn't one you teach.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
             if (sports.hasError) ...[
               const SizedBox(height: HiCoachShape.space8),

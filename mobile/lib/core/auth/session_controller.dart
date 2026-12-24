@@ -20,6 +20,7 @@ class User {
     required this.sides,
     this.whatsappNumber,
     this.nameNeeded = false,
+    this.hasPassword = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -31,6 +32,7 @@ class User {
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
     nameNeeded: json['name_needed'] == true,
+    hasPassword: json['has_password'] == true,
   );
 
   final String id;
@@ -49,6 +51,10 @@ class User {
   /// signing in, before the WhatsApp number. Read leniently, so an older
   /// server that doesn't send it asks nothing.
   final bool nameNeeded;
+
+  /// False for a login with Google or Apple only, which has no password to
+  /// change.
+  final bool hasPassword;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
   String get firstName => shortName(name);
@@ -435,7 +441,9 @@ class SessionController extends Notifier<SessionState> {
       _become(Side.student, '/api/v1/student/profile');
 
   Future<void> _become(Side side, String path) async {
-    final user = await _keepLogin(await ref.read(apiClientProvider).post(path));
+    final user = await _keepLogin(
+      await ref.read(apiClientProvider).post(path, asks: true),
+    );
     if (state is SignedIn) _open(user, side);
   }
 
@@ -480,17 +488,54 @@ class SessionController extends Notifier<SessionState> {
   Future<void> saveWhatsappNumber(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
+        .patch(
+          '/api/v1/me',
+          body: {'whatsapp_number': typed.trim()},
+          asks: true,
+        );
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
+  /// Reads the login again when the app comes back from the background: the
+  /// name or the WhatsApp number may have been changed on another phone or
+  /// computer. With no answer the app keeps what it has.
+  Future<void> readAgain() async {
+    final before = state;
+    if (before is! SignedIn) return;
+    try {
+      final answer = await ref.read(apiClientProvider).get('/api/v1/me');
+      final User(:name, :whatsappNumber) = before.user;
+      final user = _userIn(answer);
+      if (user.name == name && user.whatsappNumber == whatsappNumber) return;
+      // Something was changed here meanwhile: that is the newer one.
+      if (!identical(state, before)) return;
+      await _keepLogin(answer);
+      if (identical(state, before)) {
+        state = SignedIn(user, last: before.side, restored: before.restored);
+      }
+    } on Object {
+      // Asked again the next time.
+    }
+  }
+
+  /// Sets a new password with the [current] one. This phone stays signed in
+  /// and every other phone and browser is signed out. Throws [ApiError]
+  /// (`wrong_password`, `invalid_password`, `too_many_tries`). The passwords
+  /// are never logged.
+  Future<void> changePassword(String current, String password) => ref
+      .read(apiClientProvider)
+      .post(
+        '/api/v1/me/password',
+        body: {'current_password': current, 'password': password},
+      );
+
   /// Saves the name asked of a login moved from the old app without one.
   Future<void> saveName(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'name': typed.trim()});
+        .patch('/api/v1/me', body: {'name': typed.trim()}, asks: true);
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
@@ -514,14 +559,15 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Deletes the login and screens kept for no signal, so the next person on this phone
-  /// never sees them.
+  /// Deletes the login and screens kept for no signal, and the words of a class
+  /// not made yet, so the next person on this phone never sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
       ref.read(lastHomeStoreProvider),
       ref.read(lastScheduleStoreProvider),
       ref.read(lastStudentHomeStoreProvider),
+      ref.read(classWordsStoreProvider),
     ]) {
       try {
         await store.clear();

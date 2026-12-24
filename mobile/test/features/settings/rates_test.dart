@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart'
     show
         DropdownButtonFormField,
         FilledButton,
+        OutlinedButton,
         Size,
-        TextButton,
         TextField,
         ValueKey;
 
@@ -207,7 +207,7 @@ void main() {
     Future<void> stop() async {
       await t.tap(find.byTooltip('Stop teaching Tennis'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
     }
 
@@ -475,9 +475,28 @@ void main() {
           {'students': 3, 'hourly_rate_cents': 5000},
           {'students': 4, 'hourly_rate_cents': 5550},
         ],
+        'changed': [4],
       });
       // Back on Sports and rates.
       expect(find.text('Add another sport'), findsOneWidget);
+    });
+
+    testPhone('say which sizes were changed or taken away', (t) async {
+      final app = ratesApp();
+      await openClassRates(t, app);
+      await t.enterText(classRateBox(2), '65');
+      await t.tap(find.byType(DropdownButtonFormField<int>));
+      await t.pumpAndSettle();
+      await t.tap(find.text('2').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath).single.data, {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 6500},
+        ],
+        'changed': [2, 3],
+      });
     });
 
     testPhone('start with one empty box, from an older server too', (t) async {
