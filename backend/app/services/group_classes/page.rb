@@ -131,7 +131,7 @@ module GroupClasses
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
-      [ *lines, *counted_line ].join(" ") if lines.any?
+      [ *lines, *counted_line ].join(" ").presence if lines.any? || my_places.any? { owes_for?(_1) }
     end
 
     # One of this account's learners in the class, and what cancelling their place asks.

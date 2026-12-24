@@ -527,6 +527,25 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "someone who came and owes for it still reads why the price is for more students, and the amount once" do
+    with_payments do |bank|
+      [ lisa, users(:marcus) ].each { give_card(_1) }
+      travel_to(now) do
+        GroupClasses::Join.new(@class, lisa, now: now, child_names: [ learners(:chloe).name ]).call
+        GroupClasses::Join.new(@class, users(:marcus), now: now, myself: true).call
+      end
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(@class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      end
+      bank.intent_becomes(CardPayment.find_by!(payer: lisa).intent_id, "CANCELLED")
+      bank.decline_with = "insufficient_funds"
+      travel_to(t("2026-12-16 09:01"))
+      ClassPaymentsJob.perform_now
+      assert_equal [ "1 student cancelled late and still counted, so the price is the one for 2 students.",
+                     [ "S$60 for Chloe's place isn't paid yet: your card was declined. Pay it on Your card." ] ], said(lisa, Time.current)
+    end
+  end
+
   test "a place cancelled late that couldn't be charged: the one who owes reads it once, with the way to pay" do
     with_payments do |bank|
       chloe_cancels_late(bank) do
