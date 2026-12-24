@@ -499,7 +499,7 @@ module SwitchedOff
       else
         # As CardChargesJob#finish_lessons: credit bought since booking is used first.
         if subject.status == "confirmed"
-          Credits::Settle.new(subject, now: now).call
+          Credits::Settle.new(subject, now: now, at_the_end: true).call
           subject.update!(status: "completed")
         end
         Payments::Unpaid.record(subject, nil, now: now, reason: REASON)

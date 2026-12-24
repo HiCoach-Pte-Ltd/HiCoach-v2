@@ -221,6 +221,28 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_empty @bank.captured
   end
 
+  # What is saved between the card's payment and the lesson's end settles the lesson's credit too: the payment itself, as
+  # the weather credit waits for it, and the coach's answer about the weather.
+  { "Mia reports it" => false, "Ann does, and Mia agrees as the card is charged" => true }.each do |said, answered_late|
+    test "weather stops a lesson (#{said}) and a package is bought as the card is charged: the lesson is paid once" do
+      ask(@ann, "2027-01-07 10:00")
+      accept(@ann, "2027-01-07 10:00")
+      travel_to t("2027-01-07 10:30")
+      if answered_late then Weather::StudentReport.new(ann, anns, stopped_at: now, now: now).call
+      else Weather::Report.new(mia, anns, stopped_at: now, now: now).call
+      end
+      travel_to t("2027-01-07 11:01")
+      meanwhile = lambda do
+        ann_buys_an_hour
+        Weather::AnswerStudentReport.new(anns, agree: true, now: now).call if answered_late
+      end
+      assert_equal [ :done, :done ], as_the_card_is_held(-> { CardChargesJob.perform_now }, meanwhile, asking: :capture)
+      assert_equal [ "completed", 0, [ 8000 ] ], [ anns.status, anns.reserved_credit_minutes, @bank.captured.map(&:last) ]
+      assert_equal [ 0, [ 30 ] ], [ CreditUse.count, CreditBatch.where(source: "weather").pluck(:minutes) ]
+      assert_books("2027-01-07 13:00")
+    end
+  end
+
   test "a run comes late to a lesson another run has ended as owed, and credit has come: none of it is kept for the lesson" do
     ask(@ann, "2027-01-07 10:00")
     accept(@ann, "2027-01-07 10:00")
