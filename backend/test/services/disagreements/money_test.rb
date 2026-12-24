@@ -1559,7 +1559,7 @@ module Disagreements
       end
     end
 
-    # M140 with M177.
+    # M126 with staff's answer on who pays, and with a bank's enquiry HiCoach accepted: the distance charge was never the coach's.
     def distance_goes_back
       LeftOverPayment.record(lesson.card_payments.sole, 1000, LeftOverPayment::DISTANCE)
       CardRefundsJob.perform_now
