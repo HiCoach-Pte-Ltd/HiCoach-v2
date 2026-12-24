@@ -151,7 +151,7 @@ CLASSES = {
 STATUSES = {
     "requested": "Requested",
     "confirmed": "Confirmed",
-    "waiting-for-confirmation": "Waiting for confirmation",
+    "waiting-for-confirmation": "Not accepted yet",
     "reschedule-requested": "Reschedule requested",
     "cancelled": "Cancelled",
     "cancelled-late": "Cancelled late",
