@@ -287,7 +287,7 @@ module Emails
 
       why, card, button = why_card
       Message.new(subject: "Add #{card} to keep #{whose} lesson on #{day}",
-                  lines: [ "#{why}, so the payment for #{whose} lesson with #{coach} on #{day_time} can't be held yet.",
+                  lines: [ @data["longer"] && !@data["declined"] ? longer : "#{why}, so the payment for #{whose} lesson with #{coach} on #{day_time} can't be held yet.",
                            "Add #{card} #{passed?(@data) ? 'now' : "by #{Copy.day_time(add_by(@data))}"}, or the lesson is cancelled." ],
                   button: button, url: WebAddress.url("account/card"))
     end
@@ -295,7 +295,7 @@ module Emails
     # What is wrong with the card, what to add, and the button's words.
     def why_card
       @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
-                          [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+                          [ no_card, "your card", "Add your card" ]
     end
 
     # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
@@ -309,6 +309,16 @@ module Emails
                   lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
                            *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
                   button: button, url: WebAddress.url("account/card"))
+    end
+
+    def no_card
+      @data["lessons"].to_a.any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
+    end
+
+    # Payments::MadeLonger. What was changed is in the notice before this one (lesson_changed_by_hicoach).
+    def longer
+      "Since HiCoach changed #{whose} lesson with #{coach} on #{day_time}, #{Copy.money(@data.fetch('amount_cents'))} of it " \
+        "isn't paid for yet, and you have no card saved."
     end
 
     def lesson_needs_card(lesson, ask)
@@ -328,7 +338,7 @@ module Emails
     def pay_now
       why, card, button = why_card
       Message.new(subject: "Add #{card} to pay for #{whose} lesson on #{day}",
-                  lines: [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                  lines: [ @data["longer"] && !@data["declined"] ? longer : "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
                            "The lesson goes ahead. Add #{card} now, and #{Copy.money(@data.fetch('amount_cents'))} is taken when it ends." ],
                   button: button, url: WebAddress.url("account/card"))
     end

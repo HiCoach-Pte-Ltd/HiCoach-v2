@@ -35,7 +35,7 @@ module Coach
 
     def rows(ids)
       lessons = Lesson.where(id: ids).includes(:payer, cancellation: :cancelled_by).index_by(&:id)
-      places = GroupClassPlace.where(id: ids).includes(:payer, :no_show_report, group_class: :started_by).index_by(&:id)
+      places = GroupClassPlace.where(id: ids).includes(:payer, group_class: %i[started_by accepted_no_shows]).index_by(&:id)
       @earned = CoachEarning.where(lesson_id: ids).group(:lesson_id).sum(:amount_cents)
                             .merge(CoachEarning.where(group_class_place_id: ids).group(:group_class_place_id).sum(:amount_cents))
       ids.map { |id| lessons[id] ? row(lessons[id], outcome(lessons[id])) : class_row(places.fetch(id)) }

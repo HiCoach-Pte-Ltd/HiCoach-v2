@@ -156,9 +156,28 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 8000, payment.left_over_payment.amount_cents
   end
 
+  { "comes" => {}, "cancelled late" => { status: "cancelled", late_charge_cents: 5000 } }.each do |how, change|
+    test "Sarah #{how}, and another student reports that the coach didn't show up: nothing is charged while it waits, then the S$80 is staff's" do
+      taken
+      other = chloe_comes
+      @place.update!(change.merge(cancelled_at: (Time.current if change.any?)))
+      report = NoShowReport.create!(group_class_place: other, reported_by: other.payer, reported_at: @class.starts_at + 20.minutes, status: "waiting")
+      finish
+      assert_equal [ [], "held", 0 ], [ earnings, payment.status, LeftOverPayment.count ]
+      report.update!(status: "accepted")
+      jobs
+      assert_equal [ [], 0, [ [ 8000, LeftOverPayment::ONLY_HELD ] ] ], [ earnings, CardRefund.count, LeftOverPayment.open.pluck(:amount_cents, :why) ]
+      assert_equal [ "needs_action", true ], [ payment.status, !@class.reload.settled_at.nil? ]
+    end
+  end
+
   # Airwallex's message comes only then. A place given up in time is above.
   { "rain stopped the class before it began" => ->(place) { place.group_class.update!(weather_played_minutes: 0) },
     "the coach didn't show up" => ->(place) { NoShowReport.create!(group_class_place: place, reported_by: place.payer, reported_at: Time.current, status: "accepted") },
+    "the coach didn't show up, by another student's report" => lambda { |_|
+      other = chloe_comes
+      NoShowReport.create!(group_class_place: other, reported_by: other.payer, reported_at: Time.current, status: "accepted")
+    },
     "the coach called the class off after a late cancellation" => lambda { |place|
       place.update!(status: "cancelled", cancelled_at: Time.current, late_charge_cents: 5000)
       place.group_class.update!(status: "cancelled")

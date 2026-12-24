@@ -411,13 +411,17 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(%w[RFI CHALLENGED])
       @airwallex.stub(:dispute, ->(_) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable, &finish) }
       StaffMember.update_all(approves_payouts: false)
+      StaffMember.create!(email: "lee@hicoach.app", approves_payouts: true)
       get "/admin/disputes"
+      assert_select "[aria-label='Open disputes'] p", "Only staff named to approve payouts can end this enquiry. Ask lee@hicoach.app."
       assert_select "form[action$='end_enquiry']", count: 0
       assert_raises(Admin::Refused, &finish)
       assert_nil enquiry.reload.ended_at
       StaffMember.update_all(approves_payouts: true)
       finish.call
       assert_predicate enquiry.reload, :over?
+      get "/admin/disputes"
+      assert_select "[aria-label='Disputes that are over'] tbody tr", /Answered\s+Ended by hand by/
     end
   end
 
