@@ -722,6 +722,10 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
         dispute(WON, 4000, id: number)
         assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+        # Under one number, nothing says which S$40 came back.
+        refunded = number == "dispute" ? "Disputed payment, Sarah Koh" : "Dispute won, already refunded, Sarah Koh"
+        assert_equal [ [ "Disputed payment returned, Sarah Koh", 4000 ], [ "Disputed payment, Sarah Koh", -4000 ], [ refunded, -4000 ] ].sort,
+                     coach_reads("wallet")["earnings"].map { _1.values_at("title", "amount_cents") }.select { _1.first.start_with?("Disput") }.sort
       end
     end
   end

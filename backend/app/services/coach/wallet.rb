@@ -323,7 +323,10 @@ module Coach
         from = earning.package_purchase&.package? == false ? "from credit" : "from a package"
         name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
       when "chargeback"
-        said = earning.card_dispute&.stays_off_though_won? ? "Dispute won, already refunded" : "Disputed payment"
+        dispute = earning.card_dispute
+        # With money that came back for the same dispute in the list, nothing says which row it was for.
+        kept_off = dispute&.stays_off_though_won? && dispute.coach_earnings.none? { _1.source == "chargeback_returned" }
+        said = kept_off ? "Dispute won, already refunded" : "Disputed payment"
         name ? "#{said}, #{name}" : said
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       # It comes off with the decision, before the refund is sent, and also when that fails.
