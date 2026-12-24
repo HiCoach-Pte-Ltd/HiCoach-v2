@@ -149,7 +149,10 @@ module Payments
   # Airwallex's failure_code.
   Hold = Data.define(:status, :failure_code)
   # issuer_country: where the card the payment was last tried on was issued ("SG"), when Airwallex says.
-  Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country)
+  # captured_cents: what was taken of amount_cents, once it was taken and when Airwallex says.
+  Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country, :captured_cents) do
+    def initialize(captured_cents: nil, **rest) = super
+  end
   # wallet: "apple_pay" or "google_pay" for a card saved through one of them, nil for one typed in.
   # first_intent_id: the payment it was first approved with.
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,

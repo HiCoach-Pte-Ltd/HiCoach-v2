@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import 'whole_text.dart';
 
 /// A value with a minus and a plus beside it, for choosing one amount in small
 /// steps. Shows the words it is given and works out nothing: [onLess] and
@@ -41,28 +42,32 @@ class HcStepper extends StatelessWidget {
           label: lessLabel,
           onTap: onLess,
         ),
-        Semantics(
-          container: true,
-          liveRegion: true,
-          label: sub == null ? value : '$value, $sub',
-          excludeSemantics: true,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 96),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  value,
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.title1.copyWith(color: c.ink),
-                ),
-                if (sub != null)
-                  Text(
-                    sub!,
+        // Between the buttons, however large the text: "More" ran off a small
+        // phone.
+        Flexible(
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            label: sub == null ? value : '$value, $sub',
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 96),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HcWholeWords(
+                    value,
                     textAlign: TextAlign.center,
-                    style: HiCoachText.label.copyWith(color: c.grey),
+                    style: HiCoachText.title1.copyWith(color: c.ink),
                   ),
-              ],
+                  if (sub != null)
+                    HcWholeWords(
+                      sub!,
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

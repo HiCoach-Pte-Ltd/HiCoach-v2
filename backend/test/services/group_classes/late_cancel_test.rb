@@ -318,7 +318,8 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
 
   test "waived, or set before free cancellation ends, the coach's holiday for a student charges nothing for the class" do
     with_payments do
-      group_class = make_class
+      # It needs one student, so it is held with Sarah alone.
+      group_class = make_class(min_students: 1, rates: [ 6000, 6000, 5000, 5500 ].each_with_index.map { |cents, i| { students: i + 1, hourly_rate_cents: cents } })
       %i[marcus priya sarah_koh].each { join(group_class, _1) }
       early = t("2026-12-14 08:00")
       assert_nil coach_review(:marcus, at: early).waive
