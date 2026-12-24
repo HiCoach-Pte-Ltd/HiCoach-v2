@@ -127,6 +127,31 @@ class Api::V1::CalendarPhoneSyncTest < ActionDispatch::IntegrationTest
     assert_equal nothing_to_do, body
   end
 
+  test "a no-show Daniel agrees to takes the lesson off both iPhones; weather that stops one leaves it" do
+    phones = %i[daniel lisa].to_h { [ _1, on_iphone(_1) ] }
+    held = phones.transform_values { synced(_1) }
+    chloe = lessons(:chloe_today)
+    at = chloe.starts_at + 15.minutes
+    keys = { daniel: key_of(held[:daniel], "[HiCoach] Chloe's backhand with Chloe"), lisa: key_of(held[:lisa], "[HiCoach] Chloe's backhand with Daniel") }
+
+    travel_to(at) { Weather::Report.new(coach_profiles(:daniel), chloe, stopped_at: at, now: at).call }
+    phones.each do |name, token|
+      sync(token, events: held[name].values, at: at)
+      assert_equal nothing_to_do, body
+    end
+
+    WeatherReport.delete_all
+    travel_to(at) do
+      NoShows::Report.new(users(:lisa), chloe.reload, now: at).call
+      NoShows::Answer.new(chloe.reload, agree: true, now: at, by: users(:daniel)).call
+    end
+    phones.each do |name, token|
+      sync(token, events: held[name].values, at: at)
+      assert_equal nothing_to_do.merge("remove" => [ keys[name] ]), body
+      assert_empty notices(name)
+    end
+  end
+
   test "Lisa's event she deletes stays deleted, even when the lesson moves, and nobody is told" do
     lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 16:00"), ends_at: t("2026-12-16 17:00"))
     token = on_iphone(:lisa)

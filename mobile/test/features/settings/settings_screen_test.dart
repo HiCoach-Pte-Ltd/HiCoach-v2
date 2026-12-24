@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/features/settings/settings_models.dart';
 import 'package:material_ui/material_ui.dart'
     show
@@ -687,7 +688,47 @@ void main() {
       'trips_start_from': '238801',
       'surcharge_when_no_trip': true,
     });
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
+  });
+
+  testPhone('a refusal of the distance surcharges goes once what it was about '
+      'is changed', (t) async {
+    await openSettings(t, settingsApp());
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    Finder field(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(TextField),
+    );
+    final refusal = find.text('Use a different distance for each charge.');
+    Future<void> refused() async {
+      await t.enterText(field('tier-1-km'), '5');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(refusal, findsOneWidget);
+    }
+
+    await refused();
+    // Reading on, or looking at the place, changes nothing.
+    await t.showKeyboard(field('surcharge-start'));
+    await t.pumpAndSettle();
+    expect(refusal, findsOneWidget);
+
+    for (final (key, text) in [
+      ('tier-1-km', '10'),
+      ('tier-1-dollars', '45'),
+      ('surcharge-start', '238801'),
+    ]) {
+      await refused();
+      await t.enterText(field(key), text);
+      await t.pumpAndSettle();
+      expect(refusal, findsNothing, reason: key);
+    }
+
+    await refused();
+    await t.tap(find.byTooltip('Remove this distance').last);
+    await t.pumpAndSettle();
+    expect(refusal, findsNothing, reason: 'the distance taken away');
   });
 
   test(
@@ -772,7 +813,7 @@ void main() {
       'trips_start_place_id': 'place-1',
       'surcharge_when_no_trip': false,
     });
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a picked start shows its address, and other words lose the '
@@ -821,7 +862,7 @@ void main() {
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(patchSent(app)!['trips_start_place_id'], 'place-1');
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a set-up step opened from Settings has no step count or Skip', (
@@ -876,5 +917,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Your profile and settings'), findsOneWidget);
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
+
+    // The menu still says where the coach is on a row's own screen.
+    await t.tap(find.text('Reviews'));
+    await t.pumpAndSettle();
+    expect(
+      app.container.read(routerProvider).state.uri.path,
+      Routes.settingsReviews,
+    );
+    expect(
+      t.widget<HcSideMenu>(find.byType(HcSideMenu)).settingsSelected,
+      isTrue,
+    );
   });
 }

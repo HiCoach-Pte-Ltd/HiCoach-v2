@@ -18,3 +18,6 @@ production:
   message_retention: 1.day
   writer_batch_size: 4
   writer_batch_delay: 0.001.seconds
+  # After the database was away (Google restarts it now and then): tried every 2 seconds for a day. By itself Solid
+  # Cable tries once more at once, and then no open chat on that server gets a message until the server restarts.
+  reconnect_attempts: <%= Array.new(24 * 60 * 30, 2) %>

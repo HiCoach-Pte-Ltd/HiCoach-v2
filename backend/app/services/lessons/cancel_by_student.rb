@@ -93,9 +93,10 @@ module Lessons
           raise ::Requests::Refused.new("cancel_cost_changed", Copy.refusal("cancel_cost_changed"))
         end
 
+        cost_line = cost_line(lessons)
         decisions = lessons.map { cancel(_1) }
         CancelByCoach.end_series!(@lesson, now: @now) if @scope == "all_later"
-        notify(lessons, decisions)
+        notify(lessons, decisions, cost_line)
         lessons
       end
     end
@@ -122,15 +123,25 @@ module Lessons
       decision
     end
 
-    def notify(lessons, decisions)
+    # What a late cancellation takes from the one who pays, in the cancel page's words, for telling them when someone
+    # else cancels. nil when nothing is charged. Two lessons late at once keep the general sentence.
+    def cost_line(lessons)
+      return if @lesson.payer.nil? || @lesson.payer_id == @user.id
+
+      late = lessons.select { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: @now).charged }
+      ::Student::CancelPage.new(late.first, scope: "this_lesson", now: @now, user: @lesson.payer).told_line if late.one?
+    end
+
+    def notify(lessons, decisions, cost_line)
       data = { starts_at: iso(@lesson.starts_at), ends_at: iso(@lesson.ends_at), scope: @scope,
                lessons: lessons.zip(decisions).map { |lesson, decision|
-                 { starts_at: iso(lesson.starts_at), ends_at: iso(lesson.ends_at), charged: decision.charged }
+                 { starts_at: iso(lesson.starts_at), ends_at: iso(lesson.ends_at), charged: decision.charged,
+                   free_code: (Payment.new(lesson, now: @now).late_free_code if decision.charged) }.compact
                } }
       data[:note] = @note if @note
       series = @lesson.recurring_series
       Notify.record(user: @lesson.coach_profile.user, kind: "lesson_cancelled_by_student", lesson: @lesson, series: series, data: data)
-      Family.tell_payer(@lesson, by: @user, change: "cancelled", data: data.except(:note))
+      Family.tell_payer(@lesson, by: @user, change: "cancelled", data: data.except(:note).merge({ cost_line: cost_line }.compact))
       OtherParents.tell_of("cancelled", @lesson, by: @user, weekly: @scope == "all_later" || nil)
       return unless @scope == "all_later"
 

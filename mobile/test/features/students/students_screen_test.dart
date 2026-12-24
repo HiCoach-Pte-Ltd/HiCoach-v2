@@ -179,7 +179,7 @@ void main() {
     expect(find.text('James Wong'), findsNothing);
     await t.enterText(find.byType(TextField), 'zzz');
     await t.pumpAndSettle();
-    expect(find.text('No student called “zzz”.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
   });
 
   testPhone('Message opens the chat with whoever pays', (t) async {
@@ -257,6 +257,25 @@ void main() {
     );
     expect(find.byType(TextField), findsNothing);
     await t.tap(find.text('Invite students'));
+    await t.pumpAndSettle();
+    expect(path(app), startsWith(Routes.invite));
+  });
+
+  testPhone('those invited who have not joined are named, and open Invite', (
+    t,
+  ) async {
+    const names = 'Mr Ong, Aaron Lee, Mrs Goh and 2 more';
+    final app = await openStudents(
+      t,
+      json: {
+        'count_line': '0 students',
+        'invited_line': names,
+        'packages_on_offer': false,
+        'students': <Object>[],
+      },
+    );
+    expect(find.text('Invited, not joined yet'), findsOneWidget);
+    await t.tap(find.text(names));
     await t.pumpAndSettle();
     expect(path(app), startsWith(Routes.invite));
   });

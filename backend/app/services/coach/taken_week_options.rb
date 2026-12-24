@@ -115,6 +115,7 @@ module Coach
       hours = result[:hours]
       { date: date.iso8601,
         day_off: hours.empty?,
+        holiday: diary.holiday_on?(date),
         hours: hours,
         hours_line: RescheduleLines.hours(date, hours.map { [ Time.iso8601(_1[:starts_at]), Time.iso8601(_1[:ends_at]) ] }),
         slots: result[:slots].map { _1.merge(line: RescheduleLines.slot(_1[:state], _1[:learner_name])) },

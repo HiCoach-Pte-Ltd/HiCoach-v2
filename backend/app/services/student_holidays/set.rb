@@ -123,7 +123,8 @@ module StudentHolidays
       { learner_names: (items.map(&:learner) + places.map(&:learner) + bookings.map(&:learner)).uniq.map(&:name),
         lessons: items.select(&:lesson).map do |item|
           { starts_at: item.starts_at.in_time_zone.iso8601, ends_at: item.ends_at.in_time_zone.iso8601,
-            learner_name: item.learner.name, charged: item.decision.charged }
+            learner_name: item.learner.name, charged: item.decision.charged,
+            free_code: (Lessons::Payment.new(item.lesson, now: Time.current).late_free_code if item.decision.charged) }.compact
         end,
         skipped_dates: items.reject(&:lesson).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq,
         classes: places.map do |place|

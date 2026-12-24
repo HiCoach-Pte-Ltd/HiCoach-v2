@@ -1,6 +1,11 @@
 # HiCoach mobile (Flutter)
 
 Run and test from this folder: `flutter run`, `flutter test`.
+
+The pull request check runs the same tests several files to a process, which is faster:
+`flutter test --concurrency=4 $(dart tool/bundle_tests.dart)`. If a test fails there and passes with
+`flutter test`, a file before it left something behind: undo it in that file's `tearDown`, or, when it can't
+be undone (a loaded font), add it to the list of files that run alone in `tool/bundle_tests.dart`.
 Project rules are in `CLAUDE.md`.
 
 ## The coach app in a browser (built first)
@@ -14,9 +19,10 @@ Firebase Hosting at `coach.hicoach.app`). The backend must list the page's addre
 and `CORS_ORIGINS=http://localhost:8080` on the backend.
 
 - On a screen wider than a phone, the app keeps its phone layout, centred (`PhoneFrame`).
-- Google and Apple sign-in are not set up in the browser yet, so the sign-in screen there
-  offers email and password only. Browser sign-in needs Google's own button and Apple's
-  web sign-in; that is its own piece of work.
+- Google and Apple each show on the sign-in screen once `GOOGLE_CLIENT_ID` or `APPLE_SERVICE_ID`
+  is in the build. Google's web client must list the page's address under "Authorized JavaScript
+  origins", and Apple's Services ID must have its domain and, as a return URL, the address with
+  its last `/` (`docs/deploy/joshua-steps.md`, X). `APPLE_REDIRECT_URI` isn't used there.
 - The sign-in token is kept in the browser's storage (`flutter_secure_storage` on the web).
 
 ## Build settings (nothing secret is committed)
@@ -30,8 +36,8 @@ and stops the build if `API_BASE_URL` is empty.
 |---|---|---|
 | `API_BASE_URL` | The backend address, e.g. `https://api.hicoach.app` | The app cannot reach the API |
 | `STUDENTS_ON_WEBSITE` | Browser build only, for the live coach.hicoach.app: `true` sends someone who is only a student or parent to hicoach.app/home (`docs/deploy/cutover.md`, step 10). The phone apps ignore it, and Codemagic doesn't need it | Off: the browser build shows the student side, as the test site does |
-| `GOOGLE_CLIENT_ID` | Google sign-in, all platforms. The **web** OAuth client id from Google Cloud (the "server" client). The same id must be in the backend's `GOOGLE_CLIENT_IDS` | The Google button says "Google sign-in isn't set up in this build yet." |
-| `APPLE_SERVICE_ID` | Apple sign-in. The Services ID from Apple Developer (used by Android's web sign-in; iOS needs it set too). The backend's `APPLE_CLIENT_IDS` must list both audiences Apple signs for: the bundle id `com.app.hiCoach` (iOS) and this Services ID (Android) | iOS: the Apple button says "Apple sign-in isn't set up in this build yet." Android: no Apple button |
+| `GOOGLE_CLIENT_ID` | Google sign-in, all platforms. The **web** OAuth client id from Google Cloud (the "server" client). The same id must be in the backend's `GOOGLE_CLIENT_IDS` | The Google button says "Google sign-in isn't set up in this build yet." Browser: no Google button |
+| `APPLE_SERVICE_ID` | Apple sign-in. The Services ID from Apple Developer (used by Android's web sign-in; iOS needs it set too). The backend's `APPLE_CLIENT_IDS` must list both audiences Apple signs for: the bundle id `com.app.hiCoach` (iOS) and this Services ID (Android) | iOS: the Apple button says "Apple sign-in isn't set up in this build yet." Android and browser: no Apple button |
 | `APPLE_REDIRECT_URI` | Android only. The backend callback registered as the Services ID's return URL: `https://<api host>/api/v1/sessions/apple/callback` | Android: no Apple button |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_ANDROID_API_KEY`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID` | Push notifications on the phone (slice 8). From the Firebase console of the live app's project (where to find each is in the header of `codemagic.yaml`). The app builds its Firebase options from them, so `google-services.json` and `GoogleService-Info.plist` are never in the repo. The browser build never gets them | Any one missing: the app never starts Firebase, asks nothing about notifications and sends no phone to the server |
 | `SENTRY_DSN` | Crash reports (`lib/core/crash_reports.dart`): Sentry's address for the project `hicoach-app` (`docs/deploy/joshua-steps.md`, section N, says when to set it) | Nothing is reported and nothing of Sentry's starts |

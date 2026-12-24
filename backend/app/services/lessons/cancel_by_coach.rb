@@ -136,7 +136,7 @@ module Lessons
 
     # A link taken back closes whole: a series link with every week it has waiting (LessonLinks::Close).
     def withdraw_link
-      lessons = LessonLinks::Close.call(@lesson, kind: WITHDRAW_KIND, now: @now, by: @coach.user)
+      lessons = LessonLinks::Close.call(@lesson, kind: WITHDRAW_KIND, now: @now, by: @coach.user, told: @lesson.payer)
       notify(lessons, Cancellations::Rules.decide(lesson: @lesson, kind: WITHDRAW_KIND, now: @now), WITHDRAW_KIND, nil, nil)
       lessons
     end

@@ -67,6 +67,19 @@ module Holidays
       assert_includes result[:what_happens], Coach::HolidayLines::NOTICE_STAYS
     end
 
+    test "a week the student is away for too stays skipped, and comes back once the student's holiday goes" do
+      away = StudentHolidays::Set.new(users(:lisa), learners: [ learners(:chloe) ], starts_on: Date.new(2026, 12, 26),
+                                                    ends_on: Date.new(2026, 12, 26), now: now).call.sole
+      result = change(now: now + 1.hour).call
+      assert_equal "confirmed", lesson_at("2026-12-24 18:00").status
+      assert_nil lesson_at("2026-12-26 11:00")
+      assert_equal [ "2026-12-24T18:00:00+08:00" ], result[:back].map { _1[:starts_at] }
+      refute Notification.exists?(user: users(:lisa), kind: "coach_holiday_removed")
+
+      StudentHolidays::Change.new(away, by: users(:lisa), now: now + 2.hours).call
+      assert_equal "confirmed", lesson_at("2026-12-26 11:00").status
+    end
+
     test "a holiday that has started ends the day before, and today is free again" do
       holiday = set("2026-12-12", "2026-12-14")
       result = change(holiday, now: t("2026-12-13 09:00")).call

@@ -78,4 +78,10 @@ class MediaStoreGcsTest < ActiveSupport::TestCase
     response.instance_variable_set(:@body, "no")
     assert_raises(MediaStore::Unavailable) { write_with(response) }
   end
+
+  test "without a Google login the bucket is Unavailable, so a page shows without its photos" do
+    GoogleLogin.stub(:credentials, ->(_) { raise Google::Auth::InitializationError, "not found" }) do
+      assert_raises(MediaStore::Unavailable) { gcs.read_url("coaches/1/a.jpg", expires_in: 1.hour) }
+    end
+  end
 end

@@ -68,14 +68,16 @@ module GroupClasses
     end
 
     # What the student is told once it is done, on hicoach.app and in the app: "The place is cancelled. Daniel
-    # has been told." left: the places call gave up.
+    # has been told." The second sentence is left out when the class's page, which shows under it, says it
+    # already: the family still has a place. left: the places call gave up.
     def notice(left)
       what =
         if @learner_id == @class.started_by_id then started_class_notice(left)
         elsif @scope == "every_week" then "The entire series is cancelled."
         else "The place is cancelled."
         end
-      "#{what} #{Copy.first_name(@coach.user.name)} has been told."
+      told = "#{Copy.first_name(@coach.user.name)} has been told."
+      Page.new(@class, @user, now: @now).intro.to_s.include?(told) ? what : "#{what} #{told}"
     end
 
     private
@@ -115,7 +117,7 @@ module GroupClasses
     # last_day: until when someone with a paid month who cancelled the entire series keeps their place.
     def tell_coach(given, late_cents, about: @class, last_day: nil)
       Notify.record(user: @coach.user, kind: "class_left",
-                    data: { group_class_id: about.id, title: about.shown_title, starts_at: about.starts_at.in_time_zone.iso8601,
+                    data: { group_class_id: about.id, title: @scope == "every_week" ? about.every_week_title : about.shown_title, starts_at: about.starts_at.in_time_zone.iso8601,
                             learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
                             joined: about.joined, capacity: about.capacity,
                             for_everyone: (true if given.learner_id == @class.started_by_id),
@@ -136,7 +138,7 @@ module GroupClasses
 
         starts = theirs.map { _1.group_class.starts_at }.sort.presence || [ @class.starts_at ]
         Notify.record(user: payer, kind: "class_left_by_parent",
-                      data: { group_class_id: @class.id, title: @class.shown_title, starts_at: starts.map { _1.in_time_zone.iso8601 },
+                      data: { group_class_id: @class.id, title: every_week ? @class.every_week_title : @class.shown_title, starts_at: starts.map { _1.in_time_zone.iso8601 },
                               learner_name: (theirs.first || member).learner.name, parent_name: @user.name, every_week: every_week,
                               for_everyone: (true if @learner_id == @class.started_by_id), charged: late })
       end

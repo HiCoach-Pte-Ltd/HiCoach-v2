@@ -1,8 +1,19 @@
+import 'dart:math' show max;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_text.dart';
 import 'package:hi_coach/features/home/earnings_trend.dart';
 import 'package:material_ui/material_ui.dart'
-    show Offset, Size, TextButton, ValueKey;
+    show
+        Offset,
+        Size,
+        TextButton,
+        TextDirection,
+        TextPainter,
+        TextSpan,
+        ValueKey;
 
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import 'home_screen_test.dart' show home, saturdayMorning;
@@ -51,22 +62,26 @@ Map<String, Object?> _point(String label, String long, int cents, bool soFar) =>
       'so_far': soFar,
     };
 
-TestApp appWithTrend({bool fail = false}) => TestApp(
-  token: 'tok',
-  now: saturdayMorning,
-  reply: (o) => switch ((o.method, o.path)) {
-    (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
-    (_, '/api/v1/coach/home') => jsonReply(200, home()),
-    ('GET', '/api/v1/coach/requests') => jsonReply(200, {
-      'requests': <Object?>[],
-    }),
-    (_, '/api/v1/coach/earnings_trend') =>
-      fail
-          ? errorReply(500, 'server_error')
-          : jsonReply(200, trend(o.queryParameters['period'] as String?)),
-    _ => errorReply(404, 'not_found'),
-  },
-);
+TestApp appWithTrend({bool fail = false, Map<String, Object?>? answer}) =>
+    TestApp(
+      token: 'tok',
+      now: saturdayMorning,
+      reply: (o) => switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        (_, '/api/v1/coach/home') => jsonReply(200, home()),
+        ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+          'requests': <Object?>[],
+        }),
+        (_, '/api/v1/coach/earnings_trend') =>
+          fail
+              ? errorReply(500, 'server_error')
+              : jsonReply(
+                  200,
+                  answer ?? trend(o.queryParameters['period'] as String?),
+                ),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
 
 void testPhone(String name, Future<void> Function(WidgetTester t) body) {
   testWidgets(name, (t) async {
@@ -78,6 +93,8 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   test('the example parses', () {
     final t = EarningsTrend.fromJson(
       readExample('coach_earnings_trend')! as Map<String, dynamic>,
@@ -124,6 +141,33 @@ void main() {
     expect(
       t.getTopLeft(find.text('Your earnings')).dy,
       greaterThan(t.getTopLeft(find.text('Your students')).dy),
+    );
+  });
+
+  testPhone('a wide last label ends where the graph does', (t) async {
+    t.view.physicalSize = const Size(320, 2400);
+    final json = trend(null)
+      ..['points'] = [
+        for (final m in ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan 2027'])
+          _point(m, m, 10000, false),
+      ];
+    await appWithTrend(answer: json).pump(t);
+    final graph = find.byKey(const ValueKey('trend-chart'));
+    final starts = <double>[];
+    expect(
+      graph,
+      paints..everything((method, args) {
+        if (method == #drawParagraph) starts.add((args[1] as Offset).dx);
+        return true;
+      }),
+    );
+    final wide = TextPainter.computeWidth(
+      text: TextSpan(text: 'Jan 2027', style: HiCoachText.caption),
+      textDirection: TextDirection.ltr,
+    );
+    expect(
+      starts.reduce(max) + wide,
+      lessThanOrEqualTo(t.getSize(graph).width),
     );
   });
 

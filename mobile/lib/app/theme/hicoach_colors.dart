@@ -27,6 +27,7 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     required this.greyOnDark,
     required this.gold,
     required this.goldSoft,
+    required this.goldTint,
     required this.goldDeep,
     required this.silver,
     required this.silverDeep,
@@ -68,6 +69,7 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
     greyOnDark: Color(0xFFA9B6AF),
     gold: Color(0xFFC6A86A),
     goldSoft: Color(0xFFE7D9BB),
+    goldTint: Color(0xFFFBF7EE),
     goldDeep: Color(0xFF9C7E42),
     silver: Color(0xFFC9CFD3),
     silverDeep: Color(0xFF808A90),
@@ -110,6 +112,9 @@ class HiCoachColors extends ThemeExtension<HiCoachColors> {
   /// Premium cues only; never text on light backgrounds.
   final Color gold;
   final Color goldSoft;
+
+  /// Under a line HiCoach writes to people, with a Gold Soft edge.
+  final Color goldTint;
 
   /// The leaderboard's crowns only (docs/brand.md, "Design rules", 9 Dec
   /// 2026): each metal's fill, and its deeper edge. Never text, never state.

@@ -24,7 +24,7 @@
       "title": "10 hours of tennis",
       "student": "New student",
       "status": "waiting",
-      "line": "Sent Sat 12 Dec · not bought yet",
+      "line": "Sent Sat 12 Dec, 9:00 am · not bought yet",
       "share": {
         "url": "https://hicoach.app/p/K7QM4-XP2RD",
         "shown": "hicoach.app/p/K7QM4-XP2RD",
@@ -37,7 +37,7 @@
       "id": "9d2f6a1b-3c4e-4f70-9b0c-1d2e3f4a5b6c",
       "package_id": "0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10",
       "title": "10 hours of tennis",
-      "student": "Chloe",
+      "student": "Lisa Moh, for Chloe",
       "status": "bought",
       "line": "Bought Sun 13 Dec for S$750",
       "share": null

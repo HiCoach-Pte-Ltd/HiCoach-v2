@@ -8,8 +8,16 @@ module Payouts
   #   chargeback took the wallet below zero while the transfer was with Airwallex, it comes off
   #   this withdrawal now, as it would have off one not yet sent (Payments::Chargeback.recover).
   #
-  # Only a withdrawal's latest payout moves the withdrawal, so a late word about an old failed
-  # transfer can't undo one sent since.
+  # - Made after all, though it was called failed: what a payment that went back took off the withdrawal meanwhile goes
+  #   back onto it, since the whole amount went out. The wallet goes below zero, as for a chargeback while a transfer is
+  #   with Airwallex, and other withdrawals not yet sent make it up.
+  #
+  # "Not made" is written only while the payout is still "starting": a late one never overwrites a payout that
+  # Airwallex has.
+  #
+  # A withdrawal can have several payouts, and one called failed can turn out to be made. Whichever one Airwallex speaks
+  # of, the withdrawal follows the newest that it hasn't turned away: a late word about an old failed transfer can't undo
+  # one sent since, and money that is out is never sent again.
   class Outcome
     def initialize(payout, now:)
       @payout = payout
@@ -25,39 +33,52 @@ module Payouts
 
     # Airwallex wouldn't make the transfer at all.
     def refused(reason)
-      record(status: "failed", airwallex_id: @payout.airwallex_id, airwallex_status: nil, reason: reason)
+      record(status: "failed", airwallex_id: @payout.airwallex_id, airwallex_status: nil, reason: reason, only_from: "starting")
     end
 
     # HiCoach stopped it before Airwallex had it: the withdrawal is asked for again, as if never approved, and the
     # coach isn't told that a payout failed.
     def not_sent(reason)
-      record(status: "failed", airwallex_id: nil, airwallex_status: nil, reason: reason, withdrawal_status: "requested")
+      record(status: "failed", airwallex_id: nil, airwallex_status: nil, reason: reason, withdrawal_status: "requested", only_from: "starting")
     end
 
     private
 
-    def record(status:, airwallex_id:, airwallex_status:, reason:, withdrawal_status: status)
+    def record(status:, airwallex_id:, airwallex_status:, reason:, withdrawal_status: status, only_from: nil)
       withdrawal = @payout.withdrawal
       CoachLock.with(withdrawal.coach_profile) do
         @payout.lock!
         was = @payout.status
+        next if only_from && was != only_from
+
         @payout.update!(status: status, airwallex_id: airwallex_id, airwallex_status: airwallex_status,
                         failure_reason: (reason.to_s.first(200) if status == "failed"),
                         paid_at: (@payout.paid_at || @now if status == "paid"),
                         failed_at: (@payout.failed_at || @now if status == "failed"))
-        # A late word about one whose money all went back changes only the payout's own record.
-        if !withdrawal.used_up? && @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
-          follow(withdrawal, withdrawal_status)
-          tell_coach(withdrawal, withdrawal_status) if was != status
-        end
+        # The newest one that Airwallex hasn't turned away decides; with none, the one just heard of.
+        counts = withdrawal.reload.payouts.reject(&:failed?).max_by(&:created_at) || @payout
+        as_sent(withdrawal, counts) unless counts.failed?
+        next if withdrawal.used_up?
+
+        follow(withdrawal, counts == @payout ? withdrawal_status : counts.status, counts)
+        tell_coach(withdrawal, withdrawal_status) if counts == @payout && was != status
       end
       @payout
     end
 
-    def follow(withdrawal, status)
+    # The withdrawal is what that payout sent, whatever came off it or went back onto it meanwhile.
+    def as_sent(withdrawal, payout)
+      taken = payout.amount_cents - withdrawal.amount_cents
+      return if taken.zero?
+
+      withdrawal.update!(status: "sending", amount_cents: payout.amount_cents, reduced_cents: [ withdrawal.reduced_cents - taken, 0 ].max)
+      Payments::Chargeback.recover(withdrawal.coach_profile, @now)
+    end
+
+    def follow(withdrawal, status, payout)
       case status
       # The day it was first said to be paid: it is asked about for 3 days after (PayoutsJob).
-      when "paid" then withdrawal.update!(status: "paid", paid_on: @payout.paid_at.in_time_zone.to_date)
+      when "paid" then withdrawal.update!(status: "paid", paid_on: payout.paid_at.in_time_zone.to_date)
       when "failed", "requested"
         withdrawal.update!(status: status)
         Payments::Chargeback.recover(withdrawal.coach_profile, @now)

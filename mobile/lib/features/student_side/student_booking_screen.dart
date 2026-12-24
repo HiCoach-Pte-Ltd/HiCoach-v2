@@ -14,14 +14,17 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
 import 'booking_coach.dart';
@@ -128,6 +131,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// The request is on its way: everything is off until it lands.
   bool _sending = false;
 
+  /// The lines of the weekly question answered with "Just this lesson": a
+  /// request that was refused is pressed again without asking it twice.
+  String? _justThese;
+
   /// The weekly question, or "Your card" for this request, is open.
   bool _asking = false;
 
@@ -181,7 +188,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// custom time still set; from the custom time to the times, with the
   /// starts picked before still picked.
   void _back() {
-    if (_step == _Step.times) return _leave();
+    if (_step == _Step.times) {
+      TypedText.of(context)?.leave(context, _leave, when: form.typed);
+      return;
+    }
     _promoWait?.cancel();
     setState(() {
       if (_step == _Step.custom) {
@@ -307,7 +317,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       if (!mounted || asked != _customAsked) return;
       if (e is ApiError && e.status == 401) return;
       // Custom times switched off meanwhile, or the coach's screen shut.
-      if (e is ApiError && e.status == 409) return _customOff(e);
+      if (e is ApiError && e.status == 409) return _backToTimes(e);
       setState(() {
         _customLoading = false;
         _customError = e;
@@ -315,9 +325,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     }
   }
 
-  /// The custom time can't be asked for any more: said on the times, which
-  /// are read again (without the button when custom times are off).
-  void _customOff(ApiError e) => setState(() {
+  /// What was picked can't be asked for any more: said on the times, which are
+  /// read again (without the button when custom times are off, or shut with the
+  /// way to open them when a lesson isn't paid for).
+  void _backToTimes(ApiError e) => setState(() {
     _customAsked++;
     _customLoading = false;
     _sending = false;
@@ -372,9 +383,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     } on Object catch (e) {
       if (!mounted || asked != _detailsAsked) return;
       if (e is ApiError && e.status == 401) return;
-      if (e is ApiError && e.code == 'book_custom_off') {
+      // Custom times switched off meanwhile, or the coach's screen shut.
+      if (e is ApiError && e.status == 409) {
         _detailsLoading = false;
-        return _customOff(e);
+        return _backToTimes(e);
       }
       setState(() {
         _detailsLoading = false;
@@ -497,11 +509,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   Future<String> _pickPlace(PlaceSuggestion suggestion, String session) async {
     final ticket = suggestion.ticket;
     if (ticket == null) {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        0,
-      );
+      throw const ApiError('unexpected_response', unreadableAnswer, 0);
     }
     final json = await ref
         .read(apiClientProvider)
@@ -516,17 +524,24 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
 
   Future<void> _ask(BookingScreen screen) async {
     if (_sending || _detailsLoading) return;
-    // A class with no place yet is refused first, so the weekly question
-    // isn't asked for nothing.
+    // A class with no place yet, or a new child with no name or birth year,
+    // is refused first, so the weekly question isn't asked for nothing.
     if (_details?.weekly case final weekly?
-        when !form.repeat && !form.needsPlace) {
+        when !form.repeat &&
+            !form.needsPlace &&
+            !form.needsChild &&
+            _justThese != '${weekly.lines}') {
       _asking = true;
       final yes = await _askWeekly(weekly);
       if (!mounted) return;
       setState(() => _asking = false);
       // Closed without an answer: nothing is sent.
       if (yes == null) return;
-      if (yes) setState(() => form.repeat = true);
+      if (yes) {
+        setState(() => form.repeat = true);
+      } else {
+        _justThese = '${weekly.lines}';
+      }
     }
     await _send(screen, shown: _shownCents);
   }
@@ -639,7 +654,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
-      if (e is ApiError && code == 'book_custom_off') return _customOff(e);
+      if (e is ApiError && code == 'book_custom_off') return _backToTimes(e);
       // The custom time was taken meanwhile, or can't be read: said on the
       // custom time, which asks again.
       final customGone =
@@ -749,6 +764,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// "Your card" in the app, then the screen read again (it may be open
   /// now); anything else on hicoach.app.
   Future<void> _open(String url) async {
+    _refusal = null; // the screen is shut for it, and is read again
     await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
     if (mounted) ref.invalidate(bookingScreenProvider(_key));
   }
@@ -762,7 +778,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: _step == _Step.times,
+      canPop: _step == _Step.times && !form.typed && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
@@ -936,7 +952,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                 },
                 _Step.times => _NextFooter(
                   spans: [for (final p in _picked) p.span],
-                  priceLines: screen.lengthPriceLines,
+                  // The price is one lesson's.
+                  priceLines: [
+                    for (final line in screen.lengthPriceLines)
+                      _picked.length > 1 ? '$line each' : line,
+                  ],
                   label: 'Next',
                   onNext: _picked.isEmpty ? null : () => _next(screen),
                 ),
@@ -1354,9 +1374,12 @@ class _Band extends StatelessWidget {
                         // Under the heading, as on hicoach.app's booking page.
                         if (screen.reviews case final reviews?)
                           RatingLine(reviews.rating, onDark: true),
-                        for (final price in screen.priceLines)
+                        for (final line in [
+                          ...screen.priceLines,
+                          ...screen.creditLines,
+                        ])
                           Text(
-                            price,
+                            line,
                             style: HiCoachText.label.copyWith(
                               color: c.greyOnDark,
                             ),
@@ -1481,41 +1504,61 @@ class _NextFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return _Foot(
-      child: Row(
-        spacing: HiCoachShape.space16,
-        children: [
-          Expanded(
-            child: ConstrainedBox(
-              // Many starts scroll here, so the button stays in reach.
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height / 4,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final span in spans)
-                      Text(
-                        span,
-                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                      ),
-                    for (final price in priceLines)
-                      Text(
-                        price,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                  ],
-                ),
-              ),
+    final picked = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          // Many starts scroll here, so the price and the button stay in sight.
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height / 5,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final span in spans)
+                  Text(
+                    span,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+              ],
             ),
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 88),
-            child: FilledButton(onPressed: onNext, child: Text(label)),
-          ),
-        ],
-      ),
+        ),
+        for (final price in priceLines)
+          Text(price, style: HiCoachText.label.copyWith(color: c.grey)),
+      ],
+    );
+    // One piece, so the price is read with its times and before the button,
+    // and said again when another length or time changes it.
+    final said = Semantics(
+      container: true,
+      liveRegion: true,
+      label: [...spans, ...priceLines].join('\n'),
+      excludeSemantics: true,
+      child: picked,
+    );
+    final next = FilledButton(onPressed: onNext, child: Text(label));
+    return _Foot(
+      // Beside the button, large text would leave a start no room to be read.
+      child: HcLayout.largeTextOf(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: HiCoachShape.space12,
+              children: [said, next],
+            )
+          : Row(
+              spacing: HiCoachShape.space16,
+              children: [
+                Expanded(child: said),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 88),
+                  child: next,
+                ),
+              ],
+            ),
     );
   }
 }

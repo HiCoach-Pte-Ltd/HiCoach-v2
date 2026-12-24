@@ -17,7 +17,8 @@ module GroupClasses
   #   come, and each learner becomes a member with a place in every week's class made so far and
   #   still to start (ExtendWeekly gives members their places in the weeks made later). So there must
   #   be space every week, not only in the next class. Its time is held already, so it never closes
-  #   as taken.
+  #   as taken. A later week they are away for (StudentHolidays) gives them no place, as when it is made
+  #   during a holiday they had already set (ExtendWeekly).
   # - A member who gave up a week and joins again only comes back to it (weeks_back): the parent who
   #   booked the weekly class goes on paying for it. When the other parent adds them back, only that
   #   one week is theirs to pay for. That holds when the weekly place ends meanwhile, before the bank approves
@@ -219,7 +220,7 @@ module GroupClasses
       new_here = learners - back.map(&:learner)
       this_week, new_here = new_here.partition { one_week?(_1) }
       TakePlaces.call(this_week, payer: @user, classes: [ @class ], now: @now) if this_week.any?
-      TakePlaces.call(new_here, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if new_here.any?
+      new_here.each { TakePlaces.call([ _1 ], payer: @user, classes: classes_there(_1), now: @now, every_week: @series.present?) }
       if learners.any?
         every_week = @series.present? && new_here == learners
         tell_coach(learners, @class.joined, every_week: every_week)
@@ -258,7 +259,7 @@ module GroupClasses
       return [ @class ] unless member.payer_id == @user.id
 
       there = GroupClassPlace.confirmed.where(group_class: classes_joined, learner_id: member.learner_id).pluck(:group_class_id)
-      [ @class ] | classes_joined.select { !there.include?(_1.id) && member.there_on?(_1.starts_at.in_time_zone.to_date) }
+      [ @class ] | classes_there(member.learner).select { !there.include?(_1.id) && member.there_on?(_1.starts_at.in_time_zone.to_date) }
     end
 
     # The class itself, or every week of a weekly class that is open and still to start.
@@ -268,10 +269,15 @@ module GroupClasses
       @classes_joined ||= @series.group_classes.where(status: "open").where("starts_at > ?", @now).order(:starts_at).to_a
     end
 
+    # classes_joined without the later weeks this learner is away for. The class on the page stays: they asked for it.
+    def classes_there(learner)
+      classes_joined.select { _1 == @class || StudentHolidays.away_ids([ learner.id ], @coach, _1.starts_at.in_time_zone.to_date).empty? }
+    end
+
     # every_week: they all joined the weekly class, not one week of it.
     def tell_coach(learners, joined, every_week:)
       Notify.record(user: @coach.user, kind: "class_joined",
-                    data: class_data.merge(learner_names: learners.map(&:name), payer_name: @user.name, joined: joined,
+                    data: class_data.merge(title: every_week ? @class.every_week_title : @class.shown_title, learner_names: learners.map(&:name), payer_name: @user.name, joined: joined,
                                            capacity: @class.capacity, every_week: every_week))
     end
 

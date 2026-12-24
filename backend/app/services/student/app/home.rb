@@ -22,13 +22,9 @@ module Student
           unread_messages: Chat::Unread.total_for_person(@user), find_coach: find_coach }
       end
 
-      # "No lessons yet" with the "Find a coach" button, for someone with no coach at all (Student::Home.find_coach?);
-      # nil for everyone else, who finds it under Account.
-      def find_coach
-        return unless Student::Home.find_coach?(@user)
-
-        { title: Student::Home::NEW_TITLE, line: Student::Home::FIND_LINE, button: Explore::Words::TITLE }
-      end
+      # "No lessons yet" or "Daniel is no longer on HiCoach", with the "Find a coach" button; nil for someone with a
+      # coach, who finds it under Account.
+      def find_coach = Student::Home.find_coach(@user, now: @now)
 
       private
 
@@ -64,7 +60,7 @@ module Student
         found.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: @agenda.credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
+            credit_lines: @agenda.coach_credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
             review: self.class.review(reviews[coach.id], coach) }
         end
       end

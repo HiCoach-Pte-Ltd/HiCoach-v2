@@ -54,10 +54,15 @@ module Packages
     end
 
     # What the coach keeps for the credit lessons used. "Paid per lesson": what the wallet received
-    # for it. "Paid upfront": its hours at the hour's value, or all of the coach's money when every
+    # for it, and for an hour it received as expired before a lesson used it after all (Earn.paid_as_expired) that hour's
+    # value. "Paid upfront": its hours at the hour's value, or all of the coach's money when every
     # hour was used.
     def self.kept_cents(purchase, used_minutes)
-      return purchase.coach_earnings.where(source: "package_credit_used").sum(:amount_cents) unless purchase.upfront?
+      unless purchase.upfront?
+        paid = purchase.coach_earnings.where(source: "package_credit_used").group(:lesson_id).sum(:amount_cents)
+        used = CreditUse.where(status: "used").joins(:credit_batch).where(credit_batches: { package_purchase_id: purchase.id })
+        return used.sum { [ paid[_1.lesson_id].to_i, purchase.hour_cents * _1.minutes / 60 ].max }
+      end
 
       used_minutes >= purchase.minutes ? purchase.coach_cents : purchase.hour_cents * used_minutes / 60
     end
@@ -110,14 +115,16 @@ module Packages
 
     # For HiCoach's staff, beside the disputed amount: what the dispute has done. Nil when nothing.
     def self.note(dispute)
-      return "part of the payment: nothing is taken, settle it by hand" unless whole?(dispute)
+      once = " once the dispute is over" unless dispute.over?
+      return "part of the payment: nothing is taken, settle it by hand#{once}" unless whole?(dispute)
 
       purchase = dispute.package_purchase
       taken = if dispute.credit_minutes.positive?
         "#{Copy.duration(dispute.credit_minutes)} of unused credit taken from the student, #{Copy.money(dispute.credit_cents)} " \
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
-      [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase) ].compact.join("; ").presence
+      [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase),
+        (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
     end
 
     def self.owed_notes(dispute, charges)

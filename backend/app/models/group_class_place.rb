@@ -7,7 +7,9 @@
 # - giving: it is being given to them from the waiting list while their card is held
 #   (GroupClasses::GivePlaces). It doesn't take up space either.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
-#   payment couldn't be held (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
+#   payment couldn't be held, "out_of_reach" when that was because Airwallex couldn't be reached, "not_approved" when
+#   the payer hadn't approved it with their bank in time
+#   (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
 #
 # A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
 # - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
@@ -30,7 +32,10 @@ class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
   STATUSES = %w[confirmed paying giving cancelled].freeze
-  CANCEL_REASONS = %w[card].freeze
+  # Given up because its payment couldn't be held: the card, Airwallex couldn't be reached to hold it, or the payer hadn't
+  # approved it with their bank in time.
+  LOST = %w[card out_of_reach not_approved].freeze
+  CANCEL_REASONS = LOST
 
   belongs_to :group_class
   delegate :fee, to: :group_class
@@ -92,6 +97,12 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
+  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before is staff's.
+  after_update do
+    if status_before_last_save == "cancelled" && saved_change_to_status?
+      card_payments.open.where.associated(:left_over_payment).find_each { _1.left_to_staff!(now: Time.current) }
+    end
+  end
   # The first on the class's waiting list gets it.
   after_update_commit { GroupClasses::WaitingList.place_opened(group_class) if saved_change_to_status? && status_before_last_save == "confirmed" }
   before_save do
@@ -109,7 +120,7 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless cancelled_reason == "card"),
+    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
                                            data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
   end
 end
