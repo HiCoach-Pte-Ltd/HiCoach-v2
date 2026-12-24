@@ -38,10 +38,15 @@ class HcNotLoaded extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          missing ?? failed,
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+        // It takes the place of "Loading", so it is said by itself.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            missing ?? failed,
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+          ),
         ),
         const SizedBox(height: HiCoachShape.space16),
         OutlinedButton(

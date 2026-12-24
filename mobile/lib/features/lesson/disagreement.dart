@@ -264,6 +264,7 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
             HcTextField(
               label: form.field,
               controller: _text,
+              enabled: !_sending,
               maxLength: form.maxLength,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
@@ -292,11 +293,8 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
               child: Text(_sending ? 'Sending…' : 'Send'),
             ),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
             ),
           ],
         ),
@@ -396,10 +394,7 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

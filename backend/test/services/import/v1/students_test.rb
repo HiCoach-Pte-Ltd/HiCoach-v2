@@ -32,6 +32,17 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     assert_equal 1, report.tables["students"].notes["phone_did_not_fit"]
   end
 
+  test "a country code typed twice, or a 0 before the number, never makes another number" do
+    {
+      [ "+65", "6591234567" ] => "+6591234567", [ "65", "+65 9123 4567" ] => "+6591234567", [ nil, "6591234567" ] => "+6591234567",
+      [ "+65", "091234567" ] => "+6591234567", [ "+65", "65123456" ] => "+6565123456", [ "+65", "+44 7700 900123" ] => "+447700900123",
+      [ "+44", "07700 900123" ] => "+447700900123", [ "+60", "12-345 6789" ] => "+60123456789", [ "0065", "9123 4567" ] => "+6591234567",
+      [ "+65", "912345678" ] => nil, [ nil, "+65 9123 45678" ] => nil, [ "+65", "n/a" ] => nil
+    }.each do |(code, number), kept|
+      assert_equal [ kept ], [ Import::V1::Students.new.send(:whatsapp, { "phone_code" => code, "phone_number" => number }) ], "#{code} #{number}"
+    end
+  end
+
   test "two live student rows for one login are one learner, with the number of the newer row that fits" do
     import
 

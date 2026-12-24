@@ -87,6 +87,28 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson of Lisa's cancelled with nothing charged doesn't tell Tom that Lisa paid" do
+    at_sample_time do
+      sign_in(tom)
+      get page
+      assert_select ".web-fact", text: /Paid by\s*Lisa Moh/
+      Payments::HoldFailed.new(dec_19, now: Time.current).call
+      get page
+      assert_includes response.body, "This lesson was cancelled because no card was saved. Nothing is charged."
+      assert_select ".web-fact", text: /Paid by/, count: 0
+    end
+  end
+
+  test "a lesson of Lisa's that Tom cancels too late to be free still says who pays" do
+    at_sample_time do
+      sign_in(tom)
+      post "/home/lessons/#{today.id}/cancel", params: { scope: "this_lesson" }
+      get "/home/lessons/#{today.id}"
+      assert_equal "cancelled", today.reload.status
+      assert_select ".web-fact", text: /Paid by\s*Lisa Moh/
+    end
+  end
+
   test "with every lesson of Chloe's gone, Tom still has her coach" do
     CoachStudent.create!(coach_profile: coach, learner: chloe, payer: lisa, joined_on: "2026-12-01")
     RecurringSeries.where(learner: chloe).update_all(status: "cancelled")
@@ -144,6 +166,36 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ t("2026-12-13 09:00"), "accepted", tom ], [ today.reload.starts_at, request.reload.status, request.answered_by ]
       assert Notification.exists?(user: users(:daniel), kind: "reschedule_accepted", lesson: today)
       assert_equal "accepted_move", told.sole.data["change"]
+    end
+  end
+
+  test "a lesson Daniel sent Lisa for Chloe shows for Tom as waiting for Lisa, who alone can answer" do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 80_00)
+    CoachStudent.create!(coach_profile: coach, learner: chloe, payer: lisa, joined_on: Date.new(2026, 12, 1))
+    at_sample_time do
+      link = LessonLinks::Create.new(coach, ActionController::Parameters.new(
+        student: { learner_id: chloe.id, payer_id: lisa.id }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60,
+        place_chosen_by: "coach", location_name: "Kallang", court_booker: "student"
+      ), now: Time.current).call
+      sign_in(tom)
+      get "/home"
+      assert_select "section", text: /\AWaiting for Lisa\b.*Thu 17 Dec/m do
+        assert_select "a[href=?]", "/l/#{link.display_code}"
+      end
+      assert_select "h2", text: "Waiting for you", count: 0
+      get "/lessons"
+      assert_select "a[href=?]", "/l/#{link.display_code}", text: /Waiting for Lisa/
+
+      get "/l/#{link.display_code}"
+      assert_select "h1", "Waiting for Lisa"
+      assert_includes response.body, "Daniel sent this lesson to Lisa. Only Lisa can accept or decline it, because Lisa pays for it."
+      assert_select "main a, main button", text: /Accept|Decline|Sign out/, count: 0
+
+      sign_out
+      sign_in(lisa)
+      get "/home"
+      assert_select "h2", text: "Waiting for you"
+      assert_select "h2", text: "Waiting for Lisa", count: 0
     end
   end
 

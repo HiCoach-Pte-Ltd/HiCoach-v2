@@ -82,16 +82,17 @@ module Api
         end
 
         # The bank approved a payment of theirs, and someone else has bought through the link meanwhile: pay must reach
-        # the service, which lets the hold on their card go.
+        # the service, which lets the hold on their card go. By the package: another press may have moved the payment to
+        # another link of theirs (Packages::Buy#here).
         def paying?
           action_name == "pay" && params[:intent_id].present? &&
-            PackagePurchase.exists?(package_link: @link, payer: current_user, intent_id: params[:intent_id].to_s)
+            PackagePurchase.exists?(package: @link.package, payer: current_user, intent_id: params[:intent_id].to_s)
         end
 
         def page = @page ||= ::PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: text_param(:promo_code))
         def screen = ::Student::App::PackageLinkScreen.new(page).call
 
-        # The bought page's sentence: "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+        # The bought page's sentence: "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
         def bought = render(json: { notice: fresh_page.intro, package_link: screen })
 
         # The page as the link now is, after the service changed it.

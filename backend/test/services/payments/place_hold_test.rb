@@ -11,6 +11,12 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
 
   def place(lesson, **options) = Payments::PlaceHold.new(lesson, now: now, **options).call
 
+  # Every hold asked for in the block is answered that way.
+  def refusing(fake, booked, status:, code: "any")
+    no = ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: code) }
+    fake.stub(:confirm_hold, no) { assert_raises(Payments::Unavailable) { place(booked) } }
+  end
+
   # Runs the block with what it logs also kept in @log.
   def logged
     @log = StringIO.new
@@ -93,6 +99,64 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     end
   end
 
+  test "a card Airwallex refuses, not one it declines, is told to staff once, and a new card puts it right" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      report = assert_error_reported(Payments::Unavailable) { refusing(fake, booked, status: 404, code: "resource_not_found") }
+      assert_match(/refuses the saved card for lesson #{booked.id}.*admin.hicoach.app.students.#{sarah.id}/, report.context[:what_it_means])
+      assert_no_error_reported { refusing(fake, booked, status: 404, code: "resource_not_found") }
+      assert_equal [ "starting", "resource_not_found" ], [ CardPayment.sole.status, CardPayment.sole.failure_code ]
+
+      replace_card
+      assert place(booked).held?
+    end
+  end
+
+  test "a right HiCoach's key lacks, or a refusal before the payment is made, sends nobody for a new card" do
+    give_card(sarah)
+    with_payments do |fake|
+      refused = ->(status) { ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: "any") } }
+      [ [ :confirm_hold, 403 ], [ :create_payment, 400 ] ].each do |step, status|
+        booked = lesson
+        report = assert_error_reported(Payments::Unavailable) do
+          fake.stub(step, refused.(status)) { assert_raises(Payments::Unavailable) { place(booked) } }
+        end
+        assert_match(/not the card, for lesson #{booked.id}.*HiCoach's own access.*Ask nobody for a new card/, report.context[:what_it_means])
+        booked.update!(status: "cancelled")
+      end
+    end
+  end
+
+  test "another reason than the one already told is told as well" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      assert_error_reported(Payments::Unavailable) { refusing(fake, booked, status: 403, code: "forbidden") }
+      assert_error_reported(Payments::Unavailable) { refusing(fake, booked, status: 404, code: "resource_not_found") }
+    end
+  end
+
+  test "the same card held after all keeps no reason" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      refusing(fake, booked, status: 400, code: nil)
+      assert_equal "refused", CardPayment.sole.failure_code
+      payment = place(booked)
+      assert_equal [ "held", nil ], [ payment.status, payment.failure_code ]
+    end
+  end
+
+  test "Airwallex out of reach, too busy or refusing HiCoach's key says nothing about the card, so staff aren't told of one" do
+    give_card(sarah)
+    with_payments do |fake|
+      [ nil, 401, 408, 429, 500 ].each do |status|
+        assert_no_error_reported { refusing(fake, lesson, status: status) }
+      end
+    end
+  end
+
   test "a payment Airwallex already holds is not asked for again" do
     card = give_card(sarah)
     booked = lesson
@@ -101,7 +165,7 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
       fake.confirm_hold(id, customer_id: sarah.airwallex_customer_id, consent_id: card.consent_id)
       CardPayment.create!(lesson: booked, payer: sarah, payment_card: card, amount_cents: 8000, status: "starting", intent_id: id)
 
-      payment = place(booked)
+      payment = fake.stub(:confirm_hold, ->(*, **) { flunk "asked for again" }) { place(booked) }
       assert_equal [ "held", id ], [ payment.status, payment.intent_id ]
       assert_equal [ [ id, 8000 ] ], fake.held
     end
@@ -138,6 +202,161 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
       fake.stub(:confirm_hold, refuses) { travel_to(t("2026-12-14 09:00")) { CardHoldsJob.perform_now } }
       assert_equal "needs_action", CardPayment.sole.status
       assert_equal [ booked.id ], Notification.where(user: sarah, kind: "lesson_needs_approval").pluck(:lesson_id)
+    end
+  end
+
+  # Sarah saves a new card in place of the old one, whose permission is ended (Payments::SaveCard).
+  def replace_card
+    sarah.payment_cards.active.update_all(status: "replaced", replaced_at: now)
+    give_card(sarah)
+  end
+
+  # Holds on the old card are declined from here on.
+  def only_takes(fake, card)
+    confirm = fake.method(:confirm_hold)
+    fake.define_singleton_method(:confirm_hold) do |id, customer_id:, consent_id:|
+      next Payments::Hold.new(status: "declined", failure_code: "consent_disabled") unless consent_id == card.consent_id
+
+      confirm.call(id, customer_id: customer_id, consent_id: consent_id)
+    end
+  end
+
+  test "a card replaced before the hold was asked for: the hold goes on the new card, and the old payment is let go" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(booked) } }
+      old = CardPayment.sole
+      only_takes(fake, card = replace_card)
+
+      payment = place(booked)
+      assert_equal [ "held", card ], [ payment.status, payment.payment_card ]
+      assert_equal [ [ payment.intent_id, 8000 ] ], fake.held
+      assert_equal [ "released", "CANCELLED" ], [ old.reload.status, fake.intent(old.intent_id).status ]
+      assert_equal payment, place(booked)
+    end
+  end
+
+  test "a card replaced before its payment was made, and one the bank wanted to approve: the new card is asked" do
+    give_card(sarah)
+    first, second = lesson, lesson(starts_at: t("2026-12-15 14:00"))
+    with_payments do |fake|
+      fake.stub(:create_payment, ->(**) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(first) } }
+      fake.needs_action = true
+      assert_equal "needs_action", place(second).status
+      fake.needs_action = false
+      card = replace_card
+      assert_equal [ [ "held", card ] ] * 2, [ first, second ].map { |each| place(each).then { [ _1.status, _1.payment_card ] } }
+      assert_equal 2, fake.held.size
+    end
+  end
+
+  test "money already held on the old card stays held there, whether HiCoach knew or not, and the new card isn't asked" do
+    old = give_card(sarah)
+    known, unknown, approved = lesson, lesson(starts_at: t("2026-12-15 14:00")), lesson(starts_at: t("2026-12-15 16:00"))
+    with_payments do |fake|
+      place(known)
+      confirm = fake.method(:confirm_hold)
+      stops = ->(*args, **options) { confirm.call(*args, **options) && raise(Killed) }
+      fake.stub(:confirm_hold, stops) { assert_raises(Killed) { place(unknown) } }
+      fake.needs_action = true
+      fake.approve(place(approved).intent_id)
+      fake.needs_action = false
+      replace_card
+
+      assert_equal [ [ "held", old ] ] * 3, [ known, unknown, approved ].map { |each| place(each).then { [ _1.status, _1.payment_card ] } }
+      assert_equal [ 3, 3 ], [ fake.held.size, CardPayment.count ]
+    end
+  end
+
+  test "money taken early on the old card for a lesson made longer since pays its part, and the new card is asked for the rest" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      old = place(booked)
+      fake.needs_action = false
+      fake.intent_becomes(old.intent_id, "SUCCEEDED")
+      booked.update!(ends_at: booked.ends_at + 1.hour)
+      card = replace_card
+
+      payment = place(booked.reload)
+      assert_equal [ "held", card, 8000 ], [ payment.status, payment.payment_card, payment.amount_cents ]
+      assert_equal [ "credited", 60 ], [ old.reload.status, booked.reload.reserved_credit_minutes ]
+    end
+  end
+
+  test "money taken early on the old card pays for the lesson, booked or still a link to confirm, and the new card isn't asked" do
+    give_card(sarah)
+    lessons = [ lesson, lesson(starts_at: t("2026-12-15 14:00"), status: "waiting_for_student") ]
+    with_payments do |fake|
+      fake.needs_action = true
+      old = lessons.map { place(_1, payer: sarah) }
+      fake.needs_action = false
+      old.each { fake.intent_becomes(_1.intent_id, "SUCCEEDED") }
+      replace_card
+
+      assert_equal old, lessons.map { place(_1.reload, payer: sarah) }
+      assert_equal [ [ "held", 8000 ] ] * 2, old.map { _1.reload.values_at(:status, :charged_cents) }
+      assert_equal [ 2, 0, [] ], [ CardPayment.count, CreditBatch.where(payer: sarah, source: Payments::TakenEarly::SOURCE).count, fake.held ]
+    end
+  end
+
+  test "a card replaced as two calls overlap: the one whose payment the other let go ends with the new card's hold, not with nothing" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(booked) } }
+      card, first = nil, Payments::PlaceHold.new(booked, now: now)
+      # Just after the first has read the old payment, the card is replaced and the second runs from start to end.
+      second = -> { card ||= replace_card.tap { place(booked) } }
+      old_card = first.method(:on_old_card?)
+      payment = first.stub(:on_old_card?, ->(payment) { old_card.call(payment).tap { second.call } }) { first.call }
+      assert_equal [ "held", card ], [ payment.status, payment.payment_card ]
+      assert_equal [ %w[held released], 1 ], [ CardPayment.pluck(:status).sort, fake.held.size ]
+    end
+  end
+
+  test "while the old payment can't be let go, the new card isn't asked" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(booked) } }
+      replace_card
+      fake.stub(:release, ->(*) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(booked) } }
+      assert_equal [ 1, 0 ], [ CardPayment.count, fake.held.size ]
+      assert_equal "held", place(booked).status
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "a card replaced while its bank says no: the new one is asked at once" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      confirm, card = fake.method(:confirm_hold), nil
+      answers = lambda do |id, **options|
+        next confirm.call(id, **options) if card
+
+        card = replace_card
+        Payments::Hold.new(status: "declined", failure_code: "consent_disabled")
+      end
+      fake.stub(:confirm_hold, answers) do
+        payment = place(booked)
+        assert_equal [ "held", card ], [ payment.status, payment.payment_card ]
+      end
+      assert_equal %w[failed held], CardPayment.order(:created_at, :status).pluck(:status).sort
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "someone who took their card away and saved no other is still asked on the old one" do
+    card = give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable) { place(booked) } }
+      card.update!(status: "replaced", replaced_at: now)
+      assert_equal CardPayment.sole, place(booked)
     end
   end
 

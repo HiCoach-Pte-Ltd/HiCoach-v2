@@ -90,6 +90,16 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         assert_response :unprocessable_entity
         assert_equal "calendar_pick", page.dig("error", "code")
 
+        # A phone that still shows both as unticked ticks one: the other stays as it is now.
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ MAIN ] }, headers: auth(:daniel), as: :json
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ FAMILY ], changed: [ FAMILY ] }, headers: auth(:daniel), as: :json
+        assert_equal [ true, true ], page["calendars"].map { _1["blocks"] }
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [], changed: [ MAIN ] }, headers: auth(:daniel), as: :json
+        assert_equal [ false, true ], page["calendars"].map { _1["blocks"] }
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ "someone-else@example" ], changed: [ "someone-else@example" ] },
+                                        headers: auth(:daniel), as: :json
+        assert_equal "calendar_pick", page.dig("error", "code")
+
         patch "/api/v1/coach/calendar", params: { blocking_ids: [] }, headers: auth(:daniel), as: :json
         assert_response :ok
         assert_empty busy
@@ -116,6 +126,28 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         assert_equal [ [ "daniel.work@example", [ "daniel.work@example" ] ] ], daniel.calendar_connections.map { [ _1.google_account, _1.blocking_ids ] }
       end
     end
+  end
+
+  test "another account while Google won't take the first one's lessons away: the answer says so, also asked again, and no access is kept" do
+    was = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    with_google_calendar do |google|
+      travel_to(now) do
+        connect
+        first = daniel.calendar_connections.sole
+        CalendarEventsJob.perform_now(first.id, now: now)
+        google.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.work@example", name: "Work", main: true) ]
+        google.stub(:delete_event, ->(*) { raise GoogleCalendar::Unavailable, "down" }) do
+          post "/api/v1/coach/calendar/connect", params: { finishes: true }, headers: auth(:daniel), as: :json
+          state = URI.decode_www_form(URI(page["url"]).query).to_h.fetch("state")
+          2.times { assert_equal "connected_left", come_back(state, code: "another") }
+        end
+        assert_equal [ "daniel.work@example" ], daniel.calendar_connections.map(&:google_account)
+        assert_equal [ first.refresh_token ], google.revoked
+      end
+    end
+  ensure
+    Rails.cache = was
   end
 
   test "a coach who started in the phone app is brought back to it, also when the link has run out" do
@@ -193,6 +225,64 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       CalendarBusyJob.perform_now(now: now + 2.hours)
       assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
       assert_equal now + 15.minutes, daniel.calendar_connections.sole.busy_read_at
+    end
+  end
+
+  test "a morning without Google Calendar: staff are told once, after an hour, and the busy times are right again when it answers" do
+    with_google_calendar do |google|
+      travel_to(now) { connect }
+      google.down = true
+      told = 1.upto(24).select do |quarter|
+        at = now + (quarter * 15).minutes
+        travel_to(at) { capture_error_reports(GoogleCalendar::Unavailable) { CalendarBusyJob.perform_now } }.any?
+      end
+      assert_equal [ 5 ], told
+
+      google.down = false
+      google.busy_times = { MAIN => [ span("2026-12-15 10:00", "2026-12-15 11:00") ] }
+      travel_to(now + 7.hours) { CalendarBusyJob.perform_now }
+      assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
+      assert_nil JobRun.finished_at("told_down_google_calendar")
+    end
+  end
+
+  test "a fault with one calendar is reported to staff, and the next one is read all the same" do
+    with_google_calendar do
+      travel_to(now) { connect }
+      first = daniel.calendar_connections.sole
+      other = first.dup.tap { _1.update!(user: coach_profiles(:mei).user) }
+      read = GoogleCalendar::BusyTimes.method(:new)
+      failing = ->(connection, **with) { connection == first ? raise(KeyError) : read.call(connection, **with) }
+
+      GoogleCalendar::BusyTimes.stub(:new, failing) do
+        assert_enqueued_with(job: CalendarEventsJob, args: [ other.id ]) do
+          reports = capture_error_reports(KeyError) { CalendarBusyJob.perform_now(now: now + 15.minutes) }
+          assert_equal [ "CalendarConnection #{first.id}" ], reports.map { _1.context[:calendar_not_brought_up_to_date] }
+        end
+      end
+    end
+  end
+
+  test "with Google slow a round ends before the next is due, and the next one begins with the calendars it left out" do
+    with_google_calendar do
+      travel_to(now) { connect }
+      first = daniel.calendar_connections.sole
+      other = first.dup.tap { _1.update!(user: coach_profiles(:mei).user, busy_read_at: now + 1.minute) }
+      asked = []
+      slow = lambda do |connection, **|
+        asked << connection.id
+        assert_operator GoogleCalendar.seconds_left, :<=, 60
+        travel 11.minutes
+        connection.update!(busy_read_at: Time.current)
+        -> { }
+      end
+
+      travel_to(now + 15.minutes)
+      GoogleCalendar::BusyTimes.stub(:new, slow) { CalendarBusyJob.perform_now }
+      assert_equal [ first.id ], asked
+
+      GoogleCalendar::BusyTimes.stub(:new, slow) { CalendarBusyJob.perform_now }
+      assert_equal [ first.id, other.id ], asked
     end
   end
 
@@ -284,6 +374,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       delete "/api/v1/coach/calendar", headers: auth(:daniel)
       assert_response :ok
       assert_equal [ true, false ], [ page["available"], page["connected"] ]
+      assert_equal [ "Google Calendar disconnected.", false ], page.values_at("notice", "lessons_left")
       assert_equal [ refresh ], google.revoked
       assert_empty daniel.calendar_busy_blocks
     end

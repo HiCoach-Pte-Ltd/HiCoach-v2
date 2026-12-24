@@ -4,7 +4,7 @@ module Web
   # is "not found".
   class WeatherReportsController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(lesson_path) }
     before_action :find_lesson
@@ -19,8 +19,10 @@ module Web
     # POST /home/lessons/:id/weather {stopped_at: ISO 8601, during the lesson}
     def create
       stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
-      ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
-      flash[:notice] = ::Student::WeatherPage.done_notice(@lesson)
+      once(done: -> { sent_again.weather?(@lesson, stopped_at: stopped_at) }) do
+        ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
+      end
+      flash[:notice] = ::Student::WeatherPage.done_notice(@lesson, phone: told_on_phone?)
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message
@@ -33,7 +35,7 @@ module Web
       return go_sign_in unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
-      not_found unless @lesson
+      not_yours("lesson") unless @lesson
     end
 
     def lesson_path = "/home/lessons/#{params[:id]}"

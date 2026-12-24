@@ -60,9 +60,9 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
 
   /// Runs [step], then reads the screen again whatever happened, so it shows
   /// what the server now says.
-  Future<void> _thenReload(Future<void> Function() step) async {
+  Future<T> _thenReload<T>(Future<T> Function() step) async {
     try {
-      await step();
+      return await step();
     } finally {
       await _reload();
     }
@@ -81,30 +81,42 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
             'from': ref.read(isWebProvider) ? 'web' : 'phone',
             'finishes': true,
           },
+          asks: true,
         );
     return Uri.parse(json['url'] as String);
   }
 
-  /// The calendars whose busy times block lesson times.
-  Future<void> setBlocking(List<String> ids) async {
+  /// The calendars whose busy times block lesson times. Only [changed] is
+  /// changed: the others may be newer on the server.
+  Future<void> setBlocking(List<String> ids, {required String changed}) async {
     final json = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/coach/calendar', body: {'blocking_ids': ids});
+        .patch(
+          '/api/v1/coach/calendar',
+          body: {
+            'blocking_ids': ids,
+            'changed': [changed],
+          },
+        );
     if (!ref.mounted) return;
     state = AsyncData(CalendarPage.fromJson(json));
   }
 
-  Future<void> disconnect() async {
+  /// The server's notice, and whether lessons may still be in the calendar.
+  Future<({String? notice, bool left})> disconnect() async {
     final json = await ref
         .read(apiClientProvider)
         .delete('/api/v1/coach/calendar');
-    if (!ref.mounted) return;
-    state = AsyncData(CalendarPage.fromJson(json));
+    if (ref.mounted) state = AsyncData(CalendarPage.fromJson(json));
+    return (
+      notice: json['notice'] as String?,
+      left: json['lessons_left'] == true,
+    );
   }
 
   /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
   /// [replace] taking it over from Google Calendar or another iPhone.
-  Future<void> useApple({required bool replace}) => _thenReload(
+  Future<String?> useApple({required bool replace}) => _thenReload(
     () => ref.read(phoneCalendarSyncProvider).turnOn(replace: replace),
   );
 

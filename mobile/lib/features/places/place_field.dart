@@ -100,10 +100,14 @@ class HcPlaceField extends ConsumerStatefulWidget {
     this.withDetail = true,
     this.withRecent = true,
     this.onPick,
+    this.enabled = true,
   });
 
   final PlaceFieldController controller;
   final String label;
+
+  /// Off while the form it is on is being sent.
+  final bool enabled;
 
   /// Takes the suggestion picked in [session] in place of saving it with
   /// `POST /api/v1/places`, and answers the id the controller keeps for it
@@ -200,6 +204,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
           .post(
             '/api/v1/places/search',
             body: {'q': typed, 'session': _session},
+            asks: true,
           );
       final found = PlaceSearch.fromJson(json);
       if (!mounted || asked != _asked || _place.name != typed) return;
@@ -261,6 +266,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
                 'google_place_id': suggestion.googlePlaceId,
                 'session': _session,
               },
+              asks: true,
             );
         final saved = jsonMap(json, 'place');
         _place.pick(
@@ -285,7 +291,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
       if (mounted) {
         setState(() {
           _searchDown = false;
-          _note = 'The server sent something the app does not understand.';
+          _note = unreadableAnswer;
         });
       }
     } finally {
@@ -328,6 +334,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
             child: HcTextField(
               label: widget.label,
               controller: _place.text,
+              enabled: widget.enabled,
               maxLength: 120,
               textCapitalization: TextCapitalization.sentences,
               onChanged: _typed,
@@ -384,6 +391,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
             HcTextField(
               label: 'Court or meeting point (optional)',
               controller: _place.detail,
+              enabled: widget.enabled,
               maxLength: 60,
               textCapitalization: TextCapitalization.sentences,
             ),
@@ -497,11 +505,12 @@ class _ChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       enabled: onTap != null,
       label: address == null ? name : '$name, $address',
       excludeSemantics: true,
+      onTap: onTap,
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(

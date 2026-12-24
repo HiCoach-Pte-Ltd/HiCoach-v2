@@ -10,8 +10,12 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
 import 'students_models.dart';
@@ -44,7 +48,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final overview = state.value;
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;
-    final wide = HcLayout.wideOf(context);
 
     final List<Widget> children;
     if (overview != null) {
@@ -75,44 +78,40 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Align(
-          // On a computer the list keeps a phone's width beside the menu.
-          alignment: wide ? Alignment.topLeft : Alignment.topCenter,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
+            // On a computer the list is one column in the middle, as every
+            // page that is one column.
             constraints: BoxConstraints(
-              maxWidth: wide ? 440 + 2 * HiCoachShape.space32 : double.infinity,
+              maxWidth: HcLayout.wideOf(context)
+                  ? wideReadingWidth
+                  : double.infinity,
             ),
-            child: RefreshIndicator(
-              color: c.emerald700,
-              backgroundColor: c.paper,
-              onRefresh: () => ref.refresh(studentsOverviewProvider.future),
-              child: HcPageList(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  wide ? HiCoachShape.space32 : HiCoachShape.margin,
-                  wide ? HiCoachShape.space32 : HiCoachShape.space20,
-                  wide ? HiCoachShape.space32 : HiCoachShape.margin,
-                  HiCoachShape.space24,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Students',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
+            child: Column(
+              children: [
+                HcTabBand(title: 'Students', about: overview?.countLine),
+                Expanded(
+                  child: RefreshIndicator(
+                    color: c.emerald700,
+                    backgroundColor: c.paper,
+                    onRefresh: () =>
+                        ref.refresh(studentsOverviewProvider.future),
+                    child: HcPageList(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space20,
+                        HiCoachShape.space20,
+                        HiCoachShape.space24,
+                      ),
+                      children: children,
                     ),
                   ),
-                  if (overview != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      overview.countLine,
-                      style: HiCoachText.label.copyWith(color: c.grey),
-                    ),
-                  ],
-                  ...children,
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -128,17 +127,45 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   List<Widget> _list(BuildContext context, StudentsOverview overview) {
     final c = context.colors;
-    if (overview.students.isEmpty) return [const _NoStudents()];
+    final invited = switch (overview.invitedLine) {
+      final line? => HcList(
+        children: [
+          HcListRow(
+            icon: Symbols.person_add_rounded,
+            title: 'Invited, not joined yet',
+            sub: line,
+            onTap: () =>
+                context.push(Routes.inviteFrom(HcTabBar.studentsIndex)),
+          ),
+        ],
+      ),
+      _ => null,
+    };
+    if (overview.students.isEmpty) {
+      return [
+        const _NoStudents(),
+        if (invited != null) ...[
+          const SizedBox(height: HiCoachShape.space16),
+          invited,
+        ],
+      ];
+    }
     final shown = overview.students.where((s) => s.matches(_query)).toList();
     return [
-      const SizedBox(height: HiCoachShape.space16),
-      TextField(
-        controller: _search,
-        onChanged: (v) => setState(() => _query = v),
-        textInputAction: TextInputAction.search,
-        decoration: const InputDecoration(
-          hintText: 'Search by name',
-          prefixIcon: Icon(Symbols.search_rounded),
+      // The box's name for a screen reader once something is typed: the
+      // example text, read until then, is gone.
+      Semantics(
+        label: _query.isEmpty ? null : 'Search by name',
+        child: TextField(
+          controller: _search,
+          onChanged: (v) => setState(() => _query = v),
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(
+            hintText: 'Search by name',
+            // Whole with large text, on a second line.
+            hintMaxLines: 2,
+            prefixIcon: Icon(Symbols.search_rounded),
+          ),
         ),
       ),
       const SizedBox(height: HiCoachShape.space16),
@@ -149,7 +176,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             vertical: HiCoachShape.space8,
           ),
           child: Text(
-            'No student called “${_query.trim()}”.',
+            noStudentFound,
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
         ),
@@ -163,6 +190,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             onOpen: () => context.push(Routes.student(s.learnerId)),
           ),
         ),
+      if (_query.trim().isEmpty) ?invited,
     ];
   }
 }
@@ -175,7 +203,6 @@ class _NoStudents extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      margin: const EdgeInsets.only(top: HiCoachShape.space16),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space24,
@@ -194,26 +221,34 @@ class _NoStudents extends StatelessWidget {
             style: HiCoachText.bodyText.copyWith(color: c.emerald800),
           ),
           const SizedBox(height: HiCoachShape.space16),
-          Wrap(
-            spacing: HiCoachShape.space8,
-            runSpacing: HiCoachShape.space8,
-            children: [
-              FilledButton.icon(
-                onPressed: () =>
-                    context.push(Routes.lessonLinkFrom(HcTabBar.studentsIndex)),
-                icon: const Icon(Symbols.add_rounded, size: 18),
-                label: const Text('New lesson'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(Routes.inviteFrom(HcTabBar.studentsIndex)),
-                icon: const Icon(Symbols.person_add_rounded, size: 18),
-                label: const Text('Invite students'),
-              ),
-            ],
-          ),
+          const FirstStudentButtons(tabIndex: HcTabBar.studentsIndex),
         ],
       ),
     );
   }
+}
+
+/// The two ways to get a first student. [tabIndex] is the tab both lead back to.
+class FirstStudentButtons extends StatelessWidget {
+  const FirstStudentButtons({super.key, required this.tabIndex});
+
+  final int tabIndex;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: HiCoachShape.space8,
+    runSpacing: HiCoachShape.space8,
+    children: [
+      FilledButton.icon(
+        onPressed: () => context.push(Routes.lessonLinkFrom(tabIndex)),
+        icon: const Icon(Symbols.add_rounded, size: 18),
+        label: const Text('New lesson'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => context.push(Routes.inviteFrom(tabIndex)),
+        icon: const Icon(Symbols.person_add_rounded, size: 18),
+        label: const Text('Invite students'),
+      ),
+    ],
+  );
 }

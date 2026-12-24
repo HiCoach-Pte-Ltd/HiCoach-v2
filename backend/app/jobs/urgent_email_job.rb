@@ -6,9 +6,9 @@
 class UrgentEmailJob < ApplicationJob
   queue_as :default
 
-  # A fault is tried again, 3 tries in all, then Emails::Missed picks it up.
+  # A fault is tried again, 3 tries in all, then it is reported and Emails::Missed picks it up.
   retry_on StandardError, wait: :polynomially_longer, attempts: 3 do |job, error|
-    Rails.logger.error("Urgent email for notification #{job.arguments.first} given up after 3 tries: #{error.class}: #{error.message}")
+    Rails.error.report(error, handled: true, context: { email_not_sent: "Notification #{job.arguments.first}" })
   end
 
   def perform(notification_id)

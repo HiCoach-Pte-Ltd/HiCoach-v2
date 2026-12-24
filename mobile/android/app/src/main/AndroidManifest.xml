@@ -16,6 +16,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
@@ -120,7 +121,7 @@
              Before the app has made them, Firebase uses its own. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="other" />
+            android:value="hicoach_other" />
         <!-- The small icon of a push the phone shows itself, and its colour.
              Without them Android draws the launcher icon as a plain square. -->
         <meta-data

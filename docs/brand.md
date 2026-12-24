@@ -59,7 +59,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   weight 600, no tracking. Joshua chose this on 9 Dec 2026, over keeping the 12px size and over
   Ink for section names. Colour: Grey, or Emerald 700 when the label says something is done
   ("Booked", "Bought"). A label on a coloured fill keeps that fill's text colour, as before: Ink
-  on Emerald 500 ("Next" on a lesson card), Emerald 800 on Emerald 50 (an empty-state card).
+  on Emerald 500 ("Next" on a lesson card, "Now" once it has started: Recommended, Claude's choice, 24 Dec 2026), Emerald 800 on Emerald 50 (an empty-state card).
   Admin table headings and the "Admin" tag follow the same rule.
 - **Icons are Material Symbols Rounded, not Lucide.** The guidelines asked for Lucide-style line
   icons; the skill flags that set as a look many AI-made sites share. Joshua compared five styles
@@ -124,7 +124,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   Amber soft fill with Amber deep small words for a lesson that waits for the coach's answer
   (Requested, Reschedule requested); Emerald 50 fill for a booked lesson that is today; no fill
   for a lesson booked for another day; no fill and Grey words for one that is over (completed,
-  cancelled, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
+  cancelled, expired, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
   border and text) because it says something is done; Stopped by weather keeps the grey chip.
   The weight is a fill across the whole row, never a stripe down one side. Which rows get which
   weight is Recommended: Claude's choice, 21 Dec 2026.
@@ -242,7 +242,11 @@ App scale (proposed, logical px):
 
 Support system text scaling; don't clamp text, let containers grow. On the student pages the sizes are written
 in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
-phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026).
+phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026), also when the
+phone itself draws text larger. On a narrow screen with large text the edges shrink from 20 to 12px and what stands
+side by side is stacked (`web_large_text.css`; Recommended: Claude's choice, 24 Dec 2026). In the coach
+app the calendar a day is picked from stops growing at 130%: seven days share a phone's width, and at 200% "10"
+broke in two (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Shape, spacing, elevation, icons
 
@@ -268,17 +272,22 @@ above; gradients, glows and stock photos stay out.
 1. **One dark area per screen.** An Ink band at the top holds the screen's most important thing,
    not just a title. Home: this month's money (Month to date in Sora 34 on Emerald 400, the
    wallet, the bar against the best month, when to withdraw). Schedule: the title and both
-   switches. Sign-in: the whole screen is Ink.
+   switches. Sign-in: the whole screen is Ink. Students (with how many) and Messages (with New
+   message) have the band on a phone too (Decided, Joshua, 23 Dec 2026), so all five coach tabs do;
+   on a computer their title is on the page (`HcTabBand`).
    **One kind of page top** (Decided, Joshua, 23 Dec 2026): every page opened from another, in the coach
    app as in the student app, has the same Ink band: Back, the title, then a line under it. A small word
    such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
    choice, 23 Dec 2026. The band scrolls away with the page and the strip behind the phone's clock stays
    Ink. A step that is given up has a cross (Close) in place of Back. On a computer the side menu is
-   the dark area, so the same top is drawn on the page, in Ink words. In code: `HcInnerPage` with
-   `HcPageBand`.
+   the dark area, so the same top is drawn on the page, in Ink words. The pages opened from Sign in
+   (email, forgotten password, a code to type) have it too. A page with a fixed name shows it while it
+   loads and when it can't load. In code: `HcInnerPage` with `HcPageBand`.
 2. **Grey page, light cards.** Screens sit on Paper 2, the coach's inner pages too (Decided, Joshua,
    23 Dec 2026); cards and lists are Paper with a Line border, so they stand out by colour rather than
-   by lines alone. A box straight on the page is Paper, not Paper 2.
+   by lines alone. A box straight on the page is Paper, not Paper 2. On a computer a page that is one
+   column sits in the middle beside the menu, the Students list and the wallet's Balance included
+   (Decided, Joshua, 23 Dec 2026).
 3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
    the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
    confirmed lesson's time block, and the days between a holiday's first and last. Anything waiting, done or cancelled stays Paper 2. The block is as wide
@@ -302,6 +311,8 @@ above; gradients, glows and stock photos stay out.
 | --- | --- |
 | Primary button | Emerald 500 fill, Ink text 18px semibold, radius 13px, padding 14px |
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
+| Text button | No fill or edge, Emerald 700 semibold text: a quiet way out ("Go back", "Keep the lesson", "Not now") or an action at the top of a page. Never Ink, so it reads as a button |
+| A button that can't be undone | Paper fill, 1.5px Danger edge, Danger text, in a sheet and in a question over a page ("Cancel lesson", "Delete", "Leave" without saving); the way out beside it is a text button. Both as in `design/system/project/components/Button/README.md` |
 | Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7×14px, radius 100px, tap area ≥ 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |
 | "ID checked" badge | The same circle as an outline only: 2px stroke and check in the words' green, no fill; "ID checked" (Recommended: Claude's choice, 22 Dec 2026) |

@@ -11,7 +11,7 @@
 <p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
   send it with the answer in Airwallex.
   <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
-<p class="admin-no-print"><button type="button" class="admin-button" onclick="window.print()">Print or save as PDF</button></p>
+<p class="admin-no-print"><button type="button" class="admin-button" data-print>Print or save as PDF</button></p>
 
 <section class="admin-card">
   <h2 class="admin-subtitle">The dispute</h2>
@@ -32,14 +32,14 @@
   <dl class="admin-facts">
     <% if group_class %><dt>Class</dt><dd><%= link_to group_class.title.presence || "Group class", admin_group_class_path(group_class) %></dd><% end %>
     <dt>When</dt><dd><%= sg_time(occasion.starts_at) %> to <%= occasion.ends_at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P") %></dd>
-    <dt>Where</dt><dd><%= occasion.location_name %></dd>
+    <dt>Where</dt><dd><%= Places.line(occasion) || "no place was set" %></dd>
     <dt>Student</dt><dd><%= @evidence.learner.name %></dd>
     <% if (payer = @evidence.payer) %><dt>Paid by</dt><dd><%= payer.name %>, <%= payer.email %></dd><% end %>
     <dt>Coach</dt><dd><%= @evidence.coach.name %>, <%= @evidence.coach.email %></dd>
     <dt>Status</dt><dd><%= @evidence.status %></dd>
     <% if @evidence.place&.cancelled_at %><dt>Left</dt><dd><%= sg_time(@evidence.place.cancelled_at) %></dd><% end %>
     <% @evidence.money.each do |line| %>
-      <dt><%= line.label %></dt><dd><%= line.value %></dd>
+      <%= render "admin/lessons/money_line", line: line %>
     <% end %>
   </dl>
 </section>

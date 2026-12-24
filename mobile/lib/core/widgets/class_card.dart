@@ -60,6 +60,7 @@ class HcClassCard extends StatelessWidget {
     required this.groupClass,
     this.onTap,
     this.next = false,
+    this.underWay = false,
     this.over = false,
   });
 
@@ -68,6 +69,9 @@ class HcClassCard extends StatelessWidget {
 
   /// The coach's next lesson or class: solid Emerald 500 with "Next".
   final bool next;
+
+  /// It has started: [next] then says "Now".
+  final bool underWay;
 
   /// The class has ended.
   final bool over;
@@ -87,7 +91,8 @@ class HcClassCard extends StatelessWidget {
       onTap: onTap,
       tapInBuilder: true,
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: onTap != null,
         onTap: onTap,
@@ -96,6 +101,12 @@ class HcClassCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: pressed ? c.emerald50 : c.paper,
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          // Drawn again over the time block, whose square corners would hide
+          // the border's round ones.
+          foregroundDecoration: BoxDecoration(
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
@@ -113,6 +124,7 @@ class HcClassCard extends StatelessWidget {
                   timeColor: timeColor,
                   lengthColor: lengthColor,
                   next: next,
+                  underWay: underWay,
                   above: large,
                 ),
                 Expanded(
@@ -145,7 +157,7 @@ class HcClassCard extends StatelessWidget {
                         ),
                         HcIconLine(
                           icon: Symbols.location_on_rounded,
-                          text: groupClass.locationName,
+                          text: groupClass.placeLine,
                           textColor: c.grey,
                         ),
                         if (rain != null) HcRainLine(rain: rain),

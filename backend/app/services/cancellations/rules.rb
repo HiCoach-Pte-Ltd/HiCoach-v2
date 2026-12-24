@@ -37,7 +37,8 @@ module Cancellations
 
     # A lesson still waiting for the student (a lesson link, or a week of a weekly lesson sent as one:
     # Series::WeekAsLink) was never agreed. Cancelled with a weekly lesson's later weeks, it closes as
-    # a link the student declined or the coach took back: never charged, and no penalty point.
+    # a link the student declined or the coach took back: never charged, and no penalty point. A coach's holiday over
+    # it keeps its own reason, and gives no point for it either.
     UNAGREED = { "student" => "link_declined", "student_holiday" => "link_declined", "coach_other" => "link_withdrawn",
                  "coach_weather" => "link_withdrawn", "coach_student_asked" => "link_withdrawn" }.freeze
 
@@ -48,7 +49,8 @@ module Cancellations
     # now: when the cancellation happens. set_at: when a holiday was set (the 24-hour rule counts from
     # then); for every other kind it is now.
     def self.decide(lesson:, kind:, now:, set_at: now)
-      kind = UNAGREED.fetch(kind, kind) if lesson.status == "waiting_for_student"
+      agreed = lesson.status != "waiting_for_student"
+      kind = UNAGREED.fetch(kind, kind) unless agreed
       reason = KINDS.fetch(kind) { raise Requests::Refused.new("invalid_reason", Copy.refusal("invalid_reason")) }
       inside_window = now > lesson.cancellation_window_closes_at
       within_24_hours = lesson.starts_at - set_at < PENALTY_HOURS.hours
@@ -58,7 +60,7 @@ module Cancellations
       Decision.new(reason: reason, inside_window: inside_window, within_24_hours: within_24_hours, charged: charged,
                    reserved_credits_returned: !charged,
                    credit_back_minutes: credit_back_minutes(reason: reason, lesson_minutes: lesson.duration_minutes, free: free),
-                   penalty_reason: penalty_reason(kind, within_24_hours))
+                   penalty_reason: (penalty_reason(kind, within_24_hours) if agreed))
     end
 
     # A lesson whose price is S$0 stays free: never charged, no credit back, nothing to waive (spec,

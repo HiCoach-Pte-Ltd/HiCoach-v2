@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/models/json_fields.dart';
 import 'chat_live.dart';
 import 'chat_models.dart';
@@ -24,6 +26,11 @@ class ChatListController extends AsyncNotifier<ChatList> {
   @override
   Future<ChatList> build() async {
     final api = ref.watch(apiClientProvider);
+    // A number that goes up is a message this list doesn't show yet.
+    ref.listen(unreadMessagesProvider, (before, count) {
+      if (state.isLoading || count <= (before ?? count)) return;
+      ref.invalidateSelf();
+    });
     final shown = state.value?.chats.length ?? 0;
     var list = ChatList.fromJson(await api.get(_chats));
     while (list.chats.length < shown) {
@@ -80,6 +87,7 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
 
   bool _refreshing = false;
   bool _changedMeanwhile = false;
+  final _once = SendOnce();
 
   /// Read again (the app is back from the background), the chat opens a new
   /// live connection and keeps the earlier messages already shown.
@@ -131,7 +139,9 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
   /// A failure leaves the count as it was; the next visit tries again.
   Future<void> _markRead() async {
     try {
-      final answer = await ref.read(apiClientProvider).post('$_path/read');
+      final answer = await ref
+          .read(apiClientProvider)
+          .post('$_path/read', asks: true);
       if (!ref.mounted) return;
       ref.read(unreadMessagesProvider.notifier).set(jsonInt(answer, 'unread'));
       ref.invalidate(chatListProvider);
@@ -144,23 +154,43 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
 
   /// Sends [text] and shows it at the end of the chat. Throws what the API
   /// refuses with, for the screen to show.
-  Future<void> send(String text) async => _sent(
-    await ref
-        .read(apiClientProvider)
-        .post('$_path/messages', body: {'text': text}),
-  );
+  Future<void> send(String text) => _post('messages', {
+    'text': text,
+  }, (m) => m.card == null && m.text == text);
 
   /// Sends the card that opens the coach's booking page.
-  Future<void> sendBookingPage() async => _sent(
-    await ref
-        .read(apiClientProvider)
-        .post('$_path/messages', body: {'card': 'booking_page'}),
-  );
+  Future<void> sendBookingPage() => _post('messages', {
+    'card': 'booking_page',
+  }, (m) => m.card?.lesson == false);
 
   /// Sends a lesson as a card: [form] is what New lesson collected.
-  Future<void> sendLesson(Map<String, dynamic> form) async => _sent(
-    await ref.read(apiClientProvider).post('$_path/lesson_card', body: form),
-  );
+  Future<void> sendLesson(Map<String, dynamic> form) =>
+      _post('lesson_card', form, (m) => m.card?.lesson == true);
+
+  /// Sends one message, once also when its answer is lost: [isIt] knows it in
+  /// the chat.
+  Future<void> _post(
+    String to,
+    Map<String, dynamic> body,
+    bool Function(ChatMessage message) isIt,
+  ) {
+    final api = ref.read(apiClientProvider);
+    final shown = state.value;
+    return _once(
+      '$to ${jsonEncode(body)}',
+      before: shown == null ? null : ownMessages(shown.messages, isIt),
+      now: () async {
+        final fresh = ChatThread.fromJson(await api.get(_path));
+        if (ref.mounted) {
+          final shown = state.value;
+          state = AsyncData(shown == null ? fresh : shown.refreshedWith(fresh));
+          ref.invalidate(chatListProvider);
+        }
+        return ownMessages(fresh.messages, isIt);
+      },
+      send: () async => _sent(await api.post('$_path/$to', body: body)),
+    );
+  }
 
   /// Shows the message the API made at the end of the chat.
   void _sent(Map<String, dynamic> answer) {
@@ -211,7 +241,11 @@ final chatPeopleProvider = FutureProvider.autoDispose
       // A name typed goes in the body, out of the address, which servers log.
       final answer = query.isEmpty
           ? await api.get('$_chats/people')
-          : await api.post('$_chats/people', body: {'query': query});
+          : await api.post(
+              '$_chats/people',
+              body: {'query': query},
+              asks: true,
+            );
       return jsonList(answer, 'people', ChatPerson.fromJson);
     });
 

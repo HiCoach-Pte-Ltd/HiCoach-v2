@@ -5,8 +5,8 @@ module Admin
   module BookingStops
     def self.stop(user, reason:, by:, now:)
       reason = reason.to_s.strip
-      raise Refused, "Write why #{user.name} can't book." if reason.empty?
-      raise Refused, "Keep the reason under #{BookingStop::REASON_MAX} characters." if reason.length > BookingStop::REASON_MAX
+      raise Refused.new("Write why #{user.name} can't book.", field: :reason) if reason.empty?
+      raise Refused.new("Keep the reason under #{BookingStop::REASON_MAX} characters.", field: :reason) if reason.length > BookingStop::REASON_MAX
 
       user.with_lock do
         raise Refused, "#{user.name} is already stopped from booking." if BookingStop.stopped?(user)

@@ -68,17 +68,60 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
                    "status_line" => "Waiting for Lisa to confirm", "lesson_id" => lesson.id, "url" => link.url },
                  body.dig("message", "card"))
     assert_equal link, @chat.messages.sole.lesson_link
+    # The chat message is pushed at once, so the lesson isn't told a second time.
+    assert_not Notification.exists?(kind: "lesson_link_sent")
   end
 
-  test "the card follows the lesson: confirmed, then no longer open" do
+  test "the card follows the lesson: confirmed, then cancelled" do
     post_at("/lesson_card", **lesson_form)
     lesson = LessonLink.sole.first_lesson
     lesson.update!(status: "confirmed")
     assert_equal %w[confirmed Confirmed], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
 
-    # Withdrawn, expired or taken by another booking: the card only says it is closed.
     lesson.update_columns(status: "cancelled")
-    assert_equal [ "closed", "No longer open" ], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
+    assert_equal %w[closed Cancelled], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
+  end
+
+  test "a card whose lesson was confirmed and then cancelled says so to both sides, on an open chat at once" do
+    cancel_it = {
+      "2026-12-16T08:00:00+08:00" => ->(lesson) { Lessons::CancelByCoach.new(coach, lesson, reason: "other", note: nil, scope: "this_lesson", now: t(NOW)).call },
+      "2026-12-17T08:00:00+08:00" => ->(lesson) { Lessons::CancelByStudent.new(users(:lisa), lesson, scope: "this_lesson", now: t(NOW)).call }
+    }
+    cancel_it.each do |starts_at, cancel|
+      id = post_at("/lesson_card", **lesson_form(starts_at: starts_at)).dig("message", "card", "lesson_id")
+      travel_to(t(NOW)) { LessonLinks::Confirm.new(LessonLink.find_by!(lesson_id: id), users(:lisa), now: t(NOW)).call }
+      assert_broadcast_on(ChatChannel.broadcasting_for(@chat), { event: "card" }) { travel_to(t(NOW)) { cancel.call(Lesson.find(id)) } }
+      message = @chat.messages.find_by!(lesson_link: LessonLink.find_by!(lesson_id: id))
+      %w[coach student].each do |viewer|
+        card = Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW))
+        assert_equal %w[closed Cancelled], card.values_at(:status, :status_line), viewer
+        assert_no_match(/S\$|credit/, card[:lines].join(" "), viewer)
+      end
+    end
+  end
+
+  # Withdrawn, expired or taken by another booking: the card only says it is closed.
+  test "a link closed before anyone confirmed it is only no longer open" do
+    %w[link_withdrawn no_answer_from_student another_booking_accepted].each_with_index do |kind, i|
+      id = post_at("/lesson_card", **lesson_form(starts_at: "2026-12-#{16 + i}T08:00:00+08:00")).dig("message", "card", "lesson_id")
+      LessonLinks::Close.call(Lesson.find(id), kind: kind, now: t(NOW))
+      message = @chat.messages.find_by!(lesson_link: LessonLink.find_by!(lesson_id: id))
+      assert_equal [ "closed", "No longer open" ], Chat::Cards.json(message, @chat, viewer: "coach", now: t(NOW)).values_at(:status, :status_line), kind
+    end
+  end
+
+  test "a weekly lesson's card says Cancelled only once none of its lessons is booked" do
+    post_at("/lesson_card", **lesson_form(repeats: true))
+    link = LessonLink.sole
+    travel_to(t(NOW)) { LessonLinks::Confirm.new(link, users(:lisa), now: t(NOW)).call }
+    series = link.recurring_series
+    first, *later = series.lessons.order(:starts_at).to_a
+    travel_to(t(NOW)) { Lessons::CancelByCoach.new(coach, later.first, reason: "other", note: nil, scope: "all_later", now: t(NOW)).call }
+    said = -> { chat_at.dig("messages", 0, "card", "status_line") }
+    assert_equal "confirmed", first.reload.status
+    assert_not_equal "Cancelled", said.call
+    travel_to(t(NOW)) { Lessons::CancelByCoach.new(coach, first, reason: "other", note: nil, scope: "this_lesson", now: t(NOW)).call }
+    assert_equal "Cancelled", said.call
   end
 
   test "a card the student declined says so to both sides" do
@@ -114,8 +157,17 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     link = LessonLink.sole
     assert_equal [ users(:lisa), t(NOW), true ], [ link.claimed_by, link.claimed_at, link.for_child ]
     assert_nil link.first_lesson.payer
-    assert_equal [ "Tennis lesson", [ "Wed 16 Dec, 8:00 am", "Lisa chooses the place", "S$80" ], "open" ],
+    assert_equal [ "Tennis lesson", [ "For a child", "Wed 16 Dec, 8:00 am", "Lisa chooses the place", "S$80" ], "open" ],
                  body.dig("message", "card").values_at("title", "lines", "status")
+  end
+
+  test "a lesson for a child says whose it is, to both, and the person's own lesson doesn't" do
+    post_at("/lesson_card", **lesson_form(title: nil))
+    assert_equal [ "For Chloe", "Wed 16 Dec, 8:00 am" ], chat_at.dig("messages", 0, "card", "lines").first(2)
+    assert_equal "For Chloe", Chat::Cards.json(@chat.messages.sole, @chat, viewer: "student", now: t(NOW))[:lines].first
+
+    LessonLink.sole.first_lesson.update!(learner: Learner.create!(name: "Lisa Moh", user: users(:lisa)))
+    assert_equal "Wed 16 Dec, 8:00 am", chat_at.dig("messages", 0, "card", "lines").first
   end
 
   test "a weekly lesson is sent as one card" do

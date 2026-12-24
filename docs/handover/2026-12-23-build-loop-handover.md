@@ -37,7 +37,8 @@ Joshua answered most open questions on 23 Dec. What he decided and isn't merged 
   23 Dec with made-up data (`docs/deploy/cutover.md`).
 - Many screens were looked at in a browser at phone width, with made-up people. The pull requests say which.
 
-**The full check on the newest `main`:** *not run yet. To fill in: the date, the commit, how many tests ran and what failed.*
+**The full check on the newest `main`:** 23 Dec 2026, on `58bba40e`. GitHub ran the server's
+and the app's checks, and both passed. A second machine ran the 5,923 server tests on the same commit: none failed.
 
 **The walk through the night** (#906, 23 Dec, on Claude's machine with made-up data the size of v1's): every v2 command from
 start to end, a no-go, then two days of the timed jobs.

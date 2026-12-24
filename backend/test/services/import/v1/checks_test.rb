@@ -36,6 +36,61 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "NO-GO: 1 check failed.", result.to_s
   end
 
+  # What it prints after the made-up v1 was changed, inside this test's own transaction.
+  def check_after(*changes)
+    own = ActiveRecord::Base.connection
+    in_v1 = lambda do |sql|
+      own.transaction(requires_new: true) do
+        own.execute("SET LOCAL search_path TO v1")
+        found = own.select_all(sql).to_a
+        own.execute("SET LOCAL search_path TO public")
+        found
+      end
+    end
+    changes.each { own.execute(_1) }
+    Import::V1::Source.stub(:rows, in_v1) { check }
+  end
+
+  def noted(result) = result.lines.drop_while { !_1.start_with?("The four numbers") }.first(5).drop(1).map(&:strip)
+
+  test "it gives the four numbers to compare with the old app, which a copy taken too early or with rows missing doesn't match" do
+    before = noted(check)
+    assert_equal [ "people: 19, or 20 with the deleted ones", "bookings: 53, or 54 with the deleted ones" ], before.last(2).map { _1.split(". ").first }
+    assert_equal noted(check_after), before, "read the other way, the same"
+
+    # The old app went on for an hour after the copy: one booking, one message and one person more.
+    id = SecureRandom.uuid
+    later = noted(check_after(
+      "INSERT INTO v1.bookings (id, student_id, coach_id, status, sub_total, short_id, created_at, updated_at) VALUES ('#{id}', '#{id}', '#{id}', 'upcoming', 80, 'HC1234', '2027-03-25 03:42', '2027-03-25 03:42')",
+      "INSERT INTO v1.messages SELECT '#{id}', conversation_id, sender_id, 'See you', '2027-03-25 03:50', '2027-03-25 03:50' FROM v1.messages LIMIT 1",
+      "INSERT INTO v1.users (id, email, created_at, updated_at) VALUES ('#{id}', 'new@oldapp.example', now(), now())"
+    ))
+    assert_equal [ "newest booking made: #{Copy.day_time(Time.utc(2027, 3, 25, 3, 42).in_time_zone)} 2027 (HC1234)", "newest message: #{Copy.day_time(Time.utc(2027, 3, 25, 3, 50).in_time_zone)} 2027",
+                   "people: 20, or 21 with the deleted ones", "bookings: 54, or 55 with the deleted ones" ], later.map { _1.split(". ").first }
+    before.zip(later).each { |one, other| assert_not_equal one, other }
+
+    # An old booking that got lost on the way: the newest is the same, and the count isn't.
+    lost = noted(check_after("DELETE FROM v1.bookings WHERE id = '#{V1Database.id('booking-lisa_single')}'"))
+    assert_equal later.first(3), lost.first(3)
+    assert_not_equal later.last, lost.last
+  end
+
+  test "it fails when the copy has a person or a past lesson the import never saw" do
+    accounted = "0 not accounted for"
+    result = check
+    assert_match(/\Aok  v1's people: 20 in v1, 10 in v2, 10 left out with a reason, #{accounted}/, line(result, "v1's people"))
+    assert_match(/\Aok  v1's lessons, past ones too: \d+ in v1, \d+ in v2, \d+ left out with a reason, #{accounted}/, line(result, "v1's lessons"))
+
+    id = SecureRandom.uuid
+    result = check_after(
+      "INSERT INTO v1.bookings (id, student_id, coach_id, status, sub_total, start_at, created_at, updated_at) VALUES ('#{id}', '#{id}', '#{id}', 'completed', 80, '2027-02-28', now(), now())",
+      "INSERT INTO v1.users (id, email, created_at, updated_at) VALUES ('#{id}', 'new@oldapp.example', now(), now())"
+    )
+    assert_match(/\ANO  v1's people: 21 in v1, .* 1 not accounted for/, line(result, "v1's people"))
+    assert_match(/\ANO  v1's lessons, .* 1 not accounted for/, line(result, "v1's lessons"))
+    assert_equal 3, result.failed, "with the refund v1 still owes"
+  end
+
   test "it says how many lessons are cancelled with nobody asked, and by when the jobs must run" do
     words = "lessons with no card that are cancelled with nobody asked"
     Lesson.where(status: "confirmed").update_all(status: "declined")
@@ -51,6 +106,105 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     end
     assert_match(/asked: 1 at the first run of the jobs, and 1 more in the day after the import if the jobs aren't running well before Mon 1 Mar, 3:00 pm\z/,
                  line(check, words))
+  end
+
+  test "it names a coach with two lessons at once, and counts credit below zero and card lessons with no price" do
+    # Lisa has two lessons with Daniel on Tuesday 2 March, both at about 10 am.
+    daniel = moved(:daniel).coach_profile
+    result = check
+    assert_match "one coach: 1", line(result, "pairs of lessons to come")
+    assert_includes result.lines, "    v2 coach ids: #{daniel.id}"
+    assert_match "in v2: 0 balances, 0 minutes", line(result, "credit below zero")
+    assert_match "rate in v2: 0", line(result, "card lessons to come with no price")
+
+    lesson = Lesson.find(V1Import.find_by!(v1_table: "bookings", v1_id: V1Database.id("booking-lisa_single")).v2_id)
+    booking = V1Database.id("booking-lisa_single")
+    read = Import::V1::Source.method(:rows)
+    rows = lambda do |sql|
+      case sql
+      when Import::V1::Checks::BELOW_ZERO then [ { "n" => 1, "minutes" => 120 } ]
+      when Import::V1::Checks::NO_PRICE then [ { "id" => booking } ]
+      else read.call(sql)
+      end
+    end
+    result = Import::V1::Source.stub(:rows, rows) { check }
+
+    assert_match "in v2: 1 balance, 120 minutes", line(result, "credit below zero")
+    assert_includes result.lines, "    v2 lesson ids: #{lesson.id} (S$80)"
+  end
+
+  test "it gives the reason of each booking left out, and the credit in v1 that didn't move" do
+    result = check
+    left_out = line(result, "v1's bookings")[/(\d+) left out with a reason/, 1].to_i
+    reasons = line(result, "    left out: ").scan(/([a-z_\d]+) (\d+)/).to_h.transform_values(&:to_i)
+
+    assert_operator left_out, :>, 0
+    assert_equal left_out, reasons.values.sum
+    assert_equal 1, reasons["weather_request_open"]
+    credit = result.lines.grep(/credit in v1 that didn't move/)
+    assert_includes credit, "note  credit in v1 that didn't move, no_expiry_date: 1 balance, 120 minutes"
+    assert_includes credit, "note  credit in v1 that didn't move, expired_in_v1: 1 balance, 180 minutes"
+    assert_not_includes credit.join, "no_credit_left"
+  end
+
+  # Priya's credit lesson to come stays behind. Then the old app has also taken Lisa's card for the lesson she asked to cancel.
+  test "it counts what v1 had taken for lessons that didn't move, credit and card" do
+    taken = ->(result) { result.lines.grep(/taken in v1 for lessons/) }
+    priya = "note  taken in v1 for lessons that didn't move, credit_lesson_with_no_usable_wallet: 60 minutes of credit for 1"
+    assert_equal [ priya ], taken.(check)
+
+    own = ActiveRecord::Base.connection
+    %i[lisa_pending_cancel lisa_single].each do |name|
+      own.execute(<<~SQL)
+        INSERT INTO v1.payment_transactions (id, amount, currency, status, transaction_type, user_id, coach_id, payable_type, payable_id, created_at, updated_at)
+        VALUES ('#{SecureRandom.uuid}', 8000, 'sgd', 'succeeded', 'captured', '#{V1Database.id(:lisa)}', '#{V1Database.id("coach-daniel")}',
+                'Booking', '#{V1Database.id("booking-#{name}")}', now(), now())
+      SQL
+    end
+    read = Import::V1::Source.method(:rows)
+    # Read inside this test's own transaction, where the two charges are.
+    rows = lambda do |sql|
+      sql == Import::V1::CreditLeft::TAKEN ? own.select_all(sql.gsub(/(FROM|JOIN) (?=booking|payment)/, '\1 v1.')).to_a : read.call(sql)
+    end
+    result = Import::V1::Source.stub(:rows, rows) { check }
+    assert_equal [ "note  taken in v1 for lessons that didn't move, cancellation_pending_in_v1: S$80 by card for 1", priya ], taken.(result),
+                 "not Lisa's single lesson, which moved"
+  end
+
+  test "it names the logins whose WhatsApp number looks like a Singapore mobile behind another country's code, and changes none" do
+    words = "note  WhatsApp numbers that look like"
+    assert_match(/code: 0\z/, line(check, words))
+
+    moved(:lisa).update_columns(whatsapp_number: "+4491234567")
+    moved(:daniel).update_columns(whatsapp_number: "+447911123456")
+    result = check
+    assert_match(/code: 1\z/, line(result, words))
+    assert_includes result.lines, "    v2 login ids: #{moved(:lisa).id}"
+    assert_equal 1, result.failed
+    assert_equal "+4491234567", moved(:lisa).reload.whatsapp_number
+  end
+
+  test "it lists each date to come on which a coach had other hours in v1, by v2 coach id" do
+    coach = moved(:daniel).coach_profile.id
+    listed = ->(result) { result.lines.drop_while { !_1.start_with?("note  dates to come") }.take_while { _1.start_with?("note  dates to come", "    v2 coach ") } }
+
+    # Not the dates whose hours moved (1 Feb, 8 and 15 Mar), or Nora, who isn't moved.
+    result = check
+    assert_equal [
+      "note  dates to come on which a coach had other hours in v1 than v2 offers: 3",
+      "    v2 coach #{coach}, Tue 9 Mar 2027: no hours in v1, 6:00 to 7:00 pm in v2. v1 does not say whether the day was blocked",
+      "    v2 coach #{coach}, Wed 17 Mar 2027: 11:00 pm to 1:00 am in v1, no hours in v2",
+      "    v2 coach #{coach}, a date v1 does not give: no hours in v1"
+    ], listed.(result)
+    assert_equal 1, result.failed, "the list fails nothing"
+
+    # The day itself still counts, and is gone the day after. A holiday the coach has set by then takes the hours away.
+    CoachHoliday.create!(coach_profile_id: coach, starts_on: "2027-03-09", ends_on: "2027-03-09", set_at: NOW)
+    # A date that moved is listed once v2 no longer offers its hours.
+    SingleDateHours.where(on: "2027-03-08").delete_all
+    assert_equal "    v2 coach #{coach}, Mon 8 Mar 2027: 9:00 to 11:00 am in v1, 7:00 to 9:00 am in v2",
+                 listed.(travel_to(t("2027-03-08 23:30")) { Import::V1::Checks.call })[1]
+    assert_match "Wed 17 Mar 2027", listed.(travel_to(t("2027-03-09 00:30")) { Import::V1::Checks.call })[1]
   end
 
   test "it writes nothing and names nobody" do
@@ -95,6 +249,15 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     used.credit_batch.update_columns(minutes: used.minutes - 1)
 
     assert_match(/\ANO  moved credit.* 1 with more taken than they hold/, line(check, "moved credit"))
+  end
+
+  test "moved credit of somebody who never was in v1, such as the store reviewers' student, isn't counted" do
+    before = line(check, "moved credit")
+    reviewer = User.create!(name: "Sam", email: "student@app-review.example", password: "old-password-1", roles: %w[student])
+    CreditBatch.create!(payer: reviewer, coach_profile: coach_profiles(:daniel), sport: sports(:tennis),
+                        source: "moved", minutes: 480, expires_on: 1.year.from_now.to_date, added_at: Time.current)
+
+    assert_equal before, line(check, "moved credit")
   end
 
   test "with nothing imported there is nothing to check" do

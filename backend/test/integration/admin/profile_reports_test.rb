@@ -41,4 +41,16 @@ class AdminProfileReportsTest < ActionDispatch::IntegrationTest
     assert_equal 1, rows.size
     assert_includes rows.first, "Dealt with by #{@sam.name}"
   end
+
+  test "someone on the staff list who sent a report is named with no link, as they have no page" do
+    lisa = users(:lisa)
+    report(:daniel, "Not his photo", at: 1.hour.ago)
+    get "/admin/profile_reports"
+    assert_select "a.admin-review-author[href='/admin/students/#{lisa.id}']", lisa.name
+
+    StaffMember.create!(email: "lisa@hicoach.app", user: lisa)
+    get "/admin/profile_reports"
+    assert_select "a[href='/admin/students/#{lisa.id}']", count: 0
+    assert_includes rows.first, lisa.name
+  end
 end

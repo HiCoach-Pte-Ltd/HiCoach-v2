@@ -22,7 +22,7 @@ module Coach
     # rows: {name, cents, line, percent}, the highest first; everyone_else: {cents, line, percent} for
     # the rest, or nil. percent is the share of what all students earned the coach, a whole number.
     def earnings
-      totals = StudentEarnings.new(@coach).by_learner(earned_at: @range).select { |_, cents| cents.positive? }
+      totals = StudentEarnings.new(@coach).by_learner(range: @range).select { |_, cents| cents.positive? }
       names = names_of(totals.keys)
       ranked = totals.sort_by { |id, cents| [ -cents, names[id], id ] }
       share = ->(cents) { { cents: cents, line: Copy.money(cents), percent: (cents * 100.0 / totals.values.sum).round } }
@@ -57,11 +57,11 @@ module Coach
     # lesson that used the last of it, averaged over the packages finished in the period. lines: how
     # far the students still on a package are, "Alex: 6 of 10 hours in 5 weeks".
     def packages
-      batches = PackageUse.batches(@coach)
+      batches = use.batches
       learners = StudentEarnings.new(@coach).learners_of(batches.map(&:package_purchase))
       names = names_of(learners.values)
       named = batches.filter_map { |batch| [ names[learners[batch.package_purchase_id]], batch ] if learners[batch.package_purchase_id] }
-      finished, going = named.partition { |_, batch| PackageUse.finished?(batch) }
+      finished, going = named.partition { |_, batch| use.finished?(batch) }
       { rows: finished_rows(finished), lines: going_lines(going) }
     end
 
@@ -83,8 +83,9 @@ module Coach
       end
     end
 
-    def used_minutes(batch) = PackageUse.used_minutes(batch)
-    def last_used_at(batch) = PackageUse.last_used_at(batch)
+    def use = @use ||= PackageUse.new(@coach)
+    def used_minutes(batch) = use.used_minutes(batch)
+    def last_used_at(batch) = use.last_used_at(batch)
     def bought_on(batch) = PackageUse.bought_on(batch)
     def hours(minutes) = TaughtTime.hours(minutes)
     def names_of(ids) = Learner.where(id: ids).pluck(:id, :name).to_h

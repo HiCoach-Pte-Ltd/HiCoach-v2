@@ -70,6 +70,19 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
   def member = @series.members.find_by!(learner: marcus)
   def earned = CoachEarning.where(source: "class_month").order(:created_at).pluck(:amount_cents)
 
+  test "the coach's income statement has what a class took of the month Marcus paid for, not only what reached the coach" do
+    with_payments do
+      paid_december
+      december = ->(at) { Coach::IncomeStatement.new(coach, year: "2026", now: t(at)).months.last }
+      before = december["2026-12-16 07:00"]
+      run_job(t("2026-12-16 09:05"))
+      after = december["2026-12-16 09:10"]
+      # S$108 for 3 classes.
+      assert_equal [ 3_600, earned.sole ], [ after.paid - before.paid, after.received - before.received ]
+      assert_operator earned.sole, :<, 3_600
+    end
+  end
+
   test "nobody can start paying monthly: a monthly price isn't read from the coach, and joining pays for each class" do
     assert_nil make_weekly(starts_at: "2026-12-18T08:00:00+08:00", monthly_price_cents: 18_000).group_class_series.monthly_price_cents
     with_payments do |fake|
@@ -346,11 +359,23 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       assert_equal [ 3600, paid ], [ refund.amount_cents, refund.class_month ]
       CardRefundsJob.perform_now
       assert_equal [ 3600 ], fake.refunds.values.map { _1[:amount_cents] }
+      assert_empty told(:marcus, "refund_failed")
       run_job(t("2026-12-17 10:10"))
       start_january
       assert_equal 1, CardRefund.count
       run_job(t("2026-12-30 09:05"))
       assert_equal 2, earned.size, "nothing for the cancelled class"
+    end
+  end
+
+  test "what goes back is never more than the month took from the card" do
+    with_payments do
+      # An earlier class that was cancelled had come off this month: two classes were paid for, not three.
+      paid = paid_december
+      paid.update!(amount_cents: 7200)
+      %w[2026-12-16 2026-12-23 2026-12-30].each { cancel(week(_1), at: t("2026-12-14 10:00")) }
+      run_job(t("2026-12-14 10:05"))
+      assert_equal 7200, paid.card_refunds.sum(:amount_cents)
     end
   end
 
@@ -378,6 +403,17 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       start_january
       assert_equal [ "cancelled", 1, [] ], [ member.status, fake.captured.size, fake.held ]
       assert_not week("2027-01-13").places.confirmed.exists?(learner: marcus)
+    end
+  end
+
+  test "someone who cancelled the entire series is in the class through the last day they paid for" do
+    with_payments do
+      paid_december
+      stop
+      run_job(t("2026-12-31 20:00"))
+      assert_equal "confirmed", member.status
+      run_job(t("2027-01-01 00:05"))
+      assert_equal "cancelled", member.status
     end
   end
 
@@ -441,6 +477,92 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  # Marcus's and Priya's months, or what comes of them, with the first of the two failing for no known reason.
+  def with_two_months(status: "paid")
+    give_card(users(:priya))
+    travel_to(now) { %i[marcus priya].map { give_month(@series, learner: learners(_1), payer: users(_1), now: now, status: status) } }
+  end
+
+  # The service fails for one record (matched by the first thing it is given) while the block runs.
+  def failing_for(service, method, bad, &)
+    before = service.method(method)
+    service.stub(method, ->(about, *rest, **with) { about == bad ? raise(KeyError) : before.call(about, *rest, **with) }) { capture_error_reports(KeyError, &) }
+  end
+
+  test "a month whose payment can't be read is reported and left as it is, and the next student's is taken" do
+    with_payments do |fake|
+      bad, good = with_two_months(status: "starting")
+      [ bad, good ].each { |month| fake.approve(travel_to(now + 1.minute) { Payments::MonthApproval.new(month, month.payer, now: Time.current).start.fetch(:intent_id) }) }
+      reports = failing_for(GroupClasses::PayMonth, :settle, bad) { run_job(now + 30.minutes) }
+      assert_equal [ "month #{bad.id}" ], reports.map { _1.context[:class_month_not_finished] }
+      assert_equal [ %w[starting paid], [ 10_800 ] ], [ [ bad, good ].map { _1.reload.status }, fake.captured.map(&:last) ]
+
+      run_job(now + 35.minutes)
+      assert_equal [ "paid", [ 10_800, 10_800 ] ], [ bad.reload.status, fake.captured.map(&:last) ]
+    end
+  end
+
+  test "a month that can't be dropped is left with its student's places, and the next student pays for each class" do
+    with_payments do |fake|
+      bad, good = with_two_months(status: "unpaid")
+      monthly = -> { [ bad, good ].map { |month| GroupClassPlace.confirmed.where(learner: month.learner).pluck(:monthly).uniq } }
+      reports = failing_for(GroupClasses::PayMonth, :fail!, bad) { run_job(now + 5.minutes) }
+      assert_equal [ "month #{bad.id}" ], reports.map { _1.context[:class_month_not_finished] }
+      assert_equal [ %w[unpaid failed], [ [ true ], [ false ] ] ], [ [ bad, good ].map { _1.reload.status }, monthly.call ]
+      assert_empty fake.held
+
+      2.times { run_job(now + 10.minutes) }
+      assert_equal [ "failed", [ [ false ], [ false ] ], 2 ], [ bad.reload.status, monthly.call, fake.held.size ]
+    end
+  end
+
+  test "a class's part that can't be paid to the coach is reported, the next student's is paid, and each once" do
+    with_payments do
+      bad, = with_two_months
+      bad_place = week("2026-12-16").places.find_by!(learner: bad.learner)
+      create = CoachEarning.method(:create!)
+      failing = ->(**with) { with[:group_class_place] == bad_place ? raise(KeyError) : create.call(**with) }
+      reports = CoachEarning.stub(:create!, failing) { capture_error_reports(KeyError) { run_job(t("2026-12-16 09:05")) } }
+      assert_equal [ [ "month #{bad.id}" ], [ 3403 ] ], [ reports.map { _1.context[:month_share_not_paid_to_coach] }, earned ]
+      2.times { |i| run_job(t("2026-12-16 09:10") + (i * 5).minutes) }
+      assert_equal [ 3403, 3403 ], earned
+    end
+  end
+
+  test "a cancelled class's money that can't be sent back is reported, the next student's goes back, and each once" do
+    with_payments do
+      bad, good = with_two_months
+      cancel(week("2026-12-23"))
+      failing = Class.new { define_method(:before_create) { |refund| raise KeyError if refund.class_month_id == bad.id } }.new
+      CardRefund.before_create(failing)
+      reports = capture_error_reports(KeyError) { run_job(t("2026-12-17 10:05")) }
+      assert_equal [ [ "month #{bad.id}" ], [ good ] ], [ reports.map { _1.context[:month_shares_not_sent_back] }, CardRefund.all.map(&:class_month) ]
+      CardRefund.skip_callback(:create, :before, failing)
+      2.times { |i| run_job(t("2026-12-17 10:10") + (i * 5).minutes) }
+      assert_equal [ [ bad, 3600 ], [ good, 3600 ] ].sort_by { _1.first.id }, CardRefund.all.map { [ _1.class_month, _1.amount_cents ] }.sort_by { _1.first.id }
+    ensure
+      CardRefund.skip_callback(:create, :before, failing, raise: false) if failing
+    end
+  end
+
+  test "someone who can't be told of their first hold has nothing held before they are, and the next student's goes on" do
+    with_payments do |fake|
+      with_two_months
+      # January's place is paid for each class from here on.
+      run_job(now + 5.minutes)
+      at = t("2026-12-31 08:00")
+      record = Notify.method(:record)
+      failing = ->(user:, kind:, **with) { user == users(:marcus) && kind == "class_month_ending" ? raise(KeyError) : record.call(user: user, kind: kind, **with) }
+      reports = Notify.stub(:record, failing) { capture_error_reports(KeyError) { run_job(at) } }
+      assert_equal [ "User #{users(:marcus).id}" ], reports.map { _1.context[:not_told_of_first_hold] }
+      held = -> { CardPayment.where(status: "held").map(&:payer).sort_by(&:id) }
+      assert_equal [ [ users(:priya) ], 0 ], [ held.call, told(:marcus, "class_month_ending").count ]
+
+      run_job(at + 5.minutes)
+      assert_equal [ [ users(:marcus), users(:priya) ].sort_by(&:id), 1, 2 ], [ held.call, told(:marcus, "class_month_ending").count, fake.held.size ]
+    end
+  end
+
   test "someone paying for each class whose month the bank approved isn't charged for those classes too" do
     with_payments do |fake|
       join
@@ -452,6 +574,51 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       assert_equal [ [], [ 10_800 ] ], [ fake.held, fake.captured.map(&:last) ], "the hold on the class is let go"
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 10_800 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "the payer hears once that the money for a class of the paid month didn't go back" do
+    with_payments do |fake|
+      paid = paid_december
+      cancel(week("2026-12-23"))
+      run_job(t("2026-12-17 10:05"))
+      fake.refuse_refund = true
+      2.times do
+        CardRefundsJob.perform_now
+        assert_equal "failed", CardRefund.sole.status
+        CardRefund.sole.update!(status: "starting")
+      end
+      notice = Notification.where(kind: "refund_failed").sole
+      assert_equal [ users(:marcus), "Refund didn't go through",
+                     "S$36 of what you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.",
+                     "/my/classes/#{week("2026-12-23").id}" ],
+                   [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
+      by_hand = CardRefund.sole.tap { _1.update!(status: "failed", failure_reason: "S$20 #{CardRefund::BACK_BY_HAND}, so this wasn't sent") }
+      why = "for now, because money from this payment already went back another way"
+      assert_equal "isn't sent to your card #{why}", ClassMonth.find(paid.id).back_words
+      place = week("2026-12-23").places.find_by!(payer: users(:marcus))
+      assert_equal "Paid monthly, S$36 isn't sent #{why}", Student::PaymentLine.new(place, users(:marcus)).call
+      # Another refund of the month that really failed is the one to say.
+      other = paid.card_refunds.create!(amount_cents: 1000, status: "failed", failure_reason: "refused")
+      assert_equal "couldn't be sent back to your card", ClassMonth.find(paid.id).back_words
+      other.destroy!
+      by_hand.update!(failure_reason: "refused")
+      paid.reload.update!(learner: learners(:chloe))
+      notice.update_columns(title: nil, body: nil)
+      assert_includes Push::Words.for(notice).body, "for Chloe's place in"
+    end
+  end
+
+  test "the payer hears that the money for a month given up didn't go back" do
+    with_payments do |fake|
+      paid = paid_december
+      GroupClasses::PayMonth.fail!(paid, "abandoned", let_go: false)
+      GroupClasses::PayMonth.settle(paid, now: now)
+      fake.refuse_refund = true
+      CardRefundsJob.perform_now
+      notice = Notification.where(kind: "refund_failed").sole
+      assert_equal [ users(:marcus), "The S$108 you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.", "/my/home" ],
+                   [ notice.user, notice.body, Push::Words.for(notice).address ]
     end
   end
 

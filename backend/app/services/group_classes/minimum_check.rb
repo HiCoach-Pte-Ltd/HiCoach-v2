@@ -16,7 +16,8 @@ module GroupClasses
   # otherwise (LateCancel). After its last check a class runs with whoever is in it. A class made
   # after a check isn't given that check. A class is given each check once (night_checked_at,
   # window_checked_at), at the first run after it is due: a run missed at its time is made up,
-  # until the class starts.
+  # until the class starts. A class whose check fails is reported and tried again at the next run, and doesn't stop
+  # the others.
   module MinimumCheck
     # Both checks fall less than this long before the class starts: 8 pm the night before a class
     # at 11:59 pm is 27 hours 59 minutes before it.
@@ -60,6 +61,9 @@ module GroupClasses
                               check: window ? "window" : "night_before" })
         group_class
       end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { class_not_checked: group_class.id })
+      nil
     end
 
     private_class_method :check, :unchecked, :due?
