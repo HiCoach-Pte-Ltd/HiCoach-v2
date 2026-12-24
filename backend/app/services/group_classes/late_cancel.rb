@@ -99,7 +99,7 @@ module GroupClasses
     def self.waiting_in(classes, now:)
       places = GroupClassPlace.late.where(still_counts: nil).select(:group_class_id)
       classes.where(id: places, status: "open").where("starts_at > ?", now)
-             .includes(:sport, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
+             .includes(:sport, :accepted_no_shows, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
     end
 
     # What the coach reads about one student who cancelled late:
@@ -109,9 +109,11 @@ module GroupClasses
     #             You can't change your answer afterwards.", or nil
     #   choices   [{counts: true, label: "S$50 each, as if Priya came"},
     #              {counts: false, label: "S$60 each, the rate for 2"}], empty with no question
+    # While the place is owed for, the line adds "Not paid yet.", and for a payment they disputed
+    # what the bank did. Not with a question, which is asked before the class.
     # Once the coach has chosen, or has run out of time to, the line says whether they count.
     def self.about(place, asked:, now:)
-      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), (counts_line(place, now) unless asked) ].compact.join(" "),
+      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), ("#{Details::NOT_PAID}." if !asked && place.owed_to_coach?), (Details.dispute_line(place) unless asked), (counts_line(place, now) unless asked || place.missed_by_coach?) ].compact.join(" "),
         question: (question(place) if asked), answer_by_line: (answer_by_line(place) if asked), choices: asked ? choices(place) : [] }
     end
 
@@ -130,6 +132,8 @@ module GroupClasses
 
     def self.paid_line(place)
       name = Copy.first_name(place.learner.name)
+      return "#{name} cancelled late, but nobody pays for this class." if place.missed_by_coach?
+
       money = Copy.money(Price.place_cents(place))
       return "#{name.upcase_first} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
 

@@ -39,9 +39,9 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
   back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
   after, open Payouts and Unpaid. Both should look like any other day.
-- **The one unfair part.** A lesson whose card must be held by a deadline is cancelled at that deadline, even when it was Airwallex's
-  fault. The student and the coach are told that HiCoach couldn't reach the bank, that nothing was charged and that nothing is
-  wrong with the card. The student can book again once Airwallex is back.
+- **If it lasts past a deadline.** A lesson whose card should be held by then isn't cancelled: HiCoach tries until 12 hours before it, and
+  then asks the coach whether to teach it. A place in a class is given up at 7 pm the night before, or 12 hours before the class.
+  Everyone is told that HiCoach couldn't reach the bank and that nothing is wrong with the card. It never ends a weekly lesson.
 
 ## The jobs stop
 

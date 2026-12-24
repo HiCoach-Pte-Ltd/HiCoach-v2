@@ -60,12 +60,14 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
   }
 
   /// Agrees that the coach didn't show up for the student whose place it is,
-  /// or says they were there.
-  Future<void> answerNoShow(String placeId, {required bool agree}) async {
+  /// or says they were there. For a weather [report], agrees that it stops the
+  /// class, or says no.
+  Future<void> answerNoShow(ClassNoShow report, {required bool agree}) async {
     final json = await sendClassNoShowAnswer(
       ref.read(apiClientProvider),
+      report.kind,
       classId: id,
-      placeId: placeId,
+      placeId: report.id,
       agree: agree,
     );
     _show(json);
@@ -93,6 +95,15 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
           '/api/v1/coach/group_classes/$id/words',
           body: {'scope': scope, 'title': ?title, 'description': ?description},
         );
+    _show(json);
+  }
+
+  /// Gives a weekly class another price or place ([terms], as the API takes
+  /// them); everyone who comes is told.
+  Future<void> changeTerms(Map<String, dynamic> terms) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .patch('/api/v1/coach/group_classes/$id/terms', body: terms);
     _show(json);
   }
 

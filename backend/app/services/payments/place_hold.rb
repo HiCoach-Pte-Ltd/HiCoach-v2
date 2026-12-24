@@ -23,8 +23,29 @@ module Payments
 
     def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
 
+    # When Airwallex can't be reached at the deadline, nobody is at fault: the hold is tried again until this long before the
+    # lesson, and then the coach decides (AskCoach).
+    LAST_TRY_BEFORE = 12.hours
+
+    def self.last_try(lesson) = lesson.starts_at - LAST_TRY_BEFORE
+
+    # When a payment that waits for the student's bank must be approved: the deadline, or the last try when Airwallex was
+    # reached only after the deadline, so the student couldn't have been asked before it. Someone who was asked before it
+    # keeps the deadline, also when they open the approval again after it, which starts a new payment.
+    def self.approve_by(occasion, payment)
+      by = deadline(occasion)
+      late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by) && !payment.told_before?(by)
+      late ? last_try(occasion) : by
+    end
+
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
+
+    # Booked before payments were on, by someone never set up to pay by card: nothing is held or taken for it. Not a payer
+    # moved from the old app, who has no card like one whose card didn't move, and not a lesson that came to need a card (MadeLonger).
+    def self.left_alone?(lesson)
+      !(lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1? || MadeLonger.at(lesson))
+    end
 
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
     def initialize(lesson, now:, payer: lesson.payer)

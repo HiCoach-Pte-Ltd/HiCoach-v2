@@ -2,7 +2,8 @@ module Admin
   # The dispute log (spec, "Weather reports, coach no-show and contests", Joshua, 11 Dec 2026):
   # lessons a student or coach disagrees about, with what each side wrote. Any staff member sees the
   # page; staff named to approve payouts decide, and send a refund that failed again. The Disagreements
-  # link in the bar counts the open ones and the failed refunds. What students' banks take back is on Disputes.
+  # link in the bar counts the open ones, the failed refunds and the classes to ask the coach about
+  # (Weather::AskTheCoach). What students' banks take back is on Disputes.
   class DisagreementsController < BaseController
     DECIDED_SHOWN = 50
     NOTICES = { "unchanged" => "the lesson stays as it is.", "refunded" => "it goes back to the student.",
@@ -25,6 +26,7 @@ module Admin
       @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
                            .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current
+      @to_ask = Weather::AskTheCoach.to_ask(@now)
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
       lessons = @open.map(&:lesson)
@@ -79,10 +81,10 @@ module Admin
       redirect_to admin_disagreements_path, **refusal(e)
     end
 
-    # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
+    # POST /disagreements/refunds/:refund_id/by_hand {note, seen}: any of them, settled another way. Moves no money.
     def by_hand
       refund = CardRefund.find(params[:refund_id])
-      Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
+      Payments::SendRefund.by_hand!(refund, note: text_param(:note), seen: text_param(:seen), by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
       redirect_to admin_disagreements_path, **refusal(e)

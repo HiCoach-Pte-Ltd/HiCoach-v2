@@ -815,13 +815,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "with no card but credit, the card step says the credit pays first; Your card on its own doesn't name a coach" do
-    give_credit(lisa, 120)
+    give_credit(lisa, 60)
     with_payments do
       at_sample_time do
         sign_in_as_lisa
-        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ] }
         assert_response :ok
-        assert_select ".web-book-money", /\ADaniel has to accept first\. Paid with your credit\./
+        assert_select ".web-book-money", /\ADaniel has to accept first\. 1 h of your credit is used\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
         alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"
@@ -872,6 +872,38 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_equal [ [ "Pick a time", "Add a card", "Book" ], [] ], steps
       end
     end
+  end
+
+  # M159: Lisa has 1 h of credit with Daniel and no card.
+  test "with credit and no card, the page asks for a card only once what is picked costs more than the credit" do
+    CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "moved", minutes: 60,
+                        added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 12, 22))
+    seen = -> { [ css_select("[data-card-line]").sole, css_select("[data-card-step]").sole ].map { !_1.key?("hidden") } }
+    sunday, wednesday = "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00"
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        get PAGE
+        assert_equal [ false, false ], seen.call, "nothing is picked yet"
+        get PAGE, params: { day: "2026-12-16", starts: "07:15", minutes: "60" }
+        assert_equal [ [ "Pick a time" ], [ "Book" ] ], steps
+
+        needed = ->(**request) { get("#{PAGE}/money", params: request) && css_select("[data-book-money-line]").sole.then { [ _1.key?("data-card-needed"), _1.text ] } }
+        assert_equal [ false, "Daniel has to accept first. Paid with your credit. Free to cancel until 24 hours before." ], needed.(times: [ sunday ])
+        assert_equal [ true, "Daniel has to accept first. 1 h of your credit is used. S$80 is held on your card, not taken. Free to cancel until 24 hours before." ],
+                     needed.(times: [ sunday, wednesday ])
+        assert needed.(times: [ sunday ], repeat: "1").first
+        assert_not needed.().first
+
+        post "#{PAGE}/book", params: { times: [ sunday, wednesday ] }
+        assert_select "h1", "Your card"
+        assert_equal [ [ "Pick a time" ], [ "Add a card" ] ], steps
+        post "#{PAGE}/book", params: { times: [ sunday ], shown_cents: "0" }
+        follow_redirect!
+        assert_equal [ [ "Pick a time", "Book" ], [] ], steps
+      end
+    end
+    assert_equal [ 60 ], Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking").map(&:reserved_credit_minutes)
   end
 
   test "a request that can't go out is refused before a card is asked for; the card step opened again without its form is the booking page" do

@@ -57,15 +57,25 @@ module GroupClasses
     def self.size(group_class, students) = students.clamp(group_class.min_students, group_class.capacity)
 
     # The most a place can cost, over every size the class can run at: what is held on the card.
-    def self.most_cents(group_class)
-      (group_class.min_students..group_class.capacity).map { cents(group_class, _1) }.max
+    #
+    # with_starter: for a friend in a class a student started, while that student is in it. The class goes with that
+    # student (GiveUp, PlaceLost), so a friend is never alone in it: the price for two is the first that counts.
+    def self.most_cents(group_class, with_starter: false)
+      fewest = with_starter ? [ group_class.min_students, 2 ].max : group_class.min_students
+      (fewest..group_class.capacity).map { cents(group_class, _1) }.max
+    end
+
+    # The most this learner's place can cost: what is held for it.
+    def self.most_for(group_class, learner_id)
+      starter = group_class.started_by_id
+      most_cents(group_class, with_starter: !starter.nil? && learner_id != starter && group_class.places.confirmed.exists?(learner_id: starter))
     end
 
     # What each student in the class pays: nobody can join or leave once it has started. Someone who
     # cancelled late counts unless the coach chose otherwise (LateCancel).
     def self.final_cents(group_class) = due_cents(group_class, cents(group_class, group_class.counted))
 
-    # What one place costs: nothing once a report that the coach didn't show up is accepted (NoShows). A place cancelled late keeps the price it had then (LateCancel).
+    # What one place costs: nothing once a student's report that the coach didn't show up is accepted (NoShows). A place cancelled late keeps the price it had then (LateCancel).
     def self.place_cents(place)
       return 0 if place.missed_by_coach?
 
