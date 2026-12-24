@@ -121,13 +121,7 @@ class CardPayment < ApplicationRecord
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 
   # What went back of what was earned: not what nobody earned of it (LeftOverPayment), which the coach never had.
-  # A part of that one listed again (CardRefund#list_again) has its created_at.
-  def earned_refunds
-    return [] if card_refunds.none?
-
-    nobodys = card_refunds.find { _1.id == left_over_payment&.card_refund_id }
-    nobodys ? card_refunds.reject { _1.id == nobodys.id || (_1.failed? && _1.created_at == nobodys.created_at) } : card_refunds.to_a
-  end
+  def earned_refunds = card_refunds.none? ? [] : card_refunds.reject { _1.id == left_over_payment&.card_refund_id }
 
   # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
   # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.

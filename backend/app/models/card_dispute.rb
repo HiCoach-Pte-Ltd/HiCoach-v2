@@ -84,7 +84,7 @@ class CardDispute < ApplicationRecord
 
   # What of refunded_cents was off the coach already, for a refund of HiCoach's own that failed and that it stands in for
   # (stood_in_cents, set as staff record it). Nothing any more once that one turns out to have gone through.
-  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.card_refunds.select(&:failed?).sum(&:amount_cents) ].min
+  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.earned_refunds.select(&:failed?).sum(&:amount_cents) ].min
 
   def newly_refunded_cents = refunded_cents - stands_in_cents
 

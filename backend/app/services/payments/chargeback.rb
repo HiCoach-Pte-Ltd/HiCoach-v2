@@ -128,8 +128,9 @@ module Payments
       # The distance charge of a payment that became credit (TakenEarly): it went back with the rest, or nobody knows.
       return gave >= paid.charged_cents ? refund.amount_cents : 0 if refund.card_payment && taken.any? && taken.none?(&:card_payment)
       # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
-      return beyond_coach(paid) if refund.card_payment && !hicoach_paid?(paid)
-
+      gave = beyond_coach(paid) if refund.card_payment && !hicoach_paid?(paid)
+      # It counts once: for what was earned first, without what staff said HiCoach paid of it, and then for the distance charge.
+      gave = [ gave - paid.earned_refunds.select(&:failed?).sum { _1.amount_cents - _1.hicoach_paid_cents.to_i }, 0 ].max if refund.card_payment && refund.left_over_payment
       gave
     end
     private_class_method :covered_cents
@@ -187,15 +188,16 @@ module Payments
     private_class_method :beyond_coach
 
     # What the bank has now of each refund that failed: { CardRefund => cents }. What waits for staff comes first, then what
-    # they settled last, without what staff said HiCoach paid of it (hicoach_paid_cents). One settled before the bank took the
-    # money was given to the student another way.
+    # they settled last, without what staff said HiCoach paid of it (hicoach_paid_cents). What paid for nothing
+    # (LeftOverPayment) comes after what was earned, as in covered_cents. One settled before the bank took the money was
+    # given to the student another way.
     # Not for a package or a month that was paid: there staff judge themselves what is still the student's.
     def self.bank_has(paid)
       return {} unless paid && (paid.is_a?(CardPayment) || !paid.paid?)
 
       taken = paid.card_disputes.select(&:money_taken?)
       used = 0
-      paid.card_refunds.select(&:failed?).sort_by { -(_1.settled_at || Time.current + 1.day).to_f }.to_h do |refund|
+      paid.card_refunds.select(&:failed?).sort_by { [ _1.left_over_payment ? 1 : 0, -(_1.settled_at || Time.current + 1.day).to_f ] }.to_h do |refund|
         there = taken.select { |dispute| refund.settled_at.nil? || (dispute.taken_at || dispute.opened_at) <= refund.settled_at }
         # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
         gave = hicoach_paid?(paid) ? there.sum(&:amount_cents) : beyond_coach(paid, there)
