@@ -20,6 +20,20 @@ void leavePage(BuildContext context, String back) =>
 void replacePage(BuildContext context, String route, {Object? extra}) =>
     Router.neglect(context, () => context.pushReplacement(route, extra: extra));
 
+/// Leaves a form that was saved, as [leavePage] does, answering [result]. The
+/// page it goes to takes the form's place in the browser's history: Back would
+/// open the form again, empty.
+void leaveSaved(BuildContext context, String back, [Object? result]) =>
+    Router.neglect(
+      context,
+      () => context.canPop() ? context.pop(result) : context.go(back),
+    );
+
+/// Opens what a form just made at [route], in the form's place in the
+/// browser's history too ([leaveSaved]).
+void openSaved(BuildContext context, String route) =>
+    Router.neglect(context, () => context.go(route));
+
 /// The top of every page opened from another (docs/brand.md, "One kind of page
 /// top"): Back with an optional [trailing] at the right, then [title] as the
 /// heading, [about] under it and [below] last. Before the page has loaded only

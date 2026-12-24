@@ -115,13 +115,14 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(user: users(:daniel), kind: "student_weather_reported").count
   end
 
-  test "sent twice by a bad connection: the second is refused, and nothing is reported, told or credited twice" do
+  test "sent twice by a bad connection: it answers as the first time, and nothing is reported, told or credited twice" do
     travel_to t("2026-12-12 11:25")
     report("2026-12-12T11:20:00+08:00")
     assert_response :ok
+    assert_same_when_sent_again
     before = changed
 
-    report("2026-12-12T11:20:00+08:00")
+    report("2026-12-12T11:15:00+08:00")
     assert_equal [ 409, "not_reportable", "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends." ],
                  [ response.status, *error ]
     assert_equal before, changed

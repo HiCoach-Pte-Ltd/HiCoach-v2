@@ -12,6 +12,9 @@ import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Focus, OutlinedButton, TextField, ValueKey;
 
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
+
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_answer.dart';
@@ -433,14 +436,26 @@ void main() {
     final app = chatApp();
     await openLisa(t, app);
     final box = find.byKey(const ValueKey('chat-text'));
+    expect(TypedText.asksBeforeRefresh, isFalse);
     await t.enterText(box, 'Shall we');
+    // A browser asks before a refresh loses it, on another page too.
+    expect(TypedText.asksBeforeRefresh, isTrue);
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(box, findsNothing);
+    expect(TypedText.asksBeforeRefresh, isTrue);
     await t.tap(find.byKey(const ValueKey('chat-$_lisa')));
     await t.pumpAndSettle();
     expect(t.widget<TextField>(box).controller!.text, 'Shall we');
     expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), isEmpty);
+    await t.enterText(box, '');
+    expect(TypedText.asksBeforeRefresh, isFalse);
+    // Nor is anything left to lose once the coach has signed out.
+    await t.enterText(box, 'Shall we');
+    app.container.read(sessionControllerProvider.notifier).signOut().ignore();
+    await t.pumpAndSettle();
+    expect(box, findsNothing);
+    expect(TypedText.asksBeforeRefresh, isFalse);
   });
 
   testPhone('a message the API refuses stays in the box with the reason', (
