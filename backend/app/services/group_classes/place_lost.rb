@@ -13,7 +13,8 @@ module GroupClasses
   # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing
   # was charged. Nor when Airwallex took the money it was only to hold (LeftOverPayment): both read that HiCoach is still
-  # checking the payment, and nothing about money once staff have settled it.
+  # checking the payment, and nothing about money once staff have settled it. The payer is told how much was taken
+  # (taken_cents), and the coach isn't.
   class PlaceLost
     def initialize(place, now:, out_of_reach: false, unsure: false)
       @place = place
@@ -70,7 +71,9 @@ module GroupClasses
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !@taken.settled? : @unsure, taken_settled: @taken&.settled? || false,
                                                    joined: @class.joined, capacity: @class.capacity)
-      [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      taken = { taken_cents: @taken.amount_cents } if @taken && !@taken.settled?
+      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **taken.to_h })
+      Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
     end
   end
 end

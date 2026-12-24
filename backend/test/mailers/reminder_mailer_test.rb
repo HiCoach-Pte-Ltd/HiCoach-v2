@@ -203,6 +203,15 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_not_includes words(mail), "third time"
     assert_not_includes words(mail), "other weeks"
 
+    { "so the place is given up. HiCoach is still checking the payment. You can join again" => { checking: true },
+      "so the place is given up. But S$60 was taken from your card for it. HiCoach is sorting it out. You can join again" => { checking: true, taken_cents: 6000 },
+      "so the place is given up. You can join again" => { taken_settled: true } }.each do |says, data|
+      GroupClass.where(title: "Beginners' clinic").destroy_all
+      mail, = class_email("class_place_lost", weekly_ended: false, **data)
+      assert_includes words(mail), says
+      assert_not_includes words(mail), "Nothing was charged"
+    end
+
     GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_unpaid", amount_cents: 5000)
     assert_includes words(mail), "S$50 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am isn't paid for yet."

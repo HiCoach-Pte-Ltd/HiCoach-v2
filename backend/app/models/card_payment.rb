@@ -72,7 +72,10 @@ class CardPayment < ApplicationRecord
   def self.taken_and_settled?(subject) = unfinished(subject).any? { _1.left_over_payment&.settled? }
 
   def self.unfinished(subject)
-    subject.card_payments.select { _1.status == "needs_action" && _1.intent_id && _1.payer_id == subject.payer_id }
+    subject.card_payments.select do |payment|
+      payment.intent_id && payment.payer_id == subject.payer_id &&
+        (payment.status == "needs_action" || (payment.status == "released" && payment.left_over_payment))
+    end
   end
   private_class_method :unfinished
 

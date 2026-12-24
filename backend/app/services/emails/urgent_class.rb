@@ -77,7 +77,10 @@ module Emails
       taken = @data["checking"] || @data["taken_settled"]
       not_the_card = @data["out_of_reach"] || @data["not_approved"] || taken
       nothing = "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
-      money = taken ? (CardPayment::STILL_CHECKING if @data["checking"]) : nothing
+      money = if @data["taken_cents"] then "But #{Copy.money(@data["taken_cents"])} was taken from your card for it. HiCoach is sorting it out."
+      elsif taken then (CardPayment::STILL_CHECKING if @data["checking"])
+      else nothing
+      end
       place = "the payment for #{whose} place in #{title} on #{day_time}"
       why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
