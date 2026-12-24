@@ -1,6 +1,7 @@
 module Disagreements
   # What one side sees of a disagreement about a lesson, on the student's lesson page and on the
-  # coach's lesson screen, and the form they write in. Every sentence is written here.
+  # coach's lesson screen, and the form they write in. Every sentence is written here. One about a student's place
+  # in a group class (ClassPage) says "class" where a lesson's says "lesson".
   class Page
     # files: what that side added, each { id, label } (Files.named).
     Message = Data.define(:label, :text, :files)
@@ -15,6 +16,11 @@ module Disagreements
     SEND_LABEL = "Send".freeze
     BACK_LABEL = "Back to the lesson".freeze
 
+    # For a lesson, or for a student's place in a group class.
+    def self.for(subject, side:, viewer:, now:)
+      (subject.is_a?(GroupClassPlace) ? ClassPage : self).new(subject, side: side, viewer: viewer, now: now)
+    end
+
     # The words as sent to the form: NUL characters dropped; anything but text is no words (Write then
     # refuses disagree_text).
     def self.text_sent(value)
@@ -22,14 +28,14 @@ module Disagreements
     end
 
     # Said with the coach's no to a no-show or weather report, on the lesson and in the notice.
-    def self.later_line = "If you disagree, you can report it for #{HOURS} hours after the lesson."
+    def self.later_line(noun = "lesson") = "If you disagree, you can report it for #{HOURS} hours after the #{noun}."
 
     # Refuses (cant_disagree, as Write does) unless this side can write now. Asked before Write, which
     # checks the files first, so a second send of the same words and files is told it was sent already.
     def self.check_writable!(lesson, side:, now:)
       return if Disagreements.writable?(lesson, side: side, now: now)
 
-      raise Requests::Refused.new("cant_disagree", Copy.refusal("cant_disagree"))
+      raise Disagreements.refused("cant_disagree", lesson)
     end
 
     # side: "student" or "coach"; viewer: the login looking.
@@ -39,6 +45,23 @@ module Disagreements
       @viewer = viewer
       @now = now
       @disagreement = lesson.disagreement
+    end
+
+    # What it is about: the Lesson, or the GroupClassPlace.
+    def subject = @lesson
+
+    # The disagreement as the app's screens show it, coach and student alike; nil when nobody wrote.
+    def box
+      return unless any?
+
+      { title: title, line: line, messages: messages.map(&:to_h), add_files: (files_form unless writable?) }
+    end
+
+    # The form this side writes in, while it can disagree or answer the other side; nil otherwise.
+    def form
+      return unless writable?
+
+      { label: open_label, title: form_title, lines: form_lines, field: FIELD, max_length: Disagreement::MAX_LENGTH, files: files_form }
     end
 
     def any? = !@disagreement.nil?
@@ -72,13 +95,14 @@ module Disagreements
     # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
     # says "Report" (Joshua, 12 Dec 2026); what it opens is still called a disagreement everywhere else.
     def open_label = answering? ? "Send your side" : "Report"
-    def form_title = answering? ? ANSWER_TITLE : FORM_TITLE
+    def form_title = answering? ? ANSWER_TITLE : FORM_TITLE.sub("this lesson", about)
+    def back_label = BACK_LABEL.sub("lesson", noun)
 
     def form_lines
       if answering?
         [ "#{other_name} sees what you write. HiCoach then decides with both sides, and you're both told.", "You can send this once." ]
       else
-        [ "Say what's wrong with how this lesson was recorded or charged. #{other_name} sees what you write and can answer. " \
+        [ "Say what's wrong with how #{about} was recorded or charged. #{other_name} sees what you write and can answer. " \
           "HiCoach then decides, and you're both told.",
           "You can send this once, until #{Copy.day_time(Disagreements.until(@lesson))}." ]
       end
@@ -103,11 +127,17 @@ module Disagreements
 
     private
 
+    # "lesson" or "class", and what it is about.
+    def noun = "lesson"
+    def about = "this #{noun}"
+    # The same in a sentence that names this person already.
+    def about_from(_person) = about
+
     def decided_line
       case @disagreement.outcome
       when "refunded" then [ "HiCoach looked into it.", *(@side == "coach" ? given_back_for_coach : given_back_for_student) ].join(" ")
-      when "charged" then "HiCoach looked into it and decided the lesson went ahead#{how_charged}"
-      else [ "HiCoach looked into it and the lesson stays as it is.", already_back ].compact.join(" ")
+      when "charged" then "HiCoach looked into it and decided the #{noun} went ahead#{how_charged}"
+      else [ "HiCoach looked into it and the #{noun} stays as it is.", already_back ].compact.join(" ")
       end
     end
 
@@ -115,13 +145,16 @@ module Disagreements
       return ". There is nothing to pay for it." if nothing_to_pay?
 
       # The account of whoever pays is switched off or closed. It doesn't say so: another parent reads this too.
-      cents = ChargeAfterAll.new(@lesson, now: @now).not_charged_cents if @lesson.status == "confirmed"
+      cents = ChargeAfterAll.for(@lesson, now: @now).not_charged_cents if not_charged_yet?
       return ". #{Copy.money(cents)} for it can't be charged right now#{", so you aren't paid for it yet" if @side == "coach"}." if cents
       return ". HiCoach has paid you for it." if @side == "coach" && still_to_pay? && @lesson.unpaid_charge&.covered?
 
       paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
-      ", so #{Copy.full_charge(@lesson, now: @now)}.#{paid}"
+      "#{charged_line}#{paid}"
     end
+
+    def charged_line = ", so #{Copy.full_charge(@lesson, now: @now)}."
+    def not_charged_yet? = @lesson.status == "confirmed"
 
     # A lesson charged after all waits for its charge, or is owed when the card said no.
     def still_to_pay?
@@ -137,7 +170,7 @@ module Disagreements
       cents = @disagreement.by_hand_cents
       return unless cents.positive?
 
-      [ "#{Copy.money(cents)} already went back to #{@lesson.payer_id == @viewer.id ? 'your' : "#{payer_name}'s"} card.",
+      [ "#{Copy.money(cents)} already went back to #{payer.id == @viewer.id ? 'your' : "#{payer_name}'s"} card.",
         (who_pays_by_hand(cents, @disagreement.by_hand_coach_cents) if @side == "coach") ].compact.join(" ")
     end
 
@@ -154,14 +187,14 @@ module Disagreements
 
     # "S$80 goes back to your card. The bank can take some days to show it."; "went back" once it has.
     def given_back_for_student
-      yours = @lesson.payer_id == @viewer.id
+      yours = payer.id == @viewer.id
       credit, taken = @disagreement.values_at(:refunded_credit_minutes, :credit_taken_back_minutes)
       whose = yours ? "your" : "#{payer_name}'s"
       [ *money_back.map { |cents, refunds, to|
           bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{not_sent(refunds, whose) || "#{sent_back?(refunds) ? 'went' : 'goes'} back to #{whose} #{to}. The bank can take some days to show it."}"
         },
         already_back,
-        ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
+        ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for #{about_from(payer)} any more." if let_go?),
         (part_let_go(yours ? "You" : payer_name) if part_let_go?),
         ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
@@ -208,7 +241,7 @@ module Disagreements
     def money_back
       packages = @disagreement.card_refunds.sort_by(&:created_at)
       card = @disagreement.refunded_cents - packages.sum(&:amount_cents)
-      [ ([ card, @lesson.card_payments.flat_map(&:earned_refunds), "card" ] if card.positive?),
+      [ ([ card, @disagreement.refunds, "card" ] if card.positive?),
         *packages.map { [ _1.amount_cents, [ _1 ], _1.goes_to ] } ].compact
     end
 
@@ -233,7 +266,7 @@ module Disagreements
       # What HiCoach refunded at Airwallex instead of one that failed went back too, all of it or a part.
       waiting = refunds.select { _1.failed? && !_1.settled_by_hand? }
       stuck = waiting.sum(&:amount_cents)
-      left = stuck - waiting.filter_map(&:card_payment).flat_map(&:card_disputes).uniq.sum(&:stands_in_cents)
+      left = stuck - waiting.reject(&:package_purchase_id).flat_map { _1.paid.card_disputes }.uniq.sum(&:stands_in_cents)
       return if waiting.any? && !left.positive?
       return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < stuck
 
@@ -244,7 +277,7 @@ module Disagreements
     def let_go? = @lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY
 
     # Only part of it: the credit the student used pays for nothing of the lesson, so that much stays owed.
-    def part_let_go? = @lesson.let_go_cents.positive?
+    def part_let_go? = @lesson.try(:let_go_cents).to_i.positive?
 
     # "You no longer owe S$40 of this lesson. S$40 is still to pay."; the second only until it is paid.
     def part_let_go(who)
@@ -253,12 +286,13 @@ module Disagreements
     end
 
     def let_go_for_coach
-      off = -CoachEarning.where(lesson_id: @lesson.id, source: "refund", package_purchase_id: nil).sum(:amount_cents)
-      owed = part_let_go? ? part_let_go(payer_name) : "#{payer_name.upcase_first} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for this lesson, so you aren't paid that."
+      off = -CoachEarning.about(@lesson).where(source: "refund", package_purchase_id: nil).sum(:amount_cents)
+      owed = part_let_go? ? part_let_go(payer_name) : "#{payer_name.upcase_first} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for #{about_from(payer)}, so you aren't paid that."
       off.positive? ? "#{owed} The #{Copy.money(off)} HiCoach paid you comes off your wallet." : owed
     end
 
-    def payer_name = Copy.first_name(@lesson.payer.name)
+    def payer = @lesson.payer
+    def payer_name = Copy.first_name(payer.name)
 
     def message(person, text, side)
       Message.new(label: "#{person.id == @viewer.id ? 'You' : Copy.first_name(person.name)} wrote", text: text,
@@ -279,7 +313,7 @@ module Disagreements
     def standing
       if @disagreement.replied_at then "HiCoach has both sides and decides next."
       elsif @disagreement.waits_for?(@side)
-        "#{Copy.first_name(@disagreement.opened_by.name)} disagrees about this lesson. Send your side, then HiCoach decides."
+        "#{Copy.first_name(@disagreement.opened_by.name)} disagrees about #{about_from(@disagreement.opened_by)}. Send your side, then HiCoach decides."
       else "#{other_name} is told and can send their side. Then HiCoach decides."
       end
     end
@@ -292,6 +326,6 @@ module Disagreements
       Copy.first_name((writer || @lesson.payer || @lesson.learner).name)
     end
 
-    def pay_waits? = CoachEarning.where(lesson_id: @lesson.id, card_dispute_id: nil).sum(:amount_cents).positive?
+    def pay_waits? = CoachEarning.about(@lesson).where(card_dispute_id: nil).sum(:amount_cents).positive?
   end
 end

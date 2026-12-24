@@ -381,6 +381,8 @@ module Push
     # coach's pop-up leaves disagreements out.
     def lesson_disagreed
       by = Copy.first_name(@data["by"])
+      return class_disagreed(by) unless @lesson
+
       if coach?
         [ "Disagreement", "#{by} disagrees about #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           answer_screen(Disagreement.for_coach_to_answer.exists?(lesson_id: @lesson.id)) ]

@@ -77,6 +77,16 @@ class CardRefund < ApplicationRecord
     update!(amount_cents: amount_cents - had)
   end
 
+  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended. The
+  # coach never had it. Not what staff gave back since for the place (Disagreements::ClassGiveBack): that comes off the coach.
+  def over_class_cost?
+    place = card_payment&.group_class_place
+    return false if place.nil? || left_over_payment
+
+    decided = place.disagreement
+    !(decided&.refunded? && created_at >= decided.decided_at)
+  end
+
   def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)
 
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when

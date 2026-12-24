@@ -221,3 +221,5 @@ Git joins these without a word, and the result is wrong.
 | #1573 (landed) with claude/try-five-money-drafts' story "S$20 by hand that Daniel pays, S$40 refunded for the bank's enquiry" | once the dispute is won, S$40 is off the coach, not S$60 |
 | #1777 (landed) with M232 (#1613) | M232's side of give_back.rb: no `(owing && already_used.positive?)`, and `paid_or_owed_cents` |
 | #1134 (landed) with M172's older tests | "Sarah's own place isn't changed by this" is no longer so (her own money pays now): leave that test out |
+| #937 (landed) with M232 (#1613) | `part_let_go?` and the panel's outcome line ask `let_go_cents` only of a lesson (`@lesson` can be a class place); send_refund.rb keeps main's `about`, the old `lesson` goes; `cover_note` says `this #{noun}` |
+| #1158 with the drafts, once more | emails/urgent_class.rb: main's `lines << again if again && !taken`; the older line comes back without a clash |
