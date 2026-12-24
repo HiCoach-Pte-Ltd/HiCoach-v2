@@ -58,6 +58,9 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
 6. **Chats**, "Not answering", with time left: students who wait for a coach's reply. It never has a number ([section 18](#18-the-other-pages)).
 
+Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, disagreements, refunds that didn't go through,
+payouts to approve and Unpaid, when there are any (not a dispute that says "Too late"). A dispute with an "Answer by" day is also emailed within about 15 minutes.
+
 A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Three kinds stay, whatever you did: the old
 app's lessons under "To give back by hand" for 14 days, a lesson that HiCoach paid the coach for until the student pays too, and a dispute
 that says "Too late" until the bank decides.
