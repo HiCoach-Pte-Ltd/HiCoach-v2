@@ -3556,7 +3556,7 @@ Details (Recommended: Claude's choice, 23 Dec 2026):
 - Someone who owes for a lesson still pays for it first.
 - In the app it is the same: the details say "You add a card next…", "Book now" opens the app's "Your card" with the times and the money line, and saving the card sends the request. The person presses "Add a card" there themselves, because Airwallex's form covers the whole screen and would hide what is held. Leaving without a card keeps the booking as it was.
 
-No card when credit covers all of it (Recommended: Claude's choice, 23 Dec 2026, waiting for Joshua's yes: M159):
+No card when credit covers all of it (Decided, Joshua, M159):
 
 - A request that credit covers in full needs no saved card, as on a lesson link. It can be for several single lessons, if credit covers every one. Ravi, with 2 h of credit with Daniel and no card, can ask for 1 h or 2 h, and is asked for a card for 3 h.
 - A card is still needed when credit covers only a part, when there is a distance charge, for a weekly request, for a group class and with a promo code.
