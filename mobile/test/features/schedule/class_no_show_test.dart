@@ -74,7 +74,10 @@ void main() {
     await t.tap(find.text('I was there'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/decline'), hasLength(1));
-    expect(find.text('Saved. The family is told you were there.'), findsOneWidget);
+    expect(
+      find.text('Saved. The family is told you were there.'),
+      findsOneWidget,
+    );
   });
 
   testPhone('Agree in the requests is sent and said', (t) async {

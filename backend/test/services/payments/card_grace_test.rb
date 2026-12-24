@@ -389,8 +389,8 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
   end
 
   # Airwallex answers with an error in place of the bank's no: the card's number came over wrong, say.
-  def refusing(fake, status: 404, &run)
-    fake.stub(:confirm_hold, ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: "resource_not_found") }, &run)
+  def refusing(fake, step: :confirm_hold, status: 404, error: Payments::Unavailable.new("refused", status: status, code: "resource_not_found"), &)
+    fake.stub(step, ->(*, **) { raise error }, &)
   end
 
   test "a moved card that Airwallex itself won't take: another is asked for at once, staff hear of it once, and a new card holds the lesson" do
@@ -555,15 +555,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal 1, CoachEarning.where(lesson: soon).count
   end
 
-  # The card came over with her, and Airwallex itself won't have it (M214).
-  def moved_card
-    give_card(sarah).tap { V1Import.create!(v1_table: "payment_methods", v1_id: SecureRandom.uuid, v2_table: "payment_cards", v2_id: _1.id, created_at: now) }
-  end
-
-  def refusing(fake, step: :confirm_hold, error: Payments::Unavailable.new("refused", status: 404, code: "resource_not_found"), &)
-    fake.stub(step, ->(*, **) { raise error }, &)
-  end
-
+  # Her card came over with her, and Airwallex itself won't have it (M214).
   test "a moved card Airwallex refuses: the lesson taught ends and is owed once, and a card added pays it and the coach once" do
     moved_card
     soon
