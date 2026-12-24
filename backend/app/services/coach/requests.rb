@@ -268,7 +268,7 @@ module Coach
       asked = entry.request
       court = case asked.court_booker
       when "coach" then "You book the court"
-      when "student" then "#{Copy.first_name(asked.payer.name)} books the court"
+      when "student" then "#{Copy.first_name(asked.payer.name).upcase_first} books the court"
       end
       [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
     end
