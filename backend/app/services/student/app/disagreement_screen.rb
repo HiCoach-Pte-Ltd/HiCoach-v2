@@ -7,37 +7,37 @@ module Student
     # was written (disagreement), whether files can still be added, and HiCoach's decision when there is one. The parts
     # are shaped as the coach's lesson details has them (Coach::LessonDetails), with each file's address to open it.
     class DisagreementScreen
-      def self.api_path(lesson) = "/api/v1/student/lessons/#{lesson.id}/disagreement"
+      def self.for(subject, user, now:) = (subject.is_a?(GroupClassPlace) ? ClassDisagreementScreen : self).new(subject, user, now: now)
 
-      # Who wrote what, oldest first, HiCoach's decision last: { label, text, files: [{ id, label, api_path }] }.
-      def self.messages(page, lesson)
-        page.messages.map do |message|
-          { label: message.label, text: message.text,
-            files: message.files.map { |file| file.merge(api_path: "#{api_path(lesson)}/files/#{file[:id]}") } }
-        end
+      def self.api_path(lesson)
+        return "/api/v1/student/group_classes/#{lesson.group_class_id}/disagreements/#{lesson.id}" if lesson.is_a?(GroupClassPlace)
+
+        "/api/v1/student/lessons/#{lesson.id}/disagreement"
       end
 
       # What the lesson's screen shows of a disagreement, as hicoach.app's lesson page does; nil when nobody wrote.
+      # messages: who wrote what, oldest first, HiCoach's decision last: { label, text, files: [{ id, label, api_path }] }.
       def self.box(page, lesson)
-        { title: Disagreements::Page::TITLE, line: page.line, messages: messages(page, lesson) } if page.any?
+        box = page.box or return
+        messages = box[:messages].map do |message|
+          message.merge(files: message[:files].map { |file| file.merge(api_path: "#{api_path(lesson)}/files/#{file[:id]}") })
+        end
+        box.except(:add_files).merge(messages: messages)
       end
 
       def initialize(lesson, user, now:)
         @lesson = lesson
-        @page = Disagreements::Page.new(lesson, side: "student", viewer: user, now: now)
-        @lesson_page = LessonPage.new(lesson, user, now: now)
+        @user = user
+        @now = now
+        @page = Disagreements::Page.for(lesson, side: "student", viewer: user, now: now)
       end
 
       def call
-        coach = @lesson_page.coach
         written = disagreement
-        form = disagree
-        { id: @lesson.id, when: @lesson_page.heading, about: @lesson_page.about, who: @lesson_page.who_line,
-          coach: { id: coach.id, slug: coach.slug, name: @lesson_page.coach_name, first_name: @lesson_page.coach_first_name,
-                   photo_url: @lesson_page.coach_photo_url },
-          disagreement: written, disagree: form, files_api_path: "#{self.class.api_path(@lesson)}/files",
+        form = @page.form
+        { **top, disagreement: written, disagree: form, files_api_path: "#{self.class.api_path(@lesson)}/files",
           # Sends the form, or the files added to words already sent; nil when nothing more can be sent.
-          button: (Disagreements::Page::SEND_LABEL if form || written&.dig(:add_files)), back_label: Disagreements::Page::BACK_LABEL }
+          button: (Disagreements::Page::SEND_LABEL if form || written&.dig(:add_files)), back_label: @page.back_label }
       end
 
       # Refuses (cant_disagree) when there is nothing to show: this side can't write and nobody has. hicoach.app's
@@ -55,18 +55,16 @@ module Student
 
       private
 
-      # What was written, and adding files to this side's words until HiCoach decides; nil when nobody wrote.
-      def disagreement
-        box = self.class.box(@page, @lesson)
-        box&.merge(add_files: (@page.files_form unless @page.writable?))
+      def top
+        page = LessonPage.new(@lesson, @user, now: @now)
+        coach = page.coach
+        { id: @lesson.id, when: page.heading, about: page.about, who: page.who_line,
+          coach: { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url } }
       end
 
-      # The form, while this side can disagree or answer; nil once it can't.
-      def disagree
-        return unless @page.writable?
-
-        { label: @page.open_label, title: @page.form_title, lines: @page.form_lines, field: Disagreements::Page::FIELD,
-          max_length: Disagreement::MAX_LENGTH, files: @page.files_form }
+      # What was written, and adding files to this side's words until HiCoach decides; nil when nobody wrote.
+      def disagreement
+        self.class.box(@page, @lesson)&.merge(add_files: @page.box[:add_files])
       end
     end
   end

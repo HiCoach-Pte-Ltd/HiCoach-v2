@@ -319,7 +319,9 @@ Devise.setup do |config|
   config.jwt do |jwt|
     jwt.secret = ENV["DEVISE_JWT_SECRET_KEY"].presence ||
                  (Rails.env.test? ? "test-only-jwt-secret-not-a-secret" : nil)
-    jwt.expiration_time = 30.days.to_i
+    # The longest a sign-in can last, however much it is used. It ends sooner, after 30 days without use
+    # (AllowlistedJwt::KEPT_FOR): the server keeps that date, so the token itself never changes.
+    jwt.expiration_time = 1.year.to_i
     jwt.dispatch_requests = []
     jwt.revocation_requests = [] # sign-out revokes in SessionsController#destroy, whatever the URL form
   end

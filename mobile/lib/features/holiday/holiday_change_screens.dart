@@ -11,7 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/tab_bar.dart' show HcTabBar;
 import '../../core/widgets/section_label.dart';
@@ -696,7 +696,7 @@ class _SendLink extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final card = lesson.card;
-    final first = shortName(card.learnerName);
+    final first = firstNameOf(card.learnerName);
     final startsAt = SgFormat.toSingapore(card.startsAt);
     final ahead = card.startsAt.isAfter(ref.read(clockProvider)());
     // The button keeps its own tap and focus for a screen reader; the label

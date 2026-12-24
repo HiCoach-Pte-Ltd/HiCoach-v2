@@ -59,6 +59,12 @@ class SimBank < Payments::Fake
   # The bank lets a hold lapse by itself.
   def lapse(id) = @lock.synchronize { intent_becomes(id, "CANCELLED"); @book[id].let_go = true; say("payment_intent.cancelled", id) }
 
+  # The bank or its owner ended the permission to charge the card.
+  def stop_card(id)
+    @consents[id] = @consents.fetch(id).with(status: "DISABLED")
+    say("payment_consent.disabled", id)
+  end
+
   def send_payout(recipient_id:, amount_cents:, **o)
     before = @payouts.size
     super
@@ -106,8 +112,8 @@ class SimBank < Payments::Fake
       @messages << { name: "payout.transfer.#{p[:state].downcase}", data: { request_id: p[:request_id], id: id } }
     end
     @refunds.each do |id, r|
-      next unless r[:state] == "RECEIVED" && random.rand < 0.3
-      refund_becomes(id, random.rand < 0.1 ? "FAILED" : "SETTLED")
+      next unless r[:state] == "RECEIVED" && random.rand < (ENV["REFUND_LATE"] ? 0.04 : 0.3)
+      refund_becomes(id, random.rand < (ENV["REFUND_FAILS"] || 0.1).to_f ? "FAILED" : "SETTLED")
     end
   end
 
@@ -117,6 +123,19 @@ class SimBank < Payments::Fake
     check!
     (@lines || []).select { _1.last >= from }.map { |id, type, cents, fee, at| Payments::Transaction.new(source_id: id, type: type, amount_cents: cents, fee_cents: fee, currency: "SGD", at: at) }
   end
+
+  # A refund staff make in Airwallex's web app, for an enquiry they accepted. HiCoach isn't told of it.
+  def web_refund(intent, cents)
+    was, @quiet = @quiet, true
+    refund_in_web_app(intent, cents, state: "RECEIVED")
+  ensure
+    @quiet = was
+  end
+  # Those made for an enquiry that staff haven't recorded in HiCoach.
+  def web_refunds = @refunds.select { |_, r| r[:request_id].nil? && r[:state] != "FAILED" }
+  def unrecorded = web_refunds.except(*CardDispute.pluck(:recorded_refund_ids).flatten, *by_hand)
+  # The ids of those made for something else, such as a report about the lesson (M177).
+  def by_hand = @by_hand ||= []
 
   def say(name, id) = @messages << { name: name, data: { object: { id: id } } }
 

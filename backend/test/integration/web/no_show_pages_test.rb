@@ -32,6 +32,7 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
       get "#{lesson_path}/no-show"
       assert_response :ok
       assert_includes response.body, "Daniel didn&#39;t show up?"
+      assert_select ".web-head-line", "Chloe's backhand with Daniel, Sat 12 Dec, 11:00 am"
       assert_includes response.body, "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or " \
                                      "doesn&#39;t answer, the lesson is cancelled and nothing is charged."
       assert_includes response.body, "If Daniel says the lesson went ahead, 1 h of credit is used."

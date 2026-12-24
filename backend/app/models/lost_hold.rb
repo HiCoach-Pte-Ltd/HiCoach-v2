@@ -2,6 +2,9 @@
 # (Payments::PlaceHold.deadline, normally 24 hours before it starts), and couldn't be held again. The
 # coach chooses whether to teach it (spec, "A hold lost close to the lesson", Joshua, 11 Dec 2026).
 #
+# So does the coach when Airwallex still couldn't be reached for the first hold 12 hours before the lesson
+# (Payments::PlaceHold.last_try): the payment then never was held.
+#
 # card_payment: the hold that was lost. Losing a later hold asks the coach again (Payments::AskCoach).
 # Statuses: waiting; teaching (the coach teaches it anyway); called_off (the coach called it off).
 class LostHold < ApplicationRecord
@@ -25,8 +28,18 @@ class LostHold < ApplicationRecord
   # because the lesson came to cost more (Payments::TakenEarly), is one too. Not another login's, from a lesson link.
   def self.payment_for(lesson)
     lesson.card_payments.where(status: %w[released credited], payer_id: lesson.payer_id, settled_at: Payments::PlaceHold.deadline(lesson)..)
-          .where.not(held_at: nil).order(:settled_at).last
+          .where.not(held_at: nil).order(:settled_at).last || never_held(lesson)
   end
+
+  # The payment the coach was asked about because Airwallex couldn't be reached. Nil once the lesson was moved to a later time.
+  def self.never_held(lesson)
+    record = lesson.lost_hold
+    record.card_payment if record && record.card_payment.held_at.nil? && record.updated_at >= Payments::PlaceHold.deadline(lesson)
+  end
+  private_class_method :never_held
+
+  # Airwallex hasn't answered yet, so nothing is wrong with the card.
+  def out_of_reach? = card_payment.held_at.nil? && card_payment.status == "starting"
 
   def waiting? = status == "waiting"
 

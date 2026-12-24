@@ -21,10 +21,6 @@ import 'student_move_screen.dart' show MoveFooter;
 import 'student_page.dart';
 import 'student_providers.dart';
 
-/// The way back when the screen couldn't be read, so the server sent no
-/// `back_label`. The same words the server uses.
-const _backToLesson = 'Back to the lesson';
-
 /// Back to lesson [id]'s page, which opened the report.
 void leaveReport(BuildContext context, String id) =>
     context.canPop() ? context.pop() : context.go(Routes.studentLesson(id));
@@ -57,19 +53,22 @@ const notReportable = 'not_reportable';
 
 /// Reading report [screen] of lesson [id]: a lesson gone goes back to
 /// Lessons, and one that can't be reported any more ([closedCode]) is read
-/// again. Called from `build`.
+/// again; with no [id] it is about a group class, and those are. Called from
+/// `build`.
 void listenToReport(
   WidgetRef ref,
   BuildContext context,
   ProviderListenable<AsyncValue<Object?>> screen,
-  String id, {
+  String? id, {
   String closedCode = notReportable,
 }) => ref.listen(screen, (_, next) {
   switch (next.error) {
     case ApiError(status: 404, :final message):
       leaveGoneLesson(context, message);
     case ApiError(:final code) when code == closedCode:
-      refreshReportedLesson(ref, id);
+      id == null
+          ? ref.invalidate(groupClassProvider)
+          : refreshReportedLesson(ref, id);
   }
 });
 
@@ -91,7 +90,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     this.below,
     this.refusal,
     this.closedCode = notReportable,
-    this.backLabel = _backToLesson,
+    this.backLabel = backToLesson,
   });
 
   final AsyncValue<S> state;

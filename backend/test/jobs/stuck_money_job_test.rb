@@ -60,6 +60,17 @@ class StuckMoneyJobTest < ActiveSupport::TestCase
     assert_equal [ booked.id ], told.context[:lessons]
   end
 
+  test "while staff have stopped the cards a lesson they left waiting isn't stuck, and one still waiting afterwards is" do
+    booked = lesson
+    pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: Time.current)
+    travel_to booked.ends_at + 2.days
+    quiet
+    pause.update!(ended_at: Time.current)
+    quiet
+    travel 1.hour
+    assert_equal [ booked.id ], told.context[:lessons]
+  end
+
   test "what waits for a person isn't stuck: a report that the coach didn't come, and an account that is switched off" do
     reported = lesson
     NoShowReport.create!(lesson: reported, reported_by: sarah, status: "waiting", reported_at: Time.current)

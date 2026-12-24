@@ -1,0 +1,21 @@
+<%# Where a dispute stands, who ended an enquiry by hand, and the form that ends one Airwallex never says the end of. %>
+<%= dispute.standing %>
+<% if dispute.ended_at %>
+  <p class="admin-muted">Ended by hand by <%= dispute.ended_by.name %>, <%= sg_time(dispute.ended_at) %>: <%= dispute.ended_note %><%= " The bank has gone on since." unless dispute.ended_by_hand? %></p>
+<% end %>
+<% if dispute.may_never_end? && !@approver %>
+  <p class="admin-muted">Only staff named to approve payouts can end this enquiry.<%= ask_an_approver %></p>
+<% elsif dispute.may_never_end? %>
+  <details>
+    <summary>End this enquiry</summary>
+    <%= form_with url: end_enquiry_admin_dispute_path(dispute), method: :post, class: "admin-stack-form",
+                  data: { ask: "End this enquiry? A refund can then be sent, the student can close their account, and a removed coach can be paid out. If the bank takes the money after all, HiCoach can lose it." } do %>
+      <p class="admin-hint">Airwallex may never say how it ends. Ask them first, and end it only once they say the bank won't take the money.</p>
+      <label class="admin-field">
+        <span class="admin-label">What did Airwallex tell you, and when? Only staff read this.</span>
+        <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">End the enquiry</button>
+    <% end %>
+  </details>
+<% end %>

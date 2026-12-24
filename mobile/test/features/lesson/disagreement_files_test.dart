@@ -34,6 +34,9 @@ class FakePicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => pdf;
+
+  @override
+  Future<LostPick?> lost() async => null;
 }
 
 /// The phone's own picker, over the app: the app is put away and comes back.
@@ -82,7 +85,11 @@ class FakeSharing implements Sharing {
   Future<void> copy(String text) async {}
 
   @override
-  Future<void> share(String text, {String? subject}) async {}
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {}
 
   @override
   Future<void> saveFile(

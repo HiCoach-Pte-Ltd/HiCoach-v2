@@ -261,6 +261,30 @@ void main() {
       expect(body.containsKey('place_id'), isFalse);
     });
 
+    testPhone('what a search finds is scrolled into sight, and the box '
+        'stays', (t) async {
+      await open(
+        t,
+        linksApp(reply: (o) => placesReply(o) ?? linkMade(o)),
+        Routes.lessonLink,
+      );
+      // A phone with its keyboard open.
+      t.view.physicalSize = Size(t.view.physicalSize.width, 480);
+      await t.pumpAndSettle();
+      await typeIn(t, 'Place', 'kall');
+      // The box just above the keyboard, where a phone puts it.
+      await Scrollable.ensureVisible(
+        t.element(find.text('kall')),
+        alignment: 0.95,
+      );
+      await t.pump();
+      expect(t.getBottomLeft(find.text('kall')).dy, greaterThan(400));
+      await pause(t);
+      expect(find.text('Kallang Tennis Centre').hitTestable(), findsOneWidget);
+      expect(find.text('Kallang Squash Centre').hitTestable(), findsOneWidget);
+      expect(find.text('kall').hitTestable(), findsOneWidget);
+    });
+
     testPhone('says when nothing was found', (t) async {
       await open(
         t,

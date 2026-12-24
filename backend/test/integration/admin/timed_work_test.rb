@@ -48,6 +48,8 @@ class AdminTimedWorkTest < ActionDispatch::IntegrationTest
     payout = Payout.create!(withdrawal: withdrawal, staff: lisa, amount_cents: 139_956, recipient_id: "ben_1", request_id: "r1", bank: "dbs", last4: "4321", status: "starting")
     refund = CardRefund.create!(card_payment: hold, amount_cents: 3000)
 
+    dispute = CardDispute.create!(airwallex_id: "dst_1", card_payment: hold, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 8000, opened_at: now - 1.day)
+
     long_ago = now - 3.hours
     lesson_words = "Lesson on Sat 19 Dec 2026, #{lesson.starts_at.in_time_zone.strftime("%-l:%M %P")}, #{lesson.learner.name} with #{daniel.user.name}"
     class_words = "Beginners' clinic on Mon 14 Dec 2026, 3:00 pm, by #{daniel.user.name}"
@@ -60,7 +62,8 @@ class AdminTimedWorkTest < ActionDispatch::IntegrationTest
       [ "PackageCreditsJob", daniel ] => [ daniel.user.name, admin_coach_path(daniel) ],
       [ "PackageCreditsJob", lisa ] => [ lisa.name, admin_student_path(lisa) ],
       [ "CardRefundsJob", refund ] => [ "Refund of S$30: #{lesson_words}", admin_lesson_path(lesson) ],
-      [ "PayoutsJob", payout ] => [ "Payout of S$1,399.56 to #{daniel.user.name}", admin_coach_path(daniel) ]
+      [ "PayoutsJob", payout ] => [ "Payout of S$1,399.56 to #{daniel.user.name}", admin_coach_path(daniel) ],
+      [ "DisputesJob", dispute ] => [ "Dispute dst_1 of #{lisa.name}'s payment to #{daniel.user.name}", admin_disputes_path ]
     }
     expected.each_key { |job, record| failed(job, record, since: long_ago, why: record == hold ? "airwallex" : "error") }
     failed("CardChargesJob", lesson, since: now - 2.hours)
@@ -71,8 +74,8 @@ class AdminTimedWorkTest < ActionDispatch::IntegrationTest
     assert_includes cells("Failing for hours"), [ "Hold of S$80: #{lesson_words}", "Card holds", "Sat 12 Dec 2026, 12:05 pm", "Sat 12 Dec 2026, 3:05 pm", "Airwallex didn't answer, or refused" ]
     # Whom to tell, as the staff handbook says.
     assert_select "p.admin-hint", "Trying again hasn't helped so far. Send Joshua the name and the times today."
-    assert_select "nav#admin-nav a", "Timed work (9)"
-    assert_equal "Menu (#{9 + css_select("nav#admin-nav a").sum { _1.text.start_with?("Timed work") ? 0 : _1.text[/\((\d+)\)/, 1].to_i }})", css_select("#admin-menu").text
+    assert_select "nav#admin-nav a", "Timed work (10)"
+    assert_equal "Menu (#{10 + css_select("nav#admin-nav a").sum { _1.text.start_with?("Timed work") ? 0 : _1.text[/\((\d+)\)/, 1].to_i }})", css_select("#admin-menu").text
   end
 
   test "signed out, the page asks to sign in" do

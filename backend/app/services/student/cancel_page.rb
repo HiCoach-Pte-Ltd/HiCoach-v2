@@ -110,7 +110,8 @@ module Student
         return "#{taken&.upcase_first || 'Nothing is charged'}, but #{whose} #{Copy.credits(expired)} for the lesson doesn't come back: #{why}."
       end
 
-      [ taken ? "#{taken.upcase_first}." : "Nothing is charged.", ("#{whose.upcase_first} #{Copy.credits(back.minutes)} comes back#{expiry_clause(back)}." unless back.none?),
+      [ taken ? "#{taken.upcase_first}." : "Nothing is charged.", (CardPayment.let_go_line(lesson, whose: @payer_name ? "#{@payer_name}'s" : "your") unless taken),
+        ("#{whose.upcase_first} #{Copy.credits(back.minutes)} comes back#{expiry_clause(back)}." unless back.none?),
         ("The other #{Copy.duration(expired)} doesn't come back: #{why}." if expired.positive?) ].compact.join(" ")
     end
 

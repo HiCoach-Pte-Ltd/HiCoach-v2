@@ -98,6 +98,9 @@ class PriceSeries {
 
   bool get rises => change == 'rise';
 
+  /// The new rate does nothing to it: it has that rate, and no other to come.
+  bool get stays => change == 'same' && plannedLine == null;
+
   factory PriceSeries.fromJson(Map<String, dynamic> json) => PriceSeries(
     id: jsonString(json, 'id'),
     student: jsonString(json, 'student'),
