@@ -23,8 +23,8 @@ module ReviewerSignIns
   # Days from today: lessons the coach has sent in the chat, each with a Confirm button. Credit pays, so a reviewer
   # whose card isn't taken can still book one to the end. One for each store, open for as long as the lessons above.
   SENT = [ 36, 37 ].freeze
-  # Two hours more than the lessons take, so the coach can add a lesson paid with it. Student Sample has no card,
-  # which booking asks for even when credit covers the lesson.
+  # Two hours more than the lessons take, so the coach can add a lesson paid with it, or Student Sample can ask for
+  # one: they have no card, and a lesson that credit covers needs none.
   CREDIT_HOURS = LESSONS.size + SENT.size + 2
   # [who wrote, minutes ago, what]
   CHAT = [ [ :student, 95, "Hi, should I bring my own racket for the next lesson?" ],

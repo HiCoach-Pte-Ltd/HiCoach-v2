@@ -26,6 +26,7 @@ import '../../support/parse_example.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import '../links/links_test.dart' show typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'student_card_test.dart' show FakeCardForm;
 
 // Booking a coach from Home (piece A6, the app's part), on the API's example
@@ -805,6 +806,44 @@ void main() {
       // The note and the promo code, neither set.
       expect(find.text('Add'), findsNWidgets(2));
     });
+
+    for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (390.0, 2.0)]) {
+      testPhone('the days stay readable at $width wide and '
+          '${scale}x text', (t) async {
+        await t.runAsync(loadAppFonts);
+        t.view.physicalSize = Size(width, 6000);
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final days = [
+          for (final (name, date) in [
+            ('Wed', '30 Dec'),
+            ('Thu', '31 Dec'),
+            ('Fri', '1 Jan'),
+            for (var d = 2; d < 9; d++) ('Mon', '$d Jan'),
+          ])
+            {
+              ...(_screen()['days'] as List).first as Map<String, dynamic>,
+              'name': name,
+              'number': date.split(' ').first,
+              'label': '$name $date',
+            },
+        ];
+        await _book(t, _app(screen: _screen(changes: {'days': days})));
+        for (final words in ['1 Jan', '31', 'Wed']) {
+          final shown = find.descendant(
+            of: find.byType(HcDayStrip),
+            matching: find.text(words),
+          );
+          // "1 Jan" is drawn a little smaller to fit, but never by much: its
+          // size on the screen against the size it was laid out at.
+          expect(
+            t.getRect(shown).width / t.getSize(shown).width,
+            greaterThan(0.75),
+            reason: words,
+          );
+        }
+      });
+    }
 
     testPhone('large text shows the whole value of each row', (t) async {
       await _book(t, _app());
@@ -1858,6 +1897,12 @@ void main() {
               case ('POST', '/api/v1/student/card'):
                 saved = true;
                 return jsonReply(200, card);
+              case (_, '$_booking/details') when !saved:
+                return jsonReply(200, {
+                  ..._details(),
+                  'card_line': next,
+                  'steps': steps,
+                });
               case ('POST', _booking) when !saved:
                 return jsonReply(409, {
                   'error': {
@@ -1928,6 +1973,63 @@ void main() {
           'Pick a time, done',
           'Add a card, done',
           'Book, current step',
+        ]);
+      });
+
+      testPhone('with credit, the details say whether a card comes next', (
+        t,
+      ) async {
+        // The screen, before a time is picked, asks for none.
+        Map<String, Object?> request(List<String> steps, String? line) => {
+          ..._details(),
+          'steps': steps,
+          'card_line': line,
+        };
+        var covered = false;
+        final short = [steps.first, steps.last];
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': null, 'steps': short}),
+            reply: (o) => o.path == '$_booking/details'
+                ? jsonReply(
+                    200,
+                    covered ? request(short, null) : request(steps, next),
+                  )
+                : null,
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
+        ]);
+
+        covered = true;
+        await _tap(t, find.byType(Switch));
+        expect(find.text(next), findsNothing);
+        expect(_steps(t), ['Pick a time, done', 'Book, current step']);
+      });
+
+      testPhone('an older server says it only once for the screen', (t) async {
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': next, 'steps': steps}),
+            details: _details()
+              ..remove('card_line')
+              ..remove('steps'),
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
         ]);
       });
 

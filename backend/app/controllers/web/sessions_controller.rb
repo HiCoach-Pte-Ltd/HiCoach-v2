@@ -3,6 +3,7 @@ module Web
   # an account that already has an email and password can sign in with them. The page sends the
   # Google or Apple token here and reloads; the email form posts and comes back.
   class SessionsController < BaseController
+    skip_before_action :ask_parent_first
     include PasswordTryLimits
 
     WRONG_LOGIN = "Email or password is not right.".freeze

@@ -51,7 +51,7 @@ module Packages
     # So what goes back and what the coach keeps always add up to what the coach received.
     def self.split(batch, now:)
       unused = batch.expires_on < Credits.today(now) ? 0 : batch.left_minutes
-      used = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes)
+      used = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes) + Kept.used_minutes(batch.package_purchase)
       Split.new(unused_minutes: unused, back_cents: unused.zero? ? 0 : PayBack.worth(batch, unused),
                 used_minutes: used, owed_cents: kept_cents(batch.package_purchase, used))
     end
@@ -64,7 +64,8 @@ module Packages
       unless purchase.upfront?
         paid = purchase.coach_earnings.where(source: "package_credit_used").group(:lesson_id).sum(:amount_cents)
         used = CreditUse.where(status: "used").joins(:credit_batch).where(credit_batches: { package_purchase_id: purchase.id })
-        return used.sum { [ paid[_1.lesson_id].to_i, purchase.hour_cents * _1.minutes / 60 ].max }
+        return used.sum { [ paid[_1.lesson_id].to_i, purchase.hour_cents * _1.minutes / 60 ].max } +
+               purchase.hour_cents * Kept.used_minutes(purchase) / 60
       end
 
       used_minutes >= purchase.minutes ? purchase.coach_cents : purchase.hour_cents * used_minutes / 60
@@ -133,14 +134,16 @@ module Packages
         taking = [] unless whole?(purchase, taking)
         giving = disputes - taking
         minutes = cents = 0
+        smaller = []
         (giving + taking).each do |dispute|
           minutes += taking.include?(dispute) ? take(dispute, purchase, batch, now) : -give_back(dispute, purchase, batch)
-          cents += move_wallet(dispute, purchase, now)
+          cents += move_wallet(dispute, purchase, now, smaller)
         end
+        kept = Kept.settle(purchase, taking: taking.any?, now: now)
         owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase) : 0
         change, owing = owe(purchase, [ owed, 0 ].max)
-        tell_coach(purchase, minutes, cents)
-        tell_payer(purchase, taking.any?, minutes, change, owing)
+        tell_coach(purchase, minutes, cents, smaller)
+        tell_payer(purchase, taking.any?, minutes + kept, change, owing)
       end
     end
 
@@ -188,8 +191,8 @@ module Packages
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
       [ together, taken, *owed_notes(dispute, purchase.unpaid_charges), paid_twice_note(dispute, purchase), refunded_note(dispute, purchase),
-        (Payments::Chargeback.not_sent_note(purchase.card_refunds.select { _1.status == "starting" }) if dispute.money_taken?),
-        (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?), Payments::Chargeback.cover_gone_note(dispute) ].compact.join("; ").presence
+        (Payments::Chargeback.not_sent_note(purchase.all_refunds.select { _1.status == "starting" }) if dispute.money_taken?),
+        (Payments::Chargeback.by_hand_note(purchase.all_refunds.select(&:settled_by_hand?)) if dispute.money_taken?), Payments::Chargeback.cover_gone_note(dispute) ].compact.join("; ").presence
     end
 
     def self.owed_notes(dispute, charges)
@@ -213,7 +216,7 @@ module Packages
     # coach): the student has it twice, and it is in nothing this settles. Not what went back for a lesson HiCoach decided
     # on (Disagreements::GiveBack): that credit counts as used, so the student owes it again once it was sent.
     def self.refunded_note(dispute, purchase)
-      refunded = purchase.card_refunds.reject { _1.failed? || _1.disagreement_id || _1.status == "starting" }.sum(&:amount_cents)
+      refunded = purchase.all_refunds.reject { _1.failed? || _1.disagreement_id || _1.status == "starting" }.sum(&:amount_cents)
       return unless dispute.money_taken? && refunded.positive?
 
       "#{Copy.money(refunded)} of this payment was already refunded to the card: it is not in what the student owes, settle it by hand"
@@ -248,14 +251,14 @@ module Packages
     end
 
     # Makes the wallet's entries for this dispute add up to what it takes from a "Paid upfront"
-    # package now. Returns the cents that moved: below zero when they came off.
-    def self.move_wallet(dispute, purchase, now)
+    # package now. Returns the cents that moved: below zero when they came off. smaller: gets the withdrawals that made smaller.
+    def self.move_wallet(dispute, purchase, now, smaller)
       change = -(purchase.upfront? ? dispute.credit_cents : 0) - dispute.coach_earnings.sum(:amount_cents)
       return 0 if change.zero?
 
       CoachEarning.create!(coach_profile: purchase.coach_profile, package_purchase: purchase, card_dispute: dispute, earned_at: now,
                            source: change.negative? ? "chargeback" : "chargeback_returned", amount_cents: change)
-      Payments::Chargeback.recover(purchase.coach_profile, now) if change.negative?
+      smaller.concat(Payments::Chargeback.recover(purchase.coach_profile, now)) if change.negative?
       change
     end
 
@@ -275,12 +278,13 @@ module Packages
     end
 
     # The coach is told each time credit of theirs is taken or comes back, with the money that moved.
-    def self.tell_coach(purchase, minutes, cents)
+    # smaller: the withdrawals it made smaller.
+    def self.tell_coach(purchase, minutes, cents, smaller)
       return if minutes.zero?
 
       Notify.record(user: purchase.coach_profile.user, kind: minutes.positive? ? "package_charge_disputed" : "package_dispute_returned",
-                    data: package_data(purchase).merge(payer_name: purchase.payer.name, minutes: minutes.abs, amount_cents: cents.abs,
-                                                      over: lost_for_good?(purchase, purchase.card_disputes.reload)))
+                    data: package_data(purchase).merge({ payer_name: purchase.payer.name, minutes: minutes.abs, amount_cents: cents.abs, withdrawals: smaller.presence,
+                                                        over: lost_for_good?(purchase, purchase.card_disputes.reload) }.compact))
     end
 
     # The payer is told when credit is taken or comes back, and each time what they owe changes: with

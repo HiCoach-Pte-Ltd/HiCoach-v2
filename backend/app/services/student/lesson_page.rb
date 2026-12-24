@@ -243,13 +243,18 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson that is cancelled because its payer's card didn't move from the old app (Payments::CardGrace.needs_card_by),
-    # or one that is never cancelled for it (paid_at_once) and has no card that can pay: what to do. nil for the other parent.
+    # A lesson that is cancelled because its payer has no card, or a moved one that was declined
+    # (Payments::CardGrace.needs_card_by), or one that is never cancelled for it (paid_at_once?) and has no card that can
+    # pay: what to do. nil for the other parent.
     def add_card_line
       return if other_payer
 
       by = Payments::CardGrace.needs_card_by(@lesson, @now)
-      return "This lesson is cancelled if there is no card by #{Copy.day_time(by)}. Add your card in Account, Your card." if by
+      if by
+        declined = Payments::CardGrace.declined?(@lesson)
+        return "#{"Your card was declined. " if declined}This lesson is cancelled if there is no #{"working " if declined}card by " \
+               "#{Copy.day_time(by)}. Add #{declined ? 'another' : 'your'} card in Account, Your card."
+      end
       return if !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
       return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
 
@@ -280,9 +285,18 @@ module Student
     # A lesson whose hold was lost close to it (LostHold): the line above "Fix the payment", or nil.
     def lost_hold_line
       record = @lesson.lost_hold
-      return if other_payer || !record&.unresolved?(@now)
+      return if other_payer || !record&.unresolved?(@now) || record.out_of_reach?
 
       "We can't hold the payment for this lesson any more. #{record.next_step(coach_first_name)}"
+    end
+
+    # The same while Airwallex can't be reached: there is nothing for them to fix, so no button. Or nil.
+    def out_of_reach_alert
+      record = @lesson.lost_hold
+      return if other_payer || !record&.unresolved?(@now) || !record.out_of_reach?
+
+      "HiCoach can't reach the bank to hold the payment for this lesson. Nothing is wrong with your card, and HiCoach keeps trying. " \
+        "#{record.waiting? ? "Until it's held, #{coach_first_name} can call the lesson off." : "#{coach_first_name} is still teaching it."}"
     end
 
     # A lesson still owed for (Payments::Unpaid): the line above "See what's owed", or nil. "Your card" is where it is paid.
@@ -460,9 +474,14 @@ module Student
     # How a past lesson was paid (PaymentLine); nil for one still to come.
     def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
 
-    # What a lesson the coach didn't come to costs, and the credit that came back: here and in its notice.
+    # What a lesson the coach didn't come to costs, and the credit that came back: here and in its notice. Never that
+    # nothing is charged when a charge's answer was lost; nothing about the card once staff have settled that.
     def no_show_money
       cancellation = @lesson.cancellation
+      if cancellation && (still_checking? || CardPayment.taken_and_settled?(@lesson))
+        return [ (CardPayment::STILL_CHECKING if still_checking?), credit_back(cancellation) ].compact.join(" ")
+      end
+
       @lesson.paid_in_old_app || !cancellation ? Copy.no_show_money(@lesson) : not_charged(cancellation)
     end
 
@@ -496,7 +515,7 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{no_show_money}"
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{no_show_money}".strip
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
       when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE
@@ -512,8 +531,7 @@ module Student
         "#{still_checking? ? [ CardPayment::STILL_CHECKING, credit_back(cancellation) ].compact.join(" ") : not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
-        "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \
-        "#{not_charged(cancellation)}"
+        "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
       when SwitchedOff::REASON then [ SwitchedOff::LINE, credit_gone ].compact.join(" ")
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact

@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/models/line_names.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'schedule_controller.dart' show joinNames;
 import 'schedule_models.dart';
@@ -299,7 +300,7 @@ class _NameChip extends StatelessWidget {
                 ),
                 child: Center(
                   widthFactor: 1,
-                  child: Text(
+                  child: HcWholeWords(
                     name,
                     style: HiCoachText.label.copyWith(
                       color: selected ? c.emerald800 : c.ink,

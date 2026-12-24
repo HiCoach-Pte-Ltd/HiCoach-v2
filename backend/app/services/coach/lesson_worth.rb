@@ -19,7 +19,11 @@ module Coach
     # All of a purchase used at once brings all of its money, with the cents an hour's rounding leaves (Packages::Earn).
     def credit_cents(use, lesson)
       purchase = use.credit_batch.package_purchase
-      purchase&.minutes == use.minutes ? purchase.coach_cents : hour_cents(use.credit_batch, lesson) * use.minutes / 60
+      worth = purchase&.minutes == use.minutes ? purchase.coach_cents : hour_cents(use.credit_batch, lesson) * use.minutes / 60
+      # The lesson that money was taken for has HiCoach's part for the code in its own payment.
+      return worth unless purchase&.hicoach_adds_cents.to_i.positive? && purchase.card_payment.lesson_id != lesson.id
+
+      worth + ::PromoCodes::HicoachPays.credit_share(purchase, use.minutes)
     end
 
     # What an hour of the credit is worth to the coach: a package's price after the fee over its

@@ -85,7 +85,7 @@ development:
   disputes:
     class: DisputesJob
     queue: default
-    schedule: every hour at minute 39
+    schedule: every hour at minute 33
   stuck_money:
     class: StuckMoneyJob
     queue: default
@@ -94,6 +94,10 @@ development:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  staff_work:
+    class: StaffWorkJob
+    queue: default
+    schedule: "39 8 * * * Asia/Singapore"
   books:
     class: BooksJob
     queue: default
@@ -196,7 +200,7 @@ production:
   disputes:
     class: DisputesJob
     queue: default
-    schedule: every hour at minute 39
+    schedule: every hour at minute 33
   stuck_money:
     class: StuckMoneyJob
     queue: default
@@ -205,6 +209,10 @@ production:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  staff_work:
+    class: StaffWorkJob
+    queue: default
+    schedule: "39 8 * * * Asia/Singapore"
   books:
     class: BooksJob
     queue: default

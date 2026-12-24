@@ -411,13 +411,17 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(%w[RFI CHALLENGED])
       @airwallex.stub(:dispute, ->(_) { raise Payments::Unavailable, "down" }) { assert_raises(Payments::Unavailable, &finish) }
       StaffMember.update_all(approves_payouts: false)
+      StaffMember.create!(email: "lee@hicoach.app", approves_payouts: true)
       get "/admin/disputes"
+      assert_select "[aria-label='Open disputes'] p", "Only staff named to approve payouts can end this enquiry. Ask lee@hicoach.app."
       assert_select "form[action$='end_enquiry']", count: 0
       assert_raises(Admin::Refused, &finish)
       assert_nil enquiry.reload.ended_at
       StaffMember.update_all(approves_payouts: true)
       finish.call
       assert_predicate enquiry.reload, :over?
+      get "/admin/disputes"
+      assert_select "[aria-label='Disputes that are over'] tbody tr", /Answered\s+Ended by hand by/
     end
   end
 
@@ -1117,6 +1121,35 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(LOST)
       get "/admin/disputes"
       assert_includes response.body, "S$40 was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice"
+    end
+  end
+
+  test "HiCoach wins the dispute after staff opened the page: Mark as settled marks nothing, and the S$40 can be sent" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(LOST)
+      CardRefundsJob.perform_now
+      travel 31.minutes
+      press = lambda do |answer, **paid|
+        form = css_select("form[action$='by_hand']").sole
+        button = form.css("button").find { _1.text.start_with?(answer) }
+        hidden = form.css("input[name=seen]").to_h { [ _1["name"], _1["value"] ] }
+        -> { post button["formaction"], params: hidden.merge("note" => "The bank gave it back.", **paid); follow_redirect! }
+      end
+      get "/admin/disagreements"
+      assert_includes response.body, "so the S$40 isn&#39;t sent any more"
+      old_page = press.call("No")
+
+      dispute(WON)
+      old_page.call
+      assert_not CardRefund.sole.settled_by_hand?
+      assert_match "What this page says about the S$40 has changed since you opened it, so nothing was marked. Read it again below.",
+                   css_select("[role=alert], .admin-alert").text
+      assert_select "button", "Send it again"
+
+      press.call("Yes", "paid" => "40.00").call
+      assert CardRefund.sole.settled_by_hand?, "pressed again on the page as it is now"
     end
   end
 

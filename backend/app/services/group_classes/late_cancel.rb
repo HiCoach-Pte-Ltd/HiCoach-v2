@@ -10,12 +10,12 @@ module GroupClasses
   module LateCancel
     # Whether giving up this place now is charged. A payer who never saved a card joined before
     # payments were on, and isn't. A place from the waiting list can be given up free for an hour,
-    # because its student had no other chance to cancel (free_until, GivePlaces). Someone who pays
+    # because its student had no other chance to cancel (GroupClassPlace#free_until, waits_for_notice?). Someone who pays
     # monthly has paid for the class already.
     def self.late?(place, now:)
       group_class = place.group_class
       Payments.on? && !place.monthly && place.payer.airwallex_customer_id.present? && group_class.to_come?(now) &&
-        now > group_class.cancellation_window_closes_at && !(place.free_until && now <= place.free_until)
+        now > group_class.cancellation_window_closes_at && !place.waits_for_notice? && !(place.free_until && now <= place.free_until)
     end
 
     # What giving up this place now costs, in cents; nil when it is free. The student who started the
@@ -99,7 +99,7 @@ module GroupClasses
     def self.waiting_in(classes, now:)
       places = GroupClassPlace.late.where(still_counts: nil).select(:group_class_id)
       classes.where(id: places, status: "open").where("starts_at > ?", now)
-             .includes(:sport, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
+             .includes(:sport, :accepted_no_shows, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
     end
 
     # What the coach reads about one student who cancelled late:
@@ -109,9 +109,11 @@ module GroupClasses
     #             You can't change your answer afterwards.", or nil
     #   choices   [{counts: true, label: "S$50 each, as if Priya came"},
     #              {counts: false, label: "S$60 each, the rate for 2"}], empty with no question
+    # While the place is owed for, the line adds "Not paid yet.", and for a payment they disputed
+    # what the bank did. Not with a question, which is asked before the class.
     # Once the coach has chosen, or has run out of time to, the line says whether they count.
     def self.about(place, asked:, now:)
-      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), (counts_line(place, now) unless asked) ].compact.join(" "),
+      { id: place.id, learner_name: place.learner.name, line: [ paid_line(place), ("#{Details::NOT_PAID}." if !asked && place.owed_to_coach?), (Details.dispute_line(place) unless asked), (counts_line(place, now) unless asked || place.missed_by_coach?) ].compact.join(" "),
         question: (question(place) if asked), answer_by_line: (answer_by_line(place) if asked), choices: asked ? choices(place) : [] }
     end
 
@@ -130,6 +132,8 @@ module GroupClasses
 
     def self.paid_line(place)
       name = Copy.first_name(place.learner.name)
+      return "#{name} cancelled late, but nobody pays for this class." if place.missed_by_coach?
+
       money = Copy.money(Price.place_cents(place))
       return "#{name.upcase_first} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
 

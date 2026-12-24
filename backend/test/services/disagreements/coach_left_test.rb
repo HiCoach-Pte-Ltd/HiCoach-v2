@@ -172,6 +172,10 @@ module Disagreements
       Payments::SendRefund.again!(refunds.sole, by: staff)
       CardRefundsJob.perform_now
       assert_equal [ 13_405 ], @fake.refunds.values.map { _1[:amount_cents] }
+      @fake.refund_becomes(refunds.sole.airwallex_id, "ACCEPTED")
+      CardRefundsJob.perform_now
+      sent = Notification.where(kind: "refund_sent").sole
+      assert_equal [ sarah, "Your lesson on Tue 15 Dec, 10:00 am: S$134.05 was sent back to your card after all. It can take a few days to show." ], [ sent.user, sent.body ]
     end
 
     # The bank's dispute of the whole S$419.26, or how it ended.
@@ -444,7 +448,7 @@ module Disagreements
         # What Sarah paid, HiCoach's fee, what Daniel received.
         assert_equal [ no_longer_paid, no_longer_paid - taken.sum, taken.sum ], before.zip(statement).map { _1 - _2 }
         off = " The S$37.56 HiCoach paid you comes off your wallet." if covered
-        assert_includes line("coach"), "Sarah no longer owes S$40 for this lesson, so it pays you nothing.#{off}"
+        assert_includes line("coach"), "Sarah no longer owes S$40 for this lesson, so you aren't paid that.#{off}"
       end
     end
 

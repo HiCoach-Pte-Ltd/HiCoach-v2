@@ -17,6 +17,7 @@
 #
 # The other side is told in the app only, once for each lesson and once for each weekly lesson
 # (lesson_cancelled_account_off), and by the class notices there are (class_left, class_cancelled).
+# A coach's students are told, on the phone too, of a package that won't renew (package_renewal_off).
 # Someone whose card was charged early for a lesson link they hadn't accepted yet is told that it is credit now
 # (link_money_back), on the phone too.
 # Switching on again brings nothing back.
@@ -351,6 +352,8 @@ module SwitchedOff
                       data: { **data, line: (line if user == about.payer) }.compact)
       end
       LessonLinks::MoneyBack.tell(others)
+      child = OtherParents::Child.new(learner: about.learner, payer: about.payer, coach: about.coach_profile, times: [ starts_at ])
+      OtherParents.tell("cancelled", [ child ], lesson: (lessons.first unless series), series: series, weekly: !series.nil? || nil)
     end
 
     def leave_classes
@@ -360,7 +363,12 @@ module SwitchedOff
         one(mine.first, mine.first.group_class.coach_profile) do
           mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) && off?(_1) }
           mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-          tell_left(mine.first) if mine.any?
+          next if mine.empty?
+
+          tell_left(mine.first)
+          OtherParents.tell_of_class("cancelled", mine.first.group_class,
+                                     mine.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) },
+                                     weekly: mine.first.group_class.weekly? || nil)
         end
       end
       @booked.months.each { stop(_1) }
@@ -386,12 +394,25 @@ module SwitchedOff
       GroupClasses::PayMonth.release(month.intent_id) if stopped
     end
 
-    # One statement, so the accounts are read as it runs: a package of one that is on again keeps renewing.
+    # The accounts are read as the packages are locked: a package of one that is on again keeps renewing.
     def stop_renewing
       shut = Identity::Access.shut.select(:id)
       packages = @booked.renewing
-      packages.where(payer_id: shut).or(packages.where(coach_profile_id: CoachProfile.where(user_id: shut).select(:id)))
-              .update_all(auto_renew: false, updated_at: @now)
+      packages = packages.where(payer_id: shut).or(packages.where(coach_profile_id: CoachProfile.where(user_id: shut).select(:id)))
+      stopped = PackagePurchase.transaction do
+        packages.lock.pluck(:id).tap { |ids| PackagePurchase.where(id: ids).update_all(auto_renew: false, updated_at: @now) }
+      end
+      PackagePurchase.where(id: stopped).includes(:package, :credit_batch, :card_disputes, :payer, :sport, coach_profile: :user).find_each do |purchase|
+        one(purchase) { tell_not_renewing(purchase) }
+      end
+    end
+
+    # Only of one that would have renewed. The words don't say that the coach's account was switched off.
+    def tell_not_renewing(purchase)
+      return if Identity::Access.refused?(purchase.payer) || !Packages::Renew.switchable?(purchase, now: @now)
+
+      Notify.record(user: purchase.payer, kind: "package_renewal_off",
+                    data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours, sport_name: purchase.sport.name })
     end
 
     def tell_left(place)
@@ -438,9 +459,9 @@ module SwitchedOff
               Payments::Charge.still_to_charge(payer: user, now: now)
     # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
     lessons.reject! { Payments::TakenEarly.waiting(_1) }
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
+    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
-                            .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
+                            .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge || GroupClasses::WasHeld.unknown?(_1.group_class) }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
         cents: Lessons::Payment.new(lesson, now: now, credit: (yield lesson if block_given?)).card_cents, lesson: lesson, subject: lesson }
@@ -490,8 +511,12 @@ module SwitchedOff
       end
 
       # The charging job waits for it too: if the coach didn't show up, nobody is paid for it.
-      if subject.no_show_report&.waiting?
+      if NoShows.waiting?(subject)
         raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that #{what}. HiCoach can pay the coach once it is settled."
+      end
+
+      if place && subject.group_class.waiting_weather_report
+        raise Admin::Refused, "A weather report is waiting for an answer on that class. HiCoach can pay the coach once it is settled."
       end
 
       charge = if place
@@ -499,7 +524,7 @@ module SwitchedOff
       else
         # As CardChargesJob#finish_lessons: credit bought since booking is used first.
         if subject.status == "confirmed"
-          Credits::Settle.new(subject, now: now).call
+          Credits::Settle.new(subject, now: now, at_the_end: true).call
           subject.update!(status: "completed")
         end
         Payments::Unpaid.record(subject, nil, now: now, reason: REASON)

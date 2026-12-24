@@ -33,7 +33,7 @@ module Identity
 
     # The job's work. The test server's sample people have made-up addresses (Emails.sample?).
     def self.send_code(email)
-      user = User.find_by(email: EmailCodes.normal(email))
+      user = Access.by_email(email)
       if user && resettable?(user) && !Access.refused?(user) && !Emails.sample?(user)
         EmailCodes.send_to(user.email, purpose: PURPOSE, name: user.name)
       else
@@ -56,7 +56,7 @@ module Identity
       user = User.transaction do
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
-        user = User.find_by(email: EmailCodes.normal(email)) or next
+        user = Access.by_email(email) or next
         next user if Access.refused?(user)
 
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
@@ -80,7 +80,7 @@ module Identity
       raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
     end
 
-    # Closes the chats open in the sign-ins that just ended. The reset already stands, so one that can't be
+    # Closes the chats open in the sign-ins that just ended. What ended them already stands, so one that can't be
     # closed is reported and stops nothing.
     def self.cut_live(user)
       Chat::Live.cut(user)
@@ -95,6 +95,6 @@ module Identity
     rescue StandardError => e
       Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
     end
-    private_class_method :resettable?, :cut_live
+    private_class_method :resettable?
   end
 end

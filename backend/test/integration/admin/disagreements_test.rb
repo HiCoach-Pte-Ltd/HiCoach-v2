@@ -95,6 +95,16 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "a lesson whose card said no shows what is still owed, until it is paid" do
+    sign_in_staff
+    disagreement
+    assert_not_includes page, "not paid yet"
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lesson.payer, amount_cents: 8000, reason: "declined")
+    assert_match(/nothing charged to a card ·\s+S\$80 not paid yet ·/, page)
+    owed.update!(paid_at: Time.current, paid_to: "hicoach")
+    assert_not_includes page, "not paid yet"
+  end
+
   test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
     sign_in_staff
     disagreement
@@ -320,6 +330,26 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes CGI.unescapeHTML(response.body), "S$36 is being sent back to the card again."
     assert_equal "starting", refund.reload.status
     assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
+  end
+
+  test "a distance charge that couldn't go back to the card is listed, and an approver sends it again" do
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 9000,
+                                  charged_cents: 9000, intent_id: "int_left", settled_at: Time.current)
+    left = LeftOverPayment.record(payment, 1000, LeftOverPayment::DISTANCE)
+    left.card_refund.update!(status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    assert_includes Nokogiri::HTML(page).text.squish, "S$10 to Lisa Moh's card, taken before the lesson with Daniel Reyes on Thu 10 Dec 2026, 10:00 am " \
+                                                      "(the distance charge: no trip was made, so nobody has earned it). The coach was never paid it."
+    assert_asks refund_again_admin_left_over_payment_path(left), "Send S$10 back to Lisa Moh's card again? It can't be taken back."
+    post refund_again_admin_left_over_payment_path(left)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$10 is being sent back to the card again."
+    assert_equal "starting", left.card_refund.reload.status
+    # Staff can't also mark it as settled by hand.
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "Lisa Moh's S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
+    assert_not left.reload.settled?
   end
 
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do

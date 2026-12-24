@@ -59,8 +59,8 @@ module Disagreements
 
       # The lesson's own card payment, and the packages its credit was bought in, for a coach who has left (GiveBack).
       refunds = @disagreement.card_refunds.includes(package_purchase: :card_disputes).to_a
-      payments = lesson.card_payments.includes(:card_refunds, :card_disputes).to_a
-      refunds += payments.flat_map(&:card_refunds)
+      payments = lesson.card_payments.includes(:card_refunds, :card_disputes, :left_over_payment).to_a
+      refunds += payments.flat_map(&:earned_refunds)
       disputes = (payments + refunds.filter_map(&:package_purchase)).flat_map(&:card_disputes)
       # Sent again, it would send all of it; settled by hand, staff know what went.
       if refunds.any? { _1.failed? && !_1.settled_by_hand? }

@@ -76,7 +76,7 @@ class CardDispute < ApplicationRecord
 
   # What of refunded_cents was off the coach already, for a refund of HiCoach's own that failed and that it stands in for
   # (stood_in_cents, set as staff record it). Nothing any more once that one turns out to have gone through.
-  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.card_refunds.select(&:failed?).sum(&:amount_cents) ].min
+  def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.earned_refunds.select(&:failed?).sum(&:amount_cents) ].min
 
   def newly_refunded_cents = refunded_cents - stands_in_cents
 
@@ -112,6 +112,9 @@ class CardDispute < ApplicationRecord
   # Still open, though Airwallex may never say how it ends: an enquiry that was answered, or that ran out of time.
   def may_never_end? = !over? && (status == "EXPIRED" || (stage == "RFI" && status == "CHALLENGED"))
 
+  # Won, or dropped by the bank: the money is HiCoach's again.
+  def returned? = RETURNED_STATUSES.include?(status)
+
   # Of a payment that never became a package or a paid month: the money goes back to the card (Packages::Buy.send_back,
   # GroupClasses::PayMonth.after_failing), and nothing of it was ever the coach's.
   def nothing_bought? = !card_payment && !paid.paid?
@@ -129,7 +132,7 @@ class CardDispute < ApplicationRecord
   def standing
     case status
     when "REQUIRES_RESPONSE" then stage == "RFI" ? "The bank is asking for information" : "Needs HiCoach's answer"
-    when "CHALLENGED" then "Answered, waiting for the bank"
+    when "CHALLENGED" then ended_by_hand? ? "Answered" : "Answered, waiting for the bank"
     when "PENDING_CLOSURE" then "Airwallex is reviewing it"
     when "PENDING_DECISION" then "The card network is deciding"
     # shortcut: Airwallex's pages differ on whether accepting an enquiry (RFI) refunds the student by itself, so staff look; say which once it is tried.

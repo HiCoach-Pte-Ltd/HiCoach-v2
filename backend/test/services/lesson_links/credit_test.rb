@@ -31,7 +31,7 @@ module LessonLinks
     end
 
     def page(link, user = lisa, at: now) = Page.new(link.reload, user, now: at)
-    def confirm(link) = Confirm.new(link, lisa, now: now).call
+    def confirm(link) = travel_to(now) { Confirm.new(link, lisa, now: now).call }
 
     def refusal_code
       yield
