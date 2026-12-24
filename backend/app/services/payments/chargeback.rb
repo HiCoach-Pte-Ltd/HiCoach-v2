@@ -76,8 +76,8 @@ module Payments
       open = disputes.reject(&:over?)
       taken = disputes.select(&:money_taken?)
       # A package's disputes can be the same money twice.
-      bought = paid.is_a?(PackagePurchase) && paid.paid?
-      gave = bought ? ::Packages::Chargeback.bank_cents(paid, taken) : taken.sum(&:amount_cents)
+      bought = disputes.filter_map(&:package_purchase).find(&:paid?)
+      gave = bought ? ::Packages::Chargeback.bank_cents(bought, taken) : taken.sum(&:amount_cents)
       bank = "The bank gave #{name} #{Copy.money(gave)} of this payment back"
       if open.any?
         # An old enquiry beside a dispute that is lost.
@@ -93,7 +93,7 @@ module Payments
 
       # Accepting an enquiry (RFI) means that HiCoach refunds it there.
       if disputes.any? { _1.accepted_enquiry? || _1.refunded_cents.positive? }
-        whole = bought ? ::Packages::Chargeback.paid_cents(paid) : (refund.card_payment ? paid.charged_cents : paid.taken_cents)
+        whole = bought && bought == paid ? ::Packages::Chargeback.paid_cents(paid) : (refund.card_payment ? paid.charged_cents : paid.taken_cents)
         # Beside another dispute of the payment that the bank won.
         return "#{bank}, which is all of it, so the #{sum} isn't sent any more." if gave >= whole
         return "#{name} already got all of this payment back, so the #{sum} isn't sent any more." if (disputes.sum(&:refunded_cents) + gave) >= whole
@@ -105,18 +105,37 @@ module Payments
       end
       return if taken.empty?
 
-      if taken.first.card_payment
-        covered = held(paid).include?(refund) ? paid.card_disputes.sum { from_held_cents(_1) } : beyond_coach(paid)
-      # All of it was the student's, so what the bank gave back is part of the refund.
-      elsif taken.first.nothing_bought? then covered = taken.sum(&:amount_cents)
-      # The distance charge of a payment that became credit (TakenEarly): it went back with the rest.
-      elsif paid.is_a?(CardPayment) && taken.sum(&:amount_cents) >= paid.charged_cents then covered = refund.amount_cents
+      # Nothing was bought: all of it was the student's, so what the bank gave back is part of the refund. So is the
+      # distance charge of a payment that became credit (TakenEarly): it went back with the rest.
+      if taken.first.card_payment || taken.first.nothing_bought? || (paid.is_a?(CardPayment) && gave >= paid.charged_cents)
+        covered = covered_cents(refund)
+      # Given back for a lesson its credit paid for: the student doesn't owe that credit then (Packages::Chargeback).
+      elsif refund.disagreement_id && ::Packages::Chargeback.whole?(paid, taken)
+        return "#{bank}, which is all of it, so the #{sum} isn't sent any more."
       else return "#{bank}, so #{sum} can't be sent from here. Settle by hand what is still #{name}'s."
       end
       return if covered.zero?
 
       left = refund.amount_cents - covered
       left.positive? ? "#{bank}. #{Copy.money(left)} of the #{sum} is still #{name}'s, so settle that by hand." : "#{bank}, so the #{sum} isn't sent any more."
+    end
+
+    # How much of a refund the bank's money makes up for, as far as is known.
+    def self.covered_cents(refund)
+      paid, taken = refund.paid, disputes_of(refund.paid).select(&:money_taken?)
+      bought = taken.filter_map(&:package_purchase).find(&:paid?)
+      return ::Packages::Chargeback.bank_cents(bought, taken) if bought
+      return taken.sum(&:amount_cents) unless refund.card_payment
+
+      held(paid).include?(refund) ? paid.card_disputes.sum { from_held_cents(_1) } : beyond_coach(paid)
+    end
+    private_class_method :covered_cents
+
+    # What staff most likely paid when they settle it by hand: what the bank's money leaves of it, or all of it when it
+    # leaves nothing, for then they paid before the bank did.
+    def self.still_theirs_cents(refund)
+      left = refund.amount_cents - covered_cents(refund)
+      left.positive? ? left : refund.amount_cents
     end
 
     # Whether staff can mark it settled by hand (SendRefund.by_hand!): not while a dispute that will end is open, when the
@@ -156,11 +175,17 @@ module Payments
 
       off = taken.sum(&:taken_cents)
       # Of the refund, HiCoach made up a part to the coach (Disagreements::MakeUp), and the bank then took that from the coach.
-      made_up = paid.lesson&.disagreement&.made_up_cents.to_i
-      again = made_up.positive? ? (off + paid.earned_refunds.sum(&:amount_cents) - paid.earned_from_cents).clamp(0, made_up) : 0
+      made_up = made_up(paid)
+      again = made_up.positive? ? (off + coach_gave_back(paid) - paid.earned_from_cents).clamp(0, made_up) : 0
       beyond - off + again
     end
     private_class_method :beyond_coach
+
+    # What of a lesson's or place's payment went back to the card, and came off the coach for it.
+    def self.coach_gave_back(payment) = hicoach_paid?(payment) ? 0 : payment.earned_refunds.sum(&:amount_cents)
+
+    # What of that HiCoach made up to the coach. What a package gave back (Disagreements::GiveBack) isn't this payment's.
+    def self.made_up(payment) = [ payment.lesson&.disagreement&.made_up_cents.to_i, coach_gave_back(payment) ].min
 
     # What of a payment nobody earned, and HiCoach holds until it has gone back: what a lesson didn't cost (LeftOverPayment,
     # or its refund once it goes back to the card), or what goes back to the card after a class (ClassCharge).
@@ -233,7 +258,7 @@ module Payments
 
     # What the bank has now of what HiCoach still held of a payment, and of each other refund that failed: { LeftOverPayment
     # or CardRefund => cents }. What waits for staff comes first, then what they settled last. A refund settled before the
-    # bank took the money was given to the student another way.
+    # bank took the money was given to the student another way, and so was what staff said HiCoach paid of it.
     # Not for a package or a month that was paid: there staff judge themselves what is still the student's.
     def self.bank_has(paid)
       return {} unless paid && (paid.is_a?(CardPayment) || !paid.paid?)
@@ -245,14 +270,14 @@ module Payments
       if paid.is_a?(CardPayment)
         gone = disputes.sum { from_held_cents(_1) }
         since = disputes.select { _1.money_taken? || _1.refunded_cents.positive? }.map { taken_at(_1) }.min
-        held(paid).sort_by(&latest).each { |each| gone -= has[each] = [ gone, since ? each.held_at(since) : 0 ].min }
+        held(paid).sort_by(&latest).each { |each| gone -= has[each] = [ gone, since ? each.held_at(since) : 0, each.amount_cents - each.try(:hicoach_paid_cents).to_i ].min }
       end
       used = 0
       paid.card_refunds.select { _1.failed? && !has.key?(_1) }.sort_by(&latest).each do |refund|
-        there = taken.select { |dispute| refund.settled_at.nil? || taken_at(dispute) <= refund.settled_at }
+        there = taken.select { |dispute| refund.settled_at.nil? || (dispute.taken_at || dispute.opened_at) <= refund.settled_at }
         # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
         beyond = there.sum { _1.amount_cents - from_held_cents(_1) - (hicoach_paid?(paid) ? 0 : _1.taken_cents) }
-        used += has[refund] = (beyond - used).clamp(0, refund.amount_cents)
+        used += has[refund] = (beyond - used).clamp(0, refund.amount_cents - refund.hicoach_paid_cents.to_i)
       end
       has
     end
@@ -263,7 +288,7 @@ module Payments
     def self.note(dispute)
       return nothing_bought_note(dispute) if dispute.nothing_bought?
       return for_nothing_note(dispute) if dispute.card_payment&.paid_for_nothing?
-      return ([ wallet_note(dispute), held_note(dispute) ].compact.join("; ") if dispute.refunded_cents.positive?) unless dispute.money_taken?
+      return [ (wallet_note(dispute) if dispute.refunded_cents.positive?), held_note(dispute), cover_gone_note(dispute) ].compact.join("; ").presence unless dispute.money_taken?
 
       paid = dispute.paid
       by_hand, others = paid.card_refunds.partition(&:settled_by_hand?)
@@ -286,12 +311,29 @@ module Payments
       end
       return [ settle, ("#{twice}: look at it by hand" if twice), hand ].compact.join("; ") if settle
 
-      [ wallet_note(dispute), twice, *shared_note(dispute, failed, (by_hand + waiting - of_held).sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
+      # One HiCoach pays itself never came off the coach.
+      settled = by_hand + (hicoach_paid?(paid) ? [] : waiting) - of_held
+      [ wallet_note(dispute), twice, *shared_note(dispute, failed, settled.sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
     end
 
-    # A refund staff had settled by hand: with it and the bank's money the student can have it twice.
+    # Refunds staff had settled by hand. When HiCoach paid one, the student can have it twice with the bank's money. When
+    # the bank's money covered it, they have it once, or not at all if the bank didn't give it to them.
     def self.by_hand_note(refunds)
-      "#{Copy.money(refunds.sum(&:amount_cents))} was already settled by hand (see Disagreements): check that nobody got it twice" if refunds.any?
+      paid = refunds.sum { _1.hicoach_paid_cents || _1.amount_cents }
+      covered = refunds.sum(&:amount_cents) - paid
+      [ ("#{Copy.money(paid)} was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice" if paid.positive?),
+        ("#{Copy.money(covered)} was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them" if covered.positive?)
+      ].compact.join("; ").presence
+    end
+
+    # Staff settled a refund because the bank's money covered it, and then HiCoach won that money back: nobody has paid it.
+    def self.cover_gone_note(dispute)
+      paid = dispute.paid
+      return unless dispute.over? && CardDispute::TAKEN_STAGES.include?(dispute.stage) && paid.card_disputes.none?(&:money_taken?)
+
+      refunds = paid.is_a?(PackagePurchase) ? paid.all_refunds : paid.card_refunds
+      cents = refunds.select(&:settled_by_hand?).sum { _1.amount_cents - (_1.hicoach_paid_cents || _1.amount_cents) }
+      "#{Copy.money(cents)} was settled because the bank's money covered it, and the bank gave that back: pay #{Copy.first_name(paid.payer.name)}" if cents.positive?
     end
 
     # Refunds Airwallex doesn't have yet. The bank has the payment, so the next run (CardRefundsJob) doesn't send them.
@@ -706,9 +748,7 @@ module Payments
     # a refund that was too much is with the coach again (Disagreements::MakeUp).
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      refunded = self.class.hicoach_paid?(payment) ? 0 : payment.earned_refunds.sum(&:amount_cents)
-      made_up = payment.lesson&.disagreement&.made_up_cents.to_i
-      [ payment.earned_from_cents - refunded + made_up + others, 0 ].max
+      [ payment.earned_from_cents - self.class.coach_gave_back(payment) + self.class.made_up(payment) + others, 0 ].max
     end
   end
 end

@@ -2,7 +2,8 @@
 # the student (Disagreements::GiveBack), or to the card a month of a weekly class was paid with,
 # because the coach cancelled a class of it and no later month is left to take it off
 # (GroupClasses::Subscriptions), or to the card a package was paid with, because its coach was
-# removed with some of its credit unused (Packages::PayBack), or because part of the money paid for nothing
+# removed with some of its credit unused (Packages::PayBack), or because HiCoach decided a disagreement about a lesson
+# that credit had paid for, with a coach who has left (disagreement), or because part of the money paid for nothing
 # (LeftOverPayment). Payments::SendRefund asks Airwallex for it.
 #
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
@@ -11,7 +12,8 @@
 # - failed: it didn't go through; failure_reason is Airwallex's reason, or that the student disputed the payment with
 #   their bank before it was sent. Staff send it again from the Disagreements page, or from the removed coach's page,
 #   with a new request_id once Airwallex has had it. Or they settle it by hand and say so (settled_by, settled_at,
-#   settled_note: what they checked at Airwallex). It stays failed, since the card never got it from here, but is
+#   settled_note: what they checked at Airwallex; hicoach_paid_cents: how much of it the student got from HiCoach;
+#   the bank's money covers the rest). It stays failed, since the card never got it from here, but is
 #   never sent again and waits for nobody. Marking it moves no money.
 #
 # by_hand_cents: how much of what went back at Airwallex without HiCoach this refund already takes into account
@@ -26,6 +28,7 @@ class CardRefund < ApplicationRecord
   belongs_to :card_payment, optional: true
   belongs_to :class_month, optional: true
   belongs_to :package_purchase, optional: true
+  belongs_to :disagreement, optional: true
   belongs_to :settled_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
   has_one :left_over_payment, dependent: :nullify
@@ -69,7 +72,7 @@ class CardRefund < ApplicationRecord
           "It is the student's, unless they got it already"
     # shortcut: a distance charge's refund (LeftOverPayment) isn't split but gets smaller, because a second part would count as
     # what was earned. What staff had settled of it is then only in the reason; split it once more than one can be linked.
-    return update!(amount_cents: had, settled_at: nil, settled_by: nil, settled_note: nil, failure_reason: why) if had == amount_cents || left_over_payment
+    return update!(amount_cents: had, settled_at: nil, settled_by: nil, settled_note: nil, hicoach_paid_cents: nil, failure_reason: why) if had == amount_cents || left_over_payment
 
     paid.card_refunds.create!(amount_cents: had, status: "failed", failure_reason: why, created_at: created_at)
     update!(amount_cents: amount_cents - had)
@@ -96,6 +99,9 @@ class CardRefund < ApplicationRecord
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id
   def paid = card_payment || class_month || package_purchase
+
+  # Where it goes back to: PayNow has no card.
+  def goes_to = package_purchase&.paynow? ? "bank account" : "card"
 
   # Staff read "given back" only once it is: "standing" says how far it has come.
   def label = done? ? "Given back to the card" : "To go back to the card"

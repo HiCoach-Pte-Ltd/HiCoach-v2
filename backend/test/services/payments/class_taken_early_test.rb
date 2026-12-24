@@ -297,7 +297,7 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
       assert_empty part.("LOST")
       travel 1.day
       @bank.refund_in_web_app(payment.intent_id, gives) if gives.positive?
-      Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "Checked at Airwallex", by: approver, now: Time.current)
+      Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "Checked at Airwallex", hicoach_paid_cents: 3000 - refunds.first, by: approver, now: Time.current)
       back = refunds.first
       assert_match(/\A#{Regexp.escape(Copy.money(back))} came back from the bank/, part.("WON").sole)
       assert_empty part.("WON")
@@ -327,7 +327,7 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     bank.("dst_1", "LOST", 1000)
     bank.("dst_2", "LOST", 500)
     travel 1.day
-    Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "S$15 by PayNow", by: approver, now: Time.current)
+    Payments::SendRefund.by_hand!(payment.card_refunds.sole, note: "S$15 by PayNow", hicoach_paid_cents: 1500, by: approver, now: Time.current)
     bank.("dst_2", "WON", 500)
     waiting = -> { CardRefund.waiting_for_staff.pluck(:amount_cents) }
     assert_equal [ 1500 ], waiting.call
