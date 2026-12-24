@@ -2860,6 +2860,7 @@ Parents and children (piece 4; Joshua's answers of 9 Dec 2026). The examples: Li
 - The coach's lesson page names the parent who did it (Recommended: Claude's choice, 23 Dec 2026): "New time Tom asked for", "Tom cancelled at 9:08 am today".
 - The birth year is asked wherever a new child is added (Decided): on a lesson link for a child, when joining a group class for a child, on the booking page and on "Your children". It is required for a new child.
 - Removing a parent (Decided, 9 Dec 2026): the parent who sent the link can remove the parent who joined through it, so Lisa can remove Tom, for example when the link went to the wrong person. Each parent can remove only themself otherwise: Tom can't remove Lisa.
+- A parent added by a parent who was removed (question P20): Tom adds Mei, and Lisa removes Tom. Mei stays, and Lisa now has the button to remove Mei too. Nobody is removed without Lisa pressing it.
 - How many parents (Decided, 9 Dec 2026): a child can have up to 4 parents, each added with their own link.
 - A parent whose account is closed or switched off is left out of the child's parents, doesn't count towards the 4, and isn't named to a coach as one who is told. Nobody is told why. Switched on again, they are a parent as before, even if others joined meanwhile. Recommended: Claude's choice, 23 Dec 2026.
 - Fixing a child (Decided): a parent can change a child's name and birth year at any time. A child who has never had a lesson or class booked can be removed. A child with lessons can't be removed, so the coach's records stay whole.
