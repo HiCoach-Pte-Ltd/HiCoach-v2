@@ -1,7 +1,8 @@
 module Payments
   # Lets a hold go: the payment is cancelled at Airwallex and nothing is taken from the card (spec,
   # "What happens to the held amount"). A hold that never reached Airwallex just closes. Money already taken is never
-  # let go: it stays with a lesson that goes ahead, and becomes credit for one that doesn't (TakenEarly).
+  # let go: it stays with a lesson that goes ahead, and becomes credit for one that doesn't (TakenEarly). For a place in a
+  # class with nothing to pay it is staff's to settle (LeftOverPayment), so the class is settled without it.
   class ReleaseHold
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
     # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
@@ -21,6 +22,7 @@ module Payments
       @payment
     rescue Unavailable
       # Airwallex won't cancel a payment whose money it took.
+      return @payment if left_to_staff?
       raise unless (TakenEarly.for?(@payment.subject) || disputed_and_owed?) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
 
       Sync.new(@payment, now: @now).call
@@ -36,6 +38,32 @@ module Payments
     private
 
     def disputed_and_owed? = @set_aside && @payment.subject.unpaid_charge && @payment.with_the_bank?
+
+    # Whether Airwallex took it for a place in a class that has nothing to pay: staff then have it on their list, also when
+    # HiCoach had it as held, because Airwallex's message was lost.
+    def left_to_staff?
+      return false unless @payment.intent_id && nothing_to_pay?(@payment.subject)
+
+      intent = Payments.gateway.intent(@payment.intent_id)
+      return false unless intent.status == "SUCCEEDED"
+
+      @payment.with_lock do
+        next unless CardPayment::OPEN_STATUSES.include?(@payment.status)
+
+        LeftOverPayment.record(@payment, @payment.charged_cents || intent.amount_cents, LeftOverPayment::ONLY_HELD)
+        @payment.left_to_staff!(now: @now)
+        Rails.logger.error("Payment #{@payment.id}: Airwallex took money for a place in a class that has nothing to pay: staff must look at it.")
+      end
+      true
+    end
+
+    # Not one that is still being joined or given: the class it is for is ahead.
+    def nothing_to_pay?(place)
+      return false unless place.is_a?(GroupClassPlace) && place.unpaid_charge.nil?
+      return false if %w[paying giving].include?(place.status) && place.group_class.status == "open"
+
+      place.monthly || !place.to_pay? || GroupClasses::Price.place_cents(place).zero?
+    end
 
     def let_go
       @payment.with_lock do
