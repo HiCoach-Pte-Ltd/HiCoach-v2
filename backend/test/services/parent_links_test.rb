@@ -230,6 +230,19 @@ class ParentLinksTest < ActiveSupport::TestCase
 
   # P53 (waits for Joshua): a shut co-parent doesn't count, so a parent leaving by themselves can't
   # strand a child with nobody. The only open parent follows the only-parent rule.
+  test "a class place holds a co-parent while it is still being paid for or given to them, not once it is let go" do
+    join
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", starts_at: t("2026-12-20 10:00"),
+                                     ends_at: t("2026-12-20 11:00"), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1)
+    place = GroupClassPlace.create!(group_class: group_class, learner: chloe, payer: tom, status: "paying")
+    %w[paying giving confirmed].each do |status|
+      place.update!(status: status)
+      assert_not Children.removable?(tom, chloe, now: now), status
+    end
+    place.update!(status: "cancelled")
+    assert Children.removable?(tom, chloe, now: now)
+  end
+
   test "a co-parent leaving can't strand an unused child whose only other parent is shut" do
     join
     ethan = Children.add(lisa, name: "Ethan", birth_year: Children.years(now).first, now: now)

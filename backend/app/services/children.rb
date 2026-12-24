@@ -159,7 +159,8 @@ module Children
   def self.owes_ahead?(user, child, now)
     Lesson.where(learner_id: child.id, payer_id: user.id, status: Lesson::OPEN_STATUSES).where("ends_at > ?", now).exists? ||
       RecurringSeries.where(learner_id: child.id, payer_id: user.id, status: SERIES_RUNNING).exists? ||
-      GroupClassPlace.confirmed.where(learner_id: child.id, payer_id: user.id)
+      # Also one whose payment their bank is still approving: their card is charged once it does.
+      GroupClassPlace.where(status: %w[confirmed paying giving], learner_id: child.id, payer_id: user.id)
                      .where(group_class_id: GroupClass.where.not(status: "cancelled").where("ends_at > ?", now)).exists? ||
       GroupClassMember.confirmed.where(learner_id: child.id, payer_id: user.id)
                       .joins(:group_class_series).exists?(group_class_series: { status: "active" })
