@@ -253,7 +253,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
   test "where payouts can be sent, the wallet shows the bank account they go to" do
     with_payments do
       body = wallet_at("2026-12-12 08:45")
-      assert_equal({ "needed" => false, "line" => "Paid to your DBS / POSB account ending 4321." }, body["bank_account"])
+      assert_equal({ "needed" => false, "line" => "Withdrawals go to your DBS / POSB account ending 4321." }, body["bank_account"])
       assert_nil body["notice"]
 
       travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }

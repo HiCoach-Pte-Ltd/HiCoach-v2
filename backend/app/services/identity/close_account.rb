@@ -23,7 +23,7 @@ module Identity
     KEPT = [
       "Your name and email stay on your lessons and money records for 7 years, because the law requires it. The people you had lessons or chats with still see your name there.",
       "Chat messages are deleted 2 years after they were sent.",
-      "Reports and blocks in your chats are deleted 2 years after your account closes."
+      "Reports, and blocks in your chats, are deleted 2 years after your account closes."
     ].freeze
     # What the person can and can't do afterwards.
     AFTER = [ "You are signed out on every phone and browser. This account can't be opened again.",

@@ -210,14 +210,14 @@ module Coach
         line: "Withdraw by #{Copy.day_time(by)} to be paid on #{Copy.day(on + 1)}." }
     end
 
-    # Where payouts go: nil where payments are off; else the coach's bank account ("Paid to your
-    # DBS / POSB account ending 4321.") or, with needed true, a line asking for one.
+    # Where payouts go: nil where payments are off; else the coach's bank account ("Withdrawals
+    # go to your DBS / POSB account ending 4321.") or, with needed true, a line asking for one.
     def bank_account
       return nil unless Payments.on?
 
       return { needed: true, line: BANK_NEEDED } unless account
 
-      { needed: false, line: "Paid to your #{account.line}.#{" #{changed_line}" if account.waits?(@now)}" }
+      { needed: false, line: "Withdrawals go to your #{account.line}.#{" #{changed_line}" if account.waits?(@now)}" }
     end
 
     # Read once: every line about when it is paid asks for it.
