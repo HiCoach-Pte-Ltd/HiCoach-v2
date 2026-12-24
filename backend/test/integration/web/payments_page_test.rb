@@ -56,6 +56,8 @@ class WebPaymentsPageTest < ActionDispatch::IntegrationTest
   test "printed, the page's heading has no band behind it" do
     print = Rails.root.join("app/assets/stylesheets/web.css").read[/^@media print \{.*?^\}/m]
     assert_match(/\.web-band, \.web-head \{ background: none; \}/, print)
+    # Stronger than the light colours a coach's page gives its line, rating and marks in the band.
+    assert_match(/\.web-head \* \{ color: var\(--ink\) !important; \}/, print)
   end
 
   test "each login reads its own: a child's other parent sees nothing of what the first paid" do
