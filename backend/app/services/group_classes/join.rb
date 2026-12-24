@@ -47,6 +47,12 @@ module GroupClasses
     # Gives up what this account started and didn't finish: no place, and the holds are let go.
     def self.let_go(group_class, user, now:) = new(group_class, user, now: now).let_go
 
+    # When an account that hasn't finished joining is let go (ClassPaymentsJob): 15 minutes after the last thing it did.
+    # places: those it is joining with.
+    def self.finish_by(places)
+      [ *places.map(&:updated_at), CardPayment.where(group_class_place: places).maximum(:updated_at) ].compact.max + CardHoldsJob::LEFT_BEHIND_AFTER
+    end
+
     # The learners with a place in this class now: for a weekly class, those who are also members, as joining counts
     # them (someone in this week only, from the waiting list, can still join). The class screen marks them.
     def self.in_ids(group_class)
