@@ -192,6 +192,11 @@ module Payments
   # (docs/deploy/staging.md, "Google Pay").
   def self.google_pay? = on? && ENV["AIRWALLEX_GOOGLE_PAY"] == "1"
 
+  # The same two in the phone app, which needs set-up of its own (docs/deploy/joshua-steps.md, AA): Google's yes to
+  # the Android app, and Apple's Merchant ID for the iPhone app (nil until there is one).
+  def self.app_google_pay? = on? && ENV["AIRWALLEX_APP_GOOGLE_PAY"] == "1"
+  def self.app_apple_merchant_id = (ENV["AIRWALLEX_APPLE_MERCHANT_ID"].presence if on?)
+
   # Whether a package can be paid for by PayNow (Packages::PayNow). Off until PayNow is active on the Airwallex
   # account and has been tried there (docs/deploy/staging.md, "PayNow"). A payment already open is still
   # finished after it is switched off.

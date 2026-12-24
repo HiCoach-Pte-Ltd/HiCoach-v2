@@ -709,6 +709,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 | `LOAD_BALANCER_IPS` | The front door's two fixed addresses, the IPv6 one as a `/64`. The workflow looks them up |
 | `AIRWALLEX_LIVE` | `1` |
 | `AIRWALLEX_APPLE_PAY`, `AIRWALLEX_GOOGLE_PAY`, `AIRWALLEX_PAYNOW` | `0` until each is set up in the real account (step 6), then `1`: `LIVE_APPLE_PAY`, `LIVE_GOOGLE_PAY`, `LIVE_PAYNOW` |
+| `AIRWALLEX_APP_GOOGLE_PAY`, `AIRWALLEX_APPLE_MERCHANT_ID` | Left out. They are for Google Pay and Apple Pay inside the apps, after the first release (`joshua-steps.md`, AA) |
 | `MEDIA_BUCKET`, `MEDIA_SIGNER` | `hicoach-live-media`, and the server's own account |
 | `FCM_PROJECT` | The test site's: the phone apps are built with it |
 | `GOOGLE_CLIENT_IDS`, `GOOGLE_WEB_CLIENT_ID` | The test site's own: the phone apps sign in with that web client, so a new one would be refused |
