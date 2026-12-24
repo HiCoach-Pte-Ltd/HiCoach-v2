@@ -16,6 +16,7 @@
   <%= link_to "Their lessons", admin_lessons_path(person: user.id) %> ·
   <%= link_to "Their chats", admin_chats_path(view: "all", person: user.id) %> ·
   <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(@coach.created_at) %></p>
+<%= render "admin/shared/shared_whatsapp", user: user %>
 <% if (unanswered = Admin::SignIns.unanswered_line(user)) %><p class="admin-hint"><%= unanswered %></p><% end %>
 <% bank_account = @coach.bank_accounts.current.first %>
 <p class="admin-hint">Payouts go to: <%= bank_account ? "#{bank_account.line} (added #{sg_time(bank_account.created_at)})" : "no bank account yet" %>.
@@ -78,6 +79,14 @@
   <% end %>
   <p class="admin-hint">Why one failed or is held back, and the buttons for it, are on <%= link_to "Payouts", admin_payouts_path %>.</p>
 </section>
+
+<% if @coach.bio.present? %>
+  <section class="admin-card" id="about">
+    <h2 class="admin-subtitle">About</h2>
+    <p class="admin-text"><%= @coach.bio %></p>
+    <p class="admin-hint">Anyone who opens the booking page reads this. The coach changes it in the coach app.</p>
+  </section>
+<% end %>
 
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Badge</h2>
@@ -297,3 +306,5 @@
 <%= render "admin/shared/phone_notices", user: user %>
 
 <%= render "admin/shared/sign_ins", user: user %>
+
+<%= render "admin/shared/data_copy", user: user %>

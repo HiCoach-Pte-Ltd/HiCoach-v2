@@ -2,9 +2,9 @@
 <h1 class="admin-title">Staff</h1>
 <p class="admin-hint">Only the people here can sign in, with their @<%= StaffMember.domain %> Google account.
   Removing someone signs them out at their next click.</p>
-<p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts, decide disagreements, send a failed refund
-  again or settle it by hand, settle unpaid lessons, remove a coach, make or stop promo codes and change the fee. One of them can
-  name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
+<p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts, decide disagreements, give a lesson's
+  money back, send a failed refund again or settle it by hand, settle unpaid lessons, remove a coach, make or stop promo codes,
+  change the fee, make a copy of somebody's data and switch off another approver's account. One of them can name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
 
 <%= form_with url: admin_staff_index_path, method: :post, class: "admin-inline-form" do %>
   <label class="admin-field">

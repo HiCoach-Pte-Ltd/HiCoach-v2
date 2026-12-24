@@ -1,0 +1,76 @@
+# =============================================================================
+# The backend's tests once a night, with the clock a year ahead.
+#
+# Finds tests that would start failing by themselves on some later day, because
+# they mix a fixed date with today's. A red run here stops no pull request: main
+# is fine today. Whoever works on HiCoach next repairs the test it names, most
+# often with travel_to (see backend/CLAUDE.md), or the app, if the app is wrong.
+# =============================================================================
+
+name: Clock a year ahead
+
+on:
+  schedule:
+    - cron: "41 17 * * *" # 1:41 am in Singapore
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  test:
+    name: Backend tests, a year ahead
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SHIFT_SECONDS: "31536000" # 365 days
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Install system libraries (PostgreSQL client, image processing)
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev libvips
+        working-directory: .
+
+      - name: Set up Ruby (version from backend/.ruby-version) and install gems
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      # The database needs the same date as Rails, so it isn't a service here.
+      # Same image as in backend.yml.
+      - name: Start PostgreSQL a year ahead
+        working-directory: .
+        run: |
+          gcc -O2 -shared -fPIC -o "$RUNNER_TEMP/shift_date.so" .github/clock_ahead/shift_date.c
+          docker run --detach --name postgres --publish 5432:5432 \
+            --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
+            --env SHIFT_SECONDS --env LD_PRELOAD=/shift_date.so \
+            --volume "$RUNNER_TEMP/shift_date.so:/shift_date.so:ro" \
+            public.ecr.aws/docker/library/postgres:17
+          for try in $(seq 30); do
+            docker exec postgres pg_isready --host localhost && break
+            sleep 1
+          done
+          docker exec postgres psql --username postgres --host localhost --tuples-only --command "SELECT now()" | tee "$RUNNER_TEMP/database_date"
+
+      - name: Run the test suite a year ahead
+        env:
+          RAILS_ENV: test
+          RUBY_YJIT_ENABLE: "1"
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432
+        run: |
+          export LD_PRELOAD="$RUNNER_TEMP/shift_date.so"
+          # A clock that wasn't moved would pass without having tested anything.
+          year=$(env -u LD_PRELOAD date --date="+365 days" +%Y)
+          ruby -e 'puts Time.now' | tee "$RUNNER_TEMP/ruby_date"
+          grep -q "$year-" "$RUNNER_TEMP/ruby_date"
+          grep -q "$year-" "$RUNNER_TEMP/database_date"
+          bin/rails db:test:prepare
+          bin/rails test

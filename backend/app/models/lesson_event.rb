@@ -17,7 +17,7 @@
 #   taken      another booking took its time (data: reason)
 #   withdrawn  the student took a booking back
 #   joined     a student joined a class (data: learner); left: a student left it (and
-#              late_charge_cents: what leaving late costs)
+#              late_charge_cents: what leaving late costs; holiday: true when a holiday gave the place up; user: who did it)
 #   counted    the coach chose whether a student who left late still counts (data: learner, counts)
 #   weather    weather stopped a class partway (data: stopped_at, played_minutes)
 #   seen       the first time someone other than the one who cancelled opened the cancelled lesson

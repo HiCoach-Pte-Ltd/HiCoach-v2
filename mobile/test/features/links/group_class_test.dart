@@ -1215,6 +1215,7 @@ void main() {
       await open(t, classApp(details: details), Routes.groupClass(classId));
       expect(find.text(why), findsOneWidget);
       expect(find.text('Cancel class'), findsNothing);
+      expect(find.text('What each student pays'), findsNothing);
     });
 
     testPhone('a class that does not load can be tried again', (t) async {
@@ -1307,6 +1308,13 @@ void main() {
       // Already filled in, and a one-off class doesn't ask which classes.
       expect(find.widgetWithText(TextField, "Beginners' clinic"), findsOne);
       expect(find.text('This class'), findsNothing);
+      expect(
+        find.text(
+          'For another time, place or price, cancel the class and make a new '
+          'one. Your students join it from its link.',
+        ),
+        findsOne,
+      );
       await typeIn(t, 'Title', ' Serve clinic ');
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/words'), {

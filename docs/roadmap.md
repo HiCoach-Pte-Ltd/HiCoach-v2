@@ -260,6 +260,8 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 
 ## After launch
 
+- A small suggestion: a setting on GitHub that lets a change in only once its checks are green. The check called "Tests" can't simply be required, because
+  a change to the docs alone never starts it. Joshua hasn't been asked yet.
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
 - Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
@@ -498,6 +500,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   125. Q27, second part: one email to somebody who accepts a lesson link and has no app? Recommended: yes.
   126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? No recommendation yet.
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
+  128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
