@@ -82,8 +82,10 @@ void main() {
     await t.enterText(find.byType(TextField).last, 'tennis-on-sunday');
     await t.pump();
     expect(_continue(t).onPressed, isNull, reason: 'not ticked yet');
+    expect(find.text('Tick the box above to continue.'), findsOneWidget);
     await t.tap(find.text("I'm Tom Lee's parent, and I'm 18 or over"));
     await t.pump();
+    expect(find.text('Tick the box above to continue.'), findsNothing);
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '/api/v1/me/parent').single.data, {

@@ -201,6 +201,17 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "no price is named while Daniel is asked whether anybody pays" do
+    everyone_joins
+    lines = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:lines] }
+    assert_equal [ "Each student pays S$50." ], lines.("08:11")
+    report
+    assert_empty lines.("08:13")
+    assert_equal [ "This class has ended." ], lines.("09:00")
+    answer(false)
+    assert_equal [ "This class has ended. Each student pays S$50." ], lines.("09:00")
+  end
+
   test "Daniel reads about a student who reported for themselves without their name twice" do
     everyone_joins
     settled = -> { travel_to(at("08:40")) { GroupClasses::Details.call(@class.reload) }[:no_show_reports].map { _1[:line] } }
@@ -285,12 +296,12 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       travel_to(at("07:00")) { GroupClasses::Leave.new(@class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: at("07:00")).call }
       report
       answer(true)
-      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).late_lines }
+      said = -> { GroupClasses::Page.new(@class.reload, users(:priya), now: at("09:05")).then { [ *_1.late_lines, *_1.money_back_line ] } }
       assert_equal [ "Daniel didn't show up, so nothing is charged for your place." ], said.call
       payment = money_taken(fake, place(:priya))
       run_job(at("09:00"))
       travel_to(at("09:05")) do
-        assert_equal [ "Daniel didn't show up, so nothing is charged for your place. The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
+        assert_equal [ "Daniel didn't show up, so nothing is charged for your place.", "The S$#{payment.amount_cents / 100} already taken from your card goes back to it." ], said.call
         assert_goes_back(payment)
       end
     end
