@@ -645,7 +645,7 @@ on **Students** first, with the email they used in the old app.
 | No card | Saved cards don't all move. They add theirs once: Account, then "Your card". |
 
 Without a card, a lesson to pay by card is cancelled 24 hours before it starts, or earlier with a coach whose free
-cancelling ends earlier, and nothing is charged. A lesson that starts within 24 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
+cancelling ends earlier, and nothing is charged. A lesson that starts within 48 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
 They get an email about it, and another each day.
 
 **"Where is my credit?"**

@@ -69,7 +69,7 @@ module Payments
     #   30 days: it was cancelled in the minutes after it was booked or moved closer, before the holds check ran.
     #   A card saved only later is not charged for it, nor are the cancellations moved from the old app;
     # - the hold was lost close to the lesson's time (LostHold);
-    # - it never had one, because it came from the old app less than a day before its start (CardGrace.paid_at_once);
+    # - it never had one, because it came from the old app 2 days or less before its start (CardGrace.paid_at_once);
     # - it needed none until staff made it longer than its credit (MadeLonger).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).

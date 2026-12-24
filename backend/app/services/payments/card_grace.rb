@@ -11,12 +11,12 @@ module Payments
   #   every lesson of theirs that needs the card (remind).
   # - The coach sees "card missing" on the lesson (missing_ids).
   #
-  # A lesson that came over as booked and starts within 24 hours of the import, so already past its hold's
-  # deadline, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that
-  # lesson"; paid_at_once). Its payer is asked to pay at once (ask). A missing card, a declined one, an approval the
+  # A lesson that came over as booked and starts within 48 hours of the import, so past its hold's deadline already or
+  # within a day, perhaps at night, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point in
+  # time for that lesson", for the first 24 hours; M116 for the second; paid_at_once). Its payer is asked to pay at once (ask). A missing card, a declined one, an approval the
   # bank wants or Airwallex being down never cancels it, and what isn't paid when it ends, or when it is cancelled
   # late, is owed (Payments::Unpaid). It is read from what the import wrote, never from who was told. One moved in
-  # v2 to later than those 24 hours, a week v2 made and a request accepted later keep the rule above.
+  # v2 to later than those 48 hours, a week v2 made and a request accepted later keep the rule above.
   #
   # A card that did move, and that its bank says no to in the 2 weeks, gets the same (Joshua, M122): the lesson stays until
   # its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for another at once and then
@@ -31,6 +31,7 @@ module Payments
     # How long a card that did move is asked for again when it is declined (moved_card_failed?).
     DAYS = 14
     REMIND_HOUR = 10
+    PAID_AT_ONCE_HOURS = 48
 
     def self.ends_at
       first = V1Import.minimum(:created_at)
@@ -67,11 +68,11 @@ module Payments
             .select { cards[_1.payer].nil? && Lessons::Payment.new(_1, now: now).card_cents.positive? }
     end
 
-    # The lessons that came over as booked, starting within 24 hours of the import, and still start within them.
+    # The lessons that came over as booked, starting within PAID_AT_ONCE_HOURS of the import, and still start within them.
     def self.paid_at_once
       Lesson.where("EXISTS (SELECT 1 FROM v1_imports WHERE v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id " \
-                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '24 hours' " \
-                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '24 hours')")
+                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours' " \
+                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours')")
     end
 
     # Whether the lesson goes ahead so: one of those, or one that staff made longer too late to ask for a card first.
