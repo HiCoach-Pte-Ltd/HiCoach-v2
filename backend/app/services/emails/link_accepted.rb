@@ -25,7 +25,7 @@ module Emails
       return if page.state != :confirmed || page.over?
 
       place = page.lesson.location_name
-      Message.new(subject: page.title, lines: [ "#{page.heading}.", page.confirmed_line, ("Place: #{place}." if place) ].compact,
+      Message.new(subject: page.title, lines: [ "#{page.heading}.", page.confirmed_line, *page.weeks_off.map(&:line), ("Place: #{place}." if place) ].compact,
                   button: "See the lesson", url: WebAddress.url("home/lessons/#{page.lesson_to_see_id}"))
     end
   end

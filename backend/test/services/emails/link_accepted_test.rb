@@ -53,6 +53,12 @@ class EmailsLinkAcceptedTest < ActiveSupport::TestCase
     assert_includes words(mail), "See the lesson: https://hicoach.app/home/lessons/#{made.first_lesson.id}"
   end
 
+  test "a weekly lesson's email says the weeks with no lesson, as the page does" do
+    made = link(repeats: true)
+    create_confirmed(learner: :marcus, starts_at: t("2026-12-24 10:00"), ends_at: t("2026-12-24 11:00"))
+    assert_includes words(emails { accept(made) }.sole { _1.to == [ sarah.email ] }), "from Thu 17 Dec. No lesson on Thu 24 Dec: Daniel's time was taken."
+  end
+
   test "none with HiCoach on a phone that takes notices; one when that phone is off or long unused" do
     phone = give_phone(sarah)
     assert_empty emails { accept(link) }
