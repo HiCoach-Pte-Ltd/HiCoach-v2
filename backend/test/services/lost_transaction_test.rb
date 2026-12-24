@@ -102,6 +102,25 @@ class LostTransactionTest < ActiveSupport::TestCase
     end
   end
 
+  test "a savepoint can neither be kept nor undone, though the connection works, and that is rescued: nothing is saved" do
+    fails = ->(*) { raise "stopped half way" }
+    assert_raises(ActiveRecord::ActiveRecordError) do
+      User.transaction do
+        ann.update!(name: "Anna")
+        connection = User.connection
+        connection.stub(:release_savepoint, fails) do
+          connection.stub(:rollback_to_savepoint, fails) { User.transaction(requires_new: true) { @ben.update!(name: "Benny") } }
+        rescue RuntimeError
+          nil
+        end
+      end
+    end
+    assert_equal %w[Ann Ben], [ ann, ben ].map { _1.name.split.first }
+
+    User.transaction { @ben.reload.update!(name: "Benny") }
+    assert_equal "Benny", ben.name, "the next one has a connection again"
+  end
+
   test "the connection is lost as the coach has been told that a class isn't paid: nothing of it is saved, and the next run saves it once" do
     group_class = class_over
     real, cut = Notify.method(:record), false
