@@ -660,6 +660,10 @@ const _hasPlace = 'Has a place';
 
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
   late bool _myself = widget.step.who.myselfTicked;
+
+  /// The person has ticked or unticked "Me". Until then adding a child unticks
+  /// it, so that a parent there for a child doesn't pay for a second place.
+  bool _myselfChosen = false;
   final _children = <String>{};
 
   /// The way to wait that is picked, sent as `way`; the API says so when
@@ -872,7 +876,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           tick(
             who.myself,
             _myself,
-            (on) => setState(() => _myself = on),
+            (on) => setState(() {
+              _myself = on;
+              _myselfChosen = true;
+            }),
             placed: who.myselfIn,
           ),
           for (final child in who.children)
@@ -910,7 +917,12 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       ],
       if (_children.length + _newChildren.length < who.mostChildren)
         OutlinedButton.icon(
-          onPressed: _sending ? null : () => setState(_addChild),
+          onPressed: _sending
+              ? null
+              : () => setState(() {
+                  _addChild();
+                  if (!_myselfChosen) _myself = false;
+                }),
           icon: const Icon(Symbols.add_rounded, size: 18),
           label: Text(newChild.button),
         ),

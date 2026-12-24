@@ -305,4 +305,23 @@ class WebPageScriptsTest < BrowserTest
       sign_in_in_the_box(lisa)
     end
   end
+
+  test "a parent there for a child: opening Add a child switches Me off, once, unless they set it" do
+    marcus = users(:marcus)
+    marcus.update!(password: "correct-horse")
+    give_card(marcus)
+    signed_in(marcus)
+    params = { starts_at: "2026-12-20T10:00:00+08:00", duration_minutes: 60, repeats: false, location_name: "Condo court",
+               capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    open_page("/g/#{group_class.display_code}")
+    me = "[name=myself]"
+    assert find(me, visible: :all).checked?
+    find(".web-who-children summary").click
+    assert_not find(me, visible: :all).checked?
+
+    find("label", text: "Me, Marcus").click
+    2.times { find(".web-who-children summary").click }
+    assert find(me, visible: :all).checked?
+  end
 end
