@@ -53,6 +53,8 @@
         <p class="admin-note"><%= why %></p>
       <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
         <p class="admin-note"><%= late %></p>
+      <% elsif refund.due_after_bank? %>
+        <p class="admin-note"><strong>The bank has finished, and the <%= Copy.money(refund.amount_cents) %> is still <%= Copy.first_name(refund.paid.payer.name) %>'s. Send it now.</strong></p>
       <% end %>
       <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
         <% payer = refund.paid.payer %>

@@ -330,7 +330,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
 
       dispute(WON)
       assert_equal "HiCoach looked into it. S$40 couldn't be sent back to your card.", student_lesson.dig("disagreement", "line")
-      assert_equal [ nil, true ], staff_read_of_refund
+      assert_equal [ due("S$40"), true ], staff_read_of_refund
       Payments::SendRefund.again!(CardRefund.sole, by: @staff)
       CardRefundsJob.perform_now
       assert_equal [ 4000 ], @airwallex.refunds.values.map { _1[:amount_cents] }
@@ -381,7 +381,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(%w[RFI EXPIRED])
       assert_empty CardDispute.still_open
 
-      assert_equal [ nil, true ], staff_read_of_refund
+      assert_equal [ due("S$40"), true ], staff_read_of_refund
       Payments::SendRefund.again!(CardRefund.sole, by: @staff)
       CardRefundsJob.perform_now
       assert_equal [ 4000 ], @airwallex.refunds.values.map { _1[:amount_cents] }
@@ -425,6 +425,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
             assert_equal fee_taken - PRICE, in_wallet(Time.current + 1.minute), step
           end
           CardRefundsJob.perform_now
+          assert_equal [ due("S$80"), true ], staff_read_of_refund if sent.positive? && CardRefund.sole.failed?
           2.times { Payments::SendRefund.again!(CardRefund.sole, by: @staff) if CardRefund.sole.failed? && Payments::Chargeback.why_no_refund(CardRefund.sole).nil? }
           2.times { CardRefundsJob.perform_now }
           assert_equal sent, @airwallex.refunds.values.sum { _1[:amount_cents] }
@@ -1337,7 +1338,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         assert_response :not_found
 
         dispute(ended)
-        assert_equal [ why, why.nil? ], staff_read_of_refund
+        assert_equal [ why || due("S$955"), why.nil? ], staff_read_of_refund
         next if why
 
         Payments::SendRefund.again!(CardRefund.sole, by: @staff)
@@ -1682,6 +1683,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     card = css_select(".admin-card").find { _1.text.include?("to Sarah Koh's card") }
     [ card.at_css(".admin-note")&.text&.squish, card.css("button").any? { _1.text == "Send it again" } ]
   end
+
+  def due(sum) = "The bank has finished, and the #{sum} is still Sarah's. Send it now."
 
   # What Daniel gets for the S$80 lesson, as recorded, and what HiCoach keeps of it.
   def fee_taken = Fees.now.coach_receives_cents(PRICE)

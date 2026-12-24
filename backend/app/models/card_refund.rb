@@ -96,6 +96,11 @@ class CardRefund < ApplicationRecord
     disputes.any? { !_1.over? } && disputes.none? { _1.money_taken? || _1.accepted_enquiry? || _1.refunded_cents.positive? }
   end
 
+  # Held for the bank (Payments::SendRefund::DISPUTED), which has finished and left the money the student's: staff can send it now.
+  def due_after_bank?
+    failed? && !settled_by_hand? && failure_reason == Payments::SendRefund::DISPUTED && Payments::Chargeback.why_no_refund(self).nil?
+  end
+
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when
   # none failed. to: "your card".
   def self.not_sent(refunds, to: nil)
