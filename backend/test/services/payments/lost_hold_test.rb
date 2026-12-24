@@ -154,6 +154,39 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
     end
   end
 
+  # booked as the first week of a weekly lesson.
+  def weekly
+    booked
+    series = recurring_series(:ravi_mondays).dup
+    series.update!(learner: booked.learner, payer: sarah, weekday: 2, start_minute: 600, starts_on: Date.new(2026, 12, 15))
+    booked.update!(recurring_series: series, series_usual_starts_at: booked.starts_at)
+    series
+  end
+
+  def skip_week(series) = Coach::SeriesWeekSkip.new(daniel, series, dates: %w[2026-12-15 2026-12-22], now: t("2026-12-14 16:00")).call
+
+  test "while the coach is asked, skipping that week costs no point either" do
+    with_payments do |fake|
+      series = weekly
+      lose_hold(fake)
+      travel_to(t("2026-12-14 16:00")) do
+        assert_no_difference(-> { PenaltyPoint.count }) { assert_no_match(/penalty point/, skip_week(series)[:line]) }
+      end
+      assert_equal "cancelled", booked.reload.status
+    end
+  end
+
+  test "once the coach said Teach it, skipping that week costs the point" do
+    with_payments do |fake|
+      series = weekly
+      lose_hold(fake)
+      answer(true, at: "2026-12-14 15:30")
+      travel_to(t("2026-12-14 16:00")) do
+        assert_difference(-> { PenaltyPoint.where(lesson: booked).count }, 1) { assert_match(/1 penalty point/, skip_week(series)[:line]) }
+      end
+    end
+  end
+
   test "once a new card holds the money, Cancel costs the point again" do
     with_payments do |fake|
       lose_hold(fake)

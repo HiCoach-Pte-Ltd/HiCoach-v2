@@ -41,8 +41,10 @@ module Coach
         refuse("not_skippable") unless weeks.all? { skippable?(_1[:occurrence], _1[:lesson]) }
 
         points = weeks.count do |w|
+          # Before it is cancelled: whether the coach was still asked about its payment counts (Cancellations::Rules).
+          reason = w[:lesson] && self.class.penalty_reason(w[:lesson], @now)
           Series::SkipWeek.call(@series, usual_starts_at: w[:occurrence].usual_starts_at, reason: "coach", by: @coach.user, now: @now)
-          give_point(w[:lesson]) if w[:lesson]
+          PenaltyPoint.create!(coach_profile: @coach, lesson: w[:lesson], reason: reason, given_at: @now) if reason
         end
 
         dates = weeks.map { _1[:date].iso8601 }
@@ -71,12 +73,6 @@ module Coach
     end
 
     def skippable?(occurrence, lesson) = self.class.skippable?(@series, occurrence, lesson, @now)
-
-    # The point given, or nil.
-    def give_point(lesson)
-      reason = self.class.penalty_reason(lesson, @now)
-      PenaltyPoint.create!(coach_profile: @coach, lesson: lesson, reason: reason, given_at: @now) if reason
-    end
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))
