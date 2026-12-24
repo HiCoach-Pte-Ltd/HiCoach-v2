@@ -12,7 +12,11 @@ module More
     super
     list = EXTRA.dup
     list.merge!(BUTTONS) if ENV["BUTTONS"]
-    list.merge!(EXTRA_GO) if ENV["GO"] && now > @start + (@days / 3).days
+    # UNPAID=1: holds lapse and cards are declined all the time, so that staff have debts, failed refunds and disagreements to settle.
+    list.merge!(lapse_soon: 90, card_trouble: 12, card_fine: 1, disagree: 80, decide: 60, cover: 25, mark_paid: 25, refund_again: 20, refund_by_hand: 14, new_card: 0.1) if ENV["UNPAID"]
+    # CLASSES=1: weather, no-shows and late cancels in the classes going on, and the coach's answers to them.
+    list.merge!(class_weather: 60, class_no_show: 90, class_report_answer: 20, leave_late: 20, join_class: 30, cover: 60, mark_paid: 60) if ENV["CLASSES"]
+    list.merge!(EXTRA_GO) if ENV["GO"] == "1" && now > @start + (@days / 3).days
     list.each { |name, n| e = n * share * @scale * 2.5; (e.floor + (chance(e % 1) ? 1 : 0)).times { try(name) } }
   end
 
