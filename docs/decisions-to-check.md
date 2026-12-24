@@ -42,7 +42,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 
 **Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
-(#1658), Q81 (#1681), M241 (#1735), M242 (#1781), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679).
+(#1658), Q81 (#1681), M241 (#1735), M242 (#1781), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679).
 
 An answered question that isn't in the first list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
 
@@ -1027,6 +1027,9 @@ All of these are merged, except where it says "not merged yet".
   back. If they are booked by then, it goes on her card, and she reads "S$80 is charged to your card when it ends."
 - **M253. "Charge it after all" named the wrong sum** (#1867, repaired). An hour had come back after a no-show, and Sarah had booked another lesson with it.
   Staff then read S$0 for the card, and pressing it charged S$80. Now they read S$80 before they press.
+- **M254. A connection to the database that is lost in the middle of a save** (#1880). Every charge, refund and payout is saved as one whole. If the connection
+  was lost at one exact moment, what came afterwards could have been saved piece by piece. No place in HiCoach lost or doubled money this way. A draft
+  did: it paid a coach S$76.12 twice for one lesson of S$80, and it never went in. Now nothing more is saved after such a loss, and the next run does the whole step again.
 
 ## Money questions that were left open
 
@@ -1440,8 +1443,9 @@ All of these are merged, except where it says "not merged yet".
   - Money: your staff give the S$80 back by hand in Stripe, as when the coach doesn't show up (S164). It stands on their list "To give back by hand", and her page says so.
   - Credit for the same hour: HiCoach then pays the coach later, from money that the old app holds.
   - Staff look at each one.
-  Recommended: money. How many such lessons there are isn't known yet. The next run on the old app's data counts them (#1686). It is written and is being checked (#1695). One limit: if the coach takes a holiday away after staff gave the money back in Stripe,
-  the lesson can come back as "Paid in the old app", and HiCoach can't know that it isn't any more.
+  Recommended: money. How many such lessons there are isn't known yet. The next run on the old app's data counts them (#1686). Written (#1695). If the coach takes a holiday
+  away afterwards, a lesson on the list "To give back by hand" stays cancelled, also when the holiday was only set by mistake. The coach reads that
+  before setting the holiday and before taking it away. Otherwise the lesson could come back as paid when Lisa already has her money.
 - **M236. Half an hour of credit left, and a holiday that is taken away again.** Lisa books a lesson of S$80 with 1 hour of credit. The coach sets a holiday, and the lesson is cancelled. She
   spends 30 minutes of that hour on another lesson, and the credit's last day passes. Then the coach takes the holiday away, and the lesson is on again.
   - The 30 minutes that are left pay for half of it, and S$40 goes on her card.
@@ -1523,7 +1527,8 @@ All of these are merged, except where it says "not merged yet".
   - No extra time: the lesson is cancelled at once, free. She isn't asked, and reads that she should check her card. It is written like this.
   The same answer covers a payment that the bank had already asked her to approve: while the cards are stopped her page says that it can't be
   approved, and when they are on again her time is over and the lesson is cancelled.
-  Recommended: until 12 hours before. The stop wasn't her doing. Rare. Not built.
+  Recommended: until 12 hours before. The stop wasn't her doing. Rare. Written (#1877). If she does nothing, the lesson is cancelled on Thursday at
+  7 am and she pays nothing. If she cancels it herself after the deadline, it counts as late, as always. A place in a class works the same way.
 - **M250. HiCoach still holds S$30 of a payment, and then refunds S$30 because the bank asks.** S$80 was taken for Marcus's place in a class that costs S$50, and Daniel gets S$47.20 of it. The other S$30 couldn't be
   sent back to the card, so HiCoach still has it. Then the bank asks about the payment, and HiCoach refunds S$30.
   - It comes out of the S$30 that HiCoach holds. Daniel keeps S$47.20.
@@ -3644,6 +3649,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S596. How long you have to approve a class place** (#1863): "Approve it by 9:00 am, or you don't get the place." It says the time of day, not "15 minutes".
 - **S597. While HiCoach is closed, no page offers what is then refused** (#1868, #1870). In place of the button people read, for example, "You can pay it once HiCoach is open again." With the cards stopped, Home and a class's page leave out the payments that the bank still wants approved. The lesson's page and "Your card" still say how it stands. Booking, joining a class and accepting a lesson link are still offered, and answer when the button is pressed.
 - **S598. A lesson link that closes while you are at your bank** (#1873), because somebody else accepted it. You read "This link has closed: it can't be accepted or declined any more.", and what became of money your bank took. Home in the app also keeps the button "Your packages" while a bank has a package's payment, so that you find out why the credit can't be booked.
+- **S599. Your time to approve a payment ended while HiCoach was closed** (#1876). You read "The payment couldn't be approved while HiCoach was closed, so your lesson ... is cancelled. Nothing was charged. You can book it again." Nobody is told that they were late. It still counts as one of the 3 failed payments that end a weekly lesson. A class's page now says that an approval waits.
+- **S600. The nightly comparison with the bank** (#1879) no longer tells staff about a refund made by hand at Airwallex once they have said on "Disagreements" who pays it. One that nobody has decided about is still told.
 
 ### Seen on 24 Dec, and left for now
 
