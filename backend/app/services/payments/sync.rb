@@ -60,10 +60,12 @@ module Payments
         (@payment.held? && @payment.charged_cents.nil? && TakenEarly.for?(@payment.subject))
     end
 
-    # Its money was taken for a place in a class that was given up, taken again by the same payer and is owed for now (Unpaid.use_money_taken).
+    # Its money was taken for a place in a class that was given up, taken again by the same payer and is owed for now
+    # (Unpaid.use_money_taken). Not while another payment for it is under way: the next press closes that one first.
     def owed_again?
       owed = @payment.subject.unpaid_charge
-      @payment.status == "released" && @payment.left_over_payment&.settled? == false && !owed.nil? && !owed.paid? && owed.payer_id == @payment.payer_id
+      @payment.status == "released" && @payment.left_over_payment&.settled? == false && !owed.nil? && !owed.paid? && owed.payer_id == @payment.payer_id &&
+        !@payment.subject.card_payments.open.exists?
     end
 
     NOT_SINGAPORE = "card_not_singapore".freeze

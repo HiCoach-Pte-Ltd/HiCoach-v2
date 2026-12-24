@@ -1473,6 +1473,21 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "Airwallex's message about the money taken the first time, while her bank's screen is open again: nothing changes until the next press" do
+    owed = owed_after_taken_again
+    first = CardPayment.sole
+    # Her bank's screen was opened for what she owes before HiCoach had the first money on its list.
+    CardPayment.create!(group_class_place: owed.group_class_place, payer: sarah, payment_card: first.payment_card, status: "needs_action",
+                        amount_cents: 8000, intent_id: @bank.start_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "class-2").intent_id)
+    hear(first.intent_id)
+    assert_equal [ false, "released", nil ], [ owed.reload.paid?, first.reload.status, first.left_over_payment.settled_at ]
+
+    Payments::Unpaid.settle(owed, now: Time.current)
+    assert_equal [ true, "charged", [ 7612 ] ], [ owed.reload.paid?, first.reload.status, earned_for(owed) ]
+    assert_equal %w[charged released], owed.group_class_place.card_payments.pluck(:status).sort
+    assert_equal [ [], 0 ], [ @bank.captured, LeftOverPayment.count ]
+  end
+
   test "once staff have settled the money taken the first time, or when somebody else took the place again, it pays for nothing" do
     { "settled" => sarah, "the other parent's" => users(:lisa) }.each do |how, payer|
       ActiveRecord::Base.transaction do
