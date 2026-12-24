@@ -80,13 +80,13 @@ module Payments
     def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id) || MadeLonger.late?(lesson)
 
     # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
-    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob).
+    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob). card_ended as in add_by.
     def self.pay_now(lesson, now)
       declined = declined_payment(lesson)
       return unless declined || PlaceHold.card_for(lesson.payer).nil?
 
       { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents,
-        longer: MadeLonger.at(lesson) && true }.compact
+        longer: MadeLonger.at(lesson) && true, card_ended: (true if !declined && lesson.payer.payment_cards.any?) }.compact
     end
 
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
