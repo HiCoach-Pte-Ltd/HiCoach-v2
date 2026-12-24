@@ -22,7 +22,7 @@ module Packages
     def first_package(fake)
       by_hand.call.tap do
         fake.captured.clear
-        travel 1.minute
+        travel 11.minutes
       end
     end
 
@@ -54,6 +54,46 @@ module Packages
       assert_empty fake.held
       assert_equal "paid", purchase.reload.status
       assert_equal 2, PackagePurchase.paid.where(payer: sarah).count
+    end
+
+    # --- Her booked lessons take it all at once, and her phone never shows that she paid (M219) --------------
+
+    def press_again_at(time)
+      travel_to t(time)
+      assert_raises(Requests::Refused) { by_hand.call }
+    end
+
+    test "lessons booked before take the whole package, so it renews at once: the other link takes no third S$190" do
+      with_payments do |fake|
+        lesson = take_all
+        travel_to t("2026-12-12 09:00")
+        perform_enqueued_jobs { by_hand.call }
+        assert_equal [ [ 19_000, 19_000 ], 120 ], [ fake.captured.map(&:last), lesson.credit_uses.sum(:minutes) ]
+
+        refused = press_again_at("2026-12-12 09:02")
+        assert_equal "package_just_bought", refused.code
+        assert_equal "You have it already: you bought this package at 9:00 am, and lessons you have booked use all of its credit. Nothing more is taken. " \
+                     "If you want it a second time, press again from 9:11 am.", refused.message
+        assert_equal 2, fake.captured.size
+
+        travel_to t("2026-12-12 09:11")
+        by_hand.call
+        assert_equal 3, fake.captured.size
+      end
+    end
+
+    test "that renewal was declined, so HiCoach sent her a link to buy it again: it isn't refused" do
+      with_payments do |fake|
+        take_all
+        bought = Buy.new(new_link, sarah, now: Time.current, auto_renew: true).call
+        fake.decline_with = "insufficient_funds"
+        perform_enqueued_jobs { Renew.new(bought, now: Time.current).call }
+        assert_equal 1, told("package_renewal_declined").count
+        fake.decline_with = nil
+        travel 1.minute
+        by_hand.call
+        assert_equal [ 19_000, 19_000 ], fake.captured.map(&:last)
+      end
     end
 
     # --- The last hours are in a request the coach hasn't answered ----------------------------------------

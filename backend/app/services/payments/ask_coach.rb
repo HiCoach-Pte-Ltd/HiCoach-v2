@@ -2,6 +2,8 @@ module Payments
   # A lesson lost its hold after its deadline and can't be held again (LostHold.payment_for): the
   # coach is asked whether to teach it, and the payer to fix the payment (spec, "A hold lost close
   # to the lesson", Joshua, 11 Dec 2026). Both are told once for each hold lost (lesson_hold_lost).
+  # So they are when Airwallex still can't be reached 12 hours before the lesson (PlaceHold.last_try); lost is then the
+  # payment that was never held.
   class AskCoach
     def initialize(lesson, lost)
       @lesson = lesson
@@ -25,7 +27,7 @@ module Payments
     def tell
       data = { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                amount_cents: Lessons::Payment.new(@lesson, now: Time.current).card_cents,
-               coach_name: @lesson.coach_profile.user.name, learner_name: @lesson.learner.name }
+               coach_name: @lesson.coach_profile.user.name, learner_name: @lesson.learner.name, out_of_reach: @lesson.lost_hold.out_of_reach? }
       [ @lesson.payer, @lesson.coach_profile.user ].each do |user|
         Notify.record(user: user, kind: "lesson_hold_lost", lesson: @lesson, data: data)
       end

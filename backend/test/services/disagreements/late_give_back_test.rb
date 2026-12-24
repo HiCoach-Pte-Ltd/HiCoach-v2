@@ -158,6 +158,34 @@ module Disagreements
       end
     end
 
+    # What the bank takes, the minutes HiCoach gave back => what of that refund the bank then had.
+    { [ 8000, 30 ] => 4000, [ 8000, 60 ] => 8000, [ 3000, 30 ] => 3000, [ 6000, 30 ] => 4000 }.each do |(takes, minutes), had|
+      test "staff settle HiCoach's own refund for #{minutes} minutes because the bank took #{takes} cents, and the dispute is won: #{had} is on their list again" do
+        with_payments do |fake|
+          teach
+          before = wallet_cents
+          fake.refuse_refund = true
+          give_back(minutes)
+          CardRefundsJob.perform_now
+          refund = CardRefund.sole
+          bank = lambda do |status|
+            travel 1.hour
+            fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: status, amount_cents: takes)
+            capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new("dst_1", now: Time.current).call }.size
+          end
+          assert_equal 0, bank.("LOST")
+          travel 1.hour
+          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: (minutes * 8000 / 60) - had, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+          assert_empty CardRefund.waiting_for_staff
+
+          assert_equal [ 1, 0 ], [ bank.("WON"), bank.("WON") ]
+          assert_equal [ had ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+          # Listed only: Daniel has all of his pay back, and nothing is sent until staff press.
+          assert_equal [ before, minutes * 8000 / 60, 0 ], [ wallet_cents, CardRefund.sum(:amount_cents), fake.refunds.size ]
+        end
+      end
+    end
+
     test "HiCoach's refund that failed, or that staff settled by hand: Daniel's lesson never says it is off his wallet" do
       with_payments do |fake|
         teach
