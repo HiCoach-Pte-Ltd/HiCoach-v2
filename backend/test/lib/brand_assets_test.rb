@@ -33,6 +33,12 @@ class BrandAssetsTest < ActiveSupport::TestCase
     assert_empty sent.scan(/(?<![\w-])(?:font|font-size|line-height):[^;}]*\dpx[^;}]*/)
   end
 
+  # An iPhone zooms in on a box with words under 16px and stays zoomed, so the page scrolls sideways until it is pinched back.
+  test "on a phone every box of the panel that is typed or picked in has words of 16px" do
+    phone = Rails.root.join("app/assets/stylesheets/admin.css").read.scan(/^@media \(max-width: 640px\) \{\n(.*?)^\}/m).join
+    assert_includes phone, "body.admin :is(input, select, textarea) { font-size: 16px; }"
+  end
+
   # Grey 2 is 2.9:1 on Paper, under the 4.5:1 text needs: placeholder and disabled text only.
   test "no page's words are Grey 2" do
     sheets = Rails.root.glob("app/assets/stylesheets/*.css").reject { |sheet| sheet.basename.to_s == "brand.css" }
