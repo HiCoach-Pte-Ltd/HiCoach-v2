@@ -36,7 +36,8 @@ const _booking = '/api/v1/student/coaches/daniel-reyes/booking';
 const _lessonId = '00000000-0000-4000-8000-000000000041';
 const _taken = "Daniel isn't free 7:30 to 8:30 am.";
 const _held =
-    'S\$80 is held on your card, not taken. Free to cancel until 24 hours '
+    'Daniel has to accept first. S\$80 is held on your card, not taken. Free '
+    'to cancel until 24 hours '
     'before.';
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/daniel-reyes';
 

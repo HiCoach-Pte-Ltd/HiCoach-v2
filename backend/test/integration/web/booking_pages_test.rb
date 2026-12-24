@@ -821,7 +821,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ] }
         assert_response :ok
-        assert_select ".web-book-money", /\A1 h of your credit is used\./
+        assert_select ".web-book-money", /\ADaniel has to accept first\. 1 h of your credit is used\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
         alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"
@@ -850,7 +850,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_select "h1", "Your card"
         assert_equal [ [ "Pick a time" ], [ "Add a card" ] ], steps
         assert_equal [ "Sun 13 Dec, 9:00 to 9:30 am", "Wed 16 Dec, 9:00 to 9:30 am" ], css_select(".web-book-picked li").map(&:text)
-        assert_select ".web-book-money", "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
+        assert_select ".web-book-money", "Daniel has to accept first. S$80 is held on your card, not taken. Free to cancel until 24 hours before."
         assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking")
         assert_empty Learner.where(name: "Maya"), "nothing is saved until the request goes out"
 

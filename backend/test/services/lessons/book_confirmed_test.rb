@@ -301,7 +301,7 @@ module Lessons
       lesson.update!(starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"))
       page = ->(at) { Student::LessonPage.new(lesson, lisa, now: at).intro }
 
-      assert_equal "Daniel booked this lesson, paid with your credit. Free to cancel until Sat 12 Dec, 6:00 pm.", page.call(now)
+      assert_equal "Daniel booked this lesson, paid with your credit. Free to cancel until Sat 12 Dec, 6:00 pm. You book the court.", page.call(now)
       assert_equal "Free to cancel until Sat 12 Dec, 6:00 pm.", Student::CancelPage.new(lesson, scope: nil, now: now, user: lisa).intro_lines.last
       assert_match "cancel in the app by Sat 12 Dec, 6:00 pm.", Reminders::Coming.message(lesson, lisa).body
       assert_nil page.call(t("2026-12-12 18:20"))
@@ -312,9 +312,9 @@ module Lessons
       lesson = book(starts_at: "2026-12-13T09:00:00+08:00")
       page = ->(user, at) { Student::LessonPage.new(lesson, user, now: at).intro }
 
-      assert_equal "Daniel booked this lesson, paid with your credit. Free to cancel until Sun 13 Dec, 8:45 am.", page.call(lisa, now)
+      assert_equal "Daniel booked this lesson, paid with your credit. Free to cancel until Sun 13 Dec, 8:45 am. You book the court.", page.call(lisa, now)
       assert_equal "Daniel booked this lesson, paid with Lisa's credit. Free to cancel until Sun 13 Dec, 8:45 am.", page.call(tom, now)
-      assert_nil page.call(lisa, t("2026-12-13 08:46"))
+      assert_equal "You book the court.", page.call(lisa, t("2026-12-13 08:46"))
       assert_equal "Free to cancel until Sun 13 Dec, 8:45 am.", Student::CancelPage.new(lesson, scope: nil, now: now, user: lisa).intro_lines.last
     end
 
