@@ -92,14 +92,14 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     get "/admin/promo_codes"
     assert_response :ok
     assert_select "form[action='/admin/promo_codes']", count: 0
-    assert_select "p", "Only the staff who approve payouts can make or stop a HiCoach code."
+    assert_select "p", "Only staff named to approve payouts can make or stop a HiCoach code."
     assert_select "tr", text: /WELCOME.*S\$10 off.*Every lesson.*Every coach, sport, day and time.*0.*None.*Can be used/m
     assert_select "tr button", count: 0
 
     post "/admin/promo_codes", params: FIELDS
-    assert_equal "Only the staff who approve payouts can make or stop a HiCoach code.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can make or stop a HiCoach code.", flash[:alert]
     delete "/admin/promo_codes/#{code.id}"
-    assert_equal "Only the staff who approve payouts can make or stop a HiCoach code.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can make or stop a HiCoach code.", flash[:alert]
     assert_equal [ "WELCOME" ], PromoCode.pluck(:code)
     assert_nil code.reload.stopped_at
   end

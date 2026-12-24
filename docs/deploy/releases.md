@@ -34,6 +34,12 @@ side on the same database. These rules keep that safe. They come from trying it 
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
+## Before a release that changes money
+
+Ask Claude to run the worlds, each with two new seed numbers: `backend/test/slow/worlds/README.md`. A made-up HiCoach lives
+for weeks, and every cent is compared with what the stand-in for Airwallex took, gave back and sent. It takes about 2 hours
+on Claude's machine and touches nothing outside it.
+
 ## Every press of "Live" is a release, also when you only switch the jobs
 
 **For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
@@ -89,10 +95,10 @@ The times come from where the last column says. Those marked "not checked" are n
 | 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.0: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
 | At once | Claude | Is it the server's answer that the app trips over? Then the server can be repaired alone, and no phone needs an update | |
 | 1 to 2 hours | Claude, then Joshua | A repair on the server: the change and its checks (25 to 35 min), then **Actions → Live** (9 to 30 min on the test site, GitHub's queue included) | Measured on 23 Dec |
-| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (about 45 min), and a try on a real phone from TestFlight | Measured, but the try |
+| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
 | The same day | Joshua | Send it to Apple and to Google. **Apple:** also ask for an expedited review, with the steps that show the fault. **Google:** no such request is known (not checked) | |
 | 1 to 2 days | Apple | Half of all apps are reviewed in under 24 hours, 9 in 10 in under 48 | Apple's review page, 23 Dec |
-| Hours to some days | Google | Its review time was not confirmed | Not checked |
+| Up to 7 days, sometimes longer | Google | Its review | An extract of Google's help, 23 Dec |
 | Then | Joshua | Release to everyone at once, not in steps. On Apple that means no **Phased Release**, which takes 7 days | Apple's help |
 | When it is in the store | Any staff member | Change the line: "Chat works again. Update HiCoach." Phones that update by themselves follow over days; how many was not measured | |
 | Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.1 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |

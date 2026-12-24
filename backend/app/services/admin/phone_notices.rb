@@ -27,6 +27,7 @@ module Admin
       # filter by person if the admin page gets slow.
       things = Reminders::Waiting.new(now: now).things.select { _1.user_id == user.id }.sort_by { [ _1.soonest_at, _1.made_at ] }
       rows = Reminder.where(user: user, record_id: things.map(&:record_id)).index_by { [ _1.kind, _1.record_id, _1.user_id ] }
+      read_students(things)
       snoozed_until = user.coach_profile&.requests_snoozed_until
       things.map do |thing|
         row = rows[thing.key]
@@ -36,6 +37,13 @@ module Admin
         Waiting.new(label: Reminders::Words.label(thing, user).upcase_first, reminded_at: row&.updated_at, next_at: at)
       end
     end
+
+    # Reads the student each thing is about (Reminders::Words.label) for all of them at once.
+    def self.read_students(things)
+      about = things.map { |thing| thing.record.try(:lesson) || thing.record.try(:group_class_place) || thing.record }
+      ActiveRecord::Associations::Preloader.new(records: about.reject { _1.is_a?(LessonLink) }, associations: :learner).call
+    end
+    private_class_method :read_students
 
     # The next lesson reminder (Reminders::Coming) going to the person: when, and the lesson or class
     # it is about. nil when none is still to go.
@@ -50,11 +58,13 @@ module Admin
       places = Family.places(user).confirmed.joins(:group_class).where(group_classes: { status: "open", starts_at: soon })
                      .includes(:learner, group_class: [ :sport, { coach_profile: :user } ])
       sent = Reminder.where(user: user, kind: [ Reminders::Coming::LESSON, Reminders::Coming::PLACE ]).to_h { [ _1.record_id, _1.reminded_at ] }
+      booked = Reminders::Coming.booked_at(lesson_ids: lessons.map(&:id), class_ids: places.map(&:group_class_id).uniq)
       (lessons.to_a + places.to_a).filter_map do |record|
         closes_at = Reminders::Coming.closes_at(record)
         next if sent[record.id] == Reminders::Coming.moment(closes_at)
 
-        at = Reminders::Coming.goes_at(closes_at, booked_at: Reminders::Coming.booked_at(record), now: now)
+        history = record.is_a?(GroupClassPlace) ? [ record.group_class_id, record.learner_id ] : record.id
+        at = Reminders::Coming.goes_at(closes_at, booked_at: booked[history], now: now)
         Coming.new(at: at, label: coming_label(record)) if at
       end.min_by(&:at)
     end

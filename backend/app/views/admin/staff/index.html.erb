@@ -3,7 +3,7 @@
 <p class="admin-hint">Only the people here can sign in, with their @<%= StaffMember.domain %> Google account.
   Removing someone signs them out at their next click.</p>
 <p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts, decide disagreements, send a failed refund
-  again, settle unpaid lessons, remove a coach, make or stop promo codes and change the fee. One of them can
+  again or settle it by hand, settle unpaid lessons, remove a coach, make or stop promo codes and change the fee. One of them can
   name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
 
 <%= form_with url: admin_staff_index_path, method: :post, class: "admin-inline-form" do %>
@@ -16,7 +16,7 @@
 
 <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Staff">
 <table class="admin-table">
-  <thead><tr><th>Email</th><th>Name</th><th>Added</th><th>Last signed in</th><th>Approves payouts</th><th></th></tr></thead>
+  <thead><tr><th>Email</th><th>Name</th><th>Added</th><th>Last signed in</th><th>Approves payouts</th><th>Actions</th></tr></thead>
   <tbody>
     <% @staff.each do |staff| %>
       <tr>
@@ -29,17 +29,18 @@
           <% if @approver && staff.user_id != current_staff.id %>
             <% if staff.approves_payouts? %>
               <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Take away the approval from #{j staff.email}? They can no longer send payouts, decide disagreements, remove coaches or change the fee.')" } %>
+                            form: { data: { ask: "Take away the approval from #{staff.email}? They can no longer do what the top of this page lists." } } %>
             <% else %>
               <%= button_to "Let them approve", approver_admin_staff_path(staff), method: :post, class: "admin-link-button",
-                            form: { onsubmit: "return confirm('Let #{j staff.email} send payouts, decide disagreements, remove coaches and change the fee?')" } %>
+                            form: { data: { ask: "Let #{staff.email} approve payouts? They can then do all that the top of this page lists." } } %>
             <% end %>
           <% end %>
         </td>
         <td class="admin-actions">
-          <% unless staff.user_id == current_staff.id %>
+          <%# As StaffList#remove! refuses. %>
+          <% unless staff.user_id == current_staff.id || (staff.approves_payouts? && !@approver) %>
             <%= button_to "Remove", admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                          form: { onsubmit: "return confirm('Remove #{j staff.email}?')" } %>
+                          form: { data: { ask: "Remove #{staff.email}?" } } %>
           <% end %>
         </td>
       </tr>

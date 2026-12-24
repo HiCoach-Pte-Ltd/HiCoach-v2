@@ -20,6 +20,8 @@ module Payments
     PAYOUTS_VERSION = "2025-06-30".freeze
 
     CONSENT_PAGES = 20
+    # Of 100 each, in LostHours: more than HiCoach makes in the 7 days a database can go back to the second.
+    LIST_PAGES = 100
 
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
@@ -145,10 +147,13 @@ module Payments
 
     def refund(id) = refund_from(get("/api/v1/pa/refunds/#{path_part(id)}"))
 
-    def find_refund(intent_id, request_id)
+    def find_refund(intent_id, request_id) = refunds_of(intent_id).find { _1.request_id == request_id }&.refund
+
+    def refunds_of(intent_id)
       found = get("/api/v1/pa/refunds?payment_intent_id=#{path_part(intent_id)}&page_size=100")
-      item = Array(found.is_a?(Hash) ? found["items"] : nil).find { _1["request_id"] == request_id }
-      item && refund_from(item)
+      Array(found.is_a?(Hash) ? found["items"] : nil).map do |item|
+        RefundMade.new(refund: refund_from(item), request_id: item["request_id"], amount_cents: cents(item["amount"]), made_at: time(item["created_at"]))
+      end
     end
 
     def dispute(id)
@@ -156,7 +161,7 @@ module Payments
       reason = answer["reason"].is_a?(Hash) ? answer["reason"] : {}
       Dispute.new(id: answer.fetch("id"), intent_id: answer["payment_intent_id"], stage: answer["stage"].to_s,
                   status: answer["status"].to_s, currency: answer["currency"].to_s,
-                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
+                  amount_cents: cents(answer["amount"]),
                   reason: (reason["type"].presence || reason["description"]).to_s.first(200).presence,
                   respond_by: time(answer["due_at"]))
     end
@@ -222,6 +227,23 @@ module Payments
       raise Unavailable, "more lines than are read at once"
     end
 
+    def payments_made(from:)
+      listed("/api/v1/pa/payment_intents?from_created_at=#{from.utc.iso8601}", size: 100, more: "has_more") { |_, page| "page_num=#{page}" }.map do |item|
+        PaymentMade.new(id: item.fetch("id"), status: item["status"], order_id: item["merchant_order_id"].to_s, customer_id: item["customer_id"],
+                        amount_cents: cents(item["amount"]), taken_cents: cents(item["captured_amount"] || item["amount"]), at: utc(item))
+      end
+    end
+
+    # Its pages have bookmarks in place of numbers, and hold 2,000 unless asked for fewer (Airwallex's Transfers page, 23 Dec 2026).
+    def payouts_made(from:)
+      listed("/api/v1/transfers?from_created_at=#{from.utc.iso8601}", size: 1000, more: "page_after", version: PAYOUTS_VERSION) do |bookmark, _|
+        "page=#{URI.encode_www_form_component(bookmark)}"
+      end.map do |item|
+        PayoutMade.new(id: item.fetch("id"), status: item["status"], request_id: item["request_id"], recipient_id: item["beneficiary_id"],
+                       amount_cents: cents(item["transfer_amount"]), reference: item["reference"], at: utc(item))
+      end
+    end
+
     def attempt_id(intent_id) = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}").dig("latest_payment_attempt", "id")
 
     def balance_cents
@@ -233,12 +255,35 @@ module Payments
 
     private
 
+    # Every page of one of Airwallex's lists, each thing in it once, or Unavailable: half a list would read as if the rest
+    # weren't there. `more` is the field that says whether a page follows. The block is given it and the next page's
+    # number, and says how to ask for that page.
+    def listed(path, size:, more:, version: nil)
+      all = {}
+      asks = nil
+      (1..LIST_PAGES).each do |following|
+        found = get([ path, "page_size=#{size}", asks ].compact.join("&"), version: version)
+        items = found["items"] if found.is_a?(Hash)
+        # A full page that doesn't say whether more follow may have left some out.
+        raise Unavailable, "a list that can't be read" if !items.is_a?(Array) || (items.size >= size && !found.key?(more))
+
+        # Something new moves the others to the next page while this reads, so one can come twice. The later answer counts.
+        items.each { all[it.fetch("id")] = it }
+        return all.values if items.empty? || found[more].blank?
+
+        asks = yield(found[more], following)
+      end
+      raise Unavailable, "more than is read at once"
+    end
+
     # Its times have been seen without a time zone (Airwallex's own example): those are read as UTC.
     def transaction(item)
       Transaction.new(source_id: item["source_id"], type: item["transaction_type"].to_s, currency: item["currency"],
                       amount_cents: cents(item["amount"]), fee_cents: item["fee"] && cents(item["fee"]),
-                      at: ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s))
+                      at: utc(item))
     end
+
+    def utc(item) = ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s)
 
     def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
 
@@ -279,6 +324,8 @@ module Payments
       code = card["issuer_country_code"].to_s.strip.upcase
       code.match?(/\A[A-Z]{2}\z/) ? code : nil
     end
+
+    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).to_i
 
     def time(text)
       Time.zone.parse(text.to_s)

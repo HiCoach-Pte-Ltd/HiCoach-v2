@@ -62,6 +62,23 @@ class TypedText extends ChangeNotifier {
     return mayGo(context);
   }
 
+  /// What else would be lost with the browser's page, besides what the boxes
+  /// hold: changed hours, a note, chat messages.
+  static final _alsoLost = <Object>{};
+
+  /// Whether a browser asks before a refresh or a closed tab.
+  static bool get asksBeforeRefresh => _all.isNotEmpty || _alsoLost.isNotEmpty;
+
+  static void _askBrowser() => askBeforeClosing(asksBeforeRefresh);
+
+  /// Has the browser ask before a refresh or a closed tab while [who] holds
+  /// something [unsaved]. Going to another page of the app isn't asked about
+  /// here: these pages do it themselves, or keep what they hold.
+  static void askBeforeRefresh(Object who, {required bool unsaved}) {
+    unsaved ? _alsoLost.add(who) : _alsoLost.remove(who);
+    _askBrowser();
+  }
+
   int _boxes = 0;
   bool _asking = false;
 
@@ -70,7 +87,7 @@ class TypedText extends ChangeNotifier {
   void _count(int by) {
     _boxes += by;
     any ? _all.add(this) : _all.remove(this);
-    askBeforeClosing(_all.isNotEmpty);
+    _askBrowser();
     // A box can come or go in the middle of a build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
@@ -115,10 +132,7 @@ Future<bool> askLeaveUnsaved(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(stay),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
-          ),
+          const HcDangerAnswer('Leave'),
         ],
       ),
     ) ??

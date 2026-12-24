@@ -15,9 +15,13 @@ module Packages
   # - The money goes back to the card, or for PayNow the bank account, the package was paid with (a
   #   CardRefund on the purchase's payment; CardRefundsJob sends it and tries again while Airwallex can't
   #   be reached), and the credit can't be booked with any more (CreditBatch#paid_back_minutes). Airwallex
-  #   sends PayNow money back for 90 days only: after that the refund fails, and staff see it.
+  #   sends PayNow money back for 90 days only: after that the refund fails, staff see it, and the payer reads that
+  #   HiCoach is finding out how to send it ("too_late").
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
   #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
+  # - While their bank has the payment, or asks about it, the refund isn't sent (Payments::Chargeback.why_no_refund) and
+  #   the payer reads that. They are told again when that changes (follow_up): it is sent, the bank paid them, or staff
+  #   settled it by hand.
   #
   # Only credit that can still be booked with, and credit past its last day that a lesson booked in
   # time held until switching the account off cancelled it (booked_in_time). Other credit past its last day is the
@@ -30,12 +34,15 @@ module Packages
   # for credit that came back after the removal: a lesson that couldn't be cancelled at once.
   module PayBack
     # One batch of credit: the minutes unused and what goes back for them.
-    # notice: what the payer was told once it is paid back; nil when nobody is told.
+    # notice: what the payer was told once it is paid back; nil when nobody is told. waits: it isn't sent yet, because
+    # of the payer's bank.
     # taken_cents: what the coach was paid for these hours already, as expired ("Paid per lesson").
-    Row = Data.define(:batch, :minutes, :cents, :taken_cents, :notice) do
-      def initialize(taken_cents: 0, notice: nil, **rest) = super(taken_cents: taken_cents, notice: notice, **rest)
+    Row = Data.define(:batch, :minutes, :cents, :taken_cents, :notice, :waits) do
+      def initialize(taken_cents: 0, notice: nil, waits: false, **rest) = super(taken_cents: taken_cents, notice: notice, waits: waits, **rest)
 
       def purchase = batch.package_purchase
+      # PayNow money Airwallex won't send back any more (stands' "too_late").
+      def too_late? = !waits && purchase.too_late_for_paynow_back?
       def payer = batch.payer
       # The part that comes off the coach's wallet.
       def wallet_cents = purchase.upfront? ? cents : taken_cents
@@ -78,6 +85,32 @@ module Packages
         Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CoachProfile #{coach.id}" })
       end
     end
+
+    # Tells the payer once more when what they last read about this refund isn't so any more. Safe at any time; it never raises.
+    def self.follow_up(refund)
+      return unless refund.package_purchase&.paid?
+
+      notice = refund.with_lock do
+        payer = refund.paid.payer
+        last = last_told(refund)
+        now = stands(refund)
+        next if last.nil? || now.nil? || Identity::Access.refused?(payer)
+
+        before = last.data["stands"] || "going_back"
+        # Staff also mark one as settled when the bank paid it all: nothing new for the payer.
+        next if before == "bank_paid" && now[:stands] == "settled"
+        # The bank can give part of it back, and later more.
+        next if before == now[:stands] && (before != "to_settle" || last.data["bank_cents"] == now[:bank_cents])
+
+        Notify.record(user: payer, kind: "package_paid_back", data: last.data.symbolize_keys.except(:stands, :bank_cents).merge(now, again: true))
+      end
+      email([ notice ]) if notice
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { paid_back_not_told: "CardRefund #{refund.id}" })
+    end
+
+    # Whether package_paid_back tells the payer why this refund isn't sent, so that refund_failed doesn't say it as well.
+    def self.says_why?(refund) = refund.package_purchase&.paid? && last_told(refund).present? && stands(refund).present?
 
     # What `minutes` of a batch's unused credit are worth, in cents.
     def self.worth(batch, minutes)
@@ -183,8 +216,9 @@ module Packages
         batch.update!(paid_back_minutes: batch.paid_back_minutes + minutes)
         booked.each { _1.update!(paid_back_at: now) }
         purchase.update!(paid_back_cents: purchase.paid_back_cents + row.cents, settled_at: settled)
-        send_back(coach, row, now) if row.cents.positive?
-        row.with(notice: tell(row))
+        refund = send_back(coach, row, now) if row.cents.positive?
+        held = stands(refund) if refund
+        row.with(notice: tell(row, refund, held), waits: held.present? && held[:stands] != "too_late")
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CreditBatch #{batch_id}" })
@@ -200,12 +234,33 @@ module Packages
       row.purchase.card_refunds.create!(amount_cents: row.cents)
     end
 
-    def self.tell(row)
+    def self.last_told(refund)
+      Notification.where(user: refund.paid.payer, kind: "package_paid_back").where("data->>'refund_id' = ?", refund.id).order(:created_at).last
+    end
+
+    # Where the money is, for the payer: "going_back", "bank_open" (their bank hasn't decided), "bank_paid" (it gave them the
+    # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "too_late" (paid by PayNow
+    # so long ago that Airwallex will most likely refuse), "settled" (they did).
+    # Nil when nothing stops it and it isn't sent yet, or when it failed for another reason.
+    def self.stands(refund)
+      return { stands: "settled" } if refund.settled_by_hand?
+      return { stands: "going_back" } if %w[sent done].include?(refund.status)
+      return ({ stands: "too_late" } if refund.package_purchase.too_late_for_paynow_back?) unless Payments::Chargeback.why_no_refund(refund)
+
+      disputes = refund.paid.card_disputes
+      return { stands: "bank_open" } unless disputes.all?(&:over?)
+
+      taken = disputes.select(&:money_taken?)
+      { stands: taken.any? { Chargeback.whole?(_1) } ? "bank_paid" : "to_settle", bank_cents: taken.sum(&:amount_cents) }
+    end
+
+    def self.tell(row, refund, held)
       return if Identity::Access.refused?(row.payer)
 
       Notify.record(user: row.payer, kind: "package_paid_back",
                     data: { coach_name: row.batch.coach_profile.user.name, sport_name: row.batch.sport.name,
-                            minutes: row.minutes, amount_cents: row.cents, paynow: row.purchase.paynow? || nil }.compact)
+                            minutes: row.minutes, amount_cents: row.cents, paynow: row.purchase.paynow? || nil,
+                            refund_id: refund&.id, **held.to_h }.compact)
     end
 
     # Queued first and marked after, so a notice never says an email went that didn't. A fault never stops the
@@ -219,6 +274,7 @@ module Packages
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { paid_back_not_emailed: "User #{user&.id}" })
     end
-    private_class_method :open_batches, :expired_batches, :booked_minutes, :booked_uses, :unused_minutes, :expired?, :bank_has?, :row_for, :take_back, :paid_for?, :coming_back, :one, :send_back, :tell, :email
+    private_class_method :open_batches, :expired_batches, :booked_minutes, :booked_uses, :unused_minutes, :expired?, :bank_has?, :row_for, :take_back,
+                         :paid_for?, :coming_back, :one, :send_back, :last_told, :stands, :tell, :email
   end
 end
