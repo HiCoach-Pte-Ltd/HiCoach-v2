@@ -293,7 +293,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   5. Answered: yes. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
   6. P23: may people change their own name? Recommended: yes.
   7. Answered: yes. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
-  8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
+  8. Answered: yes for a lesson link, no for a class. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
   9. P28: when HiCoach's staff change a child's lesson, tell the other parent too? Recommended: yes.
   10. P30 (privacy): hide a child's name and place on a lesson link from someone signed in to another account?
