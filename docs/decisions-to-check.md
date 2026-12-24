@@ -3426,6 +3426,9 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S526. Words in the coach's app with large text** (#1753). A word wider than its space is drawn smaller and not split. Things side by side go one under the other. While a coach types a message, the top is the name alone. In
   Schedule's weeks a holiday's dashed block has no word on it; the line under the weeks says what it is.
 - **S527. A phone that is turned on its side** (#1753) starts Schedule, Students and the other tabs from the first row again. What was typed in a search stays.
+- **S528. "Your card was declined", only when a bank said no** (24 Dec 2026). Two people accept one lesson link at the same
+  moment: the one who misses it reads that the link has closed. Somebody changes their card in another tab while they pay
+  for a package: nothing is bought, and they read that their card changed and to try again. What is charged is the same.
 
 ## Design findings
 

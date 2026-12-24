@@ -80,7 +80,7 @@ module Packages
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_just_bought, package_card_needed, package_card_declined, package_needs_approval,
+    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_just_bought, package_card_needed, package_card_declined, package_card_changed, package_needs_approval,
     # card_hold_unavailable, package_price_changed, package_still_checked, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -101,7 +101,7 @@ module Packages
         end
         opened(purchase, intent_id)
         hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id)
-        told(finish_hold(purchase, hold))
+        told(finish_hold(purchase, hold, card))
       end
     rescue Payments::Unavailable => e
       Rails.logger.warn("Package link #{@link.id}: #{e.message}")
@@ -640,20 +640,28 @@ module Packages
       refuse("card_hold_unavailable")
     end
 
-    def finish_hold(purchase, hold)
+    # card: the one asked.
+    def finish_hold(purchase, hold, card)
       if hold.status == "held"
         self.class.settle(purchase, now: @now)
         return purchase if purchase.paid?
 
         refuse_switched_off(purchase)
         refuse_renewed(purchase)
-        refuse(purchase.failure_code == LINK_CLOSED ? LINK_CLOSED : "package_card_declined")
+        refuse(purchase.failure_code == LINK_CLOSED ? LINK_CLOSED : declined(card))
       end
       self.class.give_up(purchase, hold.status == "needs_action" ? "needs_approval" : hold.failure_code.presence || "declined", now: @now)
       return purchase if purchase.paid?
 
       refuse_renewed(purchase)
-      refuse(hold.status == "needs_action" ? "package_needs_approval" : "package_card_declined")
+      refuse(hold.status == "needs_action" ? "package_needs_approval" : declined(card))
+    end
+
+    # A card they replaced in another window while it was asked is refused because of that: nothing is wrong with the new
+    # one. It isn't asked here, as the button named the old one.
+    def declined(card)
+      now = @user.payment_cards.active.first
+      now && now.id != card.id ? "package_card_changed" : "package_card_declined"
     end
 
     # The login's Airwallex customer, made the first time it pays for anything.
