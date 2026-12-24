@@ -327,4 +327,26 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
     assert_equal 3000, payment.card_refunds.sole.amount_cents
   end
+
+  test "HiCoach had paid the coach while her account was off, and all S$80 turns out to be taken: the coach isn't paid again, S$30 goes back, once" do
+    held_for_two
+    travel_to @class.starts_at + 5.minutes
+    sarah.update!(switched_off_at: Time.current)
+    finish
+    assert_equal [ [], "held" ], [ earnings, payment.status ]
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    SwitchedOff.cover(GroupClassPlace.find(@place.id), by: staff, now: Time.current)
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 8000 ]
+
+    sarah.update!(switched_off_at: nil)
+    2.times { jobs }
+    hear
+    assert_equal [ [ "class_charge", 4720 ] ], earnings, "what HiCoach paid, no more: the S$50 is HiCoach's"
+    assert_equal [ "charged", 8000 ], payment.values_at(:status, :charged_cents)
+    assert_equal [ 3000 ], @bank.refunds.values.map { _1[:amount_cents] }
+    assert_equal [ 5000, true, nil ], @place.reload_unpaid_charge.then { [ _1.amount_cents, _1.paid?, _1.paid_to ] }
+    assert_empty LeftOverPayment.all
+  end
 end
