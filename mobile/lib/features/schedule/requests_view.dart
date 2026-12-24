@@ -11,7 +11,6 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/line_names.dart';
-import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
@@ -321,8 +320,8 @@ class _RequestCard extends StatelessWidget {
   /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
-    final first = shortName(request.lesson.learnerName);
-    final whom = others.length == 1 ? shortName(others.first) : 'them';
+    final first = firstNameOf(request.lesson.learnerName);
+    final whom = others.length == 1 ? firstNameOf(others.first) : 'them';
     return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
         'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
@@ -338,7 +337,7 @@ class _RequestCard extends StatelessWidget {
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
     final asker =
-        request.askedBy ?? shortName(lesson.payerName ?? lesson.learnerName);
+        request.askedBy ?? firstNameOf(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final length = SgFormat.length(lesson.duration);
     final place = lesson.placeLine;

@@ -8,6 +8,7 @@
 #   PENDING_DECISION, EXPIRED, WON, LOST, REVERSED (the bank dropped it).
 # - amount_cents: what is disputed, never more than was charged.
 # - respond_by: when Airwallex needs HiCoach's answer.
+# - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
 # - ended_by, ended_at, ended_note, ended_as: staff ended an enquiry Airwallex never says the end of, what they checked, and
 #   the stage and status it had then (Payments::Chargeback.end_enquiry!). When the bank goes on after all, it is open again.
 #
@@ -33,6 +34,8 @@ class CardDispute < ApplicationRecord
   validates :airwallex_id, :stage, :status, :opened_at, presence: true
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
+
+  before_save { self.taken_at = (taken_at || Time.current if money_taken?) }
 
   # The same as over?, for queries.
   scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)).or(where("card_disputes.ended_as = card_disputes.stage || ' ' || card_disputes.status")) }

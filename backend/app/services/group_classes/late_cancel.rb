@@ -34,6 +34,7 @@ module GroupClasses
     # coach's lock.
     def self.give_up(place, now:, free: false, by: nil)
       cents = cost_cents(place, now: now) unless free
+      place.given_up_by = by if by
       place.update!(status: "cancelled", cancelled_at: now, late_charge_cents: cents)
       # The student who started the class takes it with them, so nobody else can take the place.
       return unless cents
@@ -130,9 +131,9 @@ module GroupClasses
     def self.paid_line(place)
       name = Copy.first_name(place.learner.name)
       money = Copy.money(Price.place_cents(place))
-      return "#{name} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
+      return "#{name.upcase_first} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
 
-      "#{name} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
+      "#{name.upcase_first} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
     end
 
     def self.counts_line(place, now)
