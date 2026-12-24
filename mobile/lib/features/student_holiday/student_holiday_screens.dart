@@ -422,7 +422,10 @@ class _StudentHolidayReviewScreenState
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
       // Done perhaps, its answer lost: pressing again finds out.
-      if (!answerLost(e)) _load();
+      if (!answerLost(e)) {
+        ref.invalidate(studentHolidaysProvider);
+        _load();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
