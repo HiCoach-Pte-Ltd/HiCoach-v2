@@ -114,7 +114,8 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
     // Asked of something on the page: only on a phone does a list also answer
     // to PrimaryScrollController, so on a computer nothing scrolled.
     final at = _actions.currentContext;
-    final scroll = at == null ? null : Scrollable.maybeOf(at)?.position;
+    if (at == null || !at.mounted) return;
+    final scroll = Scrollable.maybeOf(at)?.position;
     if (scroll == null) return;
     if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
     await scroll.animateTo(
