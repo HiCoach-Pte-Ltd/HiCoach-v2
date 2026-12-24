@@ -502,6 +502,8 @@ module Disagreements
         assert_not UnpaidCharge.owing_by?(sarah)
         assert_equal [ before, 0 ], [ wallet_cents, CardRefund.count ]
         assert_equal "HiCoach looked into it. You don't owe anything for this lesson any more.", line("student")
+        # Not that the lesson pays him nothing: HiCoach's part of a promo code, or credit, may have paid him.
+        assert_equal "HiCoach looked into it. Sarah no longer owes S$80 for this lesson, so you aren't paid that.", line("coach")
         assert_equal [ "Nothing charged to Sarah's card", nil ], coach_payment
         CardChargesJob.perform_now
         assert_empty fake.captured
