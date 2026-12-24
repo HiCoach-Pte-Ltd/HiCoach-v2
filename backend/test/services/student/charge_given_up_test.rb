@@ -50,7 +50,8 @@ class Student::ChargeGivenUpTest < ActiveSupport::TestCase
                  "1 credit refunded, 1 left for booked or new lessons with Daniel.", intro(rained)
   end
 
-  test "called off without a card while the cards were stopped: nothing was charged, from the first day" do
+  test "called off while the cards were stopped, by somebody never set up to pay by card: nothing was charged, from the first day" do
+    sarah.update!(airwallex_customer_id: nil)
     Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: 1.hour.ago)
     late, rained = lesson, lesson(starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
     cancel(late)
