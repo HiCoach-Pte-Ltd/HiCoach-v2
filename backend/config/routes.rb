@@ -121,6 +121,13 @@ Rails.application.routes.draw do
             get :no_show, to: "class_no_shows#show"
             post :no_show, to: "class_no_shows#create"
             post "no_show/take_back", to: "class_no_shows#take_back"
+            # Reporting a problem with that place once the report is answered (a disagreement), with photos and PDFs, by
+            # the place's id (ClassDisagreementsController).
+            get "disagreements/:place_id", to: "class_disagreements#show"
+            post "disagreements/:place_id", to: "class_disagreements#create"
+            post "disagreements/:place_id/files", to: "class_disagreements#start_file"
+            put "disagreements/:place_id/files", to: "class_disagreements#add_files"
+            get "disagreements/:place_id/files/:file_id", to: "class_disagreements#file"
           end
         end
         # The person's chats, by the coach's address, as on hicoach.app/chat/daniel-reyes (Api::V1::Student::ChatsController).
@@ -308,6 +315,11 @@ Rails.application.routes.draw do
             post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
             post "no_show_reports/:place_id/agree", action: :agree_no_show, as: :agree_no_show
             post "no_show_reports/:place_id/decline", action: :decline_no_show, as: :decline_no_show
+            # Disagreeing about one student's place, or answering the student who did, as for a lesson (23 Dec 2026).
+            post "disagreements/:place_id", to: "class_disagreements#create", as: :disagreement
+            post "disagreements/:place_id/files", to: "class_disagreements#start_file", as: :disagreement_files
+            put "disagreements/:place_id/files", to: "class_disagreements#add_files"
+            get "disagreements/:place_id/files/:file_id", to: "class_disagreements#file", as: :disagreement_file
             post "student_weather/:place_id/agree", action: :agree_weather, as: :agree_weather
             post "student_weather/:place_id/decline", action: :decline_weather, as: :decline_weather
             get :weather_options
@@ -667,6 +679,12 @@ Rails.application.routes.draw do
     get "home/classes/:id/no-show", to: "class_no_shows#show", as: :student_class_no_show_page
     post "home/classes/:id/no-show", to: "class_no_shows#create"
     post "home/classes/:id/no-show/take_back", to: "class_no_shows#take_back"
+    get "home/classes/:id/disagree", to: "class_disagreements#show", as: :student_class_disagree_page
+    post "home/classes/:id/disagree", to: "class_disagreements#create"
+    get "home/classes/:id/disagree/files", to: "class_disagreements#files"
+    put "home/classes/:id/disagree/files", to: "class_disagreements#add_files"
+    post "home/classes/:id/disagree/files", to: "class_disagreements#start_file"
+    get "home/classes/:id/disagree/files/:file_id", to: "class_disagreements#file"
     get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
     post "home/lessons/:id/disagree", to: "disagreements#create"
     get "home/lessons/:id/disagree/files", to: "disagreements#files", as: :student_disagree_files_page

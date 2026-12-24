@@ -1,5 +1,5 @@
 module GroupClasses
-  # The coach gives a weekly class another price or another place (waits for Joshua, M222, answer 1), as they give a weekly
+  # The coach gives a weekly class another price or another place (Joshua, M222), as they give a weekly
   # lesson another rate (Prices::Change):
   #
   # - A higher price, at any class size, and another place start on a day at least 14 days after the students are told: the

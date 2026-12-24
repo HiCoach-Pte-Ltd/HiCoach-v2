@@ -1,5 +1,5 @@
-# Tells a child's other parents that a lesson of the child is booked, moved, cancelled or in another place (questions
-# Q28 and P28, wait for Joshua): the parents who neither did it nor heard of it already as the one who pays. Whoever
+# Tells a child's other parents that a lesson of the child is booked, moved, cancelled or in another place
+# (Joshua, Q28 and P28): the parents who neither did it nor heard of it already as the one who pays. Whoever
 # brings the child then knows where and when, whichever parent booked.
 #
 # One notice (child_lesson_changed) for each thing done: a weekly lesson, "this and all later" and a holiday are one.
