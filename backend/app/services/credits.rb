@@ -15,7 +15,7 @@ module Credits
   def self.today(now) = now.in_time_zone(ZONE).to_date
 
   # How long an hour past its last day lasts when the coach cancels the lesson it was booked with in time, from the day of
-  # the cancellation (M158, waits for Joshua).
+  # the cancellation (Joshua, M158).
   KEPT_LASTS = 4.weeks
   KEPT_SOURCE = "coach_cancelled".freeze
   # The cancellations that are the coach's: one lesson or later ones cancelled, a holiday, and a coach who didn't show up.

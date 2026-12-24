@@ -1,5 +1,5 @@
 module Credits
-  # Credit for weather comes once the lesson it is for is paid (Waits for Joshua, M145): the rules give it because
+  # Credit for weather comes once the lesson it is for is paid (Joshua, M145): the rules give it because
   # the card is still charged, so a lesson whose card said no gives none until the money comes.
   #
   # - Not paid: what the card should have paid is owed (UnpaidCharge), whether or not HiCoach has paid the coach
