@@ -1,11 +1,14 @@
 require "test_helper"
 require "support/paid_pages"
+require "support/no_fee_below_zero"
 
 # Lisa and Daniel disagree about whether he came to a group class, by a lesson's steps, times and words (Joshua,
 # 9 Dec 2026: "everything else should just follow the same rules as a normal lesson"). What HiCoach decides moves the
 # money of that place alone. Three places in Daniel's 1-hour class on Wed 16 Dec, 8:00 am: Marcus, Priya and Lisa's
 # Chloe, at S$50 each with 3 in it; Daniel gets S$47.20 of each.
 class GroupClasses::DisagreementsTest < ActiveJob::TestCase
+  include NoFeeBelowZero
+
   def now = t("2026-12-12 08:45")
   def coach = coach_profiles(:daniel)
   def daniel = users(:daniel)
@@ -1615,13 +1618,17 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   test "reported after the class, not paid, and HiCoach had paid Daniel for it: his S$47.20 comes off again" do
     with_payments do |fake|
       before = wallet_cents
+      sums = -> { Coach::IncomeStatement.new(CoachProfile.find(coach.id), year: 2026).then { [ _1.paid, _1.fee, _1.received ] } }
+      year = sums.call
       unpaid_and_unreported
       travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) }
       assert_equal before + (3 * 4720), wallet_cents
+      assert_equal [ 15_000, 840, 14_160 ], sums.call.zip(year).map { _1 - _2 }
       write("student")
       assert_equal before + (2 * 4720), wallet_cents, "it waits while HiCoach decides"
       decide("refunded-60")
       assert_equal [ UnpaidCharge::NOBODY, before + (2 * 4720) ], [ place.unpaid_charge.paid_to, wallet_cents ]
+      assert_equal [ 10_000, 560, 9440 ], sums.call.zip(year).map { _1 - _2 }, "the yearly statement has the two others' places only"
       assert_empty fake.refunds
       assert_equal "HiCoach looked into it. Lisa no longer owes S$50 for Chloe's place in this class, so you aren't paid that. " \
                    "The S$47.20 HiCoach paid you comes off your wallet.", page("coach").line

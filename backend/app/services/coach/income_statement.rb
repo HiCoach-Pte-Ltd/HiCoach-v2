@@ -79,12 +79,18 @@ module Coach
       case earning.source
       when "lesson_charge", "cancellation_charge", "class_charge"
         lesson = earning.subject
-        by_card(lesson&.card_payments&.find { _1.status == "charged" }) || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
+        covered_cents(lesson) || by_card(lesson&.card_payments&.find { _1.status == "charged" }) || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
-      when "refund" then (never_paid_cents(earning.lesson) unless earning.package_purchase_id) || earning.amount_cents
+      when "refund" then (never_paid_cents(earning.subject) unless earning.package_purchase_id) || earning.amount_cents
       else earning.amount_cents
       end
+    end
+
+    # HiCoach paid the coach for all that the student owed, so that is what counts, however much of it the student pays since.
+    def covered_cents(lesson)
+      owed = lesson&.unpaid_charge
+      owed.amount_cents if owed&.covered?
     end
 
     # What a class didn't cost of money taken early isn't what the student paid: it goes back to them, whenever that is.
@@ -92,8 +98,9 @@ module Coach
       payment && payment.earned_from_cents - payment.card_refunds.select(&:over_class_cost?).sum(&:amount_cents)
     end
 
-    # HiCoach paid the coach for a lesson the student owed, then decided that nobody pays (Disagreements::GiveBack): what was
-    # counted as paid goes off again, not only the coach's part of it. What a package paid for is a row of its own.
+    # HiCoach paid the coach for a lesson or class the student owed, then decided that nobody pays
+    # (Disagreements::GiveBack): what was counted as paid goes off again, not only the coach's part of it. What a package
+    # paid for is a row of its own.
     def never_paid_cents(lesson)
       owed = lesson&.unpaid_charge
       -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY

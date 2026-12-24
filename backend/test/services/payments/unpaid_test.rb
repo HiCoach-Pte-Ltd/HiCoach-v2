@@ -1,8 +1,11 @@
 require "test_helper"
+require "support/no_fee_below_zero"
 
 # A lesson that went ahead but whose card payment didn't go through at its end (spec, "A lesson that
 # is still unpaid", decided 9 Dec 2026): recorded, the payer told and blocked, and paid later.
 class PaymentsUnpaidTest < ActiveSupport::TestCase
+  include NoFeeBelowZero
+
   def ended_at = t("2026-12-15 11:02")
   def later = t("2026-12-18 09:00")
   def sarah = users(:sarah_koh)

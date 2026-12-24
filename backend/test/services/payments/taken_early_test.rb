@@ -1,9 +1,11 @@
 require "test_helper"
 require_relative "../../integration/admin/admin_test_helper"
+require "support/no_fee_below_zero"
 
 # Airwallex's card screen took the money for a lesson still ahead, where it was only to hold it (spec, "Money taken
 # early", Joshua, 23 Dec 2026): it pays for that lesson, or becomes credit with that coach.
 class PaymentsTakenEarlyTest < ActiveSupport::TestCase
+  include NoFeeBelowZero
   include ActiveJob::TestHelper
 
   START = "2026-12-17 10:00".freeze
@@ -1552,6 +1554,58 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "Lesson #{lesson.id}: S$80 was taken and S$160 was to be paid" ], told.map { _1.error.message }
     assert charge.reload.paid?
     assert_equal [ [ "lesson_charge", expected(16_000) ] ], earnings
+  end
+
+  # Agreed at S$160, all of it owed, and HiCoach has paid the coach S$153.24. Yields, then the S$80 her bank's screen asked for comes in.
+  def covered_then_part_paid(starts: START, cancelled: false)
+    travel_to t(starts) - 5.days
+    daniel.coach_earnings.delete_all
+    lesson(starts_at: t(starts))
+    intent = approved_late
+    cancelled ? cancel(at: lesson.reload.starts_at - 2.hours) : travel_to(lesson.reload.ends_at + 1.minute)
+    lesson.update!(status: "completed") unless cancelled
+    charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    Payments::Unpaid.cover(charge, by: approver, now: Time.current)
+    yield if block_given?
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    2.times { jobs }
+    assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+    charge
+  end
+
+  # What students paid, HiCoach's fee and what the coach received.
+  def yearly(year = 2026)
+    statement = Coach::IncomeStatement.new(CoachProfile.find(daniel.id), year: year)
+    assert_equal year, statement.year
+    [ statement.paid, statement.fee, statement.received ]
+  end
+
+  def give_all_back
+    disagreement = Disagreement.create!(lesson: Lesson.find(lesson.id), side: "student", opened_by: sarah, opened_at: Time.current, reason: "It was rained off.")
+    Disagreements::Decide.new(disagreement, choice: "refunded-120", decision: "It was.", by: approver, now: Time.current).call
+  end
+
+  test "HiCoach has paid the coach for all S$160 and only S$80 comes in: the yearly statement has the S$160 she owed, and no fee below zero" do
+    whole = [ 16_000, 676, 15_324 ]
+    charge = covered_then_part_paid { assert_equal whole, yearly }
+    assert_equal whole, yearly
+    assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge.reload, to: "hicoach", by: approver, now: Time.current) }
+    assert_equal whole, yearly, "the other S$80, passed on by hand, isn't counted again"
+  end
+
+  test "the same for a late cancellation, and what goes back to her card then comes off once" do
+    covered_then_part_paid(cancelled: true)
+    assert_equal [ 16_000, 676, 15_324 ], yearly
+    give_all_back
+    assert_equal [ 8000, 676, 7324 ], yearly
+  end
+
+  test "the same with the S$80 in the next year: this year has the S$160, and the next only what goes back to her card" do
+    covered_then_part_paid(starts: "2026-12-31 20:00") { travel_to t("2027-01-05 10:00") }
+    assert_equal [ [ 16_000, 676, 15_324 ], [ 0, 0, 0 ] ], [ yearly, yearly(2027) ]
+    give_all_back
+    assert_equal [ [ 16_000, 676, 15_324 ], [ -8000, 0, -8000 ] ], [ yearly, yearly(2027) ]
   end
 
   # All S$160 is owed, and the S$80 is taken. HiCoach has recorded that and gets no further: the server stops there.

@@ -2,12 +2,14 @@ require "test_helper"
 require "support/words_match_money"
 require "support/books_agree"
 require_relative "../admin/admin_test_helper"
+require "support/no_fee_below_zero"
 
 # Money that goes back or is argued about, told as one story each, from Sarah's S$80 lesson with Daniel on Thu 17 Dec
 # 2026 or the S$955 package she bought. At every step the coach app, the student app and the admin panel are read, and
 # the coach's wallet, Home, monthly graph, Earnings, yearly statement and its file, the money from each student and
 # staff's page of the coach agree to the cent (BooksAgree). At the end HiCoach keeps its fee, or the test says what else.
 class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
+  include NoFeeBelowZero
   include ActiveJob::TestHelper
   include AdminTestHelper
   include WordsMatchMoney
