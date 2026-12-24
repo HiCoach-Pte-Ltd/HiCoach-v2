@@ -113,10 +113,10 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     end
   end
 
-  test "a coach isn't emailed when there was a card and the payment couldn't be held" do
+  test "a coach is emailed too when there was a card and the payment couldn't be held" do
     give_card(users(:marcus))
     lesson = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
-    assert_empty emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }
+    assert_equal 1, emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }.size
   end
 
   test "a class: the coach is emailed when the place given up was the last one, not while others are in it" do
