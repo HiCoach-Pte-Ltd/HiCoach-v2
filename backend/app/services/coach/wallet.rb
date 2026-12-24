@@ -110,6 +110,21 @@ module Coach
       }
     end
 
+    # Where a withdrawal stands, for the coach.
+    def standing(withdrawal)
+      case withdrawal.status
+      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
+      when "sending" then "On its way to your bank"
+      when "failed"
+        new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
+      else
+        if withdrawal.held? then "On hold while HiCoach checks it"
+        elsif withdrawal.paid_on < @now.to_date then "Waiting for HiCoach's approval"
+        else "To be paid on #{Copy.day(withdrawal.paid_on)}"
+        end
+      end
+    end
+
     private
 
     # Why a lesson they taught lately isn't here: only package credit pays the coach (Credits::Settle).
@@ -244,21 +259,6 @@ module Coach
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
           line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
-      end
-    end
-
-    # Where a withdrawal stands, for the coach.
-    def standing(withdrawal)
-      case withdrawal.status
-      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
-      when "sending" then "On its way to your bank"
-      when "failed"
-        new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
-      else
-        if withdrawal.held? then "On hold while HiCoach checks it"
-        elsif withdrawal.paid_on < @now.to_date then "Waiting for HiCoach's approval"
-        else "To be paid on #{Copy.day(withdrawal.paid_on)}"
-        end
       end
     end
 

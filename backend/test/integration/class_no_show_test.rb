@@ -63,6 +63,14 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_equal "withdrawn", place.no_show_report.status
   end
 
+  test "alone in the class, Lisa reads nothing about anybody else" do
+    @class.places.find_by!(payer: users(:marcus)).update!(status: "cancelled", cancelled_at: t("2026-12-13 08:00"))
+    sign_in_on_the_web(:lisa)
+    get page
+    assert_includes response.body, "nothing is charged for Chloe&#39;s place."
+    assert_not_includes response.body, "nobody else"
+  end
+
   test "a weekly class that is on opens its own week, and the report goes back to it" do
     travel_to(t("2026-12-12 08:45")) { @class = make_class(starts_at: "2026-12-17T08:00:00+08:00", repeats: true) }
     travel_to t("2026-12-17 08:12")
