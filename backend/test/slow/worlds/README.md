@@ -28,6 +28,7 @@ ruby test/slow/worlds/run.rb usual 1
 | `usual` | 3 weeks, 3 coaches, 30 students, with far more than usual going wrong: cards refused, disputes, rain, no-shows, two presses at once, Airwallex down, answers lost | 10 min |
 | `rain` | `usual`, with weather in many more lessons, three of one student on one day among them, and cards that say no more often. Also more of what is rare: students who report rain or a missing coach in a class, lowered prices, and refunds made at Airwallex for a bank's enquiry | 12 min |
 | `meeting` | 3 weeks, 6 coaches, 60 students. Most lessons are taught, it rains a lot, coaches are removed, and the jobs that hold and take money run at the same moment as what the same people do about the same lesson: a package bought, rain, a cancellation, a debt paid (`meet.rb`) | 20 min |
+| `jobs_off` | `usual`, with the server's jobs off for about a day, every 5 days, and more classes with too few students | 10 min |
 | `first_month` | The 30 days after the move. A made-up old app goes through the real import, fill forward, card list and check. One moved card in four is refused at first, and coaches ask for their money every week | 13 min |
 | `year_end` | 38 days over New Year with a second parent for many children, a fee change, a coach removed and taken back, and the yearly statements | 45 min |
 | `failing_database` | `usual`, while the database fails in the jobs | 10 min |

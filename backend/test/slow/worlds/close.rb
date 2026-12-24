@@ -3,12 +3,14 @@
 module Close
   def close_books
     DbFault.off = true if defined?(DbFault)
+    @jobs_off = false
     @bank.down = false; @bank.fault_rate = 0; @bank.account_closed.clear
     clock = now
     (1..10 * 24).each do |h|
       at = clock + 1.hour
       (clock...at).step(20.minutes).each { |x| run_jobs(x, x + 20.minutes) }
       @bank.settle(@r)
+      say_held
       answer_class_rain # nobody in such a class is charged until staff have the coach's answer
       (@held_messages.shift(3) + @bank.messages.slice!(0..) + (@held_back || []).slice!(0..)).each { hook(_1) }
       sunday if at.in_time_zone.sunday? && at.in_time_zone.hour == 10
@@ -57,7 +59,7 @@ module Close
     many = @classes.values.select { _1.last > 1 }
     puts "RULES #{many.count { _1.include?(:missed) }} classes of 2 or more missed by the coach, #{many.count { _1.include?(:rained) }} stopped by rain, " \
          "#{StudentWeatherReport.where.not(group_class_place_id: nil).group(:status).count} reports of rain in a class, #{@facts[:lowered].size} prices lowered, " \
-         "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded"
+         "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded, #{GroupClass.where.not(said_held: nil).group(:said_held).count} classes staff asked about, #{@taught_without_card.size} taught with no card and owed"
     puts "CLOSE seed #{SEED}: " + sums.map { |k, (a, b)| "#{k} #{a}/#{b}" }.join(", ") + ", disputed #{taken_back}, balance #{@bank.balance}"
   end
 end

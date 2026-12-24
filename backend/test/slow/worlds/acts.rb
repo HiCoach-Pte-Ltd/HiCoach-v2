@@ -16,7 +16,7 @@ module Acts
   # Not cancelling: with 4 times as much of it hardly a lesson was taught, and none was charged.
   STORMY = %i[move propose staff_length staff_move edit_place lower_price lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves record_refund decide disagree coach_disagree
               student_weather coach_weather no_show student_no_show waive twice refund_again unpaid_buttons pay_owed take_back confirmed_by_credit package_with_code buy_package class_weather class_rain class_no_show leave_class join_class join_line auto_renew make_class report_back].freeze
-  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
+  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["JOBS_OFF"] ? { make_class: 16, join_class: 60, leave_class: 12, card_stops: 8 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
 
   def do_lapse_soon
     p = someone(CardPayment.where(status: "held").where(lesson_id: Lesson.where(status: "confirmed", starts_at: now..(now + 26.hours)).select(:id)).order(:created_at, :id)) or return
@@ -386,6 +386,14 @@ module Acts
   def do_pay_owed = (u = someone(UnpaidCharge.owing.for_card.order(:created_at, :id))) && (s = @by_id[u.payer_id]) && (fine(s) if chance(0.5); chance(0.5) ? add_card(s) : call(:post, s, "student/card/pay", { shown_cents: owed_shown(s) }))
   def customer(s) = User.where(id: s.id).pick(:airwallex_customer_id)
   def do_card_trouble = (s = pick(live_students)) && (c = customer(s)) && (@bank.declines[c] = "insufficient_funds"; note("#{s.name}'s card is declined from now on"))
+  # Airwallex says that a saved card can't be charged any more. With no card, the lessons it was to pay for are cancelled.
+  def do_card_stops
+    s = pick(live_students) or return
+    card = PaymentCard.active.find_by(user_id: s.id) or return
+    @bank.stop_card(card.consent_id)
+    note("#{s.name}'s card can't be charged any more")
+  end
+
   def do_card_asks = (s = pick(live_students)) && (c = customer(s)) && (@bank.asks[c] = true; note("#{s.name}'s bank asks"))
   # Planted (EARLY): the bank takes a class place's money before the class, HiCoach hears of it, and can't deal with that place
   # until the class is over. Then something is owed although the money is taken. In half of them staff settle the money first.
@@ -523,6 +531,14 @@ module Acts
     p = someone(GroupClassPlace.confirmed.joins(:group_class).where(group_classes: { status: "open", starts_at: ..now + 90.minutes, ends_at: now + 1.minute.. }).order("group_class_places.created_at", :id)) or return
     c = p.group_class
     call(:post, @by_id[p.payer_id], "student/group_classes/#{c.id}/weather", { learner_id: p.learner_id, stopped_at: (iso(stop_time(c)) if c.starts_at <= now) }.compact)
+  end
+
+  # Whether a class was held whose check never ran, because the jobs were off (M164).
+  def say_held
+    GroupClasses::WasHeld.to_ask(now).each do |c|
+      next unless chance(0.2)
+      staff("asks whether a class was held") { GroupClasses::WasHeld.answer(c, held: chance(0.5), by: @staff, now: now) }
+    end
   end
 
   def answer_class_rain
@@ -886,6 +902,7 @@ module Acts
       call(:post, coach_user(coach_of(place.group_class)), "coach/group_classes/#{place.group_class_id}/no_show_reports/#{place.id}/#{chance(0.6) ? 'agree' : 'decline'}")
     end
     answer_class_rain
+    say_held
     LostHold.where(status: "waiting").order(:created_at, :id).map(&:lesson).each do |l|
       next unless chance(0.4)
       call(:post, coach_user(coach_of(l)), "coach/lessons/#{l.id}/lost_hold/#{chance(0.7) ? 'agree' : 'decline'}")

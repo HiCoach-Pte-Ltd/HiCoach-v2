@@ -59,6 +59,12 @@ class SimBank < Payments::Fake
   # The bank lets a hold lapse by itself.
   def lapse(id) = @lock.synchronize { intent_becomes(id, "CANCELLED"); @book[id].let_go = true; say("payment_intent.cancelled", id) }
 
+  # The bank or its owner ended the permission to charge the card.
+  def stop_card(id)
+    @consents[id] = @consents.fetch(id).with(status: "DISABLED")
+    say("payment_consent.disabled", id)
+  end
+
   def send_payout(recipient_id:, amount_cents:, **o)
     before = @payouts.size
     super

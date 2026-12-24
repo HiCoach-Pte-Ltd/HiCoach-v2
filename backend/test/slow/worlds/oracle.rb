@@ -86,7 +86,10 @@ module Oracle
     credited_outside = u&.paid_to == "credit"
     unless credited_outside
       got = taken - credited - left
-      if got + owed + outside != due && !(off && got.zero? && owed.zero?)
+      # M163: a week the coach confirmed, whose link to accept never went out because the jobs were off, isn't owed.
+      never_asked = ENV["JOBS_OFF"] && went && got.zero? && u.nil? && l.card_payments.empty? && l.recurring_series&.coach_confirmed_at
+      @taught_without_card << l.id if went && u && l.card_payments.empty?
+      if got + owed + outside != due && !never_asked && !(off && got.zero? && owed.zero?)
         wrong!("#{who}, #{credit} min by credit, code #{code&.code}, distance #{trip}: should cost the card #{due}; taken #{got} (#{taken} in all), owed #{owed}, settled outside #{outside} [#{l.card_payments.map { "#{_1.status} #{_1.amount_cents}/#{_1.charged_cents}#{' early' if _1.taken_early_at}" }}]")
       end
       wrong!("#{who} was paid by card #{times} times: #{intents.map { @bank.book[_1]&.taken }}") if times - l.card_payments.count { _1.status == "credited" } > 1
@@ -145,6 +148,7 @@ module Oracle
     missed = g.places.any? { _1.no_show_report&.status == "accepted" } # M129: one agreed report is enough, and nobody pays, also not who cancelled late
     @classes[g.id] = [ (:missed if missed), (:rained if g.weather_stopped_at), (:cancelled if g.status == "cancelled"), g.places.count { _1.status == "confirmed" } ].compact
     counted = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
+    return if ask_whether_held(g, who, counted, missed)
     minutes = ((g.ends_at - g.starts_at) / 60).round
     played = g.weather_stopped_at ? class_played(g, minutes) : minutes
     wrong!("#{who}: weather stopped it at #{g.weather_stopped_at.in_time_zone.strftime('%H:%M')}, #{played} min count, not #{g.weather_played_minutes}") if g.weather_stopped_at && played != g.weather_played_minutes
@@ -174,6 +178,23 @@ module Oracle
     end
     # One whose payer is switched off waits for staff (SwitchedOff.not_charged).
     wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && @outage_ends < now - 1.hour
+  end
+
+  # A class with too few students that nobody cancelled in time (the jobs were off, M164): nobody pays until staff have said
+  # that it was held, and it is on their list.
+  def ask_whether_held(g, who, counted, missed)
+    return false if g.status != "open" || g.said_held || missed || g.weather_stopped_at || counted.zero? || counted >= g.min_students || !check_missed?(g)
+    taken = g.places.flat_map(&:card_payments).reject(&:left_over_payment).sum { @bank.book[_1.intent_id]&.taken.to_i }
+    wrong!("#{who}: #{counted} of the #{g.min_students} it needs, nobody said it was held, and #{taken} was taken") if taken.positive? && !ENV["EARLY"]
+    wrong!("#{who}: #{counted} of the #{g.min_students} it needs, and staff aren't asked whether it was held") unless GroupClasses::WasHeld.to_ask(now).include?(g)
+    true
+  end
+
+  # At 8 pm the night before, and once more when leaving stops being free if that is later. A class made after a check isn't given it.
+  def check_missed?(g)
+    night = (g.starts_at.in_time_zone.to_date - 1).in_time_zone + 20.hours
+    free = g.starts_at - g.cancellation_window_hours.hours
+    (g.created_at < night && g.night_checked_at.nil?) || (free > night && g.created_at < free && g.window_checked_at.nil?)
   end
 
   # A student's report of rain (M130): true while it waits, and then nobody has paid. Answered yes, or not at all during the
@@ -480,6 +501,10 @@ module Oracle
     check_students
     # While the database fails, what is late is told to staff as it should be. Nothing may still be late at the end.
     @errors.all.reject! { |e| defined?(DbFault) && !DbFault.off && e.inspect.match?(/StuckMoneyJob::Stuck|MoneyWatchJob::LessonNotHeld/) }
+    # The jobs run here once in a gap of up to an hour, or not at all while they are off, so staff can be told of a lesson
+    # that the next run puts right.
+    @errors.all.reject! { |e| (id = e.inspect[/LessonNotHeld: Lesson (\S+) is on/, 1]) && (Lesson.find(id).status != "confirmed" || CardPayment.exists?(lesson_id: id, status: "held") || @jobs_off) }
+    @errors.all.reject! { |e| @jobs_off && e.inspect.include?("StuckMoneyJob::Stuck") }
     # A refund made at Airwallex that nobody has recorded yet is told to staff every morning.
     @errors.all.reject! { |e| e.inspect.include?("BooksJob::Differ") && @bank.refunds.any? { |id, r| r[:request_id].nil? && e.inspect.include?(id) } }
     @errors.all.each { |e| wrong!("an error was reported: #{e.inspect[0, 900].sub(/\A\["[^"]+", /, '[')}") }
