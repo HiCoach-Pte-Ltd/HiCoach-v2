@@ -182,6 +182,41 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ chloe ], Children.of(tom)
   end
 
+  # P53 (waits for Joshua): money about a lesson that is over doesn't hold him, and it stays his.
+  test "a co-parent who left still owes, pays, disagrees, is paid back and is told, for the lessons they booked" do
+    join
+    give_card(tom)
+    travel_to now
+    paid, owed = [ 5, 2 ].map do |hours|
+      create_confirmed(learner: :chloe, payer: tom, starts_at: now - hours.hours, ends_at: now - (hours - 1).hours)
+    end
+    staff = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ])
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    with_payments do |bank|
+      Payments::Charge.new(paid, now: now).call
+      bank.decline_with = "issuer_declined"
+      Payments::Unpaid.record(owed, Payments::Charge.new(owed, now: now).call, now: now)
+      bank.decline_with = nil
+      [ paid, owed ].each { _1.update!(status: "completed") }
+
+      Children.remove(tom, chloe)
+      assert_not GuardianLink.exists?(parent: tom, learner: chloe)
+      assert_equal [ owed.id, paid.id ].sort, Family.lessons(tom).ids.sort
+
+      assert UnpaidCharge.owing_by?(tom)
+      assert Payments::Unpaid.pay(tom, now: now).sole.paid?
+      assert_equal [ 8000, 8000 ], bank.captured.map(&:last)
+
+      disagreement = Disagreements::Write.new(paid.reload, user: tom, side: "student", text: "Nobody came.", now: now).call
+      Notification.delete_all
+      Disagreements::Decide.new(disagreement, choice: "refunded-60", decision: "The photos show it.", by: staff, now: now).call
+      back = paid.card_payments.sole.card_refunds.sole
+      Payments::SendRefund.new(back).call
+      assert_equal [ 8000, "sent" ], [ back.amount_cents, back.reload.status ]
+      assert_equal [ paid ], Notification.where(user: tom).map(&:lesson)
+    end
+  end
+
   test "a weekly class holds a co-parent while it runs, not once it has ended" do
     join
     daniel = coach_profiles(:daniel)
