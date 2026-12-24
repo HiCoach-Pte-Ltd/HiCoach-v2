@@ -26,7 +26,7 @@ module Admin
       went = if share.status != "back" then ("#{Copy.money(back)} #{@place.disagreement.failed_refund ? "didn't go back to the card (see Disagreements)" : 'given back to the card'}" if back.positive?)
       elsif share.taken_off_id then "came off a later month"
       elsif share.refunded_at && share.class_month.card_refunds.any?(&:failed?) then "didn't go back to the card (see Disagreements)"
-      elsif share.refunded_at then "went back to the card"
+      elsif share.refunded_at then "#{share.class_month.refund_verb} back to the card"
       else "comes off a later month"
       end
       Line.new("Paid monthly", [ "#{Copy.money(share.cents)} of #{share.class_month.name}'s payment", went ].compact.join(", "))

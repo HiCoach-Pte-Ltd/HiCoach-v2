@@ -11,7 +11,10 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/auth/token_store.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
@@ -37,6 +40,11 @@ import 'who_can_find.dart';
 /// it or its end date, and holds its time every week from the day it is made
 /// (spec, Weekly classes). The rates start from the coach's usual ones in
 /// Settings, or else their last class's.
+///
+/// A phone can close the app while the coach looks something up in another one.
+/// What they wrote about the class is then in its boxes when they open this
+/// form again within a day. Only those words, which are for students to read:
+/// never the place, the rates or anybody's name.
 class GroupClassForm extends ConsumerStatefulWidget {
   const GroupClassForm({super.key, this.sportId, this.sportChoice});
 
@@ -95,13 +103,75 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   bool _sending = false;
   String? _error;
 
+  late final TokenStore _kept;
+  late final AppLifecycleListener _hiding;
+
+  /// The boxes hold what was written before the phone closed the app.
+  bool _broughtBack = false;
+
+  Map<String, TextEditingController> get _words => {
+    'title': _title,
+    'description': _description,
+    'prerequisite': _prerequisite,
+  };
+
   @override
   void initState() {
     super.initState();
+    _kept = ref.read(classWordsStoreProvider);
+    _hiding = AppLifecycleListener(onHide: _keepWords);
+    _bringBack();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
     _loadDefaults();
     _runCheck();
     _startAtNextFree();
+  }
+
+  String? get _login => switch (ref.read(sessionControllerProvider)) {
+    SignedIn(:final user) => user.id,
+    _ => null,
+  };
+
+  Future<void> _keepWords() async {
+    final login = _login;
+    final words = {
+      for (final e in _words.entries)
+        if (e.value.text.trim().isNotEmpty) e.key: e.value.text,
+    };
+    // One on its way may be made: with its words back it could be made twice.
+    if (login == null || words.isEmpty || _sending) return _forgetWords();
+    await LastLoaded.keep(
+      _kept,
+      userId: login,
+      json: words,
+      at: ref.read(clockProvider)(),
+    );
+  }
+
+  Future<void> _forgetWords() async {
+    try {
+      await _kept.clear();
+    } on Object {
+      // Kept with its login, and for a day at most.
+    }
+  }
+
+  Future<void> _bringBack() async {
+    final login = _login;
+    if (login == null) return;
+    final kept = await LastLoaded.read(_kept, login);
+    if (kept == null || !mounted) return;
+    final age = ref.read(clockProvider)().difference(kept.savedAt);
+    if (age > const Duration(days: 1)) return _forgetWords();
+    setState(() {
+      for (final e in _words.entries) {
+        final words = kept.json[e.key];
+        if (words is String && e.value.text.isEmpty) {
+          e.value.text = words;
+          _broughtBack = true;
+        }
+      }
+    });
   }
 
   /// Moves the time to the coach's next free one (issue #261), unless the
@@ -135,6 +205,9 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   @override
   void dispose() {
+    _hiding.dispose();
+    // Made, or left on purpose.
+    _forgetWords();
     _place.dispose();
     for (final c in [_title, _description, _prerequisite, ..._rates.values]) {
       c.dispose();
@@ -370,6 +443,12 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
+        if (_broughtBack)
+          const LinkNotice(
+            text:
+                'What you wrote about the class is still here, further down. '
+                'Choose the time, place, class size and rates again.',
+          ),
         ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
@@ -573,6 +652,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        saved: '',
         enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
@@ -584,6 +664,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        saved: '',
         enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
@@ -601,6 +682,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        saved: '',
         enabled: !_sending,
         maxLength: 300,
         maxLines: 3,

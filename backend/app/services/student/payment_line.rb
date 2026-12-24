@@ -124,7 +124,7 @@ module Student
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
       elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
-      elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
+      elsif share.refunded_at then "#{share.class_month.refund_verb} back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
       "Paid monthly, #{Copy.money(share.cents)} #{went}"

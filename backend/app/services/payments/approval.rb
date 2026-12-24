@@ -157,7 +157,7 @@ module Payments
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
-      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
+      @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true, set_aside: true).call }
       # One that couldn't be let go had its money taken (ReleaseHold), so there can be less to pay by now, or nothing.
       again = self.class.new(@lesson.reload, @user, now: @now)
       unless again.reason
@@ -238,12 +238,16 @@ module Payments
     end
 
     def taken_line
-      taken = LeftOverPayment.open.taken_for(@lesson) or return
+      taken = LeftOverPayment.open.taken_for(@lesson)
+      return if taken.nil? || owed_beside?(taken)
 
       # What is owed was to be paid, and had been paid another way by then.
       [ "#{Copy.money(taken.amount_cents)} was taken from your card for this #{noun}.", ("It was only meant to be held." unless @lesson.unpaid_charge),
         "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
     end
+
+    # Money the student disputes with their bank doesn't pay what is owed (Sync), so that is still theirs to approve.
+    def owed_beside?(taken) = @lesson.unpaid_charge && !@lesson.unpaid_charge.paid? && taken.card_payment.with_the_bank?
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))

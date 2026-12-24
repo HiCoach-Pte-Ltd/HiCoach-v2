@@ -600,15 +600,24 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get place_path(place), headers: headers
       assert_equal taken, body["nothing_line"]
       lost = Notification.where(kind: "class_place_lost")
-      assert_equal [ true, true ], [ lisa, daniel.user ].map { lost.find_by!(user: _1).data["checking"] }
+      assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
+      assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
+      # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
+      assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
       assert_empty fake.captured
 
       LeftOverPayment.sole.update!(settled_at: Time.current)
       get place_path(place), headers: headers
       assert_equal "Chloe has no place in this class any more. There is nothing to approve for this class.", body["nothing_line"]
 
-      # In the class again, once staff have settled it: the card is held as for anybody.
-      place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
+      # Settled before the place is given up: the email still can't say that nothing was charged.
+      Notification.where(kind: "class_place_lost").delete_all
+      place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
+      ClassPaymentsJob.perform_now
+      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
+
+      # In the class again after that: the card is held as for anybody.
+      place.reload.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_equal %w[confirmed held], [ place.reload.status, place.card_payments.order(:created_at).last.status ]
     end

@@ -554,6 +554,40 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     payment.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: cents, opened_at: at("12:00"))
   end
 
+  # Lisa approved S$60 just before the class, disputes it, and S$50 is owed.
+  { "nobody paid" => false, "HiCoach paid" => true }.each do |whom, covered|
+    %w[WON LOST].each do |result|
+      test "staff decide for Lisa while her bank decides about the S$60 taken, #{whom} Daniel, then #{result}: nothing is owed, and the S$60 is staff's" do
+        with_payments do |airwallex|
+          before = wallet_cents
+          everyone_joins
+          CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
+          intent = travel_to(at("07:40")) { Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id) }
+          airwallex.intent_becomes(intent, "SUCCEEDED")
+          bank = lambda do |status, time|
+            airwallex.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 6000)
+            travel_to(time) { Payments::Chargeback.new("dst_1", now: Time.current).call }
+          end
+          bank.("REQUIRES_RESPONSE", at("07:50"))
+          report
+          answer(false)
+          run_job(at("09:01"))
+          assert_equal [ 5000, false ], place.unpaid_charge.then { [ _1.amount_cents, _1.paid? ] }
+          travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) } if covered
+          write("student")
+          decide("refunded-60")
+
+          bank.(result, at("16:00"))
+          run_job(at("16:05"))
+          assert_equal [ before + (2 * 4720), 0, UnpaidCharge::NOBODY ],
+                       [ wallet_cents, CoachEarning.where(group_class_place: place).sum(:amount_cents), place.unpaid_charge.paid_to ]
+          assert_equal [ [ 6000, nil ] ], LeftOverPayment.pluck(:amount_cents, :settled_at)
+          assert_equal [ "released", 0 ], [ CardPayment.find_by!(intent_id: intent).status, CardRefund.count ]
+        end
+      end
+    end
+  end
+
   test "Lisa also disputed the charge with her bank: nothing goes back from here, and it can be left as it is" do
     with_payments do
       held(agree: false)

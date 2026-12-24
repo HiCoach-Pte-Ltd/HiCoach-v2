@@ -224,9 +224,9 @@ module Disagreements
     # A hold or bank approval still open is let go first, so the card isn't charged after all. What is
     # owed is then read again under its lock: a card payment begun since (Payments::Unpaid.card_paying?), or
     # anything else that changes what goes back (paid, covered by HiCoach, part paid with credit), refuses,
-    # and nothing of the decision is kept.
+    # and nothing of the decision is kept. Money the student disputes with their bank stays on staff's list (LeftOverPayment).
     def let_go_of_what_is_owed(by, minutes, back)
-      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now, set_aside: true).call }
       unpaid.with_lock do
         fresh = amounts(minutes)
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
