@@ -625,7 +625,8 @@ coaches" on that parent's page names the others, after "Also a parent".
 **When you remove a parent (P53, waits for Joshua's yes).** The removed parent is told at once, so tell the person asking before you do it.
 The form on a page removes the *other* parent of that child, not the person whose page you are on. "Lessons stay theirs" means they go on
 seeing the day, time and place of everything still to come, a weekly lesson too; if that is a danger, the other parent can cancel it and book
-again. Someone the removed parent added stays a parent and still sees everything, so look at the list again. A child must keep at least one
+again. Someone who joined through the removed parent's link stays a parent and still sees everything, so look under "Also a parent" who
+else is one and take them off too if you must. A child must keep at least one
 parent who can still sign in, so you can't take off the last one, or one whose only co-parent has closed or been switched off. What proof to
 ask for first waits for Joshua.
 
