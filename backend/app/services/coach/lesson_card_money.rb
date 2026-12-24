@@ -44,6 +44,10 @@ module Coach
     # what HiCoach has sent back to the card, also after the bank gave the payment back.
     def charged_money(charged)
       disputes = charged.card_disputes.sort_by(&:opened_at)
+      if disputes.any?(&:stays_off_though_won?)
+        return Money.new(state: :charged, cents: charged.charged_cents, note: :dispute_won_refunded, note_cents: disputes.sum(&:taken_cents))
+      end
+
       # One the bank gave up that took nothing says nothing about what HiCoach refunded for an enquiry before it.
       dispute = disputes.reverse.find { !_1.over? || _1.money_taken? || _1.refunded_cents.positive? || _1.coach_earnings.any? } || disputes.last
       # The bank gave its money back, and what HiCoach refunded for an enquiry before it still counts.

@@ -322,7 +322,9 @@ module Coach
       when "package_credit_used"
         from = earning.package_purchase&.package? == false ? "from credit" : "from a package"
         name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
-      when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
+      when "chargeback"
+        said = earning.card_dispute&.stays_off_though_won? ? "Dispute won, already refunded" : "Disputed payment"
+        name ? "#{said}, #{name}" : said
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       # It comes off with the decision, before the refund is sent, and also when that fails.
       # A package of a coach who was removed has no lesson to name (Packages::PayBack).
