@@ -350,8 +350,10 @@ follows Airwallex by itself.
 yet: the page says soon whether that money left.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
-give the money back while the dispute is open, or the student can get it twice: "Settled" isn't accepted until it is over. Once it is over, the page says what is
-left to settle.
+give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An
+enquiry counts as well. Airwallex may never say how one ends, so for one that was answered or ran out of time the button is back after
+120 days (from the enquiry, if that came later than the money), and the page names the day. Ask Airwallex first. The
+button is back at once when the bank has taken the money in another dispute that is over. Once it is over, the page says what is left to settle.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
