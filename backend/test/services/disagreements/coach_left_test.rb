@@ -86,7 +86,7 @@ module Disagreements
       decide("refunded-60")
       assert_equal "HiCoach looked into it. S$134.05 goes back to your card. The bank can take some days to show it.", line("student")
       assert_equal "HiCoach looked into it. S$134.05 goes back to Sarah's card and comes off your wallet.", line("coach")
-      assert_equal [ "1 credit used, 2 left, S$134.05 is going back", "1 credit used, 2 left, S$134.05 back" ], [ paid_line, paid_line(short: true) ]
+      assert_equal [ "1 credit used, 2 left, S$134.05 is going back", "1 credit used, 2 left, S$134.05 going back" ], [ paid_line, paid_line(short: true) ]
       assert_empty Coach::Wallet.new(daniel, now: Time.current).call[:pending].map { _1[:line] }.grep(/S\$0 /)
       refunds.sole.update!(status: "done")
       assert_equal "HiCoach looked into it. S$134.05 went back to Sarah's card and came off your wallet.", line("coach")
@@ -147,7 +147,7 @@ module Disagreements
       # Paid S$37.56 and S$67.02 for it, less S$107.02.
       assert_equal before + 3756 + 6702 - 10_702, wallet
       assert_equal "HiCoach looked into it. S$40 goes back to Sarah's card and comes off your wallet. S$67.02 goes back to Sarah's card and comes off your wallet.", line("coach")
-      assert_equal "S$40, S$107.02 back", paid_line(short: true).split(", ").last(2).join(", ")
+      assert_equal "S$40, S$107.02 going back", paid_line(short: true).split(", ").last(2).join(", ")
     end
 
     test "while the bank has the package's money, or is asked about it, nothing goes back as money" do
