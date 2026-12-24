@@ -33,7 +33,7 @@ module Admin
       CardPayment.where(payer: @user)
                  .includes(:payment_card, :card_refunds, :card_disputes, :left_over_payment, lesson: [ :learner, { coach_profile: :user } ],
                                                                                              group_class_place: [ :learner, { group_class: { coach_profile: :user } } ])
-                 .map { |payment| Row.new(record: payment, at: payment.taken_early_at || payment.settled_at || payment.held_at || payment.created_at,
+                 .map { |payment| Row.new(record: payment, at: payment.taken_early_at || stray(payment)&.taken_at || payment.settled_at || payment.held_at || payment.created_at,
                                           cents: card_cents(payment), what: card_words(payment)) }
     end
 

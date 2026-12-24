@@ -30,6 +30,12 @@ module Student
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
     GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
+    # On hicoach.app's empty tabs, to a coach with no coach of their own, who would read that their lessons are gone: where
+    # they are (Recommended: Claude's choice, 24 Dec 2026). In the app a coach opens on their own side.
+    COACH_TITLE = "Your coaching is in the coach app".freeze
+    COACH_LINE = "Your lessons, students and wallet are in the HiCoach app on your phone, and in a browser. This page is for lessons you take yourself.".freeze
+    COACH_BUTTON = "Open the coach app".freeze
+
     # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
     def self.find_coach(user, now: Time.current)
       return if HasCoach.call(user)

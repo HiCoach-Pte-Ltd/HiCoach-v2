@@ -730,6 +730,13 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     payment.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: cents, opened_at: at("12:00"))
   end
 
+  def bank_says(airwallex, paid, (stage, status), cents, time)
+    travel_to(time) do
+      airwallex.dispute_becomes("dst_1", intent_id: paid.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+  end
+
   # Lisa approved S$60 just before the class and her bank took it at once, so it pays for the place (Payments::TakenEarly): S$50 when
   # the class ends, and S$10 goes back. The intent's id.
   def taken_early(airwallex, agree: false)
@@ -839,10 +846,10 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "Lisa also disputed the charge with her bank: nothing goes back from here, and it can be left as it is" do
+  test "Lisa's bank has her S$50: nothing goes back from here, and it can be left as it is" do
     with_payments do
       held(agree: false)
-      dispute(place.card_payments.find_by!(status: "charged"), 5000)
+      dispute(place.card_payments.find_by!(status: "charged"), 5000).update!(stage: "CHARGEBACK")
       write("student", time: at("12:30"))
       assert_equal [ "unchanged" ], choices.keys
       assert_equal "Lisa disputed this payment with the bank, so it can't go back to the card from here. See Disputes.",
@@ -852,6 +859,79 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_empty CardRefund.all
       decide("unchanged")
       assert place.disagreement.decided?
+    end
+  end
+
+  # While the bank only asks, staff decide as for a lesson (Joshua, M157). { how it ends => [ what the bank says next, how much it
+  # takes, what HiCoach sends to the card, what staff settle by hand ] }, for Chloe's S$50 and for S$36 of Marcus's month.
+  {
+    "the bank drops it" => [ [ %w[RFI REVERSED] ], 0, 5000, 0 ],
+    "the bank takes S$50" => [ [ %w[CHARGEBACK REQUIRES_RESPONSE], %w[CHARGEBACK LOST] ], 5000, 0, 0 ],
+    "the bank takes S$30" => [ [ %w[CHARGEBACK REQUIRES_RESPONSE], %w[CHARGEBACK LOST] ], 3000, 0, 2000 ],
+    "it runs out unanswered and staff end it" => [ [ %w[RFI EXPIRED], :end_enquiry ], 0, 5000, 0 ],
+    "it runs out unanswered and the bank takes S$50 after all" => [ [ %w[RFI EXPIRED], %w[CHARGEBACK LOST] ], 5000, 0, 0 ]
+  }.each do |how, (steps, bank_cents, sent, settled)|
+    [ %i[ask decide], %i[decide ask] ].each do |order|
+      test "a class's S$50 decided, #{order.first} first, then #{how}: Daniel pays S$50 once and Lisa has it once" do
+        with_payments do |airwallex|
+          held(agree: false)
+          before = wallet_cents
+          write("student")
+          payment = place.card_payments.find_by!(status: "charged")
+          order.each { _1 == :decide ? decide("refunded-60") : bank_says(airwallex, payment, %w[RFI REQUIRES_RESPONSE], 5000, at("14:00")) }
+          travel_to(at("16:00")) { 2.times { CardRefundsJob.perform_now } }
+          assert_empty airwallex.refunds
+          assert_equal before - 5000, wallet_cents
+          reads = GroupClasses::Details.call(GroupClass.find(@class.id), now: at("16:01"))[:students].find { _1[:dispute_line] }[:dispute_line]
+          assert_equal "Lisa's bank is asking about this payment. S$50 goes back to Lisa's card once the bank has finished. It is off your wallet already, for Lisa.", reads
+          steps.each do |step|
+            if step == :end_enquiry then travel_to(at("17:00")) { Payments::Chargeback.end_enquiry!(CardDispute.sole, note: "Closed", by: staff, now: Time.current) }
+            else bank_says(airwallex, payment, step, bank_cents.zero? ? 5000 : bank_cents, at("17:00"))
+            end
+            assert_equal before - 5000, wallet_cents, step
+          end
+          refund = CardRefund.sole
+          travel_to(at("18:00")) do
+            if sent.positive? then Payments::SendRefund.again!(refund, by: staff)
+            else assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: staff) }
+            end
+            2.times { CardRefundsJob.perform_now }
+            Payments::SendRefund.by_hand!(refund, note: "Paid by PayNow", hicoach_paid_cents: settled, by: staff, now: Time.current) if settled.positive?
+          end
+          assert_equal sent, airwallex.refunds.values.sum { _1[:amount_cents] }
+          assert_equal [ 5000, before - 5000 ], [ bank_cents + sent + settled, wallet_cents ]
+        end
+      end
+    end
+  end
+
+  # The month's S$180 pays for more classes than this one.
+  { "drops it" => [ %w[RFI REVERSED], 3600 ], "takes the month's payment" => [ %w[CHARGEBACK LOST], 0 ] }.each do |how, (ends, sent)|
+    test "S$36 of Marcus's month decided while his bank asks about it, then the bank #{how}: it goes back once" do
+      with_payments do |airwallex|
+        marcuss = month_reported(agree: false)
+        run_job(t("2026-12-17 09:01"))
+        before = wallet_cents
+        write("student", on: marcuss, by: users(:marcus), time: t("2026-12-17 10:00"))
+        month = marcuss.paid_month_share.class_month
+        bank_says(airwallex, month, %w[RFI REQUIRES_RESPONSE], month.amount_cents, t("2026-12-17 11:00"))
+        decide("refunded-60", on: marcuss, time: t("2026-12-17 12:00"))
+        assert_equal before - 3600, wallet_cents
+        travel_to(t("2026-12-17 12:10")) { CardRefundsJob.perform_now }
+        waits = "S$36 goes back to your card once the bank has finished looking into this payment."
+        assert_equal "HiCoach looked into it. #{waits}", page("student", viewer: users(:marcus), on: marcuss, time: t("2026-12-17 12:15")).line
+        assert_equal "Paid monthly, S$36 goes back once the bank has finished looking into this payment", Student::PaymentLine.new(marcuss.reload, users(:marcus)).call
+        # A month's refund isn't tied to its class, so its own notice comes too.
+        assert_equal 1, told("refund_failed").size
+        bank_says(airwallex, month, ends, month.amount_cents, t("2026-12-17 13:00"))
+        travel_to(t("2026-12-17 14:00")) do
+          again = -> { Payments::SendRefund.again!(CardRefund.sole, by: staff) }
+          sent.positive? ? again.call : assert_raises(Admin::Refused, &again)
+          2.times { CardRefundsJob.perform_now }
+        end
+        assert_equal sent, airwallex.refunds.values.sum { _1[:amount_cents] }
+        assert_equal before - 3600, wallet_cents if sent.positive?
+      end
     end
   end
 
@@ -877,9 +957,10 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       dispute(month, month.amount_cents)
       travel_to(t("2026-12-17 13:00")) { CardRefundsJob.perform_now }
       assert_empty airwallex.refunds
-      assert_equal "Paid monthly, S$36 couldn't be sent back", line.call
-      assert_equal "HiCoach looked into it. S$36 couldn't be sent back to your card.", said.("student")
-      assert_equal "HiCoach looked into it. S$36 couldn't be sent back to Marcus's card.", said.("coach")
+      waits = "once the bank has finished looking into this payment"
+      assert_equal "Paid monthly, S$36 goes back #{waits}", line.call
+      assert_equal "HiCoach looked into it. S$36 goes back to your card #{waits}.", said.("student")
+      assert_equal "HiCoach looked into it. S$36 goes back to Marcus's card #{waits}. It is off your wallet already.", said.("coach")
       assert_match(/S\$36 didn't go back to the card \(see Disagreements\)/, staff_read.call)
       told_once = [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December can't go back to your card while your bank looks at your dispute." ] ]
       assert_equal told_once, told("refund_failed")
@@ -904,9 +985,10 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       dispute(place.card_payments.find_by!(status: "charged"), 5000)
       travel_to(at("16:00")) { CardRefundsJob.perform_now }
       assert_empty airwallex.refunds
-      assert_equal "HiCoach looked into it. S$50 couldn't be sent back to your card.", page("student").line
-      assert_equal "S$50 charged to your card, S$50 couldn't be sent back", Student::PaymentLine.new(place.reload, lisa).call
-      assert_equal [ [ lisa, "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am: S$50 couldn't be sent back to your card." ] ], told("refund_failed")
+      waits = "once the bank has finished looking into this payment"
+      assert_equal "HiCoach looked into it. S$50 goes back to your card #{waits}.", page("student").line
+      assert_equal "S$50 charged to your card, S$50 goes back #{waits}", Student::PaymentLine.new(place.reload, lisa).call
+      assert_equal [ [ lisa, "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am: S$50 goes back to your card #{waits}." ] ], told("refund_failed")
     end
   end
 
@@ -1298,11 +1380,11 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "reported after the class with a dispute open at the bank, before or after she wrote: nothing goes back from here" do
-    with_payments do
+  test "reported after the class: nothing goes back from here once the bank has the money, and while it only asks the refund waits" do
+    with_payments do |airwallex|
       unreported
       before = wallet_cents
-      dispute(place.card_payments.find_by!(status: "charged"), 5000)
+      dispute(place.card_payments.find_by!(status: "charged"), 5000).update!(stage: "CHARGEBACK")
       write("student", time: at("12:30"))
       assert_equal [ "unchanged" ], choices.keys
       assert_match(/disputed/, refused { decide("refunded-60") })
@@ -1310,10 +1392,12 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_includes choices(place(:priya)).keys, "refunded-60"
       place(:priya).card_payments.find_by!(status: "charged").card_disputes
                    .create!(airwallex_id: "dst_2", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 5000, opened_at: at("14:00"))
-      assert_match(/disputed/, refused { decide("refunded-60", on: place(:priya)) })
-      assert_empty CardRefund.all
-      [ place, place(:priya) ].each { decide("unchanged", on: _1) }
-      assert_equal before, wallet_cents
+      decide("refunded-60", on: place(:priya))
+      decide("unchanged")
+      travel_to(at("16:00")) { CardRefundsJob.perform_now }
+      assert_equal [ [ 5000, true ] ], CardRefund.all.map { [ _1.amount_cents, _1.waits_for_bank? ] }
+      assert_empty airwallex.refunds
+      assert_equal before - 5000, wallet_cents
     end
   end
 

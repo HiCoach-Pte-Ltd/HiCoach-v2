@@ -13,6 +13,7 @@ module Disagreements
       @now = now
     end
 
+    def problem = GroupClasses::WasHeld.waits?(@class) ? GroupClasses::WasHeld::ASK_FIRST : super
     def credit_note = nil
 
     private
@@ -33,6 +34,7 @@ module Disagreements
     end
 
     def disputed? = share ? CardDispute.where(class_month: months).any? { bank_or_refunded?(_1) } : super
+    def bank_asks? = share ? CardDispute.where(class_month: months).any? { !_1.over? } : super
     def paid_in_old_app = nil
 
     def credit_paid_minutes = 0

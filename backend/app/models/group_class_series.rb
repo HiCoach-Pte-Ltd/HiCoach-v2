@@ -82,7 +82,8 @@ class GroupClassSeries < ApplicationRecord
       date = week.starts_at.in_time_zone.to_date
       price = price_words(week.rates)
       price = nil if price == price_words((yield(date) if block_given?) || terms_on(date)[:rates])
-      place = "the class is at #{week.location_name}" unless week.location_name == terms_on(date)[:location_name]
+      at = Places.line(week)
+      place = "the class is at #{at}" unless at == Places.words(*terms_on(date).values_at(:location_name, :location_detail))
       next unless price || place
 
       kept = if price && place then "as when money was held for it" else "the #{price ? 'price' : 'place'} it had when money was held for it" end
@@ -95,10 +96,15 @@ class GroupClassSeries < ApplicationRecord
   def change_line
     return unless next_on
 
+    [ (price_line(first_class_from(next_on), next_rates, rates) if next_rates), place_line ].compact.join(" ")
+  end
+
+  # The place's part of it, which says no price.
+  def place_line
+    return unless next_location_name
+
     first = first_class_from(next_on)
-    [ (price_line(first, next_rates, rates) if next_rates),
-      ("From #{Copy.day(first)} the class is at #{next_location_name}." if next_location_name),
-      ("Until then it's at #{location_name}." if next_location_name && any_before?(first)) ].compact.join(" ")
+    [ "From #{Copy.day(first)} the class is at #{Places.words(next_location_name, next_location_detail)}.", ("Until then it's at #{Places.words(location_name, location_detail)}." if any_before?(first)) ].compact.join(" ")
   end
 
   # A change that has started is the class's own price and place from now on.

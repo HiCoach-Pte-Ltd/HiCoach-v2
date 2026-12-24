@@ -44,7 +44,7 @@ module Student
         coach = @page.coach
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.past_day_time(@class.starts_at, @now),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          lines: [ class_line, @page.intro, @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines, @page.money_back_line ].compact,
+          lines: [ class_line, @page.intro, @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines, *@page.taken_early_lines, @page.money_back_line ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.join_form?), wait: wait_button,

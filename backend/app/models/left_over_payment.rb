@@ -18,6 +18,7 @@
 # - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
+# taken_at: when the card paid, for money that was kept for a lesson or a place first (CardPayment#taken_early_at).
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
@@ -58,7 +59,7 @@ class LeftOverPayment < ApplicationRecord
     return unless cents.positive?
 
     find_or_create_by!(card_payment: payment) do |left|
-      left.assign_attributes(amount_cents: cents, why: why)
+      left.assign_attributes(amount_cents: cents, why: why, taken_at: payment.taken_early_at)
       left.card_refund = payment.card_refunds.create!(amount_cents: cents) if goes_back?(payment, why)
     end
   end
@@ -77,6 +78,9 @@ class LeftOverPayment < ApplicationRecord
   end
 
   def settled? = settled_at.present?
+
+  # Whether the card can have paid on an earlier day than HiCoach heard of it: Airwallex's message was lost, say.
+  def taken_day_unknown? = taken_at.nil? && card_payment.created_at.to_date != created_at.to_date
 
   # Whether Payments::PlaceMoneyBack can send it back by itself. A lesson's disputed money is for staff to settle.
   def place_money? = why == ONLY_HELD || (why == DISPUTED && card_payment.group_class_place_id.present?)

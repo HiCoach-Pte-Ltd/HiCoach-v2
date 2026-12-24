@@ -114,6 +114,10 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     assert_match(/Taken from the card S\$80 · recorded Sat 12 Dec 2026/, page)
     assert_not_includes page, "Charged to the card"
 
+    left.update!(taken_at: t("2026-12-10 09:00"))
+    get evidence_admin_dispute_path(CardDispute.sole)
+    assert_match(/Taken from the card S\$80 · Thu 10 Dec 2026, 9:00 am/, response.parsed_body.at_css("main").text.squish, "where HiCoach knows when the card paid")
+
     get admin_group_class_path(place.group_class)
     page = response.parsed_body.at_css("main").text.squish
     assert_includes page, "S$80: nothing was owed for it: the money was only to be held"
