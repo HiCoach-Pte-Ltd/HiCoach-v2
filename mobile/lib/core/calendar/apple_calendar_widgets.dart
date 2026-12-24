@@ -176,19 +176,17 @@ class CalendarAskSheet extends StatelessWidget {
               words.line,
               style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),
-            if (danger)
-              OutlinedButton(
-                key: const ValueKey('calendar-sheet-confirm'),
-                style: dangerButtonStyle(c),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(words.confirmLabel),
-              )
-            else
-              FilledButton(
-                key: const ValueKey('calendar-sheet-confirm'),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(words.confirmLabel),
-              ),
+            FilledButton(
+              key: const ValueKey('calendar-sheet-confirm'),
+              style: danger
+                  ? FilledButton.styleFrom(
+                      backgroundColor: c.danger,
+                      foregroundColor: c.paper,
+                    )
+                  : null,
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(words.confirmLabel),
+            ),
             TextButton(
               key: const ValueKey('calendar-sheet-keep'),
               onPressed: () => Navigator.of(context).pop(false),
