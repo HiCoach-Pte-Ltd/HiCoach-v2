@@ -309,7 +309,7 @@ module Books
   # A class that is over with fewer students than it needs, and whose check for that never ran: nobody is charged until staff
   # say whether it was held (M164).
   def to_ask_about(now)
-    GroupClass.where(coach_profile: coaches, status: "open", settled_at: nil, said_held: nil, weather_stopped_at: nil, ends_at: ..now)
+    GroupClass.where(coach_profile: coaches, status: "open", said_held: nil, weather_stopped_at: nil, night_checked_at: nil, window_checked_at: nil, ends_at: ..now)
               .select { |group| group.places.confirmed.count.then { _1.positive? && _1 < group.min_students } }
   end
 
