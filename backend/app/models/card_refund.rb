@@ -77,8 +77,9 @@ class CardRefund < ApplicationRecord
     update!(amount_cents: amount_cents - had)
   end
 
-  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended. The
-  # coach never had it. Not what staff gave back since for the place (Disagreements::ClassGiveBack): that comes off the coach.
+  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended, or
+  # of money taken only after it (Payments::Sync#leave). The coach never had it. Not what staff gave back
+  # since for the place (Disagreements::ClassGiveBack): that comes off the coach.
   def over_class_cost?
     place = card_payment&.group_class_place
     return false if place.nil? || left_over_payment
