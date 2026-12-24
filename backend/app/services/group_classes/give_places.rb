@@ -24,6 +24,8 @@ module GroupClasses
   # (SwitchedOff::Close), and the next in line gets the place. They are told nothing, and their card
   # isn't tried.
   #
+  # While HiCoach is closed for a short while (Paused) nothing is given, held or told: the job takes it up once it is open.
+  #
   # Someone given a place can give it up free for FREE_FOR, however close the class is.
   class GivePlaces
     FREE_FOR = 1.hour
@@ -44,6 +46,8 @@ module GroupClasses
 
     # How many times a place was given.
     def call
+      return 0 if Paused.on?
+
       given = 0
       while (step = CoachLock.with(@coach) { start })
         given += 1 if step == :given || (step.is_a?(GroupClassWait) && hold(step))

@@ -101,6 +101,42 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson with no card that a stop of the cards let go ahead, or be cancelled late, is told of once, and nothing is owed" do
+    sarah = users(:sarah_koh)
+    sarah.update!(airwallex_customer_id: "cus_1")
+    taught, by_credit, called_off = [ [ "15 10:00", 0 ], [ "15 14:00", 60 ], [ "15 20:00", 0 ] ].map do |at, credit|
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{at}"), ends_at: t("2026-12-#{at}") + 1.hour, reserved_credit_minutes: credit)
+    end
+    with_payments do |fake|
+      travel_to t("2026-12-14 09:00")
+      pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: Time.current)
+      travel_to t("2026-12-15 12:00")
+      Lessons::CancelByStudent.new(sarah, called_off, scope: "this_lesson", now: Time.current).call
+      travel_to t("2026-12-15 16:00")
+      pause.update!(ended_at: Time.current)
+      [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+      assert_equal %w[completed completed cancelled], [ taught, by_credit, called_off ].map { _1.reload.status }
+
+      told = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) { 2.times { MoneyWatchJob.perform_now } }.map { _1.error.message }
+      assert_equal [ taught.id, called_off.id ].sort, told.map { _1[/\h{8}-\S+/] }.sort
+      assert_empty UnpaidCharge.all
+      assert_empty fake.captured
+    end
+  end
+
+  test "a lesson that ends with a card that says no after a stop is owed as always, and not told of" do
+    give_card(users(:sarah_koh))
+    booked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    with_payments do |fake|
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: t("2026-12-14 09:00"), ended_at: t("2026-12-15 12:00"))
+      travel_to t("2026-12-15 12:05")
+      fake.decline_with = "insufficient_funds"
+      CardChargesJob.perform_now
+      assert_equal 8000, booked.reload.unpaid_charge.amount_cents
+      assert_no_error_reported { MoneyWatchJob.perform_now }
+    end
+  end
+
   test "a lesson whose earlier hold was let go, with none in its place, is told of too" do
     travel_to t("2026-12-14 12:00")
     card = give_card(users(:sarah_koh))

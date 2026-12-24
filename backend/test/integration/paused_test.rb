@@ -200,6 +200,37 @@ class PausedTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "changing how you wait for a class gives no place and holds no card, in the app or on hicoach.app, until it is open" do
+    daniel = coach_profiles(:daniel)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    travel_to t("2026-12-12 08:45")
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 2, min_students: 2,
+               title: "Clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    full = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    %i[lisa marcus sarah_koh].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus sarah_koh].each { GroupClasses::Join.new(full, users(_1), now: Time.current, myself: true).call }
+      headers = auth(:lisa)
+      web_sign_in
+      post "/api/v1/student/group_classes/#{full.shared_code}/wait", params: { myself: true, way: "tell" }, headers: headers, as: :json
+      assert_response :ok
+      pause = close(cards_stopped: true)
+      GroupClasses::Leave.new(full, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      held = fake.held.size
+      way = { learner_id: GroupClassWait.sole.learner_id, way: "automatic" }
+      post "/api/v1/student/group_classes/#{full.shared_code}/wait_way", params: way, headers: headers, as: :json
+      assert_response :ok
+      post "/g/#{full.shared_code}/wait_way", params: way
+      GiveClassPlacesJob.perform_now
+      assert_equal [ 1, held, "waiting", "automatic" ], [ full.reload.joined, fake.held.size, *GroupClassWait.sole.then { [ _1.status, _1.way ] } ]
+      assert_empty Notification.where(kind: %w[class_place_open class_place_given])
+
+      pause.update!(ended_at: Time.current)
+      GiveClassPlacesJob.perform_now
+      assert_equal [ 2, 1 ], [ full.reload.joined, CardPayment.where(payer: lisa, status: "held").count ]
+    end
+  end
+
   test "nobody makes an account, and people who have one still sign in unless that is shut too" do
     pause = close
     assert_no_difference "User.count" do

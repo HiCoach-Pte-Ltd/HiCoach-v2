@@ -3,7 +3,7 @@
 #
 # While it is on:
 # - Nothing new starts: no booking, class place, package, saved card or new account (STARTS). Package renewals and
-#   places from a waiting list wait too (Packages::Renew, GiveClassPlacesJob).
+#   places from a waiting list wait too (Packages::Renew, GroupClasses::GivePlaces).
 # - What is booked goes on: it can be read, moved, cancelled, answered and written about, a payment under way is
 #   finished, and Airwallex's messages are taken in.
 # - sign_in_shut: nobody can sign in either.
