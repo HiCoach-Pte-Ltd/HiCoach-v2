@@ -245,6 +245,8 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
   changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
   coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
+- A draft of a report on the server. Android may close HiCoach while somebody picks a photo or PDF for it, and the
+  words of the report are then lost. They aren't kept on the phone: a report is about money and may name a child.
 
 ## Decisions made for Joshua
 
