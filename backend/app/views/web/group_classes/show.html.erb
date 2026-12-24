@@ -28,7 +28,7 @@
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
-  <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
+  <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines, @page.money_back_line ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>
     <div class="web-lines">
       <% lines.each do |line| %>

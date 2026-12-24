@@ -276,7 +276,7 @@ module Push
       def refund_sent
         shows = "It can take a few days to show."
         if @lesson || class_place
-          return [ "Refund sent", "#{disagreed_about.upcase_first}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your card " \
+          return [ "Refund sent", "#{disagreed_about.upcase_first}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your #{refund_goes_to} " \
                                   "after all. #{shows}", disagreement_screen ]
         end
 
@@ -288,8 +288,10 @@ module Push
       def student_refund_failed
         about = @lesson || class_place or return
         [ "Refund didn't go through", "#{disagreed_about.upcase_first}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
-                                      "#{Copy.first_name(about.payer.name)}'s card yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", disagreement_screen ]
+                                      "#{Copy.first_name(about.payer.name)}'s #{refund_goes_to} yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", disagreement_screen ]
       end
+
+      def refund_goes_to = CardRefund.find_by(id: @data["refund_id"])&.goes_to || "card"
 
       def disagreement_screen
         return class_screen unless @lesson

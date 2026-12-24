@@ -273,7 +273,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
       CardRefundsJob.perform_now
       assert_not_waiting refund_again_admin_disagreement_path(disagreement)
-      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow"
+      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow", hicoach_paid: "yes", paid: "40"
       CardRefundsJob.perform_now
       assert_equal 4000, fake.refunds.values.sole[:amount_cents]
       assert_not_includes page, "Refunds that didn't go through"
@@ -299,7 +299,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       CardRefundsJob.perform_now
       assert_includes page, "S$20 of the S$80 is still Lisa's, so settle that by hand."
       travel 1.hour
-      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow" }
+      post refund_by_hand_admin_disagreements_path(CardRefund.sole.id), params: { note: "S$20 by PayNow", hicoach_paid: "yes", paid: "20" }
       bank.("WON")
 
       text = page
@@ -477,6 +477,47 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     travel_to(t("2026-12-15 10:00")) { page }
     said = css_select("section.admin-card[id^=disagreement-] p").map { _1.text.squish }.grep(/weather/)
     assert_equal [ "Marcus Tan reported the weather, Tue 15 Dec 2026, 8:15 am. Stopped at 8:10 am, the coach didn't show up, so it wasn't asked any more." ], said
+  end
+
+  test "a refund for the package credit a lesson used, with a coach who has left, says so and is sent again" do
+    with_payments do |fake|
+      daniel = coach_profiles(:daniel)
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 3, price_cents: 41_926, payout: "per_lesson")
+      intent_id = fake.create_payment(customer_id: "cus_lisa", amount_cents: 41_926, order_id: "package")
+      purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: package.sport, payer: users(:lisa), hours: 3, price_cents: 41_926,
+                                         charged_cents: 41_926, payout: "per_lesson", expiry_weeks: 52, status: "paid", intent_id: intent_id, paid_at: 1.day.ago)
+      disagreement.update!(outcome: "refunded", decision: "Sorry.", decided_by: users(:nina), decided_at: Time.current, refunded_minutes: 60, refunded_cents: 13_405)
+      refund = purchase.card_refunds.create!(amount_cents: 13_405, disagreement: disagreement, status: "failed", failure_reason: "insufficient balance")
+
+      sign_in_approver
+      assert_includes Nokogiri::HTML(page).text.squish, "S$134.05 to Lisa Moh's card, for package credit used for the lesson with Daniel Reyes on"
+      again = refund_again_admin_disagreement_path(disagreement, refund_id: refund.id)
+      assert_asks again, "Send S$134.05 back to Lisa Moh's card again? It can't be taken back."
+      assert_includes Nokogiri::HTML(page).text.squish, "Gave back 1 h: S$134.05 to the card (didn't go through: insufficient balance)"
+      post again
+      assert_equal "S$134.05 is being sent back to the card again.", flash[:notice]
+      assert_equal "starting", refund.reload.status
+      assert_not_waiting again
+    end
+  end
+
+  test "a decision from a page that said money for a package's credit is refused when none would go back, and can then be made" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      path = decide_admin_disagreement_path(disagreement)
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      seen = -> { css_select("form[action='#{path}'] input[name=bought_cents]").sole["value"] }
+      decide = ->(cents) { post path, params: { choice: "refunded-30", decision: "Sorry.", bought_cents: cents } }
+      decide["13405"]
+      assert_includes CGI.unescapeHTML(response.body), "What goes back for the package's credit has changed. Choose again."
+      assert_equal [ "0", false ], [ seen[], disagreement.reload.decided? ]
+      decide[seen[]]
+      assert disagreement.reload.decided?
+    end
   end
 
   test "staff open the photos and PDFs each side sent" do

@@ -47,15 +47,16 @@ module Payments
     end
     private_class_method :nothing_to_pay?
 
-    # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it." Nil with none, and
-    # for what went back when they had given up the same place once before. Only their own card's: a child's place can be
+    # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it", "went back" once it
+    # has. Nil with none, once staff settled it another way, and for what went back when they had given up the same place once before. Only their own card's: a child's place can be
     # the other parent's by now.
     def self.line(places, user)
       left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD,
                                    card_payments: { group_class_place_id: places.map(&:id), payer_id: user.id })
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
-      cents = left.reject { _1.card_payment.with_the_bank? || before_this?(_1) || pays_late?(_1.card_payment) }.sum(&:amount_cents)
-      "The #{Copy.money(cents)} already taken from your card goes back to it." if cents.positive?
+      left = left.reject { _1.card_payment.with_the_bank? || _1.card_refund&.settled_by_hand? || before_this?(_1) || pays_late?(_1.card_payment) }
+      cents = left.sum(&:amount_cents)
+      "The #{Copy.money(cents)} already taken from your card #{left.all? { _1.card_refund&.done? } ? 'went' : 'goes'} back to it." if cents.positive?
     end
 
     # Cancelled late: it pays for that at the end of the class.
