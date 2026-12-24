@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui' show VoidCallback;
 
 import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -83,6 +85,23 @@ abstract class MediaPicker {
 
   /// Null when the coach closed the picker.
   Future<PickedPdf?> pickPdf();
+}
+
+/// What [pick] gave. When the phone can't hand the file over (a photo that is
+/// only in iCloud, with no signal), [failed] says so and this is null, as for a
+/// closed picker.
+Future<T?> pickOrSay<T>(
+  Future<T?> Function() pick, {
+  required VoidCallback failed,
+}) async {
+  try {
+    return await pick();
+  } on Object catch (e) {
+    // A second tap before the picker opened: the picker is open.
+    const open = {'multiple_request', 'already_active'};
+    if (e is! PlatformException || !open.contains(e.code)) failed();
+    return null;
+  }
 }
 
 final mediaPickerProvider = Provider<MediaPicker>((_) => PluginMediaPicker());

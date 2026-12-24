@@ -9,12 +9,24 @@ module Push
 
       # "Daniel is away Mon 14 – Thu 17 Dec. Cancelled Mon 14 Dec. Lessons resume Mon 21 Dec."
       def coach_holiday
-        return unless coach_profile
+        lessons = Lesson.where(id: @data["cancelled_lessons"]).includes(:learner).order(:starts_at).to_a
+        off = lessons.select { _1.status == "cancelled" }
+        return still_cancelled(off) if @notification.coach_holiday.nil? || off != lessons
 
         [ "#{coach_first} is away",
           [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
             ("#{holiday_dates_line(cancelled: 'skipped_dates')} Nothing is charged." if @data["skipped_dates"].present?),
             *resume_lines ].join(" ").then { holiday_money(_1) }.then { [ _1, *holiday_classes ].join(" ") }, "/my/lessons" ]
+      end
+
+      # The coach took the holiday away, or made it shorter, before this was sent. Weekly lessons are then back on, but a
+      # lesson that isn't weekly, one within 24 hours and a group class stay cancelled, and nothing else tells them so.
+      def still_cancelled(lessons)
+        lines = lessons.map { |lesson| Payments::TakenEarly.said("#{named(lesson.learner.name).upcase_first} lesson on #{Copy.day_time(lesson.starts_at)} is cancelled. Nothing is charged.", lesson) }
+        lines += holiday_classes
+        return if lines.empty? || holiday_coach.nil?
+
+        [ lines.one? ? "A lesson with #{holiday_coach} is cancelled" : "Lessons with #{holiday_coach} are cancelled", lines.join(" "), "/my/lessons" ]
       end
 
       # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
