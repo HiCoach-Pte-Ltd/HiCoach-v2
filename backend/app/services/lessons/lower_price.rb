@@ -42,7 +42,8 @@ module Lessons
       @lesson.update!(rate_cents: cents)
       Notify.record(user: @lesson.payer, kind: "lesson_price_lowered", lesson: @lesson,
                     data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, coach_name: @lesson.coach_profile.user.name,
-                            old_cents: was, new_cents: @lesson.price_cents, card_cents: payment.card_cents })
+                            old_cents: was, new_cents: @lesson.price_cents, card_cents: payment.card_cents,
+                            surcharge_cents: @lesson.surcharge_cents })
     end
 
     private

@@ -11,6 +11,8 @@ require "support/at_once"
 class AtTheSameMomentTest < ActiveSupport::TestCase
   include AtOnce
 
+  CANCELLED = "This lesson is already cancelled.".freeze
+
   test "two students' requests for one time accepted at once: one is booked, the other declined and its hold let go" do
     ask(@ann, "2027-01-07 10:00")
     ask(@ben, "2027-01-07 10:30")
@@ -130,6 +132,63 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
   end
 
   def joins(group_class, user) = -> { GroupClasses::Join.new(GroupClass.find(group_class.id), User.find(user.id), now: now, myself: true).call }
+
+  def lower(cents) = -> { Lessons::EditDetails.new(mia, anns, ActionController::Parameters.new(hourly_rate_cents: cents), now: now).call }
+  def cancel_late = -> { Lessons::CancelByStudent.new(ann, anns, scope: "this_lesson", now: now).call }
+
+  # What was held and taken, what Mia earned, and how often Ann was told of a lower price, once she cancelled late as
+  # Mia lowered it.
+  def lowered_and_cancelled(first, second, answers)
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 08:00")
+    CardHoldsJob.perform_now
+    # In the order they finished, which can be any.
+    assert_equal answers.tally, at_once(first, second).tally
+    assert_books("2027-01-07 12:00")
+    [ anns.card_payments.pluck(:amount_cents, :charged_cents), CoachEarning.pluck(:amount_cents), Notification.where(kind: "lesson_price_lowered").count ]
+  end
+
+  test "Mia lowers S$80 to S$60 just before Ann cancels late: S$60 is taken" do
+    assert_equal [ [ [ 8000, 6000 ] ], [ 5684 ], 1 ], lowered_and_cancelled(lower(6000), cancel_late, [ :done, :done ])
+  end
+
+  test "Ann cancels late just before Mia lowers S$80 to S$60: the price stays, and S$80 is taken" do
+    assert_equal [ [ [ 8000, 8000 ] ], [ 7612 ], 0 ], lowered_and_cancelled(cancel_late, lower(6000), [ :done, CANCELLED ])
+  end
+
+  test "Mia lowers the price as the card is asked to hold S$80: the hold stays, and S$60 is taken" do
+    ask(@ann, "2027-01-13 10:00")
+    accept(@ann, "2027-01-13 10:00")
+    travel_to t("2027-01-08 10:00")
+    assert_equal [ :done, :done ], as_the_card_is_held(-> { CardHoldsJob.perform_now }, lower(6000))
+    assert_equal [ [ "held", 8000 ] ], anns.card_payments.pluck(:status, :amount_cents)
+    assert_books("2027-01-13 12:00")
+    assert_equal [ [ 6000 ], [ 5684 ] ], [ @bank.captured.map(&:last), CoachEarning.pluck(:amount_cents) ]
+  end
+
+  test "Mia lowers the price as S$80 is being taken for a late cancellation: it is refused, and S$80 stays paid" do
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 08:00")
+    CardHoldsJob.perform_now
+    Lessons::CancelByStudent.new(ann, anns, scope: "this_lesson", now: now).call
+    @answers = Queue.new
+    arrived, go = Queue.new, gate
+    @bank.singleton_class.define_method(:capture) do |*args|
+      arrived << true
+      go.pop
+      super(*args)
+    end
+    taking = side { CardChargesJob.perform_now }
+    assert arrived.pop(timeout: 5), "the card was never charged"
+    lowering = side(&lower(6000))
+    wait_until("it is answered, or waits") { !lowering.alive? || waiting_for_a_row.positive? }
+    go << true
+    assert_equal [ :done, CANCELLED ].tally, answers(taking, lowering).tally
+    assert_equal [ [ 8000 ], [ 7612 ], 8000 ], [ @bank.captured.map(&:last), CoachEarning.pluck(:amount_cents), anns.rate_cents ]
+    assert_empty Notification.where(kind: "lesson_price_lowered")
+  end
 
   test "two students join for the last place at once: one is in, and the other's hold is let go" do
     group_class = class_of_two

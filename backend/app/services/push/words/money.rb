@@ -90,9 +90,11 @@ module Push
       def lesson_price_lowered
         return unless @lesson
 
+        extra = @data["surcharge_cents"].to_i
+        with = "With the #{Copy.money(extra)} distance charge, " if extra.positive?
         [ "Your lesson costs less", "#{Copy.first_name(@data.fetch('coach_name'))} lowered the price of #{whose} lesson on #{Copy.day_time(at('starts_at'))} " \
                                     "from #{Copy.money(@data.fetch('old_cents'))} to #{Copy.money(@data.fetch('new_cents'))}. " \
-                                    "#{Copy.money(@data.fetch('card_cents'))} is charged to your card when it ends.", "/my/lessons/#{@lesson.id}" ]
+                                    "#{with}#{Copy.money(@data.fetch('card_cents'))} is charged to your card when it ends.", "/my/lessons/#{@lesson.id}" ]
       end
 
       # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."

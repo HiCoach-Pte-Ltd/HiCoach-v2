@@ -134,4 +134,49 @@ class LessonsLowerPriceTest < ActiveSupport::TestCase
     Prices::SeriesRates.drop(series, 7000, now)
     assert_equal 6000, @lesson.reload.rate_cents
   end
+
+  # A weekly S$80 lesson, S$90 from 27 Dec, and the week of 2 Jan lowered from S$90 to S$85.
+  def week_lowered_below_a_planned_rise
+    series = lessons(:chloe_dec_19).recurring_series
+    change_rate(9000, starts_on: "2026-12-27")
+    @lesson = series.lessons.where(status: "confirmed").where("starts_at > ?", t("2026-12-27 00:00")).order(:starts_at).first
+    @lesson.update!(reserved_credit_minutes: 0)
+    @lesson.dup.update!(starts_at: @lesson.starts_at + 1.week, ends_at: @lesson.ends_at + 1.week, series_usual_starts_at: @lesson.series_usual_starts_at + 1.week)
+    assert_equal 9000, @lesson.rate_cents
+    lower(8500)
+    series
+  end
+
+  def change_rate(cents, **more)
+    tennis = CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    params = ActionController::Parameters.new(hourly_rate_cents: cents, applies_to: "all_series", **more)
+    Prices::Change.new(daniel, tennis.id, params, now: now).call
+  end
+
+  test "a week lowered below a planned rise costs no more than the others once the rise is off" do
+    series = week_lowered_below_a_planned_rise
+    Prices::Planned.new(daniel, now: now).cancel!(series.reload.price_change_id)
+    assert_equal [ 8000 ], series.lessons.where(status: "confirmed", starts_at: now..).distinct.pluck(:rate_cents)
+  end
+
+  test "a week lowered below a planned rise keeps its price when the rise becomes a bigger one" do
+    series = week_lowered_below_a_planned_rise
+    change_rate(10_000, starts_on: "2026-12-27")
+    assert_equal 8500, @lesson.reload.rate_cents
+    assert_equal [ 10_000 ], series.lessons.where(status: "confirmed", starts_at: t("2026-12-27 00:00")..).where.not(id: @lesson.id).distinct.pluck(:rate_cents)
+  end
+
+  test "a week lowered below a planned rise costs what the others do when the rise becomes a smaller or a later one" do
+    week_lowered_below_a_planned_rise
+    change_rate(8300, starts_on: "2026-12-27")
+    assert_equal 8300, @lesson.reload.rate_cents
+    change_rate(9500, starts_on: (@lesson.starts_at.to_date + 1).iso8601)
+    assert_equal 8000, @lesson.reload.rate_cents
+  end
+
+  test "the notice names the distance charge that is paid beside the price" do
+    lesson.update!(surcharge_cents: 1000)
+    lower(6000)
+    assert_includes notices.sole.body, "from S$80 to S$60. With the S$10 distance charge, S$70 is charged to your card when it ends."
+  end
 end
