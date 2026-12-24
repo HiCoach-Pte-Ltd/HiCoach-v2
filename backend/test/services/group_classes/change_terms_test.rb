@@ -19,7 +19,8 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
   def rates(one, two) = [ { students: 1, hourly_rate_cents: one }, { students: 2, hourly_rate_cents: two } ]
 
   def change(at: now, **params)
-    GroupClasses::ChangeTerms.new(@first.reload, ActionController::Parameters.new(params), now: at).call
+    week = @first.reload.group_class_series&.group_classes&.where("starts_at > ?", at)&.order(:starts_at)&.first
+    GroupClasses::ChangeTerms.new(week || @first, ActionController::Parameters.new(params), now: at).call
   end
 
   def prices = @series.group_classes.order(:starts_at).map { GroupClasses::Price.cents(_1.reload, 1) }
@@ -56,6 +57,85 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
 
     assert_equal [ 6000, 4000, 4000, 4000 ], prices
     assert_equal [ "From Wed 23 Dec each student pays S$40. Until then each student pays S$60 with 1 in the class or S$50 with 2." ], lines
+  end
+
+  # The class on 30 Dec costs S$70 by the plan, and its money is held on 24 Dec.
+  def plan_and_hold
+    change(rates: rates(7000, 7000))
+    third = @series.group_classes.order(:starts_at).third
+    CardPayment.create!(group_class_place: third.places.first, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 7000, status: "held")
+    third
+  end
+
+  HELD = "But on Wed 30 Dec each student pays S$70, the price it had when money was held for it.".freeze
+
+  test "a planned price called off after money was held at it: that class keeps it, and everyone reads so" do
+    third = plan_and_hold
+    later = t("2026-12-25 09:00")
+    change(at: later, rates: rates(6000, 5000))
+
+    assert_equal [ 6000, 6000, 7000, 6000 ], prices
+    assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are.", HELD ], lines
+    page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
+    assert_equal "This price is for Wed 30 Dec only: it is the one it had when money was held for it. " \
+                 "On other Wednesdays each student pays S$60 with 1 in the class or S$50 with 2.", page.(third)
+    assert_equal HELD, page.(@series.group_classes.order(:starts_at).last)
+    assert_equal HELD, GroupClasses::Details.change_terms(third, later)[:line]
+    assert_nil GroupClasses::Page.new(third, users(:lisa), now: t("2026-12-31 09:00")).change_line&.then { _1[HELD] }
+  end
+
+  test "a planned price replaced after money was held at it: that class keeps it, and everyone reads so" do
+    third = plan_and_hold
+    later = t("2026-12-25 09:00")
+    change(at: later, rates: rates(7500, 7500))
+
+    assert_equal [ 6000, 6000, 7000, 6000 ], prices
+    planned = "From Wed 13 Jan each student pays S$75. Until then each student pays S$60 with 1 in the class or S$50 with 2."
+    assert_equal [ "The change from Wed 30 Dec we told you about is off.", planned, HELD ], lines
+    assert_equal "This price is for Wed 30 Dec only: it is the one it had when money was held for it. #{planned}",
+                 GroupClasses::Page.new(third.reload, users(:lisa), now: later).change_line
+  end
+
+  test "a lower price after money was held at a planned one: that class keeps it, and everyone reads so" do
+    plan_and_hold
+    change(at: t("2026-12-25 09:00"), rates: rates(4000, 4000))
+
+    assert_equal [ 6000, 6000, 7000, 4000 ], prices
+    assert_equal [ "The change from Wed 30 Dec we told you about is off.",
+                   "From Wed 6 Jan each student pays S$40. Until then each student pays S$60 with 1 in the class or S$50 with 2.", HELD ], lines
+  end
+
+  test "the same change saved again later, for the same class or the earliest day, changes nothing and tells nobody" do
+    change(rates: rates(7000, 5000), starts_on: "2026-12-27")
+    assert_no_difference(-> { told.count }) do
+      change(at: t("2026-12-14 09:00"), rates: rates(7000, 5000), starts_on: "2026-12-29")
+      change(at: t("2026-12-14 09:00"), rates: rates(7000, 5000), starts_on: "2026-12-27")
+      change(at: t("2026-12-18 09:00"), rates: rates(7000, 5000), starts_on: "2027-01-02")
+    end
+    assert_equal [ 6000, 6000, 7000, 7000 ], prices
+    change(at: t("2026-12-18 09:00"), rates: rates(7000, 5000), starts_on: "2027-01-05")
+    assert_equal [ 6000, 6000, 6000, 7000 ], prices
+  end
+
+  test "a weekly class that hasn't begun names no time before its first class" do
+    params = { starts_at: "2027-02-10T10:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
+               capacity: 2, title: "Spring", rates: rates(6000, 6000) }
+    @first = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    @first.group_class_series.members.create!(learner: learners(:chloe), payer: users(:lisa))
+    change(rates: rates(7000, 7000), location_name: "Bishan Sports Hall")
+    assert_equal [ "From Wed 10 Feb each student pays S$70. From Wed 10 Feb the class is at Bishan Sports Hall." ], lines
+    assert_equal 7000, GroupClasses::Price.cents(@first.reload, 1)
+  end
+
+  test "someone who leaves after a paid month is told when they are still there for a changed class, and not after" do
+    member = @series.members.sole
+    member.update!(leaves_on: Date.new(2027, 1, 31))
+    @series.group_classes.each { |week| week.places.delete_all }
+    change(location_name: "Bishan Sports Hall")
+    assert_equal [ users(:lisa) ], told.map(&:user)
+
+    member.update!(leaves_on: Date.new(2026, 12, 29))
+    assert_no_difference(-> { told.count }) { change(location_name: "Yio Chu Kang") }
   end
 
   test "another place starts 14 days or more later, and the price stays" do

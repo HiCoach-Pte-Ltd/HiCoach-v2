@@ -157,7 +157,7 @@ module GroupClasses
       wanted = series.terms_on(series.next_on || now.in_time_zone.to_date)
       { rates: Rates.new(wanted[:rates]).rows(from: series.min_students, up_to: series.capacity, minutes: series.duration_minutes),
         location_name: wanted[:location_name], place_id: wanted[:place_id], location_detail: wanted[:location_detail],
-        starts_on: series.next_on&.iso8601, earliest_on: PriceChange.earliest_rise_on(now).iso8601, line: series.change_line }
+        starts_on: series.next_on&.iso8601, earliest_on: PriceChange.earliest_rise_on(now).iso8601, line: [ series.change_line, *series.held_price_lines(now) ].compact.join(" ").presence }
     end
 
     # Which classes a change is for.
@@ -269,7 +269,7 @@ module GroupClasses
     def self.shown_lines(group_class, joined, places, now)
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
-      filling = [ *lines(group_class, joined, now), group_class.change_line, Price.least_line(group_class) ] if group_class.to_come?(now)
+      filling = [ *lines(group_class, joined, now), group_class.change_line(now), Price.least_line(group_class) ] if group_class.to_come?(now)
       [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
     end
 

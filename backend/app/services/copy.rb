@@ -363,16 +363,6 @@ module Copy
   end
 
   # A rise's start date sooner than 14 days after the students are told (rise_date).
-  # "From Sat 9 Jan each student pays S$45. Until then each student pays S$40.", by class size as on the class's page
-  # (GroupClasses::Price.line).
-  def self.class_price_line(starts_at, series, rates, before)
-    new, old = [ rates, before ].map do |by_size|
-      rows = GroupClasses::Rates.new(by_size).rows(from: series.min_students, up_to: series.capacity, minutes: series.duration_minutes)
-      GroupClasses::Price.line(rows).downcase_first
-    end
-    "From #{day(starts_at)} #{new} Until then #{old}"
-  end
-
   def self.rise_date(earliest_on)
     "Pick a start from #{day(earliest_on)}, at least 14 days after your students are told."
   end

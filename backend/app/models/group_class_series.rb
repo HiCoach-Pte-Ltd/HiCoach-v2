@@ -56,7 +56,32 @@ class GroupClassSeries < ApplicationRecord
   end
 
   # The first class that a change from that date is for.
-  def first_class_from(date) = (date..(date + 6)).find { _1.cwday == weekday }
+  def first_class_from(date) = [ date, starts_on ].max.then { |day| (day..(day + 6)).find { _1.cwday == weekday } }
+
+  # "each student pays S$60 with 1 in the class or S$50 with 2", by class size as on the class's page.
+  def price_words(by_size)
+    rows = GroupClasses::Rates.new(by_size).rows(from: min_students, up_to: capacity, minutes: duration_minutes)
+    GroupClasses::Price.line(rows).downcase_first.chomp(".")
+  end
+
+  # "From Sat 9 Jan each student pays S$45. Until then each student pays S$40.", without the end when no class is before it.
+  def price_line(first, by_size, before)
+    [ "From #{Copy.day(first)} #{price_words(by_size)}.", ("Until then #{price_words(before)}." if any_before?(first)) ].compact.join(" ")
+  end
+
+  def any_before?(first) = first > first_class_from(starts_on)
+
+  # The weeks to come whose price isn't what the block says of their day (terms_on's, without one): money was held for
+  # them at another price, and a class keeps that one (GroupClasses::ChangeTerms). A sentence for each.
+  def held_price_lines(now, except: nil)
+    group_classes.where(status: "open").where("starts_at > ?", now).where.not(id: except).order(:starts_at).filter_map do |week|
+      date = week.starts_at.in_time_zone.to_date
+      words = price_words(week.rates)
+      next if words == price_words((yield(date) if block_given?) || terms_on(date)[:rates])
+
+      "But on #{Copy.day(date)} #{words}, the price it had when money was held for it."
+    end
+  end
 
   # "From Wed 13 Jan each student pays S$45. Until then each student pays S$40. From Wed 13 Jan the class is at ...": the
   # change that hasn't started, or nil.
@@ -64,8 +89,9 @@ class GroupClassSeries < ApplicationRecord
     return unless next_on
 
     first = first_class_from(next_on)
-    [ (Copy.class_price_line(first, self, next_rates, rates) if next_rates),
-      ("From #{Copy.day(first)} the class is at #{next_location_name}. Until then it's at #{location_name}." if next_location_name) ].compact.join(" ")
+    [ (price_line(first, next_rates, rates) if next_rates),
+      ("From #{Copy.day(first)} the class is at #{next_location_name}." if next_location_name),
+      ("Until then it's at #{location_name}." if next_location_name && any_before?(first)) ].compact.join(" ")
   end
 
   # A change that has started is the class's own price and place from now on.
