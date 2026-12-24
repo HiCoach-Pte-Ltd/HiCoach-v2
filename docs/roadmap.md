@@ -517,6 +517,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   145. The words for the terms, the privacy policy, the website and the list of what is kept: old and new are on the answer page. Also "for our tax and accounting records" in place of "because the law requires it"? Recommended: yes.
   146. D91 to D99: nine matters of taste.
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card.
+  148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
