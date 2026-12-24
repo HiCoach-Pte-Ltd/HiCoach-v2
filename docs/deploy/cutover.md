@@ -184,8 +184,9 @@ The first prints counts only. The second writes the PDFs, each named after the a
 money: a private folder, never this repository.
 
 1. **Refunds.** v1 doesn't record whether the coach's part was taken back. Each one is printed: look it up in Stripe. The statement
-   says how many aren't in it.
-2. **Unclear payments.** A coach with one gets no statement until somebody has looked. Send Claude the line, not the name.
+   says how many aren't in it, each year on its own page.
+2. **Unclear payments.** A coach with one gets no statement until somebody has looked. A payment that names two coaches holds both.
+   A coach whose money is all still owed or given back gets none either, and is counted. Send Claude the line, not the name.
 3. Compare one coach's total with Stripe before any is sent. Then Joshua sends each coach their own.
 4. One made before the night misses the last lessons. Make them again from the final copy, or send them only then.
 

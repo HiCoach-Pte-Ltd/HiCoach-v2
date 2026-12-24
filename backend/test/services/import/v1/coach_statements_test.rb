@@ -6,13 +6,13 @@ class Import::V1::CoachStatementsTest < ActiveSupport::TestCase
   include V1Database::Connected
 
   # A booking of S$80 or so, its charge and what v1 passed on to the coach. Gives the charge's id.
-  def paid(coach, at, cents, received, transfer: "succeeded", refunded: false, currency: "sgd", package: false)
+  def paid(coach, at, cents, received, transfer: "succeeded", refunded: false, currency: "sgd", package: false, sent_to: coach, booked_with: coach)
     booking, charge = Array.new(2) { SecureRandom.uuid }
-    insert("bookings", id: booking, student_id: V1Database.id("student-lisa"), coach_id: V1Database.id("coach-#{coach}"), status: "completed",
+    insert("bookings", id: booking, student_id: V1Database.id("student-lisa"), coach_id: V1Database.id("coach-#{booked_with}"), status: "completed",
                        sub_total: cents / 100.0, start_at: (at unless package), created_at: package ? at : at - 40.days, updated_at: at - 40.days, is_refund: refunded)
     row = { currency:, user_id: V1Database.id(:lisa), coach_id: V1Database.id("coach-#{coach}"), payable_type: "Booking", payable_id: booking, created_at: at, updated_at: at }
     insert("payment_transactions", **row, id: charge, amount: cents, status: "succeeded", transaction_type: "captured")
-    insert("payment_transactions", **row, id: SecureRandom.uuid, amount: received, status: transfer, transaction_type: "transferred_to_coach", parent_transaction_id: charge) if transfer
+    insert("payment_transactions", **row, coach_id: V1Database.id("coach-#{sent_to}"), id: SecureRandom.uuid, amount: received, status: transfer, transaction_type: "transferred_to_coach", parent_transaction_id: charge) if transfer
     charge
   end
 
@@ -54,11 +54,43 @@ class Import::V1::CoachStatementsTest < ActiveSupport::TestCase
 
     maya = statement(:maya)
     assert_equal 7_360, maya.years.sum(&:received)
-    assert_includes maya.notes.join("\n"), "Not included: S$110.40 that HiCoach still had to pay you on"
-    assert_includes maya.notes, "Not included: 1 payment that went back to the student."
+    assert_includes maya.years.first.notes.join("\n"), "Not included: S$110.40 that HiCoach still had to pay you on"
+    assert_includes maya.years.first.notes, "Not included: 1 payment that went back to the student."
     output = read { Import::V1::CoachStatements.call }
     assert_includes output, "still owed to coaches, not in the sums: S$110.40"
     assert_includes output, "v1 payment #{back}"
+  end
+
+  test "each page says only what was left out of its own year, also a year before the first that counts" do
+    paid(:maya, Time.utc(2024, 5, 2), 7_000, 6_440, refunded: true)
+    paid(:maya, Time.utc(2025, 2, 2), 8_000, 7_360)
+    paid(:maya, Time.utc(2026, 2, 3), 9_000, 8_280, refunded: true)
+    paid(:maya, Time.utc(2026, 2, 4), 12_000, 11_040, transfer: "pending")
+
+    left_out = statement(:maya).years.to_h { |year| [ year.year, year.notes.grep(/Not included/).map { _1[/1 payment|S\$[\d.]+/] } ] }
+    assert_equal({ 2024 => [ "1 payment" ], 2025 => [], 2026 => [ "S$110.40", "1 payment" ], 2027 => [] }, left_out)
+  end
+
+  test "a coach whose only money is still owed is counted, and what is owed is in the total" do
+    paid(:maya, Time.utc(2026, 2, 4), 12_000, 11_040, transfer: "pending")
+    Dir.mktmpdir do |folder|
+      output = read { Import::V1::CoachStatements.call(folder:) }
+      assert_includes output, "still owed to coaches, not in the sums: S$110.40"
+      assert_includes output, "coaches whose payments are all still owed or given back, so none is made: 1"
+      assert_empty Dir.children(folder)
+    end
+  end
+
+  test "a payment whose charge, transfer and booking name two coaches is unclear for both, and printed once" do
+    { sent_to: :daniel, booked_with: :daniel }.each do |where, other|
+      ActiveRecord::Base.transaction(requires_new: true) do
+        paid(:maya, Time.utc(2026, 2, 2), 8_000, 7_360)
+        charge = paid(:maya, Time.utc(2026, 2, 3), 8_000, 7_360, where => other)
+        %i[maya daniel].each { |coach| assert_includes statement(coach).of(:unclear).map(&:id), charge, "#{where}, #{coach}" }
+        assert_equal 1, read { Import::V1::CoachStatements.call }.scan("v1 payment #{charge}").size
+        raise ActiveRecord::Rollback
+      end
+    end
   end
 
   test "a coach with a payment that doesn't add up gets no statement until somebody has looked" do
