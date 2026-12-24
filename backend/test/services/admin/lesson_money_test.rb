@@ -73,12 +73,25 @@ module Admin
       end
     end
 
+    test "money taken that paid for nothing says so until staff have settled it, but not among the payer's lines" do
+      with_payments do
+        teach
+        left = LeftOverPayment.create!(card_payment: lesson.card_payments.sole, amount_cents: 1000, why: LeftOverPayment::OTHER_PLACE)
+        what = "S$10: the distance charge for an earlier place: the lesson's place was changed since"
+        assert_includes lines, "Left over, to settle on the Unpaid page: #{what}"
+        assert_not LessonMoney.new(lesson.reload).payer_lines.any? { _1.label.start_with?("Left over") }
+        left.update!(settled_at: Time.current, settled_by: staff)
+        line = LessonMoney.new(Lesson.find(lesson.id)).lines.find { _1.label == "Left over, settled" }
+        assert_equal [ what, "Sam Staff" ], [ line.value, line.by ]
+      end
+    end
+
     test "a lesson HiCoach gave all of back: the refund where it stands, and the coach bears the fee" do
       with_payments do |fake|
         teach
         decide_all_back
         assert_equal [ "Charged to the card: S$80", "To go back to the card: S$80, not with Airwallex yet",
-                       "Coach's earning: S$76.12", "Off the coach for what went back to the card: -S$80",
+                       "Coach's earning: S$76.12", "Off the coach after HiCoach's decision: -S$80",
                        "Coach's earning in all: -S$3.88" ], lines
         CardRefundsJob.perform_now
         fake.refund_becomes(fake.refunds.keys.sole, "ACCEPTED")
@@ -185,6 +198,16 @@ module Admin
       assert_equal [ "Payment: Paid in the old app" ], lines
       lesson.update!(paid_in_old_app: false)
       assert_equal [ "Payment: Not paid in the old app" ], lines
+    end
+
+    test "a lesson cancelled in the old app says where to look for its payment" do
+      book
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: 1.hour.from_now)
+      Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false)
+      lesson.update!(status: "cancelled")
+      assert_equal [ "Payment: Cancelled in the old app: look there for its payment" ], lines
+      assert_equal "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment.",
+                   Disagreements::GiveBack.new(lesson, now: Time.current).problem
     end
 
     test "a lesson the old app was paid for, whose coach didn't show up, says what to give back by hand" do

@@ -57,6 +57,8 @@ module Payments
     rescue Unavailable => e
       # Callers tell the student or coach only that it didn't work, so why is recorded here.
       Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
+      # A class place is noted by the job that asked for it.
+      KeepsFailures.not_done("Lesson #{@lesson.id}", e) if @lesson.is_a?(Lesson)
       tell_staff(e, payment) if payment && answered_no?(e)
       raise unless payment&.with_lock { counts_as_declined?(e, payment) && payment.update!(status: "failed", settled_at: @now) }
 
@@ -73,7 +75,7 @@ module Payments
     # only once the lesson is lost (Joshua, M122; CardGrace). Airwallex is asked first that nothing came of the payment:
     # the next day's try would hold the money twice.
     def counts_as_declined?(error, payment)
-      payment.status == "starting" && answered_no?(error) && about_card?(error, payment) && @lesson.is_a?(Lesson) && @lesson.starts_at > @now &&
+      payment.status == "starting" && error.is_a?(CardRefused) && @lesson.is_a?(Lesson) && @lesson.starts_at > @now &&
         CardGrace.moved_card?(payment.payment_card, @now) && gateway.intent(payment.intent_id).status == "REQUIRES_PAYMENT_METHOD"
     rescue Unavailable
       false
@@ -94,11 +96,9 @@ module Payments
 
     # Only a refused hold is about the card. Before that (no payment made yet), or when HiCoach's key lacks a right (403),
     # another card may not help, so nobody is asked for one.
-    def about_card?(error, payment) = error.status != 403 && payment.intent_id.present?
-
     def what_it_means(error, payment)
       about = "#{name} #{@lesson.id}, so no money is held and it may be cancelled. The payer: admin.hicoach.app/students/#{@payer.id}."
-      if about_card?(error, payment)
+      if error.is_a?(CardRefused)
         "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
       else
         "Airwallex refuses the payment itself, not the card, for #{about} It can be HiCoach's own access at Airwallex. " \
@@ -180,7 +180,17 @@ module Payments
         end
       end
 
+      confirm(payment)
+    end
+
+    # Only a no to this very question is about the card. Not when the payment itself is in the way there (closed, say), or
+    # HiCoach's key lacks a right (403).
+    def confirm(payment)
       gateway.confirm_hold(payment.intent_id, customer_id: payment.payer.airwallex_customer_id, consent_id: payment.payment_card.consent_id)
+    rescue Unavailable => e
+      raise if !answered_no?(e) || e.status == 403 || e.code == "invalid_status_for_operation"
+
+      raise CardRefused.new(e.message, code: e.code, status: e.status)
     end
 
     def finish(payment, hold)

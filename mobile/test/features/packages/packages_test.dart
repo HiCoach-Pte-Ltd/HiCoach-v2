@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
     show packageLiveDelay;
 import 'package:hi_coach/features/packages/package_models.dart';
@@ -11,6 +13,7 @@ import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
 import '../../support/button_look.dart';
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
@@ -19,6 +22,7 @@ import '../../support/parse_example.dart';
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
 
 const _package = '0b9d3c0e-6f0e-4d0b-9a55-6a1f4f1c2d10';
+const _list = '/api/v1/coach/packages';
 const _tennis = '5f2c8a4e-1b7d-4c3a-8e9f-2d6b7a1c0e45';
 const _padel = '2d4f6a8c-0e1b-4c3d-9a5f-7b8c9d0e1f22';
 
@@ -104,8 +108,10 @@ TestApp packagesApp({
       replies =
       const {},
   Sharing? sharing,
+  bool web = false,
 }) => TestApp(
   token: 'tok',
+  web: web,
   now: _saturdayMorning,
   overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
   reply: (o) {
@@ -339,7 +345,10 @@ void main() {
         },
       ),
     );
-    expect(find.textContaining('No packages yet.'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No packages yet'),
+      findsOneWidget,
+    );
     expect(find.text('Add a package'), findsOneWidget);
   });
 
@@ -356,7 +365,10 @@ void main() {
       ),
     );
     expect(
-      find.text('Add the sport you teach first, then its packages.'),
+      find.widgetWithText(
+        HcEmptyStateCard,
+        'Add the sport you teach first, then its packages.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Add a package'), findsNothing);
@@ -449,6 +461,51 @@ void main() {
     await tapKey(t, 'send-package');
     expect(app.requestsTo('POST', '/api/v1/coach/package_links'), hasLength(1));
     expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+  });
+
+  testPhone('with the keyboard, Continue hands the focus to Add package, and '
+      "the list takes the form's place in the browser's history", (t) async {
+    final told = browserHistory(t);
+    final check = Completer<void>();
+    final app = packagesApp(
+      web: true,
+      replies: {
+        ('GET', '$_list/preview'): (_) async {
+          await check.future;
+          return jsonReply(200, _preview());
+        },
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await t.pumpAndSettle();
+    while (focusedWords() != 'Continue') {
+      await pressTab(t);
+    }
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    // Off while it checks, so Flutter moves the focus.
+    await t.pump();
+    await t.pump();
+    expect(focusedWords(), isNot('Continue'));
+    check.complete();
+    await t.pump();
+    await t.pump();
+    // Enter pressed twice doesn't add a package nobody has read.
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(focusedWords(), 'Add package');
+    expect(app.requestsTo('POST', _list), isEmpty);
+
+    // Moved away and back, the next Enter is meant.
+    do {
+      await pressTab(t);
+    } while (focusedWords() != 'Add package');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', _list), hasLength(1));
+    expect(find.text('New package'), findsNothing);
+    expect(told.last, (Routes.settingsPackages, true));
   });
 
   testPhone('on a phone, Continue scrolls to what the package says', (t) async {
@@ -787,7 +844,10 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/packages/$_package'),
       hasLength(1),
     );
-    expect(find.textContaining('No packages yet.'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No packages yet'),
+      findsOneWidget,
+    );
   });
 
   testPhone('Settings opens Packages', (t) async {
@@ -1148,8 +1208,14 @@ void main() {
     expect(find.byKey(const ValueKey('packages-send')), findsNothing);
     app.container.read(routerProvider).push(Routes.packageSend);
     await t.pumpAndSettle();
-    expect(find.textContaining('Your packages are paused.'), findsOneWidget);
     expect(find.byKey(const ValueKey('send-package')), findsNothing);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'Your packages are paused'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Open Packages'));
+    await t.pumpAndSettle();
+    expect(find.text('Add a package'), findsOneWidget);
   });
 
   testPhone('the links sent: one not bought is shared again or cancelled', (

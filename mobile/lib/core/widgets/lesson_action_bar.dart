@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// One action of the [HcLessonActionBar]: an icon over its word.
 class HcLessonAction {
@@ -29,16 +30,23 @@ class HcLessonAction {
 /// actions it is given; nothing when there are none. The words wrap rather than
 /// being cut off.
 class HcLessonActionBar extends StatelessWidget {
-  const HcLessonActionBar({super.key, required this.actions});
+  const HcLessonActionBar({
+    super.key,
+    required this.actions,
+    this.label = 'Lesson actions',
+  });
 
   final List<HcLessonAction> actions;
+
+  /// What a screen reader calls the row.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     return Semantics(
       container: true,
-      label: 'Lesson actions',
+      label: label,
       child: LayoutBuilder(
         builder: (context, box) {
           // One row while every item is wide enough for the longest word of
@@ -77,7 +85,7 @@ class HcLessonActionBar extends StatelessWidget {
     var widest = 0.0;
     for (final word in labels.expand((l) => l.split(' '))) {
       final painter = TextPainter(
-        text: TextSpan(text: word, style: _labelStyle),
+        text: TextSpan(text: word, style: drawnStyle(context, _labelStyle)),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
       )..layout();
@@ -111,9 +119,11 @@ class _Item extends StatelessWidget {
     final c = context.colors;
     final color = action.danger ? c.danger : c.ink;
     return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusMd),
       onTap: action.onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         button: true,
         container: true,
         excludeSemantics: true,

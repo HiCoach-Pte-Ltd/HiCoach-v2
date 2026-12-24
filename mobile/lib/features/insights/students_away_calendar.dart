@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/pressable.dart';
 import 'students_away_models.dart';
 
 /// What is picked in the calendar: a day, or the week that starts on [date].
@@ -281,10 +283,10 @@ class _Cell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: picked,
-      label: label,
+      label: SgFormat.spoken(label),
       onTap: onTap,
       excludeSemantics: true,
       child: HcFocusRing(

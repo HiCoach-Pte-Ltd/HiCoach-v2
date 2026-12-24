@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show Size, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
@@ -57,6 +58,24 @@ void main() {
         t.getSemantics(find.bySemanticsLabel(label)).flagsCollection.isSelected;
     expect(selected('Schedule'), Tristate.isTrue);
     expect(selected('Home'), Tristate.isFalse);
+  });
+
+  // A browser moves its own focus, and so tells a screen reader, only to a
+  // node that says it has the focus.
+  testWidgets('Tab lands on each tab for a screen reader too', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      wrap(HcTabBar(currentIndex: 0, requestsWaiting: 4, onSelected: (_) {})),
+    );
+    for (final name in ['Home', RegExp('^Schedule, 4 '), 'Students']) {
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
+      expect(
+        find.semantics.byLabel(name),
+        isSemantics(isButton: true, isFocusable: true, isFocused: true),
+      );
+    }
+    handle.dispose();
   });
 
   // Seen on Android, 23 Dec 2026: at 200% the number covered its icon.

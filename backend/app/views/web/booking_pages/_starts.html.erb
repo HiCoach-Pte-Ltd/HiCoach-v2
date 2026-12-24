@@ -1,14 +1,16 @@
 <%# The days with a free start in the next 4 weeks to tap, one row to swipe on a phone and rows of seven on a wider
     screen, and under them the tapped day's starts for the length picked (Joshua, 23 Dec 2026). A day with no free
-    start is left out, so every day shown opens times (Joshua, 23 Dec 2026). Without JavaScript the row is
+    start is left out, so every day shown opens times (Joshua, 23 Dec 2026). The first day of another month says it: "1 Jan". Without JavaScript the row is
     left out and the free days are listed as on the move page. Every start stays in the form, so starts picked on
     several days are all sent. pick: tick boxes that send times[]; otherwise links to the sign-in (signed out).
     kept: the starts ticked before a refused request. %>
 <div class="web-day-row" role="group" aria-label="Day" data-day-row hidden>
+  <% month = nil %>
   <% page.free_days.each do |day| %>
+    <% before, month = month, day.label.split.third %>
     <button type="button" class="web-day-pick" data-day="<%= day.id %>" aria-pressed="false" aria-label="<%= day.label %>">
       <span class="web-day-pick-name"><%= day.name %></span>
-      <span class="web-day-pick-number"><%= day.number %></span>
+      <span class="web-day-pick-number"><%= day.number %><%= " #{month}" if before && before != month %></span>
     </button>
   <% end %>
 </div>

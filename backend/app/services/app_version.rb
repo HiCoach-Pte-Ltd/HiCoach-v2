@@ -42,19 +42,19 @@ module AppVersion
   def self.write_notice(platform:, words:, to_version:, by:)
     raise Admin::Refused, "Pick iPhone or Android." unless STORES.key?(platform)
     words = words.to_s.squish
-    raise Admin::Refused, "Write the line first." if words.empty?
-    raise Admin::Refused, "Keep the line to #{NOTICE_MAX} characters. It has #{words.length}." if words.length > NOTICE_MAX
+    raise Admin::Refused.new("Write the line first.", field: :words) if words.empty?
+    raise Admin::Refused.new("Keep the line to #{NOTICE_MAX} characters. It has #{words.length}.", field: :words) if words.length > NOTICE_MAX
 
     AppNotice.find_or_initialize_by(platform: platform)
-             .update!(words: words, to_version: typed(to_version).presence, written_by: by)
+             .update!(words: words, to_version: typed(to_version, field: :to_version).presence, written_by: by)
   end
 
   # A version name as staff typed it, or "" for none.
-  def self.typed(version)
+  def self.typed(version, field: :version)
     name = version.to_s.strip
     return name if name.empty? || (NAME.match?(name) && name.length <= 40)
 
-    raise Admin::Refused, "Type the version as numbers and dots, for example 2.1.0."
+    raise Admin::Refused.new("Type the version as numbers and dots, for example 2.1.0.", field: field)
   end
 
   def self.oldest(platform) = OldestAppVersion.find_by(platform: platform)&.version
@@ -75,9 +75,10 @@ module AppVersion
     return OldestAppVersion.where(platform: platform).destroy_all if name.empty?
 
     newest = in_use(platform).keys.max
-    raise Admin::Refused, "No #{store[:phones]} are signed in to HiCoach yet, so there is no version to compare with." unless newest
+    raise Admin::Refused.new("No #{store[:phones]} are signed in to HiCoach yet, so there is no version to compare with.", field: :version) unless newest
     if read(name) > newest
-      raise Admin::Refused, "No phone has HiCoach #{name} or newer yet, so all #{store[:phones]} would be locked out. The newest in use is #{newest}."
+      raise Admin::Refused.new("No phone has HiCoach #{name} or newer yet, so all #{store[:phones]} would be locked out. " \
+                               "The newest in use is #{newest}.", field: :version)
     end
 
     OldestAppVersion.find_or_initialize_by(platform: platform).update!(version: name, changed_by: by)

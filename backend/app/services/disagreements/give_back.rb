@@ -23,8 +23,8 @@ module Disagreements
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
     # What it reads of a lesson, for a list of lessons to load at once.
-    READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
-                                                                    card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
+    READS = [ :payer, :unpaid_charge, :promo_code, { cancellation: :moves, credit_batches: :credit_uses,
+                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
     # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
@@ -44,6 +44,10 @@ module Disagreements
 
       @problem = if @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
+      elsif !charged_for? && @lesson.cancellation&.in_old_app?
+        "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment."
+      elsif !charged_for? && (early = Payments::TakenEarly.payment(@lesson))&.status == "credited"
+        "#{Payments::TakenEarly.came_back_line(early, whose: "#{payer_name}'s")} So there is nothing to give back."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
         "#{payer_name} paid for this lesson outside the app, so it can't go back to a card. Give the money back yourself."
@@ -64,6 +68,16 @@ module Disagreements
     # What already went back at Airwallex, for staff; nil with nothing.
     def by_hand_note
       "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
+    end
+
+    # That HiCoach paid the coach for a lesson still owed for, which comes off the wallet again when staff let it go, for
+    # staff before they pick it; nil when it didn't.
+    def cover_note
+      return if problem || !owing&.covered?
+
+      coach = Copy.first_name(@lesson.coach_profile.user.name)
+      "HiCoach paid #{coach} #{Copy.money(amounts(length).coach_cents)} for this lesson, because #{payer_name} hadn't paid. " \
+        "If #{payer_name} no longer owes it, that comes off #{coach}'s wallet again."
     end
 
     # What happens to credit given back for the lesson before, for staff; nil with none.
@@ -188,9 +202,9 @@ module Disagreements
     # A hold or bank approval still open is let go first, so the card isn't charged after all. What is
     # owed is then read again under its lock: a card payment begun since (Payments::Unpaid.card_paying?), or
     # anything else that changes what goes back (paid, covered by HiCoach, part paid with credit), refuses,
-    # and nothing of the decision is kept.
+    # and nothing of the decision is kept. Money the student disputes with their bank stays on staff's list (LeftOverPayment).
     def let_go_of_what_is_owed(by, minutes, back)
-      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+      @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now, set_aside: true).call }
       unpaid.with_lock do
         fresh = amounts(minutes)
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
