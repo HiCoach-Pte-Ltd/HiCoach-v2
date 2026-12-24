@@ -53,7 +53,7 @@ class Reviews::WriteTest < ActiveSupport::TestCase
   test "the same request twice keeps one review and one notice" do
     first = write
     second = write
-    refute second.made
+    assert second.made, "a first save sent twice is told so twice"
     assert_equal first.review.id, second.review.id
     assert_equal 1, Review.where(author: lisa, coach_profile: daniel).count
     assert_equal 1, notices.count

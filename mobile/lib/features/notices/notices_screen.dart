@@ -151,7 +151,8 @@ class _NoticeRow extends StatelessWidget {
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: true,
         onTap: onTap,

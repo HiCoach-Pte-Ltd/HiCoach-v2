@@ -194,6 +194,18 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "after a day on which nothing ran, the next reminder still waits for 10 am" do
+    moved
+    lesson_on(17)
+    with_payments do
+      run_at(now)
+      run_at(t("2026-12-14 03:00"))
+      assert_equal 1, told.count
+      run_at(t("2026-12-14 10:00"))
+      assert_equal 2, told.count
+    end
+  end
+
   test "a lesson whose hold falls due later that day waits for the next morning's list, and its coach sees the flag at once" do
     moved
     first, later = lesson_on(15), lesson_on(18, at: "15:00")

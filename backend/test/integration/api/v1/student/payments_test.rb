@@ -612,7 +612,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       # Settled before the place is given up: the email still can't say that nothing was charged.
       Notification.where(kind: "class_place_lost").delete_all
-      place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
+      place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
     end
