@@ -562,7 +562,7 @@ module Oracle
       # Only their own refunds on their way or turned down make it wait: with many refunds, some student's always is.
       own = mine.map(&:id)
       calm = CardRefund.where(status: %w[starting failed]).none? { |x| own.include?(x.card_payment&.intent_id || x.package_purchase&.intent_id) }
-      shown = Student::PaymentHistory.new(User.find(s.id)).months.sum(&:cents)
+      shown = Student::PaymentHistory.new(User.find(s.id)).months.flat_map(&:rows).reject { _1.way == :direct }.sum(&:cents) # paid to the coach: only on that page
       wrong!("#{s.name}: their Payments page adds up to S$#{shown / 100.0}, staff read S$#{year / 100.0}") if shown != year && calm && now.month < 7 && now.year == @start.year
       spent = mine.sum { |b| (b.taken_at.in_time_zone.year == now.year ? b.taken : 0) - @bank.refunds.except(*unknown).values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
       wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && calm && now.month < 7 && now.year == @start.year
