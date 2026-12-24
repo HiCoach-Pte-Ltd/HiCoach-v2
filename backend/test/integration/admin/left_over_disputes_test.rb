@@ -146,4 +146,236 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     daniel.update_columns(removed_at: 15.days.ago)
     assert_nil Coach::RemovedPayout.new(daniel, now: Time.current).waits_for
   end
+
+  test "money the bank is still deciding about doesn't pay what is owed later, nor once the bank gave it back; won, it does" do
+    place = taken_place
+    instance_exec(place, &STORIES.fetch("two came, so S$50 is owed"))
+    payment = place.card_payments.sole
+    owed = UnpaidCharge.find_by!(group_class_place: place)
+    earned = CoachEarning.count
+
+    [ %w[RFI REQUIRES_RESPONSE], %w[CHARGEBACK CHALLENGED], %w[CHARGEBACK LOST], %w[RFI ACCEPTED] ].each do |stage, status|
+      disputed(payment, stage: stage, status: status)
+      travel 5.minutes
+      ClassPaymentsJob.perform_now
+      assert_equal [ "needs_action", false, earned ], [ payment.reload.status, owed.reload.paid?, CoachEarning.count ], "#{stage} #{status}"
+    end
+
+    disputed(payment, status: "WON")
+    travel 5.minutes
+    ClassPaymentsJob.perform_now
+    assert_equal [ "charged", true, earned + 1 ], [ payment.reload.status, owed.reload.paid?, CoachEarning.count ]
+    # The class cost S$50, so that is what the coach earns from, and the other S$30 is staff's to settle.
+    assert_equal [ 8000, [ place.fee.coach_receives_cents(5000) ] ], [ payment.charged_cents, CoachEarning.where(group_class_place: place).pluck(:amount_cents) ]
+    assert_equal [ [ 3000, LeftOverPayment::CLASS_COST_LESS, nil ] ], LeftOverPayment.pluck(:amount_cents, :why, :settled_at)
+  end
+
+  test "a dispute heard of before the payment itself: what is owed for the lesson stays owed, and staff have the money on their list" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    payment = Payments::Approval.new(lesson, sarah, now: Time.current).start.then { lesson.card_payments.sole }
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    disputed(payment)
+    assert_no_difference("CoachEarning.count") { Payments::Sync.new(payment, now: Time.current).call }
+    assert_equal [ false, "the student disputes it with their bank" ], [ owed.reload.paid?, left.why ]
+
+    disputed(payment, status: "WON")
+    Payments::Sync.new(payment, now: Time.current).call
+    assert_equal [ true, "charged", 0 ], [ owed.reload.paid?, payment.reload.status, LeftOverPayment.count ]
+  end
+
+  test "staff can't mark a lesson's S$80 settled while the bank only asks about it, answered or not: won, it pays the lesson, and a later dispute is the coach's" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    payment = Payments::Approval.new(lesson, sarah, now: Time.current).start.then { lesson.card_payments.sole }
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    sign_in_approver
+    says = "The bank is still deciding about this S$80. Settle it once the dispute is over."
+    dated = "The bank is still deciding about this S$80. Settle it once the dispute is over, or from 11 Apr 2027 if Airwallex hasn't said by then how it ended."
+    { "REQUIRES_RESPONSE" => says, "CHALLENGED" => dated, "EXPIRED" => dated }.each do |status, says|
+      disputed(payment, stage: "RFI", status: status)
+      Payments::Sync.new(payment, now: Time.current).call
+      get admin_unpaid_lessons_path
+      assert_select "td.admin-actions", text: says
+      assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 0
+      post settle_admin_left_over_payment_path(left)
+      assert_equal [ says, false ], [ flash[:alert], left.settled? ], status
+    end
+
+    disputed(payment, stage: "RFI", status: "WON")
+    get admin_unpaid_lessons_path
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left)
+    Payments::Sync.new(payment, now: Time.current).call
+    assert_empty LeftOverPayment.all
+    @bank.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+    Payments::Chargeback.new("dst_2", now: Time.current).call
+    assert_equal({ "lesson_charge" => 7612, "chargeback" => -8000 }, CoachEarning.where(lesson: lesson).pluck(:source, :amount_cents).to_h)
+  end
+
+  test "an enquiry that never ends stops Settled for 120 days, and a dispute that will end stops it for as long as it lasts" do
+    payment = taken_place.card_payments.sole
+    settle = lambda do |at|
+      travel_to t(at)
+      sign_in_approver
+      get admin_unpaid_lessons_path
+      button = css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").any?
+      post settle_admin_left_over_payment_path(left)
+      [ button, left.settled? ]
+    end
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    assert_equal [ false, false ], settle.("2027-04-10 23:59")
+    disputed(payment)
+    assert_equal [ false, false ], settle.("2027-04-11 00:00")
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over.", flash[:alert]
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    assert_equal [ true, true ], settle.("2027-04-11 00:00")
+  end
+
+  test "an answered enquiry doesn't stop Settled once another dispute of the money is lost" do
+    payment = taken_place.card_payments.sole
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    second = lambda do |status|
+      @bank.dispute_becomes("dst_2", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_2", now: Time.current).call
+      left.why_not_settle
+    end
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over.", second.("CHALLENGED")
+    assert_match(/, or from 11 Apr 2027 /, second.("WON"))
+    assert_nil second.("LOST")
+  end
+
+  test "an enquiry that starts late stops Settled for 120 days of its own" do
+    payment = taken_place.card_payments.sole
+    travel_to t("2027-04-10 10:00")
+    disputed(payment, stage: "RFI", status: "CHALLENGED")
+    travel_to t("2027-08-07 23:59")
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over, or from 8 Aug 2027 if Airwallex hasn't said by then how it ended.", left.why_not_settle
+    travel_to t("2027-08-08 00:00")
+    assert_nil left.why_not_settle
+  end
+
+  # She has S$50 to pay for the class, and the bank is deciding about the S$80 taken for it.
+  def disputed_and_owed
+    place = taken_place
+    instance_exec(place, &STORIES.fetch("two came, so S$50 is owed"))
+    disputed(place.card_payments.sole)
+    [ place, UnpaidCharge.find_by!(group_class_place: place) ]
+  end
+
+  def card_page = Student::CardPage.new(User.find(sarah.id), now: Time.current)
+  def taken_for(place) = place.card_payments.reload.sort_by(&:amount_cents).map { [ _1.amount_cents, _1.status, _1.charged_cents ] }
+  def earned_for(place) = CoachEarning.where(group_class_place: place).pluck(:amount_cents)
+
+  test "she reads that the disputed money doesn't pay for it, and pays the S$50 once with Pay now, whether HiCoach then wins or not" do
+    place, owed = disputed_and_owed
+    assert_match(/\AS\$50 for your class on Wed 16 Dec, 8:00 am isn't paid: .*\. The S\$80 you disputed with your bank doesn't pay for it\.\z/, card_page.line(owed))
+    assert_equal "Pay S$50 now", card_page.pay_button
+
+    paid = Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
+    assert_equal "S$50 paid. Thank you.", paid.notice
+    assert owed.reload.paid?
+    [ nil, "WON", "LOST" ].each do |status|
+      disputed(place.card_payments.find_by!(amount_cents: 8000), status: status) if status
+      travel 5.minutes
+      ClassPaymentsJob.perform_now
+      assert_equal [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], taken_for(place), status
+      assert_equal [ [ 4720 ], [ 5000 ], 8000, false ], [ earned_for(place), @bank.captured.map(&:last), left.amount_cents, left.settled? ], status
+    end
+  end
+
+  test "her bank wants to approve the S$50: the approval opens, and pays it once" do
+    place, owed = disputed_and_owed
+    approval = -> { Payments::ClassApproval.new(GroupClassPlace.find(place.id), User.find(sarah.id), now: Time.current) }
+    intent = approval.call.start.fetch(:intent_id)
+    @bank.approve(intent)
+    approval.call.finish(intent)
+    assert owed.reload.paid?
+    assert_equal [ [ [ 5000, "charged", 5000 ], [ 8000, "released", nil ] ], [ 4720 ] ], [ taken_for(place), earned_for(place) ]
+  end
+
+  test "staff mark the S$50 paid to HiCoach while the bank is deciding; the S$80 can't be marked settled until it has" do
+    place, owed = disputed_and_owed
+    sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "The bank is still deciding about this S$80. Settle it once the dispute is over.", flash[:alert]
+    assert_not left.settled?
+
+    Payments::Unpaid.mark_paid(owed, to: "hicoach", by: User.find_by!(email: "sam@hicoach.app"), now: Time.current)
+    assert_equal [ true, [ 4720 ], [ [ 8000, "released", nil ] ], [] ], [ owed.reload.paid?, earned_for(place), taken_for(place), @bank.captured ]
+
+    disputed(place.card_payments.sole, status: "LOST")
+    post settle_admin_left_over_payment_path(left)
+    assert left.settled?
+  end
+
+  test "money nobody heard was taken is put on staff's list before what is owed is paid another way" do
+    place, owed = disputed_and_owed
+    left.destroy!
+    Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: Time.current)
+    assert_equal [ true, 8000, "the student disputes it with their bank" ], [ owed.reload.paid?, left.amount_cents, left.why ]
+  end
+
+  test "HiCoach wins and the job counts the S$80 just as she presses Pay now: it stays counted, and nothing more is taken" do
+    place, owed = disputed_and_owed
+    payment = place.card_payments.sole
+    real = Payments::Sync.instance_method(:call)
+    make = Payments::Sync.method(:new)
+    job_comes_between = lambda do |sync|
+      real.bind_call(sync)
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      real.bind_call(make.call(CardPayment.find(payment.id), now: Time.current))
+    end
+    pressed = ->(taken, now:) { make.call(taken, now: now).tap { |sync| sync.define_singleton_method(:call) { job_comes_between.call(self) } } }
+    Payments::Sync.stub(:new, pressed) { Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: Time.current) }
+    assert_equal [ [ [ 8000, "charged", 8000 ] ], true, [] ], [ taken_for(place), owed.reload.paid?, @bank.captured ]
+  end
+
+  test "no job sets a lesson's disputed money aside while the bank decides, so it pays the lesson when HiCoach wins" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    @bank.intent_becomes(Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    payment = lesson.card_payments.sole
+    disputed(payment)
+    jobs = [ CardHoldsJob, CardChargesJob ]
+    4.times do
+      jobs.each(&:perform_now)
+      assert_equal [ "needs_action", false ], [ payment.reload.status, owed.reload.paid? ]
+      travel 40.minutes
+    end
+
+    disputed(payment, status: "WON")
+    jobs.each(&:perform_now)
+    assert_equal [ "charged", true, [ 7612 ], 0, [] ],
+                 [ payment.reload.status, owed.reload.paid?, CoachEarning.where(lesson: lesson).pluck(:amount_cents), LeftOverPayment.count, @bank.captured ]
+  end
+
+  { "nobody paid" => false, "HiCoach paid" => true }.each do |whom, covered|
+    test "staff decide a disagreement for her while her bank decides, and #{whom} the coach: nothing is owed, and the S$80 is staff's, also when HiCoach wins" do
+      lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:00"))
+      owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+      @bank.intent_becomes(Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+      payment = lesson.card_payments.sole
+      disputed(payment)
+      staff = sign_in_approver
+      Payments::Unpaid.cover(owed, by: staff, now: Time.current) if covered
+      assert_equal covered ? 7612 : 0, CoachEarning.where(lesson: lesson).sum(:amount_cents)
+      disagreement = Disagreements::Write.new(lesson, user: sarah, side: "student", text: "It was half an hour.", now: Time.current).call
+
+      get admin_disagreements_path
+      assert_includes response.body, "Sarah no longer owes S$80"
+      press = -> { post "/admin/disagreements/#{disagreement.id}/decide", params: { choice: "refunded-60", decision: "The photos show it." } }
+      press.call
+      assert_equal "Decided: it goes back to the student. Both sides are told.", flash[:notice]
+      press.call
+      assert_select ".admin-flash-error", text: /\AAlready decided by .+\. Gave back 1 h: no longer owed\.\z/
+
+      disputed(payment, status: "WON")
+      [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+      assert_equal [ "released", UnpaidCharge::NOBODY, 0, 8000, [], {} ],
+                   [ payment.reload.status, owed.reload.paid_to, CoachEarning.where(lesson: lesson).sum(:amount_cents), left.amount_cents, @bank.captured, @bank.refunds ]
+      get admin_unpaid_lessons_path
+      assert_match(/S\$80/, response.parsed_body.at_css("main").text)
+    end
+  end
 end

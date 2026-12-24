@@ -149,7 +149,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       add_chloe(lisa)
       give_up(@tom, at: t("2026-12-15 12:00"))
       assert_equal [ [ "class_late_charge", "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, " \
-                                            "so you pay S$60 for it. If someone else takes it, you pay nothing." ] ], told(lisa)
+                                            "so you pay S$60 for it. If the class still fills up, you pay nothing." ] ], told(lisa)
       assert_empty told(@tom)
     end
   end
@@ -162,7 +162,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       give_up(@tom, at: t("2026-12-15 12:00"), scope: "every_week")
       assert_equal [ "Tom cancelled Chloe's place in Beginners' clinic from Wed 16 Dec on.",
                      "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, so you pay S$60 for it. " \
-                     "If someone else takes it, you pay nothing." ], told(lisa).map(&:last).sort_by(&:size)
+                     "If the class still fills up, you pay nothing." ], told(lisa).map(&:last).sort_by(&:size)
       assert_empty told(@tom)
     end
   end
@@ -766,6 +766,18 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     end
     run_job(t("2026-12-17 10:05"))
     give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:10"))
+  end
+
+  test "money taken from Lisa too early: once she took the place again and gave it up again, her page doesn't say nothing was charged" do
+    with_payments do |fake|
+      taken_from_lisa_then_given_up(fake)
+      add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
+      give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:12"))
+      line = -> { Student::PaymentLine.new(week("2026-12-23").places.find_by!(learner: chloe), lisa).call }
+      assert_equal "HiCoach is still checking the payment", line.call
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      assert_nil line.call
+    end
   end
 
   { "Tom" => -> { @tom }, "Lisa" => -> { lisa } }.each do |name, parent|

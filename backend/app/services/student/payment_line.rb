@@ -8,8 +8,8 @@ module Student
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
-                       { card_payments: %i[card_refunds card_disputes], credit_uses: Credits::FREED_READS } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes] } ].freeze
+                       { card_payments: %i[card_refunds card_disputes left_over_payment], credit_uses: Credits::FREED_READS } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -93,12 +93,16 @@ module Student
     # The lesson took credit alone, and as much came back.
     def all_credit_back? = !monthly? && !old_app && minutes_back && minutes_back == credit_minutes && short_card.empty? && to_charge.nil?
 
-    # What the card paid and what went back to it, or what is owed.
+    # What the card paid and what went back to it or is on its way, or what is owed. One that isn't sent yet when the bank
+    # has the money may never go, so it isn't said.
     def short_card
       unpaid = @subject.unpaid_charge
       if charged
-        back = charged.refunded_cents + charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
-        [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?) ]
+        taken = charged.card_disputes.select(&:money_taken?)
+        going, gone = charged.card_refunds.reject(&:failed?).partition(&:under_way?)
+        going = going.reject { _1.status == "starting" } if taken.any?
+        back, on_its_way = (gone + taken).sum(&:amount_cents), going.sum(&:amount_cents)
+        [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ]
       elsif unpaid.nil? then []
       elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
       elsif unpaid.paid_to == UnpaidCharge::NOBODY then [ "nothing to pay" ]
@@ -122,7 +126,7 @@ module Student
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
       elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
-      elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
+      elsif share.refunded_at then "#{share.class_month.refund_verb} back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
       "Paid monthly, #{Copy.money(share.cents)} #{went}"
