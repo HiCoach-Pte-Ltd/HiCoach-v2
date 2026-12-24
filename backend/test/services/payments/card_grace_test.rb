@@ -244,6 +244,29 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "a moved card is declined: their own Home and lesson page say so, and by when, until another card is there" do
+    moved_card
+    booked
+    page = -> { Student::LessonPage.new(booked.reload, sarah, now: now).add_card_line }
+    home = -> { Student::Home.new(sarah.reload, now: now).expired_card }
+    with_payments do |fake|
+      assert_nil page.call
+      assert_nil home.call
+
+      fake.decline_with = "insufficient_funds"
+      run_at(now)
+      assert_equal "Your card was declined. This lesson is cancelled if there is no working card by Mon 14 Dec, 10:00 am. " \
+                   "Add another card in Account, Your card.", page.call
+      assert_equal({ title: "Your card was declined", button: "Change your card",
+                     line: "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no working card by Mon 14 Dec, 10:00 am." }, home.call)
+
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      give_card(sarah)
+      assert_nil page.call
+      assert_nil home.call
+    end
+  end
+
   test "after a day on which nothing ran, the next reminder still waits for 10 am" do
     moved
     lesson_on(17)
