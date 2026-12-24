@@ -77,6 +77,7 @@ enum StatusChipKind {
       switch (groupClass.ended) {
         null => null,
         'stopped_by_weather' => stoppedByWeather,
+        'cancelled' => cancelled,
         _ => completed,
       };
 }

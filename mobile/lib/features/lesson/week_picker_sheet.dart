@@ -125,7 +125,9 @@ class _Failed extends StatelessWidget {
             style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
           ),
         ),
-        OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        // "Go back" is under it.
+        if (!refused(error))
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
       ],
     );
   }

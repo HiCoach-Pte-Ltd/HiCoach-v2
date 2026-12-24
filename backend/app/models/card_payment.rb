@@ -38,13 +38,14 @@ class CardPayment < ApplicationRecord
 
   def held? = status == "held"
 
-  # Since when this card has been asked for this lesson or place, with nothing held yet. A payer already told since then
+  # The first payment this card was asked for, for this lesson or place, with nothing held yet. A payer told of that one
   # that the bank wants to approve it isn't told again when they open the approval page, which starts a payment afresh.
-  # A new card, or a hold needed again after one was held, is told anew.
-  def asked_since
+  # A new card, or a hold needed again after one was held, is told anew. The notice keeps this id, not the time: two
+  # servers' clocks can be some seconds apart, and a notice dated before its payment was sent again and again.
+  def first_asked_id
     payments = subject.card_payments
     payments.where(payment_card_id: payment_card_id, held_at: nil)
-            .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
+            .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).order(:created_at, :id).pick(:id) || id
   end
 
   # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
