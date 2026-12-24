@@ -11,7 +11,7 @@
 5. The message to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md) (5 minutes).
 6. Row 4: Google's check of the name and logo (5 minutes).
 
-Rows 1 to 12 come to about 3 hours and 20 minutes of yours in all, added up from the table. Nobody has timed them.
+Rows 1 to 12 come to about 3 hours and 25 minutes of yours in all, added up from the table. Nobody has timed them.
 
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
 On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
@@ -22,7 +22,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | | **Today. The longest waits are first** | | | | | |
 | 1 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), steps 1 to 3: is Airwallex's real account approved? Then ask for the saved cards to move | The live server, and every card payment | 10 minutes, then 30 | The account: 1 to 3 working days, then 1 or 2 more for payments. **The cards: about 4 weeks.** Start at least 5 weeks before the night | Nothing. The cards need the approved account | Live, move |
 | 2 | [**J**](#j-airwallex-five-emails-15-minutes): five emails to Airwallex, number 2 first | The first real payment and payout. Number 5: Google's Data safety form | 15 minutes | Airwallex's answers. It gives no time | Nothing | Live |
-| 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody | Sign-in codes on the night | 20 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
+| 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody. Then [**V2**](#v2-does-amazon-tell-us-when-an-email-cant-be-delivered-5-minutes-on-a-computer), on a computer: hearing of a wrong address | Sign-in codes on the night | 25 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
 | 4 | [**E**](#e-google-calendar-20-minutes-then-googles-review), item 4: Google's check of the name and logo | Row 29 | 5 minutes | Google, 2 to 3 working days | Nothing | Live |
 | 5 | [**O**, "Before anything else"](#before-anything-else-is-hicoach-registered-on-android-2-minutes-any-day-best-this-week): is HiCoach registered on Android? | Installing HiCoach on Android phones, today's app too | 2 minutes | Nothing, if it says "Registered". If not: not known | Nothing | Live |
 | 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "all as recommended" of 24 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, and Q75 and Q76 for the night. **Q76 has a message to send to whoever runs the old app: send it now** | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
@@ -1263,6 +1263,57 @@ extracts of Amazon's help, read on 23 Dec 2026.
 
 Tell Claude how it went. The live server sends from the same address, so this is done once for both. Claude answers whether the numbers are enough. If they aren't,
 the same page is where you ask Amazon for more, so don't leave it for the night.
+
+### V2. Does Amazon tell us when an email can't be delivered? (5 minutes, on a computer)
+
+**Start here:** on a computer, open <https://shell.cloud.google.com>, signed in as the owner of `hicoach-app`. That is step 1.
+
+**Needed before:** the live server's jobs go on (row 17). HiCoach's emails now ask Amazon to report an email it couldn't deliver to hello@hicoach.app.
+If Amazon refused that address, **no email would go out at all**, sign-in codes neither. This finds out with two emails. It changes nothing.
+It is best done before #1528 is merged, which is the change that asks Amazon for this: then a refusal can't stop the test site's emails either.
+
+**Why you:** it reads the test site's mail login with your sign-in at Google, and you can open the inbox. Not run at Amazon yet (24 Dec 2026).
+
+1. In Cloud Shell paste this whole block and press Enter. It asks for your own email address. While Amazon hasn't said yes to HiCoach (V, step 3), that has to be the address you
+   verified there.
+
+   ```sh
+   (
+   read -r -p "Your own email address: " SEND_TO
+   secret() { gcloud secrets versions access latest --secret="staging-smtp-$1" --project=hicoach-app; }
+   SEND_TO=${SEND_TO//[[:space:]]/}
+   export SEND_TO SMTP_HOST="$(secret address)" SMTP_USER="$(secret username)" SMTP_PASS="$(secret password)"
+   python3 - <<'PY'
+   import os, smtplib, ssl, sys
+   from email.message import EmailMessage
+   if "@" not in os.environ["SEND_TO"]:
+       sys.exit("NOTHING SENT: that isn't an email address. Paste the block again.")
+   missing = [name for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS") if not os.environ[name].strip()]
+   if missing:
+       sys.exit("TELL CLAUDE. Nothing sent, because Google didn't give: " + ", ".join(missing))
+   try:
+       with smtplib.SMTP(os.environ["SMTP_HOST"], 587, timeout=30) as server:
+           server.starttls(context=ssl.create_default_context())
+           server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"])
+           for to in [os.environ["SEND_TO"], "bounce@simulator.amazonses.com"]:
+               mail = EmailMessage()
+               mail["From"], mail["To"], mail["Return-Path"] = "HiCoach <no-reply@hicoach.app>", to, "<hello@hicoach.app>"
+               mail["Subject"] = "HiCoach test: undelivered email"
+               mail.set_content("A test. Nothing to do.")
+               server.send_message(mail, from_addr="hello@hicoach.app")
+       print("AMAZON TOOK BOTH. Now look in the two inboxes.")
+   except Exception as error:
+       print(f"TELL CLAUDE. Amazon said: {error}")
+   PY
+   )
+   ```
+
+2. **What you should see:** "AMAZON TOOK BOTH". "TELL CLAUDE" instead: copy everything it printed to Claude (it holds no key) and don't switch the live server's jobs on.
+   Claude takes the address out again.
+3. Look in your own inbox: the test email is there within a few minutes. Look in spam too.
+4. Look in the inbox of hello@hicoach.app: a message from Amazon that the email to `bounce@simulator.amazonses.com` couldn't be delivered. That is an address Amazon keeps
+   for this test, and it doesn't count against HiCoach ([Amazon's page](https://docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html), read as an extract).
+   Nothing after 15 minutes, in spam neither: tell Claude. Emails still go out, but nobody would hear of a wrong address.
 
 ### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 6)
 

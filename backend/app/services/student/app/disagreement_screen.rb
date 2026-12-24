@@ -19,7 +19,7 @@ module Student
 
       # What the lesson's screen shows of a disagreement, as hicoach.app's lesson page does; nil when nobody wrote.
       def self.box(page, lesson)
-        { title: Disagreements::Page::TITLE, line: page.line, messages: messages(page, lesson) } if page.any?
+        { title: page.title, line: page.line, messages: messages(page, lesson) } if page.any?
       end
 
       def initialize(lesson, user, now:)

@@ -90,7 +90,7 @@
 
   <% if @page.disagreement.any? %>
     <section class="web-box" aria-labelledby="disagreement">
-      <h2 class="web-box-title" id="disagreement"><%= Disagreements::Page::TITLE %></h2>
+      <h2 class="web-box-title" id="disagreement"><%= @page.disagreement.title %></h2>
       <p><%= @page.disagreement.line %></p>
       <% @page.disagreement.messages.each do |message| %>
         <div>

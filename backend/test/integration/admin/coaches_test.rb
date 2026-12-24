@@ -77,8 +77,8 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
 
     get "/admin/coaches/#{coach.id}"
     assert_response :ok
-    assert_select "a[href=?]", "/admin/lessons?q=#{CGI.escape(coach.user.email)}", "Their lessons"
-    assert_select "a[href=?]", admin_chats_path(view: "all", q: coach.user.email), "Their chats"
+    assert_select "a[href=?]", admin_lessons_path(person: coach.user.id), "Their lessons"
+    assert_select "a[href=?]", admin_chats_path(view: "all", person: coach.user.id), "Their chats"
     assert_includes response.body, "Daniel Reyes"
     assert_includes response.body, "Penalty points: 0 now"
   end
@@ -293,5 +293,16 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     users(:daniel).update!(whatsapp_number: nil)
     get path
     assert_includes response.body, "No WhatsApp number yet: write to them by email."
+  end
+
+  # P45 (waits for Joshua): the shared-WhatsApp line is on a coach's page too.
+  test "a coach's page shows when the WhatsApp number is on another account" do
+    users(:daniel).update!(whatsapp_number: "+6591238888")
+    other = User.create!(name: "Someone Else", email: "else@example.sg", whatsapp_number: "+6591238888")
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select "#shared-whatsapp" do
+      assert_select "a[href=?]", admin_student_path(other), text: "Someone Else"
+    end
+    assert_select "#shared-whatsapp", text: /else@example\.sg/
   end
 end

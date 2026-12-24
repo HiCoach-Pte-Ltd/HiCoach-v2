@@ -71,7 +71,7 @@ class CreditGoneAsItIsBookedTest < ActionDispatch::IntegrationTest
       assert_select "textarea[name=note]", "Backhand, please."
 
       line, shown = money(times: [ WEDNESDAY ])
-      assert_match(/\AS\$80 is held on your card/, line)
+      assert_match(/\ADaniel has to accept first\. S\$80 is held on your card/, line)
       post "#{PAGE}/book", params: { times: [ WEDNESDAY ], length: "60", shown_cents: shown }
       assert_equal [ 8000 ], asked.sole.card_payments.map(&:amount_cents)
     end

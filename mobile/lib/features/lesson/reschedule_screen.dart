@@ -627,6 +627,7 @@ class _Week extends StatelessWidget {
                 off: d.offWord != null,
                 offWord: d.offWord ?? '',
                 today: d.date == today,
+                newMonth: d.date.day == 1,
               ),
           ],
           selectedIndex: days.indexWhere((d) => d.date == shown.date),
