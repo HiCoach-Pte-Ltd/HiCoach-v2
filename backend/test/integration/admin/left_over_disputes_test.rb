@@ -146,4 +146,34 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     daniel.update_columns(removed_at: 15.days.ago)
     assert_nil Coach::RemovedPayout.new(daniel, now: Time.current).waits_for
   end
+
+  test "money the bank is still deciding about doesn't pay what is owed later, nor once the bank gave it back; won, it does" do
+    place = taken_place
+    instance_exec(place, &STORIES.fetch("two came, so S$50 is owed"))
+    payment = place.card_payments.sole
+    owed = UnpaidCharge.find_by!(group_class_place: place)
+    earned = CoachEarning.count
+
+    [ %w[RFI REQUIRES_RESPONSE], %w[CHARGEBACK CHALLENGED], %w[CHARGEBACK LOST], %w[RFI ACCEPTED] ].each do |stage, status|
+      disputed(payment, stage: stage, status: status)
+      travel 5.minutes
+      ClassPaymentsJob.perform_now
+      assert_equal [ "needs_action", false, earned ], [ payment.reload.status, owed.reload.paid?, CoachEarning.count ], "#{stage} #{status}"
+    end
+
+    disputed(payment, status: "WON")
+    travel 5.minutes
+    ClassPaymentsJob.perform_now
+    assert_equal [ "charged", true, earned + 1 ], [ payment.reload.status, owed.reload.paid?, CoachEarning.count ]
+  end
+
+  test "a dispute heard of before the payment itself: what is owed for the lesson stays owed, and staff have the money on their list" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    payment = Payments::Approval.new(lesson, sarah, now: Time.current).start.then { lesson.card_payments.sole }
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    disputed(payment)
+    assert_no_difference("CoachEarning.count") { Payments::Sync.new(payment, now: Time.current).call }
+    assert_equal [ false, "the student disputes it with their bank" ], [ owed.reload.paid?, left.why ]
+  end
 end
