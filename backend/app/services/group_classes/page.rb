@@ -546,7 +546,7 @@ module GroupClasses
       later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
       held = due ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
       free = covered_line
-      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card.#{later}#{credit_line}"
+      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price for the number of students in it, and the rest goes back to your card.#{later}#{credit_line}"
     end
 
     # For someone with credit to book with this coach, who would else expect it to pay.

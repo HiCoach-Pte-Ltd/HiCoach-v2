@@ -474,7 +474,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   test "in a week Lisa's paid month covers, the page says it costs nothing, and holds are for anyone else" do
     with_payments do
       travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
-      rest = "When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+      rest = "When the class ends you pay the price for the number of students in it, and the rest goes back to your card."
       line = ->(user) { GroupClasses::Page.new(@first.reload, user, now: now).payment_line }
       assert_equal "We hold S$60 on your card for each student now. #{rest} For each week after this one, we hold it 6 days before the class.", line.(@tom)
       give_up(lisa)
