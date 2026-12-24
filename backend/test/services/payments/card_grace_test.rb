@@ -379,6 +379,11 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
     with_payments do |fake|
       waits.(fake, step: :create_payment)
+      # HiCoach's payment is made there, and Airwallex doesn't know it or has closed it: that says nothing about the card.
+      waits.(fake, error: Payments::OutOfReach.new("no answer"))
+      assert soon.card_payments.sole.intent_id
+      waits.(fake, step: :intent)
+      waits.(fake, error: Payments::Unavailable.new("refused", status: 400, code: "invalid_status_for_operation"))
       waits.(fake, error: Payments::OutOfReach.new("busy", status: 429))
       waits.(fake, error: Payments::Unavailable.new("refused", status: 403, code: "forbidden"))
       V1Import.where(v2_id: card.id).delete_all

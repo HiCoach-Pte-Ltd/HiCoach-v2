@@ -28,9 +28,8 @@
 # Before any of it, Airwallex is asked about each of their payments that waits for the student's bank
 # (Payments::AskApprovals), so a lesson the student approved isn't called unpaid because the message about it was lost.
 #
-# When Airwallex can't be reached, that lesson is left as it is for the next run (charge_or_refused has the one that is
-# not). So is one that fails for another
-# reason, which is reported; the rest are still charged.
+# When Airwallex can't be reached, that lesson is left as it is for the next run (charge_or_refused has the one that
+# isn't). So is one that fails for another reason, which is reported; the rest are still charged.
 class CardChargesJob < ApplicationJob
   queue_as :default
 
@@ -80,9 +79,9 @@ class CardChargesJob < ApplicationJob
   # lesson never ended, and nobody paid the coach. Any other card it refuses still waits for the next run.
   def charge_or_refused(charge, lesson)
     charge.call
-  rescue Payments::Unavailable => e
+  rescue Payments::CardRefused
     payment = lesson.card_payments.find_by(status: "starting")
-    raise unless payment && Payments::PlaceHold.card_refused?(e, payment) && payment.payment_card.moved_from_v1?
+    raise unless payment&.payment_card&.moved_from_v1?
 
     payment
   end
