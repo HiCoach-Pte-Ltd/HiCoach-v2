@@ -7,7 +7,7 @@ module Admin
 
     # GET /admin/disputes, and ?over=all&page=2 for every one that is over, a page at a time
     def index
-      disputes = CardDispute.includes(:coach_earnings, card_payment: [ :payer, :card_refunds, :card_disputes, :left_over_payment, { lesson: [ :learner, { coach_profile: :user } ],
+      disputes = CardDispute.includes(:coach_earnings, :ended_by, card_payment: [ :payer, :card_refunds, :card_disputes, :left_over_payment, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
                                       package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { card_payment: :card_refunds }, { coach_profile: :user } ],
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
@@ -15,6 +15,17 @@ module Admin
       @over_count = CardDispute.over.count
       over = disputes.over.order(updated_at: :desc, id: :desc)
       @over = params[:over] == "all" ? in_pages(over) : over.limit(OVER_SHOWN)
+      @approver = StaffMember.approves_payouts?(current_staff)
+    end
+
+    # POST /admin/disputes/:id/end_enquiry {note}: Airwallex never says how it ends (Payments::Chargeback.end_enquiry!).
+    def end_enquiry
+      Payments::Chargeback.end_enquiry!(CardDispute.find(params[:id]), note: text_param(:note), by: current_staff, now: Time.current)
+      redirect_to admin_disputes_path, notice: "The enquiry is ended. A refund that waited for it can be sent from Disagreements."
+    rescue Refused => e
+      redirect_to admin_disputes_path, alert: e.message
+    rescue Payments::Unavailable
+      redirect_to admin_disputes_path, alert: "Airwallex can't be reached just now, so nothing is changed. Try again in a few minutes."
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and

@@ -175,6 +175,7 @@ void main() {
       expect(find.text('Lisa Moh'), findsNWidgets(2));
       final rows = [
         ('Your card', 'Visa ending 4242'),
+        ('Payments', null),
         ('Your children', 'Chloe'),
         ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
