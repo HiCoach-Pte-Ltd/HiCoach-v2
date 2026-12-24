@@ -8,7 +8,7 @@ class NotificationTest < ActiveSupport::TestCase
                     coach_holiday_removed coach_holiday_changed link_confirmed link_taken link_declined link_expired link_money_back class_joined class_taken
                     class_left class_left_by_parent class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
                     class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_place_open class_wait_ended class_terms_changed class_wait_passed class_every_week_open class_month_unpaid class_month_lost class_month_ending
-                    price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid
+                    price_rise price_drop lesson_price_lowered price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid
                     lesson_needs_approval lesson_hold_lost lesson_card_missing card_stopped owed_marked_paid lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid payout_failed distance_charge_changed
                     package_bought package_not_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined package_renewal_waiting package_renewal_needs_approval
