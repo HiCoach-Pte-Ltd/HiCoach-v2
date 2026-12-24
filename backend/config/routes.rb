@@ -484,6 +484,8 @@ Rails.application.routes.draw do
       resources :lessons, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :change, only: %i[new create], controller: "lesson_changes"
+        # A lesson's money back after the time to report it is over (Admin::LessonGiveBacksController).
+        resource :give_back, only: :create, controller: "lesson_give_backs"
       end
       # Place search for changing a lesson's place (a POST: what was typed stays out of the address).
       post "places", to: "places#create", as: :places
