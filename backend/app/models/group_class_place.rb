@@ -28,6 +28,8 @@
 # (GroupClasses::Join). It stays so if the weekly place ends before the payment is through.
 #
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
+# free_from_notice: it can be given up free until its notice has reached the payer and for an hour after that
+# (free_until is then set anew, GivePlaces.notice_reached).
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
@@ -57,8 +59,8 @@ class GroupClassPlace < ApplicationRecord
   scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
-  # Not those whose student reported that the coach didn't show up, once that is accepted (NoShows).
-  scope :not_missed, -> { where.not(id: NoShowReport.for_classes.where(status: "accepted").select(:group_class_place_id)) }
+  # Not those in a class the coach didn't show up for (GroupClass#missed_by_coach?).
+  scope :not_missed, -> { where.not(group_class_id: NoShowReport.where(status: "accepted").joins(:group_class_place).select("group_class_places.group_class_id")) }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
@@ -82,12 +84,22 @@ class GroupClassPlace < ApplicationRecord
     group_class.status == "open" && (status == "confirmed" || late?)
   end
 
-  # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
-  # size: another student's report changes nothing for the others.
-  def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
+  # The card was refused at the end of the class and nobody has paid the coach since, HiCoach neither.
+  def owed_to_coach? = !unpaid_charge.nil? && !unpaid_charge.paid? && !unpaid_charge.covered?
+
+  # The coach didn't show up, by this student's report or another's, so no place in the class is paid for, one
+  # cancelled late included.
+  delegate :missed_by_coach?, to: :group_class
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
+
+  # free_from_notice while the notice can still reach them: once it can't, on a phone or by email, free_until counts.
+  def waits_for_notice? = free_from_notice && (Push.phones(payer).exists? || Emails.reminds?(payer))
+
   def counts? = status == "confirmed" || (late? && still_counts != false)
+
+  # Who gave it up, when that isn't the payer, and whether it was for a holiday: for the history, set just before it is given up.
+  attr_accessor :given_up_by, :for_holiday
 
   # The class's history (LessonEvent): a student joined, or left.
   after_create { record_step("joined") if status == "confirmed" }
@@ -120,7 +132,8 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
-                                           data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
+    who, holiday = given_up_by, for_holiday if kind == "left"
+    LessonEvent.record!(group_class, kind, user: (who || payer unless LOST.include?(cancelled_reason)),
+                                           data: { learner: learner_id, reason: cancelled_reason, holiday: holiday, late_charge_cents: late_charge_cents }.compact)
   end
 end

@@ -31,12 +31,12 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
     assert_nil lisa.airwallex_customer_id
   end
 
-  test "a name is tidied, and a login with no name gets the start of its email and is asked for one" do
+  test "a name is tidied, and a login with no name is New student and is asked for one" do
     import
 
     assert_equal "Daniel Reyes", moved(:daniel).name
     assert_not moved(:daniel).name_needed
-    assert_equal "tom", moved(:tom).name
+    assert_equal "New student", moved(:tom).name
     assert moved(:tom).name_needed
   end
 

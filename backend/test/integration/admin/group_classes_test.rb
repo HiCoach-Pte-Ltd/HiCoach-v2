@@ -107,11 +107,12 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
 
       place = group_class.places.find_by!(learner: learners(:priya))
       travel_to(starts + 15.minutes) { NoShows::Report.new(users(:priya), place, now: Time.current).call }
+      # Agreed, the coach didn't show up, so nobody in the class pays.
       travel_to(starts + 20.minutes) { NoShows::Answer.new(place, agree: true, now: Time.current, by: users(:daniel)).call }
       travel_to(starts + 1.hour) { ClassPaymentsJob.perform_now }
       assert_equal "Ended", state.(starts + 1.hour)
       open_page(group_class, at: starts + 1.hour)
-      assert_equal [ /Charged to the card: S\$50/, /\ANot charged: the coach didn't show up\z/, /Charged to the card: S\$50/ ].zip(rows("places").map(&:last)).map { _1.match?(_2) },
+      assert_equal [ /\ANot charged: the coach didn't show up\z/ ].cycle(3).zip(rows("places").map(&:last)).map { _1.match?(_2) },
                    [ true ] * 3
 
       group_class.update_columns(weather_stopped_at: starts + 30.minutes, weather_played_minutes: 30)
@@ -187,6 +188,23 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       open_page(group_class, at: late + 6.minutes)
       assert_match(/\ACharged to the card: S\$50; Coach's earning: /, rows("places").second.last)
       assert_equal [ "Not charged: the class was cancelled" ] * 2, rows("places").values_at(0, 2).map(&:last)
+    end
+  end
+
+  test "the history says when a holiday gave up a place, and who did it" do
+    with_payments do
+      group_class = make_class
+      join_all(group_class)
+      day = Date.new(2026, 12, 16)
+      { marcus: users(:marcus), priya: coach.user }.each_with_index do |(who, by), i|
+        travel_to(now + (i + 1).minutes) do
+          StudentHolidays::Set.new(by, learners: [ learners(who) ], starts_on: day, ends_on: day, now: Time.current, coach: (coach if by == coach.user)).call
+        end
+      end
+      leave(group_class, :sarah_koh, at: now + 1.hour)
+      steps = Admin::LessonTimeline.new(group_class.reload).rows.select { _1.what.include?(" left") }
+      assert_equal [ [ "Marcus Tan left for a holiday", "Marcus Tan" ], [ "Priya Lim left for a holiday", coach.user.name ], [ "Sarah Koh left", "Sarah Koh" ] ],
+                   steps.map { [ _1.what, _1.who ] }
     end
   end
 

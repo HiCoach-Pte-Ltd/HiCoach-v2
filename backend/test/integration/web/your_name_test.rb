@@ -66,4 +66,30 @@ class WebYourNameTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_select "h1", { text: "Your name", count: 0 }
   end
+
+  test "Account's Your name row changes the name later; a refusal keeps what was typed" do
+    users(:lisa).update!(name: "Lisa Moh", name_needed: false, whatsapp_number: "+6591234567")
+    get "/account"
+    assert_select "a.web-row-link[href='/account/name'] .web-row-value", "Lisa Moh"
+    get "/account/name"
+    assert_select "input[name=name][value='Lisa Moh']"
+    assert_no_match "name yet", response.body
+
+    post "/account/name", params: { name: "x" * 81, change: "1" }
+    assert_redirected_to "/account/name"
+    follow_redirect!
+    assert_select "#your-name-error", User::NAME_ASK
+    assert_select "input[name=name][value='#{'x' * 80}']"
+
+    post "/account/name", params: { name: "Lisa Mok", change: "1" }
+    follow_redirect!
+    assert_select ".web-notice", "Name saved."
+    assert_select ".web-page-sub", "Lisa Mok"
+  end
+
+  test "signed out, the page to change the name goes to Account, which asks to sign in" do
+    delete "/auth"
+    get "/account/name"
+    assert_redirected_to "/account"
+  end
 end

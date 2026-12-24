@@ -117,7 +117,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_sarah
         get "/home/lessons/#{lesson.id}"
-        assert_includes response.body, "Your bank wants to approve the payment for this lesson."
+        assert_includes response.body, "Your bank wants you to approve the payment for this lesson."
         assert_includes response.body, "Mon 14 Dec, 10:00 am"
         assert_includes response.body, "#{pay_path(lesson)}?return_to="
 
@@ -153,7 +153,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
 
         get "/home/lessons/#{lesson.id}"
-        assert_not_includes response.body, "Your bank wants to approve"
+        assert_not_includes response.body, "Your bank wants you to approve"
         get pay_path(lesson)
         assert_includes response.body, "There is nothing to approve for this lesson."
         assert_select "a.web-button[href='/home']", "Your lessons"
@@ -363,7 +363,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_sarah
         get "/account/card"
-        assert_includes response.body, "your bank wanted to approve the payment"
+        assert_includes response.body, "your bank wanted you to approve the payment"
         assert_includes response.body, "Approve it with your bank"
         assert_includes response.body, "#{pay_path(lesson)}?return_to="
 
@@ -395,6 +395,20 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal 7612, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
       assert_equal "charged", lesson.card_payments.find_by!(status: "charged").status
+    end
+  end
+
+  test "Airwallex still out of reach 12 hours before: the lesson says nothing is wrong with the card, with nothing to fix" do
+    lesson = sarahs_lesson
+    payment = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: give_card(sarah), amount_cents: 8000, status: "starting")
+    with_payments do
+      at("2026-12-14 22:00") do
+        Payments::AskCoach.new(lesson, payment).call
+        sign_in_sarah
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Nothing is wrong with your card, and HiCoach keeps trying. Until it's held, Daniel can call the lesson off."
+        assert_not_includes response.body, "Fix the payment"
+      end
     end
   end
 
@@ -449,10 +463,10 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_select "#home-approve", "2 payments to approve"
         first.update!(learner: learners(:chloe))
         get "/home"
-        assert_select ".web-ask p", text: /\AYour bank wants to approve the payment for Chloe's lesson on Sun 13 Dec, 9:00 am\./
+        assert_select ".web-ask p", text: /\AYour bank wants you to approve the payment for Chloe's lesson on Sun 13 Dec, 9:00 am\./
         first.update!(learner: second.learner)
         get "/home"
-        assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Sun 13 Dec, 9:00 am. " \
+        assert_select ".web-ask p", text: "Your bank wants you to approve the payment for your lesson on Sun 13 Dec, 9:00 am. " \
                                           "Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_select ".web-ask a[href='#{pay_path(second)}?return_to=%2Fhome']", text: "Approve the payment for Wed 16 Dec, 5:00 pm"
 
@@ -488,7 +502,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_sarah
         get "/home"
         assert_select "#home-approve", "2 payments to approve"
-        assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
+        assert_select ".web-ask p", text: "Your bank wants you to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
                                           "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled."
         assert_select ".web-ask p", text: /payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./
         assert_select ".web-ask a[href='/account/pay/class/#{place.id}?return_to=%2Fhome']"

@@ -119,7 +119,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     with_payments do |fake|
       fake.needs_action = true
       charge = end_unpaid(fake, ended)
-      assert_equal [ "needs_approval", "your bank wanted to approve the payment" ], [ charge.reason, charge.why ]
+      assert_equal [ "needs_approval", "your bank wanted you to approve the payment" ], [ charge.reason, charge.why ]
       waiting = ended.card_payments.sole
       assert_equal "needs_action", waiting.status
 
@@ -226,6 +226,8 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     assert_match "HiCoach has paid the coach for this class already",
                  refused.call { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: later) }
     Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
+    assert_equal [ [ "S$60 is marked as paid", "HiCoach marked the S$60 for Chloe's class on Thu 10 Dec, 8:00 am as paid to HiCoach. You can book again.",
+                     "/my/classes/#{group_class.id}" ] ], told_paid(lisa)
     assert_equal "That class is paid already.", refused.call { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later) }
     assert_equal "That class is paid already.", refused.call { Payments::Unpaid.cover(charge, by: approver, now: later) }
   end
@@ -262,6 +264,41 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       Payments::Unpaid.mark_paid(covered, to: "hicoach", by: approver, now: later)
       assert covered.reload.paid?
       assert_equal [ [ 7612, "lesson_charge" ] ], earnings(covered.lesson)
+    end
+  end
+
+  # What the payer was told when staff marked it paid: the title, the words and the page it opens.
+  def told_paid(user = sarah)
+    Notification.where(user: user, kind: "owed_marked_paid").order(:created_at).map { Push::Words.for(_1).then { |message| [ message.title, message.body, message.address ] } }
+  end
+
+  test "marked as paid by staff, the payer is told, and that they can book again only once nothing is owed" do
+    with_payments do |fake|
+      first = owed(fake)
+      second = owed(fake, create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00")))
+      Payments::Unpaid.cover(first, by: approver, now: later)
+      assert_empty told_paid, "she still owes it"
+
+      Payments::Unpaid.mark_paid(first, to: "hicoach", by: approver, now: later)
+      assert_equal [ [ "S$80 is marked as paid", "HiCoach marked the S$80 for your lesson on Tue 15 Dec, 10:00 am as paid to HiCoach. " \
+                                                 "You still have S$80 to pay before you can book again.", "https://hicoach.app/account/card" ] ], told_paid
+
+      Payments::Unpaid.mark_paid(second, to: "coach", by: approver, now: later)
+      assert_equal [ "S$80 is marked as paid", "HiCoach marked the S$80 for your lesson on Tue 15 Dec, 12:00 pm as paid to Daniel. You can book again.",
+                     "/my/lessons/#{second.lesson_id}" ], told_paid.last
+
+      assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(second, to: "coach", by: approver, now: later) }
+      assert_equal 2, told_paid.size
+    end
+  end
+
+  test "nobody whose account is switched off is told that it is marked paid" do
+    with_payments do |fake|
+      charge = owed(fake)
+      sarah.update_columns(switched_off_at: later)
+      Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later)
+      assert_predicate charge.reload, :paid?
+      assert_empty told_paid
     end
   end
 
@@ -536,7 +573,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
   end
 
   def run_charges(at) = travel_to(t(at)) { CardChargesJob.perform_now }
-  def hear(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
+  def hear_on_the_day(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
 
   { "all of it was owed by then" => true, "nothing was owed yet" => false }.each do |order, owed_first|
     test "S$80 is taken for a lesson that now costs S$120, and #{order}: it counts as paid, and staff are told once" do
@@ -547,7 +584,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
           assert_equal 12_000, booked.reload.unpaid_charge.amount_cents
         end
         reports = capture_error_reports(Payments::Charge::LessTaken) do
-          2.times { hear(payment.reload) }
+          2.times { hear_on_the_day(payment.reload) }
           2.times { |n| run_charges("2026-12-15 11:4#{5 + n}") }
         end
 

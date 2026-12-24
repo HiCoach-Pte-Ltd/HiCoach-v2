@@ -144,7 +144,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         # The Ink band: the page's name, then the coach and the class under it.
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
-        assert_includes shown, "Once it has, S$60 is held on your card, not taken. It is the most this place can cost."
+        assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
@@ -431,7 +431,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       travel_to(after) do
         sign_in_lisa
         get path
-        assert_includes shown, "Chloe's place isn't paid yet: your bank wanted to approve the payment. Pay it on Your card."
+        assert_includes shown, "S$60 for Chloe's place isn't paid yet: your bank wanted you to approve the payment. Pay it on Your card."
+        assert_not_includes shown, "S$60 not paid yet", "said once"
         assert_select "a[href=?]", "/account/card?return_to=#{CGI.escape(path)}", text: "See what's owed"
         approvals = Student::App::ClassScreen.new(@class, lisa, now: after).call[:approvals]
         assert_equal [ [ "See what's owed", "https://hicoach.app/account/card" ] ], approvals.map { _1.values_at(:button, :web_url) }
@@ -479,6 +480,86 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_includes shown, "You cancelled after free cancellation ended, so you pay S$60 for your place. If the class still fills up, you pay nothing."
         assert_includes shown, "It's less than 24 hours before the class, so if you join and then cancel, you pay for your place."
       end
+    end
+  end
+
+  # What the page and the app's screen both say, and the boxes that lead to paying.
+  def said(user, at)
+    group_class = GroupClass.find(@class.id)
+    screen = Student::App::ClassScreen.new(group_class, user, now: at).call
+    page = GroupClasses::Page.new(group_class, user, now: at)
+    assert_equal [ page.intro, *page.late_lines ].compact, screen[:lines].drop(1)
+    [ screen[:lines].drop(1).join(" "), screen[:approvals].map { _1[:line] } ]
+  end
+
+  # Chloe's place, which Lisa pays for, is cancelled an hour before the class. Tom is Chloe's other parent.
+  def chloe_cancels_late(bank)
+    @tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    travel_to(now) { ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: now), @tom, now: now) }
+    give_card(lisa)
+    travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ learners(:chloe).name ]).call }
+    travel_to(t("2026-12-16 07:00")) do
+      GroupClasses::Leave.new(@class, lisa, learner_id: learners(:chloe).id, scope: "this_class", now: Time.current).call
+    end
+    yield if block_given?
+    travel_to(t("2026-12-16 08:30"))
+    assert_equal [ "Chloe cancelled after free cancellation ended, so you pay S$60 for the place.", [] ], said(lisa, Time.current)
+    travel_to(t("2026-12-16 09:01"))
+    ClassPaymentsJob.perform_now
+    bank.captured
+  end
+
+  test "a place cancelled late: once the class is charged, the page says what became of the payment" do
+    with_payments do |bank|
+      assert_equal [ 6000 ], chloe_cancels_late(bank).map(&:last)
+      cancelled = "Chloe cancelled after free cancellation ended."
+      assert_equal [ "#{cancelled} S$60 charged to your card.", [] ], said(lisa, Time.current)
+      assert_equal [ "#{cancelled} S$60 charged to Lisa's card.", [] ], said(@tom, Time.current)
+      assert_equal "It's too late to join this one. Ask Daniel if another class is coming up.", said(users(:marcus), Time.current).first
+
+      payment = CardPayment.find_by!(status: "charged")
+      refund = payment.card_refunds.create!(amount_cents: 6000, status: "done")
+      assert_equal "#{cancelled} S$60 charged to your card, S$60 went back.", said(lisa, Time.current).first
+      refund.destroy!
+      bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 6000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      assert_equal "#{cancelled} S$60 charged to your card, S$60 taken back by the bank.", said(lisa, Time.current).first
+    end
+  end
+
+  test "someone who came and owes for it still reads why the price is for more students, and the amount once" do
+    with_payments do |bank|
+      [ lisa, users(:marcus) ].each { give_card(_1) }
+      travel_to(now) do
+        GroupClasses::Join.new(@class, lisa, now: now, child_names: [ learners(:chloe).name ]).call
+        GroupClasses::Join.new(@class, users(:marcus), now: now, myself: true).call
+      end
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(@class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      end
+      bank.intent_becomes(CardPayment.find_by!(payer: lisa).intent_id, "CANCELLED")
+      bank.decline_with = "insufficient_funds"
+      travel_to(t("2026-12-16 09:01"))
+      ClassPaymentsJob.perform_now
+      assert_equal [ "1 student cancelled late and still counted, so the price is the one for 2 students.",
+                     [ "S$60 for Chloe's place isn't paid yet: your card was declined. Pay it on Your card." ] ], said(lisa, Time.current)
+    end
+  end
+
+  test "a place cancelled late that couldn't be charged: the one who owes reads it once, with the way to pay" do
+    with_payments do |bank|
+      chloe_cancels_late(bank) do
+        bank.intent_becomes(CardPayment.sole.intent_id, "CANCELLED")
+        bank.decline_with = "insufficient_funds"
+      end
+      cancelled = "Chloe cancelled after free cancellation ended."
+      assert_equal [ cancelled, [ "S$60 for Chloe's place isn't paid yet: your card was declined. Pay it on Your card." ] ], said(lisa, Time.current)
+      assert_equal [ "#{cancelled} S$60 not paid yet.", [] ], said(@tom, Time.current)
+      sign_in_lisa
+      get path
+      assert_select "a[href=?]", "/account/card?return_to=#{CGI.escape(path)}", text: "See what's owed"
+      UnpaidCharge.sole.update!(paid_at: Time.current, paid_to: "hicoach")
+      assert_equal [ "#{cancelled} S$60 paid to HiCoach.", [] ], said(lisa, Time.current)
     end
   end
 

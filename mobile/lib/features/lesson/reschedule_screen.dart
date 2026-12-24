@@ -10,7 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/label_and_value.dart';
@@ -253,7 +253,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
         about: lesson == null || widget.scope != SeriesScope.thisLesson
             ? null
             : 'Pick one time, or several for '
-                  '${shortName(lesson.payerName ?? lesson.learnerName)} to '
+                  '${firstNameOf(lesson.payerName ?? lesson.learnerName)} to '
                   'choose from.',
       ),
       fill: options != null
@@ -316,7 +316,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           return '${SgFormat.day(at)}, ${SgFormat.time(at)}';
         }(),
     ];
-    return '${shortName(payer)} picks one: ${labels.join(' · ')}';
+    return '${sentenceCase(firstNameOf(payer))} picks one: ${labels.join(' · ')}';
   }
 }
 
@@ -501,7 +501,7 @@ class _Picker extends ConsumerWidget {
               child: TakenWeeksSection(
                 weeks: chosen!.takenWeeks,
                 choices: weeks,
-                payerName: shortName(lesson.payerName ?? lesson.learnerName),
+                payerName: firstNameOf(lesson.payerName ?? lesson.learnerName),
                 onChanged: onWeek,
               ),
             ),
@@ -627,6 +627,7 @@ class _Week extends StatelessWidget {
                 off: d.offWord != null,
                 offWord: d.offWord ?? '',
                 today: d.date == today,
+                newMonth: d.date.day == 1,
               ),
           ],
           selectedIndex: days.indexWhere((d) => d.date == shown.date),

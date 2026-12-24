@@ -867,6 +867,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               ? [
                                   ..._shut(screen),
                                   ..._classes(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ]
@@ -911,6 +912,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                               : [
                                   ..._classes(screen),
                                   ..._times(screen),
+                                  ..._about(screen),
                                   ..._reviews(screen),
                                   ..._reportCoach(screen),
                                 ],
@@ -1011,6 +1013,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       ),
     ];
   }
+
+  /// What the coach wrote about themselves, after the times as on hicoach.app:
+  /// it can be long.
+  List<Widget> _about(BookingScreen screen) => [
+    if (screen.coachAbout case (:final heading, :final text))
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(heading),
+          Text(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+          ),
+        ],
+      ),
+  ];
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no
@@ -1186,8 +1205,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             ? days[from].label
             : '${days[from].label} to ${last.label}',
         days: [
-          for (final d in days.skip(from).take(7))
-            HcDayStripDay(name: d.name, date: d.number, label: d.label),
+          for (final (i, d) in days.indexed.skip(from).take(7))
+            HcDayStripDay(
+              name: d.name,
+              date: d.number,
+              label: d.label,
+              newMonth:
+                  i > 0 &&
+                  HcDayStripDay.monthChanges(days[i - 1].label, d.label),
+            ),
         ],
         selectedIndex: shown != null && shown >= from && shown < from + 7
             ? shown - from
