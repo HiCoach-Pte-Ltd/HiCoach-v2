@@ -298,7 +298,10 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
         children: [
           // The box's name for a screen reader once there are words in it: the
           // example text, read until then, is gone.
+          // A container, so the box stays the same one when the name comes: a
+          // browser would empty it at each letter.
           Semantics(
+            container: true,
             label: _text.text.isEmpty ? null : 'Your note about ${widget.name}',
             child: TextField(
               controller: _text,
