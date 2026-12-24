@@ -82,6 +82,7 @@ the people to ask.
 |---|---|
 | Send the Sunday payouts, or a failed one again | Hold a payout back, and release it |
 | Decide a disagreement, send a failed refund again | Read disagreements, and the files each side sent |
+| Give a lesson's money back after the 48 hours | |
 | Settle a lesson that wasn't paid for | Switch an account off or on, stop a student booking |
 | Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
@@ -205,7 +206,7 @@ don't promise or ask the coach anything before. It goes from the page when one o
 
 ## 4. A student wants money back
 
-HiCoach has no button for "refund this person". What works depends on when they ask.
+There is no single button for "refund this person". What works depends on when they ask.
 
 | When, or what | What to do |
 |---|---|
@@ -219,7 +220,7 @@ HiCoach has no button for "refund this person". What works depends on when they 
 | A place in a group class | Nothing in the panel does it by hand. |
 
 **Don't promise money** for the last three. When HiCoach gives money back there **is Joshua's decision and not
-settled** (M124 for a lesson). Write down who, which lesson or package, the amount and why, and ask him.
+settled**. Write down who, which lesson or package, the amount and why, and ask him.
 
 **Making credit last longer.** For illness, or a coach who was away, any staff may give up to 4 weeks after the last day it has now. Longer, or for any other
 reason, is only Joshua's to give (Q57, answered 24 Dec 2026). The panel doesn't stop you: it takes any day up to one year from today. On the student's page, press "Extend" beside the credit, pick the day and type why. It can't be made shorter again, and credit that has expired can't be extended. The student is told.
@@ -301,7 +302,8 @@ first. The rest is for an approver, one button for each thing that really happen
 | Paid the coach directly | The coach confirms they have the cash or transfer. | The student can book again. The coach gets nothing more from HiCoach. |
 | HiCoach pays the coach | The student isn't paying and Joshua agrees the coach shouldn't wait. | The coach is paid now with HiCoach's money. The student still owes all of it. |
 
-**What they hear:** nobody is told. Tell both in WhatsApp.
+**What they hear.** After "Paid to HiCoach" or "Paid the coach directly" the student gets a notice: what was marked as paid, and that they can book
+again or what they still owe. "HiCoach pays the coach" tells nobody. The coach is never told, so tell them in WhatsApp.
 
 **After "HiCoach pays the coach"** the lesson stays on the page and in the number, because the student still owes it. When they pay later,
 an approver presses "Paid to HiCoach" on the same line. The coach isn't paid twice.
@@ -407,7 +409,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
 | "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
-| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. When a WhatsApp number is on more than one account, the person's page names the other account with a link, its email and "(closed)" if it is closed, so you can jump to it (waits for Joshua's yes to P45). Families share numbers. Only when the name and email show it is the same person, tell them about the other account. Otherwise say nothing of it: a number alone doesn't make two accounts the same person's. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. When a WhatsApp number is on more than one account, the person's page names the other account with a link, its email and "(closed)" if it is closed, so you can jump to it. Families share numbers. Only when the name and email show it is the same person, tell them about the other account. Otherwise say nothing of it: a number alone doesn't make two accounts the same person's. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
@@ -684,7 +686,8 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 - **A student or parent:** "Stop booking" on their page, so that nobody books with their card. Booked lessons stay. Press "Let them book again" when
   they have a new phone.
 - **A coach:** look at "Payouts go to" on their page. It says which account, and when it was added. If the coach didn't add that one, "Hold back" the payout on
-  **Payouts**, with the reason, and tell Joshua. The coach gets no message when the account is changed (Q66).
+  **Payouts**, with the reason, and tell Joshua. The coach gets an email when one account replaces
+  another. It names the last 4 digits of the new one.
 - **"Switch off the account"** signs every phone out at once, but it cancels every lesson they have booked. Only when somebody is using the phone, and
   after asking Joshua.
 
