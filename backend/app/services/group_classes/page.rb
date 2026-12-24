@@ -106,7 +106,7 @@ module GroupClasses
         started: started_intro,
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
-        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places, @user) if state == :cancelled && @user) ].compact.join(" ")
+        cancelled: [ cancelled_intro, (Payments::PlaceMoneyBack.line(my_places + given_up, @user) if state == :cancelled && @user) ].compact.join(" ")
       }[state]
     end
 
@@ -130,8 +130,8 @@ module GroupClasses
     # The coach didn't show up, by this account's report or another student's. Also for a place given up late, which
     # would have been paid for.
     def missed?
-      had_place = state == :joined ? my_places.any? : state == :started && late_places.any?
-      had_place && @group_class.starts_at <= @now && @group_class.missed_by_coach?
+      had = state == :joined ? my_places : state == :started ? late_places : []
+      had.any? && @group_class.starts_at <= @now && had.all?(&:missed_by_coach?)
     end
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
@@ -209,6 +209,10 @@ module GroupClasses
     end
     private :late_week_line
 
+    # Money taken early for a place this account gave up: "The S$80 already taken from your card goes back to it." Once
+    # the class is cancelled, intro says it.
+    def money_back_line = (Payments::PlaceMoneyBack.line(given_up, @user) if @user && state != :cancelled)
+
     # What this account pays for places cancelled late: "You cancelled after free cancellation ended,
     # so you pay S$50 for your place. If the class still fills up, you pay nothing." ("Lisa pays ..."
     # when the other parent pays.) Once the class is charged, what happened to the payment, as for someone who came:
@@ -236,11 +240,11 @@ module GroupClasses
                                    .includes(:learner, *Student::PaymentLine::PLACE_RECORDS, group_class: { coach_profile: :user }).sort_by { _1.learner.name }
     end
 
-    # The coach didn't show up, so nothing is to be paid for it. Money that was taken all the same goes back to the card,
-    # unless the bank is dealing with it.
+    # The coach didn't show up, so nothing is to be paid for it. That money taken all the same goes back is in
+    # money_back_line; while the bank is dealing with it, it doesn't.
     def missed_late_line(place)
-      money = Payments::PlaceMoneyBack.line([ place ], @user) || (CardPayment::STILL_CHECKING if CardPayment.still_checking?(place))
-      [ NoShowWords.about(place).student_line(@user), money ].compact.join(" ")
+      checking = CardPayment.still_checking?(place) && Payments::PlaceMoneyBack.line([ place ], @user).nil?
+      [ NoShowWords.about(place).student_line(@user), (CardPayment::STILL_CHECKING if checking) ].compact.join(" ")
     end
     private :late_places, :missed_late_line
 
@@ -248,7 +252,7 @@ module GroupClasses
     # show up: nothing is paid for it. Before that: a student's report of it waiting for the coach, or the
     # coach's no to this family's.
     def weather_line
-      return if my_places.empty? || @group_class.missed_by_coach?
+      return if my_places.empty? || my_places.all?(&:missed_by_coach?)
 
       WeatherStop.student_line(@group_class, my_places, @user) || waiting_weather_line || declined_weather_line(my_places)
     end
@@ -267,12 +271,13 @@ module GroupClasses
     def no_show_lines = my_places.filter_map { NoShowWords.about(_1).student_line(@user) }
 
     # A button about one of this account's places: reporting that the coach didn't show up (from 10 minutes into the
-    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's. While one
-    # child's report waits there is no button for the other: one report is enough for the whole class.
+    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's. While a
+    # report this login sent for one child waits there is no button for the other: one report is enough for the whole
+    # class. The other parent's report hides nothing, because they can take it back once it is too late to report.
     PlaceButton = Data.define(:learner_id, :label, :path)
 
     def no_show_buttons
-      return [] if no_show_take_backs.any?
+      return [] if my_places.any? { _1.no_show_report&.answerable? && _1.no_show_report.reported_by_id == @user.id }
 
       my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
@@ -287,6 +292,24 @@ module GroupClasses
                         label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Copy.first_name(place.learner.name)}'s"} report")
       end
     end
+
+    # Reporting a problem with one of this account's places, once its report is answered (Disagreements::Page), or what
+    # was written about it. label: "Report", or "Report for Chloe" for an account with more places. path: hicoach.app's.
+    Disagreed = Data.define(:page, :label, :path)
+
+    def disagreements = disagreed.select { _1.page.any? }
+
+    # The places nobody has written about that this account can report.
+    def disagree_buttons = disagreed.select { !_1.page.any? && _1.page.writable? }
+
+    def disagreed
+      @disagreed ||= my_places.select(&:no_show_report).map do |place|
+        page = Disagreements::Page.for(place, side: "student", viewer: @user, now: @now)
+        whose = " for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}" unless my_places.one?
+        Disagreed.new(page: page, label: "#{page.open_label}#{whose}", path: "/home/classes/#{place.id}/disagree")
+      end
+    end
+    private :disagreed
 
     def details? = %i[open joined waiting full].include?(state)
 
@@ -1205,6 +1228,8 @@ module GroupClasses
 
       @my_places ||= @reads.places(@group_class).sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
+
+    def given_up = GroupClassPlace.where(group_class: @group_class, payer: @user, status: "cancelled").to_a
 
     # The account's members of a weekly class, its own first: they have a place every week, whether
     # or not they are in this week's class.

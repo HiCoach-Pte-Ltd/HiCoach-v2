@@ -15,10 +15,4 @@ module NoShows
   def self.not_reportable(subject)
     Copy.refusal(subject.is_a?(Lesson) ? "no_show_not_reportable" : "class_no_show_not_reportable")
   end
-
-  # What a notice about the report says it is about: Notify.record's lesson, or the class place's data.
-  def self.notify(user, kind, subject, data = {})
-    lesson = subject if subject.is_a?(Lesson)
-    Notify.record(user: user, kind: kind, lesson: lesson, data: lesson ? data : GroupClasses.place_data(subject).merge(data))
-  end
 end

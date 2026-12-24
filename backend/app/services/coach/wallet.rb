@@ -46,8 +46,9 @@ module Coach
 
     # When the lesson or the group class an earning is for ended; null for upfront package money.
     ENDED_AT = "COALESCE(lessons.ends_at, group_classes.ends_at)".freeze
-    # An earning whose lesson is disagreed about and not decided.
-    DISAGREED = "EXISTS (SELECT 1 FROM disagreements d WHERE d.lesson_id = lessons.id AND d.decided_at IS NULL)".freeze
+    # An earning whose lesson, or place in a class, is disagreed about and not decided.
+    DISAGREED = "EXISTS (SELECT 1 FROM disagreements d WHERE d.decided_at IS NULL AND " \
+                "(d.lesson_id = lessons.id OR d.group_class_place_id = group_class_places.id))".freeze
 
     def self.available_earnings(coach, now)
       coach.coach_earnings.left_joins(:lesson, group_class_place: :group_class)
@@ -77,9 +78,11 @@ module Coach
     def self.taken_for(entries, twice: false)
       off = entries.where(amount_cents: ...0)
       decided = off.where(source: "refund").where.not(lesson_id: nil).where.not(lesson_id: CardPayment.joins(:card_refunds).where.not(lesson_id: nil).select(:lesson_id))
+      classes = off.where(source: "refund", group_class_place_id: UnpaidCharge.where(paid_to: UnpaidCharge::NOBODY).select(:group_class_place_id))
       promo = off.where(source: "promo_code_returned")
-      words = [ ("HiCoach's decision on a lesson" if decided.exists?), ("HiCoach's part of a promo code" if promo.exists?), ("a withdrawal that was paid twice" if twice) ].compact
-      words.unshift("a payment a student gets back") if words.empty? || off.where.not(id: decided).where.not(id: promo).exists?
+      words = [ ("HiCoach's decision on a lesson" if decided.exists?), ("HiCoach's decision on a class" if classes.exists?),
+                ("HiCoach's part of a promo code" if promo.exists?), ("a withdrawal that was paid twice" if twice) ].compact
+      words.unshift("a payment a student gets back") if words.empty? || off.where.not(id: decided).where.not(id: classes).where.not(id: promo).exists?
       words.to_sentence
     end
 
@@ -91,7 +94,7 @@ module Coach
     # every_withdrawal: for staff, all of them instead of the last WITHDRAWALS_SHOWN.
     def call(every_withdrawal: false)
       available = self.class.available_cents(@coach, @now)
-      pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: :group_class).to_a
+      pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: %i[group_class disagreement]).to_a
       disagreed, dated = pending.partition { disagreed?(_1) }
       {
         available_cents: available,
@@ -136,7 +139,7 @@ module Coach
 
     # Pending until HiCoach decides, so with no day to name.
     def disagreed?(earning)
-      disagreement = earning.lesson&.disagreement
+      disagreement = earning.subject&.disagreement
       earning.card_dispute_id.nil? && !disagreement.nil? && !disagreement.decided?
     end
 
@@ -144,8 +147,16 @@ module Coach
     def disagreed_line(earnings)
       return if earnings.empty?
 
-      lessons = earnings.map(&:lesson_id).uniq.size
-      "#{Copy.money(earnings.sum(&:amount_cents))} waits until HiCoach decides about #{lessons == 1 ? 'a lesson' : "#{lessons} lessons"}."
+      lessons, places = %i[lesson_id group_class_place_id].map { |id| earnings.filter_map(&id).uniq.size }
+      "#{Copy.money(earnings.sum(&:amount_cents))} waits until HiCoach decides about #{lessons_and_places(lessons, places)}."
+    end
+
+    # "a lesson", "2 lessons and a place in a class"
+    def lessons_and_places(lessons, places)
+      what = []
+      what << (lessons == 1 ? "a lesson" : "#{lessons} lessons") if lessons.positive?
+      what << (places == 1 ? "a place in a class" : "#{places} places in classes") if places.positive?
+      what.to_sentence
     end
 
     # What students still owe for lessons and classes that are over, which isn't in the wallet until it is paid:
@@ -158,11 +169,8 @@ module Coach
       return if owed.empty?
 
       lessons, places = owed.partition(&:last).map(&:size)
-      what = []
-      what << (lessons == 1 ? "a lesson" : "#{lessons} lessons") if lessons.positive?
-      what << (places == 1 ? "a place in a class" : "#{places} places in classes") if places.positive?
       who = owed.uniq { |_, payer, _| payer }.one? ? "the student pays" : "the students pay"
-      "#{Copy.money(owed.sum(&:first))} for #{what.to_sentence} isn't paid yet. Your share is added once #{who}."
+      "#{Copy.money(owed.sum(&:first))} for #{lessons_and_places(lessons, places)} isn't paid yet. Your share is added once #{who}."
     end
 
     def available_at(earning) = (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone
@@ -174,8 +182,11 @@ module Coach
     # One line for each day pending money becomes available, and today for each time: "S$160 available from Mon 14 Dec",
     # "S$80 available from 10:00 am today".
     def pending_lines(pending)
-      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.map do |words, earnings|
+      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.filter_map do |words, earnings|
         cents = earnings.sum(&:amount_cents)
+        # What a package paid for a lesson, given back whole.
+        next if cents.zero?
+
         at = available_at(earnings.first)
         # Below zero when a lesson's payment went back whole: the coach bears the fee.
         line = if cents.negative? then "#{Copy.money(-cents)} comes off #{at.to_date == @now.to_date ? 'at' : 'on'} #{words}"
@@ -274,7 +285,7 @@ module Coach
     def earnings
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: %i[payer credit_batch],
-                                     group_class_place: [ :learner, { group_class: :sport } ])
+                                     group_class_place: [ :learner, :disagreement, { group_class: :sport } ])
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN * 2).group_by { one_row(_1) }.values.first(EARNINGS_SHOWN).map do |parts|
         earning = parts.first
         waits = disagreed?(earning)
@@ -342,7 +353,7 @@ module Coach
         name ? "#{said}, #{name}" : said
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       # It comes off with the decision, before the refund is sent, and also when that fails.
-      when "refund" then name ? "HiCoach's decision, #{name}" : "HiCoach's decision"
+      when "refund" then name ? "HiCoach's decision, #{name}" : buyer(earning, "HiCoach's decision")
       when "refund_made_up" then name ? "Paid by HiCoach, too much was given back, #{name}" : "Paid by HiCoach, too much was given back"
       when "promo_code" then [ "HiCoach paid for #{earning.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")

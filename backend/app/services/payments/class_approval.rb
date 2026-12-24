@@ -34,6 +34,9 @@ module Payments
       ClassHold.approve_by(occasion, waiting) if waiting
     end
 
+    # Money taken early can pay for this place all the same (TakenEarly).
+    def nothing_line = early_line || super
+    def approved_line(payment) = early_line || super
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is
@@ -60,6 +63,12 @@ module Payments
 
     def called_off? = occasion.reload.status == "cancelled" && !@lesson.to_pay?
     def paid_for = { group_class_place: @lesson }
+
+    def early_line
+      taken = TakenEarly.waiting(@lesson) or return
+
+      "#{Copy.money(taken.charged_cents)} was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card."
+    end
 
     def find_reason
       return nil unless Payments.on? && allowed?

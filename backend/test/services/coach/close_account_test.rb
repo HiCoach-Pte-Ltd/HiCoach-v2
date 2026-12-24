@@ -343,7 +343,7 @@ module Coach
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
-      # The totals of the hours read from the coach's own calendar (question Q60, waits for Joshua).
+      # The totals of the hours read from the coach's own calendar (Joshua, Q60).
       assert_empty CoachDayHours.where(coach_profile: ben)
       # The profile picture and the showcase video, from the bucket too.
       assert_equal [ nil, nil, nil ], ben.reload.values_at(:photo_key, :video_key, :photo_url)

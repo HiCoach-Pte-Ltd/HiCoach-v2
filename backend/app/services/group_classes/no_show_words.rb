@@ -32,6 +32,8 @@ module GroupClasses
         said = @report.answered_by_id ? "You agreed that you didn't show up" : "You didn't answer #{reporter}'s report in time"
         "#{said}, so #{nobody_pays}."
       when "declined" then "#{reporter} reported that you didn't show up#{for_whom}. You said the class went ahead."
+      # How that ended is said under it (Disagreements::ClassPage).
+      when "overruled" then "#{reporter} reported that you didn't show up#{for_whom}."
       end
     end
 
@@ -41,16 +43,20 @@ module GroupClasses
 
     # --- For the student or a parent ----------------------------------------------------------------
 
-    # How the report stands, for this login; nil for one taken back. Once any student's is accepted, that is said.
+    # How the report stands, for this login; nil for one taken back, and once HiCoach decided against how it was
+    # answered: the disagreement says it (Disagreements::ClassPage). Once any student's is accepted, that is said.
     def student_line(user)
-      return "#{coach} didn't show up#{" for #{student}" unless own?(user)}, so #{nothing_charged(user)}." if @class.missed_by_coach?
+      return "#{coach} didn't show up#{" for #{student}" unless own?(user)}, so #{nothing_charged(user)}." if @place.missed_by_coach?
 
       case @report&.status
       when "waiting"
         who = @report.reported_by_id == user.id ? "You" : reporter
         "#{who} reported that #{coach} didn't show up#{" for #{student}" unless own?(user)}. #{coach} can answer until #{@report.answer_by_words}. " \
           "If #{coach} doesn't, #{@place.monthly || free? ? nothing_charged(user) : 'nobody pays for this class'}."
-      when "declined" then "#{went_ahead_line(user)} #{self.class.wrong_line}"
+      when "declined"
+        return if @place.disagreement&.refunded?
+
+        "#{went_ahead_line(user)}#{" #{Disagreements::Page.later_line("class")}" if can_disagree_later?}"
       end
     end
 
@@ -79,14 +85,16 @@ module GroupClasses
       "the money for this class goes back to #{payer.nil? || payer == user ? 'your' : "#{Copy.first_name(payer.name)}'s"} card"
     end
 
-    # shortcut: a class has no "Tell HiCoach what happened" form yet, so HiCoach is written to, until disagreements
-    # (Disagreements) take a class place too.
+    # After the coach's no to a student's report of the weather: nobody disagrees about that in the app.
     def self.wrong_line = "If that's not right, write to #{Emails::HELP}."
 
     # "your", or "Chloe's".
     def whose(user) = own?(user) ? "your" : "#{student}'s"
 
     private
+
+    # Said while there is no "Report" button yet, as on a lesson's page.
+    def can_disagree_later? = Time.current < @class.ends_at && @place.disagreement.nil?
 
     # As for a lesson (Cancellations::Rules.free?): a class that costs nothing.
     def free? = !@place.monthly && Price.final_cents(@class).zero?

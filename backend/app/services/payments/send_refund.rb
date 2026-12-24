@@ -25,18 +25,28 @@ module Payments
     end
 
     # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
-    # money. note: what they checked at Airwallex. One Airwallex never gave us can have been made and its answer lost, so
+    # money. note: what they checked at Airwallex. hicoach_paid_cents: how much of it the student got from HiCoach. The
+    # bank's money covers the rest, or all of it (0). What they owe for the lesson when the bank has the whole payment hangs on it
+    # (Packages::Chargeback). One Airwallex never gave us can have been made and its answer lost, so
     # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
     # twice. seen: what the page said of the student's bank when it was opened (Chargeback.why_no_refund, "" for nothing). Once
     # that has changed, the refund can be the student's after all, so nothing is marked. Raises Admin::Refused.
-    def self.by_hand!(refund, note:, by:, now:, seen: nil)
+    def self.by_hand!(refund, note:, hicoach_paid_cents:, by:, now:, seen: nil)
       raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
       raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
+      raise Admin::Refused, "Say whether #{refund.paid.payer.name} got this money from HiCoach." if hicoach_paid_cents.nil?
+      unless hicoach_paid_cents.between?(0, refund.amount_cents)
+        raise Admin::Refused, "HiCoach can't have paid more of this than #{Copy.money(refund.amount_cents)}. Nothing was marked."
+      end
 
-      to_settle(refund, by, seen) { nil }
+      to_settle(refund, by, seen) do
+        unless hicoach_paid_cents == refund.amount_cents || Chargeback.disputes_of(refund.paid).any?(&:money_taken?)
+          raise Admin::Refused, "The bank gave nothing of this payment back, so its money can't cover any of this. Nothing was marked."
+        end
+      end
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
-      to_settle(refund, by, seen) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
-      ::Packages::PayBack.follow_up(refund)
+      to_settle(refund, by, seen) { refund.update!(settled_by: by, settled_at: now, settled_note: note, hicoach_paid_cents: hicoach_paid_cents) }
+      new(refund).follow_up
       RefundedByHand.count_settled(refund)
       refund
     end
@@ -97,7 +107,7 @@ module Payments
         tell_payer if @refund.failed? && !@refund.back_by_hand?
         tell_sent if @refund.done?
       end
-      ::Packages::PayBack.follow_up(@refund)
+      follow_up
       @refund
     end
 
@@ -108,7 +118,13 @@ module Payments
         # No later run looks at one that is done.
         tell_sent if @refund.done?
       end
+      follow_up
+    end
+
+    # What the student owes a disputed package follows whether the money for a decided lesson reached them.
+    def follow_up
       ::Packages::PayBack.follow_up(@refund)
+      ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
     end
 
     private
@@ -117,21 +133,20 @@ module Payments
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
-      lesson = @refund.lesson
-      return if @refund.card_payment && !lesson&.disagreement&.decided?
+      return if @refund.card_payment && (@refund.over_class_cost? || !about&.disagreement&.decided?)
       return if ::Packages::PayBack.says_why?(@refund)
 
-      tell_once((lesson || @refund.paid).payer, "refund_failed")
+      tell_once((about || @refund.paid).payer, "refund_failed")
       # The bank has that payment: the coach reads of the dispute, and HiCoach doesn't send this.
       return if @refund.failure_reason == DISPUTED
 
-      coach = lesson&.coach_profile&.user
+      coach = about&.coach_profile&.user
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
     end
 
     # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").
     def tell_sent
-      payer = @refund.lesson&.payer || @refund.paid.payer
+      payer = (about || @refund.paid).payer
       tell_once(payer, "refund_sent", amount_cents: @refund.amount_cents) if !@refund.class_month && told?(payer, "refund_failed")
     end
 
@@ -140,8 +155,12 @@ module Payments
     def tell_once(user, kind, **data)
       return if told?(user, kind)
 
-      Notify.record(user: user, kind: kind, lesson: @refund.lesson, data: { refund_id: @refund.id, **data })
+      data = { refund_id: @refund.id, **data }
+      about ? Notify.about(about, user: user, kind: kind, data: data) : Notify.record(user: user, kind: kind, data: data)
     end
+
+    # The lesson or the place in a class it is for, also when a package's credit had paid for the lesson (Disagreements::GiveBack).
+    def about = @refund.disagreement&.subject || @refund.card_payment&.subject
 
     def intent_id = @refund.intent_id
     def find = Payments.gateway.find_refund(intent_id, @refund.request_id)
