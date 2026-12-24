@@ -234,7 +234,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                  entry.values_at(:answer_by, :answer_by_line)
     assert_equal [], weather_reports
     assert_equal 5, Coach::Requests.waiting_count(coach)
-    NoShows::TakeBack.new(lessons(:chloe_today), now: t("2026-12-12 11:14")).call
+    NoShows::TakeBack.new(lessons(:chloe_today), by: users(:lisa), now: t("2026-12-12 11:14")).call
     assert_equal 4, Coach::Requests.waiting_count(coach)
   end
 

@@ -122,7 +122,7 @@ module Emails
     # An hour after they got it, or when free cancellation ends if that is later.
     def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max
 
-    # Why a place that opened went to the next in line, by the notice's reason.
+    # Why they didn't get the place that opened, by the notice's reason.
     MISSED = {
       "declined" => "Your card was declined",
       "no_card" => "There's no card on your account that can be charged",
@@ -132,9 +132,10 @@ module Emails
 
     def place_missed
       why = MISSED.fetch(@data.fetch("reason"))
-      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} went to the next in line",
-                  lines: [ "A place opened in #{title} on #{day_time}. #{why}, so it went to the next in line. Nothing was charged.",
-                           "#{who_is.upcase_first} off the waiting list now. Check your card, then join the list again." ],
+      who = whose == "your" ? "You" : Copy.first_name(@place.learner.name)
+      Message.new(subject: "#{who} didn't get the place in the class on #{day}",
+                  lines: [ "A place opened in #{title} on #{day_time}. #{why}, so #{whose == "your" ? "you" : who} didn't get it. Nothing was charged.",
+                           "#{who_is.upcase_first} off the waiting list now. Check your card, then join the class or its waiting list again." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end
 
