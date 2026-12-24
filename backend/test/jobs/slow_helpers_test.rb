@@ -13,8 +13,8 @@ class SlowHelpersTest < ActiveSupport::TestCase
   # The jobs with no limit of their own. Each moves money or gives up places in time, or is quick, or
   # runs once a night (the ones that ask Google Maps or delete photos, minutes apart between 3 and 4 am).
   NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
-                ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob ExtendSeriesJob ExtendWeeklyClassesJob
-                FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob RenewPackageJob
+                ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob DisputesJob ExtendSeriesJob
+                ExtendWeeklyClassesJob FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob RenewPackageJob
                 ReportAlertJob SendPayoutJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
 
   # Moves money itself: its limit only keeps two of its own runs apart, so it takes one of the places kept free for money.
