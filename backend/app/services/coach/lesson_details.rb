@@ -102,7 +102,7 @@ module Coach
                                                     given_minutes: (@lesson.credit_batches - earlier).sum(&:minutes), left: @lesson.credit_left_minutes,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                                               cents: money&.note_cents),
+                                                                               cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
                                  LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
@@ -388,7 +388,7 @@ module Coach
       happened = happened_words(cancellation)
       return happened if happened
       if by == "student"
-        return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
+        return Copy.sentences("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}") if why.present?
 
         return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
       end
@@ -492,7 +492,7 @@ module Coach
     def edit
       return unless Lessons::EditDetails::EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
 
-      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ] }
+      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ], price: Lessons::LowerPrice.new(@lesson, now: @now).form }
     end
 
     def actions

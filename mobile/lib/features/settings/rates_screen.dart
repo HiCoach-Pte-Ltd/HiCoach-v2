@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -157,7 +158,7 @@ class _SportRates extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(
+                child: HcWholeWords(
                   sport.name,
                   style: HiCoachText.title2.copyWith(color: c.ink),
                 ),
@@ -215,8 +216,8 @@ class _PlannedRises extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Call off this rise?'),
-        content: Text(
+        title: const HcDialogWords('Call off this rise?'),
+        content: HcDialogWords(
           '${rise.line} Its students are told it is off, and their lessons '
           'keep their rate. Your rate for new bookings stays as it is.',
         ),
@@ -270,6 +271,7 @@ class _PlannedRises extends ConsumerWidget {
 
   Widget _list(BuildContext context, WidgetRef ref, List<PlannedRise> rises) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     return HcList(
       children: [
         for (final rise in rises)
@@ -281,11 +283,15 @@ class _PlannedRises extends ConsumerWidget {
               HiCoachShape.space8,
               HiCoachShape.space12,
             ),
-            child: Row(
+            // With large text Call off goes under the rise: beside it the
+            // words had room for two letters a line.
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
                 Expanded(
+                  flex: large ? 0 : 1,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: HiCoachShape.space4,

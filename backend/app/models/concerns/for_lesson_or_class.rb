@@ -1,5 +1,5 @@
 # What is for a lesson, or for one student's place in a group class: a card payment, a coach's earning, an
-# unpaid charge, a report that the coach didn't show up, a disagreement about one.
+# unpaid charge, a report that the coach didn't show up or of the weather, a disagreement about one.
 #
 # A query that leaves lessons out by their payments must use for_lessons: the lesson_id of a class's
 # row is null, and SQL's NOT IN finds nothing at all when its list has a null in it.

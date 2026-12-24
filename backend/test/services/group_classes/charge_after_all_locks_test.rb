@@ -4,7 +4,8 @@ require "support/own_connections"
 # Staff decide that a place in a class is charged after all in the moment the job charges that same class
 # (Disagreements::ClassChargeAfterAll). Each has its own database connection, as for real, so this test runs outside a
 # transaction and clears up after itself. Two students in Mei's class on Wed 16 Dec, 8 to 9 am, S$60 each: Wei Ling
-# reported that Mei didn't come, and Mei agreed. Jun Wei didn't report anything.
+# and Jun Wei each reported that Mei didn't come, and Mei agreed. HiCoach has decided already that Jun Wei's place is charged
+# after all.
 class GroupClasses::ChargeAfterAllLocksTest < ActiveSupport::TestCase
   include OwnConnections
 
@@ -29,6 +30,8 @@ class GroupClasses::ChargeAfterAllLocksTest < ActiveSupport::TestCase
     @missed, @other = @users.map { |user| @class.places.create!(learner: user.learners.sole, payer: user, status: "confirmed") }
     [ @missed, @other ].each { Payments::ClassHold.new(_1, now: Time.current).call }
     NoShowReport.create!(group_class_place: @missed, status: "accepted", reported_by: @users.first, reported_at: t("2026-12-16 08:12"),
+                         answered_at: t("2026-12-16 08:20"), answered_by: mei.user)
+    NoShowReport.create!(group_class_place: @other, status: "overruled", reported_by: @users.last, reported_at: t("2026-12-16 08:12"),
                          answered_at: t("2026-12-16 08:20"), answered_by: mei.user)
     @disagreement = Disagreement.create!(group_class_place: @missed, side: "coach", opened_by: mei.user, opened_at: t("2026-12-16 08:30"), reason: "I was there.")
     travel_to now
@@ -71,8 +74,8 @@ class GroupClasses::ChargeAfterAllLocksTest < ActiveSupport::TestCase
     assert_equal [ :done ] * threads.size, threads.map(&:value)
   end
 
-  # Wei Ling's place is passed over as one that isn't paid for, and the job is taking Jun Wei's money when staff decide.
-  test "staff decide while the job charges the class: the place is charged by the next run, once, and the coach is paid for both" do
+  # Staff decide in the moment the job takes Jun Wei's money. The job goes through the places in the order they were made.
+  def decide_while_charging
     arrived = Queue.new
     go = gate
     real = @fake.method(:capture)
@@ -85,18 +88,35 @@ class GroupClasses::ChargeAfterAllLocksTest < ActiveSupport::TestCase
       charging = job
       assert arrived.pop(timeout: 5), "the job never got to taking the money"
       finished(decide)
-      go << true
+      2.times { go << true }
       finished(charging)
     end
+  end
+
+  def assert_both_paid_once
+    assert_equal [ 6000, 6000 ], @fake.captured.map(&:last)
+    assert_equal [ [ "class_charge", @class.fee.coach_receives_cents(6000) ] ] * 2,
+                 CoachEarning.where(group_class_place_id: [ @missed.id, @other.id ]).pluck(:source, :amount_cents)
+    assert_empty GroupClassPlace.to_charge_after_all.where(group_class_id: @class.id)
+  end
+
+  test "staff decide while the job charges the class, past that place: the next run charges it, once, and the coach is paid for both" do
+    @other.update!(created_at: @missed.created_at + 1.minute)
+    decide_while_charging
     assert @class.reload.settled_at, "the class is settled by the run that was on its way"
     assert_equal [ @other.id ], CardPayment.where(status: "charged", group_class_place_id: [ @missed.id, @other.id ]).pluck(:group_class_place_id)
     assert_equal [ @missed ], GroupClassPlace.to_charge_after_all.where(group_class_id: @class.id).to_a
     assert_includes SwitchedOff.not_charged(@users.first, now: now).pluck(:subject), @missed
 
     2.times { finished(job) }
-    assert_equal [ 6000, 6000 ], @fake.captured.map(&:last)
-    assert_equal [ [ "class_charge", @class.fee.coach_receives_cents(6000) ] ] * 2,
-                 CoachEarning.where(group_class_place_id: [ @missed.id, @other.id ]).pluck(:source, :amount_cents)
-    assert_empty GroupClassPlace.to_charge_after_all.where(group_class_id: @class.id)
+    assert_both_paid_once
+  end
+
+  test "staff decide while the job charges the class, before that place: the same run charges it, once" do
+    @missed.update!(created_at: @other.created_at + 1.minute)
+    decide_while_charging
+    assert @class.reload.settled_at
+    2.times { finished(job) }
+    assert_both_paid_once
   end
 end

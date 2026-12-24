@@ -55,6 +55,7 @@ module Copy
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
     # not_reportable, for a student's report (Weather::StudentReport)
     "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
+    "student_class_not_reportable" => "Weather can be reported once for a class, from 1.5 hours before it starts until it ends.",
     # not_waiting, for the coach's answer to a student's weather report
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
@@ -124,6 +125,7 @@ module Copy
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
     "class_over" => "This class is over or was cancelled, so it can't be changed now.",
+    "class_change_too_late" => "The class ends before then, so no class would have the new price or place.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
@@ -146,6 +148,8 @@ module Copy
     "class_payment_owed" => "#{OWES} Pay it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
+    "price_scope" => "Only one lesson's price can be lowered at a time. Pick this lesson only.",
+    "price_fixed" => "The price of this lesson can't be changed now.",
     "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
     # Editing a lesson's details
     "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
@@ -489,6 +493,11 @@ module Copy
       "Ask #{payer} to add a card in HiCoach, then change the place."
   end
 
+  # A price for one booked lesson that isn't lower than its own, or is under the lowest there is (Lessons::LowerPrice).
+  def self.price_lower(lesson, lowest_cents)
+    "This lesson is #{money(lesson.rate_cents)} an hour, and its price can only go down. Set it from #{money(lowest_cents)} to #{money(lesson.rate_cents)}."
+  end
+
   # Before the coach saves a new place (Lessons::EditDetails#charge_line): "This place has a S$30 distance charge. It
   # was S$10. When you save, Lisa is told and pays it by card." each: the change is for several lessons.
   def self.distance_charge_change(lesson, cents, each: false)
@@ -668,6 +677,14 @@ module Copy
     rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
   end
 
+  # The same package pressed again within minutes of paying for it (Packages::Buy::AGAIN_AFTER). The time to press again is
+  # the next whole minute, so it is never a few seconds too early. credit_left: lessons booked already can take all of it.
+  def self.package_just_bought(paid_at, again_at:, credit_left:)
+    where = credit_left ? "the credit is in your account" : "lessons you have booked use all of its credit"
+    "You have it already: you bought this package at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
+      "If you want it a second time, press again from #{time(again_at + 1.minute)}."
+  end
+
   # "9:20 am", Singapore time.
   def self.time(time)
     time.in_time_zone.strftime("%-l:%M %P")
@@ -764,6 +781,9 @@ module Copy
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
+  # How a message or an email opens: "Hi Lisa", or "Hi" for someone who has given no name yet.
+  def self.hi(name) = name == LessonLinks::Create::NEW_STUDENT ? "Hi" : "Hi #{first_name(name)}"
+
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
   # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.
   def self.sentences(text)
@@ -819,8 +839,8 @@ module Copy
   end
 
   # The message the coach can send; they see it first and can change it.
-  def self.rain_ask_message(first_name, place, starts_at)
-    "Hi #{first_name}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
+  def self.rain_ask_message(name, place, starts_at)
+    "#{hi(name)}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
   end
 
   # What a line calls a person's calendar (spec, slice 9's choice 12): "Google Calendar" when every

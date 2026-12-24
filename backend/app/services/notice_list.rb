@@ -34,6 +34,7 @@ class NoticeList
   def self.read(user, id, now: Time.current)
     notification = recent(user, now: now).find_by(id: id) or return
     Notification.where(id: notification.id, read_at: nil).update_all(read_at: now, updated_at: now)
+    GroupClasses::GivePlaces.notice_reached(notification, now: now)
     notification
   end
 

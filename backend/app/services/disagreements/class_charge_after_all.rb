@@ -8,7 +8,9 @@ module Disagreements
   # A place a paid month covered: its money stays with the coach while it hasn't gone back to the card yet. Once it has, the
   # same amount is charged to the parent who got it back.
   class ClassChargeAfterAll < ChargeAfterAll
-    def open? = @lesson.missed_by_coach? && @lesson.group_class.status == "open" && cents.positive?
+    # Only where this student's own report was accepted: the others in the class were told that they pay nothing. Whether
+    # they pay after all as well waits for Joshua (M244).
+    def open? = @lesson.status == "confirmed" && (@lesson.no_show_report&.accepted? || false) && @lesson.group_class.status == "open" && cents.positive?
 
     # "Charge it after all: S$50 to Lisa's card"
     def label

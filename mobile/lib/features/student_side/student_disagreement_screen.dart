@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -23,14 +22,10 @@ import 'student_report_page.dart';
 /// bucket as they are picked, as on the coach's form; Send names those that
 /// arrived. Every word but the file buttons' is the API's. Once sent, the
 /// lesson's page shows the API's notice and what was written.
-///
-/// With [placeId] it is about that place of the family's in group class [id],
-/// from the class's page, which shows what was written instead.
 class StudentDisagreementScreen extends ConsumerStatefulWidget {
-  const StudentDisagreementScreen({super.key, required this.id, this.placeId});
+  const StudentDisagreementScreen({super.key, required this.id});
 
   final String id;
-  final String? placeId;
 
   @override
   ConsumerState<StudentDisagreementScreen> createState() =>
@@ -70,34 +65,11 @@ class _StudentDisagreementScreenState
     super.dispose();
   }
 
-  String get _path => disagreementPath(widget.id, placeId: widget.placeId);
-
-  void _leave() => widget.placeId == null
-      ? leaveReport(context, widget.id)
-      : context.canPop()
-      ? context.pop()
-      : context.go(Routes.studentClass(widget.id));
-
-  void _leaveSent() => leaveSaved(
-    context,
-    widget.placeId == null
-        ? Routes.studentLesson(widget.id)
-        : Routes.studentClass(widget.id),
-  );
-
-  /// Back to the lesson or class, read again, with [message] said when there
-  /// is one.
-  void _showReported(String? message) {
-    if (widget.placeId == null) {
-      return showReportedLesson(context, ref, widget.id, message);
-    }
-    ref.invalidate(groupClassProvider);
-    if (message != null) sayNotice(ScaffoldMessenger.of(context), message);
-    _leave();
-  }
+  void _leave() => leaveReport(context, widget.id);
 
   /// The words, with the files that arrived.
   Future<void> _write() => _send(
+    'disagreement',
     body: {
       'text': _text.text.trim(),
       if (_files.isNotEmpty) 'file_ids': [for (final f in _files) f.id],
@@ -106,33 +78,15 @@ class _StudentDisagreementScreenState
 
   /// More files for the words already sent.
   Future<void> _addFiles() => _send(
+    'disagreement/files',
     put: true,
     body: {
       'file_ids': [for (final f in _files) f.id],
     },
   );
 
-  /// [changeLesson] for a class, whose notice is said over its page. True with
-  /// this screen still open.
-  Future<bool> _changeClass(Map<String, dynamic> body, {required bool put}) {
-    final messenger = ScaffoldMessenger.of(context);
-    final container = ProviderScope.containerOf(context);
-    final provider = groupClassProvider((id: widget.id, week: null));
-    final groupClass = ref.read(provider.notifier);
-    final path = put ? '$_path/files' : _path;
-    return keepUntilDone(context, provider, () async {
-      try {
-        final answer = await groupClass.disagree(path, body, put: put);
-        if (answer.notice case final notice?) sayNotice(messenger, notice);
-        return stillOpen(this);
-      } finally {
-        // The page under this one may have been opened by the class's link.
-        container.invalidate(groupClassProvider);
-      }
-    });
-  }
-
-  Future<void> _send({
+  Future<void> _send(
+    String path, {
     required Map<String, dynamic> body,
     bool put = false,
   }) async {
@@ -145,19 +99,15 @@ class _StudentDisagreementScreenState
     });
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final open = widget.placeId == null
-          ? await changeLesson(
-              this,
-              studentLessonProvider(widget.id),
-              Routes.studentLesson(widget.id),
-              (lesson) => lesson.change(
-                put ? 'disagreement/files' : 'disagreement',
-                body: body,
-                put: put,
-              ),
-            )
-          : await _changeClass(body, put: put);
-      if (open && mounted) _leaveSent();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change(path, body: body, put: put),
+      );
+      if (open && mounted) {
+        leaveSaved(context, Routes.studentLesson(widget.id));
+      }
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -168,14 +118,14 @@ class _StudentDisagreementScreenState
       // Nothing more can be sent, also a second send after one whose answer
       // was lost: the lesson shows how it stands.
       if (code == _cantSend || code == 'cant_add_files') {
-        return _showReported(message);
+        return showReportedLesson(context, ref, widget.id, message);
       }
       // Files that are on what was sent did arrive, so "The upload didn't
       // arrive" isn't said: the lesson shows them.
       final sentAlready = await _sentAlready(e, put, body);
       if (sentAlready) {
         if (!mounted || !stillOpen(this)) return;
-        return _showReported(null);
+        return showReportedLesson(context, ref, widget.id, null);
       }
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() {
@@ -204,7 +154,7 @@ class _StudentDisagreementScreenState
     if (!put || e is! ApiError || e.code != 'media_missing') return false;
     try {
       final screen = await ref.refresh(
-        disagreementScreenProvider(_path).future,
+        disagreementScreenProvider(widget.id).future,
       );
       final sent = {
         for (final m in screen.disagreement?.messages ?? const [])
@@ -233,20 +183,13 @@ class _StudentDisagreementScreenState
 
   @override
   Widget build(BuildContext context) {
-    final provider = disagreementScreenProvider(_path);
-    listenToReport(
-      ref,
-      context,
-      provider,
-      widget.placeId == null ? widget.id : null,
-      closedCode: _cantSend,
-    );
+    final provider = disagreementScreenProvider(widget.id);
+    listenToReport(ref, context, provider, widget.id, closedCode: _cantSend);
     return StudentReportPage<DisagreementScreen>(
       state: ref.watch(provider),
       closedCode: _cantSend,
       sending: _sending,
       refusal: _refusal,
-      backLabel: widget.placeId == null ? backToLesson : backToClass,
       onBack: _leave,
       onRetry: () => ref.invalidate(provider),
       onSend: (screen) {
@@ -268,7 +211,7 @@ class _StudentDisagreementScreenState
     return [
       if (written != null)
         DisagreementBox(
-          filesPath: '$_path/files',
+          lessonId: widget.id,
           disagreement: written,
           // The coach wrote first and waits for the family's side.
           asked: form != null,
@@ -296,6 +239,7 @@ class _StudentDisagreementScreenState
       ],
       if (files != null)
         AddFilesField(
+          lessonId: widget.id,
           form: files,
           title: files.label,
           uploadPath: screen.filesPath,

@@ -6,8 +6,12 @@
 # It can be about one student's place in a group class instead, by the same rules (Joshua, 9 Dec 2026: "everything
 # else should just follow the same rules as a normal lesson"): the student reported that the coach didn't show up, and
 # one of them disagrees with how that was answered. What staff decide moves the money of that place alone.
+#
+# Side "hicoach": nobody disagreed in time, and staff gave the money back later, which HiCoach pays (hicoach_pays?;
+# Disagreements::LateGiveBack). It is decided from the start.
 class Disagreement < ApplicationRecord
   SIDES = %w[student coach].freeze
+  HICOACH = "hicoach".freeze
   # - unchanged: the lesson and its charge stay as they are.
   # - refunded: for the student. refunded_minutes of the lesson went back, as refunded_cents to the
   #   card and refunded_credit_minutes of new credit, or it isn't owed any more. Credit given back for
@@ -27,7 +31,7 @@ class Disagreement < ApplicationRecord
   has_many :files, -> { order(:attached_at, :created_at, :id) }, class_name: "DisagreementFile", dependent: :destroy,
                                                                  inverse_of: :disagreement
 
-  validates :side, inclusion: { in: SIDES }
+  validates :side, inclusion: { in: [ *SIDES, HICOACH ] }
   validates :opened_at, presence: true
   validates :reason, presence: true, length: { maximum: MAX_LENGTH }
   validates :reply, :decision, length: { maximum: MAX_LENGTH }
@@ -45,13 +49,14 @@ class Disagreement < ApplicationRecord
 
   def decided? = decided_at.present?
   def refunded? = outcome == "refunded"
+  def hicoach_pays? = side == HICOACH
   def charged? = outcome == "charged"
 
   # The refunds of what was given back.
   # shortcut: a month's refund isn't tied to its class, so this is any of that parent's months in the class since the decision; tie them if months return.
   def refunds
     month = group_class_place.paid_month_share&.class_month if group_class_place&.monthly
-    return subject.card_payments.flat_map(&:card_refunds) unless month
+    return subject.card_payments.flat_map(&:earned_refunds) unless month
 
     CardRefund.where(class_month: ClassMonth.where(month.slice(:group_class_series_id, :learner_id, :payer_id)), created_at: decided_at..).order(:created_at)
   end

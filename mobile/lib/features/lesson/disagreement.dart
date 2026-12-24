@@ -20,26 +20,6 @@ import 'series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 /// The mark of a disagreement, on the lesson and in the requests.
 const disagreementIcon = Symbols.flag_rounded;
 
-/// What the coach disagrees about: a lesson, or one student's place in a group
-/// class. [path] takes the words, and the files under it
-/// (docs/api/README.md, "Photos and PDFs on a disagreement"); [show] puts what
-/// the API answered on the screen it was sent from.
-class DisagreedAbout {
-  const DisagreedAbout({required this.path, required this.show});
-
-  DisagreedAbout.lesson(String id)
-    : path = '/api/v1/coach/lessons/$id/disagreement',
-      show = ((container, answer) => container
-          .read(lessonDetailsProvider(id).notifier)
-          .replace(LessonDetails.fromJson(answer)));
-
-  final String path;
-  final void Function(ProviderContainer container, Map<String, dynamic> answer)
-  show;
-
-  String get filesPath => '$path/files';
-}
-
 /// What each side wrote about a lesson they disagree about, with the photos and
 /// PDFs they sent, where it stands, and "Send your side" while the coach can
 /// still answer, or adding files to what they sent. Amber while the
@@ -47,12 +27,12 @@ class DisagreedAbout {
 class DisagreementSection extends StatelessWidget {
   const DisagreementSection({
     super.key,
-    required this.about,
+    required this.lessonId,
     required this.disagreement,
     required this.form,
   });
 
-  final DisagreedAbout about;
+  final String lessonId;
   final DisagreementInfo disagreement;
   final DisagreeForm? form;
 
@@ -64,20 +44,20 @@ class DisagreementSection extends StatelessWidget {
       spacing: HiCoachShape.space8,
       children: [
         DisagreementBox(
-          filesPath: about.filesPath,
+          lessonId: lessonId,
           disagreement: disagreement,
           asked: form != null,
         ),
         if (form case final form?)
           FilledButton(
-            onPressed: () => showDisagreeSheet(context, about, form),
+            onPressed: () => showDisagreeSheet(context, lessonId, form),
             child: Text(form.label),
           )
         else if (disagreement.addFiles case final files?)
           OutlinedButton(
             onPressed: () => showLessonSheet<void>(
               context,
-              (_) => _AddFilesSheet(about: about, form: files),
+              (_) => _AddFilesSheet(lessonId: lessonId, form: files),
             ),
             child: Text(files.label),
           ),
@@ -89,19 +69,18 @@ class DisagreementSection extends StatelessWidget {
 /// The disagreement's title, where it stands, and what each side wrote with
 /// the files each sent, each opening when tapped. Amber while the reader is
 /// [asked] for their side; quiet otherwise. Shown on the coach's lesson and
-/// on the student's lesson and Report screen, and for a class on the same
-/// ones. Without [titled] the title is left to the screen's own heading.
+/// on the student's lesson and Report screen. Without [titled] the title is
+/// left to the screen's own heading.
 class DisagreementBox extends StatelessWidget {
   const DisagreementBox({
     super.key,
-    required this.filesPath,
+    required this.lessonId,
     required this.disagreement,
     required this.asked,
     this.titled = true,
   });
 
-  /// Where a file's link is asked for, by its id.
-  final String filesPath;
+  final String lessonId;
   final DisagreementInfo disagreement;
   final bool asked;
   final bool titled;
@@ -143,8 +122,10 @@ class DisagreementBox extends StatelessWidget {
                 ),
                 for (final file in message.files)
                   SentFileLink(
+                    lessonId: lessonId,
+                    id: file.id,
                     label: file.label,
-                    apiPath: file.apiPath ?? '$filesPath/${file.id}',
+                    apiPath: file.apiPath,
                   ),
               ],
             ),
@@ -154,24 +135,27 @@ class DisagreementBox extends StatelessWidget {
   }
 }
 
-/// Sends a form about the disagreement. The lesson or class then shows the
-/// answer, the requests, Home and Schedule are read again, the sheet closes
-/// and [done] is said. Answers what went wrong, for [sheet] to say while it is
-/// open, or null.
+/// Sends a form about the disagreement. The lesson then shows the answer, the
+/// requests, Home and Schedule are read again, the sheet closes and [done] is
+/// said. Answers what went wrong, for [sheet] to say while it is open, or null.
 Future<String?> _sendAndClose(
   State sheet,
-  DisagreedAbout about,
+  String lessonId,
   Future<Map<String, dynamic>> Function(ApiClient api) send, {
   required String done,
 }) async {
   final context = sheet.context;
   final messenger = ScaffoldMessenger.of(context);
   final container = ProviderScope.containerOf(context);
+  final LessonDetails details;
   try {
-    about.show(container, await send(container.read(apiClientProvider)));
+    details = LessonDetails.fromJson(
+      await send(container.read(apiClientProvider)),
+    );
   } on Object catch (e) {
     return saidOnceClosed(sheet, messenger, e) ? null : refusalMessage(e);
   }
+  container.read(lessonDetailsProvider(lessonId).notifier).replace(details);
   container
     ..invalidate(requestsProvider)
     ..invalidate(scheduleProvider)
@@ -183,21 +167,21 @@ Future<String?> _sendAndClose(
   return null;
 }
 
-/// The form: what sending does, the words, and Send. Once sent the lesson or
-/// class shows them, and the requests, Home and Schedule are read again.
+/// The form: what sending does, the words, and Send. Once sent the lesson
+/// shows them, and the requests, Home and Schedule are read again.
 Future<void> showDisagreeSheet(
   BuildContext context,
-  DisagreedAbout about,
+  String lessonId,
   DisagreeForm form,
 ) => showLessonSheet<void>(
   context,
-  (_) => _DisagreeSheet(about: about, form: form),
+  (_) => _DisagreeSheet(lessonId: lessonId, form: form),
 );
 
 class _DisagreeSheet extends ConsumerStatefulWidget {
-  const _DisagreeSheet({required this.about, required this.form});
+  const _DisagreeSheet({required this.lessonId, required this.form});
 
-  final DisagreedAbout about;
+  final String lessonId;
   final DisagreeForm form;
 
   @override
@@ -232,9 +216,9 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
     });
     final error = await _sendAndClose(
       this,
-      widget.about,
+      widget.lessonId,
       (api) => api.post(
-        widget.about.path,
+        '/api/v1/coach/lessons/${widget.lessonId}/disagreement',
         body: {
           'text': text,
           if (_files.isNotEmpty) 'file_ids': [for (final f in _files) f.id],
@@ -287,7 +271,7 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
             ),
             if (form.files case final files?)
               AddFilesField(
-                uploadPath: widget.about.filesPath,
+                lessonId: widget.lessonId,
                 form: files,
                 title: 'Photos or PDFs, if you have any',
                 enabled: !_sending,
@@ -321,9 +305,9 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
 
 /// Adding photos and PDFs to what the coach has sent, until HiCoach decides.
 class _AddFilesSheet extends StatefulWidget {
-  const _AddFilesSheet({required this.about, required this.form});
+  const _AddFilesSheet({required this.lessonId, required this.form});
 
-  final DisagreedAbout about;
+  final String lessonId;
   final AddFilesForm form;
 
   @override
@@ -343,9 +327,9 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
     });
     final error = await _sendAndClose(
       this,
-      widget.about,
+      widget.lessonId,
       (api) => api.put(
-        widget.about.filesPath,
+        disagreementFilesPath(widget.lessonId),
         body: {
           'file_ids': [for (final f in _files) f.id],
         },
@@ -385,7 +369,7 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
               ),
             ),
             AddFilesField(
-              uploadPath: widget.about.filesPath,
+              lessonId: widget.lessonId,
               form: widget.form,
               title: 'Your files',
               enabled: !_sending,

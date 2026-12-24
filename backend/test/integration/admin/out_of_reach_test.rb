@@ -28,7 +28,8 @@ class AdminOutOfReachTest < ActionDispatch::IntegrationTest
     assert_nil line, "the list says it itself"
 
     get admin_lesson_path(sooner)
-    assert_select ".admin-back a[href=?]", admin_lessons_path(view: "out_of_reach")
+    get css_select(".admin-back a").sole["href"]
+    assert_select "h2", "Lessons cancelled in the last 24 hours because Airwallex couldn't be reached"
   end
 
   test "a student's place in a class that was lost for it is told too, and the class is listed" do

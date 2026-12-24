@@ -1,6 +1,6 @@
 # Disagreeing about a lesson (spec, "Weather reports, coach no-show and contests", Joshua, 10 and 11
 # Dec 2026): the student's family or the coach says why (Write), the other side can answer once
-# (Write again), and HiCoach's staff decide (Decide). Files are the photos and PDFs each side adds.
+# (Write again), and HiCoach's staff decide (Decide), or give money back later (LateGiveBack). Files are the photos and PDFs each side adds.
 # Page has every sentence each side sees.
 #
 # lesson can be a student's place in a group class instead (GroupClassPlace; Joshua, 9 Dec 2026: "everything else
@@ -63,9 +63,20 @@ module Disagreements
     return false unless place.status == "confirmed" && place.group_class.status == "open"
 
     case place.no_show_report&.status
-    when "declined" then now >= place.ends_at
+    # Nothing is charged for it when another student's report was accepted since.
+    when "declined" then now >= place.ends_at && !place.missed_by_coach?
     when "accepted" then side == "coach"
     else false
+    end
+  end
+
+  # Tells both sides what HiCoach decided.
+  def self.tell_decided(disagreement)
+    subject = disagreement.subject
+    [ subject.coach_profile.user, *StudentHolidays.told_about(subject) ].uniq.each do |user|
+      Notify.about(subject, user: user, kind: "lesson_disagreement_decided",
+                            data: { outcome: disagreement.outcome, refunded_cents: disagreement.refunded_cents,
+                                    refunded_credit_minutes: disagreement.refunded_credit_minutes })
     end
   end
 

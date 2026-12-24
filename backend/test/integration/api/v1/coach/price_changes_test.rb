@@ -114,6 +114,18 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ users(:ravi_nair) ], Notification.where(kind: "price_rise").map(&:user)
   end
 
+  test "a recurring class kept at the old price is brought up later, with the rate as it is by then" do
+    at_sample_time do
+      change_rate(9000)
+      assert_empty Notification.where(kind: "price_rise")
+      change_rate(9000, applies_to: "some_series", series_ids: [ recurring_series(:ravi_mondays).id ])
+    end
+    assert_response :ok
+    assert_equal "1 weekly lesson goes up to S$90 an hour from Sun 27 Dec. Their students have been told.", body["lines"].second
+    assert_equal [ 9000, t("2026-12-27 00:00") ], recurring_series(:ravi_mondays).reload.values_at(:next_rate_cents, :next_rate_from)
+    assert_equal [ users(:ravi_nair) ], Notification.where(kind: "price_rise").map(&:user)
+  end
+
   test "a new rate refuses a start too soon, a class that isn't the coach's and an unknown way to apply it" do
     at_sample_time do
       change_rate(9000, applies_to: "all_series", starts_on: "2026-12-26")

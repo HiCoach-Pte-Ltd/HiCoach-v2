@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -13,7 +14,6 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/whole_text.dart';
-import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
@@ -87,18 +87,34 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   Future<void> _leave(ClassLearner learner) =>
       _sheet((_) => _LeaveSheet(classKey: widget.classKey, learner: learner));
 
-  Future<void> _join(String title, ClassJoinStep step) => _sheet(
-    (_) => _JoinSheet(
-      classKey: widget.classKey,
-      title: title,
-      step: step,
-      onFix: (url) => _fixThenJoin(url, step),
-    ),
-  );
-
-  void _disagree(GroupClassPage page, ClassDisagreeAction action) {
-    setState(() => _refusal = null);
-    context.push(Routes.studentClassDisagreement(page.id, action.placeId));
+  /// Joined, or in line: the title says so ("Your place is booked"), so it is
+  /// scrolled to and read out. The button pressed is far below it.
+  Future<void> _join(String title, ClassJoinStep step) async {
+    final before = ref.read(_provider).value;
+    await _sheet(
+      (_) => _JoinSheet(
+        classKey: widget.classKey,
+        title: title,
+        step: step,
+        onFix: (url) => _fixThenJoin(url, step),
+      ),
+    );
+    if (!mounted || _refusal != null) return;
+    final now = ref.read(_provider).value;
+    if (now == null || identical(now, before)) return;
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      now.title,
+      TextDirection.ltr,
+    );
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll == null || !scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
+    await scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   /// The card [step] waits for, in the app, then the same sheet again: the
@@ -210,31 +226,6 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                         ),
                   child: Text(report.label, textAlign: TextAlign.center),
                 ),
-              // As on a lesson: the family's own button sits under what was
-              // written about the place.
-              for (final one in page.disagreements)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    DisagreementBox(
-                      // The API names where each file opens.
-                      filesPath: '',
-                      disagreement: one.said,
-                      asked: one.report != null,
-                    ),
-                    if (one.report case final report?)
-                      FilledButton(
-                        onPressed: () => _disagree(page, report),
-                        child: Text(report.label, textAlign: TextAlign.center),
-                      )
-                    else if (one.addFiles case final add?)
-                      OutlinedButton(
-                        onPressed: () => _disagree(page, add),
-                        child: Text(add.label, textAlign: TextAlign.center),
-                      ),
-                  ],
-                ),
               for (final wait in page.waits)
                 _WaitBox(
                   wait: wait,
@@ -310,6 +301,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () =>
                           context.push(Routes.studentBook(page.coachSlug)),
                     ),
+                  if (page.reportWeather case final report?)
+                    HcLessonAction(
+                      icon: Symbols.cloud_rounded,
+                      label: report.label,
+                      onTap: () => context.push(
+                        Routes.studentClassWeather(page.id, report.learnerId),
+                      ),
+                    ),
                   for (final report in page.reportNoShow)
                     HcLessonAction(
                       icon: Symbols.person_off_rounded,
@@ -317,12 +316,6 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () => context.push(
                         Routes.studentClassNoShow(page.id, report.learnerId),
                       ),
-                    ),
-                  for (final report in page.reportDisagreement)
-                    HcLessonAction(
-                      icon: disagreementIcon,
-                      label: report.label,
-                      onTap: () => _disagree(page, report),
                     ),
                   for (final learner in page.learners)
                     HcLessonAction(

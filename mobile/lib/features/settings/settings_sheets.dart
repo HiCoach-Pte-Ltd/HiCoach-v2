@@ -176,6 +176,109 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
   }
 }
 
+/// "About you": what the coach's page says about them, to change or empty.
+Future<void> showAboutSheet(BuildContext context, AboutYou about) =>
+    showLessonSheet<void>(context, (_) => _AboutSheet(about: about));
+
+class _AboutSheet extends ConsumerStatefulWidget {
+  const _AboutSheet({required this.about});
+
+  final AboutYou about;
+
+  @override
+  ConsumerState<_AboutSheet> createState() => _AboutSheetState();
+}
+
+class _AboutSheetState extends ConsumerState<_AboutSheet> {
+  late final _words = TextEditingController(text: widget.about.text ?? '');
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(settingsProvider.notifier).change({'about': _words.text});
+      if (mounted) closeLessonSheet<void>(context);
+      messenger.showSnackBar(const SnackBar(content: Text('About you saved.')));
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (:text, :max) = widget.about;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'About you',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            HcTextField(
+              key: const ValueKey('about-words'),
+              label: 'Your playing and coaching, in your own words',
+              controller: _words,
+              enabled: !_sending,
+              keyboardType: TextInputType.multiline,
+              // One moved from the old app can be longer than the limit. The
+              // field would cut its end off at the first letter typed, so
+              // there the server says how much too long it is.
+              maxLength: (text?.length ?? 0) > max ? null : max,
+              maxLines: 10,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            Text(
+              'Anyone who opens your booking page can read this. Leave it '
+              'empty to show nothing.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            if (_error != null) HcRefusal(_error!),
+            FilledButton(
+              onPressed: _sending ? null : _save,
+              child: Text(_sending ? 'Saving…' : 'Save'),
+            ),
+            TextButton(
+              onPressed: _sending
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The distance surcharges: up to 5 distances with their charge, where the
 /// coach's trips start, and whether it is charged when no trip happens.
 /// Saved together with Save.

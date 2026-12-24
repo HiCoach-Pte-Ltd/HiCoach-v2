@@ -32,7 +32,7 @@ module Disagreements
         (Payments.on? && @class.settled_at.nil? && charged_for? && charged.nil? && unpaid.nil?)
     end
 
-    def disputed? = share ? CardDispute.where(class_month: months).any?(&:with_bank?) : super
+    def disputed? = share ? CardDispute.where(class_month: months).any? { bank_or_refunded?(_1) } : super
     def paid_in_old_app = nil
 
     def credit_paid_minutes = 0
@@ -40,12 +40,12 @@ module Disagreements
     def lock_credit = nil
     def settle_credit = nil
 
-    # What the class didn't cost of money taken early goes back to the card by itself, and isn't given back twice.
-    def paid_by_card_cents = share&.cents || super&.-(charged.card_refunds.sum(&:amount_cents))
+    # Less what went back by itself already.
+    def paid_by_card_cents = share&.cents || super&.-(charged.earned_refunds.sum(&:amount_cents))
     def send_to_card(cents) = share ? GroupClasses::Subscriptions.to_card(months, cents) : super
 
     # Each minute's part of the price, half a cent rounded up. Its part of the distance charge goes back only with all of it.
-    def card_cents(minutes, whole:, **)
+    def card_cents(minutes, whole:)
       paid = paid_by_card_cents
       return paid if whole
 

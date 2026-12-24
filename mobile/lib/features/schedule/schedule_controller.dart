@@ -140,10 +140,11 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.series => 'series',
       CoachRequestKind.reschedule => 'reschedule_requests',
       CoachRequestKind.report => null,
-      // Answered in words, on its lesson or class (DisagreementSection).
-      CoachRequestKind.disagreement ||
-      CoachRequestKind.classDisagreement => null,
-      CoachRequestKind.lateClassCancel || CoachRequestKind.classNoShow => null,
+      // Answered in words, on its lesson (DisagreementSection).
+      CoachRequestKind.disagreement => null,
+      CoachRequestKind.lateClassCancel ||
+      CoachRequestKind.classNoShow ||
+      CoachRequestKind.classWeather => null,
     };
     if (request.groupClass != null) {
       return _answerClass(request, yes: accept);
@@ -223,7 +224,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
   }
 
   /// Whether a student who cancelled a class late still counts, or whether the
-  /// coach didn't show up for a student in one, as reported. The answer is
+  /// coach didn't show up for a student in one or rain stopped it, as
+  /// reported. The answer is
   /// the class, not the list, so the request is taken off the list here; the
   /// list is then read again, because others in the same class may be asked
   /// about at new prices, or not at all.
@@ -232,12 +234,13 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     required bool yes,
   }) async {
     final classId = request.groupClass!.classId;
-    final noShow = request.kind == CoachRequestKind.classNoShow;
+    final report = request.groupClass!.report;
     final api = ref.read(apiClientProvider);
     try {
-      noShow
+      report != null
           ? await sendClassNoShowAnswer(
               api,
+              report.kind,
               classId: classId,
               placeId: request.id,
               agree: yes,
@@ -261,7 +264,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(groupClassProvider(classId))
           ..invalidateSelf();
       }
-      return AnswerResult.done(noShow ? classNoShowSaid(agree: yes) : 'Saved.');
+      return AnswerResult.done(
+        report != null ? classNoShowSaid(report.kind, agree: yes) : 'Saved.',
+      );
     } on ApiError catch (e) {
       if (ref.mounted) ref.invalidateSelf();
       return AnswerResult.failed(e.message);
@@ -287,9 +292,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         CoachRequestKind.reschedule => 'Lesson moved.',
         CoachRequestKind.report ||
         CoachRequestKind.disagreement ||
-        CoachRequestKind.classDisagreement ||
         CoachRequestKind.lateClassCancel ||
-        CoachRequestKind.classNoShow => 'Answered.',
+        CoachRequestKind.classNoShow ||
+        CoachRequestKind.classWeather => 'Answered.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },

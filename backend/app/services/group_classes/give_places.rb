@@ -24,7 +24,9 @@ module GroupClasses
   # (SwitchedOff::Close), and the next in line gets the place. They are told nothing, and their card
   # isn't tried.
   #
-  # Someone given a place can give it up free for FREE_FOR, however close the class is.
+  # Someone given a place can give it up free for FREE_FOR, however close the class is, counted from when the
+  # notice about it first reaches them, on a phone or by email (notice_reached), or they open it or the class's
+  # page. Until then it is free. For someone who can be reached by neither it counts from now.
   class GivePlaces
     FREE_FOR = 1.hour
     # Another run is holding a card for a place that has been "giving" for less than this.
@@ -35,6 +37,24 @@ module GroupClasses
     def self.clear_stale(now:)
       GroupClassPlace.giving.where(updated_at: ..(now - 15.minutes)).update_all(status: "cancelled", updated_at: now)
     end
+
+    # A push reached a phone (Push.record), the email went out (ReminderMailer), or they opened the notice
+    # (NoticeList.read): the hour starts with the first. A fault here is reported and stops none of them.
+    def self.notice_reached(notification, now: Time.current)
+      return unless notification.kind == "class_place_given"
+
+      start_hour(GroupClassPlace.where(id: notification.data["place_id"]), now)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { free_hour_not_started: "Notification #{notification.id}" })
+    end
+
+    # They opened the class's page, which says the place is theirs.
+    def self.page_opened(group_class, user, now: Time.current) = start_hour(group_class.places.where(payer: user), now)
+
+    def self.start_hour(places, now)
+      places.where(free_from_notice: true).update_all(free_from_notice: false, free_until: now + FREE_FOR, updated_at: now)
+    end
+    private_class_method :start_hour
 
     def initialize(group_class, now:)
       @class = group_class
@@ -138,13 +158,15 @@ module GroupClasses
       free_until = @now + FREE_FOR
       TakePlaces.call([ wait.learner ], payer: wait.payer, classes: [ @class ], now: @now, free_until: free_until)
       place = @class.places.confirmed.find_by(learner: wait.learner)
+      place&.update!(free_from_notice: true)
       data = about(wait).merge(place_id: place&.id, free_until: free_until.in_time_zone.iso8601)
-      data[:amount_cents] = Price.most_cents(@class) if Payments.on?
+      data[:amount_cents] = Price.most_for(@class, wait.learner_id) if Payments.on?
       Notify.record(user: wait.payer, kind: "class_place_given", data: data)
       Notify.record(user: @coach.user, kind: "class_joined",
                     data: about(wait).except(:learner_name, :coach_name, :wait_id)
                                      .merge(learner_names: [ wait.learner.name ], payer_name: wait.payer.name, waiting_list: true,
                                             joined: @class.joined, capacity: @class.capacity))
+      OtherParents.tell_of_class("booked", @class, [ OtherParents.place(@class, learner: wait.learner, payer: wait.payer) ])
       :given
     end
 

@@ -55,7 +55,7 @@ module Disagreements
 
           @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now, by_hand_cents: @by_hand_cents)
           carry_out(@disagreement.subject)
-          tell(@disagreement.subject)
+          Disagreements.tell_decided(@disagreement)
         end
       end
       CardRefundsJob.perform_later if @disagreement.refunded_cents.positive?
@@ -88,14 +88,6 @@ module Disagreements
       case @outcome
       when "refunded" then GiveBack.for(lesson, now: @now, by_hand_cents: @by_hand_cents).call(@disagreement, @minutes.to_i, by: @by)
       when "charged" then ChargeAfterAll.for(lesson, now: @now).call(@disagreement)
-      end
-    end
-
-    def tell(lesson)
-      [ lesson.coach_profile.user, *StudentHolidays.told_about(lesson) ].uniq.each do |user|
-        Notify.about(lesson, user: user, kind: "lesson_disagreement_decided",
-                             data: { outcome: @outcome, refunded_cents: @disagreement.refunded_cents,
-                                     refunded_credit_minutes: @disagreement.refunded_credit_minutes })
       end
     end
   end

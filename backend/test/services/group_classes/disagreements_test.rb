@@ -101,11 +101,29 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   test "Daniel agreed, or never answered: only he can, at once, as for a lesson" do
     everyone_joins
     report
-    answer(true)
-    assert_equal [ true, false ], [ open?("coach", at("08:21")), open?("student", at("09:30")) ]
     report(place(:marcus), by: users(:marcus))
-    travel_to(t("2026-12-17 00:00")) { NoShows::AcceptUnanswered.new(now: Time.current).call }
-    assert_equal([ true, false ], %w[coach student].map { open?(_1, t("2026-12-17 08:00"), on: place(:marcus)) })
+    answers = { at("08:21") => -> { answer(true) }, t("2026-12-17 08:00") => -> { travel_to(t("2026-12-17 00:00")) { NoShows::AcceptUnanswered.new(now: Time.current).call } } }
+    answers.each do |time, answered|
+      ActiveRecord::Base.transaction do
+        answered.call
+        # One answer settles every report of the class. Each can still be disagreed about by itself.
+        %i[chloe marcus].each { |learner| assert_equal([ true, false ], %w[coach student].map { open?(_1, time, on: place(learner)) }, learner) }
+        assert_not open?("student", t("2026-12-17 09:30"))
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "Daniel said he was there, then agreed to another student's report: nobody pays, so there is nothing for Lisa to disagree about" do
+    with_payments do
+      everyone_joins
+      report
+      answer(false)
+      report(place(:marcus), by: users(:marcus), time: at("08:30"))
+      answer(true, place(:marcus), time: at("08:40"))
+      run_job(at("09:01"))
+      assert_equal [ {}, false ], [ charged, open?("student", at("09:30")) ]
+    end
   end
 
   test "a place nobody reported, and a class that was cancelled, have nothing to disagree about" do
@@ -346,14 +364,14 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
 
   # --- The coach is right ---------------------------------------------------------------------------
 
-  test "Daniel is right about a report he let run out: Chloe's place is charged after all, and nobody else again" do
+  test "Daniel is right about a report he let run out: Chloe's place is charged after all, and nobody else's" do
     with_payments do
       everyone_joins
       report
       run_job(at("09:01"))
       travel_to(t("2026-12-17 00:00")) { NoShows::AcceptUnanswered.new(now: Time.current).call }
       run_job(t("2026-12-17 00:05"))
-      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      assert_empty charged
       write("coach", time: t("2026-12-17 08:00"))
       time = t("2026-12-17 10:00")
       assert_equal({ "unchanged" => "Leave it as it is", "charged" => "Charge it after all: S$50 to Lisa's card" }, choices(time: time))
@@ -362,11 +380,49 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal "#{said} You're paid once Lisa's payment goes through.", page("coach", time: time).line
       before = wallet_cents
       2.times { |n| run_job(time + (5 * (n + 1)).minutes) }
-      assert_equal({ "Marcus" => 5000, "Priya" => 5000, "Chloe" => 5000 }, charged)
-      assert_equal 3, CardPayment.where(status: "charged", group_class_place: @class.places).count
+      # Marcus and Priya were told that they pay nothing.
+      assert_equal({ "Chloe" => 5000 }, charged)
+      assert_equal 1, CardPayment.where(status: "charged", group_class_place: @class.places).count
       assert_equal before + 4720, wallet_cents
       assert_equal t("2026-12-17 00:05"), @class.reload.settled_at, "the class was settled before, and stays so"
       assert_equal [ said, said ], [ page("coach", time: time + 6.minutes).line, page("student", time: time + 6.minutes).line ]
+    end
+  end
+
+  test "decided before the class is charged: its run charges Chloe's place alone, and each screen says what its reader was told" do
+    with_payments do
+      everyone_joins
+      report
+      answer(true)
+      write("coach", time: at("08:25"))
+      decide("charged", time: at("08:40"))
+      run_job(at("09:01"))
+      assert_equal({ "Chloe" => 5000 }, charged)
+      assert @class.reload.settled_at
+      assert_equal [ 5000, 0, 0 ], %i[chloe marcus priya].map { GroupClasses::Price.place_cents(place(_1)) }
+      lines = ->(user) { GroupClasses::Page.new(GroupClass.find(@class.id), users(user), now: at("09:05")).no_show_lines }
+      assert_equal [ [], [ "Daniel didn't show up, so nothing is charged for your place." ] ], [ lines[:lisa], lines[:marcus] ]
+      # Daniel's own card of the class doesn't say that he missed it.
+      assert_equal "completed", GroupClasses::Card.call(GroupClass.find(@class.id), 3, now: at("09:05"))[:ended]
+    end
+  end
+
+  test "two reports accepted and HiCoach decides for Daniel about Lisa's: Marcus's stands, until that is decided too" do
+    with_payments do
+      everyone_joins
+      report
+      report(place(:marcus), by: users(:marcus))
+      answer(true)
+      run_job(at("09:01"))
+      write("coach")
+      decide("charged")
+      run_job(at("15:05"))
+      assert_equal({ "Chloe" => 5000 }, charged)
+      assert_equal "missed_by_coach", GroupClasses::Card.call(GroupClass.find(@class.id), 3, now: at("15:06"))[:ended]
+      write("coach", on: place(:marcus), time: at("15:10"))
+      decide("charged", on: place(:marcus), time: at("15:20"))
+      run_job(at("15:25"))
+      assert_equal({ "Chloe" => 5000, "Marcus" => 5000 }, charged)
     end
   end
 
@@ -378,14 +434,14 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       report
       answer(true)
       run_job(at("09:01"))
-      assert_equal({ "Marcus" => 5000 }, charged)
+      assert_empty charged
       settled = @class.reload.settled_at
       assert settled
       give_card(users(:priya))
       write("coach")
       decide("charged")
       2.times { |n| run_job(at("15:05") + n * 5.minutes) }
-      assert_equal({ "Marcus" => 5000, "Chloe" => 5000 }, charged)
+      assert_equal({ "Chloe" => 5000 }, charged)
       assert_nil place(:priya).unpaid_charge
       assert_empty place(:priya).card_payments
       assert_equal settled, @class.reload.settled_at
@@ -400,7 +456,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       decide("charged")
       run_job(at("15:05"))
       assert_equal 5000, place.unpaid_charge.amount_cents
-      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      assert_empty charged
       # Owed is settled: no later run takes it up again.
       assert_empty GroupClassPlace.to_charge_after_all
       assert_match(/You're paid once Lisa's payment goes through/, page("coach").line)
@@ -780,7 +836,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
                    "open Lisa's page, under Account.", after_all.note
       decide("charged")
       2.times { |n| run_job(at("15:05") + n * 5.minutes) }
-      assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
+      assert_empty charged
       assert @class.reload.settled_at
       travel_to(at("15:15")) do
         assert_not_includes Coach::CloseAccount.new(coach, now: Time.current).outstanding.map(&:code), "settling"

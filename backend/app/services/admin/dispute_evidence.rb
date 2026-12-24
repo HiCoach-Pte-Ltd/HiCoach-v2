@@ -100,7 +100,7 @@ module Admin
     end
 
     # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
-    # its student's no-show report and a disagreement about it: the class's weather stop and who left are in its history.
+    # its student's own reports and a disagreement about it: the class's weather stop and who left are in its history.
     def reports
       return [] if @purchase
       return LessonReports.place(@place) unless @lesson

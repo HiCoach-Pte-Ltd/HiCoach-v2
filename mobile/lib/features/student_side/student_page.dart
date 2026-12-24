@@ -356,7 +356,6 @@ class StudentList extends StatelessWidget {
 /// The way back from a screen or sheet opened from a lesson, when it couldn't
 /// be read, so the server sent no `back_label`. The same words the server uses.
 const backToLesson = 'Back to the lesson';
-const backToClass = 'Back to the class';
 
 /// What stands in for a screen's content until there is some: the wait, or
 /// what went wrong with a way to try again.

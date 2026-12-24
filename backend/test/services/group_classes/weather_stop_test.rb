@@ -56,6 +56,12 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     end
   end
 
+  test "a class that started with everyone gone says no price" do
+    group_class = class_of_three
+    group_class.places.update_all(status: "cancelled", cancelled_at: t("2026-12-16 07:59"))
+    assert_empty GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 08:00"))[:lines]
+  end
+
   test "once it has started the page stops filling the class, and once it has ended says what each student pays" do
     group_class = class_of_three
     page = ->(at) { GroupClasses::Details.call(group_class.reload, now: at).values_at(:lines, :can_share) }
@@ -102,23 +108,20 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     end
   end
 
-  # Airwallex won't cancel a payment whose money it took early (staff see it on Unpaid).
-  test "nothing played, and one hold can't be let go: the others are, and the class is tried again until that one is settled" do
+  # Airwallex won't cancel a payment whose money it took, and its message was lost.
+  test "nothing played, and the money of one hold was taken: the others are let go, staff have that money, and the class is settled" do
     with_payments do |fake|
       group_class = class_of_three
-      stuck = group_class.places.find_by!(learner: learners(:marcus)).card_payments.sole.intent_id
-      fake.intent_becomes(stuck, "SUCCEEDED")
+      taken = group_class.places.find_by!(learner: learners(:marcus)).card_payments.sole
+      fake.intent_becomes(taken.intent_id, "SUCCEEDED")
       report(group_class, at: t("2026-12-16 08:00"), now: t("2026-12-16 08:03"))
       2.times { run_job(t("2026-12-16 09:00")) }
 
       assert_equal 2, fake.released.uniq.size
       assert_empty fake.held
       assert_empty fake.captured
-      assert_nil group_class.reload.settled_at
-
-      fake.intent_becomes(stuck, "REQUIRES_CAPTURE")
-      run_job(t("2026-12-16 09:05"))
-      assert_equal t("2026-12-16 09:05"), group_class.reload.settled_at
+      assert_equal [ taken, taken.amount_cents ], LeftOverPayment.sole.then { [ _1.card_payment, _1.amount_cents ] }
+      assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
     end
   end
 

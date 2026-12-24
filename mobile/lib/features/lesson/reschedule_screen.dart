@@ -10,7 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/label_and_value.dart';
@@ -253,7 +253,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
         about: lesson == null || widget.scope != SeriesScope.thisLesson
             ? null
             : 'Pick one time, or several for '
-                  '${shortName(lesson.payerName ?? lesson.learnerName)} to '
+                  '${firstNameOf(lesson.payerName ?? lesson.learnerName)} to '
                   'choose from.',
       ),
       fill: options != null
@@ -316,7 +316,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           return '${SgFormat.day(at)}, ${SgFormat.time(at)}';
         }(),
     ];
-    return '${shortName(payer)} picks one: ${labels.join(' · ')}';
+    return '${sentenceCase(firstNameOf(payer))} picks one: ${labels.join(' · ')}';
   }
 }
 
@@ -501,7 +501,7 @@ class _Picker extends ConsumerWidget {
               child: TakenWeeksSection(
                 weeks: chosen!.takenWeeks,
                 choices: weeks,
-                payerName: shortName(lesson.payerName ?? lesson.learnerName),
+                payerName: firstNameOf(lesson.payerName ?? lesson.learnerName),
                 onChanged: onWeek,
               ),
             ),
@@ -686,6 +686,8 @@ class _Times extends StatelessWidget {
     final c = context.colors;
     final slots = day.slots;
     final next = day.nextFree;
+    // Half a small phone has no room for "10:00 am" at the largest text.
+    final across = MediaQuery.textScalerOf(context).scale(1) > 2 ? 1 : 2;
     final heading = HcSectionLabel(
       '${SgFormat.day(day.date)} · ${options.lengthLine}',
     );
@@ -726,7 +728,7 @@ class _Times extends StatelessWidget {
               child: Text(next.button),
             ),
           ),
-        for (var i = 0; i < slots.length; i += 2)
+        for (var i = 0; i < slots.length; i += across)
           Padding(
             padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
             child: IntrinsicHeight(
@@ -734,7 +736,7 @@ class _Times extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space8,
                 children: [
-                  for (var j = i; j < i + 2; j++)
+                  for (var j = i; j < i + across; j++)
                     Expanded(
                       child: j < slots.length
                           ? _Slot(

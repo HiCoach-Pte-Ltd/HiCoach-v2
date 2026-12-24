@@ -10,6 +10,7 @@
 # count as played (GroupClasses::WeatherStop); the students pay for those only.
 # listed: anyone can find it, on the coach's booking page (GroupClasses::Listed); otherwise only people
 # with the link. Read it with anyone?: a week of a weekly class goes by the weekly class's.
+# said_held, said_held_at, said_held_by: whether it was held, as its coach told staff (GroupClasses::WasHeld).
 # settled_at: when its students were charged, after it ended (GroupClasses::Settle).
 # started_by: the student who started it by booking the time (GroupClasses::FromRequest); nil for one the
 # coach made. surcharge_cents, surcharge_km, surcharge_when_no_trip: the coach's distance charge for its
@@ -33,14 +34,16 @@ class GroupClass < ApplicationRecord
   # coach: the coach cancelled it (cancelled_why says why). weather: the coach cancelled it for the
   # weather. holiday: the coach set a holiday over it. too_few: fewer students than it needs were in
   # it at one of its two checks (GroupClasses::MinimumCheck). starter: the student who started it
-  # cancelled it (GroupClasses::GiveUp). account_switched_off: the account of its coach, or of the
+  # cancelled it (GroupClasses::GiveUp). starter_card: that student lost their place, because the payment for it couldn't be
+  # held (GroupClasses::PlaceLost). account_switched_off: the account of its coach, or of the
   # student who started it, was switched off (SwitchedOff).
-  CANCEL_REASONS = %w[coach weather holiday too_few starter account_switched_off].freeze
+  CANCEL_REASONS = %w[coach weather holiday too_few starter starter_card account_switched_off].freeze
 
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :group_class_series, optional: true
   belongs_to :started_by, class_name: "Learner", optional: true
+  belongs_to :said_held_by, class_name: "User", optional: true
   # The booking that asked for it, for one a student started.
   has_one :asked_for, class_name: "Lesson", dependent: :nullify, inverse_of: :group_class
   # The place picked from Google's suggestions; nil for a place that was only typed.
@@ -51,6 +54,9 @@ class GroupClass < ApplicationRecord
   # them. Nothing that changes a place loads it, so there the database is always asked.
   has_many :shown_places, -> { paid_for.order(:cancelled_at, :id) }, class_name: "GroupClassPlace", inverse_of: :group_class
   has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
+  # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows), one HiCoach overruled
+  # since included.
+  has_many :accepted_no_shows, -> { where(status: NoShowReport::MISSED) }, through: :places, source: :no_show_report
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
@@ -88,6 +94,27 @@ class GroupClass < ApplicationRecord
   end
 
   def weekly? = group_class_series_id.present?
+
+  # What a weekly class costs in other weeks, and where they are, when that isn't as this week's page says: a change to come
+  # (GroupClassSeries#change_line), and the weeks that keep the price and place their money was held at, this one or others.
+  # weeks: the weekly class's GroupClassSeries#coming_weeks.
+  def change_line(weeks)
+    return unless (series = group_class_series)
+
+    date = starts_at.in_time_zone.to_date
+    planned = series.next_on && date < series.next_on
+    terms = series.terms_on(date)
+    if series.price_words(rates) != series.price_words(terms[:rates])
+      only = "This price is for #{Copy.day(date)} only: it is the one it had when money was held for it."
+      others = "On other #{series.weekday_name}s #{series.price_words(terms[:rates])}." unless planned && series.next_rates
+    end
+    if location_name != terms[:location_name]
+      there = "This place is for #{Copy.day(date)} only: it is the one it had when money was held for it."
+      elsewhere = "On other #{series.weekday_name}s the class is at #{terms[:location_name]}." unless planned && series.next_location_name
+    end
+    lines = [ only, others, there, elsewhere, (series.change_line if planned) ].compact
+    [ *lines, *series.held_lines(weeks.reject { _1.id == id }, but: lines.any?) ].join(" ").presence
+  end
 
   # Anyone can find it, not only people with the link.
   def anyone? = (group_class_series || self).listed
@@ -144,11 +171,26 @@ class GroupClass < ApplicationRecord
     rows.find { _1.status == "confirmed" } || mine.find(&:late?) || mine.last || places.build(learner: learner)
   end
 
+  # The coach didn't come, by one student's report that was accepted: nobody pays for the class. HiCoach can decide for
+  # the coach since: then the place it was about is charged after all (GroupClassPlace#missed_by_coach?), and no other.
+  def missed_by_coach? = accepted_no_shows.any?
+
+  # Whether that still stands for the coach's own screens: not once HiCoach decided that they were there.
+  def coach_absent? = accepted_no_shows.any?(&:accepted?)
+
   # How many students have joined.
   def joined = shown_places.loaded? ? shown_places.count { _1.status == "confirmed" } : places.confirmed.count
 
   # How many set what each student pays: those in it, and those who cancelled late and still count.
   def counted = shown_places.loaded? ? shown_places.count(&:counts?) : places.counted.count
+
+  # The student's weather report the coach is asked to answer, or nil. Until then nobody is charged (Settle) and the
+  # coach answers it instead of reporting the weather (WeatherStop).
+  def waiting_weather_report
+    return shown_places.filter_map(&:student_weather_report).find(&:answerable?) if shown_places.loaded?
+
+    StudentWeatherReport.answerable.find_by(group_class_places: { group_class_id: id })
+  end
 
   # "2 of 4 joined".
   def joined_line(count = joined) = "#{count} of #{capacity} joined"

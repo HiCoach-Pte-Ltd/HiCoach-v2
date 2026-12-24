@@ -200,6 +200,10 @@ void main() {
     final app = await openCancelSheet(t);
     expect(find.byType(TextField), findsNothing);
     expect(cancelButton(t).onPressed, isNotNull);
+    expect(
+      t.getSize(find.byKey(const ValueKey('cancel-detail-unwell'))).height,
+      greaterThanOrEqualTo(44),
+    );
     // A why can be picked, and tapped again to unpick it.
     await t.tap(find.text('Sick'));
     await t.pump();

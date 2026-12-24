@@ -10,17 +10,19 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/line_names.dart';
-import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
@@ -312,18 +314,18 @@ class _RequestCard extends StatelessWidget {
           : 'Weekly class request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
-    CoachRequestKind.disagreement ||
-    CoachRequestKind.classDisagreement => 'Disagreement',
+    CoachRequestKind.disagreement => 'Disagreement',
     CoachRequestKind.lateClassCancel => 'Cancelled late',
-    CoachRequestKind.classNoShow => StudentReportKind.noShow.title,
+    CoachRequestKind.classNoShow ||
+    CoachRequestKind.classWeather => request.groupClass!.report!.kind.title,
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
   /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
-    final first = shortName(request.lesson.learnerName);
-    final whom = others.length == 1 ? shortName(others.first) : 'them';
+    final first = firstNameOf(request.lesson.learnerName);
+    final whom = others.length == 1 ? firstNameOf(others.first) : 'them';
     return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
         'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
@@ -339,7 +341,7 @@ class _RequestCard extends StatelessWidget {
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
     final asker =
-        request.askedBy ?? shortName(lesson.payerName ?? lesson.learnerName);
+        request.askedBy ?? firstNameOf(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final length = SgFormat.length(lesson.duration);
     final place = lesson.placeLine;
@@ -601,9 +603,8 @@ class _RequestCard extends StatelessWidget {
 }
 
 /// What is asked about a group class: a student who cancelled late, with what
-/// the others pay with each answer, one who reports that the coach didn't
-/// show up, or one who disagrees with how that was settled, answered on the
-/// class. A tap opens the class.
+/// the others pay with each answer, or one who reports that the coach didn't
+/// show up. A tap opens the class.
 class _ClassCard extends StatelessWidget {
   const _ClassCard({
     super.key,
@@ -630,8 +631,7 @@ class _ClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final cancel = asked.cancel;
-    final noShow = asked.noShow;
-    final disagreement = asked.disagreement;
+    final report = asked.report;
     final start = SgFormat.toSingapore(asked.startsAt);
     final length = SgFormat.length(asked.endsAt.difference(asked.startsAt));
     final VoidCallback? open = opens
@@ -650,9 +650,7 @@ class _ClassCard extends StatelessWidget {
         onTap: open,
         label: cancel != null
             ? 'Cancelled late, ${nameOf(asked.learnerName)}'
-            : disagreement != null
-            ? 'Disagreement from ${nameOf(asked.learnerName)}'
-            : '${StudentReportKind.noShow.title} from '
+            : '${report?.kind.title} from '
                   '${nameOf(asked.learnerName)}',
         child: Container(
           width: double.infinity,
@@ -714,26 +712,15 @@ class _ClassCard extends StatelessWidget {
                   icon: Symbols.account_balance_wallet_rounded,
                   text: cancel.line,
                 ),
-              if (noShow != null)
-                _Line(icon: StudentReportKind.noShow.icon, text: noShow.line),
-              if (disagreement != null) ...[
-                _Line(icon: disagreementIcon, text: disagreement.line),
-                _Words(text: disagreement.text),
-              ],
+              if (report != null)
+                _Line(icon: report.kind.icon, text: report.line),
               // A tap on a button that is off must not reach the card, which
               // opens the class.
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {},
                 excludeFromSemantics: true,
-                child: disagreement != null
-                    // The words are written on the class, with its details.
-                    ? FilledButton(
-                        onPressed: () =>
-                            context.push(Routes.groupClass(asked.classId)),
-                        child: const Text('Open the class'),
-                      )
-                    : cancel != null
+                child: cancel != null
                     ? LateCancelQuestion(
                         cancel: cancel,
                         who: nameOf(asked.learnerName),
@@ -742,7 +729,8 @@ class _ClassCard extends StatelessWidget {
                         onAnswer: onAnswer,
                       )
                     : ClassNoShowAnswer(
-                        answerByLine: noShow?.answerByLine ?? '',
+                        kind: report!.kind,
+                        answerByLine: report.answerByLine ?? '',
                         who: nameOf(asked.learnerName),
                         sending: sending,
                         onItsWay: onItsWay,
@@ -808,7 +796,10 @@ class _Line extends StatelessWidget {
         ),
         const SizedBox(width: HiCoachShape.space8),
         Expanded(
-          child: Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
         ),
       ],
     );
@@ -956,6 +947,37 @@ class _Times extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final caption = HiCoachText.caption.copyWith(color: c.grey);
+    // With large text each time goes under its label when both don't fit side
+    // by side: beside it, the time had no room for a word.
+    if (HcLayout.crowdedOf(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space4,
+        children: [
+          HcLabelAndValue(
+            label: Text('Booked', style: caption),
+            value: HcWholeWords(
+              booked,
+              style: HiCoachText.label.copyWith(
+                color: c.grey,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+          if (fresh case final fresh?)
+            HcLabelAndValue(
+              label: Text('New time', style: caption),
+              value: HcWholeWords(
+                fresh,
+                style: HiCoachText.label.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       defaultColumnWidth: const IntrinsicColumnWidth(),
@@ -1040,7 +1062,7 @@ class _AnswerButton extends StatelessWidget {
               rest: BorderSide(color: live ? c.emerald700 : c.line),
             ),
           ),
-      child: Text(
+      child: HcWholeWords(
         label,
         textAlign: TextAlign.center,
         semanticsLabel: '$label, $who',

@@ -5,8 +5,7 @@
 # reason coach_no_show, which charges nothing.
 #
 # In a group class each student reports for their own place, by the same rules (Joshua, 9 Dec 2026). The class isn't
-# cancelled: accepted, that place alone is no longer paid for (GroupClassPlace#missed_by_coach?), and every
-# other student pays what they would have.
+# cancelled: once one report is accepted, no place in it is paid for (GroupClass#missed_by_coach?).
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach was there);
 # withdrawn (the student took it back, and can report again); closed (the lesson was cancelled
@@ -14,6 +13,8 @@
 # the place is charged after all: Disagreements::ChargeAfterAll. For a class only: a lesson's cancellation is undone).
 class NoShowReport < ApplicationRecord
   STATUSES = %w[waiting accepted declined withdrawn closed overruled].freeze
+  # Those that mean nobody else in the class pays, also once HiCoach decided for the coach about the student who reported it.
+  MISSED = %w[accepted overruled].freeze
   # The coach always has this long after the lesson's end, for one that ends near midnight.
   ANSWER_HOURS = 1
 
