@@ -701,12 +701,12 @@ Walked on 23 Dec 2026 on Claude's machine, on made-up data and with a stand-in f
 
 Not tried: what Airwallex really answers for a refused card, and a real Google or Apple sign-in.
 
-**Since that walk (24 Dec 2026) staff hear more, by email.** Read in the code, not walked again:
+**Since that walk (24 Dec 2026) staff hear more, by email.** Not walked again; the 9:43 am line was tried in a test, the others were read in the code:
 
 | When | What comes | What to do |
 |---|---|---|
 | 8:39 am, only when something waits | "HiCoach: work is waiting": how many disputes, disagreements, failed refunds, payouts and cases on Unpaid | Open each link |
-| 9:43 am, on the first three mornings | "Airwallex and HiCoach differ" can name your own test payments, refunds and payouts of the night and the two days before it: emptying v2 made HiCoach forget them | Compare it with the list of your tests. Anything that isn't on it goes to Claude |
+| 9:43 am, on the first three mornings | "Airwallex and HiCoach differ" names your own test payments, refunds and payouts of the night and the two days before it: emptying v2 made HiCoach forget them | Compare it with the list of your tests. Anything that isn't on it goes to Claude |
 | From 10 am on the first day | Nothing to staff. People whose moved credit ends within 14 days get their notice | Nothing |
 
 They go to hello@hicoach.app, or to the address in `REPORTS_EMAIL` (`live.md`, "Every setting and key"). Somebody has to read it from the first morning.
