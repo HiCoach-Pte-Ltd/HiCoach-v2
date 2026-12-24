@@ -113,6 +113,13 @@ module Holidays
         !(new_days && Overlap.overlaps?(*window(new_days), starts_at, ends_at))
     end
 
+    # The same of a week that would be on again at that time. The weekly lesson may have moved to another day since the
+    # holiday cancelled its lesson: the day that was on counts too.
+    def week_freed?(lesson, starts_at, ends_at)
+      freed?(starts_at, ends_at) ||
+        (lesson.present? && freed?(lesson.starts_at, lesson.ends_at) && !(new_days && Overlap.overlaps?(*window(new_days), starts_at, ends_at)))
+    end
+
     def added_previews
       @added_previews ||= added_ranges.map do |range|
         Coach::HolidayPreview.new(@coach, starts_on: range.first, ends_on: range.last, now: @now, except: @holiday)
@@ -131,12 +138,13 @@ module Holidays
                 .includes(lesson: :cancellation, recurring_series: %i[learner payer series_periods series_weeks]).find_each do |week|
         series = week.recurring_series
         starts_at, ends_at = week_times(week, series)
-        next unless freed?(starts_at, ends_at)
-
         lesson = week.lesson if week.lesson&.status == "cancelled" && week.lesson.cancellation&.coach_holiday_id == @holiday.id
+        next unless starts_at && week_freed?(lesson, starts_at, ends_at)
+
         series_lessons << lesson.id if lesson
         # A week another time was picked for (SkippedWeeks) stays as it is.
-        if series.status != "active" || starts_at <= @now + NOTICE || SkippedWeeks.made_up?(series, week.usual_starts_at)
+        if series.status != "active" || starts_at <= @now + NOTICE || SkippedWeeks.made_up?(series, week.usual_starts_at) ||
+           (lesson && lesson.starts_at != starts_at && taken?(series, starts_at, ends_at))
           @staying << lesson if lesson
         elsif student_away?(series, starts_at)
           @away << week
@@ -153,12 +161,15 @@ module Holidays
       @staying.sort_by!(&:starts_at)
     end
 
-    # A skipped week's time: its lesson's, or the time the week would have had.
-    def week_times(week, series)
-      return [ week.lesson.starts_at, week.lesson.ends_at ] if week.lesson
+    # When a skipped week would be on again.
+    def week_times(week, series) = Series::Occurrences.new(series).time_back(week)
 
-      occurrence = Series::Occurrences.new(series).for_usual(week.usual_starts_at)
-      [ occurrence.starts_at, occurrence.ends_at ]
+    # Whether something else has the weekly lesson's new time that week. This holiday itself doesn't count.
+    def taken?(series, starts_at, ends_at)
+      ::Requests::TimeCheck.refuse_unless_free!(@coach, starts_at, ends_at, except_series: series)
+      false
+    rescue ::Requests::Refused => e
+      e.code != "on_holiday"
     end
 
     # The learner's own holiday covers every coach; one a coach set covers only that coach (as
@@ -256,8 +267,8 @@ module Holidays
       end
     end
 
-    # The cancelled lesson is booked again, at its own time: the week goes back to the series' pattern,
-    # or, when the lesson had been moved, stays moved to the lesson's time.
+    # The cancelled lesson is booked again, at its own time or the weekly lesson's new one: the week goes back to the
+    # series' pattern, or, when the lesson had been moved on its own, stays moved to the lesson's time.
     def bring_back(item)
       week = item.week
       lesson = item.lesson
@@ -267,6 +278,7 @@ module Holidays
       end
 
       lesson.cancellation.destroy!
+      lesson.move_to!(item.starts_at, item.ends_at) unless lesson.starts_at == item.starts_at
       lesson.update!(status: "confirmed")
       if lesson.starts_at == Series::Occurrences.new(item.series).pattern_start(week.usual_starts_at)
         week.destroy!

@@ -82,6 +82,18 @@ module Series
       usual_starts_at.in_time_zone + period_offset(usual_starts_at.in_time_zone.to_date).minutes
     end
 
+    # When a skipped week (a SeriesWeek) is on again: its cancelled lesson's own time, or, when the weekly lesson changed
+    # its time since that was cancelled, the week's new one. The week's time when no lesson was made for it; nil when the
+    # weekly lesson has no such week any more. A lesson that was charged stays cancelled, at its own time.
+    def time_back(week)
+      lesson = week.lesson
+      own = [ lesson.starts_at, lesson.ends_at ] if lesson
+      return own if lesson && (lesson.cancellation.nil? || lesson.cancellation.charged? || !changed_since?(lesson, week.usual_starts_at))
+
+      occurrence = for_usual(week.usual_starts_at)
+      occurrence ? [ occurrence.starts_at, occurrence.ends_at ] : own
+    end
+
     # A start with the weekday and time the weekly lesson has once every change for a period is over: "Sundays at
     # 3:00 pm" for one moved for good from Saturdays (its own weekday and start_minute never change).
     def lasting_start
@@ -121,9 +133,15 @@ module Series
     end
 
     # The latest period covering the usual date wins.
-    def period_offset(date)
-      period = periods.reverse.find { _1.from_on <= date && (_1.until_on.nil? || date <= _1.until_on) }
-      period ? period.offset_minutes : 0
+    def period_on(date, among = periods) = among.reverse.find { _1.from_on <= date && (_1.until_on.nil? || date <= _1.until_on) }
+    def period_offset(date) = period_on(date)&.offset_minutes || 0
+
+    # Whether the weekly lesson changed this week's time after the lesson was cancelled. A lesson moved on its own before
+    # that keeps its time, as an accepted change leaves such a week alone.
+    def changed_since?(lesson, usual_starts_at)
+      date = usual_starts_at.in_time_zone.to_date
+      before = period_on(date, periods.select { _1.created_at && _1.created_at <= lesson.cancellation.cancelled_at })
+      period_on(date) != before && lesson.starts_at == usual_starts_at + (before&.offset_minutes || 0).minutes
     end
 
     # The first usual date: starts_on, or the first of the series' weekday after it.

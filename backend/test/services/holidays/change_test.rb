@@ -67,6 +67,24 @@ module Holidays
       assert_includes result[:what_happens], Coach::HolidayLines::NOTICE_STAYS
     end
 
+    test "a weekly lesson that moved to another day meanwhile comes back on its new day, unless something else has that time" do
+      jan_2 = lessons(:chloe_jan_2)
+      holiday = travel_to(now) { set("2027-01-02", "2027-01-03") }
+      travel_to(now + 1.hour) do
+        Admin::ChangeLesson.call(lessons(:chloe_dec_19), by: users(:daniel), now: Time.current, reason: "Both agreed",
+                                                         starts_at: t("2026-12-18 11:00"), scope: "all_later")
+      end
+      new_day = t("2027-01-01 11:00")
+      booked = create_confirmed(learner: :marcus, payer: users(:marcus), starts_at: new_day, ends_at: new_day + 1.hour)
+      review = change(holiday, now: now + 2.hours).preview
+      assert_equal [ [], [ jan_2.id ] ], [ review[:back], review[:staying].map { _1[:id] } ]
+
+      booked.destroy!
+      travel_to(now + 2.hours) { change(holiday, now: Time.current).call }
+      assert_equal [ "confirmed", new_day ], jan_2.reload.values_at(:status, :starts_at)
+      refute SeriesWeek.exists?(usual_starts_at: t("2027-01-02 11:00"))
+    end
+
     test "a week the student is away for too stays skipped, and comes back once the student's holiday goes" do
       away = StudentHolidays::Set.new(users(:lisa), learners: [ learners(:chloe) ], starts_on: Date.new(2026, 12, 26),
                                                     ends_on: Date.new(2026, 12, 26), now: now).call.sole

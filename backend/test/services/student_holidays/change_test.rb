@@ -61,6 +61,31 @@ module StudentHolidays
       assert_empty StudentHolidays.upcoming(lisa, now: now)
     end
 
+    test "a weekly lesson that moved to another day meanwhile comes back on its new day" do
+      holiday = travel_to(set_at) { set(from: "2027-01-02", to: "2027-01-03") }
+      travel_to(set_at + 1.hour) { move_to_fridays }
+      done = travel_to(now) { change(holiday).call }
+      assert_equal [ [ jan_2, t("2027-01-01 11:00") ] ], done.back.map { [ _1.lesson, _1.starts_at ] }
+      assert_equal [ "confirmed", t("2027-01-01 11:00"), t("2027-01-01 12:00") ], jan_2.reload.values_at(:status, :starts_at, :ends_at)
+      assert_empty SeriesWeek.where(recurring_series: series, usual_starts_at: t("2027-01-02 11:00"))
+      assert_equal %w[2027-01-01], told.sole.data["back_dates"]
+    end
+
+    test "a week that had been moved on its own before the holiday keeps its own time" do
+      jan_2.update!(starts_at: t("2027-01-03 15:00"), ends_at: t("2027-01-03 16:00"))
+      SeriesWeek.create!(recurring_series: series, usual_starts_at: t("2027-01-02 11:00"), status: "moved", reason: "coach_choice",
+                         starts_at: jan_2.starts_at, ends_at: jan_2.ends_at, lesson: jan_2)
+      holiday = travel_to(set_at) { set(from: "2027-01-02", to: "2027-01-03") }
+      travel_to(set_at + 1.hour) { move_to_fridays }
+      travel_to(now) { change(holiday).call }
+      assert_equal [ "confirmed", t("2027-01-03 15:00") ], jan_2.reload.values_at(:status, :starts_at)
+    end
+
+    def move_to_fridays
+      Admin::ChangeLesson.call(dec_19, by: User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: []), now: Time.current,
+                                       reason: "Both agreed", starts_at: t("2026-12-18 11:00"), scope: "all_later")
+    end
+
     test "Daniel is told once, with the dates that are back on" do
       change(set).call
       note = told.sole
