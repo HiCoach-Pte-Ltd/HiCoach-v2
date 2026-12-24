@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart'
     show FilledButton, Size, SizedBox, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
+import '../../support/page_band.dart';
 import '../../support/parse_example.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
@@ -58,7 +59,8 @@ void main() {
   ) async {
     final app = numberApp();
     await app.pump(t);
-    expect(find.text('Your WhatsApp number'), findsOneWidget);
+    expectPageBand('Your WhatsApp number');
+    expectSignUpLogo(t);
     expect(find.textContaining('Your students use it'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/home'), isEmpty);
     // Going elsewhere comes back here.
