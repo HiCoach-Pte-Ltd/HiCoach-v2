@@ -250,6 +250,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
       Payments::Chargeback.new(id, now: Time.current).call
     end
     leave
+    jobs
     assert_match(/\AThe bank gave Sarah S\$20 of this payment back .* S\$40 is still Sarah's/, LeftOverPayment.open.sole.bank_note)
   end
 
