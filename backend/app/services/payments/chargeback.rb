@@ -90,8 +90,7 @@ module Payments
       end
       return if taken.empty?
 
-      # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
-      if refund.card_payment then covered = hicoach_paid?(paid) ? taken.sum(&:amount_cents) : beyond_coach(paid)
+      if refund.card_payment then covered = beyond_coach(paid)
       # All of it was the student's, so what the bank gave back is part of the refund.
       elsif taken.first.nothing_bought? then covered = taken.sum(&:amount_cents)
       else return "#{bank}, so #{sum} can't be sent from here. Settle by hand what is still #{name}'s."
@@ -108,9 +107,12 @@ module Payments
 
     # What the bank gave back of a lesson's or place's payment that stands in for a refund of it that didn't go: it didn't
     # come off the coach for the dispute, nor from what HiCoach held of a lesson's payment, which is no part of its refund.
-    # What HiCoach held of a class's payment is that very refund.
+    # What HiCoach held of a class's payment is that very refund. HiCoach's own refund (LateGiveBack) never came off the
+    # coach, so what came off the coach for the dispute covers it too.
     def self.beyond_coach(paid)
-      paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents - (paid.group_class_place ? 0 : from_held_cents(_1)) }
+      paid.card_disputes.select(&:money_taken?).sum do |dispute|
+        dispute.amount_cents - (hicoach_paid?(paid) ? 0 : dispute.taken_cents) - (paid.group_class_place ? 0 : from_held_cents(dispute))
+      end
     end
     private_class_method :beyond_coach
 
@@ -142,17 +144,26 @@ module Payments
       0
     end
 
-    # What the bank has now of each of those: { the LeftOverPayment or CardRefund => cents }. What waits for staff comes
-    # first, then what they settled last: of what they settled before that, the student has all (list_again).
-    def self.bank_has(payment)
-      taken = payment.card_disputes.select(&:money_taken?)
-      since = taken.map { taken_at(_1) }.min or return {}
-      left = taken.sum { from_held_cents(_1) }
-      held(payment).sort_by { -(_1.settled_at || Time.current + 1.day).to_f }.to_h do |each|
-        part = [ each.held_at(since), left ].min
-        left -= part
-        [ each, part ]
+    # What the bank has now of what HiCoach still held of a lesson's payment, and of each refund that failed:
+    # { LeftOverPayment or CardRefund => cents }. Of the refunds, what waits for staff comes first, then what they settled
+    # last. One settled before the bank took the money was given to the student another way.
+    # Not for a package or a month that was paid: there staff judge themselves what is still the student's.
+    def self.bank_has(paid)
+      return {} unless paid && (paid.is_a?(CardPayment) || !paid.paid?)
+
+      taken = paid.card_disputes.select(&:money_taken?)
+      has = {}
+      if taken.any? && (left = paid.try(:left_over_payment))
+        has[left] = [ left.held_at(taken.map { taken_at(_1) }.min), taken.sum { from_held_cents(_1) } ].min
       end
+      used = has.values.sum
+      paid.card_refunds.select(&:failed?).sort_by { -(_1.settled_at || Time.current + 1.day).to_f }.each do |refund|
+        there = taken.select { |dispute| refund.settled_at.nil? || taken_at(dispute) <= refund.settled_at }
+        # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
+        has[refund] = (there.sum { hicoach_paid?(paid) ? _1.amount_cents : _1.amount_cents - _1.taken_cents } - used).clamp(0, refund.amount_cents)
+        used += has[refund]
+      end
+      has
     end
 
     # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, that
@@ -247,7 +258,10 @@ module Payments
 
     # Money HiCoach gave back itself that never reached the card, while the bank gives the student money back too.
     def self.late_note(dispute, failed)
-      left = failed - dispute.amount_cents
+      covered = dispute.amount_cents - from_held_cents(dispute)
+      return if covered.zero?
+
+      left = failed - covered
       "HiCoach's own refund of #{Copy.money(failed)} didn't go through: don't send it again" \
         "#{", and give the student the other #{Copy.money(left)} by hand" if left.positive?}"
     end
@@ -331,17 +345,19 @@ module Payments
         told = told_it_may_come_back?
         # Locked: money that pays for something just now (Sync) has either paid it before this reads it, or sees the dispute.
         payment&.lock!
-        had = self.class.bank_has(CardPayment.find(payment.id)) if payment
-        dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase || month)
+        paid = payment || purchase || month
+        had = bank_has(paid)
+        dispute = record(Payments.gateway.dispute(@airwallex_id), paid)
+        if payment
+          # The others too: one that goes back can leave more for another to take.
+          [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
+        end
+        list_again(had, bank_has(paid))
         next dispute if month || dispute.nothing_bought?
 
         if purchase
           ::Packages::Chargeback.settle(purchase, now: @now)
           dispute.reload
-        else
-          # The others too: one that goes back can leave more for another to take.
-          [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
-          list_again(had, self.class.bank_has(CardPayment.find(payment.id)))
         end
         tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
         dispute
@@ -356,6 +372,9 @@ module Payments
 
     private
 
+    # Read afresh. A credit's purchase can be gone by now: record says so.
+    def bank_has(paid) = self.class.bank_has(paid.class.find_by(id: paid.id))
+
     # A dispute can still be won after it was lost. Staff have settled the money by then, so what the bank gives back of it
     # would be on no list. had, has: what the bank had, and has now (bank_has).
     def list_again(had, has)
@@ -369,10 +388,10 @@ module Payments
     end
 
     def report_came_back(dispute)
-      return unless @came_back&.positive?
+      return unless @came_back.positive?
 
       Rails.error.report(CameBack.new("#{Copy.money(@came_back)} came back from the bank after staff had settled it by hand: it is the student's. " \
-                                      "It is on the Unpaid page, or the Disagreements page for a class, again."),
+                                      "It is on the Unpaid page, or the Disagreements page for a refund, again."),
                          handled: true, context: { came_back: "CardDispute #{dispute.id}" })
     end
 

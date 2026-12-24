@@ -29,6 +29,13 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     Payments::Chargeback.new("dst_1", now: at).call
   end
 
+  def package_purchase_that_failed
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10, price_cents: 95_500,
+                            expiry_weeks: 52, payout: "per_lesson", status: "failed", failure_code: "abandoned", intent_id: "int_failed")
+  end
+
   def told(kind) = Notification.where(user: daniel.user, kind: kind)
 
   test "the bank only asking for information is recorded, and the wallet doesn't change" do
@@ -132,6 +139,111 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_equal 139_568, available
       assert_equal [ 0, 6000 ], ask.("dst_1", "WON", 5000)
       assert_equal 141_568, available
+    end
+  end
+
+  # HiCoach gave S$40 or S$80 of the S$80 back, and the bank has the payment before that refund is sent. Staff settle by hand
+  # what the bank didn't give Sarah, and the dispute is won after all.
+  def refund_and_dispute(fake, back:)
+    StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+    payment = charged_payment
+    refund = payment.card_refunds.create!(amount_cents: back)
+    daniel.coach_earnings.create!(lesson: payment.lesson, source: "refund", earned_at: now, amount_cents: -back)
+    bank = ->(status, cents = 8000, id: "dst_1") do
+      travel 1.hour
+      fake.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new(id, now: Time.current).call }.map { _1.error.message }
+    end
+    [ payment, refund, bank ]
+  end
+
+  def by_hand(refund)
+    travel 1.hour
+    Payments::SendRefund.by_hand!(refund.reload, note: "Checked at Airwallex", by: users(:nina), now: Time.current)
+  end
+
+  def waiting = CardRefund.waiting_for_staff.pluck(:amount_cents)
+
+  # what the bank takes, what HiCoach gave back => what of that the bank then had
+  { [ 8000, 4000 ] => 4000, [ 6000, 4000 ] => 2000, [ 8000, 8000 ] => 8000, [ 3000, 8000 ] => 3000 }.each do |(takes, back), had|
+    test "the bank took #{takes} cents, a refund of #{back} is settled by hand, and the dispute is won: #{had} is on staff's list again, once" do
+      travel_to now
+      with_payments do |fake|
+        payment, refund, bank = refund_and_dispute(fake, back: back)
+        bank.("REQUIRES_RESPONSE", takes)
+        CardRefundsJob.perform_now
+        assert_equal "failed", refund.reload.status
+        assert_empty bank.("LOST", takes)
+        by_hand(refund)
+        assert_empty bank.("LOST", takes)
+        assert_empty waiting
+
+        assert_equal "#{Copy.money(had)} came back from the bank after staff had settled it by hand: it is the student's. It is on the Unpaid page, or the Disagreements page for a refund, again.",
+                     bank.("WON", takes).sole
+        assert_empty bank.("WON", takes)
+        assert_equal [ had ], waiting
+        assert_equal back, payment.card_refunds.sum(:amount_cents)
+        assert_equal 147_568 - back, available(at: Time.current)
+        again = CardRefund.waiting_for_staff.sole
+        assert_equal "#{Copy.money(had)} came back from the bank after staff had marked #{Copy.money(back)} as settled (\"Checked at Airwallex\"). " \
+                     "It is the student's, unless they got it already", again.failure_reason
+
+        Payments::SendRefund.again!(again, by: users(:nina))
+        2.times { CardRefundsJob.perform_now }
+        assert_equal [ had ], fake.refunds.values.map { _1[:amount_cents] }
+        assert_empty waiting
+        assert_equal 147_568 - back, available(at: Time.current)
+      end
+    end
+  end
+
+  test "a refund staff gave another way before the bank took the money isn't listed again when the dispute is won, also when the bank had asked before" do
+    travel_to now
+    with_payments do |fake|
+      payment, refund, bank = refund_and_dispute(fake, back: 4000)
+      fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "EXPIRED", amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      CardRefundsJob.perform_now
+      by_hand(refund)
+      assert_empty bank.("LOST")
+      assert_empty bank.("WON")
+      assert_empty waiting
+      assert refund.reload.settled_by_hand?
+    end
+  end
+
+  test "two disputes gave S$30 of a S$40 refund, staff gave the other S$10, and both are won one after the other: S$30 is the student's, not more" do
+    travel_to now
+    with_payments do |fake|
+      payment, refund, bank = refund_and_dispute(fake, back: 4000)
+      bank.("REQUIRES_RESPONSE", 6000)
+      CardRefundsJob.perform_now
+      bank.("LOST", 6000)
+      bank.("LOST", 1000, id: "dst_2")
+      by_hand(refund)
+      assert_equal 1, bank.("WON", 1000, id: "dst_2").size
+      assert_equal [ 3000 ], waiting
+      assert_match(/S\$10 of the S\$30 is still Sarah's/, Payments::Chargeback.why_no_refund(CardRefund.waiting_for_staff.sole))
+      assert_empty bank.("WON", 6000)
+      assert_equal [ [ 1000, 3000 ], [ 3000 ], 147_568 - 4000 ], [ payment.card_refunds.pluck(:amount_cents).sort, waiting, available(at: Time.current) ]
+    end
+  end
+
+  test "a package payment that never became a purchase: its refund is listed again too" do
+    travel_to now
+    with_payments do |fake|
+      StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+      purchase = package_purchase_that_failed
+      refund = purchase.card_refunds.create!(amount_cents: 95_500, status: "failed", failure_reason: "Card closed")
+      bank = ->(status) do
+        travel 1.hour
+        fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 95_500)
+        capture_error_reports(Payments::Chargeback::CameBack) { 2.times { Payments::Chargeback.new("dst_1", now: Time.current).call } }.size
+      end
+      assert_equal 0, bank.("LOST")
+      by_hand(refund)
+      assert_equal 1, bank.("WON")
+      assert_equal [ 95_500 ], waiting
     end
   end
 
@@ -249,10 +361,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
   end
 
   test "a dispute of a package payment that never became a purchase is recorded, and moves no money" do
-    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
-    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
-    failed = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10, price_cents: 95_500,
-                                     expiry_weeks: 52, payout: "per_lesson", status: "failed", failure_code: "abandoned", intent_id: "int_failed")
+    failed = package_purchase_that_failed
     with_payments do |fake|
       wallet = daniel.coach_earnings.count
       recorded = dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 95_500)

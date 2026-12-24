@@ -68,6 +68,7 @@ class CardRefund < ApplicationRecord
     paid.card_refunds.create!(amount_cents: had, status: "failed", failure_reason: why, created_at: created_at)
     update!(amount_cents: amount_cents - had)
   end
+
   def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)
 
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when

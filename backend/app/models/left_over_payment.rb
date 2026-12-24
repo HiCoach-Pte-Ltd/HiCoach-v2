@@ -16,10 +16,10 @@ class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   OTHER_PLACE = "the distance charge for an earlier place: the lesson's place was changed since".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
-  ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
   OWED_LESS = "less was owed for the lesson than was taken: it was changed or called off, or credit paid part of it, while the student was paying".freeze
 
   # From when the money came on staff's list, or the bank first asked if that was later: card schemes give a cardholder

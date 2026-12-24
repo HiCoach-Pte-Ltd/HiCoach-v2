@@ -848,6 +848,37 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
   end
 
+  # The same when HiCoach pays the S$40 itself (Disagreements::LateGiveBack). The S$80 HiCoach held was hers already, so only
+  # what the bank took beyond it stands in for the S$40.
+  { 4000 => nil, 8000 => nil, 10_000 => 2000, 12_000 => 0, 16_000 => 0 }.each do |takes, left|
+    test "S$40 that HiCoach gives back itself and that failed to go: the bank takes #{takes} cents" do
+      lesson(minutes: 120)
+      payment = taken_after(minutes: 60)
+      finish
+      @bank.refuse_refund = true
+      travel_to lesson.reload.ends_at + 3.days
+      Disagreements::LateGiveBack.new(Lesson.find(lesson.id), minutes: 30, words: "Daniel left early.", by: approver, now: Time.current).call
+      CardRefundsJob.perform_now
+      refund = CardRefund.sole
+      assert_equal [ 4000, "failed" ], [ refund.amount_cents, refund.status ]
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: takes)
+      dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+
+      why, note = Payments::Chargeback.why_no_refund(CardRefund.find(refund.id)), Payments::Chargeback.note(CardDispute.find(dispute.id))
+      if left.nil?
+        assert_nil why
+        assert_no_match(/own refund/, note)
+      elsif left.positive?
+        assert_equal "The bank gave Sarah S$100 of this payment back. S$20 of the S$40 is still Sarah's, so settle that by hand.", why
+        assert_match(/HiCoach's own refund of S\$40 didn't go through: don't send it again, and give the student the other S\$20 by hand/, note)
+      else
+        assert_match(/so the S\$40 isn't sent any more\.\z/, why)
+        assert_match(/HiCoach's own refund of S\$40 didn't go through: don't send it again(;|\z)/, note)
+      end
+      assert_equal expected(8000) - [ takes - 8000, 0 ].max, earnings.sum(&:last)
+    end
+  end
+
   test "the bank only asked, staff gave the S$80 back by hand, and then the bank took S$80: HiCoach holds nothing, so the coach pays" do
     lesson(minutes: 120)
     payment = taken_after(minutes: 60)
