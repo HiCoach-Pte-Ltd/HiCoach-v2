@@ -55,6 +55,68 @@ module Packages
       end
     end
 
+    test "turned off on a page read before it renewed, the package that followed is off: its price stays taken, and no more is" do
+      with_payments do |fake|
+        first = buy(fake)
+        book(10)
+        second = first.reload.renewal
+        AutoRenew.off(first)
+        said = "Your 10 hours of tennis won't renew again. It had already renewed on Sat 12 Dec: S$955 was charged to your card."
+        assert_equal [ said, false ], [ AutoRenew.notice(first), second.reload.auto_renew ]
+        book(10)
+        assert_equal [ [ 95_500 ], nil, 0 ], [ fake.captured.map(&:last), second.reload.renewal, CardRefund.count ]
+
+        # "Turn on" on such a page turns nothing on, and never says that it renews.
+        refused = assert_raises(Requests::Refused) { AutoRenew.on(first, sarah, now: now, shown_cents: nil) }
+        assert_equal [ "package_renew_closed", false ], [ refused.code, second.reload.auto_renew ]
+      end
+    end
+
+    test "a page two renewals old turns the last one off; one she bought by hand still renews" do
+      with_payments do |fake|
+        first = buy(fake)
+        2.times { book(10) }
+        last = first.reload.renewal.renewal
+        by_hand = buy(fake)
+        AutoRenew.off(first)
+        assert_equal [ false, true ], [ last.reload.auto_renew, by_hand.reload.auto_renew ]
+        assert_match(/won't renew again\. It had already renewed on Sat 12 Dec: S\$955 was charged/, AutoRenew.notice(first))
+      end
+    end
+
+    test "turned off while the card is being asked: it says so, and the new package doesn't renew" do
+      with_payments do |fake|
+        first = buy(fake)
+        said = nil
+        ask = fake.method(:confirm_hold)
+        fake.stub(:confirm_hold, lambda { |*args, **with|
+          AutoRenew.off(PackagePurchase.find(first.id))
+          said = AutoRenew.notice(first)
+          ask.call(*args, **with)
+        }) { book(10) }
+        assert_equal "Your 10 hours of tennis is renewing now: S$955 is taken if your card is accepted. It won't renew again after that.", said
+        assert_equal [ "paid", false ], [ first.reload.renewal.status, first.renewal.auto_renew ]
+      end
+    end
+
+    test "turned off after a renewal Airwallex wouldn't cancel: when it took that payment after all, it renews no more" do
+      with_payments do |fake|
+        first = buy(fake)
+        fake.needs_action = true
+        fake.stub(:release, ->(*) { raise Payments::Unavailable }) { book(10) }
+        renewal = first.reload.renewal
+        assert_equal [ "starting", "needs_approval" ], [ renewal.status, renewal.failure_code ]
+        AutoRenew.off(first)
+        fake.needs_action = false
+        fake.intent_becomes(renewal.intent_id, "SUCCEEDED")
+        Buy.settle(renewal.reload, now: now)
+        assert_equal [ "paid", false ], [ renewal.reload.status, renewal.auto_renew ]
+        fake.captured.clear
+        book(10)
+        assert_empty fake.captured
+      end
+    end
+
     test "with 1 hour left she is told once, and booking the last hour buys the package again with her card" do
       with_payments do |fake|
         first = buy(fake)
