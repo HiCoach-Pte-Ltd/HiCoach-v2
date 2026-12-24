@@ -22,13 +22,19 @@ module Admin
     end
 
     # The list's users, newest first: view "credit" (credit left to book with), "owes" (an unpaid
-    # lesson) or "all"; query matches the name, email or WhatsApp number.
+    # lesson) or "all"; query matches the name, email or WhatsApp number, or a child's name.
     def self.list(view:, query:, today:)
       scope = all
       scope = scope.where(id: with_credit(today).select(:payer_id)) if view == "credit"
       scope = scope.where(id: UnpaidCharge.owing.select(:payer_id)) if view == "owes"
-      scope = People.search(query, scope: scope) if query.present?
+      scope = People.search(query, scope: scope).or(scope.where(id: parents_of(query))) if query.present?
       scope.order(created_at: :desc).limit(LIST_SIZE)
+    end
+
+    # The parents of the children whose name has the query in it.
+    def self.parents_of(query)
+      children = Learner.where("name ILIKE ?", "%#{Learner.sanitize_sql_like(query)}%").select(:id)
+      GuardianLink.where(learner_id: children).select(:parent_id)
     end
 
     # Credit that can still be booked with today and has minutes left (CreditBatch#left_minutes, in SQL).
