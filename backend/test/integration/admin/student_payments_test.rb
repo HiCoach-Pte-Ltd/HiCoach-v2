@@ -43,6 +43,11 @@ class AdminStudentPaymentsTest < ActionDispatch::IntegrationTest
     assert_select "#payments a[href=?]", admin_lesson_path(first)
   end
 
+  test "a hold being taken while Airwallex hasn't answered yet doesn't read as not taken" do
+    payment(lesson("08"), status: "held", charged_cents: 8000)
+    assert_equal "Being taken: Airwallex hasn't answered yet", rows.sole[3]
+  end
+
   test "a payment that came in for something already paid reads as taken, with where to settle it" do
     taught = lesson("08")
     payment(taught, intent_id: "int_1", settled_at: t("2026-12-08 11:01"))

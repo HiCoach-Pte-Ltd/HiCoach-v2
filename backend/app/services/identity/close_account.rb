@@ -139,8 +139,9 @@ module Identity
     # Shuts the login and closes what is left on it, if the block says yes. Returns whether it did.
     def shut
       # A coach's lock: a booking, a package bought or a charge that is going through with them is
-      # either seen here as outstanding, or finds the account closed. A student has no lock of their
-      # own: what they book in this very second is closed free by SwitchedOff's sweep.
+      # either seen here as outstanding, or finds the account closed. The same for a coach's answer to what
+      # a student asked for (locked). A student has no lock of their own: what they book in this very
+      # second is closed free by SwitchedOff's sweep.
       closed = locked do
         @user.lock!("FOR NO KEY UPDATE")
         # As it is now (the lock read the user again, and the profile with it): a photo changed
@@ -202,7 +203,15 @@ module Identity
       sides.flat_map { |side| side.outstanding.map { _1.with(where: "#{side.class::SCREENS}: #{_1.where}") } }
     end
 
-    def locked(&) = @coach ? CoachLock.with(@coach, &) : ActiveRecord::Base.transaction(&)
+    # Under the lock of the coach they are, and of each coach they still have a request or link with: an Accept that
+    # is going through is seen as a lesson to come, and one after it is refused, so the coach reads one true answer.
+    # Always in the order of their ids, so two closings can't wait for each other.
+    def locked(&block)
+      booked = SwitchedOff::Booked.new(@user.id, now: @now)
+      asked = [ booked.lessons, booked.series ].flat_map { _1.where(status: SwitchedOff::Booked::WAITING).distinct.pluck(:coach_profile_id) }
+      CoachProfile.where(id: [ @coach&.id, *asked ].compact).order(id: :desc)
+                  .reduce(-> { ActiveRecord::Base.transaction(&block) }) { |inner, coach| -> { CoachLock.with(coach, &inner) } }.call
+    end
 
     def refuse(code, message) = raise(::Requests::Refused.new(code, message))
   end

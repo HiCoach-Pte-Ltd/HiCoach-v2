@@ -30,6 +30,9 @@ module Student
       "#{@change.removing? ? 'Remove' : 'Change'} #{own?(@learner) ? 'your' : "#{Copy.first_name(@learner.name)}'s"} holiday?"
     end
 
+    # The dates it had when this was asked, sent back with the press (StudentHolidays::Change).
+    def was = @change.was
+
     # "Sat 19 Dec – Sat 9 Jan." or "From Sat 19 Dec – Sat 9 Jan to Sat 19 – Sat 26 Dec.", and for
     # a holiday that has started and is removed, that its past days stay.
     def intro_lines

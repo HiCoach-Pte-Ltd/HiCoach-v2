@@ -695,7 +695,7 @@ void main() {
 
     await _scrollTo(t, _stop);
     final stop = t.getSemantics(_stop).getSemanticsData();
-    expect(stop.label, 'Stop code');
+    expect(stop.label, 'Stop code SUMMER10');
     expect(stop.flagsCollection.isButton, isTrue);
     expect(t.getSize(_stop).height, greaterThanOrEqualTo(48));
 
