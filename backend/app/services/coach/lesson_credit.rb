@@ -153,9 +153,11 @@ module Coach
         next 0 if unpaid.zero?
 
         still_to_pay = unpaid_before(lesson, use)
-        next purchase.hour_cents * unpaid / 60 if purchase.earned_minutes + still_to_pay.sum + unpaid < purchase.minutes
+        # Credit taken for a dispute, or paid back as a coach is removed, brings nothing more.
+        done = purchase.earned_minutes + use.credit_batch.paid_back_minutes
+        next purchase.hour_cents * unpaid / 60 if done + still_to_pay.sum + unpaid < purchase.minutes
 
-        [ purchase.coach_cents - purchase.paid_out_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
+        [ purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents - still_to_pay.sum { purchase.hour_cents * _1 / 60 }, 0 ].max
       end
     end
 
