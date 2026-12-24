@@ -84,7 +84,10 @@ module Paused
   def self.cards_stopped_since?(time) = Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", time).exists?
 
   # Whether this person couldn't pay or approve anything at that time, because staff had stopped the cards.
+  # Not for a time still to come: the cards may be let go on before it.
   def self.stopped_paying_at?(time, user)
+    return false if time > Time.current
+
     Pause.where(cards_stopped: true, started_at: ..time).where("ended_at IS NULL OR ended_at > ?", time).any? { !lets_in?(_1, user&.email) }
   end
 
