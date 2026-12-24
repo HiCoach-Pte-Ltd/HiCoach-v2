@@ -286,8 +286,13 @@ module SwitchedOff
       end
     end
 
-    # Read again under the coach's lock: still open, still to come, and still of an account that is off.
-    def open?(lesson) = Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    # Read again under the coach's lock: still open, still to come, and still of an account that is off. Not a request
+    # whose card was declined meanwhile, which removed it (Requests::BookingHolds.undo).
+    def open?(lesson)
+      return false if lesson.status == "waiting_for_coach" && !Lesson.exists?(lesson.id)
+
+      Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now && off?(lesson)
+    end
 
     def cancel(lesson)
       Cancellation.create!(lesson: lesson, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at, cancelled_at: @now)

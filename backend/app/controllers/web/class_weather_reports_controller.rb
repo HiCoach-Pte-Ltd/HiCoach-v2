@@ -4,7 +4,7 @@ module Web
   # (Family); anyone else's place, and one given up, is "not found".
   class ClassWeatherReportsController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number("/home/classes/#{params[:id]}/weather") }
     before_action :find_place
@@ -20,7 +20,9 @@ module Web
     # POST /home/classes/:id/weather {stopped_at: ISO 8601, during the class}
     def create
       stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
-      ::Weather::StudentReport.new(current_user, @place, stopped_at: stopped_at, now: Time.current).call
+      once(done: -> { sent_again.weather?(@place, stopped_at: stopped_at) }) do
+        ::Weather::StudentReport.new(current_user, @place, stopped_at: stopped_at, now: Time.current).call
+      end
       flash[:notice] = ::Student::ClassWeatherPage.done_notice(@place)
       redirect_to class_path
     rescue Requests::Refused => e

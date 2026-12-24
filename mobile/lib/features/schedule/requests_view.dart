@@ -358,7 +358,8 @@ class _RequestCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         // The name is a heading and the times are buttons: each piece is read
         // where it stands, not all of them before the buttons.
@@ -561,6 +562,7 @@ class _RequestCard extends StatelessWidget {
               else
                 HcAnswerPair(
                   decline: _AnswerButton(
+                    who: name,
                     label: onItsWay == false
                         ? 'Sending…'
                         : report?.kind.declineLabel ?? 'Decline',
@@ -569,6 +571,7 @@ class _RequestCard extends StatelessWidget {
                     onPressed: () => onAnswer(false),
                   ),
                   accept: _AnswerButton(
+                    who: name,
                     sending: sending,
                     // A request offering several times waits for a pick.
                     onPressed: request.times != null && picked == null
@@ -631,7 +634,8 @@ class _ClassCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         explicitChildNodes: true,
         button: opens,
@@ -852,7 +856,7 @@ class _TimeOption extends StatelessWidget {
         ],
       ),
     );
-    return Semantics(
+    return HcTapSemantics(
       button: free,
       selected: selected,
       enabled: free && enabled,
@@ -974,12 +978,16 @@ class _Times extends StatelessWidget {
 class _AnswerButton extends StatelessWidget {
   const _AnswerButton({
     required this.label,
+    required this.who,
     required this.accept,
     required this.sending,
     required this.onPressed,
   });
 
   final String label;
+
+  /// Whose request it answers, for screen readers: a page has several.
+  final String who;
   final bool accept;
   final bool sending;
 
@@ -1008,7 +1016,11 @@ class _AnswerButton extends StatelessWidget {
               rest: BorderSide(color: live ? c.emerald700 : c.line),
             ),
           ),
-      child: Text(label, textAlign: TextAlign.center),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        semanticsLabel: '$label, $who',
+      ),
     );
     // A button that is off has no tap of its own, so the tap would fall
     // through to the card and open the lesson: absorb it.

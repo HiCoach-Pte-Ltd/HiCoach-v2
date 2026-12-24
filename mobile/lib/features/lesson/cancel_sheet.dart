@@ -286,6 +286,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                         : _weekly
                         ? 'Cancel weekly lesson'
                         : 'Cancel lesson',
+                    textAlign: TextAlign.center,
                   ),
                 ),
                 TextButton(
@@ -338,15 +339,54 @@ class _WhatHappens extends StatelessWidget {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            error is ApiError ? error.message : "Couldn't load what happens.",
-            style: HiCoachText.label.copyWith(color: c.ink),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              error is ApiError ? error.message : "Couldn't load what happens.",
+              style: HiCoachText.label.copyWith(color: c.ink),
+            ),
           ),
           TextButton(onPressed: onRetry, child: const Text('Try again')),
         ],
       );
     } else {
-      body = Column(
+      body = HappensLines(lines);
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [const HcSectionLabel('What happens'), body],
+      ),
+    );
+  }
+}
+
+/// What cancelling does, for a lesson or a class: the API's [lines]. A screen
+/// reader is told them again when another reason changes who pays what.
+class HappensLines extends StatelessWidget {
+  const HappensLines(this.lines, {super.key});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HiCoachShape.space8,
         children: [
@@ -374,23 +414,6 @@ class _WhatHappens extends StatelessWidget {
               ],
             ),
         ],
-      );
-    }
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: HiCoachShape.space16,
-        vertical: HiCoachShape.space12,
-      ),
-      decoration: BoxDecoration(
-        color: c.paper2,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space8,
-        children: [const HcSectionLabel('What happens'), body],
       ),
     );
   }

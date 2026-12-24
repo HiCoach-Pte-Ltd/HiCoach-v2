@@ -98,6 +98,12 @@ class GroupClassPlace < ApplicationRecord
     elsif before == "confirmed" then record_step("left")
     end
   end
+  # Taken again after it was given up: it is paid for anew, and what Airwallex took too early for it before is staff's.
+  after_update do
+    if status_before_last_save == "cancelled" && saved_change_to_status?
+      card_payments.open.where.associated(:left_over_payment).find_each { _1.left_to_staff!(now: Time.current) }
+    end
+  end
   # The first on the class's waiting list gets it.
   after_update_commit { GroupClasses::WaitingList.place_opened(group_class) if saved_change_to_status? && status_before_last_save == "confirmed" }
   before_save do

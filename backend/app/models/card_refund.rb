@@ -18,6 +18,10 @@
 class CardRefund < ApplicationRecord
   STATUSES = %w[starting sent done failed].freeze
 
+  # In the failure_reason of one that wasn't sent because money went back at Airwallex by hand (Payments::SendRefund).
+  BACK_BY_HAND = "of this payment was given back at Airwallex by hand".freeze
+  FOR_NOW = "for now, because money from this payment already went back another way".freeze
+
   belongs_to :card_payment, optional: true
   belongs_to :class_month, optional: true
   belongs_to :package_purchase, optional: true
@@ -42,9 +46,29 @@ class CardRefund < ApplicationRecord
   scope :settled_by_hand, -> { where.not(settled_at: nil) }
 
   def failed? = status == "failed"
+  # Airwallex said no, at once or later. Otherwise it failed here: a dispute, no answer, or money already given back by hand.
+  REFUSED = "Airwallex wouldn't make the refund".freeze
+  def refused? = failed? && (airwallex_id.present? || failure_reason.to_s.start_with?(REFUSED))
   def done? = status == "done"
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
+  def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)
+
+  # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when
+  # none failed. to: "your card".
+  def self.not_sent(refunds, to: nil)
+    failed = refunds.select(&:failed?)
+    waiting = failed.reject(&:settled_by_hand?)
+    to &&= " to #{to}"
+    if failed.empty? then nil
+    elsif waiting.empty? then "was settled another way"
+    elsif waiting.all?(&:back_by_hand?) then "isn't sent#{to} #{FOR_NOW}"
+    else "couldn't be sent back#{to}"
+    end
+  end
+
+  # What Airwallex's list can call each try that failed: its own id and the request_id it was asked for with.
+  def failed_tries = earlier_ids.each_slice(2).to_a + (failed? ? [ [ airwallex_id, request_id ] ] : [])
 
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id

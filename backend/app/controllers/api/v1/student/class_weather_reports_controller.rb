@@ -18,7 +18,9 @@ module Api
         # POST /api/v1/student/group_classes/:id/weather {learner_id, stopped_at: one of the choices, during the class}
         def create
           stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
-          ::Weather::StudentReport.new(current_user, @place, stopped_at: stopped_at, now: Time.current).call
+          once(done: -> { sent_again.weather?(@place, stopped_at: stopped_at) }) do
+            ::Weather::StudentReport.new(current_user, @place, stopped_at: stopped_at, now: Time.current).call
+          end
           group_class = GroupClass.find(@place.group_class_id)
           render json: { notice: ::Student::ClassWeatherPage.done_notice(@place),
                          group_class: ::Student::App::ClassScreen.new(group_class, current_user, now: Time.current).call }

@@ -54,7 +54,7 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     assert_redirected_to page
     post page, params: { stopped_at: "2026-12-16T08:30:00+08:00" }
     assert_redirected_to "/g/#{@class.shared_code}"
-    follow_redirect!
+    assert_same_page_when_pressed_again { post page, params: { stopped_at: "2026-12-16T08:30:00+08:00" } }
     [ "Daniel has your weather report.", "You reported that weather stopped play at 8:30 am. Daniel can agree or say no until 10:00 am." ].each { assert_includes response.body, _1 }
     assert_not_includes response.body, page
 
@@ -72,6 +72,7 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     assert_includes body["intro_lines"], "Daniel can agree or say no until 10:00 am. If Daniel doesn't answer by then, HiCoach asks, and nobody is charged until Daniel answers."
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     get "/api/v1/coach/requests", headers: auth(:daniel)
     assert_equal [ "Lisa asks you to cancel the class for the weather. If you agree before it starts, it is cancelled and nobody is charged for it.",
                    "Answer by 10:00 am. If you don't, HiCoach asks you, and nobody is charged until you answer." ],

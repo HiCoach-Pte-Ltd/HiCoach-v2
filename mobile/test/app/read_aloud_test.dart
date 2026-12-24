@@ -1,0 +1,207 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/home/large_text_test.dart' show testAt;
+import '../features/lesson/cancel_sheet_test.dart' show openCancelSheet;
+import '../support/coach_screens.dart';
+import '../support/fake_api.dart' show errorReply;
+import '../support/read_aloud.dart';
+import '../support/student_screens.dart';
+
+// The main screens as a blind parent or coach hears them (24 Dec 2026). Each
+// test asks only for what was wrong, never for a screen's whole text.
+
+/// The whole page in view, so everything on it is built.
+const _tall = Size(390, 5000);
+
+void _hear(String what, Future<void> Function(WidgetTester t) body) =>
+    testAt(what, _tall, 1, (t) async {
+      final h = t.ensureSemantics();
+      await body(t);
+      h.dispose();
+    });
+
+Future<void> _tap(WidgetTester t, String text) async {
+  await t.tap(find.text(text).last);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  for (final (name, route) in coachScreens) {
+    _hear('$name: every button has words, and nothing is read twice', (
+      t,
+    ) async {
+      await openCoach(t, coachApp(), route);
+      final words = [for (final s in spoken(t)) s.words];
+      expect(words, isNot(contains('')));
+      for (var i = 1; i < words.length; i++) {
+        // The briefing is a sheet named by its own heading, as a dialog is.
+        if (words[i] == 'Daily briefing') continue;
+        expect(words[i], isNot(words[i - 1]));
+      }
+    });
+  }
+
+  // A page full of "Change", "Copy" and "Accept" says which.
+  for (final (name, route, buttons) in [
+    (
+      'requests',
+      Routes.scheduleRequests,
+      ['Decline, James Wu', 'Accept, James Wu', 'Accept every Wed, Sarah Koh'],
+    ),
+    ('the Wallet', Routes.wallet, ['Change bank account']),
+    (
+      'a late cancellation',
+      Routes.lesson('late'),
+      ['Change credit given back'],
+    ),
+    (
+      'Invite',
+      Routes.invite,
+      [
+        'Copy your booking page address',
+        'Share your booking page',
+        'Change your booking page address',
+        'Send on WhatsApp to Marcus Tan',
+      ],
+    ),
+    (
+      'your holidays',
+      Routes.holidays,
+      [
+        'Change dates, Thu 24 – Sun 27 Dec',
+        'Remove holiday, Thu 24 – Sun 27 Dec',
+      ],
+    ),
+    (
+      'rates',
+      Routes.settingsRates,
+      ['Call off, Tennis. A rise to S\$90 an hour starts on Sun 27 Dec.'],
+    ),
+    ('reviews', Routes.settingsReviews, ['Report the review by Tom O.']),
+    ('promo codes', Routes.settingsPromoCodes, ['Stop code SUMMER10']),
+  ]) {
+    _hear('$name: each button says what it is for', (t) async {
+      await openCoach(t, coachApp(), route);
+      expect(
+        readAloud(t),
+        containsAll([for (final b in buttons) '$b, button']),
+      );
+    });
+  }
+
+  _hear("a student's buttons say what they are for", (t) async {
+    final app = studentApp();
+    await openStudent(t, app, Routes.studentPackageLink('K7QM4-XP2RD'));
+    expect(readAloud(t), contains('Change your card, button'));
+    app.container.read(routerProvider).go(Routes.studentChildren);
+    await t.pumpAndSettle();
+    expect(
+      readAloud(t),
+      containsAll([
+        'Save Chloe, button',
+        'Save Ethan, button',
+        'Copy link, button',
+      ]),
+    );
+  });
+
+  _hear('earnings: a figure comes with what it is for', (t) async {
+    await openCoach(t, coachApp(), Routes.earnings);
+    expect(
+      readAloud(t),
+      containsAll([
+        'Earned, All 2: S\$2,456',
+        'Everyone else / S\$152.24',
+        'Weekly lessons / S\$989.56',
+        // A button keeps its words on the node that takes the tap.
+        'You cancelled or were away / S\$76.12, button, selected',
+      ]),
+    );
+  });
+
+  _hear('a class: each price comes with its number of students', (t) async {
+    await openCoach(t, coachApp(), Routes.groupClass('c1'));
+    expect(readAloud(t), contains('2 students / S\$90 each / S\$60 an hour'));
+  });
+
+  _hear("a package's bar says how full it is once", (t) async {
+    await openCoach(t, coachApp(), Routes.students);
+    final heard = readAloud(t);
+    expect(heard, contains(contains('70%')));
+    expect(heard, isNot(contains('70')));
+  });
+
+  _hear("a student's past lessons are buttons", (t) async {
+    await openCoach(t, coachApp(), Routes.student('l1'));
+    expect(
+      readAloud(t),
+      contains(
+        'Tue 8 Dec / 4:00 to 5:00 pm / Bishan court 2 / S\$76.12 earned, button',
+      ),
+    );
+  });
+
+  _hear('booking: the time and its price are told, before Next', (t) async {
+    await openStudent(t, studentApp(), Routes.studentBook('daniel-reyes'));
+    await _tap(t, '7:00 am');
+    final heard = readAloud(t);
+    final price = heard.indexOf(
+      '(told) Sun 13 Dec, 7:00 to 8:00 am / 1 h, S\$80',
+    );
+    expect(price, isNonNegative, reason: '$heard');
+    expect(heard[price + 1], 'Next, button');
+  });
+
+  _hear('cancelling: another reason tells who is charged', (t) async {
+    await openCancelSheet(t);
+    expect(
+      readAloud(t),
+      contains(startsWith("(told) Priya isn't charged. The S\$80 hold")),
+    );
+    expect(readAloud(t), contains('Sick, button'));
+    expect(readAloud(t), isNot(contains(startsWith('(no words)'))));
+    await _tap(t, 'Weather');
+    expect(
+      readAloud(t),
+      contains(startsWith('(told) Priya is charged S\$80 and gets 1 h')),
+    );
+  });
+
+  _hear('New lesson: the price and what is odd about it are told', (t) async {
+    await openCoach(t, coachApp(), Routes.lessonLink);
+    expect(
+      readAloud(t),
+      containsAll([
+        '(told) S\$80 / No distance charge.',
+        '(told) Outside your weekly hours.',
+        'Lisa Moh / Parent of Chloe · 9 this year, button',
+      ]),
+    );
+  });
+
+  _hear('Moving a lesson: the week is told when it changes', (t) async {
+    await openCoach(t, coachApp(), Routes.reschedule('l1'));
+    expect(readAloud(t), contains('(told) Sun 13 to Sat 19 Dec'));
+  });
+
+  _hear('Invite: what is missing is told', (t) async {
+    await openCoach(t, coachApp(), Routes.invite);
+    await _tap(t, 'Add student');
+    expect(
+      readAloud(t),
+      contains('(told) Type the name and the mobile number.'),
+    );
+  });
+
+  _hear("a page that can't load tells it", (t) async {
+    final app = studentAppWith(
+      (o) => o.path.endsWith('/card') ? errorReply(500, 'fault') : null,
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.studentCard);
+    await t.pumpAndSettle();
+    expect(readAloud(t), contains("(told) Couldn't load your card."));
+  });
+}

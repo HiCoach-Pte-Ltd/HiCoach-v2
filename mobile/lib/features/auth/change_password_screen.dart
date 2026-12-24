@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -10,6 +9,7 @@ import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 
 /// "Change password", from the coach's Settings and the student's Account
@@ -60,7 +60,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       // As for the WhatsApp number: the router reads the session again first.
       await WidgetsBinding.instance.endOfFrame;
       if (mounted && stillOpen(this)) {
-        context.canPop() ? context.pop() : context.go(widget.back);
+        leaveSaved(context, widget.back);
       }
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;

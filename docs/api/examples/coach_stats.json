@@ -51,7 +51,8 @@
         "percent": 25
       }
     ],
-    "note": "Your average month is 58%"
+    "note": "Your average month is 58%",
+    "opens": null
   },
   "rest": {
     "title": "Rest of December",

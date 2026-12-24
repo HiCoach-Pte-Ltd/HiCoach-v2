@@ -63,7 +63,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -182,12 +182,7 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (mounted) setState(() => _error = unreadableAnswer);
     }
   }
 
