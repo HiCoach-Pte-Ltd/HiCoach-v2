@@ -376,6 +376,8 @@ module Oracle
       if p.payout == "upfront"
         wrong!("#{who}: paid upfront #{paid}, not #{total}") if paid != total
       else
+        # Expired credit the coach had been paid for goes back too when HiCoach removes the coach (M158).
+        paid += by["package_paid_back"].to_i
         gone = b.expires_on < now.to_date - 1
         expected = Rational(total * used, b.minutes)
         wrong!("#{who}: #{used} of #{b.minutes} min used, worth #{expected.to_f.round}, and the coach got #{paid}") if !gone && b.paid_back_minutes.zero? && p.expired_minutes.zero? && @outage_ends < now - 2.hours && (paid - expected).abs > b.credit_uses.size + p.hours.to_i + 1
@@ -452,7 +454,22 @@ module Oracle
     end
   end
 
+  # An hour of a package can go from lesson to lesson, and come back for 4 weeks when the coach cancels after its last day
+  # (M158). However it went, no more is taught, booked or left to book with than was paid for.
+  def check_paid_minutes
+    back = CreditBatch.where.not(kept_from_id: nil).includes(:credit_uses).group_by(&:kept_from_id)
+    CreditBatch.where(source: "package").where.not(package_purchase_id: nil).includes(:credit_uses).find_each do |b|
+      parts = [ b, *back[b.package_purchase_id] ].map do |x|
+        free = x.expires_on >= now.to_date ? x.left_minutes : 0
+        [ x.source, x.credit_uses.reject(&:returned?).map { [ _1.status, _1.minutes, _1.lesson_id ] }, x.paid_back_minutes, free ]
+      end
+      there = parts.sum { |_, uses, paid_back, free| uses.sum { _1[1] } + paid_back + free }
+      wrong!("package #{b.package_purchase_id} (#{@by_id[b.payer_id]&.name}): #{b.minutes} min were paid for, and #{there} are taught, booked, paid back or left: #{parts}") if there > b.minutes && (@paid_minutes_told ||= Set.new).add?(b.id)
+    end
+  end
+
   def check_credit
+    check_paid_minutes
     check_on_again
     check_weather_credit
     check_credit_with_the_bank

@@ -79,6 +79,25 @@ class NotDeclinedTest < ActiveSupport::TestCase
     end
   end
 
+  # His bank took it where it should have held it, and Airwallex's message hasn't come: HiCoach hears of it as Sarah accepts.
+  test "Marcus's bank took the money and nobody has heard yet: Sarah has the lesson at her first press, on her own card, and he has credit" do
+    open_link
+    with_payments do |bank|
+      intent = Payments::Approval.new(@link.first_lesson, marcus, now: now).start.fetch(:intent_id)
+      bank.approve(intent)
+      bank.capture(intent, 8000)
+
+      assert_equal :confirmed, accept(sarah).status
+      assert_equal [ sarah.id, "confirmed" ], @link.first_lesson.reload.then { [ _1.payer_id, _1.status ] }
+      assert_equal [ [ sarah.id, 8000 ] ], held
+      assert_equal [ [ marcus.id, 60 ] ], CreditBatch.where(coach_profile: daniel).pluck(:payer_id, :minutes)
+      assert_equal 1, Notification.where(user: marcus, kind: LessonLinks::MoneyBack::KIND).count
+      assert_equal [ [ intent, 8000 ] ], bank.captured
+    end
+  end
+
+  def held = CardPayment.where(status: "held").pluck(:payer_id, :amount_cents)
+
   # Saving another card ends the permission on the old one, so its bank says no from then on.
   def new_card
     sarah.payment_cards.active.each { _1.update!(status: "replaced", replaced_at: now) }

@@ -39,6 +39,19 @@ class PaymentsApprovalUnheardTest < ActiveSupport::TestCase
     assert_equal [ [ first, "held" ] ], payments
   end
 
+  test "pressed twice at once: one screen opens, and the other payment is cancelled" do
+    lesson
+    made = @bank.method(:start_payment)
+    second = nil
+    pressed_twice = lambda do |**asked|
+      made.call(**asked).tap { second ||= (second = :pressed) && start }
+    end
+    refused = @bank.stub(:start_payment, pressed_twice) { assert_raises(Requests::Refused) { start } }
+    assert_equal "card_hold_unavailable", refused.code
+    first = (payments.map(&:first) - [ second ]).sole
+    assert_equal [ [ [ first, "released" ], [ second, "needs_action" ] ], [ first ] ], [ payments, @bank.released ]
+  end
+
   test "the same for a lesson that is owed: the hold pays for it, once, and the coach earns S$76.12" do
     owed = owed_lesson
     first = start

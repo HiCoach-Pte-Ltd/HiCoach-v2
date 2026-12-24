@@ -735,7 +735,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
   either_order("a link, and Ann's bank has approved", happens: LINK + [ "Airwallex's message" ], with: CONFIRMS + [ "Airwallex's message" ],
                                                       at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link(bank: :held) }
   either_order("a link, and Ann's bank took the money", happens: LINK + [ "Airwallex's message" ], with: CONFIRMS + [ "Airwallex's message" ],
-                                                        at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link(bank: :taken) }
+                                                        at: "2027-01-05 09:00", ends: "2027-01-07 13:00",
+                                                        but: { [ "Ben confirms", "Ann picks another place" ] => "Ann's S$10 for the trip goes back to her card either way; only the reason staff read differs" }) { a_link(bank: :taken) }
 
   # --- a package link two people have open ---------------------------------------------------------------------------
 

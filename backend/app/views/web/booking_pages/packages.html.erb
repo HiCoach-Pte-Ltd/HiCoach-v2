@@ -20,6 +20,8 @@
   <% if state == :stopped %>
     <p class="web-error" role="alert"><%= @offered.line %></p>
     <%= render "web/shared/message_hicoach" %>
+  <% elsif state == :closed %>
+    <div class="web-empty"><p class="web-empty-text" role="status"><%= @offered.line %></p></div>
   <% elsif state == :none %>
     <%# No dead end: what the coach does offer, and Message below. %>
     <div class="web-empty"><p class="web-empty-text"><%= @offered.line %></p></div>

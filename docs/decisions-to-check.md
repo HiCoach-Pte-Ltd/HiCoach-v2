@@ -1021,6 +1021,12 @@ All of these are merged, except where it says "not merged yet".
   taken early for a lesson of S$80, so S$40 more. Before, the lesson could end half paid.
 - **M137. Money for a package that Airwallex holds and never takes** (#951). HiCoach lets it go after one day, tells the
   student and emails staff.
+- **M252. An hour of credit that was there twice** (#1867, repaired on 24 Dec). Daniel's holiday cancels a lesson that Sarah booked with 1 hour of her 3.
+  She books a 3-hour lesson with all of them. After the credit's last day Daniel cancels that one, and its 3 hours come back for 4 weeks (M158). When he
+  then took the holiday away, the first lesson got its hour as well, so Sarah had 4 hours for 3. Now that lesson takes one of the 3 hours that came
+  back. If they are booked by then, it goes on her card, and she reads "S$80 is charged to your card when it ends."
+- **M253. "Charge it after all" named the wrong sum** (#1867, repaired). An hour had come back after a no-show, and Sarah had booked another lesson with it.
+  Staff then read S$0 for the card, and pressing it charged S$80. Now they read S$80 before they press.
 
 ## Money questions that were left open
 
@@ -1515,6 +1521,8 @@ All of these are merged, except where it says "not merged yet".
   hers, and let them go on Wednesday at 8 pm, an hour after the deadline. Her bank wants her to approve the payment.
   - She gets until 12 hours before the lesson, here Thursday, 7 am, as when Airwallex can't be reached (M155).
   - No extra time: the lesson is cancelled at once, free. She isn't asked, and reads that she should check her card. It is written like this.
+  The same answer covers a payment that the bank had already asked her to approve: while the cards are stopped her page says that it can't be
+  approved, and when they are on again her time is over and the lesson is cancelled.
   Recommended: until 12 hours before. The stop wasn't her doing. Rare. Not built.
 - **M250. HiCoach still holds S$30 of a payment, and then refunds S$30 because the bank asks.** S$80 was taken for Marcus's place in a class that costs S$50, and Daniel gets S$47.20 of it. The other S$30 couldn't be
   sent back to the card, so HiCoach still has it. Then the bank asks about the payment, and HiCoach refunds S$30.
@@ -1913,6 +1921,8 @@ All of these are merged, except where it says "not merged yet".
   to take the money back. On the lesson's page Lisa now reads "S$130 charged to Dan's card, S$130 taken back by the bank". So she learns about something
   between Dan, his bank and HiCoach. The same goes for money that Dan's bank took early and that paid for nothing: before the lesson Lisa also reads
   "HiCoach is asked to settle the other S$80". Recommended: Lisa reads only "S$130 charged to Dan's card", and Dan goes on reading all of it. No amount changes.
+  Your answer also covers one more line. When the coach cancels while Dan's bank has the money for an hour that comes back for 4 weeks (M158), Lisa still reads
+  "1 of Dan's credits refunded", which isn't true then.
   Nothing is changed until you answer.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
@@ -3553,7 +3563,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   Schedule's weeks a holiday's dashed block has no word on it; the line under the weeks says what it is.
 - **S527. A phone that is turned on its side** (#1753) starts Schedule, Students and the other tabs from the first row again. What was typed in a search stays.
 - **S528. "Your card was declined", only when a bank said no** (24 Dec 2026). Two people accept one lesson link at the same
-  moment: the one who misses it reads that the link has closed. Somebody changes their card in another tab while they pay
+  moment: the one who misses it reads that the link has closed. If the other isn't
+  booked yet at that moment, they are told to try again in a minute. Somebody changes their card in another tab while they pay
   for a package: nothing is bought, and they read that their card changed and to try again. What is charged is the same.
 - **S529. The apps on an iPad** (#1774). The iPad's own share sheet opens from the button that was tapped. Suggested times stay two to a row, as on a phone. The question before a withdrawal is no wider than the app's other questions.
 - **S530. Back on an Android phone** (#1790). While the pop-up of waiting requests is open, Back closes the pop-up and never the page behind it. On "Unlock your phone to use HiCoach.", Back leaves the app.
@@ -3618,17 +3629,28 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S582. A coach who opens Packages while setting up** (#1834). The rate they typed is saved first. With no rate typed, the page asks for one, and "Continue" goes on once it is set.
 - **S583. Places found while typing** (#1834). The page scrolls until they show, everywhere in the app.
 - **S584. An hour of credit with a coach whom HiCoach removed** (#1833). The lesson's page says "can't be used: Daniel is no longer on HiCoach", and no longer until when to book with it. Whether she gets money for it is M246.
+- **S585. Two people on one lesson link, as the first one's bank screen opens.** If the second gets the lesson in that moment, the first
+  one's screen no longer opens, and they are told to try again in a minute. Before, their bank could take the money for nothing.
+- **S586. A price rise pressed again after midnight** (#1861, about money). The first press was saved and its answer got lost. The second press now shows what was saved. It said to pick a later day. Nobody pays anything else or from another day, and nobody is told twice. Any other rise still needs its 14 days.
+- **S587. A holiday that has started, removed twice** (#1861). The second press reads as removed, or "That holiday isn't on your list any more." on hicoach.app. It said that the holiday was over.
+- **S588. A chat page on hicoach.app after signing out** (#1859, about privacy). It can't go live again once that browser has signed out. For up to a minute it still could.
+- **S589. A lesson cancelled while the bank has the payment for its package** (#1866, #1869). The coach reads "Sarah's 1 h of credit didn't come back, because the bank took back the payment for it". Sarah reads "Your 1 h of unused credit can't be booked: your bank took back the payment for the package." If HiCoach wins, both read "1 credit refunded". A child's other parent reads what they read before (P57).
+- **S590. "HiCoach settles the other S$80 with Sarah"** (#1866) also shows on the coach's page beside a refund or a question from the bank. It is left out while the bank has some of that money.
+- **S591. "HiCoach is asked to settle the other S$80"** (#1869), on the payer's page, leaves out what their bank has taken back. If the bank took S$40 of it, it reads "the other S$40".
+- **S592. "Close HiCoach" says what is shut as a list** (#1856): "Anything new, signing in, card holds and charges".
+- **S593. After accepting a lesson link on hicoach.app** (#1858), somebody whose phone gets no notices reads "You can find this lesson later at hicoach.app, under Lessons." It asked them to sign in, and they were signed in.
+- **S594. A double tap doesn't answer a question in the middle of the screen** (#1860). For the first 0.3 seconds a press on it does nothing. That holds for eleven questions, "Withdraw" among them, and for the calendar for picking a day.
+- **S595. A package whose payment the bank took back** (#1862). Until the credit's last day the student's Packages screen says "Your 9 h of unused credit can't be booked: your bank took back the payment for the package." The coach's card for a lesson booked with it shows no bar and offers no new package.
+- **S596. How long you have to approve a class place** (#1863): "Approve it by 9:00 am, or you don't get the place." It says the time of day, not "15 minutes".
+- **S597. While HiCoach is closed, no page offers what is then refused** (#1868, #1870). In place of the button people read, for example, "You can pay it once HiCoach is open again." With the cards stopped, Home and a class's page leave out the payments that the bank still wants approved. The lesson's page and "Your card" still say how it stands. Booking, joining a class and accepting a lesson link are still offered, and answer when the button is pressed.
+- **S598. A lesson link that closes while you are at your bank** (#1873), because somebody else accepted it. You read "This link has closed: it can't be accepted or declined any more.", and what became of money your bank took. Home in the app also keeps the button "Your packages" while a bank has a package's payment, so that you find out why the credit can't be booked.
 
 ### Seen on 24 Dec, and left for now
 
 Nothing here needs an answer.
 
 - When a refund fails late and money that staff had already settled comes back on their list (#1846), staff get no email about it. It is on the Disagreements page.
-- The page "Close HiCoach" says "What is shut: Nothing new". That can be read as "nothing is shut". "Anything new" would be clearer.
-- Somebody who joins a class and doesn't approve the payment within 15 minutes is let go. The page where they approve doesn't say how long they have.
-- Somebody who accepts a lesson link on hicoach.app while signed in still reads "To see this lesson again, sign in at hicoach.app."
 - A family with two children in one class gets two reminders, one for each child.
-- A double tap may also close a window in the middle of the screen. S572 covers only the sheets that come up from below. This was read in the code and not tried.
 
 ## Design findings
 
