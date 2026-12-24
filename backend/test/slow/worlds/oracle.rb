@@ -335,6 +335,8 @@ module Oracle
     wrong!("#{who}: a report made before the class was accepted with nobody's answer") if yes && yes.stopped_at.nil? && yes.answered_by_id.nil?
     return false if g.status != "open"
     stop = yes ? yes.stopped_at || g.starts_at : @facts[:class_rain][g.id]
+    # The coach agreed that they missed the class while it waited, and staff then decided that they were there: it counts now (M244).
+    stop ||= reports.find { _1.status == "closed" && _1.stopped_at }&.stopped_at if g.places.any? { _1.no_show_report&.status == "overruled" }
     wrong!("#{who}: rain should have stopped it at #{stop.inspect}, not #{g.weather_stopped_at.inspect} (#{reports.map(&:status)})") if stop != g.weather_stopped_at && !(defined?(DbFault) && stop.nil?)
     false
   end
