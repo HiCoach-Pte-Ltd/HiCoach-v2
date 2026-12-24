@@ -72,11 +72,11 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     assert_not Notification.exists?(kind: "lesson_link_sent")
   end
 
-  test "the card follows the lesson: confirmed, then cancelled" do
+  test "the card follows the lesson: accepted, then cancelled" do
     post_at("/lesson_card", **lesson_form)
     lesson = LessonLink.sole.first_lesson
     lesson.update!(status: "confirmed")
-    assert_equal %w[confirmed Confirmed], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
+    assert_equal %w[confirmed Accepted], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
 
     lesson.update_columns(status: "cancelled")
     assert_equal %w[closed Cancelled], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
