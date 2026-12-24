@@ -86,7 +86,7 @@ module Admin
       Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     private
