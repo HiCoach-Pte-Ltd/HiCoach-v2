@@ -28,7 +28,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 |---|---|---|
 | 400 | `bad_request` | A required parameter is missing |
 | 401 | `unauthorized` | No token, or the token is invalid or signed out |
-| 401 | `sign_in_ran_out` | The token is HiCoach's, and its 30 days have run out. Sign the person out and show `error.message` on the sign-in screen |
+| 401 | `sign_in_ran_out` | The token is HiCoach's, and its 30 days have run out, or the password was changed since. Sign the person out and show `error.message` on the sign-in screen |
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 401 | `account_switched_off` | The token belongs to an account HiCoach has switched off. Every endpoint that needs a sign-in answers this, from the next request on. Sign the person out and show `error.message` on the sign-in screen. Switching off deletes every token the account had: once the account is switched on again an old token gets the plain `401 unauthorized`, and the person signs in afresh |
