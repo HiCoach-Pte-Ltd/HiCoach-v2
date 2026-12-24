@@ -510,9 +510,9 @@ module Coach
       first = @lesson.payer ? Copy.first_name(@lesson.payer.name) : "the new student"
       ends_at = link.first_lesson.ends_at
       LessonLinks::Share.call(link).merge(
-        waiting_line: "Waiting for #{who} to confirm",
-        lines: [ "Other students can still book this time until #{first} confirms.",
-                 "If #{first} hasn't confirmed by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
+        waiting_line: "Waiting for #{who} to accept",
+        lines: [ "Other students can still book this time until #{first} accepts.",
+                 "If #{first} hasn't accepted by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
                  "the link closes." ]
       )
     end
