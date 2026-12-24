@@ -39,6 +39,8 @@ Rails.application.routes.draw do
         post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
+        # A parent takes over the login of one of the old app's students under 18 (Identity::ParentTakesOver).
+        post :parent
       end
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
@@ -462,6 +464,8 @@ Rails.application.routes.draw do
       end
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
+        # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
+        delete :parent_question, on: :member
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
@@ -571,6 +575,7 @@ Rails.application.routes.draw do
     get "account/whatsapp", to: "accounts#edit_whatsapp"
     post "account/whatsapp", to: "accounts#update_whatsapp"
     post "account/name", to: "accounts#name"
+    post "account/parent", to: "accounts#parent"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.

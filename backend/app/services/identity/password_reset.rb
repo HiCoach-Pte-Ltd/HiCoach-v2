@@ -80,7 +80,7 @@ module Identity
       raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
     end
 
-    # Closes the chats open in the sign-ins that just ended. The reset already stands, so one that can't be
+    # Closes the chats open in the sign-ins that just ended. What ended them already stands, so one that can't be
     # closed is reported and stops nothing.
     def self.cut_live(user)
       Chat::Live.cut(user)
@@ -95,6 +95,6 @@ module Identity
     rescue StandardError => e
       Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
     end
-    private_class_method :resettable?, :cut_live
+    private_class_method :resettable?
   end
 end

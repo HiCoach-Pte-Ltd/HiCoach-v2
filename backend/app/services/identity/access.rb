@@ -52,12 +52,18 @@ module Identity
     # Every account its own person closed.
     def self.closed = User.where.not(closed_at: nil)
 
-    # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good: the app's tokens
-    # are deleted (and each one's phone with it), and a browser's sign-in is older than
-    # sign_ins_ended_at (stamp). Call it holding a lock on the user's row. Not `update!`: an account
-    # moved from v1 that breaks some newer rule can still be shut.
+    # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good. Call it holding a
+    # lock on the user's row. Not `update!`: an account moved from v1 that breaks some newer rule can
+    # still be shut.
     def self.shut!(user, by, now:)
-      user.update_columns(by => now, sign_ins_ended_at: now, updated_at: now)
+      user.update_columns(by => now)
+      end_sign_ins!(user, now: now)
+    end
+
+    # Ends every sign-in the account has: the app's tokens are deleted (and each one's phone with it),
+    # and a browser's sign-in is older than sign_ins_ended_at (stamp).
+    def self.end_sign_ins!(user, now:)
+      user.update_columns(sign_ins_ended_at: now, updated_at: now)
       user.allowlisted_jwts.delete_all
     end
 
@@ -131,8 +137,8 @@ module Identity
     end
 
     # What a sign-in handed out earlier is checked against (a browser cookie): it changes when the
-    # account is switched off and doesn't change back, so switching on again revives no old sign-in.
-    # nil for an account that was never switched off here.
+    # account's sign-ins are ended (switched off, closed, taken over by a parent) and doesn't change
+    # back, so switching on again revives no old sign-in. nil while none were ever ended.
     def self.stamp(user) = user.sign_ins_ended_at&.to_i
   end
 end

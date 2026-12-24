@@ -1608,6 +1608,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.datetime "card_permissions_ended_at"
     t.datetime "closed_at"
     t.datetime "inactive_told_at"
+    t.boolean "parent_needed", default: false, null: false
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
