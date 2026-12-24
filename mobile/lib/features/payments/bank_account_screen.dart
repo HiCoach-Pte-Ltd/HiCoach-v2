@@ -75,9 +75,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
 
     final current = page.currentLine;
     if (current != null) {
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
+      final sure = await showHcDialog<bool>(
+        context,
+        (context) => AlertDialog(
           scrollable: true,
           title: HcDialogWords('Replace your $current?'),
           content: const HcDialogWords(
