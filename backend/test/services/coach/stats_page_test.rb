@@ -166,7 +166,7 @@ module Coach
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"),
                                        location_name: "Farrer Park", capacity: 4, rates: { "1" => 5_000 }, status: "cancelled", cancelled_reason: "coach",
                                        cancelled_at: t("2026-12-04 09:00"))
-      assert_equal "Group classes count in the hours above, not in the numbers from here down.", stats[:lessons][:note]
+      assert_equal "Group classes count in your open hours and in busy and empty hours, but not in the other numbers on this page.", stats[:lessons][:note]
       assert_equal %w[0 0 0], stats[:lessons][:rows].map { _1[:line] }
       assert_nil stats("2026-11")[:lessons][:note]
 
@@ -190,7 +190,7 @@ module Coach
 
       GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"),
                          location_name: "Farrer Park", capacity: 4, rates: { "1" => 5_000 })
-      assert_equal "Group classes count in the hours above, not in the numbers from here down. 10 pm to 10 am doesn't count in your answer time, unless you answer at night.", stats[:lessons][:note]
+      assert_equal "Group classes count in your open hours and in busy and empty hours, but not in the other numbers on this page. 10 pm to 10 am doesn't count in your answer time, unless you answer at night.", stats[:lessons][:note]
     end
 
     test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do
