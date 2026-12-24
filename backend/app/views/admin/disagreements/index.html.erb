@@ -113,6 +113,7 @@
         <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
       <% end %>
       <%= charged_words(lesson) %> ·
+      <%= "#{Copy.money(lesson.unpaid_charge.amount_cents)} not paid yet · " if lesson.unpaid_charge && !lesson.unpaid_charge.paid? %>
       <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if !place && lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
       <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
     </p>

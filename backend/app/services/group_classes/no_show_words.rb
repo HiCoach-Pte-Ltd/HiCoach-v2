@@ -52,7 +52,7 @@ module GroupClasses
       when "waiting"
         who = @report.reported_by_id == user.id ? "You" : reporter
         "#{who} reported that #{coach} didn't show up#{" for #{student}" unless own?(user)}. #{coach} can answer until #{@report.answer_by_words}. " \
-          "If #{coach} doesn't, #{nothing_charged(user)}."
+          "If #{coach} doesn't, #{@place.monthly || free? ? nothing_charged(user) : 'nobody pays for this class'}."
       when "declined"
         return if @place.disagreement&.refunded?
 

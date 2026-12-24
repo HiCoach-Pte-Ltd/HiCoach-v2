@@ -106,6 +106,16 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes text, "nothing charged to a card"
   end
 
+  test "a lesson whose card said no shows what is still owed, until it is paid" do
+    sign_in_staff
+    disagreement
+    assert_not_includes page, "not paid yet"
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lesson.payer, amount_cents: 8000, reason: "declined")
+    assert_match(/nothing charged to a card ·\s+S\$80 not paid yet ·/, page)
+    owed.update!(paid_at: Time.current, paid_to: "hicoach")
+    assert_not_includes page, "not paid yet"
+  end
+
   test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
     sign_in_staff
     disagreement

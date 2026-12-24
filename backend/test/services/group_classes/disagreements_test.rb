@@ -175,7 +175,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal [ [ daniel, "Priya added photos or PDFs about #{clinic}." ] ], told("lesson_disagreement_files_added")
       assert_equal [ [ priya, "Daniel sent their side about your place in #{clinic}. HiCoach has both sides and decides next." ] ], told("lesson_disagreement_answered")
       decide("refunded-60", on: place(:priya))
-      assert_equal "HiCoach looked into it. Priya no longer owes S$50 for this class, so it pays you nothing.", page("coach", on: place(:priya)).line
+      assert_equal "HiCoach looked into it. Priya no longer owes S$50 for this class, so you aren't paid that.", page("coach", on: place(:priya)).line
       assert_equal "HiCoach looked into it. You don't owe anything for this class any more.", page("student", viewer: priya, on: place(:priya)).line
     end
   end
