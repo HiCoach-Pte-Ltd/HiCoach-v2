@@ -158,6 +158,8 @@ Rails.application.routes.draw do
           post :setup
           post :pay
         end
+        # "Payments" as on hicoach.app/account/payments (Student::PaymentHistory).
+        get "payments", to: "payment_histories#show", format: false
         # Approving a payment with the bank, as on hicoach.app/account/pay/<lesson> and /account/pay/class/<place>
         # (Api::V1::Student::PaymentsController).
         scope "payments/:kind/:id", controller: "payments", constraints: { kind: /lessons|class_places/ } do
@@ -678,6 +680,8 @@ Rails.application.routes.draw do
     post "account/close", to: "account_closures#create"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
+    # What the login paid and what came back, by the day (Student::PaymentHistory).
+    get "account/payments", to: "home#payments", as: :student_payments_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
     post "account/card/pay", to: "cards#pay"

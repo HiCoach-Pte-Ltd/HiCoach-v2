@@ -25,7 +25,7 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_matches_example "student_account.json", body
-    assert_equal %w[name card children holidays google_calendar whatsapp], body.keys
+    assert_equal %w[name card payments children holidays google_calendar whatsapp], body.keys
     assert_equal "Lisa Moh", body["name"]
     assert_equal({ "label" => "Your card", "line" => "Visa ending 4242", "api_path" => "/api/v1/student/card",
                    "browser_line" => "The app can't open the card form in a browser. Add or change your card on hicoach.app.",
