@@ -44,7 +44,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sam = sign_in_approver
     lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80.00" }
-    assert_equal "This lesson has nothing to give back.", flash[:alert]
+    assert_equal "This lesson is on, so it isn't marked. If its money went back already, tell Joshua: nobody pays for the lesson now.", flash[:alert]
     NoShows::Report.new(lisa, lesson, now: t("2026-12-10 10:20")).call
     NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
     get admin_unpaid_lessons_path
@@ -100,6 +100,18 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     OldAppRefund.create!(lesson: cancelled, amount_cents: 8000, given_back_at: Time.current, given_back_by: users(:lisa))
     get admin_unpaid_lessons_path
     assert_includes response.body, "Unpaid (1)"
+  end
+
+  test "one that is on again since the page was opened isn't marked, and staff read what to do" do
+    travel_to t("2026-12-14 08:00")
+    sign_in_approver
+    lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-18 10:00"), ends_at: t("2026-12-18 11:00"))
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80.00" }
+    assert_equal "This lesson is on, so it isn't marked. If its money went back already, tell Joshua: nobody pays for the lesson now.", flash[:alert]
+    assert_empty OldAppRefund.all
+    lesson.update_columns(paid_in_old_app: false, status: "cancelled")
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80.00" }
+    assert_equal "This lesson has nothing to give back.", flash[:alert]
   end
 
   # A class on Wed 16 Dec, 8 to 9 am, that needs 2 and has Marcus alone; its check at 8 pm the evening before never ran.

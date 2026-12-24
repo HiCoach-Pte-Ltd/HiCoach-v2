@@ -7,13 +7,19 @@ module Admin
       approver!
       cents = self.cents(text_param(:amount))
       lesson = Lesson.find(params[:lesson_id])
-      # The lesson's lock, so two presses make one mark.
-      made = lesson.with_lock do
+      # The coach's lock, so two presses make one mark, and the coach's holiday isn't taken away in the same moment.
+      made = CoachLock.with(lesson.coach_profile) do
         lesson.old_app_refunds.create!(amount_cents: cents, given_back_at: Time.current, given_back_by: current_staff) if Lesson.old_app_to_give_back.exists?(lesson.id)
       end
       return back(notice: "#{Copy.money(cents)} is marked as given back to #{lesson.payer.name}.") if made
 
-      first = lesson.old_app_refunds.standing.first or raise Refused, "This lesson has nothing to give back."
+      first = lesson.old_app_refunds.standing.first
+      # Put on again since they opened the page: the coach or the student took a holiday away (Holidays::Change).
+      if first.nil? && lesson.paid_in_old_app && %w[confirmed completed].include?(lesson.reload.status)
+        raise Refused, "This lesson is on, so it isn't marked. If its money went back already, tell Joshua: nobody pays for the lesson now."
+      end
+      raise Refused, "This lesson has nothing to give back." unless first
+
       back(notice: "Already marked: #{Copy.money(first.amount_cents)}, by #{first.given_back_by.name} on #{sg_time(first.given_back_at)}.")
     rescue Refused => e
       back(**refusal(e))
