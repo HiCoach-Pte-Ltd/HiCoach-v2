@@ -123,6 +123,25 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a morning class, and staff had stopped the cards 24 hours before it: Marcus is told he has until 7 pm the evening before" do
+    group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-20 09:00"))
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: t("2026-12-21 18:00"), ended_at: t("2026-12-22 08:10"))
+      2.times { |i| run_job(t("2026-12-22 08:15") + i.hours) }
+      assert_equal "confirmed", place_of(group_class, :marcus).status
+      assert_equal [ t("2026-12-22 08:00"), t("2026-12-22 19:00") ],
+                   told(:marcus, "class_needs_approval").order(:created_at).map { Time.zone.parse(_1.data["approve_by"]) }
+      run_job(t("2026-12-22 19:00"))
+      assert_equal [ "cancelled", "not_approved" ], place_of(group_class, :marcus).values_at(:status, :cancelled_reason)
+      assert_empty fake.captured
+    end
+  end
+
+  # An evening class has no later time: the evening before, those who are paid for are counted.
   test "staff had stopped the cards as the time to approve a place ended: nobody reads that Marcus was late" do
     group_class = make_class(starts_at: "2026-12-23T20:30:00+08:00")
     give_card(users(:marcus))
