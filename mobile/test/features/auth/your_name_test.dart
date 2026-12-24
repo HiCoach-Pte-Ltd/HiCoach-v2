@@ -4,6 +4,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
+import '../../support/page_band.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -39,7 +40,8 @@ void main() {
   ) async {
     final app = nameApp();
     await app.pump(t);
-    expect(find.text('Your name'), findsOneWidget);
+    expectPageBand('Your name');
+    expectSignUpLogo(t);
     expect(find.textContaining('have your name yet'), findsOneWidget);
     // Going elsewhere comes back here.
     app.container.read(routerProvider).go(Routes.schedule);

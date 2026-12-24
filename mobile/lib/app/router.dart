@@ -875,7 +875,6 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentLessons,
         builder: (_, state) => HcTabPage(
-          dark: false,
           child: StudentLessonsScreen(
             history: state.uri.queryParameters['show'] == 'history',
           ),

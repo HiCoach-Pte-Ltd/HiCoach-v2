@@ -902,7 +902,7 @@ void main() {
     // "Share the link" is up, with the message ready.
     expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
     expect(find.text('Message to Lisa'), findsOneWidget);
-    await tapText(t, 'WhatsApp');
+    await tapText(t, 'Send on WhatsApp');
     expect(sharing.opened.single.host, 'wa.me');
     expect(
       sharing.opened.single.queryParameters['text'],

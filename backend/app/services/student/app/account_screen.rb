@@ -1,7 +1,7 @@
 module Student
   module App
     # The app's Account tab (piece A9; drawing design/student/project/Account.dc.html), in the drawing's order:
-    # the person's name, their children, holidays, Google Calendar and the WhatsApp number. Each row's line is
+    # the person's name and the email they sign in with, their children, holidays, Google Calendar and the WhatsApp number. Each row's line is
     # written here, from the services behind hicoach.app's pages. Holidays and Google Calendar name the app's own
     # screens (api_path) and keep hicoach.app's page (web_url) for older app builds. "Your card" is the app's
     # own screen (CardScreen.row; nil while payments are off), and the coach row comes from the login's sides.
@@ -12,11 +12,15 @@ module Student
       end
 
       def call
-        { name: @user.name, card: CardScreen.row(@user), payments: PaymentsScreen.row, children: children, holidays: holidays, google_calendar: calendar,
+        { name: @user.name, email_line: email_line, card: CardScreen.row(@user), payments: PaymentsScreen.row, children: children, holidays: holidays, google_calendar: calendar,
           whatsapp: { label: "WhatsApp number", line: WhatsappNumber.display(@user.whatsapp_number) } }
       end
 
       private
+
+      # Which login this is, for someone with two. The address Apple makes for "Hide My Email" means nothing to the
+      # person whose it is.
+      def email_line = @user.email.end_with?(::Identity::SignInCode::APPLE_RELAY) ? "Signed in with Apple" : @user.email
 
       # The names on one line, "Chloe and Ethan", and each child as "Your children" lists them.
       def children

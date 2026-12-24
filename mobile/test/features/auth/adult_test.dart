@@ -25,7 +25,9 @@ Future<void> _open(WidgetTester t, TestApp app, String provider) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
   await app.pump(t);
-  await t.tap(find.text('Continue with $provider'));
+  final button = find.text('Continue with $provider');
+  await t.ensureVisible(button);
+  await t.tap(button);
   await t.pumpAndSettle();
 }
 
@@ -79,6 +81,7 @@ void main() {
     expect(find.text('Continue with Apple'), findsOneWidget);
     expect(app.requestsTo('POST', _apple), hasLength(1));
 
+    await t.ensureVisible(find.text('Continue with Apple'));
     await t.tap(find.text('Continue with Apple'));
     await t.pumpAndSettle();
     await t.tap(find.text("I'm 18 or over"));

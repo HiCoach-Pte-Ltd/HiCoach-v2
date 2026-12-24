@@ -46,7 +46,9 @@ Future<void> _open(
   String provider = 'Google',
 }) async {
   await app.pump(t);
-  await t.tap(find.text('Continue with $provider'));
+  final button = find.text('Continue with $provider');
+  await t.ensureVisible(button);
+  await t.tap(button);
   await t.pumpAndSettle();
 }
 
@@ -290,6 +292,7 @@ void main() {
     await _open(t, app);
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Continue with Google'));
     await t.tap(find.text('Continue with Google'));
     await t.pumpAndSettle();
     await _type(t, '12345678');

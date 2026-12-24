@@ -247,15 +247,21 @@ void main() {
       expect(find.text('Account'), findsOneWidget);
     });
 
-    testPhone('reads the clock over Home and over the other tabs', (t) async {
+    testPhone("reads the clock over every tab's dark top", (t) async {
       SystemUiOverlayStyle shown() => t.binding.renderViews.first.debugLayer!
           .find<SystemUiOverlayStyle>(const Offset(10, 5))!;
       final app = sidesApp(['student']);
       await app.pump(t);
       expect(shown(), lightStatusBar);
-      await t.tap(find.text('Account'));
-      await t.pumpAndSettle();
-      expect(shown(), darkStatusBar);
+      for (final tab in [
+        Routes.studentLessons,
+        Routes.studentMessages,
+        Routes.studentAccount,
+      ]) {
+        app.container.read(routerProvider).go(tab);
+        await t.pumpAndSettle();
+        expect(shown(), lightStatusBar, reason: tab);
+      }
     });
   });
 

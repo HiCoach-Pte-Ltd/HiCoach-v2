@@ -128,7 +128,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not when the student asked, or while it is owed for" do
+  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not while it is owed for" do
     lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
     cancellation = Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
     lesson.update!(status: "cancelled")
@@ -146,10 +146,42 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
         assert_nil app.call, "nothing can be booked until it is paid"
         owed.destroy!
-        cancellation.update!(reason: "student")
-        assert_nil app.call
+        assert app.call
+      end
+    end
+  end
+
+  test "a lesson the student cancelled offers another, unless it is owed for, either blocked the other, or the coach can't be booked" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
+    Cancellation.create!(lesson: lesson, cancelled_by: lisa, reason: "student", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
+    lesson.update!(status: "cancelled")
+    query = "length=60&wanted=2026-12-16T15%3A00%3A00%2B08%3A00"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(Lesson.find(lesson.id), lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    book = { label: "Book another lesson", address: "/my/coaches/daniel-reyes/book?#{query}" }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
         get "/home/lessons/#{lesson.id}"
-        assert_select "a.web-button", text: "Pick another time", count: 0
+        assert_select "a.web-button[href=?]", "/daniel-reyes?#{query}", text: "Book another lesson"
+        assert_equal book, app.call
+
+        owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        assert_nil app.call, "nothing can be booked until it is paid"
+        owed.destroy!
+
+        chat = Conversation.find_or_create_by!(coach_profile: coach, person: lisa)
+        assert_equal book, app.call
+        %w[coach student].each do |side|
+          Chat::Blocks.block(chat, side)
+          assert_nil app.call, "blocked by the #{side}"
+          get "/home/lessons/#{lesson.id}"
+          assert_select "a.web-button", text: "Book another lesson", count: 0
+          Chat::Blocks.unblock(chat, side)
+        end
+        assert_equal book, app.call
+
+        coach.user.update!(switched_off_at: Time.current)
+        assert_nil app.call, "the coach's account is off"
       end
     end
   end
@@ -889,7 +921,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_equal [ [ "Pick a time" ], [ "Book" ] ], steps
 
         needed = ->(**request) { get("#{PAGE}/money", params: request) && css_select("[data-book-money-line]").sole.then { [ _1.key?("data-card-needed"), _1.text ] } }
-        assert_equal [ false, "Daniel has to accept first. Paid with your credit. Free to cancel until 24 hours before." ], needed.(times: [ sunday ])
+        assert_equal [ false, "Daniel has to accept first. 1 h of your credit is used. Free to cancel until 24 hours before." ], needed.(times: [ sunday ])
         assert_equal [ true, "Daniel has to accept first. 1 h of your credit is used. S$80 is held on your card, not taken. Free to cancel until 24 hours before." ],
                      needed.(times: [ sunday, wednesday ])
         assert needed.(times: [ sunday ], repeat: "1").first

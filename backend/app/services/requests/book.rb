@@ -266,6 +266,9 @@ module Requests
       !@repeat && credit_covers?
     end
 
+    # The minutes of credit it then uses; nil otherwise.
+    def credit_paying = (planned.sum(&:reserved_credit_minutes) if credit_pays?)
+
     # The same for the lessons a weekly request starts with; the card pays for a later one once the credit runs out.
     # Never while payments are off, when no card pays.
     def credit_pays_first? = Payments.on? && !class? && credit_covers?
@@ -274,7 +277,7 @@ module Requests
     Split = Data.define(:credit_minutes, :card_cents)
 
     # For the money line, when credit pays for a part and the card for the rest; nil otherwise, also for a weekly
-    # request (as credit_pays?) and with payments off, when no card pays. Beside a promo code also when the card pays
+    # request (as credit_paying) and with payments off, when no card pays. Beside a promo code also when the card pays
     # nothing: promo_line then says "S$0", never the credit.
     def split
       return if @repeat || !Payments.on?
@@ -288,7 +291,7 @@ module Requests
 
     # What the card pays for packages that renew because this request uses up their credit (Packages::Renewals), or
     # nil. The credit a renewal brings goes to the request's other lessons too, so a small one can renew again. Not
-    # said of a weekly request, as credit_pays?.
+    # said of a weekly request, as credit_paying.
     def renewals
       return if @repeat || planned.sum(&:reserved_credit_minutes).zero?
 

@@ -206,16 +206,21 @@ module Student
     end
 
     # The end of the coach's booking page address that suggests times near this one (BookingPage.suggested), for a
-    # request the coach declined or didn't answer, or a lesson the coach cancelled (for themself, the weather or their
-    # holiday); else nil. Another time for a skipped week is picked on that week's own page (skipped_week) while it can
-    # be, and nothing is booked while this lesson is owed for.
+    # request the coach declined or didn't answer, a lesson the coach cancelled (for themself, the weather or their
+    # holiday), or one the student cancelled, unless either has blocked the other in their chat; else nil. Another time
+    # for a skipped week is picked on that week's own page (skipped_week) while it can be, and nothing is booked while
+    # this lesson is owed for.
     def other_times_query
-      return unless came_to_nothing? || OTHER_TIMES_REASONS.include?(@lesson.cancellation&.reason)
+      return unless came_to_nothing? || cancelled_by_student? || OTHER_TIMES_REASONS.include?(@lesson.cancellation&.reason)
+      return if cancelled_by_student? && Conversation.find_by(coach_profile: coach, person: @user)&.blocked?
       return if skipped_week || skipped_record || owed_line || (@lesson.make_up? && !came_to_nothing?)
 
       BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes)
     end
     OTHER_TIMES_REASONS = %w[coach weather coach_holiday].freeze
+
+    # That button's words. Nobody took the time away from a student who cancelled themself.
+    def other_times_label = cancelled_by_student? ? "Book another lesson" : BookingPage::OTHER_TIMES_LABEL
 
     # A week of a weekly lesson that was skipped, while another time can still be picked for it (SkippedWeeks::Week,
     # whose page picks one): this lesson's own week, or the week a request that came to nothing was for; else nil.
@@ -680,6 +685,8 @@ module Student
 
     # A request the coach declined or didn't answer.
     def came_to_nothing? = @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
+
+    def cancelled_by_student? = @lesson.cancellation&.reason == Lessons::CancelByStudent::KIND
 
     def skipped_record = @lesson.series_weeks.find { _1.status == "skipped" }
 

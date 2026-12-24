@@ -11,7 +11,6 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
@@ -19,6 +18,7 @@ import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/whole_text.dart';
+import '../lesson/sure_sheet.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
@@ -306,25 +306,17 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   Future<void> _delete(CoachPackage package) async {
-    final sure = await showHcDialog<bool>(
+    final sure = await askSure(
       context,
-      (context) => AlertDialog(
-        scrollable: true,
-        title: const HcDialogWords('Delete this package?'),
-        content: HcDialogWords(
-          'No one can buy ${package.title} again, and it stops renewing by '
-          'itself. Students who already bought it keep their credit.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          const HcDangerAnswer('Delete'),
-        ],
+      SureSheet(
+        title: 'Delete this package?',
+        line:
+            'No one can buy ${package.title} again, and it stops renewing by '
+            'itself. Students who already bought it keep their credit.',
+        label: 'Delete',
       ),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     await _send(() => ref.read(packagesProvider.notifier).remove(package.id));
   }
 

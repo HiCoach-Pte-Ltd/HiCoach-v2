@@ -283,10 +283,11 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
         ),
       );
     } else if (state.hasError && !signedOut) {
-      body = (_) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: HcNotLoaded(
+      body = (_) => ListView(
+        padding: const EdgeInsets.all(HiCoachShape.margin),
+        children: [
+          const SizedBox(height: HiCoachShape.space40),
+          HcNotLoaded(
             error: error,
             failed: error is ApiError && error.status >= 400
                 ? error.message
@@ -295,7 +296,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
             wayOnLabel: 'Go to your messages',
             wayOn: Routes.studentMessages,
           ),
-        ),
+        ],
       );
     } else {
       body = (_) => Center(

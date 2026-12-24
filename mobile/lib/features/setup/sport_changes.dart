@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/layout/wide_layout.dart';
+import '../lesson/sure_sheet.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
 
@@ -33,30 +33,18 @@ Future<bool> confirmStopTeaching(
   BuildContext context,
   CoachSport sport, {
   required bool only,
-}) async {
-  final sure = await showHcDialog<bool>(
-    context,
-    (context) => AlertDialog(
-      scrollable: true,
-      title: HcDialogWords('Stop teaching ${sport.name}?'),
-      content: HcDialogWords(
-        [
-          'Students can no longer book ${sport.name} with you, and your '
-              '${sport.name} packages are deleted.',
-          if (only) "It's your only sport, so add the one you teach next.",
-        ].join(' '),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep it'),
-        ),
-        HcDangerAnswer('Stop teaching ${sport.name}'),
-      ],
-    ),
-  );
-  return sure ?? false;
-}
+}) => askSure(
+  context,
+  SureSheet(
+    title: 'Stop teaching ${sport.name}?',
+    line: [
+      'Students can no longer book ${sport.name} with you, and your '
+          '${sport.name} packages are deleted.',
+      if (only) "It's your only sport, so add the one you teach next.",
+    ].join(' '),
+    label: 'Stop teaching ${sport.name}',
+  ),
+);
 
 /// Stops teaching [sport]. Answers why it was refused, for [page] to say, or
 /// null.

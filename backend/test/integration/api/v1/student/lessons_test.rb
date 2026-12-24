@@ -65,9 +65,19 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     waiting = home["waiting_for_coach"].sole
     assert_equal [ asked.id, "Tennis with Daniel", "Lisa", "7:30 pm", nil, "Waiting for Daniel" ],
                  waiting.values_at("id", "title", "who", "time", "line", "status")
+    assert_equal [ [ "booked", "Sat 2 Jan" ] ], home["coming_up"].map { _1.values_at("state", "day") }, "not the one Daniel asked to move"
     coach = home["coaches"].sole
     assert_equal [ "daniel-reyes", "Daniel Reyes", "Daniel", [ "3 h of credit until 1 Oct 2027" ] ],
                  coach.values_at("slug", "name", "first_name", "credit_lines")
+  end
+
+  test "Home lists the first three lessons after the next one" do
+    [ "2026-12-14 17:00", "2026-12-15 17:00", "2026-12-16 17:00" ].each do |at|
+      create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t(at), ends_at: t(at) + 1.hour)
+    end
+    home = ask("home")
+    assert_equal today.id, home["next_lesson"]["id"]
+    assert_equal [ "Mon 14 Dec", "Tue 15 Dec", "Wed 16 Dec" ], home["coming_up"].map { _1["day"] }
   end
 
   test "Lessons lists everything to come once, by date, with what is asked, skipped or waited for" do

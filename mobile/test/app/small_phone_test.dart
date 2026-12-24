@@ -312,7 +312,9 @@ Future<void> _press(WidgetTester t, Finder what) async {
 /// [what] can be brought where a finger reaches it.
 Future<void> _reach(WidgetTester t, Finder what) async {
   if (what.evaluate().isEmpty) {
-    await t.scrollUntilVisible(what, 200);
+    // The list, under a top that scrolls away with it.
+    final list = find.byType(Scrollable).last;
+    await t.scrollUntilVisible(what, 200, scrollable: list);
   } else {
     await t.ensureVisible(what);
   }

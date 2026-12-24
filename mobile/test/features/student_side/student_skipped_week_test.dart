@@ -104,10 +104,12 @@ Future<TestApp> _open(WidgetTester t, TestApp app) async {
   await t.scrollUntilVisible(
     card,
     200,
-    scrollable: find.ancestor(
-      of: find.byType(AgendaCardView).first,
-      matching: find.byType(Scrollable),
-    ),
+    scrollable: find
+        .ancestor(
+          of: find.byType(AgendaCardView).first,
+          matching: find.byType(Scrollable),
+        )
+        .first,
   );
   await _tap(t, card);
   return app;

@@ -9,11 +9,11 @@ import '../../core/media/lost_pick.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart' show shownPixels;
-import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/whole_text.dart';
+import '../lesson/sure_sheet.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
 import 'setup_scaffold.dart';
@@ -158,27 +158,16 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen>
 
   /// Asks first, then removes the [what] ('photo' or 'video').
   Future<void> _remove(String what) async {
-    final sure = await showHcDialog<bool>(
+    final sure = await askSure(
       context,
-      (context) => AlertDialog(
-        scrollable: true,
-        title: HcDialogWords('Remove your $what?'),
-        content: const HcDialogWords(
-          "Students won't see it any more. You can add another at any time.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: HcDialogWords('Remove $what', inset: HiCoachShape.space12),
-          ),
-        ],
+      SureSheet(
+        title: 'Remove your $what?',
+        line:
+            "Students won't see it any more. You can add another at any time.",
+        label: 'Remove $what',
       ),
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     await _run(
       () => ref.read(mediaProvider.notifier).remove(what),
       about: what,

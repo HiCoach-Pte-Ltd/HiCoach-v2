@@ -115,6 +115,7 @@ class DayView extends StatelessWidget {
           monday: mondayOf(day),
           selected: day,
           today: today,
+          data: data,
           onPick: onPickDay,
         ),
         const SizedBox(height: HiCoachShape.space16),
@@ -233,18 +234,21 @@ class _WeekStepper extends StatelessWidget {
   }
 }
 
-/// The seven days of one week, Monday first.
+/// The seven days of one week, Monday first, each with a dot for every lesson
+/// and class it has.
 class _Strip extends StatelessWidget {
   const _Strip({
     required this.monday,
     required this.selected,
     required this.today,
+    required this.data,
     required this.onPick,
   });
 
   final DateTime monday;
   final DateTime selected;
   final DateTime today;
+  final ScheduleData data;
   final ValueChanged<DateTime> onPick;
 
   @override
@@ -294,12 +298,20 @@ class _Strip extends StatelessWidget {
                 final isSelected = d == selected;
                 final isToday = d == today;
                 final name = SgFormat.day(d).split(' ').first;
+                final lessons = data.lessons
+                    .where((l) => sgDay(l.startsAt) == d)
+                    .length;
+                final classes = data.groupClasses
+                    .where((g) => sgDay(g.startsAt) == d)
+                    .length;
                 return HcTapSemantics(
                   button: true,
                   selected: isSelected,
-                  label: isToday
-                      ? '${SgFormat.day(d)}, today'
-                      : SgFormat.day(d),
+                  label: [
+                    SgFormat.day(d),
+                    if (isToday) 'today',
+                    ?lessonsAndClasses(lessons, classes),
+                  ].join(', '),
                   excludeSemantics: true,
                   onTap: () => onPick(d),
                   child: HcPressable(
@@ -338,6 +350,13 @@ class _Strip extends StatelessWidget {
                             '${d.day}',
                             alignment: Alignment.center,
                             style: HiCoachText.price.copyWith(color: c.ink),
+                          ),
+                          const SizedBox(height: 2),
+                          LessonDots(
+                            lessons + classes,
+                            color: isSelected && !pressed
+                                ? c.ink
+                                : c.emerald700,
                           ),
                         ],
                       ),
