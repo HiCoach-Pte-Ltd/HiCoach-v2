@@ -106,7 +106,8 @@ module Oracle
     end
     return if base.nil?
     lp = l.card_payments.find { _1.status == "charged" }
-    refunds = l.card_payments.flat_map(&:card_refunds)
+    # Not what goes back by itself because nobody earned it, such as the distance charge when no trip was made (seed 3701).
+    refunds = l.card_payments.flat_map { |x| x.card_refunds.reject { _1.id == x.left_over_payment&.card_refund_id } }
     back = refunds.reject { _1.status == "failed" }.sum(&:amount_cents)
     by_hand = by_hand_cents(l.id)
     asked_back = refunds.sum(&:amount_cents) + (coach_pays_by_hand?(l) ? by_hand : 0)
@@ -151,7 +152,9 @@ module Oracle
     # A package that the bank asks about, or has the money of, is passed over: its minutes come back as credit (seed 3303).
     asked = uses.select { _1.credit_batch.package_purchase&.card_disputes&.any? }
     due = [ uses, uses - asked ].map { worth_to_coach(_1, left, d) }
-    wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= 2 * uses.size }
+    # Rounded down three times: the price of an hour, what the coach got for this lesson, and the part that goes back (seed 4102).
+    cents = uses.sum { 2 + Rational(_1.minutes, 60) }
+    wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= cents }
     @credit_as_money << d.id if got.positive?
     rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
     wrong!("#{who}: #{got} went back for its credit, and #{-rows} came off the coach") if -rows != got
@@ -171,15 +174,15 @@ module Oracle
   end
 
   # Staff said that the coach pays what was given back by hand (M177). When HiCoach wins a dispute after that, HiCoach does.
-  def coach_pays_by_hand?(l)
-    f = @facts[:by_hand][l.id] or return false
+  def coach_pays_by_hand?(about)
+    f = @facts[:by_hand][about.id] or return false
     f[:pays] == "coach" && !@facts[:won][f[:intent]]&.>=(f[:at])
   end
 
   def settled?(l) = !@bank.just_lost?(now) && l.updated_at < now - 40.minutes && @outage_ends < now - 1.hour && (l.cancellation.nil? || l.cancellation.cancelled_at < now - 40.minutes)
 
   def check_classes(since)
-    GroupClass.where(ends_at: since..(now - 75.minutes)).or(GroupClass.where(status: "cancelled", updated_at: since..(now - 75.minutes))).includes(places: [ :unpaid_charge, :no_show_report, { card_payments: %i[card_refunds card_disputes left_over_payment] } ]).find_each { one_class(_1) }
+    GroupClass.where(ends_at: since..(now - 75.minutes)).or(GroupClass.where(status: "cancelled", updated_at: since..(now - 75.minutes))).includes(places: [ :unpaid_charge, :no_show_report, :disagreement, { card_payments: %i[card_refunds card_disputes left_over_payment] } ]).find_each { one_class(_1) }
   end
 
   def one_class(g)
@@ -188,7 +191,9 @@ module Oracle
     fee = fee_of(g.fee_id)
     return if g.places.any? { |p| (r = p.no_show_report) && (r.status == "waiting" || r.updated_at > now - 75.minutes) } # answered at 23:58: the 00:00 run takes it (seed 918)
     return if class_rain(g, who)
-    missed = g.places.any? { _1.no_show_report&.status == "accepted" } # M129: one agreed report is enough, and nobody pays, also not who cancelled late
+    return if g.places.any? { |p| p.disagreement&.decided_at&.>(now - 75.minutes) }
+    # Decided for the coach afterwards, the class is still missed for everybody but that place (#937; M244 asks about the rest).
+    missed = g.places.any? { %w[accepted overruled].include?(_1.no_show_report&.status) } # M129: one agreed report is enough, and nobody pays, also not who cancelled late
     @classes[g.id] = [ (:missed if missed), (:rained if g.weather_stopped_at), (:cancelled if g.status == "cancelled"), g.places.count { _1.status == "confirmed" } ].compact
     counted = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
     return if ask_whether_held(g, who, counted, missed)
@@ -201,10 +206,11 @@ module Oracle
       left = p.card_payments.sum { _1.left_over_payment&.amount_cents.to_i }
       # Of money taken before the class, what the class doesn't cost goes back to the card (M141), unless the bank has it all.
       early = p.card_payments.select { _1.status == "charged" && _1.taken_early_at }
-      rest = early.flat_map(&:card_refunds).sum(&:amount_cents)
+      rest = p.card_payments.select { _1.status == "charged" }.flat_map(&:card_refunds).select(&:over_class_cost?).sum(&:amount_cents)
       @paid_early[p.id] = rest if early.any?
       taken = books.sum(&:taken) - left - rest
-      pays = !missed && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
+      after_all = p.no_show_report&.status == "overruled"
+      pays = (!missed || after_all) && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
       due = 0
       if pays
         size = [ [ counted, 1 ].max, g.min_students ].max
@@ -215,16 +221,42 @@ module Oracle
         due = fee.charge(due)
       end
       u = p.unpaid_charge
+      class_decided(g, p, name, due, played, counted, u)
       owed = u ? (u.paid_at.nil? || u.paid_to ? u.amount_cents : 0) : 0
       off = @facts[:off].key?(p.payer_id) || @gone[p.payer_id] || @facts[:off].key?(coach_of(g).user_id) || @gone[coach_of(g).user_id]
       wrong!("#{name} (#{p.status}, late #{p.late_charge_cents.inspect}, #{counted} count, #{played}/#{minutes} min) should cost #{due}: taken #{taken}, owed #{owed} #{p.card_payments.map { [ _1.status, _1.amount_cents, _1.charged_cents ] }}") if taken + owed != due && @outage_ends < now - 1.hour && !(off && taken.zero?)
       wrong!("#{name} paid #{books.count { _1.taken.positive? }} times") if books.count { _1.taken.positive? } - (left.positive? ? 1 : 0) > 1
       earned = CoachEarning.where(group_class_place_id: p.id, source: "class_charge").sum(:amount_cents)
+      @class_decided[p.disagreement&.id || p.id] = "charged" if after_all && due.positive? && p.status == "confirmed"
       base = taken.positive? ? fee.coach(taken) : (u&.covered_at || u&.paid_to == "hicoach" ? fee.coach(u.amount_cents) : 0)
       wrong!("#{name}: paid #{taken}, the coach earned #{earned}, not #{base}") if earned != base
     end
     # One whose payer is switched off waits for staff (SwitchedOff.not_charged).
     wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && @outage_ends < now - 1.hour
+  end
+
+  # What staff decided about one place moves that place's money alone (#937): all of it back, or by the minute with half a cent
+  # rounded up and without the distance charge. The coach gives back the same.
+  def class_decided(g, p, name, due, played, counted, u)
+    d = p.disagreement
+    by_hand = @facts[:by_hand].dig(p.id, :pays) ? by_hand_cents(p.id) : 0
+    back = p.card_payments.select { _1.status == "charged" }.flat_map(&:card_refunds).reject(&:over_class_cost?).sum(&:amount_cents)
+    off = -CoachEarning.where(group_class_place_id: p.id, source: "refund").sum(:amount_cents)
+    want = from_coach = 0
+    if d&.outcome == "refunded"
+      @class_decided[d.id] = "refunded"
+      size = [ [ counted, 1 ].max, g.min_students ].max
+      minutes = ((g.ends_at - g.starts_at) / 60).round
+      plain = Rational(price(g.rates[size.to_s] || g.rates.min_by { |k, _| (k.to_i - size).abs }[1], minutes))
+      plain = [ due, fee_of(g.fee_id).charge((plain * played / minutes).round(half: :up)) ].min
+      want = d.refunded_minutes == played ? due : (Rational(plain) * d.refunded_minutes / played).round(half: :up)
+      want = from_coach = [ want - by_hand, 0 ].max
+      want, from_coach = 0, (u.covered_at ? fee_of(g.fee_id).coach(u.amount_cents) : 0) if u&.paid_to == "nobody"
+    end
+    from_coach += by_hand if coach_pays_by_hand?(p)
+    said = "#{name}, staff decided #{d&.outcome.inspect} #{d&.refunded_minutes} of #{played} min of #{due}, #{by_hand} by hand"
+    wrong!("#{said}: #{back} went back, not #{want}") if back != want
+    wrong!("#{said}: #{off} came off the coach, not #{from_coach}") if off != from_coach
   end
 
   # A class with too few students that nobody cancelled in time (the jobs were off, M164): nobody pays until staff have said
@@ -406,6 +438,9 @@ module Oracle
     end
   end
 
+  # The money waits while the coach can still answer a report that they didn't come, and for the next run after that.
+  def awaits_coach?(booked) = (n = booked.no_show_report) && (n.waiting? || n.updated_at > now - 75.minutes)
+
   # Every payment Airwallex took is one HiCoach knows, for the same amount; every hold too.
   def check_bank
     pays = CardPayment.where.not(intent_id: nil).includes(:left_over_payment).index_by(&:intent_id)
@@ -422,7 +457,7 @@ module Oracle
       p = pays[b.id]
       q = packs[b.id]
       next if b.taken.zero?
-      if p then wrong!("Airwallex took #{b.taken} (#{b.id}, #{b.order}); HiCoach has #{p.status} #{p.charged_cents.inspect}, of #{p.lesson_id ? 'a lesson' : 'a place'}") if quiet && b.taken_at < now - 2.hours && !(%w[charged credited].include?(p.status) && p.charged_cents == b.taken) && !(p.status == "held" && p.taken_early_at && p.charged_cents == b.taken && !(o = p.occasion).nil? && o.ends_at > now - 75.minutes) && !left.include?(p.id)
+      if p then wrong!("Airwallex took #{b.taken} (#{b.id}, #{b.order}); HiCoach has #{p.status} #{p.charged_cents.inspect}, of #{p.lesson_id ? 'a lesson' : 'a place'}") if quiet && b.taken_at < now - 2.hours && !(%w[charged credited].include?(p.status) && p.charged_cents == b.taken) && !(p.status == "held" && p.taken_early_at && p.charged_cents == b.taken && !(o = p.occasion).nil? && (o.ends_at > now - 75.minutes || awaits_coach?(o))) && !left.include?(p.id)
       elsif q then wrong!("Airwallex took #{b.taken} for a package (#{b.id}); HiCoach has #{q.status} #{q.charged_cents.inspect}") if quiet && b.taken_at < now - 2.hours && (q.status != "paid" || q.charged_cents != b.taken)
       elsif quiet && b.taken_at < now - 2.hours then wrong!("Airwallex took #{b.taken} (#{b.id}, #{b.order}) and HiCoach has no payment for it")
       end
@@ -524,13 +559,24 @@ module Oracle
       mine = @bank.book.values.select { |b| b.customer == customer(s) && b.taken_at }
       next if @outage_ends > now - 2.hours || mine.any? { _1.taken_at > now - 2.hours }
       next if LeftOverPayment.joins(:card_payment).exists?(card_payments: { payer_id: s.id }) # known: staff settle it by hand
+      # The bank turned one down, and HiCoach asks again within minutes (seed 3604).
+      next if CardRefund.where(status: "sent").any? { @bank.refunds.dig(_1.airwallex_id, :state) == "FAILED" }
       # Money given back or disputed counts in the year that happens, also for a payment of last year. Here that is this year.
       # One made by hand counts once staff have decided the report about the lesson.
       unknown = @bank.unrecorded.keys + @facts[:by_hand].values.reject { _1[:pays] }.map { _1[:id] }
+      # Only their own refunds on their way or turned down make it wait: with many refunds, some student's always is.
+      own = mine.map(&:id)
+      calm = CardRefund.where(status: %w[starting failed]).none? { |x| own.include?(x.card_payment&.intent_id || x.package_purchase&.intent_id) }
+      shown = Student::PaymentHistory.new(User.find(s.id)).months.flat_map(&:rows).reject { _1.way == :direct }.sum(&:cents) # paid to the coach: only on that page
+      wrong!("#{s.name}: their Payments page adds up to S$#{shown / 100.0}, staff read S$#{year / 100.0}") if shown != year && calm && now.month < 7 && now.year == @start.year
       spent = mine.sum { |b| (b.taken_at.in_time_zone.year == now.year ? b.taken : 0) - @bank.refunds.except(*unknown).values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
-      wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && CardRefund.where(status: %w[starting failed]).none? && now.month < 7 && now.year == @start.year
+      wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && calm && now.month < 7 && now.year == @start.year
     end
   end
+
+  # What the bank took of a payment, less what went back or is on its way: a class nobody was to pay for is paid again once
+  # staff decide that the coach was there (seed 4103). What the bank turned down is staff's, to "Send it again".
+  def still_taken(payment) = @bank.book[payment.intent_id]&.taken.to_i - payment.card_refunds.sum(:amount_cents)
 
   def stuck
     return if @outage_ends > now - 3.hours
@@ -540,20 +586,20 @@ module Oracle
       next if @gone[p.payer_id] || @gone[coach_of(o).user_id]
       next if p.group_class_place && UnpaidCharge.owing.exists?(group_class_place: p.group_class_place)
       next if p.lesson && UnpaidCharge.owing.exists?(lesson: p.lesson)
-      wrong!("a payment of #{p.amount_cents} is #{p.status} since #{p.created_at.in_time_zone.strftime('%-d %b')} and its #{o.class.name} is #{o.status}, over") if o.ends_at < now - 1.day || (%w[cancelled declined].include?(o.status) && o.updated_at < now - 30.minutes)
+      wrong!("a payment of #{p.amount_cents} is #{p.status} since #{p.created_at.in_time_zone.strftime('%-d %b')} and its #{o.class.name} is #{o.status}, over") if o.ends_at < now - 1.day || (%w[cancelled declined].include?(o.status) && o.updated_at < now - 75.minutes) # here a job runs once in about 20 minutes, and Airwallex can fail twice (seed 4101)
     end
     PackagePurchase.where(status: "starting", created_at: ..now - 3.days).each { wrong!("package #{_1.id} of #{@by_id[_1.payer_id].name} is still starting since #{_1.created_at}") }
     CardPayment.where(created_at: now - 1.day..).where.not(intent_id: nil).each do |p|
       next unless (o = p.group_class_place || p.lesson) && o.unpaid_charge
-      had = o.card_payments.find { |q| q.id != p.id && q.intent_id && (b = @bank.book[q.intent_id]) && b.taken >= o.unpaid_charge.amount_cents && b.taken_at < p.created_at && !q.left_over_payment&.settled? }
+      had = o.card_payments.find { |q| q.id != p.id && q.intent_id && (b = @bank.book[q.intent_id]) && still_taken(q) >= o.unpaid_charge.amount_cents && b.taken_at < p.created_at && !q.left_over_payment&.settled? }
       wrong!("#{@by_id[p.payer_id]&.name} was asked for #{p.amount_cents} for #{o.class.name} #{o.id} after the bank had taken #{@bank.book[had.intent_id].taken} for it; the second is #{p.status}, taken #{@bank.book[p.intent_id]&.taken}") if had
     end
     UnpaidCharge.owing.for_card.where(created_at: ..now - 4.days).each do |u|
       o = u.group_class_place || u.lesson or next
-      had = o.card_payments.where.not(status: "charged").select { |p| p.intent_id && !p.left_over_payment&.settled? && @bank.book[p.intent_id]&.taken.to_i >= u.amount_cents }
+      had = o.card_payments.where.not(status: "charged").select { |p| p.intent_id && !p.left_over_payment&.settled? && still_taken(p) >= u.amount_cents }
       wrong!("#{@by_id[u.payer_id]&.name} still owes #{u.amount_cents} for #{o.class.name} #{o.id}, and the bank took #{had.map { |p| @bank.book[p.intent_id].taken }} for it") if had.any?
     end
-    CardRefund.where(status: "starting", created_at: ..now - 1.day).each { wrong!("a refund of #{_1.amount_cents} is still starting since #{_1.created_at}") }
+    CardRefund.where(status: "starting", updated_at: ..now - 1.day).each { wrong!("a refund of #{_1.amount_cents} is still starting since #{_1.updated_at}") }
     CardRefund.where(status: "sent", created_at: ..now - 45.days).each { wrong!("a refund of #{_1.amount_cents} is still sent since #{_1.created_at}") }
     Payout.where(status: %w[starting sent], created_at: ..now - 10.days).each { wrong!("a payout of #{_1.amount_cents} is #{_1.status} since #{_1.created_at}") }
     CreditUse.where(status: "reserved").joins(:lesson).where.not(lessons: { status: Lesson::OPEN_STATUSES }).includes(:lesson).each { |x| wrong!("#{name_of(x.lesson)} still reserves #{x.minutes} min of credit") if x.lesson.updated_at < now - 1.day && !@gone[x.lesson.payer_id] }
@@ -580,6 +626,7 @@ module Oracle
     # that the next run puts right.
     @errors.all.reject! { |e| (id = e.inspect[/LessonNotHeld: Lesson (\S+) is on/, 1]) && (Lesson.find(id).status != "confirmed" || CardPayment.exists?(lesson_id: id, status: "held") || Lesson.find(id).then { _1.reserved_credit_minutes >= _1.duration_minutes } || @jobs_off) }
     @errors.all.reject! { |e| @jobs_off && e.inspect.include?("StuckMoneyJob::Stuck") }
+    @errors.all.reject! { |e| ENV["JOBS_OFF"] && e.inspect.include?("a package renewal wasn't finished in a day") }
     # Told at 9:13 am of lessons only, and all of them are settled by the evening: a late payment was on its way.
     @errors.all.reject! do |e|
       ids = e.inspect[/Money that has stopped moving: \d+ lessons?".*lessons: \[(.*?)\]/m, 1]&.scan(/\h{8}-[\h-]{27}/)

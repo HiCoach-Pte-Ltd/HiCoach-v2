@@ -154,6 +154,7 @@ module Student
     # What became of a month's money that is theirs again. failed: the refunds of it that didn't go through.
     # to: whose card, which for a week the other parent took back is the one who paid the month.
     def month_went_back(failed, to)
+      return CardRefund.not_sent(failed) if failed.any?(&:waits_for_bank?)
       return "went back to #{to.id == @user.id ? 'your' : "#{Copy.first_name(to.name)}'s"} card" if failed.empty?
 
       failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
@@ -245,7 +246,7 @@ module Student
       return @left_over if defined?(@left_over)
 
       open = LeftOverPayment.open.where(card_payment: @subject.card_payments.select { (_1.taken_early_at || _1 == charged) && _1.payer_id == @user.id }).to_a
-      cents = open.sum(&:amount_cents)
+      cents = open.sum(&:still_cents)
       what = if open.map(&:card_payment_id) == [ charged&.id ] then Payments::TakenEarly.left_words(cents, open.first.why)
       else "#{Copy.money(cents)} taken before the lesson"
       end

@@ -41,7 +41,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Who is joining?"
         assert_includes shown, "Visa ending 4242"
-        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price above for the " \
+        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price for the " \
                                "number of students in it, and the rest goes back to your card."
 
         post "#{path}/join", params: { myself: "1" }
@@ -145,15 +145,34 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
         assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
+        all = "You have the places once you have approved them all. They aren't kept for you until then."
+        assert_select "[role=alert]", text: all
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
+        get URI(first.fetch("next")).path
+        assert_select "[role=alert]", text: all
         second = approve_on(fake, URI(first.fetch("next")).path)
         assert_equal({ "done" => true }, second)
         assert_equal 2, @class.joined
 
         get path
         assert_includes shown, "Your places are booked"
+      end
+    end
+  end
+
+  test "joining alone with a bank that asks: the page says when they have the place" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        assert_select "[role=alert]", text: "You have the place once you approve it. It isn't kept for you until then."
+        approve_on(fake, request.path)
+        assert_equal 1, @class.joined
       end
     end
   end

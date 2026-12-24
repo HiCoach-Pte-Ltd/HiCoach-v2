@@ -179,7 +179,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         assert_empty bank.("LOST", takes)
         assert_empty waiting
 
-        assert_equal "#{Copy.money(had)} came back from the bank after staff had settled it by hand: it is the student's. It is on the Disagreements page again.",
+        assert_equal "#{Copy.money(had)} came back from the bank after staff had settled it by hand: it is the student's. It is on the Unpaid page, or the Disagreements page for a refund, again.",
                      bank.("WON", takes).sole
         assert_empty bank.("WON", takes)
         assert_equal [ had ], waiting

@@ -236,6 +236,7 @@ number, or a reference that reaches a person or their account outside v2:
 | `users.airwallex_customer_id` | The person's customer record at Airwallex, which holds their real details | Emptied. Kept for a login on the keep list. |
 | `staff_members.email` | The staff list of the admin panel | Replaced with `staff-` and the row's id. An address on the keep list stays. |
 | `email_codes.email` | An address a sign-in or password code was emailed to, for 15 minutes | Replaced with `code-` and the row's id. The code no longer works. |
+| `pauses.let_in_emails` | Who may still sign in while HiCoach is closed for a short while | Emptied. |
 | `invited_students.mobile` | The number of someone a coach meant to invite by WhatsApp | Emptied. |
 | `calendar_connections.google_account` | The Google account a calendar is connected with, an address | Replaced with `calendar-` and the row's id. |
 | `calendar_connections.access_token`, `refresh_token` | The keys to a person's Google Calendar | Emptied. v2 can then neither read nor write that calendar. |

@@ -14,9 +14,12 @@ module Payments
   # payer still owes for that place: the money pays that (Sync), and only what is over is left. Staff have it on the Unpaid
   # page until then.
   module PlaceMoneyBack
+    # Why such money is on staff's list: DISPUTED when HiCoach first heard of it with its dispute.
+    REASONS = [ LeftOverPayment::ONLY_HELD, LeftOverPayment::DISPUTED ].freeze
+
     # Every 5 minutes (ClassPaymentsJob). CardRefundsJob sends the refunds.
     def self.call(now:)
-      waiting = LeftOverPayment.open.where(why: LeftOverPayment::ONLY_HELD).joins(:card_payment).merge(CardPayment.for_classes)
+      waiting = LeftOverPayment.open.where(why: REASONS).joins(:card_payment).merge(CardPayment.for_classes)
       sent = waiting.includes(card_payment: { group_class_place: %i[group_class no_show_report unpaid_charge card_payments] }).to_a.count { give_back(_1, now) }
       CardRefundsJob.perform_later if sent.positive?
     end
@@ -29,7 +32,7 @@ module Payments
         # Charged: once the bank had decided, it paid what was owed for the place, a late cancellation say (Sync).
         next if payment.status == "charged" || left.lock!.settled? || left.card_refund_id || payment.with_the_bank? || owed?(payment)
 
-        left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.amount_cents))
+        left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.still_cents))
         payment.update!(status: "returned", charged_cents: left.amount_cents, settled_at: now)
       end
     end
@@ -51,12 +54,12 @@ module Payments
     # has. Nil with none, once staff settled it another way, and for what went back when they had given up the same place once before. Only their own card's: a child's place can be
     # the other parent's by now.
     def self.line(places, user)
-      left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD,
+      left = LeftOverPayment.where(settled_at: nil, why: REASONS,
                                    card_payments: { group_class_place_id: places.map(&:id), payer_id: user.id })
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
       left = left.reject { _1.card_payment.with_the_bank? || _1.card_refund&.settled_by_hand? || before_this?(_1) || pays_late?(_1.card_payment) }
       kept = kept_cents(places, user)
-      cents = left.sum(&:amount_cents) + kept
+      cents = left.sum(&:still_cents) + kept
       gone = kept.zero? && left.all? { _1.card_refund&.done? }
       "The #{Copy.money(cents)} already taken from your card #{gone ? 'went' : 'goes'} back to it." if cents.positive?
     end
@@ -69,8 +72,8 @@ module Payments
     end
     private_class_method :kept_cents
 
-    # Cancelled late: it pays for that at the end of the class.
-    def self.pays_late?(payment) = payment.status != "released" && payment.group_class_place.to_pay?
+    # Cancelled late: it pays for that at the end of the class, or what is owed for it by then.
+    def self.pays_late?(payment) = payment.status == "released" ? owed?(payment) : payment.group_class_place.to_pay?
     private_class_method :pays_late?
 
     def self.before_this?(left)

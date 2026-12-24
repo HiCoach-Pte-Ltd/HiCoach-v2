@@ -31,6 +31,11 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **Never delete or edit anything in the database**, and never go back to an older copy of it alone ("The data is gone or wrong", below).
 - **Never start a second jobs worker** to catch up. One is right, and it catches up by itself.
 
+## Something is seriously wrong, and people are still paying
+
+Close HiCoach first (admin panel, **Close HiCoach**), then tell Claude. The order after that is in `cutover.md`, "When v2 is open
+and something serious is wrong".
+
 ## Airwallex is down
 
 - **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each

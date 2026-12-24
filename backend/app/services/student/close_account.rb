@@ -13,7 +13,8 @@ module Student
   #
   # Children: closing shuts one login and deletes no child's profile. A child stays on their lessons.
   # One with another parent linked (ParentLinks) stays on that parent's account; one without can no
-  # longer be opened by anyone. Who pays is not changed: whoever books pays, as before.
+  # longer be opened by anyone, and that child's birth year is deleted (Children.forget_birth_years).
+  # Who pays is not changed: whoever books pays, as before.
   class CloseAccount
     Item = Identity::CloseAccount::Item
     # Before where each thing is dealt with, for a login that also has coach screens.
@@ -111,8 +112,8 @@ module Student
         ("A package payment you haven't finished is given up. Nothing is taken from your card." if PackagePurchase.exists?(payer_id: @user.id, status: "starting")),
         ("Your packages stop renewing by themselves." if PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
         ("Your saved card, #{card.label}, is removed. The records of your payments stay." if card),
-        ("Your children's names and birth years stay with the records of their lessons. A child with another parent linked stays on " \
-         "that parent's account. Nobody can open the profile of a child without one." if Children.of(@user).any?) ].compact
+        ("Your children's names stay with the records of their lessons. A child with another parent linked stays on " \
+         "that parent's account. Nobody can open the profile of a child without one, and that child's birth year is deleted." if Children.of(@user).any?) ].compact
     end
 
     # Nothing of a student's own is on the retention policy's "at once" list beyond what every login has.

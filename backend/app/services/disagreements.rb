@@ -4,8 +4,8 @@
 # Page has every sentence each side sees.
 #
 # lesson can be a student's place in a group class instead (GroupClassPlace; Joshua, 9 Dec 2026: "everything else
-# should just follow the same rules as a normal lesson"): a place whose student reported that the coach didn't show up,
-# and nothing else about it. What is decided moves the money of that place alone.
+# should just follow the same rules as a normal lesson"), also one nobody reported during the class (M227). What is
+# decided moves the money of that place alone.
 module Disagreements
   # The contest window: this long after the lesson's end time.
   HOURS = Coach::Wallet::CONTEST_HOURS
@@ -57,8 +57,10 @@ module Disagreements
     Requests::Refused.new(code, Copy.refusal(lesson.is_a?(GroupClassPlace) ? "class_#{code}" : code))
   end
 
-  # A place in a class, once its student's report is answered. The coach said they were there: either side from the
-  # class's end. The coach agreed, or never answered: the coach alone, at once, as for a cancelled lesson.
+  # A place in a class. Its student's report was answered "I was there": either side from the class's end. The coach
+  # agreed, or never answered: the coach alone, at once, as for a cancelled lesson. Nobody reported during the class,
+  # or they took it back: the student alone, from its end. The coach is paid for it and has nothing to disagree with. Not
+  # while another student's report waits, which can still mean that nobody pays for the class.
   def self.place_open?(place, side, now)
     return false unless place.status == "confirmed" && place.group_class.status == "open"
 
@@ -66,6 +68,7 @@ module Disagreements
     # Nothing is charged for it when another student's report was accepted since.
     when "declined" then now >= place.ends_at && !place.missed_by_coach?
     when "accepted" then side == "coach"
+    when nil, "withdrawn" then side == "student" && now >= place.ends_at && !place.missed_by_coach? && !class_waiting?(place.group_class)
     else false
     end
   end
@@ -84,6 +87,9 @@ module Disagreements
     lesson.no_show_report&.answerable? || lesson.student_weather_report&.answerable? || false
   end
 
+  # What the class's charges wait for (GroupClasses::Settle).
+  def self.class_waiting?(group_class) = group_class.waiting_no_shows.any? || !group_class.waiting_weather_report.nil?
+
   def self.can_disagree_with?(cancellation, lesson, side)
     return false unless cancellation
     return COACH_REASONS.include?(cancellation.reason) if side == "coach"
@@ -91,5 +97,5 @@ module Disagreements
     STUDENT_REASONS.include?(cancellation.reason) && cancellation.charged? &&
       cancellation.cancelled_by_id == lesson.coach_profile.user_id
   end
-  private_class_method :place_open?, :report_waiting?, :can_disagree_with?
+  private_class_method :place_open?, :class_waiting?, :report_waiting?, :can_disagree_with?
 end

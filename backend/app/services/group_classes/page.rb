@@ -209,6 +209,22 @@ module GroupClasses
     end
     private :late_week_line
 
+    # Money taken early that pays for this account's places, until the class ends: also for one cancelled late. Not while
+    # the student's bank is dealing with it.
+    def taken_early_lines
+      return [] unless @user && @group_class.status == "open" && @group_class.ends_at > @now
+
+      mine = [ *my_places, *late_places ].select { _1.payer_id == @user.id && !_1.nothing_to_pay? }
+      taken = CardPayment.where(group_class_place_id: mine.map(&:id), payer_id: @user.id, status: "held").where.not(taken_early_at: nil)
+                         .includes(:card_disputes).reject(&:with_the_bank?).index_by(&:group_class_place_id)
+      return [] if taken.empty?
+      return [ Payments::TakenEarly.class_line(taken.values.sum(&:charged_cents)) ] if mine.all? { taken[_1.id] }
+
+      mine.select { taken[_1.id] }.map do |place|
+        Payments::TakenEarly.class_line(taken[place.id].charged_cents, "#{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place")
+      end
+    end
+
     # Money taken early for a place this account gave up: "The S$80 already taken from your card goes back to it." Once
     # the class is cancelled, intro says it.
     def money_back_line = (Payments::PlaceMoneyBack.line(given_up, @user) if @user && state != :cancelled)
@@ -293,7 +309,7 @@ module GroupClasses
       end
     end
 
-    # Reporting a problem with one of this account's places, once its report is answered (Disagreements::Page), or what
+    # Reporting a problem with one of this account's places (Disagreements::Page), or what
     # was written about it. label: "Report", or "Report for Chloe" for an account with more places. path: hicoach.app's.
     Disagreed = Data.define(:page, :label, :path)
 
@@ -303,7 +319,7 @@ module GroupClasses
     def disagree_buttons = disagreed.select { !_1.page.any? && _1.page.writable? }
 
     def disagreed
-      @disagreed ||= my_places.select(&:no_show_report).map do |place|
+      @disagreed ||= my_places.map do |place|
         page = Disagreements::Page.for(place, side: "student", viewer: @user, now: @now)
         whose = " for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}" unless my_places.one?
         Disagreed.new(page: page, label: "#{page.open_label}#{whose}", path: "/home/classes/#{place.id}/disagree")
@@ -530,7 +546,7 @@ module GroupClasses
       later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
       held = due ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
       free = covered_line
-      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card.#{later}#{credit_line}"
+      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price for the number of students in it, and the rest goes back to your card.#{later}#{credit_line}"
     end
 
     # For someone with credit to book with this coach, who would else expect it to pay.

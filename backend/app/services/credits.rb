@@ -107,10 +107,12 @@ module Credits
   # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
   # Nil when none of it had passed its last day. When the coach cancelled, it does come back: "Your 1 h of credit for the
   # lesson comes back, to book with until 9 Jan.", and only "comes back." once a booked lesson uses it.
+  # Nil too for what a removed coach pays back as money: package_paid_back says that. "Your 1 h of credit for the lesson can't
+  # be used: Daniel is no longer on HiCoach." once the coach who cancelled is removed: that hour isn't paid back.
   def self.gone_line(lessons, now:, part: false, payer: nil)
     gone = lessons.flat_map do |lesson|
       ended = lesson.cancellation&.cancelled_at or next []
-      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) }
+      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) && !Packages::PayBack.goes_back?(_1) }
     end
     return if gone.empty?
 
@@ -118,6 +120,13 @@ module Credits
     credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
     kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE, paid_back_minutes: 0).includes(:credit_uses).to_a
     if kept.any?
+      coach = lessons.first.coach_profile
+      # What of it was still there to book with when the coach was removed.
+      left = coach.removed_at ? kept.select { _1.expires_on >= today(coach.removed_at) }.sum(&:left_minutes) : 0
+      if left.positive?
+        return "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(left)} for the #{'lesson'.pluralize(lessons.size)} can't be used: #{Copy.first_name(coach.user.name)} is no longer on HiCoach."
+      end
+
       # Some of it can have gone to a lesson already booked (TopUp): then it isn't there to book with.
       free = ", to book with#{" until #{expiry_day(kept.map(&:expires_on).max, now)}" unless payer}" if kept.all? { _1.left_minutes == _1.minutes }
       return "#{credit} comes back#{' too' if part}#{free}."

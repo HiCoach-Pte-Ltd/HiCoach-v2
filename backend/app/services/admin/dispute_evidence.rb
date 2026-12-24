@@ -80,8 +80,11 @@ module Admin
     # A class has no LessonMoney: what the card paid for the place, and a late cancellation's charge.
     def money
       # Taken where it was only to be held, or for what was paid already: no charge says it.
+      # Where HiCoach doesn't know when the card paid, the day is when it was recorded: it can have paid days before.
       nothing = @payment.paid_for_nothing?
-      taken = LessonMoney::Line.new(label: "Taken from the card", value: Copy.money(@payment.taken_cents), at: @payment.left_over_payment&.created_at) if nothing
+      left = @payment.left_over_payment
+      taken = LessonMoney::Line.new(label: "Taken from the card", value: Copy.money(@payment.taken_cents), at: left&.taken_at || left&.created_at,
+                                    word: ("recorded" unless left&.taken_at)) if nothing
       return [ taken, *LessonMoney.new(@lesson).payer_lines ].compact if @lesson
 
       [ taken || LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),

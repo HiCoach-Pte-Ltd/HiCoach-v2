@@ -98,7 +98,7 @@ module Admin
     def held
       payment = @lesson.card_payments.find(&:held?)
       return unless payment
-      return Line.new("Taken from the card before the lesson", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
+      return Line.new("Taken from the card before the #{payment.noun}", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
 
       Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
     end
@@ -115,9 +115,9 @@ module Admin
 
     def charged
       payment = CardPayment.taken(@lesson)
-      return unless payment
+      return if payment.nil? || payment.held? # held says it
 
-      Line.new(payment.taken_early_at ? "Taken from the card before the lesson" : "Charged to the card",
+      Line.new(payment.taken_early_at ? "Taken from the card before the #{payment.noun}" : "Charged to the card",
                Copy.money(payment.charged_cents), payment.taken_early_at || payment.settled_at)
     end
 
@@ -159,7 +159,7 @@ module Admin
     # Not among the payer's lines: it is between HiCoach and the student.
     def left_over
       @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
-        value = "#{Copy.money(left.amount_cents)}: #{left.why}"
+        value = "#{Copy.money(left.settled? ? left.amount_cents : left.still_cents)}: #{left.why}"
         next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
         next Line.new("Left over, goes back to the card", value, left.created_at) if left.card_refund_id
 
