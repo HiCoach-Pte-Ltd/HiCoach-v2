@@ -151,4 +151,10 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     remove(daniel)
     assert_equal "Daniel is no longer on HiCoach", Student::Home.find_coach(tom)[:title]
   end
+
+  test "a coach who is gone is named to someone who only stood on a class's waiting list" do
+    GroupClassWait.create!(group_class: group_class, learner: learners(:chloe), payer: tom)
+    remove(daniel)
+    assert_equal "Daniel is no longer on HiCoach", Student::Home.find_coach(tom)[:title]
+  end
 end
