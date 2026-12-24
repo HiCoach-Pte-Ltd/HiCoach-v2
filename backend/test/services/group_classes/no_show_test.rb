@@ -340,6 +340,18 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "siblings: the other parent's report doesn't take the button away, as they may take it back too late to report" do
+    with_payments do
+      everyone_joins
+      travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Ethan" ], child_birth_years: [ "2016" ]).call }
+      [ lisa, users(:james_wu) ].each { GuardianLink.find_or_create_by!(parent: _1, learner: learners(:chloe)) }
+      report(by: users(:james_wu))
+      page = GroupClasses::Page.new(@class.reload, lisa, now: at("08:13"))
+      assert_equal [ "My coach didn't show up for Ethan" ], page.no_show_buttons.map(&:label)
+      assert_equal [ "Take back Chloe's report" ], page.no_show_take_backs.map(&:label)
+    end
+  end
+
   test "a place given up, also one paid for late, can't be reported" do
     with_payments do
       everyone_joins
