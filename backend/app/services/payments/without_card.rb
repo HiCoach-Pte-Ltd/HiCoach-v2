@@ -1,12 +1,18 @@
 module Payments
   # The lessons nobody pays for because staff had stopped the cards (Paused). A lesson whose payer has no card is cancelled
-  # at its deadline (PlaceHold.deadline), but that job stood still, so it went ahead, or was cancelled late. Nothing is
-  # charged or owed for it and the coach earns nothing: whether the student owes it waits for Joshua (M239). Until then
-  # staff are told of each (MoneyWatchJob). A place in a group class is recorded as owed (Unpaid.record_class).
+  # at its deadline (PlaceHold.deadline), but that job stood still. When it went ahead, what the card would have paid is
+  # owed, as when a card says no (CardChargesJob; waits for Joshua, M239). When it was cancelled late nothing is charged or
+  # owed and the coach earns nothing, and staff are told of it (MoneyWatchJob). A place in a group class is recorded as owed (Unpaid.record_class).
   module WithoutCard
     LOOKS_BACK = 30.days
     # A lesson that starts just after the cards go on again can begin before the first run looks at it.
     FIRST_RUN_WITHIN = 10.minutes
+
+    # Whether this lesson, which has ended, is one of them.
+    def self.went_ahead?(lesson, now:)
+      Pause.where(cards_stopped: true, started_at: ..lesson.starts_at)
+           .where("ended_at IS NULL OR ended_at >= ?", lesson.starts_at - FIRST_RUN_WITHIN).exists? && nobody_pays?(lesson, now)
+    end
 
     def self.lessons(now:)
       Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", now - LOOKS_BACK).flat_map do |pause|
