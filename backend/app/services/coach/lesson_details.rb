@@ -103,6 +103,7 @@ module Coach
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
+                                 (LessonDetailLines.payment_note(:taken_over, payer: @payment.payer_first_name, cents: money.over_cents) if money&.over_cents),
                                  LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
