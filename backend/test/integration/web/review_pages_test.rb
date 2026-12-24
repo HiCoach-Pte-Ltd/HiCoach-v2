@@ -91,6 +91,7 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
       get "/home"
       assert_includes response.body, "Change your review</a>"
 
+      travel 1.minute
       2.times do
         patch PAGE, params: { stars: "3", words: "" }
         assert_redirected_to PAGE

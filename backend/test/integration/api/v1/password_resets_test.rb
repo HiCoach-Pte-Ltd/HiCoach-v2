@@ -60,7 +60,8 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     finish(emailed_code)
     assert_response :created
     get "/api/v1/me", headers: headers
-    assert_equal [ 401, "unauthorized" ], [ response.status, response.parsed_body.dig("error", "code") ]
+    assert_equal 401, response.status
+    assert_equal Api::V1::BaseController::NEW_PASSWORD, response.parsed_body.dig("error", "message")
   end
 
   test "the right code sets the password, signs the person in and ends every session they had" do

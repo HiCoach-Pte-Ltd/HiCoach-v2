@@ -11,6 +11,8 @@ module Api
                  "to get notices on your phone.".freeze
       RAN_OUT = "You were signed out, because it has been a long time since you signed in. Sign in again to carry on and " \
                 "to get notices on your phone.".freeze
+      # The other phones after a new password: often two parents share one login. Recommended: Claude's choice, 24 Dec 2026.
+      NEW_PASSWORD = "Your password was changed, so you were signed out here. Sign in again with the new password.".freeze
 
       rescue_from ActionController::ParameterMissing do
         render_error :bad_request, "bad_request", "A required parameter is missing."
@@ -51,29 +53,39 @@ module Api
       end
 
       # Whose token this was, for one HiCoach signed that hasn't run out but is no longer allowed. It
-      # signs nobody in: it only lets a switched-off account be told why it is out.
+      # signs nobody in: it only lets a switched-off account, or a phone whose sign-in ended by itself, be told why it is out.
       def holder_of_ended_token
         token = Warden::JWTAuth::HeaderParser.from_env(request.env)
         return nil unless token
 
         payload = Warden::JWTAuth::TokenDecoder.new.call(token)
         holder = User.find_by(id: payload["sub"])
-        @ran_out = NOT_USED if holder && not_used?(holder, payload)
+        @ran_out = why_ended(holder, payload) if holder
         holder
       rescue JWT::DecodeError
         nil
       end
 
-      # Whether 30 days without use are why this sign-in ended. The nightly sweep deletes its row, and a row can be
-      # missing for other reasons too (a new password): then it is only said of somebody who hasn't used HiCoach at
-      # all in that time.
-      def not_used?(holder, payload)
-        holder.allowlisted_jwts.exists?(payload.slice("jti", "aud")) ||
-          (holder.last_seen_at.present? && holder.last_seen_at <= AllowlistedJwt::KEPT_FOR.ago)
+      # Why this sign-in ended by itself, when that is known. A new password deletes its row at once, and the nightly
+      # sweep deletes one that wasn't used for 30 days. With the row gone, 30 days are only said of somebody who hasn't
+      # used HiCoach at all in that time.
+      def why_ended(holder, payload)
+        return NOT_USED if holder.allowlisted_jwts.exists?(payload.slice("jti", "aud"))
+        return NEW_PASSWORD if ended_by_new_password?(holder, Time.zone.at(payload["iat"]))
+
+        NOT_USED if holder.last_seen_at.present? && holder.last_seen_at <= AllowlistedJwt::KEPT_FOR.ago
       end
 
-      # 401 for a switched-off account and for a sign-in that has run out too, each with its own code: the
-      # app leaves a session on any 401, and shows these words on its sign-in screen.
+      # The phone that changed the password stayed signed in, so its sign-in ended later and for another reason: 30 days
+      # without use at the earliest, or "Sign out on all phones".
+      def ended_by_new_password?(holder, signed_in_at)
+        return false if holder.sign_ins_ended_at&.>=(signed_in_at)
+
+        SecurityEvent.exists?(user: holder, kind: "password_changed", created_at: [ signed_in_at, AllowlistedJwt::KEPT_FOR.ago ].max..)
+      end
+
+      # 401 for a switched-off account and for a sign-in that ended by itself (30 days without use, its year, or a new
+      # password) too, each with its own code: the app leaves a session on any 401, and shows these words on its sign-in screen.
       def authenticate_user!
         return if current_user
         return render_error(:unauthorized, ::Identity::Access::CODE, @shut) if @shut

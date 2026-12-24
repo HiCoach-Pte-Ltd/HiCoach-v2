@@ -87,7 +87,9 @@ module Payments
         when "starting" then record(find || create)
         when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
         end
-        tell_payer if @refund.failed? && !@back_by_hand
+        # One that waits because money went back by hand: the student has money on their card already, so this would only
+        # worry them. Staff look at it.
+        tell_payer if @refund.failed? && !@refund.back_by_hand?
       end
       ::Packages::PayBack.follow_up(@refund)
       @refund
@@ -126,9 +128,7 @@ module Payments
       end
       # Sums, not times: one made there while HiCoach was still saving this one counts too.
       if (by_hand = RefundedByHand.cents(@refund.paid) - @refund.by_hand_cents).positive?
-        # The student has money on their card already: "couldn't be sent back" would only worry them. Staff look at it.
-        @back_by_hand = true
-        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent: " \
+        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} #{CardRefund::BACK_BY_HAND} and wasn't counted here, so this wasn't sent: " \
                                                           "the student could get it twice. Give back there what is still missing, then mark it settled by hand.")
         return
       end
@@ -140,7 +140,7 @@ module Payments
       return made if made
 
       Rails.logger.warn("Card refund #{@refund.id} refused: #{e.message}")
-      @refund.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund (#{e.message})".first(250))
+      @refund.update!(status: "failed", failure_reason: "#{CardRefund::REFUSED} (#{e.message})".first(250))
       nil
     rescue Unavailable => e
       # Since it was decided or last sent again: nothing else changes one that is starting.

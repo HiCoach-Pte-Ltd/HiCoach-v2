@@ -36,9 +36,9 @@ module Web
       render partial: "web/chats/messages", locals: { chat: chat }
     end
 
-    # POST /chat/:slug/messages {text}
+    # POST /chat/:slug/messages {text, press}
     def create
-      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text))
+      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text), id: text_param(:press))
       redirect_to page_path
     rescue Requests::Refused => e
       # Nothing was made. The page comes back with what was typed.

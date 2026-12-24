@@ -76,9 +76,9 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
         }
       });
       if (mounted) {
-        setupStepSaved(context, ref, 'Rate saved');
+        setupStepSaved(context, ref, 'Rate saved.');
       } else {
-        messenger.showSnackBar(const SnackBar(content: Text('Rate saved')));
+        messenger.showSnackBar(const SnackBar(content: Text('Rate saved.')));
       }
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;

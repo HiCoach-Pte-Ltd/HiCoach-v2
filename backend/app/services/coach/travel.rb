@@ -37,11 +37,14 @@ module Coach
       { hourly: (hourly if measured.any?), distance: (distance if measured.any?), note: note, credit: CREDIT }
     end
 
+    # Whether why_not sends the coach to pick where their trips start.
+    def no_start? = trips.empty? && taught.any? && starts.empty?
+
     # Why there is no trip to ask Google about, or nil when there is one.
     def why_not
       return if trips.any?
       return "This fills in after your first lesson in this time." if taught.empty?
-      return "To see this, pick where your trips start in Settings." if starts.empty?
+      return "To see this, pick where your trips start in Settings." if no_start?
 
       "No trip can be measured: the places were typed, not picked from the list."
     end

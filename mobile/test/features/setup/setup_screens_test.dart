@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart'
         TextField,
         ValueKey;
 
+import 'package:hi_coach/core/widgets/typed_text.dart';
+
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -557,7 +559,10 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', address), hasLength(1));
       expect(find.text('Other hours on one date'), findsNothing);
-      expect(find.text('Mon 1 Feb has your usual hours again'), findsOneWidget);
+      expect(
+        find.text('Mon 1 Feb has your usual hours again.'),
+        findsOneWidget,
+      );
     });
 
     testPhone('shows each day; a changed day is saved with the whole week', (
@@ -650,6 +655,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
+      expect(TypedText.asksBeforeRefresh, isFalse);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('Get set up'), findsOneWidget);
@@ -662,6 +668,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
+      expect(TypedText.asksBeforeRefresh, isTrue);
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
       expect(find.text('Leave without saving?'), findsOneWidget);
@@ -688,14 +695,19 @@ void main() {
       );
       semantics.dispose();
 
-      // Tab to the first day: the ring shows round it, inside the card.
+      // Tab to the first day: the ring shows round it, inside the card's own
+      // edge.
       final ring = find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
             w.position == DecorationPosition.foreground &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).border ==
-                Border.all(color: HiCoachColors.brand.emerald700, width: 2),
+                Border.all(
+                  color: HiCoachColors.brand.emerald700,
+                  width: 2,
+                  strokeAlign: -2,
+                ),
       );
       for (var i = 0; i < 6 && ring.evaluate().isEmpty; i++) {
         await t.sendKeyEvent(LogicalKeyboardKey.tab);
