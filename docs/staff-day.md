@@ -20,6 +20,8 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 
 **A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else. You can't fix it.
 
+**A line at the top about lessons cancelled "because Airwallex couldn't be reached"?** Press **See which**. Those students and coaches have been told, and nothing was charged. Help anyone who writes to book again.
+
 | Open | What the number means | What you press |
 |---|---|---|
 | **Chats** | Somebody reported a chat | Read the reason, then open the chat. Write in it as HiCoach if that helps, then "Mark as dealt with". |
@@ -29,6 +31,7 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 | **Payouts** | Payouts to send now | Open it **every day, also without a number**. Tell an approver what is under "To send now", "Sent more than once", "Waiting too long" and "Closed and removed accounts that need you". |
 | **Disagreements** | A refund didn't go through, or a student and a coach disagree | Read both sides. Tell an approver which lesson it is. |
 | **Unpaid** | A lesson wasn't paid for | Write to the student: the reply is [below](#my-card-was-declined). Is it under "To give back by hand" or "Money taken that paid for nothing"? Tell Joshua. |
+| **Timed work** | Something HiCoach does by itself has failed for 3 hours or more | Nothing to press. Send Joshua its name and the times the same day. |
 
 - **A child, or somebody who may be in danger:** stop everything and call Joshua. Don't only mark it as dealt with.
 - **Lessons under "To give back by hand"** stay in the number for 14 days, whatever anybody does.
@@ -97,18 +100,25 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 
 ### I can't sign in
 
-**Look:** the line under their name: "Signs in with Google", "Apple" or "password". **Sign-ins**, at the bottom, lists the last ones that worked.
+**Look:** the line under their name: "Signs in with Google", "Apple" or "password", and "used Google in the old app". **Sign-ins**, at the bottom, lists the last ones that worked.
 **First reply:** [answer 1](support/answers.md#1-i-cant-sign-in-i-forgot-my-password).
 
 | The panel shows | Paste |
 |---|---|
+| "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
 | Signs in with password | "Please tap 'Forgot password?'. We email you a code, and you choose a new password." |
+| Their page, found by name or number, with another email than they typed | "Please try the other email addresses you use. You may have signed up with one of those." Don't write which email it is. |
+| Nobody, by email, name or number | "Please try the other email addresses you use, and 'Continue with Google' and 'Continue with Apple' too. If none works, tell us the emails you may have used in the old app." Don't say that an email isn't known. |
+| They only remember their phone number | "HiCoach has no sign-in with a phone number. Please use Google, Apple or the email you signed up with." |
+| "Switched off" or "Closed" | Nothing yet. [Ask Joshua](#to-joshua). |
 | A sign-in from today | "It looks as if you got in today. Is it working now? If not, what does the screen say?" |
 
 Every message they can read on the screen is in [section 9](staff-handbook.md#9-someone-cant-sign-in) of the handbook.
-**To Joshua:** they lost the Google or Apple account, or ask you to change their email.
+**They lost the phone itself?** [Section 21](staff-handbook.md#21-somebody-lost-their-phone) of the handbook says what to do first.
+**To Joshua:** they lost the Google or Apple account, can't open their email any more, or ask you to change their email. Also when nobody is found after
+they tried every email: some old accounts didn't move. Send him the emails.
 
 ### My account is empty
 
@@ -154,7 +164,7 @@ with what became of the hours. The days are under **Upcoming lessons** and **Pas
 |---|---|
 | Hours left, with a last day | "You have [hours] left with [coach], until [last day]. You see it on Home, under your coach's name." |
 | "10 h package" with only 3 h left | "[Hours left] are left. The other hours paid for your lessons, or are kept for the ones you've booked: [days]." The lessons say "1 h of credit". |
-| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." |
+| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." Leave the second sentence out when "Last day" is over: that hour doesn't come back. |
 | "1 h used by lessons" | "Your credit paid for these lessons: [days]." |
 | "2 h ended, not used" | "Your credit with [coach] could be used until [last day], so it has ended." |
 | "taken when their bank took the payment back" | "Your bank has taken back the payment for this package, so its unused hours can't be booked." |

@@ -214,7 +214,9 @@ module Coach
 
       shown = names.first(3) + (names.size > 3 ? [ "#{names.size - 3} more" ] : [])
       Item.new("credit", "#{some(names.size, 'student')} still #{names.one? ? 'has' : 'have'} unused credit with you: #{shown.to_sentence}.",
-               "Students. To leave before the credit is used, write to #{Emails::HELP}.", "/students")
+               [ "Students. To leave before the credit is used, write to #{Emails::HELP}.",
+                 ("Pause your packages too (Settings, Packages), so nobody buys or renews one." if @coach.packages.any?(&:active?)) ].compact.join(" "),
+               "/students")
     end
 
     def lessons

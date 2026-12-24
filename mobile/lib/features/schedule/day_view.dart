@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/widgets/class_card.dart';
@@ -67,6 +70,7 @@ class DayView extends StatelessWidget {
           HcLessonCard(
             lesson: l,
             next: i == nextIndex,
+            underWay: item.startedBy(now),
             quietWhenConfirmed: true,
             onTap: () => context.push(Routes.lesson(l.id)),
             onAskAboutRain: () => askAboutRain(context, l),
@@ -81,6 +85,7 @@ class DayView extends StatelessWidget {
           HcClassCard(
             groupClass: g,
             next: i == nextIndex,
+            underWay: item.startedBy(now),
             over: day.isBefore(today) || (isToday && !g.endsAt.isAfter(now)),
             onTap: () => context.push(Routes.groupClass(g.id)),
           ),
@@ -255,7 +260,40 @@ class _Strip extends StatelessWidget {
   final ValueChanged<DateTime> onPick;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: _scalerFor(context, box.maxWidth)),
+      child: Builder(builder: _days),
+    ),
+  );
+
+  /// With large text every day is drawn at the size that fits the widest, so
+  /// that the seven stay alike: each on its own, "Fri" was larger than "Thu".
+  TextScaler _scalerFor(BuildContext context, double width) {
+    final asked = MediaQuery.textScalerOf(context);
+    if (!HcLayout.largeTextOf(context)) return asked;
+    // Seven days, 4 between them, a 1px edge at each side of one.
+    final room = (width - 6 * HiCoachShape.space4) / 7 - 2;
+    var widest = 0.0;
+    for (var i = 0; i < 7; i++) {
+      final d = addDays(monday, i);
+      for (final (words, style) in [
+        (SgFormat.day(d).split(' ').first, HiCoachText.caption),
+        ('${d.day}', HiCoachText.price),
+      ]) {
+        final painter = TextPainter(
+          text: TextSpan(text: words, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        widest = math.max(widest, painter.width);
+        painter.dispose();
+      }
+    }
+    return TextScaler.linear(math.min(asked.scale(1), room / widest));
+  }
+
+  Widget _days(BuildContext context) {
     final c = context.colors;
     return Row(
       spacing: HiCoachShape.space4,
@@ -268,7 +306,7 @@ class _Strip extends StatelessWidget {
                 final isSelected = d == selected;
                 final isToday = d == today;
                 final name = SgFormat.day(d).split(' ').first;
-                return Semantics(
+                return HcTapSemantics(
                   button: true,
                   selected: isSelected,
                   label: isToday

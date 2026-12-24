@@ -185,6 +185,9 @@ module Requests
     test "at least one start that can be read" do
       assert_equal "book_times", refusal.code
       assert_equal "book_times", refusal(t("2026-12-13 09:00"), nil).code
+      assert_equal "Pick at least one time.", refusal.message
+      many = refusal(*Array.new(13) { t("2026-12-13 07:00") + _1.hours })
+      assert_equal [ "book_times", "Pick no more than 12 times." ], [ many.code, many.message ]
     end
 
     test "a time already asked for can't be asked for again, one-off or weekly" do

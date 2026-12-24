@@ -8,7 +8,7 @@ module Web
 
     before_action -> { ask_for_number(request.path) }
     # A coach's page opened from here goes back to Home, not to Find a coach (BookingPagesController).
-    before_action -> { session.delete(:find_from) }
+    before_action -> { [ :find_from, :packages_of ].each { session.delete(_1) } }
 
     # GET /home
     def show

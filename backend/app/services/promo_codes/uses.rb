@@ -6,15 +6,17 @@ module PromoCodes
   # (spec, "A coach's code on a package").
   module Uses
     # Refuses a login that has used the code, and a code used as often as it allows. A use that sits on a
-    # package payment not finished yet is said as that: it may still come back.
-    def self.refuse_if_spent!(code, payer)
-      mine = code.uses.counted.find_by(user_id: payer.id)
+    # package payment not finished yet is said as that: it may still come back. One whose 2 days are over no longer
+    # counts, though the hourly clean-up hasn't given it back yet.
+    def self.refuse_if_spent!(code, payer, now:)
+      counted = code.uses.counted.where.not(id: waited_out(now - Packages::Buy::GIVE_UP_AFTER).select(:id))
+      mine = counted.find_by(user_id: payer.id)
       if mine && mine.package_purchase && !mine.package_purchase.paid?
         raise Refused, "#{code.code} is held for a package payment that's waiting for your bank. To use it here, go on with that " \
                        "package without the code."
       end
       raise Refused, "You've already used #{code.code}." if mine
-      raise Refused, "#{code.code} has been used as many times as it allows." if code.max_uses && code.uses.counted.count >= code.max_uses
+      raise Refused, "#{code.code} has been used as many times as it allows." if code.max_uses && counted.count >= code.max_uses
     end
 
     # What a use is counted on, and its column in PromoCodeUse.
@@ -23,9 +25,10 @@ module PromoCodes
     # Counts the payer's use and puts the code on the lesson, weekly lesson or package purchase. Run it inside
     # the booking's transaction. The code's row is locked first, so two bookings at once can't both take its
     # last use.
-    def self.count!(code, payer:, on:)
+    def self.count!(code, payer:, on:, now: Time.current)
       code.lock!
-      refuse_if_spent!(code, payer)
+      refuse_if_spent!(code, payer, now: now)
+      give_back(waited_out(now - Packages::Buy::GIVE_UP_AFTER).where(promo_code_id: code.id), now)
       code.uses.create!(user: payer, ON.fetch(on.class) => on)
       on.update!(promo_code: code)
     rescue ActiveRecord::RecordNotUnique
@@ -86,22 +89,28 @@ module PromoCodes
       return waiting.update!(package_purchase: purchase) if waiting && waiting.promo_code_id == code&.id
 
       waiting&.update!(given_back_at: now)
-      count!(code, payer: payer, on: purchase) if code
+      count!(code, payer: payer, on: purchase, now: now) if code
     end
 
     # Uses still held on ended tries that nobody came back for: those first counted before that time.
     # user: only that login's, when it can't come back (it closed its account).
     def self.give_back_waiting(before:, now: Time.current, user: nil)
-      uses = PromoCodeUse.counted.where(created_at: ..before, package_purchase_id: PackagePurchase.where(status: "failed").select(:id))
+      uses = waited_out(before)
       uses = uses.where(user_id: user.id) if user
-      uses.update_all(given_back_at: now, updated_at: now)
+      give_back(uses, now)
     end
+
+    def self.waited_out(before)
+      PromoCodeUse.counted.where(created_at: ..before, package_purchase_id: PackagePurchase.where(status: "failed").select(:id))
+    end
+
+    def self.give_back(uses, now) = uses.update_all(given_back_at: now, updated_at: now)
 
     def self.count_again(use)
       PromoCodeUse.transaction(requires_new: true) { use.update!(given_back_at: nil) }
     rescue ActiveRecord::RecordNotUnique
       nil
     end
-    private_class_method :count_again
+    private_class_method :waited_out, :give_back, :count_again
   end
 end
