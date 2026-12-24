@@ -59,6 +59,17 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_includes Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map(&:label), "Left over, goes back to the card"
   end
 
+  test "a charge asked for less without hearing back, and Airwallex had taken all that was held: all of it goes back" do
+    ClassPaymentsJob.perform_now
+    payment = @place.card_payments.sole
+    assert_equal [ "held", 6000 ], payment.values_at(:status, :amount_cents)
+    payment.update!(charged_cents: 4000)
+    @bank.intent_becomes(payment.intent_id, "SUCCEEDED")
+    @bank.captured << [ payment.intent_id, 6000 ]
+    leave
+    assert_all_back(payment)
+  end
+
   test "her bank is asked about it after it went back: staff read that it was sent back already" do
     payment = taken
     leave

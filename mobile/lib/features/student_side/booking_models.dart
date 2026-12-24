@@ -577,7 +577,7 @@ class BookingDetails {
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
-      cardLine = jsonOptString(j, 'card_line'),
+      cardLine = j['card_line'] as String?,
       steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : null,
       shownCents = jsonShownCents(j),
       weekly = switch (jsonOptMap(j, 'weekly')) {
