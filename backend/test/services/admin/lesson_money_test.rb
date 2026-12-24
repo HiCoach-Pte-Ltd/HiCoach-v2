@@ -73,6 +73,19 @@ module Admin
       end
     end
 
+    test "money taken that paid for nothing says so until staff have settled it, but not among the payer's lines" do
+      with_payments do
+        teach
+        left = LeftOverPayment.create!(card_payment: lesson.card_payments.sole, amount_cents: 1000, why: LeftOverPayment::OTHER_PLACE)
+        what = "S$10: the distance charge for an earlier place: the lesson's place was changed since"
+        assert_includes lines, "Left over, to settle on the Unpaid page: #{what}"
+        assert_not LessonMoney.new(lesson.reload).payer_lines.any? { _1.label.start_with?("Left over") }
+        left.update!(settled_at: Time.current, settled_by: staff)
+        line = LessonMoney.new(Lesson.find(lesson.id)).lines.find { _1.label == "Left over, settled" }
+        assert_equal [ what, "Sam Staff" ], [ line.value, line.by ]
+      end
+    end
+
     test "a lesson HiCoach gave all of back: the refund where it stands, and the coach bears the fee" do
       with_payments do |fake|
         teach

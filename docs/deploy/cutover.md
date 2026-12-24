@@ -13,6 +13,9 @@ Empty v2 before the old app opens ("If it is a no-go").
 **Walked once from start to end, on made-up data (23 Dec 2026).** Claude ran every v2 command of the night in this page's order on its
 own machine, then a no-go, then the first two days. Nothing touched v1, Google Cloud or Airwallex.
 
+**Walked again on 24 Dec 2026**, with only this page and `live.md` in hand: every command as it is written, a card held and taken back, the
+"Go", then back from there and the whole night a second time, with the same numbers. The times are in "How long each step took".
+
 **Rehearsed once for real, for the commands of steps 6 to 8.** On 21 and 22 Dec 2026 Joshua ran the import, the
 fill forward and the check on a real copy of v1 (the snapshot of 17 Dec), and every number passed ("The
 first rehearsal", below). The rest of the night has not been rehearsed: stopping v1, taking the final
@@ -335,7 +338,9 @@ and `live.md`, "The night", has each one to paste.
    example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
    A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
    pay at once.
-9. **Go, as soon as the check passes.** First v1's Stripe holds for lessons still to come are written down and released
+9. **Go, as soon as the check passes.** The photos (9b) come before this if there is time. Just before the "Go", whoever runs v1 takes
+   the last look at the old app ("If something is wrong at a step", below): every time it shows must be before the minute the copy
+   began. Then v1's Stripe holds for lessons still to come are written down and released
    (the findings, section 5, step 8), so nobody has the price held twice. v1's timed jobs stay where they are, switched off,
    until the morning after the release (step 9 there): without them the old app would open again
    and take no money for any card lesson already booked. Then start v2's jobs,
@@ -736,8 +741,12 @@ twice while the machine was busy with other work. They show that no step is slow
 | `live import check` | 2 s | 5 s |
 | `live import files-dry` (12 videos of 6 MB, 24 photos) | 2 s | 5 s |
 | `live import files-write` | 2 s | 5 s |
-| Jobs on, until they answer | | 5 s |
+| Jobs on, until they answer | 17 s on 24 Dec, with all that the release does first | 5 s |
 | `reviewers:reset` | | 5 s |
+
+On 24 Dec 2026, with 60 cards in the list: `cards-lookup` 1 s, `load` 1 s, `empty` 2 s, `staff` 2 s, `dry` 5 s, `write` 5 s, `fill-dry` 3 s, `fill` 3 s,
+`cards-dry` 2 s, `cards-write` 2 s, `check` 2 s, `files-dry` 2 s, `files-write` 2 s, `reviewers` 4 s, jobs off 7 s. The first six emails went out 4 minutes
+after the jobs were on. Back after the "Go": `empty` named two cards with money held, and emptied v2 once it was given both and the number of rows.
 
 Not walked, because they need the real thing: everything on v1, Google Cloud's own waiting, the stores, a Google sign-in, a real
 card, a payout and a push to a phone. An old password was tried and works.

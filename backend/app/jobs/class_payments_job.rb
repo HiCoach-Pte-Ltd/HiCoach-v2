@@ -20,6 +20,8 @@
 # What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
 # reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -137,5 +139,8 @@ class ClassPaymentsJob < ApplicationJob
     Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
     @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
+  ensure
+    take_up(what)
+    not_done(what, e) if e
   end
 end

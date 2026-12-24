@@ -102,7 +102,7 @@ class _Day extends StatelessWidget {
       if (day.today) 'today',
       if (day.off) day.offWord.toLowerCase(),
     ];
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       enabled: !day.off,
@@ -110,6 +110,7 @@ class _Day extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: radius,
         onTap: onTap,
         builder: (context, pressed) {
           final fill = day.off

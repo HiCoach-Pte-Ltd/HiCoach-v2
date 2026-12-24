@@ -235,6 +235,11 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
   worked under it. Before it is switched on, the real scripts of Airwallex, Google and Apple have to be tried on the test site,
   and every page added since has to follow it: no script inside a button, a form or a box, and the page's own mark on each `<script>`.
+- An order number made from facts, and Airwallex asked for it before a payment is made. The number says what is paid (the lesson, or
+  the package that renews) and which try it is. Today it is new each time. Why: when the database has gone back to an earlier time,
+  HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
+  changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
+  coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
 
 ## Decisions made for Joshua
 

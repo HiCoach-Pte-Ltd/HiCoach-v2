@@ -133,12 +133,13 @@ class _OfferButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       label: _label,
       excludeSemantics: true,
       onTap: onTap,
       child: HcPressable(
+        radius: BorderRadius.circular(HiCoachShape.radiusMd),
         onTap: onTap,
         builder: (context, pressed) => Container(
           key: const ValueKey('offer-package'),
