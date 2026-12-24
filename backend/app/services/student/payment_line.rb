@@ -126,7 +126,7 @@ module Student
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
       elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
-      elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
+      elsif share.refunded_at then "#{share.class_month.refund_verb} back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
       "Paid monthly, #{Copy.money(share.cents)} #{went}"
@@ -198,13 +198,19 @@ module Student
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 
-    # Of money taken before the lesson (Payments::TakenEarly), what paid for nothing and staff haven't settled yet. A
-    # lesson that isn't charged says it in its own words (LessonPage#intro).
+    # What paid for nothing of the money taken, until staff settle it: "HiCoach is asked to settle the other S$20", after
+    # what the card paid. Of money that is credit now (Payments::TakenEarly.split) it names no payment: "S$10 taken before
+    # the lesson". Only for the one who paid. A lesson that isn't charged says it in its own words (LessonPage#intro).
     def left_over
-      return unless lesson? && to_pay?
+      return unless lesson? && to_pay? && yours?
+      return @left_over if defined?(@left_over)
 
-      @left_over ||= LeftOverPayment.open.where(card_payment: @subject.card_payments.select { _1.taken_early_at && _1.payer_id == @subject.payer_id })
-                                    .sum(:amount_cents).then { "HiCoach is asked to settle #{Copy.money(_1)} taken before the lesson" if _1.positive? }
+      open = LeftOverPayment.open.where(card_payment: @subject.card_payments.select { (_1.taken_early_at || _1 == charged) && _1.payer_id == @user.id }).to_a
+      cents = open.sum(&:amount_cents)
+      what = if open.map(&:card_payment_id) == [ charged&.id ] then Payments::TakenEarly.left_words(cents, open.first.why)
+      else "#{Copy.money(cents)} taken before the lesson"
+      end
+      @left_over = ("HiCoach is asked to settle #{what}" if cents.positive?)
     end
 
     def owed

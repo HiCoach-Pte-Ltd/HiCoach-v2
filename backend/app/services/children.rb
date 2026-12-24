@@ -138,10 +138,13 @@ module Children
   # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
   # going through is seen.
   def self.remove(user, child)
-    child.with_lock do
+    ActiveRecord::Base.transaction do
+      # They come off the waiting lists they are on: before the child is locked, as whoever gives a place from one
+      # has the coach's lock first.
+      ParentLinks.leave_lines(user, child, Time.current)
+      child.lock!
       refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
-      # They come off the waiting lists they are on.
       waits = GroupClassWait.where(learner_id: child.id)
       if other_parents?(user, child)
         waits.where(payer_id: user.id).delete_all

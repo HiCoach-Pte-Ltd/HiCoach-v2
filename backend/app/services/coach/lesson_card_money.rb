@@ -55,12 +55,18 @@ module Coach
         cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
-      # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
-      if charged.taken_early_at && charged.card_refunds.none?
+      # Taken before the lesson, where it was only to be held (Payments::TakenEarly), or more than was owed after it. What
+      # paid for nothing is named until staff have settled it.
+      if charged.card_refunds.none? && (charged.taken_early_at || charged.left_over_payment)
+        over = charged.left_over_payment
         note = if charged.held? then :taken_early
-        elsif Credits::Settle.gone_back?(@lesson) then charged.left_over_payment ? :taken_early_part_back : :taken_early_back
+        elsif Credits::Settle.gone_back?(@lesson)
+          if over.nil? then :taken_early_back
+          else over.settled? ? :taken_early_part_back_settled : :taken_early_part_back
+          end
+        elsif over && !over.settled? then charged.taken_early_at ? :taken_early_over : :taken_over
         end
-        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: charged.left_over_payment&.amount_cents)
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: over&.amount_cents)
       end
 
       # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
