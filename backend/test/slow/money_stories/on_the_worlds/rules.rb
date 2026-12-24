@@ -83,7 +83,7 @@ module Rules
 
   # asked: what the bank asked about; back: what staff refunded at Airwallex; took: what the bank has now.
   def do_enquiry
-    p = someone(CardPayment.where(status: "charged").where.not(lesson_id: nil).where("settled_at BETWEEN ? AND ?", now - 14.days, now - 3.hours).where.missing(:card_refunds, :card_disputes, :left_over_payment)
+    p = someone(CardPayment.where(status: "charged").where.not(lesson_id: nil).where(settled_at: (now - 14.days)..(now - 3.hours)).where.missing(:card_refunds, :card_disputes, :left_over_payment)
                            .where.not(lesson_id: Disagreement.select(:lesson_id)).order(:created_at, :id)) or return
     return if @disputes.any? { _1[:intent] == p.intent_id } || @gone[p.payer_id] || (taken = @bank.book[p.intent_id].taken) < 400
     half = taken / 2
@@ -152,7 +152,7 @@ module Rules
 
   def never_checked?(g)
     return false unless g.status == "open" && g.said_held.nil? && g.weather_stopped_at.nil? && g.ends_at <= now && g.created_at < last_check(g)
-    count = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
+    count = counted_of(g)
     count < g.min_students && (@jobs_off || []).any? { |from, to| from <= last_check(g) && to >= g.starts_at }
   end
 

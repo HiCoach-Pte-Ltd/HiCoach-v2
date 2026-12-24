@@ -104,7 +104,7 @@ module Words
     F.new(status: lesson ? x.status : "#{x.group_class.status}/#{x.status}#{'/late' if x.late?}", reason: lesson ? x.cancellation&.reason : [ x.cancelled_reason, x.group_class.cancelled_reason ].compact.join("/"),
           stage: now < t0 - 6.days ? "far" : now < t0 - 24.hours ? "week" : now < t0 ? "soon" : now < t1 ? "on" : "over",
           held: @bank.held.select { ids.include?(_1.first) }.map(&:last) | ids.select { @bank.status(_1) == "REQUIRES_CAPTURE" }.map { |i| @bank.book[i].amount } | ps.select { _1.status == "held" && @bank.book[_1.intent_id]&.let_go }.map(&:amount_cents), let: ids.select { @bank.status(_1) == "CANCELLED" }.map { |i| @bank.book[i].amount }, takes: ids.map { @bank.book[_1]&.taken.to_i }.select(&:positive?),
-          back: refunds.select { %w[SETTLED ACCEPTED].include?(_1[:state]) }.sum { _1[:amount_cents] }, going: refunds.select { _1[:state] == "RECEIVED" }.sum { _1[:amount_cents] },
+          back: refunds.select { %w[SETTLED ACCEPTED].include?(_1[:state]) }.sum { _1[:amount_cents] }, going: refunds.select { |r| r[:state] == "RECEIVED" || (r[:state] == "FAILED" && not_heard?(r, ps)) }.sum { _1[:amount_cents] },
           disputed: ids.sum { @bank.book[_1]&.disputed.to_i }, owed: (x.unpaid_charge&.paid_at.nil? ? x.unpaid_charge&.amount_cents : 0).to_i, paid_to: x.unpaid_charge&.paid_to,
           reserved: uses.select(&:reserved?).sum(&:minutes), used: uses.select { _1.status == "used" }.sum(&:minutes), returned: uses.select(&:returned?).sum(&:minutes),
           given: lesson ? CreditBatch.where(lesson_id: x.id).sum(:minutes) : 0, over: LeftOverPayment.open.where(card_payment: ps).sum(:amount_cents),
@@ -218,6 +218,9 @@ module Words
     end
     pages.each { |who, lines| lines.each { |x| see(who, x, "link to #{name_of(l)} #{st}", f); true_now(who == "link another" || who == "link signed out" ? "#{who} other" : who, x, "link to #{name_of(l)} #{st}", f) if x.match?(MONEY) && who != "link signed out" && !(o == payer && who == "link another") && !(who == "link another" && l.payer_id.nil?) && who != "link another" } }
   end
+
+  # It failed a moment ago and HiCoach asks about it at its next run.
+  def not_heard?(refund, payments) = CardRefund.under_way.exists?(airwallex_id: @bank.refunds.key(refund), updated_at: (now - 2.hours)..)
 
   # --- after each half hour ---
   def read_changed
