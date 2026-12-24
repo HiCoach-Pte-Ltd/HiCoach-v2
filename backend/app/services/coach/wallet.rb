@@ -151,8 +151,11 @@ module Coach
     # One line for each day pending money becomes available, and today for each time: "S$160 available from Mon 14 Dec",
     # "S$80 available from 10:00 am today".
     def pending_lines(pending)
-      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.map do |words, earnings|
+      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.filter_map do |words, earnings|
         cents = earnings.sum(&:amount_cents)
+        # What a package paid for a lesson, given back whole.
+        next if cents.zero?
+
         at = available_at(earnings.first)
         # Below zero when a lesson's payment went back whole: the coach bears the fee.
         line = if cents.negative? then "#{Copy.money(-cents)} comes off #{at.to_date == @now.to_date ? 'at' : 'on'} #{words}"
