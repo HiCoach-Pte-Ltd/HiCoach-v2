@@ -113,7 +113,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_nil sarah.reload.closed_at
   end
 
-  test "the word closes the account: the browser is signed out, told so, and can't sign in again" do
+  test "the word closes the account: the browser is signed out and told so, and Google starts a new account" do
     sign_in_on_web(sarah)
     post PATH, params: { confirm: "close" }
     assert_redirected_to "/home"
@@ -127,13 +127,13 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     get PATH
     assert_select "h1", "Close your HiCoach account"
 
-    # A Google sign-in to the closed account is told why it can't be used, by the sign-in buttons.
+    # The same Google account starts a new account with nothing in it.
     sarah.update_columns(google_uid: "g-sarah")
     Identity::GoogleToken.stub(:verify, { uid: "g-sarah", email: sarah.email, name: "Sarah Koh", hd: nil }) do
-      post "/auth/google", params: { credential: "x" }, as: :json
+      post "/auth/google", params: { credential: "x", adult: true }, as: :json
     end
-    assert_equal [ 422, { "error" => "This account has been closed. Write to hello@hicoach.app if you have a question about it." } ],
-                 [ response.status, response.parsed_body ]
+    assert_response :ok
+    assert_equal [ [], nil ], User.find_by!(google_uid: "g-sarah").then { [ _1.roles, _1.closed_at ] }
   end
 
   test "another browser the person was signed in on is signed out at its next page" do

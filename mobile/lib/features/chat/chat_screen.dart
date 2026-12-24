@@ -10,6 +10,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/line_names.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -340,7 +341,7 @@ class _AddSheet extends StatelessWidget {
               key: const ValueKey('add-lesson'),
               icon: Symbols.calendar_today_rounded,
               title: 'A lesson',
-              sub: '$first confirms it from the chat',
+              sub: '${sentenceCase(first)} confirms it from the chat',
               onTap: () => Navigator.of(context).pop(_Add.lesson),
             ),
             HcListRow(
@@ -356,7 +357,7 @@ class _AddSheet extends StatelessWidget {
               title: 'A photo or video on WhatsApp',
               sub: whatsapp
                   ? "Opens $first's WhatsApp chat: chat here is for messages"
-                  : "$first hasn't added a WhatsApp number yet",
+                  : "${sentenceCase(first)} hasn't added a WhatsApp number yet",
               onTap: whatsapp
                   ? () => Navigator.of(context).pop(_Add.whatsapp)
                   : null,

@@ -218,7 +218,7 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final color = selected ? c.emerald700 : c.grey;
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       label: badge > 0 ? '$label, $badge $badgeNoun' : label,

@@ -415,6 +415,25 @@ CREATE TABLE categorizations (
   updated_at timestamp NOT NULL
 );
 
+-- The findings give these two in words only (a coach's "playing" and "coaching" texts; bullet points on a
+-- package), so the names of the columns are guesses until a dry run on a copy of v1.
+CREATE TABLE experiences (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  coach_id uuid,
+  experience_type varchar,
+  description text,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+
+CREATE TABLE achievements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  lesson_package_id uuid,
+  description text,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+
 -- The findings give payment_methods and stripe_credentials in words and in count queries, which v1 answered
 -- on 18 Dec 2026. The names of the brand and last 4 digits on payment_methods are not among them.
 CREATE TABLE payment_methods (

@@ -241,6 +241,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     sign_in_approver
     get admin_coach_path(coach)
     assert_select "ul#not-paid-back li", /Lisa Moh: 1 h 30 min of tennis credit,\s+from a package with no payment on record\./
+    assert_includes page, "Ask Joshua before you promise the student anything."
   end
 
   test "before and after the press staff read that a student has credit that isn't paid back" do
