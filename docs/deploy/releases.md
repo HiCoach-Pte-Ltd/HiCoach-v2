@@ -25,7 +25,8 @@ side on the same database. These rules keep that safe. They come from trying it 
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
-7. **Each store release raises the version name** (below).
+7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
+   after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
 
 ## Each store release
 
