@@ -757,6 +757,43 @@ void main() {
       expect(_card(_chloe), findsOneWidget);
     });
 
+    testPhone('a child whose parent they no longer are has the reason and '
+        'nothing to change', (t) async {
+      await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'GET' && o.path == _childrenPath
+              ? jsonReply(
+                  200,
+                  _screenWith([
+                    _kid(_chloe, {
+                      'editable': false,
+                      'add_parent': null,
+                      'full_line': "You're no longer Chloe's parent.",
+                    }),
+                  ]),
+                )
+              : null,
+        ),
+      );
+      final card = _card(_chloe);
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text("You're no longer Chloe's parent."),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.byType(TextField)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Save')),
+        findsNothing,
+      );
+    });
+
     testPhone('removes Tom as a parent after asking', (t) async {
       final app = await _onChildren(
         t,

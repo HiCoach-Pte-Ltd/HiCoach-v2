@@ -75,6 +75,7 @@ class _WhyChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return HcPressable(
+      radius: BorderRadius.circular(HiCoachShape.radiusPill),
       onTap: onTap,
       builder: (context, pressed) => Semantics(
         button: true,
@@ -90,7 +91,7 @@ class _WhyChip extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: chosen || pressed ? c.emerald50 : c.paper,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
             border: Border.all(
               color: chosen ? c.emerald700 : c.line,
               width: chosen ? 1.5 : 1,

@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +14,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'bank_account_controller.dart';
@@ -59,9 +59,6 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
     _name.dispose();
     super.dispose();
   }
-
-  void _leave() =>
-      context.canPop() ? context.pop() : context.go(Routes.settings);
 
   Future<void> _save(BankAccountPage page) async {
     final number = _number.text.trim();
@@ -112,7 +109,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Bank account saved.')),
       );
-      if (stillOpen(this)) _leave();
+      if (mounted && stillOpen(this)) leaveSaved(context, Routes.settings);
     } on ApiError catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() {

@@ -14,6 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/link_form_widgets.dart';
@@ -43,9 +44,7 @@ class SendPackageScreen extends StatelessWidget {
       SendPackageForm(
         learnerId: learnerId,
         payerId: payerId,
-        onSent: () => context.canPop()
-            ? context.pop()
-            : context.go(Routes.settingsPackages),
+        onSent: () => leaveSaved(context, Routes.settingsPackages),
       ),
     ],
   );
