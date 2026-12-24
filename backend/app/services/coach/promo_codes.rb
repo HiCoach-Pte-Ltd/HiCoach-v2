@@ -8,6 +8,8 @@ module Coach
     AMOUNT_CENTS = (100..100_000)
     # The order of the list: running codes come first (those with a use left before those without), and what is over last.
     STATES = %w[running ended stopped].freeze
+    # What the coach chooses for a code, besides its word.
+    TERMS = %w[percent_off amount_off_cents packages weekly_weeks new_students_only max_uses ends_on].freeze
     DAY = /\A\d{4}-\d{2}-\d{2}\z/
 
     TITLE = "Promo codes".freeze
@@ -56,9 +58,12 @@ module Coach
     # new_students_only, max_uses, ends_on}. Returns call.
     def create!(params)
       CoachLock.with(@coach) do
-        refuse("promo_limit") if @coach.promo_codes.running(today).count >= LIMIT
-
+        running = @coach.promo_codes.running(today)
         code = built(params)
+        # Made already with the same terms (a second press after a lost answer): that code is the answer.
+        next if running.find_by(code: code.code)&.slice(*TERMS) == code.slice(*TERMS)
+
+        refuse("promo_limit") if running.count >= LIMIT
         refuse("promo_taken") if PromoCode.where(code: code.code, coach_profile_id: [ @coach.id, nil ]).exists?
         code.save!
       end

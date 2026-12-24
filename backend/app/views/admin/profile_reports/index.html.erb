@@ -3,10 +3,10 @@
 
 <nav class="admin-tabs" aria-label="Coach reports">
   <%= link_to "All coaches", admin_coaches_path %>
-  <%= link_to admin_profile_reports_path, class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_profile_reports_path, open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_profile_reports_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
+  <%= link_to "Dealt with", admin_profile_reports_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
 </nav>
 
 <% if @view == "reported" %>
@@ -24,7 +24,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported coaches">
   <table class="admin-table">
-    <thead><tr><th>Coach</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "" : "Dealt with" %></th></tr></thead>
+    <thead><tr><th>Coach</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
     <tbody>
       <% @reports.each do |report| %>
         <tr>
@@ -38,5 +38,5 @@
     </tbody>
   </table>
   </div>
-  <%= cut_short @reports, "last", link_to("Show all", admin_profile_reports_path(view: @view, all: 1)) if @view == "dealt_with" %>
+  <%= page_links(@reports) { |page| admin_profile_reports_path(view: @view, page: page) } if @view == "dealt_with" %>
 <% end %>

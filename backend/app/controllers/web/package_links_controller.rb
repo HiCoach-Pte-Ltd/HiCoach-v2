@@ -8,16 +8,16 @@ module Web
     # Each try opens a payment with Airwallex, so they are limited more tightly than pages.
     TRIES_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[show promo card]
-    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { connection }, name: "package", with: -> { slow_down }, only: :buy
-    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { connection }, name: "package_form",
+    limit_open_pages only: %i[show promo card]
+    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "package", with: -> { slow_down }, only: :buy
+    rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { visitor }, name: "package_form",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup paynow pay]
 
     before_action :find_link
     before_action -> { ask_for_number(page_path) }, only: %i[show buy promo card]
     before_action -> { head :forbidden unless current_user }, only: %i[setup paynow pay]
-    helper_method :page_with
+    helper_method :page_with, :packages_path
 
     # GET /p/:code?promo_code=&auto_renew=0: with the promo code typed (promo, below), what it takes off or
     # why it can't be used, before anything is paid.
@@ -70,12 +70,15 @@ module Web
     # POST /p/:code/paynow {promo_code, auto_renew, shown_cents}: as setup, for the PayNow code in the buy box.
     def paynow = open_form(purchase(Packages::PayNow), sorry: "paynow_unavailable")
 
-    # POST /p/:code/pay {intent_id}: the form finished; check with Airwallex, take the money, give the credit.
+    # POST /p/:code/pay {intent_id}: the form finished; check with Airwallex, take the money, give the credit. When the
+    # link closed meanwhile, reload says to open the page again: it no longer asks for the bank's approval, and says why.
     def pay
       purchase.finish(params[:intent_id])
       render json: { done: true }
     rescue Requests::Refused => e
-      render json: { error: e.message }, status: :unprocessable_entity
+      closed = e.code == Packages::Buy::LINK_CLOSED
+      flash[:buy_error] = e.message if closed
+      render json: { error: e.message, reload: closed }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
       unavailable(e)
     end
@@ -119,6 +122,12 @@ module Web
     def auto_renew? = params[:auto_renew].to_s != "0"
 
     def page_path = "/p/#{@link.display_code}"
+
+    # The coach's packages, when this one was picked there (BookingPagesController#package).
+    def packages_path
+      code, path = session[:packages_of]
+      path if code == @link.code
+    end
 
     # The page with this promo code read (none when nil) and an unticked "Renew automatically" kept.
     def page_with(promo, auto_renew: auto_renew?)

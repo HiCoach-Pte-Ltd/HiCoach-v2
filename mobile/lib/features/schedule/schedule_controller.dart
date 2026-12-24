@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/app_in_view.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/offline/last_loaded.dart';
@@ -33,7 +34,10 @@ final scheduleProvider = FutureProvider.autoDispose<ScheduleData>((ref) async {
   );
   final data = ScheduleData.fromJson(json);
   if (ref.mounted && ref.read(scheduleOfflineSinceProvider) != null) {
-    final again = Timer(const Duration(minutes: 2), ref.invalidateSelf);
+    // Coming back from the background reads Schedule by itself.
+    final again = Timer(const Duration(minutes: 2), () {
+      if (appInView) ref.invalidateSelf();
+    });
     ref.onDispose(again.cancel);
     return data;
   }
@@ -176,9 +180,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 
@@ -215,9 +217,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
-      return const AnswerResult.failed(
-        'The server sent something the app does not understand.',
-      );
+      return const AnswerResult.failed(unreadableAnswer);
     }
   }
 

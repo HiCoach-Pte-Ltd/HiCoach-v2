@@ -195,7 +195,7 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
       assert_select "a.web-row-link[href='/account/children'] .web-row-value", "Chloe"
       assert_select "a.web-row-link[href='/account/holidays'] .web-row-name", "Holidays"
       assert_select "a.web-row-link[href='/explore'] .web-row-name", "Find a coach"
-      assert_select "a.web-row-link[href='/account/whatsapp'] .web-row-name", "WhatsApp"
+      assert_select "a.web-row-link[href='/account/whatsapp'] .web-row-name", "WhatsApp number"
       assert_select "a.web-row-link[href='/account/calendar']", 0
       assert_select "form.web-account-signout button", "Sign out"
 

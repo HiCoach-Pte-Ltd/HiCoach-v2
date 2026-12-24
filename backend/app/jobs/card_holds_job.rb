@@ -10,8 +10,9 @@
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
 #   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
-#   told once for each card (lesson_needs_approval). The one lesson left alone is one whose payer was
-#   never set up to pay by card: it was booked before payments were turned on. A payer moved from
+#   told once for each card (lesson_needs_approval), and again when the lesson is moved or gets
+#   dearer meanwhile (tell_new_terms). The one lesson left alone is one whose payer was never set up
+#   to pay by card: it was booked before payments were turned on. A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
@@ -36,11 +37,17 @@
 #   after the hold was placed (Credits::TopUp). When the credit pays for part of the lesson the hold
 #   stays as it is, and only the card's part is taken from it at the end (Payments::Charge).
 #
+# - Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals), so
+#   none that was approved is cancelled or let go because the message about it was lost.
+#
 # Places in group classes have their own job (ClassPaymentsJob).
 #
-# When Airwallex can't be reached, a release is left for the next run. A run that finishes is
+# When Airwallex can't be reached, a release is left for the next run. A lesson or a hold that fails for another
+# reason is reported and left for the next run, and the rest go on. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   RUN_NAME = "card_holds".freeze
@@ -53,6 +60,7 @@ class CardHoldsJob < ApplicationJob
     return unless Payments.on?
 
     now = Time.current
+    @asked = Payments::AskApprovals.new(CardPayment.for_lessons, now: now)
     renew(now)
     place(now)
     forget_settled(now)
@@ -68,9 +76,13 @@ class CardHoldsJob < ApplicationJob
     held.includes(:lesson).find_each do |payment|
       next unless outdated?(payment, now)
 
+      take_up("hold #{payment.id}")
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: outdated hold #{payment.id} not released: #{e.message}")
+      not_done("hold #{payment.id}", e)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { outdated_hold_not_released: "Payment #{payment.id}" })
     end
   end
 
@@ -99,7 +111,10 @@ class CardHoldsJob < ApplicationJob
       next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
       next unless lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?
 
+      take_up("Lesson #{lesson.id}")
       lost = LostHold.payment_for(lesson)
+      next if lost.nil? && @asked.wait_for_hold?(lesson)
+
       at_once = Payments::CardGrace.paid_at_once?(lesson)
       payment = try_hold(lesson, now, lost, at_once: at_once)
       next if payment&.held?
@@ -111,12 +126,16 @@ class CardHoldsJob < ApplicationJob
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
-        Payments::HoldFailed.new(lesson, now: now).call
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(lesson),
+                                         unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
+        tell_new_terms(lesson, now)
       elsif payment.nil?
         needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
     end
     needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
@@ -137,13 +156,31 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
+  # The lesson was moved, or came to cost more, since they were told of the payment that still waits: they are told again,
+  # once for each change, by when to approve it now and how much. Cheaper needs no notice: the page asks for the new
+  # amount. A class can't be moved, and its price is fixed, so only lessons need this.
+  def tell_new_terms(lesson, now)
+    lesson.with_lock("FOR NO KEY UPDATE") do
+      told = Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval").order(:created_at).last.data
+      by = Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601
+      cents = Lessons::Payment.new(lesson, now: now).card_cents
+      next if told["approve_by"] == by && told["amount_cents"] >= cents
+
+      Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
+                    data: told.merge("starts_at" => lesson.starts_at.in_time_zone.iso8601, "ends_at" => lesson.ends_at.in_time_zone.iso8601,
+                                     "amount_cents" => cents, "approve_by" => by))
+    end
+  end
+
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
-  # records why).
+  # records why). @out_of_reach: whether this try failed because it can't.
   def try_hold(lesson, now, lost, at_once:)
+    @out_of_reach = false
     return if (lost || at_once) && !worth_trying?(lesson, now, since: lost&.settled_at)
 
     Payments::PlaceHold.new(lesson, now: now).call
-  rescue Payments::Unavailable
+  rescue Payments::Unavailable => e
+    @out_of_reach = e.is_a?(Payments::OutOfReach)
     nil
   end
 
@@ -154,6 +191,9 @@ class CardHoldsJob < ApplicationJob
     card = lesson.payer.payment_cards.active.first
     lesson.card_payments.open.where.not(payment_card_id: card&.id).find_each { Payments::ReleaseHold.new(_1, now: now).call }
     lesson.card_payments.where(status: "failed", payment_card: card, created_at: since..).none?
+  rescue Payments::Unavailable => e
+    not_done("Lesson #{lesson.id}", e)
+    raise
   end
 
   # A question the coach needn't answer any more: the money is held again, the lesson was moved or
@@ -175,10 +215,15 @@ class CardHoldsJob < ApplicationJob
   def release(now)
     CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
+      next if @asked.wait?(payment.subject, since: payment.updated_at + LEFT_BEHIND_AFTER)
 
+      take_up("hold #{payment.id}")
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: hold #{payment.id} not released: #{e.message}")
+      not_done("hold #{payment.id}", e)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { hold_not_released: "Payment #{payment.id}" })
     end
   end
 

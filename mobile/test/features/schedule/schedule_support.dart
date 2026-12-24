@@ -51,12 +51,13 @@ TestApp scheduleApp({
   ResponseBody Function(RequestOptions)? scheduleReply,
   FutureOr<ResponseBody> Function(RequestOptions)? answerReply,
   FutureOr<ResponseBody> Function(RequestOptions)? settingReply,
+  DateTime? now,
 }) {
   final scheduleBody = schedule ?? example('coach_schedule');
   final requestsBody = requests ?? example('coach_requests');
   return TestApp(
     token: 'tok',
-    now: saturdayMorning,
+    now: now ?? saturdayMorning,
     reply: (o) => switch (o.path) {
       '/api/v1/me' => jsonReply(200, {'user': userJson()}),
       '/api/v1/coach/home' => jsonReply(200, example('coach_home')),

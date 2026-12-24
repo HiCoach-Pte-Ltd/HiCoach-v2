@@ -55,7 +55,9 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     childs_browser = open_session
     childs_browser.post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
 
-    post "/account/parent", params: { name: "May Moh", adult: "1", password: "tennis-on-sunday", return_to: "/home" }
+    assert_enqueued_email_with CodeMailer, :password_changed, args: [ lisa, { with_code: false } ] do
+      post "/account/parent", params: { name: "May Moh", adult: "1", password: "tennis-on-sunday", return_to: "/home" }
+    end
 
     get "/api/v1/me", headers: childs_phone
     assert_response :unauthorized
@@ -74,7 +76,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: phone
     assert_nil response.parsed_body.dig("user", "parent_question", "new_password")
 
-    post "/api/v1/me/parent", params: { name: "May Moh", adult: true }, headers: phone, as: :json
+    assert_no_enqueued_emails { post "/api/v1/me/parent", params: { name: "May Moh", adult: true }, headers: phone, as: :json }
     assert_equal "This is May Moh's account now, and everyone is signed out. Sign in again to go on.", response.parsed_body["notice"]
     assert_equal "", lisa.reload.encrypted_password
     get "/api/v1/me", headers: phone

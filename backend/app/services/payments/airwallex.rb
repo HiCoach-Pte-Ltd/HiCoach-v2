@@ -19,6 +19,10 @@ module Payments
     # removed at /beneficiaries/delete/{id}, and /transfers meant something else.
     PAYOUTS_VERSION = "2025-06-30".freeze
 
+    CONSENT_PAGES = 20
+    # Of 100 each, in LostHours: more than HiCoach makes in the 7 days a database can go back to the second.
+    LIST_PAGES = 100
+
     # http: what sends a request and returns the response (tests pass their own).
     def initialize(client_id:, api_key:, live: false, http: nil)
       @client_id = client_id
@@ -50,14 +54,19 @@ module Payments
                  issuer_country: country(card_in(answer.dig("latest_payment_attempt", "payment_method"))))
     end
 
-    def consent(id)
-      answer = get("/api/v1/pa/payment_consents/#{path_part(id)}")
-      card = card_in(answer["payment_method"])
-      Consent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"],
-                  next_triggered_by: answer["next_triggered_by"], payment_method_id: answer.dig("payment_method", "id"),
-                  brand: card["brand"], last4: card["last4"], expiry_month: card["expiry_month"].to_i,
-                  expiry_year: card["expiry_year"].to_i, issuer_country: country(card),
-                  wallet: WALLETS[answer.dig("payment_method", "type")])
+    def consent(id) = consent_from(get("/api/v1/pa/payment_consents/#{path_part(id)}"))
+
+    # Every permission a customer ever gave, ended ones too, a page of 100 at a time. More pages than anyone
+    # has is an answer that can't be right, so nothing is done with it.
+    def consents(customer_id)
+      (0...CONSENT_PAGES).each_with_object([]) do |page, all|
+        answer = get("/api/v1/pa/payment_consents?customer_id=#{path_part(customer_id)}&page_num=#{page}&page_size=100")
+        raise Unavailable, "Airwallex's list of permissions can't be read" unless answer.is_a?(Hash) && answer["items"].is_a?(Array)
+
+        all.concat(answer["items"].map { consent_from(_1) })
+        return all unless answer["has_more"]
+      end
+      raise Unavailable, "Airwallex's list of permissions doesn't end"
     end
 
     # Ends HiCoach's permission to charge a saved card. One that has ended already counts as ended (an
@@ -131,17 +140,20 @@ module Payments
     def create_refund(intent_id, amount_cents:, request_id:)
       refund_from(post("/api/v1/pa/refunds/create", request_id: request_id, payment_intent_id: intent_id, amount: amount_cents / 100.0))
     rescue Unavailable => e
-      raise unless e.status == 400
+      raise if e.status != 400 || REQUEST_USED.include?(e.code)
 
       raise RefundRefused, e.message
     end
 
     def refund(id) = refund_from(get("/api/v1/pa/refunds/#{path_part(id)}"))
 
-    def find_refund(intent_id, request_id)
+    def find_refund(intent_id, request_id) = refunds_of(intent_id).find { _1.request_id == request_id }&.refund
+
+    def refunds_of(intent_id)
       found = get("/api/v1/pa/refunds?payment_intent_id=#{path_part(intent_id)}&page_size=100")
-      item = Array(found.is_a?(Hash) ? found["items"] : nil).find { _1["request_id"] == request_id }
-      item && refund_from(item)
+      Array(found.is_a?(Hash) ? found["items"] : nil).map do |item|
+        RefundMade.new(refund: refund_from(item), request_id: item["request_id"], amount_cents: cents(item["amount"]), made_at: time(item["created_at"]))
+      end
     end
 
     def dispute(id)
@@ -149,7 +161,7 @@ module Payments
       reason = answer["reason"].is_a?(Hash) ? answer["reason"] : {}
       Dispute.new(id: answer.fetch("id"), intent_id: answer["payment_intent_id"], stage: answer["stage"].to_s,
                   status: answer["status"].to_s, currency: answer["currency"].to_s,
-                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
+                  amount_cents: cents(answer["amount"]),
                   reason: (reason["type"].presence || reason["description"]).to_s.first(200).presence,
                   respond_by: time(answer["due_at"]))
     end
@@ -188,7 +200,7 @@ module Payments
                                                 source_currency: CURRENCY, transfer_method: "LOCAL",
                                                 reason: "professional_business_services"))
     rescue Unavailable => e
-      raise unless e.status == 400
+      raise if e.status != 400 || REQUEST_USED.include?(e.code)
 
       raise PayoutRefused, e.message
     end
@@ -201,6 +213,39 @@ module Payments
       item && transfer(item)
     end
 
+    # shortcut: 50 pages of 1,000. Read shorter stretches of time when a month has more lines than that.
+    TRANSACTION_PAGES = 50
+
+    def transactions(from:)
+      (0...TRANSACTION_PAGES).each_with_object([]) do |page, lines|
+        found = get("/api/v1/financial_transactions?from_created_at=#{from.utc.iso8601}&page_num=#{page}&page_size=1000")
+        raise Unavailable, "a list that can't be read" unless found.is_a?(Hash) && found["items"].is_a?(Array)
+
+        lines.concat(found["items"].reject { _1["status"] == "CANCELLED" }.map { transaction(_1) })
+        return lines unless found["has_more"]
+      end
+      raise Unavailable, "more lines than are read at once"
+    end
+
+    def payments_made(from:)
+      listed("/api/v1/pa/payment_intents?from_created_at=#{from.utc.iso8601}", size: 100, more: "has_more") { |_, page| "page_num=#{page}" }.map do |item|
+        PaymentMade.new(id: item.fetch("id"), status: item["status"], order_id: item["merchant_order_id"].to_s, customer_id: item["customer_id"],
+                        amount_cents: cents(item["amount"]), taken_cents: cents(item["captured_amount"] || item["amount"]), at: utc(item))
+      end
+    end
+
+    # Its pages have bookmarks in place of numbers, and hold 2,000 unless asked for fewer (Airwallex's Transfers page, 23 Dec 2026).
+    def payouts_made(from:)
+      listed("/api/v1/transfers?from_created_at=#{from.utc.iso8601}", size: 1000, more: "page_after", version: PAYOUTS_VERSION) do |bookmark, _|
+        "page=#{URI.encode_www_form_component(bookmark)}"
+      end.map do |item|
+        PayoutMade.new(id: item.fetch("id"), status: item["status"], request_id: item["request_id"], recipient_id: item["beneficiary_id"],
+                       amount_cents: cents(item["transfer_amount"]), reference: item["reference"], at: utc(item))
+      end
+    end
+
+    def attempt_id(intent_id) = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}").dig("latest_payment_attempt", "id")
+
     def balance_cents
       row = Array(get("/api/v1/balances/current")).find do |balance|
         balance["currency"] == CURRENCY && balance.fetch("account_type", "cash").to_s.casecmp?("cash")
@@ -209,6 +254,38 @@ module Payments
     end
 
     private
+
+    # Every page of one of Airwallex's lists, each thing in it once, or Unavailable: half a list would read as if the rest
+    # weren't there. `more` is the field that says whether a page follows. The block is given it and the next page's
+    # number, and says how to ask for that page.
+    def listed(path, size:, more:, version: nil)
+      all = {}
+      asks = nil
+      (1..LIST_PAGES).each do |following|
+        found = get([ path, "page_size=#{size}", asks ].compact.join("&"), version: version)
+        items = found["items"] if found.is_a?(Hash)
+        # A full page that doesn't say whether more follow may have left some out.
+        raise Unavailable, "a list that can't be read" if !items.is_a?(Array) || (items.size >= size && !found.key?(more))
+
+        # Something new moves the others to the next page while this reads, so one can come twice. The later answer counts.
+        items.each { all[it.fetch("id")] = it }
+        return all.values if items.empty? || found[more].blank?
+
+        asks = yield(found[more], following)
+      end
+      raise Unavailable, "more than is read at once"
+    end
+
+    # Its times have been seen without a time zone (Airwallex's own example): those are read as UTC.
+    def transaction(item)
+      Transaction.new(source_id: item["source_id"], type: item["transaction_type"].to_s, currency: item["currency"],
+                      amount_cents: cents(item["amount"]), fee_cents: item["fee"] && cents(item["fee"]),
+                      at: utc(item))
+    end
+
+    def utc(item) = ActiveSupport::TimeZone["UTC"].parse(item["created_at"].to_s)
+
+    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).round
 
     # Airwallex gives its reason for a failure as "90101: Invalid account name/number".
     def transfer(answer)
@@ -221,6 +298,16 @@ module Payments
       details = answer["failure_details"]
       reason = details.values_at("code", "message").compact.join(": ") if details.is_a?(Hash)
       Refund.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
+    end
+
+    def consent_from(answer)
+      card = card_in(answer["payment_method"])
+      Consent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"],
+                  next_triggered_by: answer["next_triggered_by"], payment_method_id: answer.dig("payment_method", "id"),
+                  brand: card["brand"], last4: card["last4"], expiry_month: card["expiry_month"].to_i,
+                  expiry_year: card["expiry_year"].to_i, issuer_country: country(card),
+                  wallet: WALLETS[answer.dig("payment_method", "type")], first_intent_id: answer["initial_payment_intent_id"],
+                  created_at: (time(answer["created_at"]) if answer["created_at"]))
     end
 
     # The card behind a payment method: typed into the form, or the one Apple Pay or Google Pay stands for
@@ -237,6 +324,8 @@ module Payments
       code = card["issuer_country_code"].to_s.strip.upcase
       code.match?(/\A[A-Z]{2}\z/) ? code : nil
     end
+
+    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).to_i
 
     def time(text)
       Time.zone.parse(text.to_s)
@@ -296,19 +385,21 @@ module Payments
         said = [ "Airwallex answered #{response.code}", code, field && "(#{field})" ].compact.join(" ")
         why = explain && body.is_a?(Hash) ? body["message"].to_s.squish.first(200).presence : nil
         said = "#{said}: #{why}" if why
-        raise Unavailable.new(said, code: code, status: response.code.to_i)
+        status = response.code.to_i
+        ours = status >= 500 || [ 401, 429 ].include?(status)
+        raise (ours ? OutOfReach : Unavailable).new(said, code: code, status: status)
       end
 
       body
     rescue JSON::ParserError
-      raise Unavailable, "Airwallex answered #{response.code} with something unreadable"
+      raise OutOfReach, "Airwallex answered #{response.code} with something unreadable"
     end
 
     def send_request(request)
       uri = request.uri
       Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20) { _1.request(request) }
     rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError => e
-      raise Unavailable, "Airwallex couldn't be reached (#{e.class})"
+      raise OutOfReach, "Airwallex couldn't be reached (#{e.class})"
     end
   end
 end

@@ -331,19 +331,23 @@ class PhoneCalendarSync {
       return;
     }
     if (!on) await _memo.write(appleCalendarOn);
+    // The server's time, not the phone's, which can be set wrong by hand: with
+    // a clock hours ahead, the busy times in those hours would be left out.
+    final now =
+        DateTime.tryParse('${apple['server_time']}') ??
+        _ref.read(clockProvider)();
     // Two steps, each failing on its own: busy times that can't be sent
     // don't hold the lessons back.
     try {
-      await _sendBusy(login);
+      await _sendBusy(login, now);
     } on Object {
       // Sent again on the next run.
     }
     if (!_still(login)) return;
-    await _sync(login, confirming: false);
+    await _sync(login, now, confirming: false);
   }
 
-  Future<void> _sendBusy(String login) async {
-    final now = _ref.read(clockProvider)();
+  Future<void> _sendBusy(String login, DateTime now) async {
     // The coach's ticks; a student never ticks, so theirs is the default
     // calendar (spec, "Slice 9's choices", which calendars).
     final (_, chosen) = await tickedCalendars(_phone, ticksOf(login));
@@ -367,8 +371,11 @@ class PhoneCalendarSync {
   /// Sends what the HiCoach calendar holds and does what the server answers.
   /// After writing events, it sends them again at once ([confirming]), so the
   /// server sees them written and a deletion on the phone counts from then.
-  Future<void> _sync(String login, {required bool confirming}) async {
-    final now = _ref.read(clockProvider)();
+  Future<void> _sync(
+    String login,
+    DateTime now, {
+    required bool confirming,
+  }) async {
     final from = now.subtract(eventsBehind);
     final to = now.add(eventsAhead);
     final found = await _phone.findHiCoachCalendar();
@@ -388,6 +395,7 @@ class PhoneCalendarSync {
               'calendar_found': found,
               'events': [for (final e in sorted.take(most)) e.toJson()],
             },
+            asks: true,
           ),
     );
     if (!_still(login)) return;
@@ -396,7 +404,7 @@ class PhoneCalendarSync {
     }
     await _phone.apply(answer, from: from, to: to);
     if (answer.put.isNotEmpty && !confirming) {
-      await _sync(login, confirming: true);
+      await _sync(login, now, confirming: true);
     }
   }
 

@@ -1,0 +1,46 @@
+<% content_for :title, "Timed work" %>
+<h1 class="admin-title">Timed work</h1>
+<p class="admin-hint">HiCoach holds and charges cards, pays coaches and pays students back by itself, every few minutes or
+  every hour. This page says what the last runs couldn't do. There is nothing to press here: the next run tries again.</p>
+<% unless Payments.on? %><p class="admin-hint">Payments are off, so there is little for these runs to do.</p><% end %>
+
+<h2 class="admin-subtitle">Failing for <%= Admin::TimedWork::LISTED_AFTER.in_hours.to_i %> hours or more</h2>
+<% if (failing = @work.failing).empty? %>
+  <p class="admin-empty">Nothing has been failing that long.</p>
+<% else %>
+  <p class="admin-hint">Trying again hasn't helped so far. Send Joshua the name and the times today.</p>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Failing for hours">
+  <table class="admin-table">
+    <thead><tr><th>What</th><th>Work</th><th>Failing since</th><th>Last failed</th><th>Why</th></tr></thead>
+    <tbody>
+      <% failing.each do |row| %>
+        <tr>
+          <td><%= timed_work_record(row.record) %></td>
+          <td><%= row.work %></td>
+          <td class="admin-when"><%= timed_work_time(row.since) %></td>
+          <td class="admin-when"><%= timed_work_time(row.last_at) %></td>
+          <td><%= row.why %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+  <%= cut_short @work.rows, "first" %>
+<% end %>
+
+<h2 class="admin-subtitle">The last runs</h2>
+<div class="admin-table-scroll" role="region" tabindex="0" aria-label="The last runs">
+<table class="admin-table">
+  <thead><tr><th>Work</th><th>Last run</th><th>How it went</th><th>Last time something failed</th></tr></thead>
+  <tbody>
+    <% @work.runs.each do |run| %>
+      <tr>
+        <td><%= run.work %></td>
+        <td class="admin-when"><%= timed_work_time(run.last_at) || "Not yet" %></td>
+        <td><%= run.failed_last? ? run.failed.upcase_first : ("Nothing failed" if run.last_at) %></td>
+        <td><%= run.failed_last? ? "The last run" : ("#{run.failed.upcase_first}, #{timed_work_time(run.failed_at)}" if run.failed) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>

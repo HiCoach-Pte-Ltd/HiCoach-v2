@@ -30,6 +30,14 @@ module Weather
       assert_equal [ [ users(:lisa), { "stopped_at" => nil, "answered" => true } ] ], told("weather_report_accepted")
     end
 
+    test "agreed before the start, a request to move the lesson has nothing left to move and closes" do
+      move = RescheduleRequest.create!(lesson: lesson, requested_by: users(:lisa), scope: "this_lesson",
+                                       new_starts_at: t("2026-12-13 14:00"), new_ends_at: t("2026-12-13 15:00"))
+      report(now: t("2026-12-12 10:00"))
+      answer(true, now: t("2026-12-12 10:10"))
+      assert_equal [ "cancelled", "lapsed" ], [ lesson.reload.status, move.reload.status ]
+    end
+
     test "agreed during the lesson, it records weather stopping play at the time Lisa picked" do
       report(t("2026-12-12 11:20"), now: t("2026-12-12 11:25"))
       answer(true, now: t("2026-12-12 11:40"))

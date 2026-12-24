@@ -3,8 +3,8 @@
 # address or a phone's details, which the policy doesn't name (docs/roadmap.md, "Questions for Joshua").
 class SecurityEvent < ApplicationRecord
   KINDS = %w[sign_in password_changed].freeze
-  # How: the sign-in button used, the email and password, the code emailed to someone who forgot theirs, or a
-  # parent taking the login over (Identity::ParentTakesOver).
+  # How: the sign-in button used, the email and password (for a new password, the old one typed), the code
+  # emailed to someone who forgot theirs, or a parent taking the login over (Identity::ParentTakesOver).
   WAYS = %w[google apple password password_reset parent].freeze
   PLACES = %w[app web admin].freeze
 

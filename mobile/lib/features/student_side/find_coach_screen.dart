@@ -13,6 +13,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -231,7 +232,7 @@ class _Banner extends ConsumerWidget {
             }
           }
         : null;
-    return Semantics(
+    return HcTapSemantics(
       key: const ValueKey('find-coach-banner'),
       container: true,
       image: true,
@@ -251,6 +252,10 @@ class _Banner extends ConsumerWidget {
               banner.imageUrl,
               width: double.infinity,
               fit: BoxFit.fitWidth,
+              cacheWidth: shownPixels(
+                context,
+                MediaQuery.sizeOf(context).width,
+              ),
               webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               errorBuilder: (context, _, _) {
                 final c = context.colors;
@@ -300,13 +305,16 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              style: inkFocusRing(c),
-              onPressed: () => context.canPop()
+            child: HcPhoneBack(
+              onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                style: inkFocusRing(c),
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (title != null)
@@ -504,7 +512,7 @@ class _PickChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    return Semantics(
+    return HcTapSemantics(
       button: !checkbox,
       checked: checkbox ? picked : null,
       inMutuallyExclusiveGroup: !checkbox,

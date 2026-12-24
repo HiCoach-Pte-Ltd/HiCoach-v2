@@ -118,10 +118,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       if (e.status == 401) return;
       _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     }
   }
 
@@ -197,10 +194,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

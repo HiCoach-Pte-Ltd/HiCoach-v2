@@ -7,11 +7,18 @@ module Web
   class BaseController < ActionController::Base
     include TextParams
     include RequestConnection
+    include SentAgainOnce
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
-    # (RequestConnection: an IPv4 address, or an IPv6 /64).
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
+
+    # The pages people open before they sign in. Signed in, each person has the usual count. Signed out, everybody
+    # behind a phone network's one address shares one, so it is wider.
+    def self.limit_open_pages(**options)
+      rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, if: -> { session[:user_id] }, **options
+      rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, unless: -> { session[:user_id] }, **options
+    end
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
     # (layouts/web). A page reached from a tab keeps that tab marked.
@@ -19,7 +26,7 @@ module Web
 
     before_action :keep_private
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
-                  :unread_messages
+                  :unread_messages, :told_on_phone?
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
@@ -51,6 +58,8 @@ module Web
 
     private
 
+    def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
+
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
 
@@ -68,23 +77,31 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
+    # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
+    def visitor = session[:user_id] || connection
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
     def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
 
+    # Whether a notice to the signed-in person reaches a phone. With none, what is only pushed never reaches them.
+    def told_on_phone? = ::Push.phones(current_user).exists?
+
     def current_user
       return @current_user if defined?(@current_user)
 
       @current_user = session[:user_id] && User.find_by(id: session[:user_id])
-      # Signed in before the password was changed (a forgotten-password reset): signed out now.
-      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
-      # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
+      # Signed in before the account was switched off or closed: signed out now, and told why by the sign-in buttons.
+      # Before the password is looked at, which closing an account takes away.
       if @current_user && ::Identity::Access.refused?(@current_user)
         sentence = ::Identity::Access.sentence(@current_user)
         sign_out
         flash.now[:sign_in_error] = sentence
       end
+      # Signed in before the password was changed (a forgotten-password reset): signed out now.
+      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
       @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)
       @current_user&.seen!
@@ -118,17 +135,21 @@ module Web
     # A login moved from v1 without a name is asked for one first (v1 findings, 9.14), and one of a student
     # under 18 for a parent before that (Identity::ParentTakesOver).
     def ask_for_number(page)
-      ask = if current_user&.parent_needed then "web/shared/parent_takes_over"
-      elsif current_user&.name_needed then "web/shared/your_name"
-      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
-      end
-      return unless ask
+      return unless ask_first
 
       # A form sent before answering goes back to the page, which then asks.
       if request.post?
         redirect_to page
       else
-        render ask, locals: { return_to: page }
+        render ask_first, locals: { return_to: page }
+      end
+    end
+
+    # The page that asks it, nil when nothing is missing.
+    def ask_first
+      if current_user&.parent_needed then "web/shared/parent_takes_over"
+      elsif current_user&.name_needed then "web/shared/your_name"
+      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end
 

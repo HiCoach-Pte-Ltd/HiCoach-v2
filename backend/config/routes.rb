@@ -36,6 +36,7 @@ Rails.application.routes.draw do
         post :finish, on: :collection
       end
       resource :me, only: %i[show update], controller: "me", format: false do
+        post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
         # A parent takes over the login of one of the old app's students under 18 (Identity::ParentTakesOver).
@@ -210,7 +211,9 @@ Rails.application.routes.draw do
           post :invite_done
         end
         resource :settings, only: %i[show update], format: false
-        resource :weekly_hours, only: %i[show update], format: false
+        resource :weekly_hours, only: %i[show update], format: false do
+          delete "other_dates/:date", action: :use_usual, on: :collection
+        end
         resource :media, only: :show, controller: "media", format: false do
           post :uploads
           put ":kind", action: :attach, as: :attach
@@ -398,6 +401,8 @@ Rails.application.routes.draw do
       resources :chat_openings, only: :index
       resources :group_classes, only: :show
       get "response_times", to: "response_times#index", as: :response_times
+      # What the last runs of the money jobs couldn't do (Admin::TimedWork).
+      get "timed_work", to: "timed_work#index", as: :timed_work
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
@@ -451,7 +456,12 @@ Rails.application.routes.draw do
       # HiCoach's fee (Admin::FeesController); new is the page that asks staff to confirm, destroy cancels a change.
       resources :fees, only: %i[index new create destroy]
       # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
-      resources :app_versions, only: %i[index update]
+      resources :app_versions, only: %i[index update] do
+        member do
+          put :notice, action: :write_notice
+          delete :notice, action: :remove_notice
+        end
+      end
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
         # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
@@ -566,6 +576,8 @@ Rails.application.routes.draw do
     post "account/whatsapp", to: "accounts#update_whatsapp"
     post "account/name", to: "accounts#name"
     post "account/parent", to: "accounts#parent"
+    get "account/password", to: "passwords#edit", as: :change_password_page
+    post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"

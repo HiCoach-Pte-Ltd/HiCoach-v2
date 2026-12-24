@@ -143,7 +143,7 @@ module Coach
 
     # The soonest to run out unanswered first. id is the place's: it answers the report, with the class's id.
     def class_no_show_reports
-      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, :group_class ])
+      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, { group_class: :shown_places } ])
       found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
         words = ::GroupClasses::NoShowWords.new(report)
         learner = report.learner
@@ -176,12 +176,13 @@ module Coach
     end
 
     def bookings
-      self.class.waiting_bookings(@coach)
-          .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
-          .map do |lesson|
+      found = self.class.waiting_bookings(@coach)
+                  .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests, :booking_times)
+      credit = LessonCredit.for(found, now: @now)
+      found.map do |lesson|
         Entry.new(kind: "booking", id: lesson.id, made_at: lesson.created_at, learner: lesson.learner,
                   starts_at: lesson.starts_at, ends_at: lesson.ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: lesson.student_note_for_coach, series: nil,
                   times: (lesson.times if lesson.several_times?), request: lesson)
       end
@@ -198,15 +199,16 @@ module Coach
     end
 
     def reschedules
-      self.class.waiting_reschedules(@coach)
-                       .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
-                                 lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
-                       .map do |request|
+      found = self.class.waiting_reschedules(@coach)
+                  .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
+                            lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
+      credit = LessonCredit.for(found.map(&:lesson), now: @now)
+      found.map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
         Entry.new(kind: "reschedule", id: request.id, made_at: request.created_at, learner: lesson.learner,
                   starts_at: request.new_starts_at, ends_at: request.new_ends_at,
-                  card: LessonCard.call(lesson, money: true, now: @now),
+                  card: LessonCard.call(lesson, money: true, credit: credit[lesson.id], now: @now),
                   note: request.student_note_for_coach, series: nil,
                   occurrences: (Series::Occurrences.for_change(request) if series_change),
                   change: (change(request) if series_change),
@@ -281,13 +283,12 @@ module Coach
     # Who asked to move the lesson, by first name: either parent of a child can. nil for any other request.
     def asked_by(entry) = (Copy.first_name(entry.request.requested_by.name) if entry.kind == "reschedule")
 
-    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's weekly hours as
-    # they are now; nil for any other request.
+    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's hours on that
+    # date as they are now; nil for any other request.
     def outside_hours_line(entry)
       return unless entry.kind == "booking"
 
-      @hours ||= @coach.weekly_availabilities.to_a
-      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@hours, entry.starts_at, entry.ends_at)
+      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@coach, entry.starts_at, entry.ends_at)
     end
 
     # For a request that competes with others, what the app needs to show them as one stack of cards
@@ -332,22 +333,25 @@ module Coach
     end
 
     # Against the other request that earns the most: what the coach earns, when a card alone pays for
-    # both ("S$7.72 more than Priya"); else how each pays, when one uses package credit and the other
-    # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
-    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit alone and the other a
+    # card alone. Earnings are compared only between card-paid lessons, because what a credit lesson earns
+    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request
+    # or one that credit pays for in part.
     def compare_line(entry, members)
       other = (members - [ entry ]).max_by { earns(_1) || -1 }
       name = Copy.first_name(other.learner.name)
       mine, theirs = earns(entry), earns(other)
-      if mine && theirs && !credit?(entry) && !credit?(other)
+      return if both?(entry) || both?(other)
+
+      if mine && theirs
         difference = mine - theirs
         return "Earns the same as #{name}" if difference.zero?
 
         "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
-      elsif credit?(entry) && !credit?(other) && theirs
-        "Paid from package credit; #{name} pays by card"
-      elsif !credit?(entry) && credit?(other) && mine
-        "Pays by card; #{name} pays from package credit"
+      elsif credit?(entry) && theirs
+        "Paid with credit; #{name} pays by card"
+      elsif credit?(other) && mine
+        "Pays by card; #{name} pays with credit"
       end
     end
 
@@ -355,6 +359,9 @@ module Coach
     def earns(entry) = (entry.card.dig(:money, :coach_receives_cents) unless entry.kind == "series")
 
     def credit?(entry) = entry.card[:credit].present?
+
+    # Paid partly with credit and partly by card: its own card says both parts (LessonCredit).
+    def both?(entry) = credit?(entry) && !earns(entry).nil?
 
     # For a booking in place of a skipped week, as on the lesson's page; nil for any other request.
     def make_up_line(entry) = (LessonDetailLines.make_up(entry.request) if entry.kind == "booking")

@@ -20,7 +20,7 @@ module Identity
         lines: [ "The old app says that #{who} is under 18. Only people of 18 and over have their own sign-in.",
                  "A parent takes this account over, and #{who} becomes a child under it. Lessons, credit and the card stay as they are. " \
                  "Every phone and browser is then signed out, and only the parent signs in again." ],
-        new_password: user.encrypted_password.present? ? "#{PasswordReset::PASSWORD_MIN} characters or more. The old one stops working." : nil,
+        new_password: user.password_set? ? "#{PasswordReset::PASSWORD_MIN} characters or more. The old one stops working." : nil,
         tick: "I'm #{who}'s parent, and I'm 18 or over",
         help: { line: "Is something here not right? HiCoach can help.", label: WhatsappNumber::MESSAGE_HICOACH, url: WhatsappNumber.hicoach_url } }
     end
@@ -35,8 +35,8 @@ module Identity
       notice = user.with_lock do
         next unless user.parent_needed
 
-        if user.encrypted_password.present?
-          PasswordReset.check!(password.to_s)
+        if user.password_set?
+          PasswordReset.check_new!(password.to_s)
           user.password = password
           SecurityEvent.create!(user: user, kind: "password_changed", way: "parent", place: place)
         end
@@ -48,10 +48,13 @@ module Identity
         user.update!(name: name, name_needed: false, parent_needed: false, roles: user.roles - [ "student" ] | [ "parent" ])
         Access.end_sign_ins!(user, now: Time.current)
         [ "This is #{name}'s account now, and everyone is signed out.",
-          "Sign in #{user.encrypted_password.present? ? 'with the new password' : 'again'} to go on.",
+          "Sign in #{user.password_set? ? 'with the new password' : 'again'} to go on.",
           ('Then give your child their name, under "Your children".' if nameless) ].compact.join(" ")
       end
-      PasswordReset.cut_live(user) if notice
+      if notice
+        PasswordReset.cut_live(user)
+        PasswordReset.tell(user, with_code: false) if user.password_set?
+      end
       notice
     rescue PasswordReset::Refused => e
       raise Requests::Refused.new(e.code, e.message)
