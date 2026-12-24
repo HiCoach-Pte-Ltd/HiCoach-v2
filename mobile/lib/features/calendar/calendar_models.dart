@@ -90,10 +90,23 @@ class GoogleCalendarInfo {
   final bool blocks;
 }
 
+/// Whether [result] says Google Calendar is connected; `connected_soon` and
+/// `connected_left` also say lessons are still in the account it replaced.
+bool calendarConnected(String? result) =>
+    result != null && result.startsWith('connected');
+
 /// What happened on Google's page, as the coach app is told when Google
 /// sends the coach back (`?calendar=` on the calendar screen's address).
 String? calendarResultLine(String? result) => switch (result) {
   'connected' => 'Google Calendar connected.',
+  'connected_soon' =>
+    'Google Calendar connected. Your coming lessons are also still in the '
+        'Google account you used before. HiCoach takes them out once Google '
+        'answers.',
+  'connected_left' =>
+    'Google Calendar connected, but your coming lessons may still be in the '
+        'Google account you used before too. To remove them, delete the '
+        'calendar called HiCoach in that account\'s Google Calendar.',
   'cancelled' => 'Nothing was connected. You can connect any time.',
   'not_allowed' =>
     'HiCoach needs every box ticked on Google\'s page. Connect again and '

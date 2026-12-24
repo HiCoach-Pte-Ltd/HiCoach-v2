@@ -28,6 +28,43 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:marcus_today).dig(:payment, :credit_left)
   end
 
+  test "a lesson paid with credit from the old app says why the wallet doesn't grow" do
+    note = -> { details(@lesson.reload).dig(:payment, :note) }
+    batch = give_credit(users(:sarah_koh), 60, source: "refund")
+    @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Credits::TopUp.call(batch)
+    assert_equal [ 60, nil ], [ @lesson.reload.reserved_credit_minutes, note.call ]
+
+    batch.update!(source: "moved")
+    assert_equal "Credit from the old app adds nothing to your wallet.", note.call
+
+    Lessons::CancelByStudent.new(users(:sarah_koh), @lesson, scope: "this_lesson", now: now).call
+    assert_nil note.call, "it went back to the student"
+  end
+
+  test "a lesson cancelled in the old app says nothing of a charge, which v2 doesn't know" do
+    lesson = lessons(:marcus_today)
+    Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false, cancelled_at: now - 1.day, cancelled_by: coach.user, detail: "unwell")
+    lesson.update!(status: "cancelled")
+    money = -> { details(lesson.reload).then { [ _1.dig(:cancellation, :reason_line), _1.dig(:payment, :line) ] } }
+    assert_equal [ "Your reason: Sick. Marcus isn't charged.", "Nothing charged to Marcus's card" ], money.call
+
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now)
+    assert_equal [ "Your reason: Sick.", nil ], money.call
+    with_payments { assert_equal [ "Your reason: Sick.", nil ], money.call }
+  end
+
+  # Two figures for "left" under one another would say the same twice, or disagree once more credit is used.
+  test "a payment line that says what was left has no second line with what is left today" do
+    CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,
+                        added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 11, 30))
+    lessons(:chloe_today).update!(status: "completed", credit_left_minutes: 150)
+    assert_equal [ "1 credit used, 2.5 left", nil ], details(:chloe_today)[:payment].values_at(:line, :credit_left)
+    lessons(:chloe_today).update!(credit_left_minutes: nil)
+    assert_equal [ "1 credit used", "Lisa has 2 h 30 min of tennis credit left, expires 30 Nov 2027" ],
+                 details(:chloe_today)[:payment].values_at(:line, :credit_left), "a lesson from before what was left was kept"
+  end
+
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
@@ -36,7 +73,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
                    from_student: "Chloe has school team trials in January.",
-                   private_from: nil, for_student_from: nil }, d[:notes])
+                   private_from: nil, for_student_from: nil, for_student_hidden: false }, d[:notes])
     assert_equal({ id: recurring_series(:chloe_saturdays).id, weekday: 6, start_time: "11:00",
                    repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." },
                  d[:series].except(:until_choices, :skip_choices))
@@ -50,6 +87,17 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec" ], notes.values_at(:private, :private_from)
     assert_equal [ "Two-handed backhand today. Bring water.", "Sat 12 Dec" ], notes.values_at(:for_student, :for_student_from)
     assert_nil notes[:from_student]
+  end
+
+  test "the coach reads that someone who is no longer the child's parent doesn't see the other parent's lesson's note" do
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), users(:alex), now: Time.current)
+    lessons(:chloe_dec_19).update_columns(payer_id: users(:alex).id)
+    assert_equal [ "Sat 12 Dec", false ], details(:chloe_dec_19)[:notes].values_at(:for_student_from, :for_student_hidden)
+
+    GuardianLink.where(parent: users(:alex)).delete_all
+    assert_equal [ "Sat 12 Dec", true ], details(:chloe_dec_19)[:notes].values_at(:for_student_from, :for_student_hidden)
+    edit(:chloe_dec_19, note_for_student: "Serve today")
+    assert_equal [ nil, false ], details(:chloe_dec_19)[:notes].values_at(:for_student_from, :for_student_hidden), "the lesson's own note"
   end
 
   test "a note the coach changes is the lesson's own; each note is looked up on its own" do
@@ -77,6 +125,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     # A lesson in another sport doesn't take the tennis notes.
     lessons(:chloe_dec_19).update!(sport: Sport.find_or_create_by!(name: "Pickleball"))
     assert_equal [ nil, nil ], details(:chloe_dec_19)[:notes].values_at(:private, :private_from)
+  end
+
+  test "a previous note is this coach's own about this student, not another coach's and not another student's" do
+    create_confirmed(learner: :chloe, payer: users(:lisa), coach_profile: coach_profiles(:new_coach), starts_at: t("2026-12-18 17:00"),
+                     ends_at: t("2026-12-18 18:00"), coach_private_note: "Ben's own", coach_note_for_student: "Ben's words for Lisa")
+    shown = %i[private private_from for_student for_student_from]
+    assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec", "Two-handed backhand today. Bring water.", "Sat 12 Dec" ],
+                 details(:chloe_dec_19)[:notes].values_at(*shown)
+    assert_equal [ nil ] * 4, details(:priya_next_sunday)[:notes].values_at(*shown)
   end
 
   test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do
@@ -143,6 +200,8 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For Chloe's holiday. Lisa isn't charged.", line.call
     cancellation.update!(reason: "coach_holiday", cancelled_by: users(:daniel), coach_holiday: CoachHoliday.create!(coach_profile: coach, set_at: now, **dates))
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
+    cancellation.coach_holiday.update!(starts_on: "2026-12-13")
+    assert_equal "For your holiday. Lisa isn't charged.", line.call
   end
 
   test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
@@ -255,7 +314,9 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student", requested_by_name: "Alex",
                    new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
                    scope: "this_lesson", until_on: nil, skipped_dates: [], times: nil, status: "waiting", answered_at: nil,
-                   answered_by_name: nil, lines: [] }, r)
+                   answered_by_name: nil, lines: [ "Alex's note: Family lunch came up, sorry." ] }, r)
+    reschedule_requests(:alex_moves_sunday).update!(status: "declined", answered_at: t("2026-12-12 09:00"), answered_by: users(:daniel))
+    assert_equal [], details(Lesson.find(lessons(:alex_next_sunday).id)).dig(:reschedule, :lines)
   end
 
   test "a coach request for one series lesson says the series stays" do
@@ -304,9 +365,10 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
-  test "the series' next 26 dates to change it until, each with what follows it (review 4)" do
+  test "the series' next 26 dates to change it until, but a skipped one, each with what follows it (review 4)" do
     choices = details(:chloe_today).dig(:series, :until_choices)
-    assert_equal 26, choices.size
+    assert_equal 25, choices.size
+    assert_not_includes choices.pluck(:date), "2026-12-26", "Daniel's holiday skipped it"
     assert_equal({ date: "2026-12-19", label: "Sat 19 Dec", caption: "After it, Chloe's lessons go back to Saturdays at 11:00 am." }, choices.first)
     assert_equal "2027-06-12", choices.last[:date]
   end
@@ -324,7 +386,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_match "Chloe's Sunday series holds this time.", Copy.held_by_series(series)
     lesson = lessons(:chloe_today).reload
     assert_equal "Every Sunday", Student::LessonPage.new(lesson, users(:lisa), now: now).repeats_line
-    assert_match "Your Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first
+    assert_match "Chloe's Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first
   end
 
   test "a weekly lesson moved for a few weeks only keeps its lasting day in prices" do
@@ -373,6 +435,16 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a moved lesson says where it was" do
     lessons(:chloe_today).move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
     assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+  end
+
+  test "a lesson only made longer, or moved back to its first time, doesn't say it moved" do
+    lesson = lessons(:chloe_today)
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:30"))
+    assert_nil details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
+    assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:00"))
+    assert_nil details(:chloe_today)[:original_starts_at]
   end
 
   test "payment lines: a card lesson, and part credit and part card" do

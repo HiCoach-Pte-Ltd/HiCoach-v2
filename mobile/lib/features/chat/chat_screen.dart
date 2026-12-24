@@ -19,6 +19,7 @@ import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
+import 'half_typed.dart';
 
 /// What the "+" beside the box offers.
 enum _Add { lesson, bookingPage, whatsapp }
@@ -46,7 +47,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final _text = TextEditingController(text: widget.draft);
+  late final HalfTyped _halfTyped;
+  late final _text = TextEditingController(
+    text: widget.draft ?? _halfTyped[widget.id],
+  );
   bool _sending = false;
   bool _loadingEarlier = false;
   String? _error;
@@ -57,7 +61,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   late final _provider = chatThreadProvider(widget.id);
 
   @override
+  void initState() {
+    super.initState();
+    _halfTyped = ref.read(halfTypedProvider);
+    _text.addListener(_keep);
+  }
+
+  /// Words the chat opened with come back with the page (`_draft`), so they
+  /// aren't lost by a refresh until they are changed.
+  void _keep() =>
+      _halfTyped[widget.id] = _text.text == widget.draft ? '' : _text.text;
+
+  @override
   void dispose() {
+    // One on its way may arrive: kept, it could be sent twice.
+    _halfTyped[widget.id] = _sending ? '' : _text.text;
     _text.dispose();
     super.dispose();
   }

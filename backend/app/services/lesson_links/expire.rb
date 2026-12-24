@@ -1,8 +1,9 @@
 module LessonLinks
   # A lesson link closes at the lesson's end time if nobody has confirmed it (spec, "When links close");
   # a series link at its first lesson's end. Its page then says it closed and suggests asking the coach
-  # for a new one. The coach is told once for the link (link_expired); the student isn't. Each link closes in its own
-  # CoachLock and is checked again once locked; one that fails is reported and the others still close.
+  # for a new one. The coach is told once for the link (link_expired); the student isn't, unless their card was
+  # charged early for it (MoneyBack). Each link closes in its own CoachLock and is checked again once locked; one that
+  # fails is reported and the others still close.
   class Expire
     def initialize(now:)
       @now = now

@@ -6,13 +6,17 @@ module Coach
     # The most codes a coach can have running.
     LIMIT = 20
     AMOUNT_CENTS = (100..100_000)
+    # The order of the list: running codes come first (those with a use left before those without), and what is over last.
+    STATES = %w[running ended stopped].freeze
+    # What the coach chooses for a code, besides its word.
+    TERMS = %w[percent_off amount_off_cents packages weekly_weeks new_students_only max_uses ends_on].freeze
     DAY = /\A\d{4}-\d{2}-\d{2}\z/
 
     TITLE = "Promo codes".freeze
     INTRO = "A code takes a percentage or an amount off for a student who types it when they book from your page. " \
             "The discount comes out of what you earn, and HiCoach's fee is worked out on the price after it. " \
             "Each student can use a code once. A code doesn't work on lesson links or group classes.".freeze
-    EMPTY_LINE = "No codes yet.".freeze
+    EMPTY_LINE = "No codes yet".freeze
     FORM = {
       title: "New code", code_label: "Code", code_hint: "4 to 20 letters and digits. Students can type it in any case.",
       kind_label: "Discount",
@@ -40,12 +44,13 @@ module Coach
       codes = @coach.promo_codes.order(created_at: :desc).to_a
       used = PromoCodeUse.counted.where(promo_code_id: codes.map(&:id)).group(:promo_code_id).count
       { title: TITLE, intro_line: INTRO, empty_line: EMPTY_LINE, add_label: FORM[:title],
-        codes: codes.map { shown(_1, used.fetch(_1.id, 0)) }, form: FORM, stop: STOP }
+        codes: in_order(codes, used).map { shown(_1, used.fetch(_1.id, 0)) },
+        form: FORM, stop: STOP }
     end
 
     # What a discount would bring, as the coach types it: {discount_line, receive_line}. Nothing is written.
     def preview(params)
-      code = PromoCode.new(**discount(params))
+      code = PromoCode.new(coach_profile: @coach, **discount(params))
       { discount_line: code.discount_words, receive_line: receive_line(code) }
     end
 
@@ -53,9 +58,12 @@ module Coach
     # new_students_only, max_uses, ends_on}. Returns call.
     def create!(params)
       CoachLock.with(@coach) do
-        refuse("promo_limit") if @coach.promo_codes.running(today).count >= LIMIT
-
+        running = @coach.promo_codes.running(today)
         code = built(params)
+        # Made already with the same terms (a second press after a lost answer): that code is the answer.
+        next if running.find_by(code: code.code)&.slice(*TERMS) == code.slice(*TERMS)
+
+        refuse("promo_limit") if running.count >= LIMIT
         refuse("promo_taken") if PromoCode.where(code: code.code, coach_profile_id: [ @coach.id, nil ]).exists?
         code.save!
       end
@@ -75,12 +83,24 @@ module Coach
 
     def today = @now.in_time_zone("Asia/Singapore").to_date
 
+    def in_order(codes, used)
+      codes.sort_by.with_index { |code, i| [ STATES.index(state_of(code)), spent?(code, used.fetch(code.id, 0)) ? 1 : 0, i ] }
+    end
+
+    def state_of(code)
+      return "stopped" if code.stopped?
+
+      code.ends_on && code.ends_on < today ? "ended" : "running"
+    end
+
+    def spent?(code, used) = code.max_uses.present? && used >= code.max_uses
+
     def shown(code, used)
-      ended = code.ends_on && code.ends_on < today
-      state = code.stopped? ? "stopped" : (ended ? "ended" : "running")
+      state = state_of(code)
       { id: code.id, code: code.code, discount_line: code.discount_words,
         covers_line: code.packages ? "Lessons and packages" : "Lessons only",
-        lines: lines(code), used_line: used_line(code, used), receive_line: receive_line(code),
+        lines: lines(code), used_line: used_line(code, used),
+        receive_line: (receive_line(code) if state == "running" && !spent?(code, used)),
         state: state, state_line: state_line(code, state, used), can_stop: state == "running" }
     end
 
@@ -105,7 +125,7 @@ module Coach
     def state_line(code, state, used)
       return "Stopped on #{day(code.stopped_at)}" if state == "stopped"
       return "Ended on #{day(code.ends_on)}" if state == "ended"
-      return "All its uses are taken" if code.max_uses && used >= code.max_uses
+      return "All its uses are taken" if spent?(code, used)
 
       code.ends_on ? "Can be typed until #{day(code.ends_on)}" : "Running"
     end

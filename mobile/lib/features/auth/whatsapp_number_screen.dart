@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -10,6 +9,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
@@ -62,8 +62,6 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
     super.dispose();
   }
 
-  void _leave() => context.canPop() ? context.pop() : context.go(widget.back);
-
   Future<void> _save() async {
     if (_number.text.trim().isEmpty) {
       setState(() => _error = 'Type your WhatsApp number.');
@@ -81,12 +79,12 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
           .saveWhatsappNumber(_number.text);
       if (!edit) return;
       messenger.showSnackBar(
-        const SnackBar(content: Text('WhatsApp number saved')),
+        const SnackBar(content: Text('WhatsApp number saved.')),
       );
       // Saving changes the session, which the router reads again. Leaving
       // before it has can bring this screen back (seen from Account).
       await WidgetsBinding.instance.endOfFrame;
-      if (stillOpen(this)) _leave();
+      if (mounted && stillOpen(this)) leaveSaved(context, widget.back);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -199,6 +197,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         ),
         const SizedBox(height: HiCoachShape.space24),
         ..._box(c),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
         const Spacer(),
         _button('Continue'),
         const SizedBox(height: HiCoachShape.space12),

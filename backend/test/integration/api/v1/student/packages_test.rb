@@ -49,6 +49,12 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "label" => "Your packages", "api_path" => PACKAGES }, card["packages"])
   end
 
+  test "the credit that booked lessons hold is said beside what is left to book with" do
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:30"))
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ "8 h 30 min of credit until 11 Dec 2027", "Another 1 h 30 min is kept for your coming lessons." ], body["coaches"].sole["credit_lines"]
+  end
+
   test "Lisa turns it off and on again; each sent twice answers the same and changes nothing more" do
     give_card(lisa)
     2.times do
@@ -69,6 +75,29 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
       end
     end
     assert @purchase.reload.auto_renew
+  end
+
+  test "turned off on a screen read before it renewed: the answer says so, and its switch is the new package's, off" do
+    give_card(lisa)
+    with_payments do
+      perform_enqueued_jobs(only: RenewPackageJob) do
+        create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 20:00"))
+      end
+      renewal = @purchase.reload.renewal
+      2.times do
+        post off_path, headers: lisa_headers
+        assert_response :ok
+        assert_equal "Your 10 hours of tennis won't renew again. It had already renewed on Sat 12 Dec: S$955 was charged to your card.", body["notice"]
+        assert_equal [ [ renewal.id, false, "Your 10 hours of tennis doesn't renew automatically." ] ], packages.map { _1.values_at("id", "auto_renew", "line") }
+      end
+
+      # hicoach.app says the same.
+      renewal.update!(auto_renew: true)
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse" }
+      post "/account/packages/#{@purchase.id}/auto_renew_off"
+      assert_equal [ false, "Your 10 hours of tennis won't renew again. It had already renewed on Sat 12 Dec: S$955 was charged to your card." ],
+                   [ renewal.reload.auto_renew, flash[:notice] ]
+    end
   end
 
   test "without a saved card turning it on is refused with hicoach.app's card page, and nothing changes" do
@@ -171,10 +200,10 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
     get PACKAGES, headers: lisa_headers
     assert_nil packages.sole["renew_now_line"]
-    # On, it still says what the last hour takes: his yes is what books it.
+    # On, it says what his yes takes: nothing is left to book.
     @purchase.update!(auto_renew: true)
     with_payments { get PACKAGES, headers: lisa_headers }
-    assert_match(/once that is booked, S\$955 is taken from your card\.\z/, packages.sole["line"])
+    assert_match(/All of its credit is booked or asked for: once Daniel accepts what you asked for, S\$955 is taken from your card\.\z/, packages.sole["line"])
     @purchase.update!(auto_renew: false)
 
     Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")

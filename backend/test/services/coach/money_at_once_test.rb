@@ -35,6 +35,7 @@ module Coach
       withdrawals.delete_all
       CoachBankAccount.where(coach_profile_id: mei.id).delete_all
       StaffMember.where(user_id: @user.id).delete_all
+      JobRun.delete_all # the job's own record of its run
       @learner.delete
       @user.delete
     end
@@ -76,7 +77,7 @@ module Coach
     test "Withdraw tapped twice at once asks for the money once" do
       mei_earns(5_000)
       answers = behind_meis_lock { Withdraw.new(CoachProfile.find(mei.id), now: Time.current).call }
-      assert_equal({ :done => 1, Copy.refusal("nothing_to_withdraw") => 1 }, answers.tally)
+      assert_equal({ :done => 1, "S$50 is to be paid on Sun 13 Dec." => 1 }, answers.tally)
       assert_equal [ 5_000 ], withdrawals.pluck(:amount_cents)
     end
 

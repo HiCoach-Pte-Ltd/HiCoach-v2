@@ -154,6 +154,19 @@ module Packages
       end
     end
 
+    test "the money is taken but the answer is lost, and the student opens the bank's form through another link for the package: it says the package is bought" do
+      with_payments do |fake|
+        lose_capture_answers(fake)
+        refused("card_hold_unavailable") { buy.call }
+        first = tries.sole
+        message_about(first)
+        @link = PackageLink.create!(coach_profile: daniel, package: @package)
+
+        assert_equal({ done: true }, buy.start)
+        assert_bought_once(fake, first)
+      end
+    end
+
     test "the hold is placed but its answer is lost: pressing again takes that hold, not a second one" do
       with_payments do |fake|
         hold = fake.method(:confirm_hold)
@@ -419,7 +432,8 @@ module Packages
     end
 
     test "one purchase that can't be settled is reported, and the hourly check goes on to the next" do
-      other = PackageLink.create!(coach_profile: daniel, package: @package)
+      five = Package.create!(coach_profile: daniel, sport: @package.sport, hours: 5, price_cents: 50_000)
+      other = PackageLink.create!(coach_profile: daniel, package: five)
       with_payments do |fake|
         bad = PackagePurchase.find_by!(intent_id: buy.start[:intent_id])
         good = PackagePurchase.find_by!(intent_id: buy(link: other).start[:intent_id])

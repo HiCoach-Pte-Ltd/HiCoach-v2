@@ -456,6 +456,51 @@ void main() {
       expect(app.requestsTo('GET', _list), hasLength(asked + 1));
     });
 
+    // A tab's own screen has no Back: opened over the list it gets one.
+    for (final (side, address) in [
+      (Side.coach, Routes.home),
+      (Side.coach, Routes.schedule),
+      (Side.coach, Routes.scheduleRequests),
+      (Side.coach, Routes.wallet),
+      (Side.student, Routes.studentHome),
+      (Side.student, Routes.studentLessons),
+    ]) {
+      for (final width in const [390.0, 1280.0]) {
+        testPhone('Back on $address, opened from a row, returns to the list '
+            'at ${width.round()} wide', (t) async {
+          t.view.physicalSize = Size(width, 2400);
+          final notices = _notices();
+          final row = (notices['notifications'] as List)[1] as Map;
+          row['address'] = address;
+          final app = _app(
+            sides: [side.name],
+            last: side,
+            list: (_) => jsonReply(200, notices),
+          );
+          await app.pump(t);
+          final back = find.byTooltip('Back');
+          expect(back, findsNothing, reason: 'Home as a tab');
+          final list = side == Side.coach
+              ? Routes.notices
+              : Routes.studentNotices;
+          await t.tap(_bell);
+          await t.pumpAndSettle();
+          await t.tap(_row(row['id'] as String));
+          await t.pumpAndSettle();
+          expect(_at(app), address);
+
+          await t.tap(back);
+          await t.pumpAndSettle();
+          expect(_at(app), list);
+
+          // The tab opened as a tab has none.
+          app.container.read(routerProvider).go(address);
+          await t.pumpAndSettle();
+          expect(back, findsNothing);
+        });
+      }
+    }
+
     testPhone('is read again when the app comes back to the front', (t) async {
       final app = _app();
       await _openList(t, app);

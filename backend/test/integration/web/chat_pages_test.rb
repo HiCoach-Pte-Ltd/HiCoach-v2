@@ -34,6 +34,19 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     )
   end
 
+  test "a link in a message can be tapped: another site asks first and opens in a new tab, HiCoach's own page opens at once" do
+    chat_with([ "coach", "Book <b>here</b>: https://hicoach.app/daniel-reyes or see https://example.com/court?a=1&b=2.", "2026-12-12 08:00" ],
+              [ "student", "javascript:alert(1)", "2026-12-12 08:05" ])
+    sign_in_as(:lisa)
+    at_sample_time { get PATH }
+    assert_select ".web-msg-text a", count: 2
+    assert_select ".web-msg-text a[href='https://hicoach.app/daniel-reyes']:not([target]):not([data-asks])", text: "https://hicoach.app/daniel-reyes"
+    assert_select ".web-msg-text a[href='https://example.com/court?a=1&b=2'][target=_blank][rel='noopener noreferrer nofollow'][data-asks]",
+                  text: "https://example.com/court?a=1&b=2"
+    assert_select ".web-msg-text b", count: 0
+    assert_select ".web-msg-bubble", text: "Daniel: Book <b>here</b>: https://hicoach.app/daniel-reyes or see https://example.com/court?a=1&b=2."
+  end
+
   test "signed out, the page asks to sign in and shows no messages; it is kept private" do
     chat_with([ "coach", "See you Saturday.", "2026-12-11 18:00" ])
     at_sample_time { get PATH }
@@ -53,6 +66,21 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     get PATH
     assert_redirected_to "/chat/coach-daniel"
     assert_response :moved_permanently
+  end
+
+  # Joshua, 22 Dec 2026: a new chat message is a push only, with no email.
+  test "with no phone to tell them, the page says a message sends no email; with one, it doesn't" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_select ".web-chat-foot .web-hint", "HiCoach doesn't email you about new messages. Daniel's replies show here. " \
+                                                "To be told at once, get the HiCoach app."
+      assert_select ".web-chat-foot .web-hint a[href='https://hicoach.app/get']"
+
+      give_phone(lisa)
+      get PATH
+      assert_select ".web-chat-foot .web-hint", false
+    end
   end
 
   test "someone without a WhatsApp number is asked for it before the chat" do
@@ -165,6 +193,15 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_select "#chat-messages[data-last=?] .web-msg[data-id]:last-of-type", css_select(".web-msg").last["data-id"]
   end
 
+  test "Book at the top opens the coach's booking page, before the first message too" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+    end
+    assert_nil chat
+    assert_select "header.web-chat-head a[href='/daniel-reyes']", text: "Book a lesson with Daniel"
+  end
+
   test "the box to write in has a label and the send button a name; a refused send points at the reason" do
     at_sample_time do
       sign_in_as(:lisa)
@@ -176,7 +213,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       post "#{PATH}/messages", params: { text: "a" * 2001 }
     end
     assert_select ".web-chat-foot #chat-error[role=alert]", text: "Keep a message to 2,000 characters."
-    assert_select "textarea#chat-text[aria-describedby=chat-error]", text: "a" * 2001
+    assert_select "textarea#chat-text[aria-invalid=true][aria-describedby=chat-error]", text: "a" * 2001
   end
 
   test "Report and Block sit in a menu at the top once there is a chat, and what a report came to shows above the box" do

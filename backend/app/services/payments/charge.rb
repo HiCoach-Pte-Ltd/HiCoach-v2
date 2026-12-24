@@ -41,6 +41,21 @@ module Payments
       CoachEarning.create!(**what, earned_at: now, amount_cents: subject.fee.coach_receives_cents(cents))
     end
 
+    class LessTaken < StandardError; end
+
+    # Staff are told when less was taken than there was to pay: a lesson made longer while the bank's screen was open. All
+    # of it counts as paid and nobody is asked for the rest. Whether the rest is owed isn't decided (M166).
+    def self.tell_of_less(subject, taken_cents, due_cents)
+      return if taken_cents >= due_cents
+
+      what = "#{subject.is_a?(GroupClassPlace) ? "Class place" : "Lesson"} #{subject.id}"
+      ActiveRecord.after_all_transactions_commit do
+        Rails.error.report(LessTaken.new("#{what}: #{Copy.money(taken_cents)} was taken and #{Copy.money(due_cents)} was to be paid"), handled: true,
+                           context: { what_it_means: "It counts as paid. The student isn't asked for the other #{Copy.money(due_cents - taken_cents)}, " \
+                                                     "and the coach isn't paid for that part unless HiCoach had covered them. Decide by hand what to do about it" })
+      end
+    end
+
     # The cancelled lessons whose cancellation is charged and may still have money to take
     # (CardChargesJob charges them; SwitchedOff lists them for staff). Nothing is charged or recorded
     # as unpaid for them yet, and one of these is so:
@@ -57,7 +72,8 @@ module Payments
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
     # One that credit pays for in full is left out: a card pays nothing for it (PAID_BY_CREDIT). It is worked
-    # out from the lesson each time, so one whose credit goes back is in the list again. Whoever asks whether
+    # out from the lesson each time, so one whose credit goes back is in the list again. Not left out while money taken
+    # early waits for it: that was for the distance charge, which staff are then asked to settle (keep). Whoever asks whether
     # money is still to be taken asks still_to_charge.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
@@ -71,11 +87,12 @@ module Payments
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
                    .or(Lesson.where(id: CardGrace.paid_at_once.select(:id)))
                    .or(Lesson.where(id: never_held.select(:lesson_id)))
+      taken_early = payments.where(status: "held").where.not(taken_early_at: nil)
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))
             .where.not(id: payments.where(status: "charged").select(:lesson_id))
-            .where.not(PAID_BY_CREDIT)
+            .and(Lesson.where.not(PAID_BY_CREDIT).or(Lesson.where(id: taken_early.select(:lesson_id))))
     end
 
     # Those of cancellations_owed, narrowed by a where, that a card really still pays something for.
@@ -129,7 +146,10 @@ module Payments
       lost = @lesson.card_payments.find_by(status: "held")
       return @taken || lost if lost && covers?(lost) && take(lost)
 
-      payment = hold_now || lost || dropped
+      payment = hold_now
+      # An earlier try for less, whose answer never came, can turn out to be held: it is let go as well.
+      payment = hold_now if payment&.held? && payment.taken_early_at.nil? && !covers?(payment)
+      payment ||= lost || dropped
       return keep(payment) if payment&.held? && payment.taken_early_at
 
       take(payment) if payment&.held?
@@ -159,8 +179,8 @@ module Payments
         payment.update!(status: "charged", settled_at: @now)
         due = [ amount, payment.charged_cents ].min
         left = payment.charged_cents - due
-        LeftOverPayment.record(payment, left, LeftOverPayment.why(@lesson, left))
-        earn(due)
+        LeftOverPayment.record(payment, left, LeftOverPayment.why(payment, @lesson, left))
+        earn(due) if due.positive?
       end
       payment
     end
@@ -235,6 +255,7 @@ module Payments
       # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
       self.class.earn(@lesson, cents, now: @now) unless owed&.covered?
       owed.update!(paid_at: @now) if owed && !owed.paid?
+      self.class.tell_of_less(@lesson, cents, amount)
     end
 
     # False when what was owed for the lesson has been settled another way since this charge began, or

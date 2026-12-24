@@ -42,7 +42,7 @@ module Import
         FROM bookings b
         LEFT JOIN LATERAL (SELECT sum(duration_minutes)::integer AS minutes, bool_or(bookable_type = 'HotSlot') AS hot
                            FROM booking_items WHERE booking_id = b.id) i ON true
-        LEFT JOIN LATERAL (SELECT coalesce(nullif(address, ''), display_name) AS name FROM locations
+        LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(address), ''), nullif(btrim(display_name), '')) AS name FROM locations
                            WHERE locationable_type = 'Booking' AND locationable_id = b.id ORDER BY created_at, id LIMIT 1) loc ON true
         WHERE b.lesson_package_id IS NULL AND b.deleted_at IS NULL AND b.status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
         ORDER BY b.start_at, b.id
@@ -148,6 +148,8 @@ module Import
         coach = coach_for(row)
         learner = @learners[row["student_id"]]
         @notes["paid_in_old_app"] += 1 if truthy?(row["charged"])
+        # Moved in v1 to a later time after the charge (findings, bookings): its money is still v1's to give back if it is cancelled.
+        @notes["paid_in_old_app_and_not_started"] += 1 if truthy?(row["charged"]) && row["start_at"] > @now
         @notes["rate_from_coach"] += 1 unless BigDecimal(row["sub_total"].to_s).positive?
         { id: SecureRandom.uuid, coach_profile_id: coach.id, sport_id: @tennis, learner_id: learner, payer_id: @payers[learner],
           starts_at: row["start_at"], ends_at: ends_at(row), status: STATUSES.fetch(row["status"]), created_via: "student_booking",

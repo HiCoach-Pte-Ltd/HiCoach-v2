@@ -11,6 +11,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../links/links_test.dart' show FakeSharing, tapText, typeIn;
@@ -52,7 +53,8 @@ Map<String, dynamic> _closed(String title, List<String> lines) => _link({
 });
 
 const _accepted = 'Daniel has been told. See you on Wed 16 Dec, 8:00 am.';
-const _cardLine = 'Lessons are paid by card. Nothing is taken when you add it.';
+const _cardLine =
+    'Lessons are paid by card. Nothing is taken when you add your card.';
 const _cardUrl =
     'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
 const _approveLine =
@@ -312,7 +314,7 @@ void main() {
   });
 
   group('accepting', () {
-    testPhone('with nothing asked, Accept sends once, says the notice and '
+    testPhone('with nothing asked, Accept sends once, says it once and '
         'shows the lesson booked', (t) async {
       final gate = Completer<void>();
       final app = await _open(
@@ -341,7 +343,14 @@ void main() {
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
-      expect(find.text(_accepted), findsWidgets);
+      // Said once, by the page, and not again in the bar at the bottom.
+      expect(find.text(_accepted), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        t.getSemantics(find.text(_accepted)).flagsCollection.isLiveRegion,
+        isTrue,
+        reason: 'a screen reader reads the answer out',
+      );
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
       expect(_at(app), Routes.studentLink(_code));
@@ -388,6 +397,7 @@ void main() {
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
         'shown_cents': 8000,
+        'shown_place': '',
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });
@@ -440,6 +450,7 @@ void main() {
         'learner_name': 'Chloe',
         'birth_year': 2016,
         'shown_cents': 8000,
+        'shown_place': 'Kallang Tennis Centre',
       });
     });
 
@@ -485,7 +496,8 @@ void main() {
       await t.tap(find.text('Use a different card'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentLink(_code));
-      expect(_accept, findsOneWidget);
+      expect(find.text('Your card is saved.'), findsOneWidget);
+      expect(_accept.hitTestable(), findsOneWidget);
       expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
     });
 
@@ -724,7 +736,7 @@ void main() {
       await t.tap(_accept);
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(find.text(notice), findsWidgets);
+      expect(find.text(notice), findsOneWidget);
       expect(find.text('Accept this weekly lesson?'), findsNothing);
     });
 
@@ -807,6 +819,8 @@ void main() {
       ),
     );
     await _askToDecline(t);
+    expectWayOut(t, 'Keep it');
+    expectDangerButton(t, 'Decline');
     app.adapter.hold = gate.future;
     await _confirmDecline(t);
     await t.tap(_decline.last, warnIfMissed: false);
@@ -1020,6 +1034,31 @@ void main() {
         expect(find.text('Message Daniel'), findsOneWidget);
       });
     }
+  });
+
+  testPhone('once accepted, the lesson opens from the page', (t) async {
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', '$_path/accept') => jsonReply(200, {
+            'notice': _accepted,
+            'lesson_link': {
+              ..._booked,
+              'lesson': {'id': _firstLesson, 'label': 'See the lesson'},
+            },
+          }),
+          _ => null,
+        },
+      ),
+    );
+    final see = find.widgetWithText(FilledButton, 'See the lesson');
+    expect(see, findsNothing);
+    await t.tap(_accept);
+    await t.pumpAndSettle();
+    await t.tap(see);
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentLesson(_firstLesson));
   });
 
   testPhone('a weekly lesson is asked about as a whole', (t) async {

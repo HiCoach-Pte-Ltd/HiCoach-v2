@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/chat/chat_models.dart' show ChatBlock;
 import 'package:hi_coach/features/student_side/student_chat_models.dart';
@@ -284,6 +286,32 @@ void main() {
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
 
+    testPhone("a link to a coach's page opens it in the app", (t) async {
+      const link = 'https://hicoach.app/daniel-reyes';
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            _chat({
+              'messages': [
+                {
+                  ...(_example('chat')['messages'] as List).first as Map,
+                  'text': link,
+                  'parts': [
+                    {'text': link, 'link': true},
+                  ],
+                },
+              ],
+            }),
+          ),
+        },
+      );
+      await _openDaniel(t, app);
+      await t.tap(find.text(link));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
     testPhone('back from the lesson a card opened, the card no longer asks '
         'for an answer already given', (t) async {
       final answered = [
@@ -378,6 +406,58 @@ void main() {
       expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
     });
 
+    testPhone('a message half typed is there when they come back, until they '
+        'sign out', (t) async {
+      final app = _app();
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'Shall we');
+      expect(TypedText.asksBeforeRefresh, isTrue);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_box, findsNothing);
+      app.container
+          .read(routerProvider)
+          .push(Routes.studentChat('daniel-reyes'));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, 'Shall we');
+      expect(_sent(app, 'POST', '$_daniel/messages'), isEmpty);
+
+      app.container.read(sessionControllerProvider.notifier).signOut().ignore();
+      await t.pumpAndSettle();
+      expect(_box, findsNothing);
+      expect(TypedText.asksBeforeRefresh, isFalse);
+    });
+
+    testPhone('a message whose answer is lost is sent once', (t) async {
+      var arrived = false;
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            arrived
+                ? _withMessage(_message('m9', 'See you Wed.', mine: true))
+                : _chat(),
+          ),
+          ('POST', '$_daniel/messages'): (o) {
+            arrived = true;
+            throw DioException.receiveTimeout(
+              timeout: const Duration(seconds: 15),
+              requestOptions: o,
+            );
+          },
+        },
+      );
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'See you Wed.');
+      await t.pump();
+      await t.tap(_send);
+      await t.pumpAndSettle();
+      expect(find.text('See you Wed.'), findsOneWidget);
+      expect(t.widget<TextField>(_box).controller!.text, isEmpty);
+      expect(find.textContaining("answer didn't arrive"), findsNothing);
+      expect(_sent(app, 'POST', '$_daniel/messages'), hasLength(1));
+    });
+
     testPhone('a refusal shows its sentence and keeps what was typed', (
       t,
     ) async {
@@ -431,11 +511,9 @@ void main() {
             200,
             taken ? _withMessage(_message('m9', 'Hello', mine: true)) : _chat(),
           ),
-          // It was saved before the answer broke.
-          ('POST', '$_daniel/messages'): (_) {
-            taken = true;
-            return _refusal(502, 'server_error', 'Something went wrong.');
-          },
+          // It is saved a moment after the answer broke.
+          ('POST', '$_daniel/messages'): (_) =>
+              _refusal(502, 'server_error', 'Something went wrong.'),
         },
       );
       await _openDaniel(t, app);
@@ -446,6 +524,7 @@ void main() {
       expect(t.widget<TextField>(_box).controller!.text, 'Hello');
       expect(find.text('Something went wrong.'), findsOneWidget);
 
+      taken = true;
       app.live.signal(app.live.listening.single);
       await t.pumpAndSettle();
       expect(t.widget<TextField>(_box).controller!.text, isEmpty);
@@ -541,6 +620,7 @@ void main() {
                 'blocked': 'by_them',
                 'blocked_line': line,
                 'can_block': false,
+                'can_book': false,
                 'can_write': false,
               }),
             ),
@@ -549,6 +629,7 @@ void main() {
         await _openDaniel(t, app);
         expect(find.text(line), findsOneWidget);
         expect(_box, findsNothing);
+        expect(find.byKey(const ValueKey('chat-book')), findsNothing);
         await t.tap(find.byKey(const ValueKey('chat-menu')));
         await t.pumpAndSettle();
         expect(find.byKey(const ValueKey('menu-report')), findsOneWidget);
@@ -556,6 +637,29 @@ void main() {
         expect(find.byKey(const ValueKey('menu-unblock')), findsNothing);
       },
     );
+
+    testPhone("Book at the top opens the app's booking screen", (t) async {
+      final app = _app();
+      await _openDaniel(t, app);
+      expect(
+        find.bySemanticsLabel('Book a lesson with Daniel Reyes'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Book'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
+    testPhone('with large text on a small phone Book is an icon and nothing '
+        'overflows', (t) async {
+      t.view.physicalSize = const Size(320, 700);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _openDaniel(t, _app());
+      expect(find.byTooltip('Book a lesson with Daniel Reyes'), findsOneWidget);
+      expect(find.text('Book'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
 
     testPhone('Block from the menu asks first, then shows the blocked line', (
       t,
@@ -574,7 +678,7 @@ void main() {
       await _openDaniel(t, app);
       await _menu(t, 'menu-block');
       expect(find.text('Block Daniel?'), findsOneWidget);
-      await t.tap(find.widgetWithText(FilledButton, 'Block Daniel'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Block Daniel'));
       await t.pumpAndSettle();
       expect(_sent(app, 'POST', '$_daniel/block'), hasLength(1));
       expect(

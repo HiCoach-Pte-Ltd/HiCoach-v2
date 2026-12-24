@@ -19,8 +19,8 @@ module Admin
 
     def call
       today = Credits.today(@now)
-      raise Refused, "Write why the credit is extended." if @reason.empty?
-      raise Refused, "Pick the new last day." if @to.nil?
+      raise Refused.new("Write why the credit is extended.", field: :reason) if @reason.empty?
+      raise Refused.new("Pick the new last day.", field: :expires_on) if @to.nil?
 
       extension = @batch.with_lock do
         was = @batch.expires_on
@@ -28,8 +28,8 @@ module Admin
           raise Refused, "This credit expired on #{long(was)}, so it can't be extended: " \
                          "the coach may already have been paid for it."
         end
-        raise Refused, "Pick a day after #{long(was)}." unless @to > was
-        raise Refused, "Pick a day no later than #{long(today + LONGEST)}." if @to > today + LONGEST
+        raise Refused.new("Pick a day after #{long(was)}.", field: :expires_on) unless @to > was
+        raise Refused.new("Pick a day no later than #{long(today + LONGEST)}.", field: :expires_on) if @to > today + LONGEST
 
         @batch.update!(expires_on: @to)
         @batch.credit_extensions.create!(staff: @by, previous_expires_on: was, expires_on: @to, reason: @reason)

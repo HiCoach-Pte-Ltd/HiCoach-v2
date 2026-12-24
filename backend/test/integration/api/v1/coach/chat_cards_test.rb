@@ -68,6 +68,8 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
                    "status_line" => "Waiting for Lisa to confirm", "lesson_id" => lesson.id, "url" => link.url },
                  body.dig("message", "card"))
     assert_equal link, @chat.messages.sole.lesson_link
+    # The chat message is pushed at once, so the lesson isn't told a second time.
+    assert_not Notification.exists?(kind: "lesson_link_sent")
   end
 
   test "the card follows the lesson: confirmed, then cancelled" do
@@ -91,7 +93,9 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
       assert_broadcast_on(ChatChannel.broadcasting_for(@chat), { event: "card" }) { travel_to(t(NOW)) { cancel.call(Lesson.find(id)) } }
       message = @chat.messages.find_by!(lesson_link: LessonLink.find_by!(lesson_id: id))
       %w[coach student].each do |viewer|
-        assert_equal %w[closed Cancelled], Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW)).values_at(:status, :status_line), viewer
+        card = Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW))
+        assert_equal %w[closed Cancelled], card.values_at(:status, :status_line), viewer
+        assert_no_match(/S\$|credit/, card[:lines].join(" "), viewer)
       end
     end
   end
@@ -153,8 +157,17 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     link = LessonLink.sole
     assert_equal [ users(:lisa), t(NOW), true ], [ link.claimed_by, link.claimed_at, link.for_child ]
     assert_nil link.first_lesson.payer
-    assert_equal [ "Tennis lesson", [ "Wed 16 Dec, 8:00 am", "Lisa chooses the place", "S$80" ], "open" ],
+    assert_equal [ "Tennis lesson", [ "For a child", "Wed 16 Dec, 8:00 am", "Lisa chooses the place", "S$80" ], "open" ],
                  body.dig("message", "card").values_at("title", "lines", "status")
+  end
+
+  test "a lesson for a child says whose it is, to both, and the person's own lesson doesn't" do
+    post_at("/lesson_card", **lesson_form(title: nil))
+    assert_equal [ "For Chloe", "Wed 16 Dec, 8:00 am" ], chat_at.dig("messages", 0, "card", "lines").first(2)
+    assert_equal "For Chloe", Chat::Cards.json(@chat.messages.sole, @chat, viewer: "student", now: t(NOW))[:lines].first
+
+    LessonLink.sole.first_lesson.update!(learner: Learner.create!(name: "Lisa Moh", user: users(:lisa)))
+    assert_equal "Wed 16 Dec, 8:00 am", chat_at.dig("messages", 0, "card", "lines").first
   end
 
   test "a weekly lesson is sent as one card" do

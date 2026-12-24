@@ -67,7 +67,8 @@ Future<bool> askBeforeAppleGoes(
 
 /// "Use Apple Calendar" (or "Use this iPhone", [replace]): asks first in the
 /// `replace_google` sheet when Google Calendar is connected
-/// ([googleConnected]), then iOS's question when iOS hasn't asked yet
+/// ([googleConnected]), or in the other iPhone's before it leaves that one,
+/// then iOS's question when iOS hasn't asked yet
 /// ([asking] is told while it shows), and calls [turnOn] with full access
 /// only, also when the person has left the screen meanwhile. Refused or "Add
 /// events only" stops there, for the screen to say so (it reads
@@ -85,6 +86,8 @@ Future<String?> useAppleCalendar(
   if (googleConnected && !replacing) {
     if (!await askFirst(context, apple.replaceGoogle)) return null;
     replacing = true;
+  } else if (apple.otherIphone?.replace case final words? when replacing) {
+    if (!await askBeforeAppleGoes(context, apple, words)) return null;
   }
   final phone = container.read(phoneCalendarProvider);
   var access = await phone.access();
@@ -173,24 +176,23 @@ class CalendarAskSheet extends StatelessWidget {
               words.line,
               style: HiCoachText.bodyText.copyWith(color: c.grey),
             ),
-            FilledButton(
-              key: const ValueKey('calendar-sheet-confirm'),
-              style: danger
-                  ? FilledButton.styleFrom(
-                      backgroundColor: c.danger,
-                      foregroundColor: c.paper,
-                    )
-                  : null,
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(words.confirmLabel),
-            ),
+            if (danger)
+              OutlinedButton(
+                key: const ValueKey('calendar-sheet-confirm'),
+                style: dangerButtonStyle(c),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(words.confirmLabel),
+              )
+            else
+              FilledButton(
+                key: const ValueKey('calendar-sheet-confirm'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(words.confirmLabel),
+              ),
             TextButton(
               key: const ValueKey('calendar-sheet-keep'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                words.keepLabel,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: Text(words.keepLabel),
             ),
           ],
         ),

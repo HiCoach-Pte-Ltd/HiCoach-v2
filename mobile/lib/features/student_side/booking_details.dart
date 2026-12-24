@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
@@ -65,6 +66,16 @@ class BookingForm {
   /// The promo code as typed; the server reads it and says what it does.
   final promo = TextEditingController();
   String get _promoCode => promo.text.trim();
+
+  /// Whether anything was typed, on whichever step it was.
+  bool get typed => [
+    childName,
+    title,
+    note,
+    promo,
+    place.text,
+    place.detail,
+  ].any((box) => box.text.trim().isNotEmpty);
 
   /// The row open now.
   BookingRow? open;
@@ -418,7 +429,6 @@ class BookingDetailsStep extends StatelessWidget {
       style: HiCoachText.label.copyWith(color: context.colors.ink),
     ),
     HcRadioList(
-      label: screen.courtQuestion,
       children: [
         for (final choice in screen.courtChoices)
           HcRadioRow(
@@ -597,7 +607,12 @@ class BookingRowHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
+    final title = Text(
+      name,
+      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+    );
+    final valueStyle = HiCoachText.label.copyWith(color: set ? c.ink : c.grey);
+    return HcTapSemantics(
       button: true,
       expanded: open,
       label: '$name, $value',
@@ -618,25 +633,33 @@ class BookingRowHead extends StatelessWidget {
             builder: (context, box) => Row(
               spacing: HiCoachShape.space8,
               children: [
-                // Large text wraps the name rather than pushing the row off.
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                  child: Text(
-                    name,
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                // Beside its name, large text would cut the value off.
+                if (HcLayout.largeTextOf(context))
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        Text(value, style: valueStyle),
+                      ],
+                    ),
+                  )
+                else ...[
+                  // A long name wraps rather than pushing the row off.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: title,
                   ),
-                ),
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HiCoachText.label.copyWith(
-                      color: set ? c.ink : c.grey,
+                  Expanded(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: valueStyle,
                     ),
                   ),
-                ),
+                ],
                 Icon(
                   open
                       ? Symbols.expand_less_rounded

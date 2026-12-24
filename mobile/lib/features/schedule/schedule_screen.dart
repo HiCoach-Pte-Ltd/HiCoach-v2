@@ -14,10 +14,14 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/settling.dart';
+import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import 'day_view.dart';
 import 'lesson_list_view.dart';
 import 'requests_view.dart';
@@ -131,7 +135,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 color: c.emerald700,
                 backgroundColor: c.paper,
                 onRefresh: _reload,
-                child: _body(today),
+                child: HcSettling(
+                  shown: ref.watch(scheduleOfflineSinceProvider) != null,
+                  child: _body(today),
+                ),
               ),
             ),
           ],
@@ -194,6 +201,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     builder: (state) => LessonListView(
       kind: kind,
       state: state,
+      now: ref.watch(clockProvider)(),
       onMore: () => ref.read(lessonListProvider(kind).notifier).loadMore(),
     ),
   );
@@ -241,10 +249,12 @@ class _Loaded<T> extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    failure,
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  HcTold(
+                    child: Text(
+                      failure,
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
                   ),
                   const SizedBox(height: HiCoachShape.space16),
                   OutlinedButton(
@@ -258,9 +268,7 @@ class _Loaded<T> extends StatelessWidget {
         ),
       );
     }
-    return Center(
-      child: CircularProgressIndicator(color: context.colors.emerald700),
-    );
+    return const Center(child: HcWaiting());
   }
 }
 
@@ -284,21 +292,11 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // The screen's dark area (docs/brand.md, "One dark area per screen").
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
-      ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(HiCoachShape.radiusLg),
-        ),
+    return HcInkBand(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space20,
+        vertical: HiCoachShape.space16,
       ),
       child: HcLayout.wideOf(context)
           ? _wide(context)

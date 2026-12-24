@@ -1,0 +1,268 @@
+# Answers to paste: the first days after launch
+
+For whoever answers WhatsApp on 9737 5966. The 30 questions students, parents and coaches are most likely to send, each with an answer to
+paste, where the person taps, and what you look at first. What to do in the admin panel is in [the staff handbook](../staff-handbook.md);
+this page only links to it. What to reply once you have looked in the panel is in [a day at the desk](../staff-day.md).
+
+## Before you paste
+
+- **Look first, then paste.** Find the person on **Students** or **Coaches** by email, name or WhatsApp number. An answer that is right for
+  most people can be wrong for this one.
+- **Never promise money, an amount or a day.** Where a rule isn't settled, the question says "Waits for Joshua". Write down who, which
+  lesson or package and what they want, and ask Joshua.
+- **Never ask for** a password, a code from an email, a card number or a bank account number.
+- **Don't tell somebody whether an email is known to HiCoach** unless you are sure that it is theirs.
+- These answers are about lessons. For a group class, open its page in the app first: it shows its own last day to cancel for free.
+- Taps are for the app. Students find Home, Lessons, Messages and Account at the bottom. A coach finds Settings behind the round
+  picture at the top left of Home.
+
+## Signing in, and the move from the old app
+
+### 1. I can't sign in. I forgot my password.
+
+> Please sign in the same way as in the old app: Google, Apple, or your email and password. Your old password still works. If you forgot it, tap "Forgot password?" and we'll email you a code that lasts 15 minutes. Please look in your spam folder too. If it still doesn't work, tell us the email you use and what the screen says.
+
+- **They tap:** Sign in with email, Forgot password?, Email me a code.
+- **You look first:** **Students** or **Coaches**. Their page says "Signs in with Google", "Apple" or "password", and "used Google in the old app" for somebody who hasn't signed in with it here yet. Then [section 9](../staff-handbook.md#9-someone-cant-sign-in), which has every message they can read.
+- **Waits for Joshua:** somebody who has no password and can no longer use their Google or Apple account.
+
+### 2. I pressed Google or Apple and it wants a code. No code came.
+
+> The code is there because your Google or Apple account has a different email from your HiCoach account. We sent it to the email of your HiCoach account, and the screen shows its first letter. Please look in that inbox, and in spam. You do this only once, and only the newest code works. If you can't open that inbox, go back and sign in with your email and password.
+
+- **They tap:** Send a new code, on the "Enter your code" screen.
+- **You look first:** the email at the top of their page. Five codes a day is the most for one email, and you can't lift that.
+
+### 3. I signed in but there is nothing there.
+
+> You may have signed in with another email than in the old app, which makes a new, empty account. Please sign out and sign in with the email you used before. If you used Apple, it may have hidden your email, so try "Continue with Apple" too. If it is still empty, tell us your name and the emails you may have used.
+
+- **They tap:** Account, Sign out.
+- **You look first:** search their name and WhatsApp number on **Students**. Two people with the same name is the usual sign. Then [section 19](../staff-handbook.md#19-the-first-week-after-the-move).
+
+### 4. Where is my credit from the old app?
+
+> Your credit moves to the new app by itself, with the coach you had it with. Open Home: under your coach's name you see the hours left and their last day. Hours for lessons you've already booked are kept for those lessons, so the number can look smaller than before. If something is missing, tell us your coach's name and how many hours you had, and we'll look.
+
+- **They tap:** Home, the coach's card.
+- **You look first:** "Credit and cards" on their page ("Moved from the old app"), then "Upcoming lessons", where "1 h of credit" is an hour already used for a booking.
+- **Waits for Joshua:** credit that didn't move, such as credit with a coach who closed their account or with no last day. Don't promise it.
+
+### 5. Where is my card? Why must I add it again?
+
+> Not every saved card could move from the old app. Please open Account, then "Your card", and see if yours is there. If it isn't, tap "Add a card". Nothing is taken when you add it, and the card must be issued in Singapore. If you have lessons booked that are paid by card, please add it soon, because a lesson can be cancelled when there is no card for it.
+
+- **They tap:** Account, Your card, Add a card.
+- **You look first:** "Credit and cards" on their page: a card "In use", or "No card saved".
+- **Good to know:** today the app asks for a card before a booking even when credit pays for all of it. Whether it should **waits for Joshua** (pull request #1292). If that is merged, tell nobody that credit needs a card.
+
+### 6. Are my old lessons still there?
+
+> Your lessons moved to the new app. Lessons to come are under Lessons, and weekly lessons are booked 4 weeks ahead, so later ones appear week by week. Past lessons are under Lessons, then History. Payments you made in the old app aren't shown in the new one. If a lesson is missing, tell us the coach, the day and the time.
+
+- **They tap:** Lessons, then History.
+- **You look first:** "Upcoming lessons" and "Past lessons" on their page. Old lessons carry the parent's name, not the child's: the old app had no children.
+
+### 7. The app won't install, or says "Update HiCoach".
+
+> The new app needs an iPhone with iOS 15 or newer, or an Android phone with Android 7 or newer. If your phone says there is too little space, please free about 1 GB and try again. If the app says "Update HiCoach", update it in the App Store or Google Play. Until then, students and parents can use hicoach.app in the browser, and coaches can use coach.hicoach.app on a newer phone or a computer.
+
+- **They tap:** the button on the "Update HiCoach" screen.
+- **You look first:** "Phone notices" on their page, which shows the version of the app they have.
+- **Take care:** Google and Apple are built for coach.hicoach.app, but were not checked on the real site. If a coach can't get in there with them, tell Joshua.
+
+## Booking, moving and cancelling
+
+### 8. How do I book a lesson? How do I find my coach?
+
+> On Home, tap Book on your coach's card, pick a day and time, then tap Next and "Book now". Your coach then accepts it, and we tell you. If you don't see your coach yet, open the link they sent you. You can also look for a coach under Account, "Find a coach".
+
+- **They tap:** Home, Book, a time, Next, Book now.
+- **You look first:** the coach on **Coaches**. A coach can take themselves out of Find a coach, and shows there only with a price and weekly hours. Their booking page link is on their page.
+
+### 9. My coach hasn't answered my request.
+
+> Your lesson is booked only once your coach accepts it. They can answer until 1 hour before the lesson, and we remind them. If they don't answer in time, the request ends and you pay nothing. You can message your coach in the app, or take the request back and pick another time.
+
+- **They tap:** Home or Lessons, the request, then Message or Take back request.
+- **You look first:** **Chats**, "Not answering", "Lesson requests". You may write in the chat as HiCoach; both sides read it.
+
+### 10. Can I book for my child? Can my husband or wife see it too?
+
+> Yes. Open Account, then "Your children", and add your child's name and birth year. When you book, pick your child under "Who is it for?". To share it, open your child there and tap "Add another parent", then send them the link. They sign in with their own account, and can then book for your child and see and change your child's lessons.
+
+- **They tap:** Account, Your children, the child, Add another parent.
+- **Lessons from the old app stay in the parent's name**, weekly ones too, also after the child is added. Nobody can change that on the lesson. If they
+  want the child's name on them: agree it with the coach first, cancel "This and all future lessons", then book the same time again for the child with
+  "Repeat every week". Until then somebody else can take the time. They need a card saved to book. Credit comes back and keeps its last day. **If that day has
+  gone by, tell them not to:** the credit would be lost.
+- **You look first:** "Children and coaches" on their page.
+
+### 11. How do I move a lesson?
+
+> Open the lesson and tap "Move lesson", then pick a new time. Your coach has to accept it. Until then, your lesson stays at the old time. For a weekly lesson, you can move just that one or all the later ones too.
+
+- **They tap:** Lessons, the lesson, Move lesson.
+- **You look first:** the lesson on **Lessons**. Its History shows who asked and what was answered. If neither can use the app: [section 13](../staff-handbook.md#13-a-lesson-must-be-moved-for-them).
+
+### 12. How do I cancel, and will I be charged?
+
+> Open the lesson and tap "Cancel lesson". Each coach sets how long before the lesson you can cancel for free, and the lesson shows "Free to cancel until" with the day and time. After that, you pay for the lesson in full. The app tells you what you pay before you confirm. Your coach can choose to give the time back as credit.
+
+- **They tap:** Lessons, the lesson, Cancel lesson.
+- **You look first:** the lesson on **Lessons**: when it was cancelled, by whom, and "Money".
+- **Take care:** giving credit back is the coach's choice. Don't say that they will.
+
+### 13. We're away. How do I stop my weekly lesson?
+
+> For a trip, open Account, then Holidays, and pick your first and last day. The app shows what changes, and what is still charged, before you confirm. To skip one week or stop for good, open the lesson and tap "Cancel lesson", then choose just that lesson or all future ones. Please do it early, because a week that is too close is still charged.
+
+- **They tap:** Account, Holidays, See what it changes. Or Lessons, the lesson, Cancel lesson.
+- **You look first:** "Upcoming lessons" on their page.
+
+### 14. It's raining. What happens to my lesson?
+
+> Please message your coach first, because the coach decides whether the lesson goes ahead. If your coach cancels it for the weather, the lesson is charged and you get its full time back as credit with that coach. From 1.5 hours before the lesson you can also open it and tap "Report weather", to ask your coach to cancel. If rain stops the lesson halfway, open the lesson while it is still on and tap "Report weather". The lesson is charged, and the time you didn't play comes back as credit.
+
+- **They tap:** Home, today's lesson, Message or Report weather.
+- **You look first:** the lesson on **Lessons**, "Reports". It says who reported weather and whether the other side agreed.
+
+### 15. My coach didn't come.
+
+> We're sorry. If the lesson is still on, open it and tap "My coach didn't show up". You can do that from 10 minutes after it starts until it ends. Your coach is asked, and if they agree or don't answer by midnight, the lesson is cancelled and you pay nothing. If the lesson has ended, open it and tap "Report" within 48 hours.
+
+- **They tap:** Home, today's lesson, My coach didn't show up. After it: Lessons, History, the lesson, Report.
+- **You look first:** the lesson on **Lessons**, "Reports", then **Disagreements**.
+
+### 16. Something was wrong with my lesson or its charge.
+
+> Please open the lesson and tap "Report" within 48 hours after it ends. Say what happened, and add photos if you have them. The other side can read it and answer. HiCoach then decides, and tells you both. You can send it once, so please put everything in.
+
+- **They tap:** Lessons, History, the lesson, Report. A coach has the same button on the lesson.
+- **You look first:** **Disagreements**, then [section 5](../staff-handbook.md#5-the-two-disagree-about-a-lesson).
+- **Waits for Joshua:** anything later than 48 hours. The coach can still give credit back until 2 weeks after the lesson, if they choose to.
+
+## Money, cards and packages
+
+### 17. Why was I charged?
+
+> A lesson paid by card is charged when it ends. A lesson cancelled too late is charged too, and so is a package when you buy it or when it renews. To see which one it is, open Lessons, then History, and look at the payment line of each lesson. If you don't recognise it, or it is from the old app, tell us the day and the amount on your statement.
+
+- **They tap:** Lessons, History, the lesson.
+- **You look first:** "Payments" on their page: every line has the time, the lesson or package, the amount and the card. The other parent may have booked it from their own login. A charge from before the move is never there: send it to Joshua.
+
+### 18. I was charged twice.
+
+> One of the two may be money your bank is only holding for a lesson to come. It is taken when that lesson ends, or let go if the lesson is cancelled in time. Your bank can go on showing a hold for some days after we let it go. Please send us the day and the amount of both, and we'll check them.
+
+- **They tap:** nothing. The last 4 digits of the card help; never the whole number.
+- **You look first:** "Payments" on their page, then the table in [section 16](../staff-handbook.md#16-a-student-says-money-was-taken-twice). "Held, not taken" and "Taken" are different things.
+- **Waits for Joshua:** two lines "Taken" for the same lesson.
+
+### 19. When does my money come back?
+
+> If your lesson was cancelled in time, nothing was taken. Your bank may still show the hold for some days. If we told you that money is going back to your card, your bank can take some days to show it. If you paid with credit, the time is back on Home already, under your coach's name. Tell us the lesson's day and we'll look at where it is.
+
+- **They tap:** Home, or Lessons, History, the lesson.
+- **You look first:** "Payments" on their page. The line under the payment says how much is going back, since when, and whether it went through. Then [section 4](../staff-handbook.md#4-a-student-wants-money-back).
+- **Take care:** use this only after you have looked. Don't say that money is coming when the page doesn't show it.
+
+### 20. My card was declined.
+
+> Please check with your bank first, because the bank decides this and doesn't tell us everything. You can then try again, or add another card under Account, "Your card". If your card was declined while booking, nothing was booked. If Home says that you still owe for a lesson, it is taken from the card you add, and you can book again after that.
+
+- **They tap:** Account, Your card, Use a different card. With something owed: Home, See what's owed.
+- **You look first:** "Payments" on their page, then **Unpaid** and [section 6](../staff-handbook.md#6-a-lesson-wasnt-paid-for).
+
+### 21. Can I use a card from another country, or pay by PayNow or cash?
+
+> Lessons are paid by card in HiCoach, and the card must be issued in Singapore. In the app, packages are paid by card too. If your card is refused, please try another one from a Singapore bank.
+
+- **They tap:** Account, Your card.
+- **You look first:** ask Joshua whether PayNow is on. It is off until he switches it on, and then works only for a package bought from a coach's link on hicoach.app. Don't tell a student to pay the coach in cash.
+
+### 22. My package renewed and I didn't want it.
+
+> Your package was set to renew automatically once its hours are used up. To stop the next one, open Home, tap "Your packages" and then "Turn off". The hours you have stay yours until their last day. If you didn't expect this charge, tell us which package it is and we'll look at it.
+
+- **They tap:** Home, Your packages, Turn off.
+- **You look first:** "Payments" and "Credit and cards" on their page: when it renewed, and whether the new hours are used.
+- **Waits for Joshua:** giving money back for a renewed package. Don't promise it.
+
+### 23. My credit is about to end. Can I have more time, or my money back?
+
+> Your credit's last day is on Home, under your coach's name. Please book your lessons for before that day if you can. The app says before you buy that credit not used by then is lost and can't be refunded. If you can't use it in time, tell us your coach and the reason before the last day, and we'll look at it.
+
+- **They tap:** Home, Book.
+- **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
+- **Waits for Joshua:** money back for unused hours, and a warning before credit ends: today nobody is warned.
+
+### 24. Why was my lesson cancelled?
+
+> The notice we sent you says why, and you find it under the bell on Home. The usual reasons are that your coach cancelled, or that there was no card we could use for the lesson. If your coach cancelled, you aren't charged and any credit comes back. If it was the card, please add one under Account, "Your card", and book again.
+
+- **They tap:** Home, the bell. Or Lessons, the lesson.
+- **You look first:** the lesson on **Lessons**, History, and "Last pushes" on their page, which shows the notice word for word.
+
+## Coaches
+
+### 25. How and when do I get paid?
+
+> Money from a lesson is in your wallet as Pending, and you can withdraw it 48 hours after the lesson ends. Open Wallet and tap Withdraw by Saturday 11:59 pm, and it is paid on Sunday. The first time, add your bank account, which must be in Singapore. We only pay out what you ask for, so please don't forget to tap Withdraw.
+
+- **They tap:** Wallet, Withdraw. The bank account is also in Settings, Bank account.
+- **You look first:** "Earnings" on their page on **Coaches**: Available, Pending, Withdrawals. Then [section 1](../staff-handbook.md#1-a-coach-says-they-werent-paid).
+
+### 26. Why did I earn less than my price, or nothing?
+
+> HiCoach's fee comes off each lesson, and the app shows what you earn under each price you set. A lesson paid with credit from the old app adds nothing to your new wallet. If a student's card didn't pay, the lesson is added once they have paid. Tell us which lesson you mean and we'll look at it.
+
+- **They tap:** Wallet, Earnings. Settings, Sports and rates.
+- **You look first:** the lesson on **Lessons**, "Money". "From the old app" is the second case. **Unpaid** has the third.
+- **Waits for Joshua:** a coach who says that they were never paid for those hours in the old app. Don't argue and don't promise.
+
+### 27. It's after Sunday and my payout isn't there.
+
+> Please open Wallet and look at Withdrawals: it says where your payout is. If it couldn't be paid, please check your bank account in Settings, "Bank account", and correct it. If it says it is on its way, your bank can take some days. If it says paid and you don't see it, tell us and we'll look into it.
+
+- **They tap:** Wallet, Withdrawals. Settings, Bank account.
+- **You look first:** "Withdrawals" on their page, then **Payouts** and [section 3](../staff-handbook.md#3-a-payout-failed). A failed payout is safe on that list. It doesn't go back into the wallet.
+
+### 28. How do my students find me?
+
+> On Home, tap Invite. There you copy your booking page's link and send it to your students, or add a student by name and mobile number. To show new students your page, open Settings and check that "Show me in Find a coach" is on. You appear there once you have a price and weekly hours.
+
+- **They tap:** Home, Invite. Settings, Sports and rates, Weekly hours, "Show me in Find a coach".
+- **You look first:** their page on **Coaches**: the booking page link, their prices, and penalty points. With 5 or more points a coach is hidden from search.
+
+## Your account
+
+### 29. I get no notifications.
+
+> Please open the app's notification settings and see whether it says On. If it is off, turn notifications on for HiCoach in your phone's own settings. Please check that you are signed in on that phone, and that it isn't in silent or focus mode. Everything we send is also under the bell on Home.
+
+- **They tap:** Account, Notifications. A coach: Settings, Notifications.
+- **You look first:** "Phone notices" on their page: which phones are signed in, whether notifications are "Allowed", and the last ones sent.
+
+### 30. Please delete my account.
+
+> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson or unused credit, the screen tells you what. Closing can't be undone, so please read the screen before you confirm.
+
+- **They tap:** Account, Close your account. A coach: Settings, Close your account.
+- **You look first:** [section 10](../staff-handbook.md#10-someone-asks-us-to-delete-their-account). There is no button for staff.
+- **Waits for Joshua:** somebody who insists although credit is left, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
+
+## Not on this page
+
+- Changing a name or an email address, or a copy of their data: [section 17](../staff-handbook.md#17-someone-asks-for-a-copy-of-their-data). Neither is settled.
+- A report about a person or a chat: [section 8](../staff-handbook.md#8-someone-reports-a-chat-a-profile-or-a-review). It comes before every other message. How fast staff act on one **waits for Joshua**, so don't name a time.
+
+## How this was checked
+
+On 23 Dec 2026, against the rules in [the requirements](../requirements.md), the staff handbook and the app and admin panel running
+on a computer with made-up people and pretend payments. Seen on the screen: signing in, the emailed code, booking, moving, cancelling, holidays, children, rain,
+a coach who didn't come, "Report", a declined card, a debt paid by adding a card, packages, the wallet, the bank account and closing.
+
+**Not checked:** a real phone, a real bank or card, a real payout, a real WhatsApp message, and people really moved from the old app. Not
+seen happening, only read in the rules and the code: a payout that failed, a package that renewed, a refund on its way to a card,
+"Update HiCoach", and notifications switched off on a phone.
