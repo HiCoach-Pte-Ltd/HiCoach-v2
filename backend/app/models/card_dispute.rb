@@ -77,12 +77,12 @@ class CardDispute < ApplicationRecord
   # Whether HiCoach refunded the student and the bank hasn't got the money.
   def refunded_by_hicoach? = refunded_cents.positive? && !money_taken?
 
-  # Whether the bank gave its money back, and what HiCoach refunded for this enquiry stays off the coach all the same.
+  # Whether the bank gave back what it took (the dispute won or dropped), and what HiCoach refunded for this enquiry stays off the coach all the same.
   def stays_off_though_won?
     return false unless refunded_cents.positive? && off_coach?
 
     all = card_payment.card_disputes
-    all.all?(&:over?) && all.none?(&:money_taken?) && all.any? { _1.status == "WON" }
+    all.all?(&:over?) && all.none?(&:money_taken?) && all.any? { TAKEN_STAGES.include?(_1.stage) && RETURNED_STATUSES.include?(_1.status) }
   end
 
   # What it holds of the coach's wallet: less than the disputed amount when some of the payment had been refunded.

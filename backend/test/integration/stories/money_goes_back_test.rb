@@ -719,6 +719,9 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(WON, 4000, id: "another")
       assert_equal [ fee_taken - 4000, said ], [ in_wallet(t("2026-12-17 15:00")), notices ], "nothing changes for Daniel, so he isn't told"
       assert_won_and_stays_off
+      # Dropped by the bank is as good as won.
+      dispute(%w[CHARGEBACK REVERSED], 4000, id: "another")
+      assert_won_and_stays_off
       # The bank asks once more: that comes first on the page.
       dispute(%w[RFI REQUIRES_RESPONSE], 4000, id: "third")
       assert_match(/bank is asking about this payment/, coach_lesson.dig("payment", "note"))
