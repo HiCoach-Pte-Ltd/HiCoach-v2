@@ -16,7 +16,7 @@ module Credits
   # - A weather cancellation gives the lesson's length as new credit, weather that stops a lesson
   #   gives the time not played, and a waiver gives what the coach chose: each is its own batch,
   #   lasting 52 weeks from the day it was added. Changing a waiver changes its batch, never below
-  #   what lessons have already taken from it.
+  #   what lessons have already taken from it. The weather's waits until the lesson is paid (AfterPayment).
   # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
   #   of its own that follows the amount in the same way.
   # - A lesson whose money Airwallex took early (Payments::TakenEarly) reserves no more than the credit it had beside
@@ -27,7 +27,8 @@ module Credits
   # Credit that is added, or comes free again, goes at once to the payer's other booked lessons with
   # the coach in the sport, once this is saved (TopUp). Not credit of a package whose payment the
   # payer's bank has taken back: that is taken as it comes free (Packages::Chargeback.follow). Nor credit given back for a
-  # lesson whose payment the bank has (Payments::CreditGivenBack.follow).
+  # lesson whose payment the bank has (Payments::CreditGivenBack.follow), nor weather credit of a
+  # lesson that turned out not to be paid (AfterPayment).
   #
   # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
   # number there and no uses had it written straight on (sample data and tests from before credit
@@ -108,6 +109,7 @@ module Credits
       CreditBatch.transaction do
         bought = uses.filter_map { _1.credit_batch.package_purchase_id }.uniq
         given_for = uses.filter_map { _1.credit_batch.lesson_id }.uniq
+        lenders = uses.filter_map { _1.credit_batch.lesson_id if _1.credit_batch.source == "weather" }.uniq
         case state
         when :booked then reserve
         when :used then uses.select(&:reserved?).each { use!(_1) }
@@ -118,6 +120,11 @@ module Credits
         # and owed for once it is used.
         Packages::Chargeback.follow(bought, now: @now)
         Payments::CreditGivenBack.follow(given_for, now: @now) if @freed && given_for.any?
+        if @freed && lenders.any?
+          lenders.each { AfterPayment.settle(_1) }
+          # What was taken back is off this lesson too (forget_returned), and the one in hand says it.
+          @lesson.update_columns(reserved_credit_minutes: Lesson.where(id: @lesson.id).pick(:reserved_credit_minutes))
+        end
         self.class.keep_what_is_left(@lesson, now: @now) if @changed
         TopUp.soon(@lesson) if @freed
       end
@@ -210,14 +217,25 @@ module Credits
       decided = Disagreement.find_by(lesson_id: @lesson.id, outcome: "refunded")
       grant("decision", decided.refunded_credit_minutes, decided.decided_at) if decided
       given = decided ? [] : [ cancellation, weather_report ].compact
-      grant("weather", given.sum(&:rules_credit_back_minutes), given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min)
+      grant("weather", weather_minutes(given), weather_added_at(given))
       grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)
       grant("refund", decided ? 0 : credit_refund&.waived_minutes.to_i, credit_refund&.waived_at)
+    end
+
+    def weather_minutes(given)
+      minutes = given.sum(&:rules_credit_back_minutes)
+      minutes.positive? && AfterPayment.unpaid?(@lesson, now: @now) ? 0 : minutes
+    end
+
+    # When the weather was reported, or when a lesson that was owed for was paid.
+    def weather_added_at(given)
+      [ given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min, AfterPayment.paid_at(@lesson) ].compact.max
     end
 
     def grant(source, minutes, added_at)
       batch = CreditBatch.find_by(lesson_id: @lesson.id, source: source)
       if batch
+        forget_returned(batch) if minutes.zero?
         minutes = [ minutes, batch.taken_minutes ].max
         @freed ||= minutes > batch.minutes
         @changed ||= minutes != batch.minutes
@@ -230,6 +248,15 @@ module Credits
                             lesson: @lesson, source: source, minutes: minutes, added_at: added_at,
                             expires_on: Credits.given_back_expires_on(added_at))
         @freed = @changed = true
+      end
+    end
+
+    # What cancelled lessons had given back to credit that is all taken back now: it isn't theirs to say or, booked
+    # again, to be paid with.
+    def forget_returned(batch)
+      batch.credit_uses.select(&:returned?).each do |use|
+        use.lesson.update_columns(reserved_credit_minutes: [ use.lesson.reserved_credit_minutes - use.minutes, 0 ].max)
+        batch.credit_uses.destroy(use)
       end
     end
   end
