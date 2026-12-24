@@ -119,7 +119,7 @@ void main() {
     (
       'A name of two who ask for one time',
       Routes.scheduleRequests,
-      find.bySemanticsLabel('Show Priya Lim'),
+      find.text('Priya'),
     ),
     (
       'Edit title and description',
