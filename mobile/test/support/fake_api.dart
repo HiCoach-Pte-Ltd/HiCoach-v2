@@ -77,6 +77,23 @@ ResponseBody noAnswer(RequestOptions o) => throw DioException.receiveTimeout(
   requestOptions: o,
 );
 
+/// A page of HTML in place of the API's answer: a cafe's Wi-Fi asking to sign
+/// in (200), or a server that is down (500, 502, 503).
+ResponseBody htmlReply(int status) => ResponseBody.fromString(
+  '<html><head><title>Welcome</title></head></html>',
+  status,
+  headers: {
+    Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+  },
+);
+
+const wifiWords =
+    'The Wi-Fi may need you to sign in first. Open any website to check, then '
+    'come back and look again.';
+
+const serverDownWords =
+    'Something went wrong at HiCoach. Try again in a minute.';
+
 /// The user object the API returns.
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
@@ -295,7 +312,7 @@ class TestApp {
       waitingLinkStoreProvider.overrideWithValue(waitingLink),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
-      clockProvider.overrideWithValue(
+      phoneClockProvider.overrideWithValue(
         clock ?? (now == null ? _afterAQuarter() : () => now!),
       ),
       isWebProvider.overrideWithValue(web),
