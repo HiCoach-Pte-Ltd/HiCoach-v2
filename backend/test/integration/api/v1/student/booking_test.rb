@@ -255,7 +255,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       body = send_it(times: [ SUNDAY ])
       lesson = Lesson.find_by!(payer: lisa, created_via: "student_booking")
       assert_equal lesson.id, body.dig("approve", "lesson_id")
-      assert_match(/\AYour bank wants to approve the payment for this lesson/, body.dig("approve", "line"))
+      assert_match(/\AYour bank wants you to approve the payment for this lesson/, body.dig("approve", "line"))
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
       assert_equal body["approve"], send_it(times: [ SUNDAY ])["approve"]
@@ -272,7 +272,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       body = send_it({ times: [ SUNDAY ], learner_id: learners(:chloe).id }, headers: headers)
       lesson = Lesson.find_by!(payer: tom, created_via: "student_booking")
       assert_equal lesson.id, body.dig("approve", "lesson_id")
-      assert_match(/\AYour bank wants to approve the payment for this lesson/, body.dig("approve", "line"))
+      assert_match(/\AYour bank wants you to approve the payment for this lesson/, body.dig("approve", "line"))
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
     end
   end

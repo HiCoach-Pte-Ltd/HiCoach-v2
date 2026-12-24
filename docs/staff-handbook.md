@@ -86,6 +86,7 @@ the people to ask.
 | Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
+| Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
@@ -417,6 +418,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "used Google in the old app", or Apple, also after "Signs in with nothing yet" | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
+| "Signs in with nothing yet" | They came from the old app and their password didn't. Press "Forgot password?" and set a new one with the code from the email. |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |
 | "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
@@ -476,7 +478,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
 | | Stop booking | Switch off the account | Remove this coach |
 |---|---|---|---|
 | For | A student | Anybody | A coach who is leaving for good |
-| Who may | Any staff | Any staff | An approver |
+| Who may | Any staff | Any staff. For an approver's account, another approver | An approver |
 | Booked lessons | Stay, and are charged | All cancelled, free | All cancelled, free |
 | Signing in | Still works | Signed out everywhere | Signed out everywhere |
 | Unused package hours | Stay | Stay | Money goes back to the students |
@@ -670,7 +672,7 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 | It says | What they do |
 |---|---|
 | password | On another phone or at hicoach.app they press "Forgot password?" and set a new one. A coach does it in the HiCoach app or at coach.hicoach.app. Every phone that was signed in is then signed out. |
-| Google or Apple, and no password | HiCoach can't sign out one phone. Locking or erasing it is what helps. By itself the app is signed out 30 days after they last signed in on it. |
+| Google or Apple, and no password | On another phone or at hicoach.app they sign in and press "Sign out on all phones", near the bottom of Account. A coach finds it in Settings, in the HiCoach app or at coach.hicoach.app. That signs out every phone, also the one in their hand. Is the lost phone still signed in to that Google or Apple account? They remove it there too, or HiCoach can be opened on it again. |
 
 **3. What you can do meanwhile.**
 
