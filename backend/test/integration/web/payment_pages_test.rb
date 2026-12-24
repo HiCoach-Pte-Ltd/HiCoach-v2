@@ -85,6 +85,24 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "pressed again before HiCoach heard that the bank approved: no new form, and the next page says S$80 is held" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent = start(lesson)
+        fake.approve(intent)
+        post "#{pay_path(lesson)}/setup", as: :json
+        assert_response :ok
+        assert_equal({ "saved" => true }, response.parsed_body)
+        assert_equal [ [ [ intent, 8000 ] ], [] ], [ fake.held, fake.released ]
+        get "/home/lessons/#{lesson.id}"
+        assert_includes response.body, "Payment for Tue 15 Dec, 10:00 am approved. S$80 is held on your card, not taken."
+      end
+    end
+  end
+
   test "a hold waiting for the bank: Sarah is told once, approves it, and the lesson has its hold" do
     give_card(sarah)
     lesson = sarahs_lesson

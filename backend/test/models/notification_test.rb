@@ -19,7 +19,8 @@ class NotificationTest < ActiveSupport::TestCase
                     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added
                     lesson_disagreement_decided lesson_cancelled_account_off review_left lesson_booked_by_coach week_sent_as_link
                     package_charge_disputed package_dispute_returned package_dispute_lost package_payment_taken_back package_payment_given_back
-                    fee_change fee_change_cancelled lesson_place_changed refund_failed lesson_link_sent], Notification::KINDS
+                    fee_change fee_change_cancelled lesson_place_changed refund_failed lesson_link_sent
+                    package_bought_by_you google_calendar_connected whatsapp_number_changed], Notification::KINDS
   end
 
   test "defaults to in-app, unsent, unread, with empty data" do

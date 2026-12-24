@@ -64,7 +64,11 @@ module Payments
     def find_reason
       return nil unless Payments.on? && allowed?
       return nil if @lesson.card_payments.exists?(status: %w[held charged])
+
+      taken = LeftOverPayment.taken_for(@lesson)
+      return nil if taken && !taken.settled? && !owed_beside?(taken)
       return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      return nil if taken
       return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
       { "paying" => :join, "confirmed" => :hold }[@lesson.status]

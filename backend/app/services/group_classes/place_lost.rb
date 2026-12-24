@@ -8,7 +8,8 @@ module GroupClasses
   # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed). Only the
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
-  # The payer and the coach are each told (class_place_lost).
+  # The payer and the coach are each told (class_place_lost). The payer's email also names money that was taken
+  # for it all the same, until staff have settled it (taken_cents).
   #
   # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card, and it isn't one of the 3.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing
@@ -44,9 +45,8 @@ module GroupClasses
     def give_up(place, reason) = place.update!(status: "cancelled", cancelled_reason: reason, cancelled_at: @now)
 
     # The money their card paid for the place where it was only to be held, the one staff haven't settled first.
-    def money_taken
-      LeftOverPayment.joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id)).order(settled_at: :desc).first
-    end
+    def money_taken = left_over.order(settled_at: :desc).first
+    def left_over = LeftOverPayment.joins(:card_payment).merge(CardPayment.about(@place).where(payer_id: @place.payer_id))
 
     def member
       @member ||= @class.group_class_series&.members&.confirmed&.find_by(learner_id: @place.learner_id)
@@ -70,7 +70,9 @@ module GroupClasses
                                                    keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    checking: @taken ? !@taken.settled? : @unsure, taken_settled: @taken&.settled? || false,
                                                    joined: @class.joined, capacity: @class.capacity)
-      [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      money = @taken && !@taken.settled? ? { taken_cents: left_over.open.sum(:amount_cents) } : {}
+      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money })
+      Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
     end
   end
 end
