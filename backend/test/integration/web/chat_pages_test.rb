@@ -447,6 +447,19 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "what the open chat asks for in the background leaves the session cookie alone" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      sign_in_as(:lisa)
+      get "#{PATH}/messages"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      post "#{PATH}/live_ticket"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+    end
+  end
+
   test "the live ticket opens the connection for the person in the chat only" do
     at_sample_time do
       post "#{PATH}/live_ticket"

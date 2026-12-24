@@ -60,6 +60,10 @@ module Web
 
     def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
 
+    # For what a page asks for in the background, often several at once: none may put back the session cookie from
+    # before a sign-in or a booking.
+    def leave_session_cookie = request.session_options[:skip] = true
+
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
 
