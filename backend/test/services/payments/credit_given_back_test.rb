@@ -23,14 +23,22 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
 
   def give(minutes) = Waivers::Set.new(daniel, @lesson, minutes: minutes, now: Time.current).call
 
-  def bank(stage, status, at:, cents: 8000)
+  def bank(stage, status, at:, cents: 8000, payment: @payment)
     travel_to t(at)
-    @bank.dispute_becomes("dst_1", intent_id: @payment.intent_id, stage: stage, status: status, amount_cents: cents)
-    Payments::Chargeback.new("dst_1", now: Time.current).call
+    id = "dst_#{payment.intent_id}"
+    @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: stage, status: status, amount_cents: cents)
+    Payments::Chargeback.new(id, now: Time.current).call
+  end
+
+  # A second S$80 for the same lesson, which paid for nothing.
+  def paid_twice
+    second = @lesson.card_payments.create!(payer: sarah, payment_card: @payment.payment_card, amount_cents: 8000, status: "released", intent_id: "int_twice")
+    LeftOverPayment.record(second, 8000, "what was owed is paid already")
+    second
   end
 
   def takes_it(at: "2026-12-12 09:00", **) = bank("CHARGEBACK", "REQUIRES_RESPONSE", at: at, **)
-  def gives_it_back(at: "2026-12-20 09:00") = bank("CHARGEBACK", "WON", at: at)
+  def gives_it_back(at: "2026-12-20 09:00", **) = bank("CHARGEBACK", "WON", at: at, **)
   def left = Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: @lesson.sport_id, now: Time.current).minutes
   def told = Notification.where(user: sarah, kind: %w[package_payment_taken_back package_payment_given_back]).order(:created_at, :id).map { Push::Words.for(_1).then { |said| [ said.title, said.body ] } }
   def off_the_wallet = CoachEarning.where(lesson: @lesson, source: %w[chargeback chargeback_returned]).sum(:amount_cents)
@@ -42,11 +50,25 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
   test "her bank takes back a second payment, which paid for nothing: the hour stays hers, as the first one paid for the lesson" do
     charge
     give(60)
-    @payment = @lesson.card_payments.create!(payer: sarah, payment_card: @payment.payment_card, amount_cents: 8000, status: "released", intent_id: "int_twice")
-    LeftOverPayment.record(@payment, 8000, "what was owed is paid already")
-    dispute = takes_it
+    dispute = takes_it(payment: paid_twice)
     assert_equal [ 60, 0, 0 ], [ left, dispute.credit_minutes, off_the_wallet ]
     assert_empty told
+  end
+
+  { "the one that paid for the lesson first" => :to_a, "the one that paid for nothing first" => :reverse }.each do |order, way|
+    test "her bank takes back both payments, #{order}: only the one that paid for the lesson moves the hour" do
+      charge
+      give(60)
+      second = paid_twice
+      [ @payment, second ].public_send(way).each { takes_it(payment: _1) }
+      assert_equal [ 0, -8000, 1 ], [ left, off_the_wallet, told.size ]
+
+      gives_it_back(payment: second)
+      assert_equal [ 0, -8000, 1 ], [ left, off_the_wallet, told.size ]
+
+      gives_it_back(at: "2026-12-21 09:00")
+      assert_equal [ 60, 0, [ "Payment taken back", "Credit is back" ] ], [ left, off_the_wallet, told.map(&:first) ]
+    end
   end
 
   test "the unused hour is taken once while the bank has the money, and is hers again when the dispute is won" do

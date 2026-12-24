@@ -21,9 +21,10 @@ module Payments
     # Not credit that is money taken early (TakenEarly), or a package's: those have rules of their own.
     SOURCES = %w[weather waiver refund decision].freeze
 
-    # Makes the credit match the payment's disputes. Safe to run again. Call it inside CoachLock.
+    # Makes the credit match the payment's disputes. Safe to run again. Call it inside CoachLock. Only for the payment that
+    # paid for the lesson: a dispute of another, which paid for nothing, neither takes the credit nor gives it back.
     def self.settle(payment, now:)
-      lesson = payment.lesson or return
+      return unless payment.status == "charged" && (lesson = payment.lesson)
 
       CreditBatch.transaction do
         batches = CreditBatch.lock.where(lesson: lesson, source: SOURCES).order(expires_on: :desc, id: :asc).to_a
