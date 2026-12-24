@@ -20,11 +20,11 @@ module NoShows
         !weather?(subject) && !missed?(subject) && !NoShowReport.where.not(status: "withdrawn").about(subject).exists? && !settled?(subject)
     end
 
-    # The coach reported weather, so they were there; or the student's own weather report waits.
+    # The coach reported weather, so they were there; or the student's own weather report waits. Not one made before a
+    # class: the coach's silence isn't a yes to it, so whoever sent it can still say that the coach never came.
     def self.weather?(subject)
-      return subject.group_class.weather_stopped_at.present? if subject.is_a?(GroupClassPlace)
-
-      subject.weather_report.present? || Weather.student_report_waiting?(subject)
+      stopped = subject.is_a?(GroupClassPlace) ? subject.group_class.weather_stopped_at : subject.weather_report
+      stopped.present? || StudentWeatherReport.waiting.about(subject).any? { !_1.asks_staff? }
     end
 
     # Another student's report was accepted, so nobody pays for the class already.
