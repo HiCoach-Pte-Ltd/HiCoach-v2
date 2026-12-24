@@ -10,7 +10,7 @@ module Disagreements
   # - In a lesson paid with both, the card's part goes back first.
   # - Credit given back for the lesson before (by the coach, or the rules for weather) is taken back:
   #   the minutes picked are the total. What the student has already used or booked with comes off
-  #   what goes back instead.
+  #   what goes back instead. With all of the lesson used that way, the distance charge can still go back (M231).
   # - A lesson still unpaid isn't owed any more; only all of it can be let go.
   class GiveBack
     # card_cents: back to the card. owed_cents: not owed any more. credit_minutes: new credit.
@@ -60,7 +60,7 @@ module Disagreements
 
     # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ].
     def choices
-      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}" ] }
+      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}#{', the distance charge' if distance_only?(_1)}" ] }
     end
 
     # What already went back at Airwallex, for staff; nil with nothing.
@@ -154,7 +154,7 @@ module Disagreements
       by_card = length - @payment.credit_minutes
       from_card = [ back, by_card ].min
       credit = [ back - from_card, @payment.credit_minutes ].min
-      return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
+      return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if (back.zero? && !distance_only?(minutes)) || (owing && already_used.positive?)
       if owing
         covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) : 0
         return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
@@ -167,6 +167,9 @@ module Disagreements
       Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents, by_hand_cents: by_hand)
     end
 
+    # The student has had all of the lesson back as credit and used it, so only the distance charge is left.
+    def distance_only?(minutes) = minutes == length && already_used >= length
+
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge. Never what nobody earned of it, which staff settle (LeftOverPayment).
     def card_cents(minutes, whole:, by_card:)
@@ -174,7 +177,9 @@ module Disagreements
       off = @payment.promo_off_cents
       price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }
       cents = price[minutes]
-      cents += charged.earned_from_cents - price[by_card] if whole
+      on_top = charged.earned_from_cents - price[by_card]
+      on_top = [ on_top, @payment.surcharge_cents ].min if distance_only?(length)
+      cents += on_top if whole
       cents.clamp(0, charged.earned_from_cents)
     end
 

@@ -172,6 +172,65 @@ module Disagreements
       end
     end
 
+    # M231.
+    def use_what_came_back(minutes)
+      Waivers::Set.new(daniel, lesson, minutes: minutes, now: Time.current).call
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 10:00") + minutes.minutes)
+      assert_equal 0, credit_left
+    end
+
+    test "the whole hour is back as credit and used: only the distance charge can still go back, once" do
+      with_payments do
+        before = wallet_cents
+        teach(surcharge_cents: 1000, surcharge_km: 5)
+        paid = wallet_cents - before
+        use_what_came_back(60)
+        disagree
+        assert_equal({ "unchanged" => "Leave it as it is", "refunded-60" => "Give back 1 h (all of it): S$10 to Sarah's card, the distance charge" }, choices)
+        assert_no_difference("CreditBatch.sum(:minutes)") { decide("refunded-60") }
+        assert_equal [ 1000, before + paid - 1000 ], [ refund.amount_cents, wallet_cents ]
+        assert_equal "HiCoach looked into it. S$10 goes back to your card. The bank can take some days to show it.", line("student")
+        assert_equal "HiCoach looked into it. S$10 goes back to Sarah's card and comes off your wallet.", line("coach")
+        assert_match(/decided already/, refused { decide("refunded-60") })
+        assert_equal 1000, refund.amount_cents
+      end
+    end
+
+    test "the hour is back and used, and there was no distance charge: nothing can go back" do
+      with_payments do
+        teach
+        use_what_came_back(60)
+        disagree
+        assert_equal [ "unchanged" ], choices.keys
+        assert_equal "There is nothing left to give back for this lesson.", GiveBack.new(lesson.reload, now: Time.current).problem
+      end
+    end
+
+    test "the distance charge alone: with a promo code it is the whole S$10, and it isn't offered with a dispute open" do
+      with_payments do
+        code = PromoCode.create!(code: "HALF50", coach_profile: daniel, percent_off: 50)
+        teach(surcharge_cents: 1000, surcharge_km: 5, promo_code: code)
+        assert_equal 5000, lesson.card_payments.sole.charged_cents
+        use_what_came_back(60)
+        disagree
+        assert_equal "Give back 1 h (all of it): S$10 to Sarah's card, the distance charge", choices["refunded-60"]
+        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE",
+                            amount_cents: 5000, opened_at: Time.current)
+        assert_equal [ "unchanged" ], choices.keys
+      end
+    end
+
+    test "what a code's small payment was raised to isn't a distance charge" do
+      with_payments do
+        code = PromoCode.create!(code: "MOST", coach_profile: daniel, amount_off_cents: 7950)
+        teach(promo_code: code)
+        assert_operator lesson.card_payments.sole.charged_cents, :>, 50
+        use_what_came_back(60)
+        disagree
+        assert_equal [ "unchanged" ], choices.keys
+      end
+    end
+
     test "a lesson paid with credit: new credit for a year, and nothing comes off the wallet" do
       with_payments do
         teach(credit: 60)
