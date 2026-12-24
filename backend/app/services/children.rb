@@ -147,16 +147,50 @@ module Children
     [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, CoachStudent ].any? { _1.exists?(learner_id: child.id, payer_id: user.id) }
   end
 
-  def self.other_parents?(user, child) = child.guardian_links.where.not(parent_id: user.id).exists?
+  # A weekly series that is still running (still books lessons ahead), as against one declined,
+  # cancelled, ended or turned into a class.
+  SERIES_RUNNING = %w[waiting_for_coach waiting_for_student active].freeze
 
-  # Whether the login can take the child off their list. An only parent: a child who has never had
-  # a lesson or class booked. With another parent (ParentLinks): a child they pay nothing for.
-  def self.removable?(user, child)
-    other_parents?(user, child) ? !pays_for?(user, child) : !used?(child)
+  # Whether the login pays for a lesson or class of the child's that is still to come: an open lesson
+  # not yet ended, a running weekly series, a confirmed place in a class still to come, or a running
+  # weekly class. A lesson they paid for that is already over does not count, nor does unused credit,
+  # nor being the coach's student for the child, which every booking makes and nothing ends (question
+  # P53, waits for Joshua; before, anything they had ever paid for kept the child).
+  def self.owes_ahead?(user, child, now)
+    Lesson.where(learner_id: child.id, payer_id: user.id, status: Lesson::OPEN_STATUSES).where("ends_at > ?", now).exists? ||
+      RecurringSeries.where(learner_id: child.id, payer_id: user.id, status: SERIES_RUNNING).exists? ||
+      # Also one whose payment their bank is still approving: their card is charged once it does.
+      GroupClassPlace.where(status: %w[confirmed paying giving], learner_id: child.id, payer_id: user.id)
+                     .where(group_class_id: GroupClass.where.not(status: "cancelled").where("ends_at > ?", now)).exists? ||
+      GroupClassMember.confirmed.where(learner_id: child.id, payer_id: user.id)
+                      .joins(:group_class_series).exists?(group_class_series: { status: "active" })
   end
 
-  # Takes the child off the login's list. An only parent's child is deleted; with another parent
-  # linked, only this parent's link goes, and the child stays the other parent's.
+  # Another parent who can still act: a shut account (closed or switched off) is left out, so a child
+  # with only a shut co-parent left follows the only-parent rule and can't be stranded with nobody
+  # (question P53, waits for Joshua). ParentLinks.parents leaves shut accounts out the same way.
+  def self.other_parents?(user, child)
+    child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.shut.select(:id)).exists?
+  end
+
+  # Another parent whose account isn't closed for good: a switched-off one counts here, because they
+  # may be switched on again (question P53, waits for Joshua). Used when taking a child off a list to
+  # decide whether the child stays for someone else: a switched-off co-parent keeps the child (only
+  # this parent's link goes), where a closed one, which never opens again, lets an unused child go.
+  def self.other_parents_not_closed?(user, child)
+    child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.closed.select(:id)).exists?
+  end
+
+  # Whether the login can take the child off their list. An only parent: a child who has never had
+  # a lesson or class booked. With another parent (ParentLinks): a child they pay for nothing still
+  # to come, so a lesson they paid for that is already over no longer holds them (question P53).
+  def self.removable?(user, child, now: Time.current)
+    other_parents?(user, child) ? !owes_ahead?(user, child, now) : !used?(child)
+  end
+
+  # Takes the child off the login's list. The child is deleted only when no other parent is left who
+  # could come back for it (so a switched-off co-parent, who may be switched on again, keeps the
+  # child; only this parent's link goes). With another parent linked, only this parent's link goes.
   # Under the child's lock: with both parents leaving at once, the second is an only parent, and a booking that is
   # going through is seen.
   def self.remove(user, child)
@@ -168,7 +202,12 @@ module Children
       refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
       waits = GroupClassWait.where(learner_id: child.id)
-      if other_parents?(user, child)
+      # The child stays if any other parent is left who could come back for it: an active co-parent
+      # plainly keeps it, and one who is only switched off keeps it too, since they may be switched on
+      # again (other_parents_not_closed?). Only when the one other parent has closed for good, or there
+      # is none, does an unused child go. other_parents? is asked first, as the plain active-co-parent
+      # case and the point a removal racing with another is stopped at (LockOrderTest).
+      if other_parents?(user, child) || other_parents_not_closed?(user, child)
         waits.where(payer_id: user.id).delete_all
         child.guardian_links.where(parent_id: user.id).destroy_all
       else

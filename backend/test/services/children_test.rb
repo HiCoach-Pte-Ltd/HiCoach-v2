@@ -108,4 +108,23 @@ class ChildrenTest < ActiveSupport::TestCase
     assert_empty Children.of(tom)
     assert_includes Children.of(lisa), mia
   end
+
+  # A switched-off account may be switched on again, so the child stays for the other parent; only the
+  # leaving parent's link goes, even for a child that never had a lesson (question P53, waits for Joshua).
+  test "a switched-off co-parent keeps an unused child; only the leaving parent's link goes" do
+    mia = add(tom, "Mia", "2018")
+    GuardianLink.create!(parent: lisa, learner: mia)
+    lisa.update!(switched_off_at: now)
+    assert_no_difference("Learner.count") { Children.remove(tom, mia) }
+    assert_not GuardianLink.exists?(parent: tom, learner: mia), "the leaving parent's link goes"
+    assert GuardianLink.exists?(parent: lisa, learner: mia), "the switched-off parent keeps the child"
+  end
+
+  # A closed account can never come back, so an unused child with no other living parent is deleted.
+  test "a closed co-parent lets an unused child go" do
+    mia = add(tom, "Mia", "2018")
+    GuardianLink.create!(parent: lisa, learner: mia)
+    lisa.update!(closed_at: now)
+    assert_difference("Learner.count", -1) { Children.remove(tom, mia) }
+  end
 end
