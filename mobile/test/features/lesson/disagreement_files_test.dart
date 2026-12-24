@@ -82,7 +82,11 @@ class FakeSharing implements Sharing {
   Future<void> copy(String text) async {}
 
   @override
-  Future<void> share(String text, {String? subject}) async {}
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {}
 
   @override
   Future<void> saveFile(
