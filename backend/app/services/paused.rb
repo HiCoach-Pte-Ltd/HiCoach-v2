@@ -94,11 +94,11 @@ module Paused
     !lets_in?(pause, user&.email) && !(CARD[controller]&.include?(action) && needs_card?(user))
   end
 
-  # Whether what this person owes may not be taken from their card now.
+  # What this person would be refused now, so that no page or screen offers it: paying or approving something booked or
+  # owed, saving a card, and buying a package.
   def self.stops_paying?(user) = refuses?("web/cards", "pay") { user }
-
-  # Whether this person can't save a card now.
   def self.stops_saving?(user) = refuses?("web/cards", "setup") { user }
+  def self.stops_buying?(user) = refuses?("web/package_links", "buy") { user }
 
   # Before anybody is signed in.
   def self.check_sign_in!(user)

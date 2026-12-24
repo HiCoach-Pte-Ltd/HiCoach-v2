@@ -35,10 +35,11 @@ module Student
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
     WEB_PATH = "account/card".freeze
     BLOCKED = "You can't book another lesson until this is paid.".freeze
-    # In place of Pay now while staff have stopped the cards (Paused).
+    # While HiCoach is closed for a short while (Paused), in place of a button it would refuse.
+    # Recommended: Claude's choice, 24 Dec 2026.
     PAY_LATER = "You can pay it once HiCoach is open again.".freeze
-    # With no card to try, while HiCoach is closed and they can't save one.
-    ADD_LATER = "You can add a card and pay it once HiCoach is open again.".freeze
+    ADD_LATER = "You can add a card once HiCoach is open again.".freeze
+    CHANGE_LATER = "You can use a different card once HiCoach is open again.".freeze
     # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
     OWED_BUTTON = "See what's owed".freeze
 
@@ -230,7 +231,8 @@ module Student
     end
     private :paid_by_line
 
-    def add_button = @card ? "Use a different card" : "Add a card"
+    # Nil while HiCoach is closed and saves no card (facts_line says until when).
+    def add_button = (@card ? "Use a different card" : "Add a card" unless saving_stopped?)
 
     # The amber box's heading, as the drawing has it: "S$80 to pay".
     def owed_title = "#{Copy.money(@owed.sum(&:amount_cents))} to pay"
@@ -238,13 +240,13 @@ module Student
     # What Pay now, or a card added here, takes, in cents: the page sends it back with either. 0 with nothing owed.
     def shown_cents = @by_card.sum(&:amount_cents)
 
-    # Only with a card to try, something a card can pay, and the cards not stopped.
+    # Only with a card to try, something a card can pay, and the cards not stopped (Paused).
     def pay_button = ("Pay #{Copy.money(shown_cents)} now" if usable? && @by_card.any? && !paying_stopped?)
 
     def owed_hint
       return BLOCKED if @by_card.empty?
-      return "#{BLOCKED} #{PAY_LATER}" if paying_stopped?
-      return "#{BLOCKED} #{usable? ? 'Pay now with your card.' : ADD_LATER}" if Paused.stops_saving?(@user)
+      return "#{BLOCKED} #{PAY_LATER}" if paying_stopped? || (saving_stopped? && !usable?)
+      return "#{BLOCKED} Pay now with your card." if saving_stopped?
 
       "#{BLOCKED} " \
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
@@ -270,8 +272,7 @@ module Student
     # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).
     def message_hicoach? = owed.any?(&:for_package?)
 
-    # Whether the bank wants to approve this one's payment with the person (APPROVE). Not while staff have stopped the
-    # cards: the payment couldn't be started.
+    # Whether the bank wants to approve this one's payment with the person (APPROVE).
     def approve?(charge) = charge.reason == "needs_approval" && !paying_stopped?
 
     # For how long a payment that didn't go through is said, as Home says a package that didn't renew.
@@ -304,6 +305,8 @@ module Student
     # something is owed; HiCoach never sees the number; only Singapore cards. With a card, how it is taken off
     # (Recommended: Claude's choice, 23 Dec 2026): it can't be alone, so a booked lesson always has a card behind it.
     def facts_line
+      return @card ? CHANGE_LATER : ADD_LATER if saving_stopped?
+
       [ ("Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
         ("To take this card off, add another in its place or close your account." if @card) ].compact.join(" ")
     end
@@ -311,6 +314,7 @@ module Student
     private
 
     def paying_stopped? = Paused.stops_paying?(@user)
+    def saving_stopped? = Paused.stops_saving?(@user)
 
     # Booked, still to come and with no hold yet.
     def lessons_to_hold? = Payments::CardStopped.lessons_to_hold(@user, @now).any?

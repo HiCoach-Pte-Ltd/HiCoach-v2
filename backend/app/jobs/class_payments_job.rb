@@ -132,10 +132,10 @@ class ClassPaymentsJob < ApplicationJob
     GroupClassPlace.paying.includes(:group_class, :payer).group_by { [ _1.group_class, _1.payer ] }.each do |(group_class, payer), places|
       next if GroupClasses::Join.finish(group_class, payer, now: now)
 
-      latest = [ *places.map(&:updated_at), CardPayment.where(group_class_place: places).maximum(:updated_at) ].compact.max
-      next if places.any? { |place| @asked.wait?(place, since: latest + CardHoldsJob::LEFT_BEHIND_AFTER) }
+      finish_by = GroupClasses::Join.finish_by(places)
+      next if places.any? { |place| @asked.wait?(place, since: finish_by) }
 
-      GroupClasses::Join.let_go(group_class, payer, now: now) if latest < now - CardHoldsJob::LEFT_BEHIND_AFTER
+      GroupClasses::Join.let_go(group_class, payer, now: now) if finish_by < now
     rescue Requests::Refused => e
       Rails.logger.info("ClassPaymentsJob: #{payer.id} didn't join class #{group_class.id}: #{e.code}")
     rescue StandardError => e
