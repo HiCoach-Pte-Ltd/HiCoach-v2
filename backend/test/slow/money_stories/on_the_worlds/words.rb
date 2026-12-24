@@ -151,7 +151,12 @@ module Words
       bad.("nothing charged") if f.takes.sum - f.back - f.going > 0 && !line.match?(/came back|credit/) && !f.pstat.include?("credited")
     end
     bad.("another is told it is theirs") if who.end_with?("other") && line.match?(/\byour (?:card|credit|bank)\b|\byou (?:pay|owe|get)\b/i)
-    line.scan(/([\d.]+) (?:of \w+'s )?credits? used/) { |(n)| bad.("credit used") unless (n.to_f * 60).round == f.used || f.status == "confirmed" || f.old }
+    line.scan(/([\d.]+) (?:of \w+'s )?credits? used/) { |(n)| bad.("credit used") unless (n.to_f * 60).round == f.used || (f.status == "confirmed" && f.stage == "over") || f.old }
+    # Money taken early beside credit (#1792): reserved until the lesson is over, and not even that before the student confirms.
+    if (m = line.match(/\A(?:(\d+) h)? ?(?:(\d+) min)? of credit (reserved|once \w+ confirms), S\$[\d.,]+ charged to/))
+      bad.("credit reserved") unless f.stage != "over" && (m[3] == "reserved" ? f.status != "waiting_for_student" && f.reserved == m[1].to_i * 60 + m[2].to_i : f.status == "waiting_for_student" && f.reserved.zero?)
+      @tally2["coach reads credit #{m[3].split.first} beside money taken early"] += 1
+    end
   end
 
   def read_pages(pages, about, f)

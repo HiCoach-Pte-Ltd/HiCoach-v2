@@ -128,7 +128,7 @@ module More
 
   def do_refund_by_hand
     r = someone(CardRefund.failed.where(updated_at: ..(now - 40.minutes)).order(:created_at, :id)) or return
-    staff("refund settled by hand") { Payments::SendRefund.by_hand!(r, note: "Paid by PayNow", by: @staff, now: now); true }
+    staff("refund settled by hand") { Payments::SendRefund.by_hand!(r, note: "Paid by PayNow", hicoach_paid_cents: r.amount_cents, by: @staff, now: now); true }
   end
 
   def do_extend

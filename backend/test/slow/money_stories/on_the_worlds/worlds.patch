@@ -67,6 +67,19 @@
      back = refunds.reject { _1.status == "failed" }.sum(&:amount_cents)
      asked_back = refunds.sum(&:amount_cents)
      hic = code && code.coach_profile_id.nil? ? fee.coach(part + trip) - fee.coach(part - offc + trip) : 0
+@@ -322,10 +324,10 @@
+       wrong!("credit #{b.id} (#{@by_id[b.payer_id]&.name}, #{b.source}, #{b.minutes} min): #{out} used or reserved and #{b.paid_back_minutes} paid back") if out + b.paid_back_minutes > b.minutes
+       next unless b.lesson_id
+       # What the coach's cancelling gave is as long as the lesson was then: one that is on again can be made shorter.
+-      next if b.source == "coach_cancelled" && b.lesson.status != "cancelled"
++      next if b.source == "coach_cancelled" && LessonEvent.exists?(lesson_id: b.lesson_id, kind: "back_on")
+       wrong!("credit #{b.id} (#{b.source}) is #{b.minutes} min, and its lesson was #{b.lesson.duration_minutes}") if b.minutes > b.lesson.duration_minutes
+     end
+-    on_again = CreditBatch.where(source: "coach_cancelled", lesson_id: Lesson.where.not(status: "cancelled").select(:id))
++    on_again = CreditBatch.where(source: "coach_cancelled", lesson_id: LessonEvent.where(kind: "back_on").select(:lesson_id))
+     CreditBatch.where.not(lesson_id: nil).where.not(id: on_again.select(:id)).group(:lesson_id).having("SUM(minutes - paid_back_minutes) > 0").sum("minutes - paid_back_minutes").each do |id, m|
+       l = Lesson.find(id)
+       wrong!("#{name_of(l)} gave back #{m} min in all, more than it lasted: #{CreditBatch.where(lesson_id: id).pluck(:source, :minutes, :paid_back_minutes)}") if m > l.duration_minutes
 --- a/acts.rb
 +++ b/acts.rb
 @@ -468,7 +468,7 @@
