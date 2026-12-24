@@ -128,7 +128,7 @@ module GroupClasses
     def in_it? = state == :joined && !away?
 
     # The coach didn't show up, by this account's report or another student's.
-    def missed? = state == :joined && my_places.any? && @group_class.starts_at <= @now && @group_class.missed_by_coach?
+    def missed? = state == :joined && my_places.any? && @group_class.starts_at <= @now && my_places.all?(&:missed_by_coach?)
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
     # "Mira: S$50 charged to your card." Then why the price is for more students than were in it. Not a place the
@@ -242,7 +242,7 @@ module GroupClasses
     # show up: nothing is paid for it. Before that: a student's report of it waiting for the coach, or the
     # coach's no to this family's.
     def weather_line
-      return if my_places.empty? || @group_class.missed_by_coach?
+      return if my_places.empty? || my_places.all?(&:missed_by_coach?)
 
       WeatherStop.student_line(@group_class, my_places, @user) || waiting_weather_line || declined_weather_line(my_places)
     end
@@ -278,6 +278,24 @@ module GroupClasses
                         label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Copy.first_name(place.learner.name)}'s"} report")
       end
     end
+
+    # Reporting a problem with one of this account's places, once its report is answered (Disagreements::Page), or what
+    # was written about it. label: "Report", or "Report for Chloe" for an account with more places. path: hicoach.app's.
+    Disagreed = Data.define(:page, :label, :path)
+
+    def disagreements = disagreed.select { _1.page.any? }
+
+    # The places nobody has written about that this account can report.
+    def disagree_buttons = disagreed.select { !_1.page.any? && _1.page.writable? }
+
+    def disagreed
+      @disagreed ||= my_places.select(&:no_show_report).map do |place|
+        page = Disagreements::Page.for(place, side: "student", viewer: @user, now: @now)
+        whose = " for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}" unless my_places.one?
+        Disagreed.new(page: page, label: "#{page.open_label}#{whose}", path: "/home/classes/#{place.id}/disagree")
+      end
+    end
+    private :disagreed
 
     def details? = %i[open joined waiting full].include?(state)
 

@@ -112,14 +112,16 @@ module Payments
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
-      lesson = @refund.lesson
-      return if @refund.card_payment && !lesson&.disagreement&.decided?
+      # A lesson, or a place in a class.
+      about = @refund.card_payment&.subject
+      return if about && !about.disagreement&.decided?
       return if ::Packages::PayBack.says_why?(@refund)
 
-      payer = (lesson || @refund.paid).payer
+      payer = (about || @refund.paid).payer
       return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
 
-      Notify.record(user: payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
+      data = { refund_id: @refund.id }
+      about ? Notify.about(about, user: payer, kind: "refund_failed", data: data) : Notify.record(user: payer, kind: "refund_failed", data: data)
     end
 
     def intent_id = @refund.intent_id

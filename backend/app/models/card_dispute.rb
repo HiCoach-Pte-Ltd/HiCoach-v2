@@ -122,6 +122,9 @@ class CardDispute < ApplicationRecord
   # Whether there is a page of evidence for it (Admin::DisputeEvidence): not for a month, or when nothing was bought.
   def evidence? = !class_month && !nothing_bought?
 
+  # Whether the payment can't be given back or charged again beside it: the bank has the money, or may still take it.
+  def with_bank? = money_taken? || !over?
+
   # What it is of, who paid it, the coach they paid, and the student it was for (nil for a package).
   def paid = card_payment || package_purchase || class_month
   def payer = paid.payer

@@ -96,6 +96,7 @@ class RemovedParentTest < ActionDispatch::IntegrationTest
   def words
     dec_12, place = lessons(:chloe_today), chloes_place
     report = ->(about) { NoShows::Report.new(lisa, about, now: Time.current).call }
+    answered = -> { report.(place) && NoShows::Answer.new(place, agree: false, now: Time.current, by: daniel.user).call && travel_to(t("2026-12-12 17:10")) }
     wrote = -> { Disagreements::Write.new(dec_12.reload, user: lisa, side: "student", text: "Daniel left early.", now: Time.current).call }
     home, app, group = "/home/lessons/#{dec_12.id}", "lessons/#{dec_12.id}", "group_classes/#{place.group_class_id}"
     file = -> { { file_ids: [ toms_photo(dec_12) ] } }
@@ -106,6 +107,7 @@ class RemovedParentTest < ActionDispatch::IntegrationTest
       [ "10:00", nil, "#{home}/weather", "#{app}/weather" ],
       [ "15:00", nil, "/home/classes/#{place.id}/weather", "#{group}/weather", { learner_id: chloe.id } ],
       [ "12:30", nil, "#{home}/disagree", "#{app}/disagreement", { text: "Daniel left early." } ],
+      [ "16:20", answered, "/home/classes/#{place.id}/disagree", "#{group}/disagreements/#{place.id}", { text: "Daniel left early." } ],
       [ "12:30", wrote, "#{home}/disagree/files", "#{app}/disagreement/files", file, :put ] ]
   end
 

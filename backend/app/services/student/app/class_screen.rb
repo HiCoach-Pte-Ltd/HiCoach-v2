@@ -54,6 +54,7 @@ module Student
           invite: invite,
           report_weather: no_shows([ @page.weather_button ].compact, "weather").first,
           report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),
+          disagreements: @page.disagreements.map { disagreement(_1) }, report_disagreement: @page.disagree_buttons.map { disagree_button(_1, _1.label) },
           join: (join_step if @page.join_form?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
@@ -101,6 +102,21 @@ module Student
       # taking the report back while it waits. learner_id is sent with either.
       def no_shows(buttons, path)
         buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }
+      end
+
+      # What was written about one of the family's places, as a lesson's screen has it (LessonScreen), with the button to
+      # send this side or to add files; and reporting one nobody has written about.
+      def disagreement(disagreed)
+        page = disagreed.page
+        DisagreementScreen.box(page, page.subject).merge(
+          report: (disagree_button(disagreed, disagreed.label) if page.writable?),
+          add_files_button: (disagree_button(disagreed, Disagreements::Page::FILES_LABEL) if !page.writable? && page.files_form)
+        )
+      end
+
+      def disagree_button(disagreed, label)
+        place = disagreed.page.subject
+        { place_id: place.id, label: label, api_path: DisagreementScreen.api_path(place) }
       end
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the

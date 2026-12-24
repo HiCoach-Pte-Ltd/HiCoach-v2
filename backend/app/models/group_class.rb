@@ -54,8 +54,9 @@ class GroupClass < ApplicationRecord
   # them. Nothing that changes a place loads it, so there the database is always asked.
   has_many :shown_places, -> { paid_for.order(:cancelled_at, :id) }, class_name: "GroupClassPlace", inverse_of: :group_class
   has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
-  # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows).
-  has_many :accepted_no_shows, -> { where(status: "accepted") }, through: :places, source: :no_show_report
+  # The reports that the coach didn't show up that the coach agreed to or left unanswered (NoShows), one HiCoach overruled
+  # since included.
+  has_many :accepted_no_shows, -> { where(status: NoShowReport::MISSED) }, through: :places, source: :no_show_report
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
@@ -170,8 +171,12 @@ class GroupClass < ApplicationRecord
     rows.find { _1.status == "confirmed" } || mine.find(&:late?) || mine.last || places.build(learner: learner)
   end
 
-  # The coach didn't come, by one student's report that was accepted: nobody pays for the class.
+  # The coach didn't come, by one student's report that was accepted: nobody pays for the class. HiCoach can decide for
+  # the coach since: then the place it was about is charged after all (GroupClassPlace#missed_by_coach?), and no other.
   def missed_by_coach? = accepted_no_shows.any?
+
+  # Whether that still stands for the coach's own screens: not once HiCoach decided that they were there.
+  def coach_absent? = accepted_no_shows.any?(&:accepted?)
 
   # How many students have joined.
   def joined = shown_places.loaded? ? shown_places.count { _1.status == "confirmed" } : places.confirmed.count

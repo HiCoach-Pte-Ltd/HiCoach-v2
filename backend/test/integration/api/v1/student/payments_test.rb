@@ -631,6 +631,11 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
+
+      # In the class again after that: the card is held as for anybody.
+      place.reload.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
+      ClassPaymentsJob.perform_now
+      assert_equal %w[confirmed held], [ place.reload.status, place.card_payments.order(:created_at).last.status ]
     end
   end
 

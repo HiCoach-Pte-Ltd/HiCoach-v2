@@ -17,9 +17,8 @@ module Disagreements
     UNCHANGED = "Leave it as it is".freeze
 
     # What staff can pick for this disagreement: [ label, choice ]. back: its GiveBack, when the page has it already.
-    def self.choices(disagreement, now:, back: GiveBack.new(disagreement.lesson, now: now))
-      lesson = disagreement.lesson
-      charge = ChargeAfterAll.new(lesson, now: now)
+    def self.choices(disagreement, now:, back: GiveBack.for(disagreement.subject, now: now))
+      charge = ChargeAfterAll.for(disagreement.subject, now: now)
       [ [ UNCHANGED, "unchanged" ],
         ([ charge.label, "charged" ] if charge.open?),
         *back.choices.map { |minutes, label| [ "Give back #{label}", "refunded-#{minutes}" ] } ].compact
@@ -49,13 +48,13 @@ module Disagreements
       end
 
       ask_what_went_back if @outcome == "refunded" && !@disagreement.decided?
-      CoachLock.with(@disagreement.lesson.coach_profile) do
+      CoachLock.with(@disagreement.subject.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
-          raise Admin::Refused, "Nothing is decided yet. More was sent about this lesson after you opened this page. Read it, then decide." if @sent && @sent != @disagreement.sent
+          raise Admin::Refused, "Nothing is decided yet. More was sent about this #{@disagreement.noun} after you opened this page. Read it, then decide." if @sent && @sent != @disagreement.sent
 
           @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now, by_hand_cents: @by_hand_cents)
-          carry_out(@disagreement.lesson)
+          carry_out(@disagreement.subject)
           Disagreements.tell_decided(@disagreement)
         end
       end
@@ -66,8 +65,11 @@ module Disagreements
     private
 
     # Before staff's choice counts: the amounts they chose from may leave out a refund made in Airwallex's web app.
+    # A paid month's payment is for more than this class, so nobody can say whether money given back there was for it: a
+    # refund of that month waits for staff then (SendRefund).
     def ask_what_went_back
-      payment = @disagreement.lesson.card_payments.find_by(status: "charged")
+      subject = @disagreement.subject
+      payment = subject.card_payments.find_by(status: "charged") unless subject.is_a?(GroupClassPlace) && subject.monthly
       return unless payment
 
       sending = Payments::RefundedByHand.still_sending_cents(payment)
@@ -84,8 +86,8 @@ module Disagreements
 
     def carry_out(lesson)
       case @outcome
-      when "refunded" then GiveBack.new(lesson, now: @now, by_hand_cents: @by_hand_cents).call(@disagreement, @minutes.to_i, by: @by)
-      when "charged" then ChargeAfterAll.new(lesson, now: @now).call
+      when "refunded" then GiveBack.for(lesson, now: @now, by_hand_cents: @by_hand_cents).call(@disagreement, @minutes.to_i, by: @by)
+      when "charged" then ChargeAfterAll.for(lesson, now: @now).call(@disagreement)
       end
     end
   end
