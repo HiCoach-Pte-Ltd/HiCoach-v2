@@ -18,6 +18,9 @@ module Coach
       @now = now
     end
 
+    # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told. The
+    # same bank and last 4 digits are taken for the same account typed again, which waits no longer than it did already.
+    #
     # Returns the CoachBankAccount. Raises ::Requests::Refused (bank_unknown, bank_account_number,
     # bank_account_name, bank_account_refused, payouts_off) and Payments::Unavailable.
     def call
@@ -29,7 +32,11 @@ module Coach
         CoachLock.with(@coach) do
           old = @coach.bank_accounts.current.first
           old&.update!(replaced_at: @now)
-          @coach.bank_accounts.create!(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4))
+          changed = old && !same?(old)
+          saved = @coach.bank_accounts.create!(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4),
+                                               pays_from: changed ? CoachBankAccount.pays_from(@now) : old&.pays_from)
+          tell_changed(saved) if changed
+          saved
         end
       rescue ActiveRecord::ConnectionFailed
         # The database may have saved it and only the answer was lost. Without its recipient the coach couldn't be
@@ -52,6 +59,12 @@ module Coach
       end
       refuse("bank_account_name") unless NAME_LENGTH.cover?(@name.length)
       refuse("payouts_off") unless Payments.on?
+    end
+
+    def same?(account) = account.bank == @bank.code && account.last4 == @number.last(4)
+
+    def tell_changed(account)
+      Notify.record(user: @coach.user, kind: "bank_account_changed", data: { bank_account: account.line, pays_from: account.pays_from.iso8601 })
     end
 
     def create_recipient(gateway)

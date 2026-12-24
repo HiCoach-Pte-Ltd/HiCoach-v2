@@ -209,7 +209,7 @@
             <td><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %></td>
             <td><%= Copy.money(withdrawal.amount_cents) %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
-            <td><%= Copy.day(withdrawal.paid_on) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %>
+            <td><%= Copy.day(withdrawal.pay_on(row.bank_account)) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %>
               <% if row.waits_for %><br><%= row.waits_for %><% end %></td>
             <td class="admin-actions">
               <% if withdrawal.held? %>

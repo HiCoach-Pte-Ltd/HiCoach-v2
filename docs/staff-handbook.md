@@ -151,6 +151,10 @@ hours, and ask Joshua (M154).
 1. Open **Payouts** and read "To send now". Each row is one coach, the amount and the bank account. "None yet" under
    "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
    Settings, "Bank account", and it goes with the next list.
+   "Waits: new bank account" means that the coach changed their account less than 3 full days before this Sunday. It isn't
+   sent today, and goes with the list of the Sunday the row names: you don't have to do anything for that. If the coach
+   says that they didn't change it, press "Hold back" with that as the reason, and tell Joshua. Ask them by email too, at the
+   email on their page, not only on WhatsApp.
 2. If something looks wrong, type why and press "Hold back". The coach's wallet then says "On hold while HiCoach
    checks it". Nobody is told, so write to the coach. "Release" puts it back on the list.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
@@ -182,7 +186,8 @@ is safe: it stays on this list, not in the coach's wallet.
   WhatsApp. They correct it in the app, Settings, "Bank account". The account number is with Airwallex, and you can't see
   or change it. Never ask for it in a chat.
 - When that line is gone, an approver presses "Send again now", or leaves it for Sunday's list. The question names
-  the new account.
+  the new account. A new account first waits for the Sunday the row names ("Waits: new bank account"), so the button isn't
+  there before.
 - If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
   make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
   payout under "With Airwallex" or "Lately".
@@ -643,7 +648,8 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
 - **A student or parent:** "Stop booking" on their page, so that nobody books with their card. Booked lessons stay. Press "Let them book again" when
   they have a new phone.
 - **A coach:** look at "Payouts go to" on their page. It says which account, and when it was added. If the coach didn't add that one, "Hold back" the payout on
-  **Payouts**, with the reason, and tell Joshua. The coach gets no message when the account is changed (Q66).
+  **Payouts**, with the reason, and tell Joshua. The first payout to a changed account waits until the Sunday that
+  Payouts names. The coach gets a notice in the app when it is changed, and no email (Q66).
 - **"Switch off the account"** signs every phone out at once, but it cancels every lesson they have booked. Only when somebody is using the phone, and
   after asking Joshua.
 

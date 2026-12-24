@@ -35,6 +35,9 @@ class Withdrawal < ApplicationRecord
   # Why reduced_cents came off, in words: what came off the wallet since the coach asked for this.
   def reduced_for(**words) = Coach::Wallet.taken_for(coach_profile.coach_earnings.where(earned_at: requested_at..updated_at), **words)
 
+  # The Sunday it is to be paid to this bank account: later than the coach asked for it, for one that was just changed.
+  def pay_on(account) = [ paid_on, account&.pays_from ].compact.max
+
   def used_up? = status == "used_up"
   def held? = held_at.present?
   def to_send? = TO_SEND.include?(status)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -317,6 +317,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.datetime "replaced_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "pays_from"
     t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_coach_profile_id"
     t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_current", unique: true, where: "(replaced_at IS NULL)"
   end

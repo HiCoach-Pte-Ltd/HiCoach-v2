@@ -19,7 +19,8 @@ module StaffTotals
   def payouts_page_agrees(airwallex, wallet)
     get "/admin/payouts"
     to_send, later, sending = [ "Payouts to send now", "Payouts for a later Sunday", "Payouts with Airwallex" ].map { column(_1, "Amount").sum }
-    assert_equal to_send, cents_of(css_select("#approve > p strong")[1].text), "This list comes to"
+    waiting = column("Payouts to send now", "Amount", having: "Waits: new bank account").sum
+    assert_equal to_send - waiting, cents_of(css_select("#approve > p strong")[1].text), "This list comes to"
     assert_equal wallet["on_the_way"]&.fetch("amount_cents").to_i, to_send + later + sending, "what the coach reads is on the way"
     paid = airwallex.payouts.values.select { _1[:state] == "PAID" }.sum { _1[:amount_cents] }
     assert_equal CoachEarning.where(coach_profile: coach).sum(:amount_cents),

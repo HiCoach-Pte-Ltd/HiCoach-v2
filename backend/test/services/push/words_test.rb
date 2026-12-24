@@ -112,7 +112,7 @@ class Push::WordsTest < ActiveSupport::TestCase
       date: "2026-12-26", usual_date: "2026-12-26", skipped_date: "2026-12-12",
       group_class_id: group_class.id, place_id: place.id, title: "Beginners' clinic", joined: 1, capacity: 4, min_students: 2,
       amount_cents: 8000, price_cents: 76_000, minutes: 30, hours: 10, sport_name: "Tennis", sport_id: sports(:tennis).id,
-      minutes_left: 120, expires_on: "2027-03-31", previous_expires_on: "2027-01-31", bank_account: "DBS account ending 1234",
+      minutes_left: 120, expires_on: "2027-03-31", previous_expires_on: "2027-01-31", bank_account: "DBS account ending 1234", pays_from: "2026-12-20",
       rate_cents: 9000, previous_rate_cents: 8000, new_booking_rate_cents: 9000, previous_new_booking_rate_cents: 8000,
       starts_on: "2026-12-24", ends_on: "2026-12-27", was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", reason: "coach",
       lessons: [ { lesson_id: lesson.id, starts_at: at.("2026-12-19 09:00"), charged: false } ],

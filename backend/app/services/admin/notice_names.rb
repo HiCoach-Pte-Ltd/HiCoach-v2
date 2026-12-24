@@ -93,6 +93,7 @@ module Admin
       "lesson_place_changed" => "Lesson place changed",
       "payout_paid" => "Withdrawal paid",
       "payout_failed" => "Withdrawal not paid",
+      "bank_account_changed" => "Bank account changed",
       "fee_change" => "HiCoach's fee changes",
       "fee_change_cancelled" => "HiCoach's fee isn't changing",
       # Packages and credit.

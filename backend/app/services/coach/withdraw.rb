@@ -18,7 +18,7 @@ module Coach
         raise ::Requests::Refused.new("nothing_to_withdraw", nothing_left) unless amount.positive?
 
         covered = Wallet.available_earnings(@coach, @now).where(withdrawal_id: nil).pluck(:id)
-        withdrawal = @coach.withdrawals.create!(amount_cents: amount, requested_at: @now, paid_on: Wallet.withdraw_on(@now) + 1)
+        withdrawal = @coach.withdrawals.create!(amount_cents: amount, requested_at: @now, paid_on: Wallet.paid_on(@coach, @now))
         CoachEarning.where(id: covered).update_all(withdrawal_id: withdrawal.id)
         withdrawal
       end
