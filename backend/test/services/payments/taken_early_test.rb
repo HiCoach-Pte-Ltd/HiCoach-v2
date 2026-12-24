@@ -943,6 +943,27 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 8000, charge.reload.amount_cents
   end
 
+  test "the S$80 is disputed before HiCoach hears of it: all S$160 stays owed, and once HiCoach wins it pays its part" do
+    intent = approved_late
+    travel_to lesson.reload.ends_at + 1.minute
+    lesson.update!(status: "completed")
+    charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    dispute = lambda do |status|
+      @bank.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      hear(intent)
+      2.times { jobs }
+    end
+    dispute.("REQUIRES_RESPONSE")
+    assert_equal [ 16_000, false, [] ], [ charge.reload.amount_cents, charge.paid?, earnings ]
+    assert_equal [ 8000 ], LeftOverPayment.open.pluck(:amount_cents)
+
+    dispute.("WON")
+    assert_equal [ [ "package_credit_used", 7612 ] ], earnings
+    assert_rest_owed(CardPayment.find_by!(intent_id: intent), tells: 16_000)
+  end
+
   # The answer to the hold for S$80 never came, and Airwallex took the money.
   test "the charge itself finds the S$80 at the end of a lesson that costs S$160 by then: it pays its part, and the rest is owed" do
     held_unheard

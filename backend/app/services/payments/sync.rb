@@ -89,10 +89,15 @@ module Payments
 
       # Less than is owed: the lesson was made longer while the bank's screen was open. It pays its part (TakenEarly.pay_part).
       # HiCoach has covered the coach for all of a covered one, so its money is HiCoach's and goes on as before.
-      if owed && TakenEarly.for?(subject) && intent.amount_cents < owed.amount_cents && !owed.covered? && !not_paid_because(owed, subject, intent)
+      # Heard of while the student disputed it, all of it was left over, as below.
+      part = owed && TakenEarly.for?(subject) && owed.with_lock do
+        next if intent.amount_cents >= owed.amount_cents || owed.covered? || not_paid_because(owed, subject, intent)
+
+        @payment.left_over_payment&.destroy!
         TakenEarly.record(@payment, intent.amount_cents, now: @now)
-        return true
+        true
       end
+      return true if part
 
       why_not = "nothing was owed for it: the money was only to be held" unless owed
       owed&.with_lock do
