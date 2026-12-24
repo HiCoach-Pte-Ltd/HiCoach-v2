@@ -402,7 +402,9 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
-      resources :group_classes, only: :show
+      resources :group_classes, only: :show do
+        post :was_held, on: :member
+      end
       get "response_times", to: "response_times#index", as: :response_times
       # What the last runs of the money jobs couldn't do (Admin::TimedWork).
       get "timed_work", to: "timed_work#index", as: :timed_work

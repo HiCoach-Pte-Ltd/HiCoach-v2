@@ -309,6 +309,11 @@ already. If that money is to pay for it, press "Paid to HiCoach" first: HiCoach 
 list. Then settle the rest. If you have sent all of it back, press "Settled": the student can then pay from "Your card".
 "Settled" itself moves no money.
 
+**Ask the coach: was this class held?** This list is on the page only after HiCoach's jobs were off for a while. The class had
+fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the coach in WhatsApp, then an approver presses "It was held"
+(its students are charged, the coach is paid) or "It wasn't held" (nobody is charged, and HiCoach tells the students and the coach).
+Nothing is taken until then. It can't be undone.
+
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
 there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.

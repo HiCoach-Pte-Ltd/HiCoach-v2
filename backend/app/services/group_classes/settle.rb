@@ -11,6 +11,7 @@ module GroupClasses
   # is charged (NoShows); accepted, no place has anything to pay. A place with nothing to pay has its hold let go whoever's
   # account is off: letting a hold go is never a charge. A place that fails for a reason nobody expected is reported and
   # waits for the next call too, so that one student's trouble never leaves the coach unpaid for the others.
+  # A class that may not have been held waits for staff (WasHeld).
   class Settle
     def initialize(group_class, now:)
       @class = group_class
@@ -22,6 +23,7 @@ module GroupClasses
     # Those done stay done and the next call carries on.
     def call
       return if NoShowReport.waiting.exists?(group_class_place: @class.places)
+      return if WasHeld.unknown?(@class)
 
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       refused = nil

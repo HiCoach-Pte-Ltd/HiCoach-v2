@@ -454,7 +454,7 @@ module SwitchedOff
     lessons.reject! { Payments::TakenEarly.waiting(_1) }
     places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
-                            .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
+                            .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge || GroupClasses::WasHeld.unknown?(_1.group_class) }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
         cents: Lessons::Payment.new(lesson, now: now, credit: (yield lesson if block_given?)).card_cents, lesson: lesson, subject: lesson }
