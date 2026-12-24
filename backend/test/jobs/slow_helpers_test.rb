@@ -13,7 +13,7 @@ class SlowHelpersTest < ActiveSupport::TestCase
   # The jobs with no limit of their own. Each moves money or gives up places in time, or is quick, or
   # runs once a night (the ones that ask Google Maps or delete photos, minutes apart between 3 and 4 am).
   NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
-                ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob ExtendSeriesJob ExtendWeeklyClassesJob
+                ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob DisputesJob ExtendSeriesJob ExtendWeeklyClassesJob
                 FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob RenewPackageJob
                 ReportAlertJob SendPayoutJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
 
@@ -56,6 +56,7 @@ class SlowHelpersTest < ActiveSupport::TestCase
     until Time.current >= t("2026-12-14 14:15")
       down = Time.current < t("2026-12-14 13:00")
       told.concat(capture_error_reports(error.class) { perform_enqueued_jobs(at: Time.current) }.map { Time.current })
+      yield if block_given?
       travel 1.minute
     end
     told
@@ -67,6 +68,15 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_equal 1, morning_with(Errno::ECONNREFUSED.new).size
     assert_equal [ [ users(:marcus).email ] ], ActionMailer::Base.deliveries.map(&:to)
     assert_no_enqueued_jobs only: [ SendEmailJob, PasswordResetCodeJob ]
+  end
+
+  # The night trial of 24 Dec 2026: an approved lesson's reminder was left out while the server was silent, and that counted as its answer.
+  test "an email that is left out while the mail server is down doesn't say that it is back: staff are told once" do
+    done = Notification.create!(user: users(:lisa), kind: "lesson_needs_approval", lesson: lessons(:chloe_dec_19), data: { amount_cents: 8000 })
+    lessons(:chloe_dec_19).update!(status: "cancelled")
+    assert_equal 1, (morning_with(Errno::ECONNREFUSED.new) { ReminderMailer.urgent(done).deliver_later if Time.current.min % 10 == 5 }).size
+    assert_equal [ [ users(:marcus).email ] ], ActionMailer::Base.deliveries.map(&:to)
+    assert_nil JobRun.finished_at("told_down_email")
   end
 
   test "a wrong mail password: staff are told at the first refusal, once, and the email goes when it is put right" do

@@ -135,6 +135,48 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # The hold was never placed, so the card is asked at the lesson's end, and says no a moment later. The block runs in between.
+  def asked_and_refused(fake)
+    refused = lambda do |*, **|
+      yield
+      Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+    end
+    fake.stub(:confirm_hold, refused) { run_at("2026-12-15 11:05") }
+  end
+
+  test "Daniel agrees that he didn't show up while the card is being asked: the lesson stays cancelled and Sarah owes nothing" do
+    give_card(sarah)
+    missed = lesson
+    with_payments do |fake|
+      asked_and_refused(fake) do
+        # Sent in the lesson's last minute, and saved once the job had its list of lessons.
+        NoShows::Report.new(sarah, Lesson.find(missed.id), now: t("2026-12-15 10:59")).call
+        NoShows::Answer.new(Lesson.find(missed.id), agree: true, now: Time.current, by: daniel.user).call
+      end
+      assert_equal [ "cancelled", "coach_no_show" ], [ missed.reload.status, missed.cancellation.reason ]
+      assert_nil missed.unpaid_charge
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+      assert_empty CoachEarning.where(lesson: missed)
+    end
+  end
+
+  test "staff cover a lesson while its card is being asked: Daniel is paid once, and Sarah owes it once" do
+    give_card(sarah)
+    taught = lesson
+    nina = users(:nina)
+    StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
+    with_payments do |fake|
+      asked_and_refused(fake) do
+        User.where(id: sarah.id).update_all(switched_off_at: Time.current)
+        SwitchedOff.cover(Lesson.find(taught.id), by: nina, now: Time.current)
+      end
+      assert_equal [ [ "lesson_charge", taught.fee.coach_receives_cents(8000) ] ], CoachEarning.where(lesson: taught).pluck(:source, :amount_cents)
+      assert_equal [ "completed", 8000, "account_switched_off", nina ],
+                   [ taught.reload.status, *UnpaidCharge.where(lesson: taught).sole.then { [ _1.amount_cents, _1.reason, _1.covered_by ] } ]
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+    end
+  end
+
   test "a lesson whose student says the coach didn't show up waits for the answer before it is charged" do
     give_card(sarah)
     taught = lesson
@@ -614,6 +656,49 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
       assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
       assert_equal 0, batch.reload.taken_minutes
+    end
+  end
+
+  test "two charges at once, and the answer to the first is lost: the second knows what was taken, and credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      second = Payments::Charge.new(Lesson.find(ended.id), now: Time.current)
+      # The second has read the hold; the first asks for the money before the second does.
+      second.define_singleton_method(:still_owed?) do
+        fake.lose_answer = true
+        begin
+          Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+        rescue Payments::Unavailable
+          fake.lose_answer = false
+        end
+        super()
+      end
+      assert_equal [ "charged", 8000 ], [ second.call.status, hold.reload.charged_cents ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ "charged", 8000 ], [ hold.reload.status, hold.charged_cents ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  test "the server stopped after the money was taken and before the lesson was ended: credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+      assert_equal [ "confirmed", "charged" ], [ ended.reload.status, hold.reload.status ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
     end
   end
 

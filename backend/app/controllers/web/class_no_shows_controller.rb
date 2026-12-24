@@ -19,7 +19,7 @@ module Web
 
     # POST /home/classes/:id/no-show
     def create
-      ::NoShows::Report.new(current_user, @place, now: Time.current).call
+      once(done: -> { sent_again.no_show?(@place) }) { ::NoShows::Report.new(current_user, @place, now: Time.current).call }
       back_to_class ::Student::ClassNoShowPage.done_notice(@place, phone: told_on_phone?)
     rescue Requests::Refused => e
       back_to_class e.message, :error
@@ -27,7 +27,7 @@ module Web
 
     # POST /home/classes/:id/no-show/take_back
     def take_back
-      ::NoShows::TakeBack.new(@place, now: Time.current).call
+      ::NoShows::TakeBack.new(@place, by: current_user, now: Time.current).call
       back_to_class ::Student::ClassNoShowPage::TAKEN_BACK_NOTICE
     rescue Requests::Refused => e
       back_to_class e.message, :error

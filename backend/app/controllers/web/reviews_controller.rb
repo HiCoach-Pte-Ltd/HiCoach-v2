@@ -48,7 +48,7 @@ module Web
 
     def find_coach
       @coach = action_name == "destroy" ? CoachProfile.find_by(slug: params[:slug].to_s) : ::Student::ReviewPage.coach(params[:slug])
-      not_found unless @coach
+      no_coach_here unless @coach
     end
 
     # What was changed on the page; nil from a page opened before it said what it showed.

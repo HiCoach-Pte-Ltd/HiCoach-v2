@@ -144,7 +144,6 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
                 onChanged: (i) => setState(() => _nightBefore = i == 1),
               ),
             HcRadioList(
-              label: kind.title,
               children: [
                 for (final choice in choices)
                   HcRadioRow(
@@ -366,11 +365,11 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
+        padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
           HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+          HiCoachShape.space24,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
