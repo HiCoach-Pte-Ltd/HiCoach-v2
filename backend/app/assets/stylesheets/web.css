@@ -312,7 +312,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
   width: 100%; padding: var(--space-3); border: 1px solid var(--grey); border-radius: var(--radius-md);
   font: inherit; background: var(--paper); resize: vertical;
 }
-.web-keep { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
+.web-keep { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
 
 /* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
 p.web-said-by { margin: var(--space-2) 0 0; font-size: 14px; font-weight: 600; }

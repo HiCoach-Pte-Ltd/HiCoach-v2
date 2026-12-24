@@ -326,6 +326,7 @@ class StudentAccountScreen extends ConsumerWidget {
                   icon: true,
                   style: OutlinedButton.styleFrom(backgroundColor: c.paper),
                 ),
+                const SignOutEverywhereButton(),
               ],
             ),
           ),

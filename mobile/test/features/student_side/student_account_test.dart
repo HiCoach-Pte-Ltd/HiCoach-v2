@@ -267,6 +267,28 @@ void main() {
       expect(app.requestsTo('GET', _accountPath), hasLength(1));
     });
 
+    testPhone('Sign out on all phones asks first, then goes to Sign in', (
+      t,
+    ) async {
+      const notice = 'You are signed out on every phone and in every browser.';
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('DELETE', '/api/v1/sessions') => jsonReply(200, {
+              'notice': notice,
+            }),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Sign out on all phones'));
+      expect(app.requestsTo('DELETE', '/api/v1/sessions'), isEmpty);
+      await _tap(t, find.byKey(const ValueKey('calendar-sheet-confirm')));
+      expect(_at(app), Routes.signIn);
+      expect(find.text(notice), findsOneWidget);
+    });
+
     testPhone('says when it could not load, and tries again', (t) async {
       var fail = true;
       final app = await _onAccount(
