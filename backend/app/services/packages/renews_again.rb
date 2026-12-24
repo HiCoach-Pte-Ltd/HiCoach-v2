@@ -5,18 +5,19 @@ module Packages
   # "Charging and credits", 6). It decides nothing: Renew does, one package at a time.
   module RenewsAgain
     # "it renews at once: another S$150 is taken from your card, as your coming lessons use all of its credit.", to end a
-    # sentence with; or nil. A renewal is at the full price. "up to" while one of the lessons waits for the coach, as a package
-    # renews only once they accept, or while something is owed, which their card may pay first.
+    # sentence with; or nil. A renewal is at the full price. "up to" while one of the lessons, or a weekly lesson, waits for the
+    # coach, as a package renews only once they accept, or while something is owed, which their card may pay first.
     def self.words(package, payer, now:)
       return unless Payments.on? && payer.usable_card(Credits.today(now))
 
       booked = booked_minutes(package, payer, now)
       owed = owed_minutes(package, payer, now)
-      times = (booked.values.sum + owed) / (package.hours * 60)
+      asked = asked_weekly_minutes(package, payer, now)
+      times = (booked.values.sum + owed + asked) / (package.hours * 60)
       return if times.zero?
 
       more = Copy.money(times * package.price_cents)
-      if owed.positive? || booked.keys.any? { _1.status == "waiting_for_coach" }
+      if owed.positive? || asked.positive? || booked.keys.any? { _1.status == "waiting_for_coach" }
         "it can renew soon: up to #{more} more is taken from your card, as #{'what you still owe and ' if owed.positive?}your coming lessons can use all of its credit."
       elsif times == 1 then "it renews at once: another #{more} is taken from your card, as your coming lessons use all of its credit."
       else "it renews at once: another #{more} is taken from your card for #{times} more packages, as your coming lessons use all of their credit."
@@ -30,12 +31,19 @@ module Packages
             .select { |_, minutes| minutes.positive? }
     end
 
+    # A weekly lesson the coach hasn't accepted yet has no lessons: the weeks that accepting it makes at once.
+    def self.asked_weekly_minutes(package, payer, now)
+      RecurringSeries.where(payer: payer, coach_profile_id: package.coach_profile_id, sport_id: package.sport_id, status: "waiting_for_coach")
+                     .reject(&:for_class?)
+                     .sum { Series::Extend.new(_1, now: now, links_take_time: false).weeks_to_make.size * _1.duration_minutes }
+    end
+
     # Nothing for a package bought by hand: what is owed is paid before it (PackageLinks::Page#owes?).
     def self.owed_minutes(package, payer, now)
       UnpaidCharge.owing.where(payer: payer, covered_at: nil).joins(:lesson).includes(:lesson)
                   .where(lessons: { coach_profile_id: package.coach_profile_id, sport_id: package.sport_id })
                   .sum { _1.lesson.duration_minutes - Lessons::Payment.new(_1.lesson, now: now).credit_minutes }
     end
-    private_class_method :booked_minutes, :owed_minutes
+    private_class_method :booked_minutes, :asked_weekly_minutes, :owed_minutes
   end
 end

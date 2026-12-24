@@ -70,6 +70,18 @@ module Packages
       end
     end
 
+    test "a weekly lesson that waits for Daniel counts the weeks he makes by accepting it" do
+      series = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:chloe), payer: lisa, weekday: 1, start_minute: 600,
+                                       duration_minutes: 60, rate_cents: 8000, starts_on: Date.new(2026, 12, 14), status: "waiting_for_coach")
+      with_payments do |bank|
+        assert_equal "With \"Renew automatically\" on, it can renew soon: up to S$300 more is taken from your card, as your coming lessons can use all of its credit.", said
+        buy
+        assert_equal [ 15_000 ], bank.captured.map(&:last)
+        perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptSeries.new(daniel, series, now: Time.current).call }
+        assert_equal [ 15_000 ] * 3, bank.captured.map(&:last)
+      end
+    end
+
     test "turning it on with a lesson still owed: the new credit pays that one first, so it is counted" do
       with_payments do |bank|
         lessons(2)
