@@ -77,8 +77,8 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
 
     get "/admin/coaches/#{coach.id}"
     assert_response :ok
-    assert_select "a[href=?]", "/admin/lessons?q=#{CGI.escape(coach.user.email)}", "Their lessons"
-    assert_select "a[href=?]", admin_chats_path(view: "all", q: coach.user.email), "Their chats"
+    assert_select "a[href=?]", admin_lessons_path(person: coach.user.id), "Their lessons"
+    assert_select "a[href=?]", admin_chats_path(view: "all", person: coach.user.id), "Their chats"
     assert_includes response.body, "Daniel Reyes"
     assert_includes response.body, "Penalty points: 0 now"
   end

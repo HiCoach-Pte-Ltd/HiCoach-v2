@@ -23,7 +23,7 @@ module Admin
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :out_of_reach, :list_as_left
+    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :out_of_reach
 
     # The card holds check runs every 5 minutes; this late, staff are warned on every page.
     HOLDS_LATE_AFTER = 30.minutes
@@ -133,17 +133,6 @@ module Admin
       render :index, status: :unprocessable_entity
     end
 
-    # A list page keeps its tab, search and day for the "←" link on the pages opened from it.
-    def keep_list
-      typed = params.permit(:view, :q, :day).to_h.compact_blank.transform_values { _1.to_s.first(100) }
-      session[:admin_lists] = (session[:admin_lists] || {}).merge(controller_name => typed)
-    end
-
-    # list_as_left("coaches") => { q: "daniel", view: "verified" }
-    def list_as_left(list) = session.dig(:admin_lists, list).to_h.symbolize_keys
-
-    # ?as_left=1 opens the list as it was left without what staff typed being in the address.
-    def reopen_list = (params.merge!(list_as_left(controller_name)) if params[:as_left])
 
     # A list opened in full comes this many rows at a time: ?page=2 is the next ones (AdminListsHelper#page_links).
     # Its order must end in the id, so that no row is on two pages.
