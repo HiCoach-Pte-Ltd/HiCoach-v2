@@ -35,6 +35,12 @@ module Web
       redirect_to return_path_or_home, status: :see_other
     end
 
+    # A parent removed as they pressed a button of a child's lesson. Its page isn't theirs any more, so Home says it.
+    rescue_from ::Family::NotTheirs do |e|
+      flash[:error] = e.message
+      redirect_to "/home", status: :see_other
+    end
+
     # Said when a page was drawn for another sign-in: they signed in or out in another tab since, so its token is
     # refused and sending from it again never works.
     OUT_OF_DATE = "This page was out of date, so nothing was sent.".freeze
