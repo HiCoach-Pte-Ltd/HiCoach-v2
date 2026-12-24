@@ -398,7 +398,7 @@ void main() {
       // The class opens with "Share the link" up.
       expect(find.text("Beginners' clinic with Daniel Reyes"), findsOneWidget);
       expect(find.text('hicoach.app/g/K7QM4-XP2RD'), findsOneWidget);
-      await t.tap(find.text('WhatsApp'));
+      await t.tap(find.text('Send on WhatsApp'));
       await t.pumpAndSettle();
       expect(sharing.opened.single.host, 'wa.me');
       expect(
