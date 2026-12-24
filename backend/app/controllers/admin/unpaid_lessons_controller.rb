@@ -18,7 +18,7 @@ module Admin
       paid = charges.where.not(paid_at: nil).order(paid_at: :desc, id: :desc)
       @paid = params[:paid] == "all" ? in_pages(paid) : paid.limit(PAID_SHOWN)
       @left_over = LeftOverPayment.open.order(:created_at)
-                                  .includes(card_payment: [ :payer, { lesson: [ :learner, :unpaid_charge, { coach_profile: :user } ],
+                                  .includes(card_payment: [ :payer, :card_disputes, { lesson: [ :learner, :unpaid_charge, { coach_profile: :user } ],
                                                                       group_class_place: [ :learner, :unpaid_charge, { group_class: { coach_profile: :user } } ] } ])
       @to_give_back = Lesson.old_app_to_give_back.includes(:payer, :cancellation, coach_profile: :user).order(:starts_at)
       @approver = StaffMember.approves_payouts?(current_staff)
