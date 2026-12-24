@@ -87,5 +87,18 @@ module Coach
       assert_not CalendarBusyBlock.exists?(old.id)
       assert_equal 5, coach.day_hours.count
     end
+
+    # A coach who closed their account has their totals deleted at closing (Q60); the nightly sweep
+    # must leave them out, so the totals aren't saved back, and still not count them as "unsaved", so
+    # their old busy times are cleared like anyone else's.
+    test "a closed coach's day totals aren't rebuilt by the sweep, and their old busy times still go" do
+      lesson("2026-12-07 10:00")
+      old = busy(calendar(coach.user, "ben@gmail.example"), "2026-12-08 09:00", "2026-12-08 10:00")
+      coach.user.update!(closed_at: now)
+
+      DayHours.sweep(now: now)
+      assert_empty coach.day_hours, "a closed coach's deleted totals aren't saved back"
+      assert_not CalendarBusyBlock.exists?(old.id), "a closed coach's old busy times are still cleared"
+    end
   end
 end
