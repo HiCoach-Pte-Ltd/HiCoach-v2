@@ -46,6 +46,8 @@
 # reason is reported and left for the next run, and the rest go on. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   RUN_NAME = "card_holds".freeze
@@ -74,9 +76,11 @@ class CardHoldsJob < ApplicationJob
     held.includes(:lesson).find_each do |payment|
       next unless outdated?(payment, now)
 
+      take_up("hold #{payment.id}")
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: outdated hold #{payment.id} not released: #{e.message}")
+      not_done("hold #{payment.id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { outdated_hold_not_released: "Payment #{payment.id}" })
     end
@@ -107,6 +111,7 @@ class CardHoldsJob < ApplicationJob
       next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
       next unless lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?
 
+      take_up("Lesson #{lesson.id}")
       lost = LostHold.payment_for(lesson)
       next if lost.nil? && @asked.wait_for_hold?(lesson)
 
@@ -186,6 +191,9 @@ class CardHoldsJob < ApplicationJob
     card = lesson.payer.payment_cards.active.first
     lesson.card_payments.open.where.not(payment_card_id: card&.id).find_each { Payments::ReleaseHold.new(_1, now: now).call }
     lesson.card_payments.where(status: "failed", payment_card: card, created_at: since..).none?
+  rescue Payments::Unavailable => e
+    not_done("Lesson #{lesson.id}", e)
+    raise
   end
 
   # A question the coach needn't answer any more: the money is held again, the lesson was moved or
@@ -209,9 +217,11 @@ class CardHoldsJob < ApplicationJob
       next unless left_over?(payment, now)
       next if @asked.wait?(payment.subject, since: payment.updated_at + LEFT_BEHIND_AFTER)
 
+      take_up("hold #{payment.id}")
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardHoldsJob: hold #{payment.id} not released: #{e.message}")
+      not_done("hold #{payment.id}", e)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { hold_not_released: "Payment #{payment.id}" })
     end

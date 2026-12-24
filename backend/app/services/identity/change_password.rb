@@ -19,7 +19,7 @@ module Identity
         PasswordReset.check_new!(password)
         user.password = password
         user.save!(validate: false)
-        user.allowlisted_jwts.where.not(id: sign_in&.id).delete_all
+        user.allowlisted_jwts.where.not(id: sign_in&.id).end_all
         SecurityEvent.create!(user: user, kind: "password_changed", way: "password", place: place)
       end
       Chat::Live.signed_out(user)

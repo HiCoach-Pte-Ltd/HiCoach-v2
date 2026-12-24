@@ -16,18 +16,41 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
 
 /// What was typed in each chat and not sent, by the chat's id, for when the
-/// coach comes back to it. Gone once the app closes or somebody else signs in.
+/// coach comes back to it. Gone once the app closes or somebody else signs in;
+/// a browser asks before a refresh takes it.
+class _HalfTyped {
+  final _words = <String, String>{};
+  bool _over = false;
+
+  String? operator [](String chat) => _words[chat];
+
+  void operator []=(String chat, String words) {
+    // An open chat closes after the sign-out that ended these.
+    if (_over) return;
+    words.trim().isEmpty ? _words.remove(chat) : _words[chat] = words;
+    TypedText.askBeforeRefresh(this, unsaved: _words.isNotEmpty);
+  }
+
+  void end() {
+    _over = true;
+    TypedText.askBeforeRefresh(this, unsaved: false);
+  }
+}
+
 final _halfTypedProvider = Provider((ref) {
   ref.watch(
     sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
   );
-  return <String, String>{};
+  final halfTyped = _HalfTyped();
+  ref.onDispose(halfTyped.end);
+  return halfTyped;
 });
 
 /// What the "+" beside the box offers.
@@ -56,7 +79,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final Map<String, String> _halfTyped;
+  late final _HalfTyped _halfTyped;
   late final _text = TextEditingController(
     text: widget.draft ?? _halfTyped[widget.id],
   );
@@ -73,7 +96,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     _halfTyped = ref.read(_halfTypedProvider);
+    _text.addListener(_keep);
   }
+
+  /// Words the chat opened with come back with the page (`_draft`), so they
+  /// aren't lost by a refresh until they are changed.
+  void _keep() =>
+      _halfTyped[widget.id] = _text.text == widget.draft ? '' : _text.text;
 
   @override
   void dispose() {

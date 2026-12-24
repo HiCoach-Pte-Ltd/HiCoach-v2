@@ -117,7 +117,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "2026-12-19", "2027-01-09", [ chloe.id ] ], body.values_at("starts_on", "ends_on", "learner_ids")
   end
 
-  test "Lisa sets it: the lessons are cancelled, and the answer has the notice and the screen; sent again, it is refused and no lesson changes" do
+  test "Lisa sets it: the lessons are cancelled, and the answer has the notice and the screen; sent again, it answers as set and nothing changes" do
     post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
     assert_response :created
     assert_equal "Your holiday, Sat 19 Dec – Sat 9 Jan, is set. Daniel has been told.", body["notice"]
@@ -129,10 +129,15 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[confirmed cancelled cancelled], statuses
     assert_equal 1, Notification.where(kind: "student_holiday_set", user: users(:daniel)).count
 
-    assert_no_changes -> { booked } do
-      post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
-    end
-    assert_response :conflict
+    assert_same_when_sent_again(except: %w[notice])
+    assert_equal "Your holiday, Sat 19 Dec – Sat 9 Jan, is set.", body["notice"]
+    # Other days, or the same days from Chloe's other parent, are another holiday.
+    post HOLIDAYS, params: AWAY.merge(ends_on: "2027-01-08"), headers: auth(:lisa), as: :json
+    assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: %w[parent], password: "correct-horse")
+    GuardianLink.create!(parent: tom, learner: learners(:chloe), invited_by: users(:lisa))
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    post HOLIDAYS, params: AWAY, headers: bearer(body.fetch("token")), as: :json
     assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
   end
 
@@ -157,11 +162,9 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
       released = fake.released.size
 
       assert_no_changes -> { booked } do
-        post HOLIDAYS, params: dates, headers: auth(:lisa), as: :json
-        assert_response :conflict
+        assert_same_when_sent_again(except: %w[notice])
         CardHoldsJob.perform_now
       end
-      assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
       assert_equal released, fake.released.size
     end
   end
@@ -187,6 +190,45 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
       end
       assert_equal "The holiday is now Sat 19 – Sat 26 Dec.", body["notice"]
       assert_equal [ after_change, released ], [ booked, fake.released.size ]
+    end
+  end
+
+  test "with money: a change goes by the dates Lisa read: changed by Tom since, no lesson, credit or card moves; read again, it does what the question says" do
+    with_money do |fake|
+      post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
+      CardHoldsJob.perform_now
+      holiday = StudentHoliday.sole
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), tom, now: Time.current)
+      # From today: today's lesson is a late cancellation. Read from Sat 19 Dec - Sat 9 Jan, the later weeks come back too.
+      longer = { starts_on: "2026-12-12", ends_on: "2026-12-26" }
+      read = lambda do
+        get "#{HOLIDAYS}/#{holiday.id}/change_preview", params: longer, headers: auth(:lisa)
+        [ body.slice("seen_starts_on", "seen_ends_on"), body["lines"].map { _1.values_at("title", "charged") } ]
+      end
+      seen, lines = read.call
+      assert_includes lines, [ "Sat 12 Dec, 11:00 am with Daniel, for Chloe", true ]
+      assert_includes lines, [ "Sat 2 Jan, 11:00 am with Daniel, for Chloe", false ]
+
+      patch "#{HOLIDAYS}/#{holiday.id}", params: { starts_on: "2026-12-19", ends_on: "2027-01-02" }, headers: tom_headers, as: :json
+      assert_response :ok
+      CardHoldsJob.perform_now
+      released = fake.released.size
+      assert_no_changes -> { booked } do
+        patch "#{HOLIDAYS}/#{holiday.id}", params: longer.merge(seen), headers: auth(:lisa), as: :json
+        assert_equal "holiday_changed", error.first
+        delete "#{HOLIDAYS}/#{holiday.id}", params: seen, headers: auth(:lisa), as: :json
+        assert_equal "holiday_changed", error.first
+        CardHoldsJob.perform_now
+      end
+      assert_equal released, fake.released.size
+      assert_equal %w[confirmed cancelled cancelled], statuses
+
+      seen, lines = read.call
+      assert_equal %w[2026-12-19 2027-01-02], seen.values
+      assert_includes lines, [ "Sat 12 Dec, 11:00 am with Daniel, for Chloe", true ]
+      patch "#{HOLIDAYS}/#{holiday.id}", params: longer.merge(seen), headers: auth(:lisa), as: :json
+      assert_response :ok
+      assert_equal [ %w[cancelled cancelled confirmed], %w[used] ], [ statuses, lessons(:chloe_today).reload.credit_uses.map(&:status) ]
     end
   end
 
@@ -253,6 +295,25 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec.", body["notice"]
+  end
+
+  test "the dates changed by the other parent since the preview: nothing is done, and the refusal says the dates now" do
+    holiday = lisa_sets_it
+    get "#{HOLIDAYS}/#{holiday.id}/change_preview", headers: auth(:lisa)
+    seen = body.slice("seen_starts_on", "seen_ends_on")
+    assert_equal %w[2026-12-19 2027-01-09], seen.values
+    shorter = { starts_on: "2026-12-19", ends_on: "2026-12-26" }
+    patch "#{HOLIDAYS}/#{holiday.id}", params: shorter.merge(seen), headers: auth(:lisa), as: :json
+    assert_response :ok
+
+    assert_no_changes -> { booked } do
+      # The same change again, its answer lost, is no change by somebody.
+      patch "#{HOLIDAYS}/#{holiday.id}", params: shorter.merge(seen), headers: auth(:lisa), as: :json
+      assert_response :ok
+      delete "#{HOLIDAYS}/#{holiday.id}", params: seen, headers: auth(:lisa), as: :json
+    end
+    assert_response :conflict
+    assert_equal [ "holiday_changed", "Nothing was done: somebody changed this, after you opened it. The dates now: Sat 19 – Sat 26 Dec." ], error
   end
 
   test "removing: the preview asks first, the lessons come back, and sent again it is not found" do
@@ -407,5 +468,20 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "account_switched_off", body.dig("error", "code")
     assert_no_difference("StudentHoliday.count") { post HOLIDAYS, params: AWAY, headers: headers, as: :json }
     assert_response :unauthorized
+  end
+
+  test "a child taken off the list on another device as their holiday is set is not found, and nothing is set" do
+    ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: Time.current)
+    headers = auth(:lisa)
+    sets = StudentHolidays::Set.method(:new)
+    removed_first = lambda do |*args, **options|
+      sets.call(*args, **options).tap { Children.remove(lisa, Learner.find(ethan.id)) }
+    end
+    StudentHolidays::Set.stub(:new, removed_first) do
+      post HOLIDAYS, params: { starts_on: "2026-12-19", ends_on: "2026-12-20", learner_ids: [ ethan.id ] }, headers: headers, as: :json
+    end
+    assert_response :not_found
+    assert_equal [ "not_found", "That child isn't on your list." ], error
+    assert_empty StudentHoliday.where(starts_on: Date.new(2026, 12, 19))
   end
 end

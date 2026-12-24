@@ -60,4 +60,78 @@ void main() {
     await t.pump();
     expect(next, 1);
   });
+
+  // A browser moves its own focus, and so tells a screen reader, only to a
+  // node that says it has the focus.
+  for (final (where, build) in <(String, Widget Function(VoidCallback))>[
+    (
+      'around it',
+      (tap) => HcTapSemantics(
+        button: true,
+        label: 'Open',
+        excludeSemantics: true,
+        onTap: tap,
+        child: HcPressable(onTap: tap, builder: (_, _) => const Text('Go')),
+      ),
+    ),
+    (
+      'in its builder',
+      (tap) => HcPressable(
+        onTap: tap,
+        tapInBuilder: true,
+        builder: (_, _) => HcTapSemantics(
+          inBuilder: true,
+          container: true,
+          button: true,
+          onTap: tap,
+          child: const Text('Open'),
+        ),
+      ),
+    ),
+    (
+      'merged with it',
+      (tap) => MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: HcPressable(onTap: tap, builder: (_, _) => const Text('Open')),
+        ),
+      ),
+    ),
+  ]) {
+    testWidgets('its named node says when Tab is on it: semantics $where', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      await t.pumpWidget(
+        wrap(
+          Column(
+            children: [
+              build(() {}),
+              TextButton(onPressed: () {}, child: const Text('Next')),
+            ],
+          ),
+        ),
+      );
+      Matcher node({required bool focused}) => isSemantics(
+        label: 'Open',
+        isButton: true,
+        hasTapAction: true,
+        isFocusable: true,
+        isFocused: focused,
+      );
+      final open = find.semantics.byLabel('Open');
+      expect(open, node(focused: false));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
+      expect(open, node(focused: true));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
+      expect(open, node(focused: false));
+      // A screen reader that goes to it takes the keyboard there.
+      t.semantics.performAction(open, SemanticsAction.focus);
+      await t.pumpAndSettle();
+      expect(open, node(focused: true));
+      handle.dispose();
+    });
+  }
 }

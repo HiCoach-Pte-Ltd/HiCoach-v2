@@ -39,7 +39,11 @@ module Web
 
     private
 
-    def sign_in_first = redirect_to(PATH, status: :see_other)
+    # Closing pressed again after a lost answer is signed out by now: the page then says that the account is closed.
+    def sign_in_first
+      flash.keep(:sign_in_error)
+      redirect_to PATH, status: :see_other
+    end
 
     def closure = ::Identity::CloseAccount.new(current_user, now: Time.current)
   end

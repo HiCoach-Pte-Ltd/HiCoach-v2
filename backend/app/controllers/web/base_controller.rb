@@ -7,6 +7,7 @@ module Web
   class BaseController < ActionController::Base
     include TextParams
     include RequestConnection
+    include SentAgainOnce
     layout "web"
 
     # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
@@ -34,6 +35,12 @@ module Web
       redirect_to return_path_or_home, status: :see_other
     end
 
+    # A parent removed as they pressed a button of a child's lesson. Its page isn't theirs any more, so Home says it.
+    rescue_from ::Family::NotTheirs do |e|
+      flash[:error] = e.message
+      redirect_to "/home", status: :see_other
+    end
+
     # Said when a page was drawn for another sign-in: they signed in or out in another tab since, so its token is
     # refused and sending from it again never works.
     OUT_OF_DATE = "This page was out of date, so nothing was sent.".freeze
@@ -56,6 +63,8 @@ module Web
     end
 
     private
+
+    def sent_again = @sent_again ||= ::Student::SentAgain.new(current_user)
 
     # What the page says once it is open again.
     def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
@@ -90,14 +99,15 @@ module Web
       return @current_user if defined?(@current_user)
 
       @current_user = session[:user_id] && User.find_by(id: session[:user_id])
-      # Signed in before the password was changed (a forgotten-password reset): signed out now.
-      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
-      # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
+      # Signed in before the account was switched off or closed: signed out now, and told why by the sign-in buttons.
+      # Before the password is looked at, which closing an account takes away.
       if @current_user && ::Identity::Access.refused?(@current_user)
         sentence = ::Identity::Access.sentence(@current_user)
         sign_out
         flash.now[:sign_in_error] = sentence
       end
+      # Signed in before the password was changed (a forgotten-password reset): signed out now.
+      @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
       @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)
       @current_user&.seen!
@@ -154,6 +164,12 @@ module Web
     # words: other words than a coach's link's (web/shared/not_found).
     def not_found(**words)
       render "web/shared/not_found", status: :not_found, locals: words
+    end
+
+    # A coach's page at an address nobody has, or of a coach whose account was switched off, also since the page was
+    # opened. One sentence for all, so nobody is told which. Recommended: Claude's choice, 24 Dec 2026.
+    def no_coach_here
+      not_found(title: "This link doesn't work", line: "It may be mistyped, or not open any more.", way_on: [ "/explore", ::Explore::Words::TITLE ])
     end
 
     # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message

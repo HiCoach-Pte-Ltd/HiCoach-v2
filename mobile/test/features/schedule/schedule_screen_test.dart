@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/app/router.dart';
@@ -132,7 +133,7 @@ void main() {
     // A past day with nothing on is no time to fill.
     await t.tap(semantic('Mon 7 Dec'));
     await t.pumpAndSettle();
-    expect(find.text('No lessons'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons'), findsOneWidget);
     expect(find.text('Free day'), findsNothing);
     expect(find.text('Send a lesson link'), findsNothing);
     // A day to come with nothing on: the link starts on that day.
@@ -140,7 +141,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(semantic('Fri 18 Dec'));
     await t.pumpAndSettle();
-    expect(find.text('Free day'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Free day'), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link'));
     await t.pumpAndSettle();
     expect(find.text('Send lesson link'), findsOneWidget); // New lesson
@@ -159,7 +160,7 @@ void main() {
     await t.tap(semantic('Tue 15 Dec'));
     await t.pumpAndSettle();
     expect(find.text('Busy · Google Calendar'), findsOneWidget);
-    expect(find.text('No lessons'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons'), findsOneWidget);
     expect(find.text('Free day'), findsNothing);
     expect(find.text('Send a lesson link'), findsOneWidget);
     // On holiday: nothing to send a link for.
@@ -198,7 +199,10 @@ void main() {
     final lessons = (schedule['lessons'] as List).cast<Map<String, dynamic>>();
     lessons.removeRange(0, 4); // Sat 12 and Sun 13 Dec
     await openSchedule(t, scheduleApp(schedule: schedule));
-    expect(find.text('Nothing more this week'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'Nothing more this week'),
+      findsOneWidget,
+    );
     expect(find.text('Free week'), findsNothing);
   });
 
@@ -207,7 +211,7 @@ void main() {
   ) async {
     final schedule = example('coach_schedule')..['lessons'] = [];
     await openSchedule(t, scheduleApp(schedule: schedule));
-    expect(find.text('Free week'), findsWidgets);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Free week'), findsWidgets);
     expect(find.text('No lessons this week'), findsNothing);
     await t.tap(find.widgetWithText(TextButton, 'Send a lesson link').first);
     await t.pumpAndSettle();

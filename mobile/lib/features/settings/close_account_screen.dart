@@ -14,6 +14,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/told.dart';
 import 'close_account_controller.dart';
 import 'close_account_models.dart';
 import 'rates_screen.dart' show SettingsPage;
@@ -270,9 +271,11 @@ class _Failed extends StatelessWidget {
       child: Column(
         spacing: HiCoachShape.space16,
         children: [
-          Text(
-            "Couldn't load this. Nothing has been closed.",
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          HcTold(
+            child: Text(
+              "Couldn't load this. Nothing has been closed.",
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
         ],
