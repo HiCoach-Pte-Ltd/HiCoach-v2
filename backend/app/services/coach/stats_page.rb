@@ -73,8 +73,9 @@ module Coach
 
     # {rows: [{label, line}], note}: how quickly requests were answered (Admin::ResponseTimes), and the
     # lessons of the period that were cancelled, that weather stopped, or that the student missed. The last
-    # shows only when the coach recorded one: a 0 would say that nobody missed a lesson. Group classes aren't
-    # among them (LostLessons), so note says so to a coach who has one in the period.
+    # shows only when the coach recorded one: a 0 would say that nobody missed a lesson. note tells a
+    # coach with a group class in the period where classes count on the whole screen: in hours, rest and busy_hours,
+    # not here (LostLessons), in booking_page, students or weather, which come after it.
     def lessons
       answers = Admin::ResponseTimes.bookings_of(@coach, range: @period.range, now: @now)
       counts = LostLessons.new(@coach, range: @period.range).counts
@@ -84,7 +85,7 @@ module Coach
                [ "Cancelled by students", counts["student"].to_s ], [ "Cancelled by you", counts["coach"].to_s ],
                [ "Stopped by weather", counts["weather"].to_s ],
                ([ "Student didn't show up", missed.to_s ] if missed.positive?) ]
-      notes = [ ("Group classes aren't counted." if GroupClass.exists?(coach_profile: @coach, starts_at: @period.range)),
+      notes = [ ("Group classes count in the hours above, not in the numbers from here down." if GroupClass.exists?(coach_profile: @coach, starts_at: @period.range)),
                 ("10 pm to 10 am doesn't count in your answer time, unless you answer at night." if answers.typical) ]
       { rows: rows.compact.map { |label, line| { label: label, line: line } }, note: notes.compact.join(" ").presence }
     end
