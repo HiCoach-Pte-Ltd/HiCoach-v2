@@ -184,7 +184,7 @@ module Admin
         packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
         taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
-                           .select { _1.money_taken? && !_1.nothing_bought? && !_1.card_payment&.paid_for_nothing? }.sum(&:amount_cents)
+                           .reject { _1.nothing_bought? || _1.card_payment&.paid_for_nothing? }.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
@@ -201,7 +201,7 @@ module Admin
         held = lesson.card_payments.find(&:held?) unless charged
         parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
-        refunds = charged ? charged.card_refunds.to_a : []
+        refunds = [ *charged&.card_refunds, *lesson.disagreement&.card_refunds ]
         done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
         parts << "#{Copy.money(done)} given back" if done.positive?
         parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
@@ -224,7 +224,7 @@ module Admin
       def own_learners = @own_learners ||= user.learners.ids
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, disagreement: :card_refunds, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
       end
     end
   end

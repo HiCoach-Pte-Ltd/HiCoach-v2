@@ -69,7 +69,8 @@ module Admin
       charge = @lesson.unpaid_charge
       return unless charge
 
-      cents = "#{Copy.money(charge.amount_cents)} (#{Reasons.unpaid(charge)})"
+      let_go = ", after #{Copy.money(charge.lesson.let_go_cents)} was #{SETTLED[UnpaidCharge::NOBODY]}" if charge.lesson&.let_go_cents.to_i.positive?
+      cents = "#{Copy.money(charge.amount_cents)} (#{Reasons.unpaid(charge)})#{let_go}"
       if !charge.paid?
         return Line.new(label: "Owed", value: cents, at: charge.created_at, word: "since") unless charge.covered?
 
@@ -132,7 +133,9 @@ module Admin
     end
 
     def refunds
-      @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
+      # A class place has no disagreement.
+      packages = @lesson.disagreement&.card_refunds if @lesson.is_a?(Lesson)
+      [ *@lesson.card_payments.flat_map(&:card_refunds), *packages ].sort_by(&:created_at).map do |refund|
         Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end

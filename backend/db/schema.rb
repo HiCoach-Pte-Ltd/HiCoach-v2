@@ -204,10 +204,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.integer "credit_minutes", default: 0, null: false
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
+    t.integer "refunded_cents", default: 0, null: false
+    t.string "recorded_refund_ids", default: [], null: false, array: true
+    t.datetime "refund_recorded_at"
+    t.uuid "refund_recorded_by_id"
+    t.integer "stood_in_cents", default: 0, null: false
+    t.boolean "enquiry_accepted", default: false, null: false
+    t.integer "enquired_cents", default: 0, null: false
+    t.string "taken_before_ids", default: [], null: false, array: true
+    t.datetime "no_refund_at"
+    t.uuid "no_refund_by_id"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
+    t.index ["no_refund_by_id"], name: "index_card_disputes_on_no_refund_by_id"
     t.index ["package_purchase_id"], name: "index_card_disputes_on_package_purchase_id"
+    t.index ["refund_recorded_by_id"], name: "index_card_disputes_on_refund_recorded_by_id"
     t.check_constraint "num_nonnulls(card_payment_id, package_purchase_id, class_month_id) = 1", name: "card_disputes_one_payment"
   end
 
@@ -254,9 +266,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.integer "by_hand_cents", default: 0, null: false
     t.string "earlier_ids", default: [], null: false, array: true
     t.datetime "failed_at"
+    t.uuid "disagreement_id"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
+    t.index ["disagreement_id"], name: "index_card_refunds_on_disagreement_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
     t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
@@ -572,6 +586,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.integer "refunded_credit_minutes", default: 0, null: false
     t.integer "credit_taken_back_minutes", default: 0, null: false
     t.integer "by_hand_cents", default: 0, null: false
+    t.integer "by_hand_coach_cents"
+    t.string "by_hand_refund_ids", default: [], null: false, array: true
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
@@ -924,6 +940,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.datetime "student_no_show_at"
     t.integer "promo_most_cents"
     t.integer "credit_left_minutes"
+    t.integer "let_go_cents", default: 0, null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -1748,12 +1765,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
   add_foreign_key "card_disputes", "card_payments"
   add_foreign_key "card_disputes", "class_months"
   add_foreign_key "card_disputes", "package_purchases"
+  add_foreign_key "card_disputes", "users", column: "no_refund_by_id"
+  add_foreign_key "card_disputes", "users", column: "refund_recorded_by_id"
   add_foreign_key "card_payments", "group_class_places"
   add_foreign_key "card_payments", "lessons"
   add_foreign_key "card_payments", "payment_cards"
   add_foreign_key "card_payments", "users", column: "payer_id"
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
+  add_foreign_key "card_refunds", "disagreements"
   add_foreign_key "card_refunds", "package_purchases"
   add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"

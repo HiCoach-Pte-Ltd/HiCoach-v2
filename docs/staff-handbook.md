@@ -212,7 +212,8 @@ HiCoach has no button for "refund this person". What works depends on when they 
 | The lesson hasn't started | They cancel it in the app. It shows what is charged, if anything, before they confirm. |
 | Up to 48 hours after the lesson ended | They press "Report" on the lesson. It becomes a disagreement, and an approver can send all or part back. See [the next section](#5-the-two-disagree-about-a-lesson). |
 | Up to 2 weeks after the lesson | The coach can press "Give credit back" on the lesson in the app. The student gets credit with that coach, not money. |
-| Later than that | Nothing in the panel does it. |
+| Later than 48 hours, and a card paid | An approver opens the lesson and uses "Give money back": pick how much, type why, press "Give it back". HiCoach pays it, the coach keeps the pay, and both sides read what was typed. It can be done once for a lesson. **Can't be undone.** |
+| Later than 2 weeks, and credit paid | Nothing in the panel does it. |
 | Unused hours of a package | Nothing in the panel does it for one student. "Extend" on their page gives them longer to use it. |
 | A place in a group class | Nothing in the panel does it by hand. |
 
@@ -236,11 +237,15 @@ they never get to.
 
 Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks Airwallex too,
 but may not see it. If it does, it says how much and offers only the rest: choose again. If what went back is already right, pick the choice
-that says "nothing more to send": both sides then read how much went back. "Airwallex is still sending" means that it can
+that says "nothing more to send": both sides then read how much went back. Whatever you pick, also "Leave it as it is", the page also asks who pays what already went
+back: the coach, as with any money you give back here, or HiCoach. The coach reads your answer. It can't be changed later, so if you
+aren't sure, ask Joshua first. "Airwallex is still sending" means that it can
 still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
+   For a lesson a package's credit paid for, with a coach whose account is switched off or closed, the choice says
+   "S$134.05 to Lisa's card for the credit used": money, because she can't book that coach any more.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
@@ -350,6 +355,14 @@ yet: the page says soon whether that money left.
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
 give the money back while the dispute is open, or the student can get it twice: "Settled" isn't accepted until it is over. Once it is over, the page says what is
 left to settle.
+
+**You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
+refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
+approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
+those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
+again: tell Joshua. A package or a month of a weekly class has no button: tell Joshua. If the money was taken before the
+lesson, record the refund after the lesson. A removed coach isn't paid what is left until you record the refund, or press
+**No refund was made** after you have looked in Airwallex.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 

@@ -11,6 +11,9 @@ module Payments
       [ made(paid).sum(&:amount_cents) - left_over, 0 ].max
     end
 
+    # Airwallex's ids of them.
+    def self.ids(paid) = made(paid).map { _1.refund.id }
+
     # Those Airwallex hasn't accepted yet: they can still fail, and the student then never gets the money.
     def self.still_sending_cents(paid) = made(paid).select { _1.refund.status == "sent" }.sum(&:amount_cents)
 

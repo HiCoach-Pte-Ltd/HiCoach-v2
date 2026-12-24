@@ -92,7 +92,7 @@ module Payments
         tell_payer if @refund.failed? && !@refund.back_by_hand?
         tell_sent if @refund.done?
       end
-      ::Packages::PayBack.follow_up(@refund)
+      follow_up
       @refund
     end
 
@@ -103,16 +103,22 @@ module Payments
         # No later run looks at one that is done.
         tell_sent if @refund.done?
       end
-      ::Packages::PayBack.follow_up(@refund)
+      follow_up
     end
 
     private
+
+    # What the student owes a disputed package follows whether the money for a decided lesson reached them.
+    def follow_up
+      ::Packages::PayBack.follow_up(@refund)
+      ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
+    end
 
     # Who paid is told when the money doesn't go back, whatever it was for, and a lesson's coach too: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
-      lesson = @refund.lesson
+      lesson = @refund.disagreement&.lesson || @refund.lesson
       return if @refund.card_payment && !lesson&.disagreement&.decided?
       return if ::Packages::PayBack.says_why?(@refund)
 

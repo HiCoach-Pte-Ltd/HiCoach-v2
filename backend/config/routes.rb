@@ -493,6 +493,8 @@ Rails.application.routes.draw do
       resources :lessons, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :change, only: %i[new create], controller: "lesson_changes"
+        # A lesson's money back after the time to report it is over (Admin::LessonGiveBacksController).
+        resource :give_back, only: :create, controller: "lesson_give_backs"
       end
       # Place search for changing a lesson's place (a POST: what was typed stays out of the address).
       post "places", to: "places#create", as: :places
@@ -511,6 +513,10 @@ Rails.application.routes.draw do
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
+        # The refund of an enquiry HiCoach accepted, made in Airwallex's web app.
+        get :refunds, on: :member
+        post :record_refund, on: :member
+        post :no_refund, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do

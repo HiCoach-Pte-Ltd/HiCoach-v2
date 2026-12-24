@@ -5,20 +5,25 @@
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
+  After that, "Give money back" is on the lesson's own page, and HiCoach pays.
   <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
   <h2 class="admin-subtitle">Refunds that didn't go through</h2>
   <% unless @approver %><p class="admin-hint">Only staff named to approve payouts can send one again.<%= ask_an_approver %></p><% end %>
   <% @failed.each do |refund| %>
+    <% decided = nil %>
     <section class="admin-card">
       <% if (month = refund.class_month) %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>,
           <% if month.paid? %>for a class <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.
           <% else %>for a month of a weekly class with <%= month.coach_profile.user.name %> that was given up. No place was given for it.<% end %></p>
       <% elsif (purchase = refund.package_purchase) %>
-        <% to = purchase.paynow? ? "bank account" : "card" %>
-        <% if purchase.paid? %>
+        <% to = refund.goes_to %>
+        <% if (decided = refund.disagreement) %>
+          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for package credit used for the lesson with
+            <%= purchase.coach_profile.user.name %> on <%= sg_time(decided.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+        <% elsif purchase.paid? %>
           <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for unused package credit
             with <%= purchase.coach_profile.user.name %>, who was removed.</p>
         <% else %>
@@ -27,7 +32,7 @@
         <% end %>
       <% else %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
-          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. <%= refund.lesson.disagreement&.hicoach_pays? ? "HiCoach pays it." : "It is already off the coach's wallet." %></p>
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
@@ -39,6 +44,7 @@
         <% payer = (month || refund.package_purchase || refund.lesson).payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
+                                       elsif decided then refund_again_admin_disagreement_path(decided, refund_id: refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>
@@ -104,6 +110,7 @@
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="bought_cents" value="<%= back.bought_cents %>">
         <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
@@ -112,6 +119,13 @@
         </label>
         <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
+        <% end %>
+        <% if by_hand_cents.positive? %>
+          <fieldset class="admin-field">
+            <legend class="admin-label">Who pays the <%= Copy.money(by_hand_cents) %> that already went back at Airwallex?</legend>
+            <label><input type="radio" name="by_hand_paid_by" value="coach" required <%= "checked" if typed[:by_hand_paid_by] == "coach" %>> <%= coach %>: it comes off the wallet</label>
+            <label><input type="radio" name="by_hand_paid_by" value="hicoach" required <%= "checked" if typed[:by_hand_paid_by] == "hicoach" %>> HiCoach: nothing comes off the wallet</label>
+          </fieldset>
         <% end %>
         <label class="admin-field">
           <span class="admin-label">Why? Both sides read this.</span>

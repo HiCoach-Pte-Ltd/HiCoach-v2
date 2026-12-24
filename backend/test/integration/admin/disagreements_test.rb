@@ -281,6 +281,47 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_waiting refund_again_admin_coach_removal_path(daniel, refund.id)
   end
 
+  test "a refund for the package credit a lesson used, with a coach who has left, says so and is sent again" do
+    with_payments do |fake|
+      daniel = coach_profiles(:daniel)
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 3, price_cents: 41_926, payout: "per_lesson")
+      intent_id = fake.create_payment(customer_id: "cus_lisa", amount_cents: 41_926, order_id: "package")
+      purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: package.sport, payer: users(:lisa), hours: 3, price_cents: 41_926,
+                                         charged_cents: 41_926, payout: "per_lesson", expiry_weeks: 52, status: "paid", intent_id: intent_id, paid_at: 1.day.ago)
+      disagreement.update!(outcome: "refunded", decision: "Sorry.", decided_by: users(:nina), decided_at: Time.current, refunded_minutes: 60, refunded_cents: 13_405)
+      refund = purchase.card_refunds.create!(amount_cents: 13_405, disagreement: disagreement, status: "failed", failure_reason: "insufficient balance")
+
+      sign_in_approver
+      assert_includes Nokogiri::HTML(page).text.squish, "S$134.05 to Lisa Moh's card, for package credit used for the lesson with Daniel Reyes on"
+      again = refund_again_admin_disagreement_path(disagreement, refund_id: refund.id)
+      assert_asks again, "Send S$134.05 back to Lisa Moh's card again? It can't be taken back."
+      assert_includes Nokogiri::HTML(page).text.squish, "Gave back 1 h: S$134.05 to the card (didn't go through: insufficient balance)"
+      post again
+      assert_equal "S$134.05 is being sent back to the card again.", flash[:notice]
+      assert_equal "starting", refund.reload.status
+      assert_not_waiting again
+    end
+  end
+
+  test "a decision from a page that said money for a package's credit is refused when none would go back, and can then be made" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      path = decide_admin_disagreement_path(disagreement)
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      seen = -> { css_select("form[action='#{path}'] input[name=bought_cents]").sole["value"] }
+      decide = ->(cents) { post path, params: { choice: "refunded-30", decision: "Sorry.", bought_cents: cents } }
+      decide["13405"]
+      assert_includes CGI.unescapeHTML(response.body), "What goes back for the package's credit has changed. Choose again."
+      assert_equal [ "0", false ], [ seen[], disagreement.reload.decided? ]
+      decide[seen[]]
+      assert disagreement.reload.decided?
+    end
+  end
+
   test "staff open the photos and PDFs each side sent" do
     MediaStore.current = MediaStore::Fake.new
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))
@@ -323,6 +364,12 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen }
         assert_select "#{card} option[value=refunded-25]", count: 0
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen }
+        assert_select ".admin-flash-error", text: "Say who pays the S$40 that already went back at Airwallex."
+        assert_select "#{card} legend", "Who pays the S$40 that already went back at Airwallex?"
+        assert_select "#{card} input[name=by_hand_paid_by][checked]", count: 0
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen, by_hand_paid_by: "coach" }
+        assert_select "#{card} input[name=by_hand_paid_by][value=coach][checked]"
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen, by_hand_paid_by: "coach" }
         assert_redirected_to admin_disagreements_path
       end
     end
