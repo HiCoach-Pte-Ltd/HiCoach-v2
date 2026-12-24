@@ -199,9 +199,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
     t.string "taken_before_ids", default: [], null: false, array: true
     t.datetime "no_refund_at"
     t.uuid "no_refund_by_id"
+    t.uuid "ended_by_id"
+    t.datetime "ended_at"
+    t.string "ended_note"
+    t.string "ended_as"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
+    t.index ["ended_by_id"], name: "index_card_disputes_on_ended_by_id"
     t.index ["no_refund_by_id"], name: "index_card_disputes_on_no_refund_by_id"
     t.index ["package_purchase_id"], name: "index_card_disputes_on_package_purchase_id"
     t.index ["refund_recorded_by_id"], name: "index_card_disputes_on_refund_recorded_by_id"
@@ -1736,6 +1741,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   add_foreign_key "card_disputes", "card_payments"
   add_foreign_key "card_disputes", "class_months"
   add_foreign_key "card_disputes", "package_purchases"
+  add_foreign_key "card_disputes", "users", column: "ended_by_id"
   add_foreign_key "card_disputes", "users", column: "no_refund_by_id"
   add_foreign_key "card_disputes", "users", column: "refund_recorded_by_id"
   add_foreign_key "card_payments", "group_class_places"
