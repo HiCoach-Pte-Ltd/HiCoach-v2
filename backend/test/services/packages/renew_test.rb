@@ -94,8 +94,26 @@ module Packages
           said = AutoRenew.notice(first)
           ask.call(*args, **with)
         }) { book(10) }
-        assert_equal "Your 10 hours of tennis is renewing now for S$955. It won't renew again after that.", said
+        assert_equal "Your 10 hours of tennis is renewing now: S$955 is taken if your card is accepted. It won't renew again after that.", said
         assert_equal [ "paid", false ], [ first.reload.renewal.status, first.renewal.auto_renew ]
+      end
+    end
+
+    test "turned off after a renewal Airwallex wouldn't cancel: when it took that payment after all, it renews no more" do
+      with_payments do |fake|
+        first = buy(fake)
+        fake.needs_action = true
+        fake.stub(:release, ->(*) { raise Payments::Unavailable }) { book(10) }
+        renewal = first.reload.renewal
+        assert_equal [ "starting", "needs_approval" ], [ renewal.status, renewal.failure_code ]
+        AutoRenew.off(first)
+        fake.needs_action = false
+        fake.intent_becomes(renewal.intent_id, "SUCCEEDED")
+        Buy.settle(renewal.reload, now: now)
+        assert_equal [ "paid", false ], [ renewal.reload.status, renewal.auto_renew ]
+        fake.captured.clear
+        book(10)
+        assert_empty fake.captured
       end
     end
 

@@ -10,7 +10,11 @@ module Packages
     # turned off too. Nothing goes back: what it renewed for stays taken. Under the coach's lock, as the renewal is
     # (Renew), so it comes before this or after it. Recommended: Claude's choice, 24 Dec 2026.
     def self.off(purchase)
-      CoachLock.with(purchase.coach_profile) { with_renewals(purchase).each { _1.update!(auto_renew: false) } }
+      CoachLock.with(purchase.coach_profile) do
+        all = with_renewals(purchase).each { _1.update!(auto_renew: false) }
+        # One being given up too: Airwallex can still turn out to have taken its money (Buy.settle).
+        PackagePurchase.where(renewed_from: all, status: "starting").find_each { _1.update!(auto_renew: false) }
+      end
     end
 
     # The purchase and the renewals that followed it, one after another; the last may still be asking the card. A
@@ -56,7 +60,7 @@ module Packages
     end
 
     def self.renewed_notice(renewal)
-      return "Your #{renewal.title} is renewing now for #{Copy.money(renewal.due_cents)}. It won't renew again after that." unless renewal.paid?
+      return "Your #{renewal.title} is renewing now: #{Copy.money(renewal.due_cents)} is taken if your card is accepted. It won't renew again after that." unless renewal.paid?
 
       charged = ": #{Copy.money(renewal.charged_cents)} was charged to your card" if renewal.charged_cents.positive?
       "Your #{renewal.title} won't renew again. It had already renewed on #{Copy.past_day(renewal.paid_at, Time.current)}#{charged}."
