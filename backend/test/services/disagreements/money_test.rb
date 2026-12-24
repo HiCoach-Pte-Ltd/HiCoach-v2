@@ -117,7 +117,7 @@ module Disagreements
         shown = wallet("2026-12-15 15:00")
         assert_equal available, shown[:available_cents]
         assert_includes shown[:pending].pluck(:line), "S$3.88 comes off on Thu 17 Dec"
-        assert_includes shown[:earnings].pluck(:title), "Given back, Sarah Koh"
+        assert_includes shown[:earnings].pluck(:title), "HiCoach's decision, Sarah Koh"
         assert_equal available - 388, Coach::Wallet.available_cents(daniel, t("2026-12-17 11:00"))
       end
     end
@@ -132,7 +132,7 @@ module Disagreements
         withdrawal = daniel.withdrawals.create!(amount_cents: taken, status: "requested", requested_at: Time.current, paid_on: Date.new(2026, 12, 20))
         decide("refunded-60", at: "2026-12-18 10:00")
         assert_equal [ taken - 388, 388 ], withdrawal.reload.then { [ _1.amount_cents, _1.reduced_cents ] }
-        assert_includes wallet("2026-12-18 10:00")[:withdrawals].first[:line], ", less S$3.88 for a payment that went back"
+        assert_includes wallet("2026-12-18 10:00")[:withdrawals].first[:line], ", less S$3.88 for a payment a student gets back"
       end
     end
 
@@ -341,6 +341,11 @@ module Disagreements
         decide("refunded-60")
         assert_equal [ before, nil ], [ wallet_cents, note.call ]
         assert_includes line("coach"), "The S$76.12 HiCoach paid you comes off your wallet."
+        # Sarah never paid, so no student gets anything back.
+        off = daniel.coach_earnings.where(lesson: lesson)
+        assert_equal "HiCoach's decision on a lesson", Coach::Wallet.taken_for(off)
+        CoachEarning.create!(coach_profile: daniel, source: "chargeback", amount_cents: -4000, earned_at: Time.current)
+        assert_equal "a payment a student gets back and HiCoach's decision on a lesson", Coach::Wallet.taken_for(daniel.coach_earnings)
       end
     end
 
@@ -764,7 +769,7 @@ module Disagreements
         page = -> { Page.new(Lesson.find(lesson.id), side: "student", viewer: sarah, now: Time.current).line }
         coach_note = -> { Coach::LessonDetails.new(lesson.coach_profile, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :note) }
         assert_includes page.call, "S$65 isn't sent to your card for now, #{why}. HiCoach checks what is still due to you."
-        assert_includes line.call(sarah), "S$80 charged to your card, S$65 isn't sent for now, #{why}"
+        assert_includes line.call(sarah), "S$80 charged to your card, S$15 went back, S$65 isn't sent for now, #{why}"
         assert_includes coach_note.call, "S$65 isn't sent to Sarah's card for now, #{why}. It stays off your wallet, for Sarah."
         [ page.call, line.call(sarah), coach_note.call ].each { assert_no_match(/couldn't be sent back/, _1) }
 
@@ -855,6 +860,12 @@ module Disagreements
     # What each side reads once it is decided.
     def read(side) = Page.new(lesson.reload, side: side, viewer: side == "coach" ? daniel.user : sarah, now: Time.current).line
 
+    # What the student reads on the lesson and in History, and the coach on the lesson.
+    def lines
+      line = Student::PaymentLine.new(lesson.reload, sarah)
+      [ line.call, line.short, Coach::LessonDetails.new(lesson.coach_profile, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :note) ]
+    end
+
     test "half was given back by hand and half is right: staff can say so, nothing more is sent, and both sides read what went back" do
       with_payments do |fake|
         before = wallet_cents
@@ -869,6 +880,7 @@ module Disagreements
         assert_equal [ 0, 4000, before + 7612 ], [ CardRefund.count, card_got(fake), wallet_cents ]
         assert_equal "HiCoach looked into it. S$40 already went back to your card.", read("student")
         assert_equal "HiCoach looked into it. S$40 already went back to Sarah's card.", read("coach")
+        assert_equal [ "S$80 charged to your card, S$40 went back", "S$80, S$40 back", "S$40 went back to Sarah's card." ], lines
       end
     end
 
@@ -886,6 +898,11 @@ module Disagreements
         decide_seeing(1500, "refunded-30")
         assert_equal "HiCoach looked into it. S$25 goes back to your card. The bank can take some days to show it. S$15 already went back to your card.", read("student")
         assert_equal "HiCoach looked into it. S$25 goes back to Sarah's card and comes off your wallet. S$15 already went back to Sarah's card.", read("coach")
+        assert_equal [ "S$80 charged to your card, S$15 went back, S$25 is going back", "S$80, S$15 back, S$25 going back", "S$25 is going back to Sarah's card." ], lines
+        CardRefund.sole.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund")
+        assert_equal [ "S$80 charged to your card, S$15 went back, S$25 couldn't be sent back", "S$80, S$15 back", "S$25 couldn't be sent back to Sarah's card. It stays off your wallet, for Sarah." ], lines
+        CardRefund.sole.update!(status: "done")
+        assert_equal [ "S$80 charged to your card, S$40 went back", "S$80, S$40 back", "S$40 went back to Sarah's card." ], lines
       end
     end
 

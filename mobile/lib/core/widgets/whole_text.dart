@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../format/sg_format.dart';
 import '../layout/wide_layout.dart';
 
 /// [style] as a Text draws it, for measuring words: heavier, so wider, when the
@@ -32,17 +33,21 @@ class HcWholeText extends StatelessWidget {
   final TextAlign? textAlign;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: alignment,
-    child: Text(
-      text,
-      style: style,
-      textAlign: textAlign,
-      maxLines: 1,
-      softWrap: false,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final said = SgFormat.spoken(text);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text(
+        text,
+        semanticsLabel: said == text ? null : said,
+        style: style,
+        textAlign: textAlign,
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+  }
 }
 
 /// Words that wrap between them, drawn smaller when one is wider than its
@@ -52,10 +57,25 @@ class HcWholeText extends StatelessWidget {
 /// An address (an email, a link) still breaks: shrunk to one line, it would be
 /// too small to read.
 class HcWholeWords extends StatelessWidget {
-  const HcWholeWords(this.text, {super.key, required this.style, this.width});
+  const HcWholeWords(
+    this.text, {
+    super.key,
+    this.style = const TextStyle(),
+    this.width,
+    this.textAlign,
+    this.maxLines,
+    this.semanticsLabel,
+  });
 
   final String text;
+
+  /// What differs from the style around it: nothing for a button's words.
   final TextStyle style;
+  final TextAlign? textAlign;
+
+  /// Where a long name stops, with "…".
+  final int? maxLines;
+  final String? semanticsLabel;
 
   /// The space it has, for a parent that can't measure it (an
   /// [IntrinsicHeight]).
@@ -63,7 +83,7 @@ class HcWholeWords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!HcLayout.largeTextOf(context)) return Text(text, style: style);
+    if (!HcLayout.largeTextOf(context)) return _words(style);
     return switch (width) {
       final width? => _fitted(context, width),
       null => LayoutBuilder(builder: (c, box) => _fitted(c, box.maxWidth)),
@@ -84,8 +104,18 @@ class HcWholeWords extends StatelessWidget {
       if (widest <= width - 1) break;
       scale *= (width - 1) / widest;
     }
-    return Text(text, style: style, textScaler: TextScaler.linear(scale));
+    return _words(style, TextScaler.linear(scale));
   }
+
+  Widget _words(TextStyle style, [TextScaler? scaler]) => Text(
+    text,
+    style: style,
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: maxLines == null ? null : TextOverflow.ellipsis,
+    textScaler: scaler,
+    semanticsLabel: semanticsLabel,
+  );
 
   double _widest(TextStyle style, TextScaler scaler) {
     var widest = 0.0;
