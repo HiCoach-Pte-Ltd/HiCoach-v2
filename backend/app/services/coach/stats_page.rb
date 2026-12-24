@@ -29,14 +29,14 @@ module Coach
 
     def this_month? = @period.month? && @period.now?
 
-    # {title, line: "64% taken", parts, note: "Your average month is 58%"}; line is nil and note says
-    # why when no hour was open.
+    # {title, line: "64% taken", parts, note: "Your average month is 58%", opens}; line is nil and note says
+    # why when no hour was open. opens: "weekly_hours" when note sends the coach there, else nil.
     def hours
       split = @open_hours.past(@period.from, @period.to)
       title = this_month? ? "Your open hours, #{@now.strftime('%B')} so far" : "Your open hours #{@period.words}"
-      return { title: title, line: nil, parts: [], note: no_hours_note } unless split.open.positive?
+      return { title: title, line: nil, parts: [], note: no_hours_note, opens: ("weekly_hours" if no_weekly_hours?) } unless split.open.positive?
 
-      { title: title, line: "#{split.lessons_percent}% taken", parts: parts(split, free: "Free"), note: average_note }
+      { title: title, line: "#{split.lessons_percent}% taken", parts: parts(split, free: "Free"), note: average_note, opens: nil }
     end
 
     # {title: "Rest of December", parts}, or nil when the month is over or has no open hour left.
@@ -58,10 +58,12 @@ module Coach
     end
 
     def no_hours_note
-      return "Set your weekly hours in Settings to see how full they are." if @coach.weekly_availabilities.empty?
+      return "Set your weekly hours in Settings to see how full they are." if no_weekly_hours?
 
       @taught.first_on ? "No open hours in this time." : "This fills in after your first lesson."
     end
+
+    def no_weekly_hours? = @coach.weekly_availabilities.empty?
 
     # Over the last 12 months that are over, whatever period is shown.
     def average_note
@@ -71,7 +73,9 @@ module Coach
 
     # {rows: [{label, line}], note}: how quickly requests were answered (Admin::ResponseTimes), and the
     # lessons of the period that were cancelled, that weather stopped, or that the student missed. The last
-    # shows only when the coach recorded one: a 0 would say that nobody missed a lesson.
+    # shows only when the coach recorded one: a 0 would say that nobody missed a lesson. note tells a
+    # coach with a group class in the period where classes count on the whole screen: in hours, rest and busy_hours,
+    # not here (LostLessons), or in booking_page, students or weather.
     def lessons
       answers = Admin::ResponseTimes.bookings_of(@coach, range: @period.range, now: @now)
       counts = LostLessons.new(@coach, range: @period.range).counts
@@ -81,8 +85,9 @@ module Coach
                [ "Cancelled by students", counts["student"].to_s ], [ "Cancelled by you", counts["coach"].to_s ],
                [ "Stopped by weather", counts["weather"].to_s ],
                ([ "Student didn't show up", missed.to_s ] if missed.positive?) ]
-      { rows: rows.compact.map { |label, line| { label: label, line: line } },
-        note: ("10 pm to 10 am doesn't count in your answer time, unless you answer at night." if answers.typical) }
+      notes = [ ("Group classes count in your open hours and in busy and empty hours, but not in the other numbers on this page." if GroupClass.exists?(coach_profile: @coach, starts_at: @period.range)),
+                ("10 pm to 10 am doesn't count in your answer time, unless you answer at night." if answers.typical) ]
+      { rows: rows.compact.map { |label, line| { label: label, line: line } }, note: notes.compact.join(" ").presence }
     end
   end
 end

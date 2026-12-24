@@ -79,6 +79,18 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_equal "1 h of credit", paid.find { |day, _| day.to_s.include?("13 Dec") }.last
   end
 
+  test "a lesson from the old app says whether it was paid there, as its own page does" do
+    { "2026-12-08" => true, "2026-12-09" => false, "2026-12-10" => nil }.each do |day, paid|
+      create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: paid, starts_at: t("#{day} 09:00"), ends_at: t("#{day} 10:00"))
+    end
+    sign_in_staff
+    travel_to(t("2026-12-12 12:00")) { get admin_student_path(lisa) }
+    paid = css_select("#past tbody tr").map { |row| row.css("td").to_a.values_at(0, 5).map(&:text) }
+    [ [ "Tue 8 Dec", "Paid in the old app" ], [ "Wed 9 Dec", "Not paid in the old app" ], [ "Thu 10 Dec", "" ] ].each do |day, words|
+      assert_equal words, paid.find { _1.first.include?(day) }.last
+    end
+  end
+
   test "With unused credit lists only students whose credit can still be booked with" do
     travel_to(t("2026-12-12 12:00")) do
       give_credit(lisa, 60, expires_on: Date.new(2026, 12, 12)) # its last day
@@ -117,6 +129,12 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
       get admin_students_path(q: "PRIYA")
       assert_includes response.body, admin_student_path(users(:priya))
       assert_not_includes response.body, admin_student_path(lisa)
+
+      # Whoever writes about "Chloe" is found without the parent's name: both her parents, and nobody else.
+      get admin_students_path(q: "chlo")
+      assert_equal [ lisa, users(:marcus) ].map { admin_student_path(_1) }.sort, css_select("a.admin-row-link").map { _1["href"] }.sort
+      get admin_students_path(q: "chlo", view: "owes")
+      assert_equal [ admin_student_path(lisa) ], css_select("a.admin-row-link").map { _1["href"] }
 
       get admin_students_path(q: "nobody here")
       assert_includes CGI.unescapeHTML(response.body), "No student matches “nobody here”."

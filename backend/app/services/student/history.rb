@@ -141,7 +141,7 @@ module Student
       group_class = place.group_class
       return unless place.status == "confirmed" && (!group_class.weekly? || group_class.status == "open")
 
-      ::Student::Home.class_path(group_class, false)
+      ::Student::Home.class_path(group_class)
     end
   end
 end

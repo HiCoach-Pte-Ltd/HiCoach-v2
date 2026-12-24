@@ -48,6 +48,14 @@ void main() {
     expect(label(j('confirmed', resched: true)), 'Reschedule requested');
   });
 
+  test('a cancelled lesson nobody answered in time is Expired', () {
+    final json = j('cancelled')..['expired'] = true;
+    expect(
+      StatusChipKind.forLesson(LessonCard.fromJson(json)).label,
+      'Expired',
+    );
+  });
+
   test('a lesson weather stopped says so, also once it is completed', () {
     String label(Map<String, dynamic> m) =>
         StatusChipKind.forLesson(LessonCard.fromJson(m)).label;

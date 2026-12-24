@@ -157,8 +157,17 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     link = LessonLink.sole
     assert_equal [ users(:lisa), t(NOW), true ], [ link.claimed_by, link.claimed_at, link.for_child ]
     assert_nil link.first_lesson.payer
-    assert_equal [ "Tennis lesson", [ "Wed 16 Dec, 8:00 am", "Lisa chooses the place", "S$80" ], "open" ],
+    assert_equal [ "Tennis lesson", [ "For a child", "Wed 16 Dec, 8:00 am", "Lisa chooses the place", "S$80" ], "open" ],
                  body.dig("message", "card").values_at("title", "lines", "status")
+  end
+
+  test "a lesson for a child says whose it is, to both, and the person's own lesson doesn't" do
+    post_at("/lesson_card", **lesson_form(title: nil))
+    assert_equal [ "For Chloe", "Wed 16 Dec, 8:00 am" ], chat_at.dig("messages", 0, "card", "lines").first(2)
+    assert_equal "For Chloe", Chat::Cards.json(@chat.messages.sole, @chat, viewer: "student", now: t(NOW))[:lines].first
+
+    LessonLink.sole.first_lesson.update!(learner: Learner.create!(name: "Lisa Moh", user: users(:lisa)))
+    assert_equal "Wed 16 Dec, 8:00 am", chat_at.dig("messages", 0, "card", "lines").first
   end
 
   test "a weekly lesson is sent as one card" do

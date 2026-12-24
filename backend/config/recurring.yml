@@ -82,6 +82,10 @@ development:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  disputes:
+    class: DisputesJob
+    queue: default
+    schedule: every hour at minute 39
   stuck_money:
     class: StuckMoneyJob
     queue: default
@@ -186,6 +190,10 @@ production:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  disputes:
+    class: DisputesJob
+    queue: default
+    schedule: every hour at minute 39
   stuck_money:
     class: StuckMoneyJob
     queue: default

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +16,7 @@ import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/section_label.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
@@ -145,16 +145,16 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
   Future<void> _pickLastDay() async {
     if (_sending) return;
     final today = sgDay(ref.read(clockProvider)());
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _endsOn ?? today,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 365)),
-      builder: calendarThatFits,
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: _endsOn ?? today,
+      first: today,
+      last: today.add(const Duration(days: 365)),
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _endsOn = DateTime.utc(picked.year, picked.month, picked.day);
+      _endsOn = picked;
       _error = null;
     });
   }
@@ -178,7 +178,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         if (_endsOn case final day?) 'ends_on': isoDate(day),
       });
       if (!mounted || !stillOpen(this)) return;
-      context.canPop() ? context.pop() : context.go(Routes.settingsPromoCodes);
+      leaveSaved(context, Routes.settingsPromoCodes);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -259,7 +259,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         HcSectionLabel(form.kindLabel),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: form.kindLabel,
           children: [
             for (final k in form.kinds)
               HcRadioRow(
@@ -284,7 +283,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         HcSectionLabel(form.coversLabel),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: form.coversLabel,
           children: [
             for (final cover in form.covers)
               HcRadioRow(
@@ -301,7 +299,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         HcSectionLabel(form.weeklyLabel),
         const SizedBox(height: HiCoachShape.space8),
         HcRadioList(
-          label: form.weeklyLabel,
           children: [
             for (final w in form.weekly)
               HcRadioRow(
