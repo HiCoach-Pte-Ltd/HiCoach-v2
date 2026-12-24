@@ -99,6 +99,42 @@ class Admin::OldAccountsTest < ActiveSupport::TestCase
     assert_equal Identity::Access::CLOSED, Identity::Access.sentence(@new.reload)
   end
 
+  IDS = %w[google_uid apple_uid v1_google_uid v1_apple_uid].freeze
+
+  test "only an account joined this way keeps its old Google and Apple ids, nobody is shown them, and nothing else is kept" do
+    @lisa.update_columns(google_uid: "g-old", apple_uid: "a-old", v1_google_uid: "g-v1", v1_apple_uid: "a-v1")
+    other = User.create!(email: "ann@example.sg", name: "Ann", google_uid: "g-ann", closed_at: Time.current)
+    move(ready)
+    @new.update_columns(whatsapp_number: "+6591234567")
+    Identity::CloseAccount.sweep(now: Time.current)
+    assert_equal %w[g-old a-old g-v1 a-v1], @new.reload.values_at(*IDS)
+    assert_equal [ nil, nil ], @new.values_at(:encrypted_password, :whatsapp_number)
+    assert_nil other.reload.google_uid
+    assert_nil Admin::SignIns.ways_line(@new)
+    assert_no_match(/g-old|a-old|g-v1|a-v1/, Admin::DataCopy.new(@new, now: Time.current).sections.to_s)
+  end
+
+  test "the ids go in the same moment as the account they point at closes" do
+    @lisa.update_columns(google_uid: "g-old", apple_uid: "a-old")
+    move(ready)
+    @lisa.reload
+    closing = Identity::CloseAccount.new(@lisa)
+    closing.stub(:clear?, true) { closing.close!("CLOSE") }
+    assert Identity::Access.closed?(@lisa.reload)
+    assert_equal [ nil ] * 4, @new.reload.values_at(*IDS)
+  end
+
+  test "switched off by staff and closed 3 years later: the ids go, and the old email starts no new account" do
+    @lisa.update_columns(google_uid: "g-old")
+    move(ready)
+    @lisa.reload.update_columns(switched_off_at: 3.years.ago, closed_at: Time.current)
+    Identity::CloseAccount.sweep(now: Time.current)
+    assert_nil @new.reload.google_uid
+    assert_no_difference "User.count" do
+      assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "g-old", email: @new.email, name: "Lisa", hd: "example.sg" }, adult: true) }
+    end
+  end
+
   test "once that account is closed by its person, the old sign-in is forgotten and may start again, as after any closing" do
     @lisa.update_columns(google_uid: "g-old")
     move(ready)
