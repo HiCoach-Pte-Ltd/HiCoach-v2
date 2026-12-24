@@ -345,9 +345,30 @@ module Oracle
     end
   end
 
+  # Credit given back for a lesson, when the student's bank then takes all of its payment (M128): what isn't used is taken,
+  # but for as much as the lesson's own credit was, and it is all back once HiCoach has won. HiCoach refunding all of it
+  # for an enquiry is the same.
+  def check_credit_with_the_bank
+    CardPayment.where(id: CardDispute.where.not(card_payment_id: nil).select(:card_payment_id), status: "charged").where.not(lesson_id: nil).includes(:card_disputes).find_each do |p|
+      moves = @disputes.select { _1[:intent] == p.intent_id }
+      refunded = p.card_disputes.select { _1.refunded_cents >= p.charged_cents }.filter_map(&:refund_recorded_at)
+      since = (moves.any? { _1[:has] && _1[:amount] >= p.charged_cents } ? [ @facts[:has_at][p.intent_id] ] : []).concat(refunded).min
+      next if @bank.just_lost?(now) || [ since, @facts[:won][p.intent_id] ].compact.any? { _1 > now - 75.minutes }
+      given = CreditBatch.where(lesson_id: p.lesson_id, source: %w[weather waiver refund decision]).includes(:credit_uses).to_a
+      before = given.select { since && _1.added_at <= since }
+      own = CreditUse.where(lesson_id: p.lesson_id, status: %w[reserved used]).sum(:minutes)
+      free = before.sum { |b| b.minutes - b.credit_uses.reject { _1.status == "returned" }.sum(&:minutes) }
+      due = [ free, [ before.sum(&:minutes) - own, 0 ].max ].min
+      taken = given.sum(&:paid_back_minutes)
+      wrong!("lesson #{p.lesson_id}: #{given.sum(&:minutes)} min were given back, #{free} unused, #{own} were its own, the bank #{since ? 'has' : "hasn't"} its payment, and #{taken} min are taken, not #{due}") if taken != due
+      @bank_took_credit << p.id if taken.positive?
+    end
+  end
+
   def check_credit
     check_on_again
     check_weather_credit
+    check_credit_with_the_bank
     CreditBatch.includes(:credit_uses, :card_dispute_x) rescue nil
     CreditBatch.includes(:credit_uses, :lesson).find_each do |b|
       out = b.credit_uses.reject { _1.status == "returned" }.sum(&:minutes)

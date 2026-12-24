@@ -722,6 +722,7 @@ module Acts
     d[:moved] = Time.current.to_i
     had, d[:has] = d[:has], (d[:stage] == "CHARGEBACK" && %w[WON REVERSED].exclude?(d[:status])) || (d[:stage] == "PRE_CHARGEBACK" && d[:status] == "ACCEPTED")
     @facts[:won][d[:intent]] = now if had && !d[:has]
+    @facts[:has_at][d[:intent]] = now if d[:has] && !had
     @bank.dispute_moves(d[:id], intent_id: d[:intent], stage: d[:stage], status: d[:status], amount_cents: d[:amount])
     note("dispute #{d}")
     m = @bank.messages.pop

@@ -31,8 +31,8 @@ class Sim
     @days, @start, @faults = days, t(start), faults
     @scale = students / 100.0
     @counts, @tries = Hash.new(0), Hash.new(0)
-    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {}, nobody_books: {}, by_hand: {}, won: {} }, [], [], []
-    @recipients, @classes, @taught_without_card, @credit_as_money = {}, {}, Set.new, Set.new
+    @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {}, nobody_books: {}, by_hand: {}, won: {}, has_at: {} }, [], [], []
+    @recipients, @classes, @taught_without_card, @credit_as_money, @bank_took_credit = {}, {}, Set.new, Set.new, Set.new
     @outage_ends = Time.at(0)
     out = ENV.fetch("OUT", "#{APP}/tmp/worlds")
     FileUtils.mkdir_p(out)
