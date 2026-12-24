@@ -23,6 +23,7 @@ import 'package:hi_coach/features/auth/court_rally.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/page_band.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// The phone's browser: what was opened, and whether it opens anything.
 class _Pages implements Sharing {
@@ -95,7 +96,11 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     await _signIn(t, _Pages(), size: const Size(320, 640));
-    for (final line in ['Your lessons.', 'Your business.', 'Full control.']) {
+    for (final line in [
+      'Your lessons.',
+      'Booked and paid.',
+      'All in one place.',
+    ]) {
       final paragraph = t.renderObject<RenderParagraph>(find.text(line));
       final boxes = paragraph.getBoxesForSelection(
         TextSelection(baseOffset: 0, extentOffset: line.length),
@@ -106,6 +111,28 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('the headline ends before the ball at rest, on every phone', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    for (final width in [320.0, 360.0, 375.0, 390.0]) {
+      await _signIn(t, _Pages(), size: Size(width, 640));
+      final ball = rallyBallAt(1).dx * width - 13;
+      for (final line in [
+        'Your lessons.',
+        'Booked and paid.',
+        'All in one place.',
+      ]) {
+        expect(
+          t.getRect(find.text(line)).right,
+          lessThan(ball - 4),
+          reason: '$line at $width',
+        );
+      }
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testOn(TargetPlatform.iOS, 'sign in screen matches the design copy', (
     t,
   ) async {
@@ -113,9 +140,9 @@ void main() {
     await app.pump(t);
     for (final s in [
       'Your lessons.',
-      'Your business.',
-      'Full control.',
-      'Book more lessons, get paid for every one, and grow what you earn.',
+      'Booked and paid.',
+      'All in one place.',
+      'Find a coach and book. Or teach, and get paid for every lesson.',
       'Sign in or create an account',
       'New student or coach? Start with Google or Apple.',
       'Had the old HiCoach app? Sign in the same way as before.',
@@ -249,8 +276,8 @@ void main() {
       expect(rallyBallAt(painter().rally.value), rallyBallAt(1));
       for (final s in [
         'Your lessons.',
-        'Your business.',
-        'Full control.',
+        'Booked and paid.',
+        'All in one place.',
         'Continue with Google',
         'Continue with Apple',
         'Sign in with email',
