@@ -195,6 +195,12 @@ module Payments
         batch = purchase.credit_batch.lock!
         next unless untouched?(payment, purchase, lesson, now: now)
 
+        # The purchase goes, but the months in between counted its money as credit, and its fee as earned.
+        { "was_credit" => purchase.coach_cents, "was_fee" => purchase.charged_cents - purchase.coach_cents }.each do |kind, cents|
+          [ [ -cents, purchase.created_at ], [ cents, Time.current ] ].each do |moved, at|
+            MoneyMove.create!(record_id: payment.id, kind: kind, cents: moved, moved_at: at)
+          end
+        end
         batch.destroy!
         purchase.reload.destroy!
         LeftOverPayment.find_by(card_payment_id: payment.id)&.destroy!

@@ -89,6 +89,7 @@ the people to ask.
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Switch off another approver's account | |
+| Read **Month**, HiCoach's own figures, and download them for the bookkeeper | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
