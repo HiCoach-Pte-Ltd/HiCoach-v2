@@ -29,6 +29,14 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
 
   def leave = GroupClasses::Leave.new(@class, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
 
+  # Below the page's own sentence, on hicoach.app and in the app.
+  def said_on_page(user = sarah)
+    line = GroupClasses::Page.new(GroupClass.find(@class.id), user, now: Time.current).money_back_line
+    lines = Student::App::ClassScreen.new(GroupClass.find(@class.id), user, now: Time.current).call.fetch(:lines)
+    assert_equal line ? 1 : 0, lines.join(" ").scan("already taken from your card").size
+    line
+  end
+
   def jobs
     ClassPaymentsJob.perform_now
     CardRefundsJob.perform_now
@@ -45,17 +53,58 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_empty CreditBatch.where(payer: sarah)
   end
 
+  # HiCoach records it as the place's payment only once the class is over, four days after Airwallex's line.
+  test "she comes to the class: the morning comparison with Airwallex's list finds the money, taken days before" do
+    @class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    payment = taken
+    @bank.transactions = [ Payments::Transaction.new(source_id: payment.intent_id, type: "PAYMENT", amount_cents: 6000, fee_cents: 248, currency: "SGD", at: Time.current) ]
+    travel_to t("2026-12-16 09:05")
+    2.times { jobs }
+    assert_equal [ "charged", 6000 ], payment.reload.values_at(:status, :charged_cents)
+
+    # Once a week the fees are looked at too, and a week of the list is read. This is one of the other days.
+    JobRun.finished!(BooksJob::FEES, at: t("2026-12-15 00:00"))
+    travel_to t("2026-12-18 09:43")
+    assert_no_error_reported { BooksJob.perform_now }
+  end
+
+  test "she gives up the place, and only then HiCoach hears of the money taken days before: the comparison finds it" do
+    intent = Payments::ClassApproval.new(@place, sarah, now: Time.current).start.fetch(:intent_id)
+    payment = CardPayment.find_by!(intent_id: intent)
+    payment.update!(status: "held", held_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 6000 ]
+    line = Payments::Transaction.new(source_id: intent, type: "PAYMENT", amount_cents: 6000, fee_cents: 248, currency: "SGD", at: Time.current)
+
+    travel_to t("2026-12-14 23:00")
+    leave
+    2.times { jobs }
+    assert_equal "returned", payment.reload.status
+    back = payment.card_refunds.sole
+    @bank.transactions = [ line, line.with(source_id: back.airwallex_id, type: "REFUND", amount_cents: -6000, fee_cents: 0, at: Time.current) ]
+    JobRun.finished!(BooksJob::FEES, at: t("2026-12-14 00:00"))
+    travel_to t("2026-12-16 07:43")
+    assert_no_error_reported { BooksJob.perform_now }
+  end
+
   test "she gives up the place in time: all of it goes back to her card, once, and she is told" do
     payment = taken
     jobs
     assert_empty sent_back, "the place is still hers"
-    assert_equal "The place is cancelled. Daniel has been told. The S$60 already taken from your card goes back to it.", leave
+    assert_equal "The place is cancelled. Daniel has been told.", leave, "the page under it says the rest"
+    assert_equal "The S$60 already taken from your card goes back to it.", said_on_page
     assert_equal "The S$60 already taken from your card goes back to it", Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).call
     spent = -> { Admin::Students::Page.new(User.find(sarah.id), now: Time.current).spent_cents }
     before = spent.call
     assert_all_back(payment)
     assert_equal "S$60 charged to your card, S$60 is going back", Student::PaymentLine.new(@place.reload, sarah).call
     assert_equal before, spent.call, "it was never spent"
+    @bank.refund_becomes(CardRefund.last.airwallex_id, "SETTLED")
+    CardRefundsJob.perform_now
+    assert_equal "The S$60 already taken from your card went back to it.", said_on_page
+    travel_to t("2026-12-17 08:00")
+    assert_equal "The S$60 already taken from your card went back to it.", said_on_page, "after the class too"
+    assert_nil said_on_page(users(:marcus))
     assert_includes Admin::ClassPlaceMoney.new(GroupClassPlace.find(@place.id)).lines.map(&:label), "Left over, goes back to the card"
   end
 
@@ -84,6 +133,25 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     GroupClasses::Cancel.new(daniel, @class, reason: "other", scope: "this_class", now: Time.current, note: "Court closed").call
     assert_match(/Nobody is charged\..*The S\$60 already taken from your card goes back to it\.\z/, GroupClasses::Page.new(@class.reload, sarah, now: Time.current).intro)
     assert_all_back(payment)
+  end
+
+  test "she gives it up and then the coach cancels the class: the page still says it, once" do
+    taken
+    leave
+    GroupClasses::Cancel.new(daniel, @class, reason: "other", scope: "this_class", now: Time.current, note: "Court closed").call
+    page = GroupClasses::Page.new(@class.reload, sarah, now: Time.current)
+    assert_includes page.intro, "The S$60 already taken from your card goes back to it."
+    assert_nil page.money_back_line
+  end
+
+  test "the refund didn't go through and staff settled it another way: nothing more is promised" do
+    taken
+    leave
+    jobs
+    CardRefund.last.update!(status: "failed", failure_reason: "refused")
+    assert_equal "The S$60 already taken from your card goes back to it.", said_on_page, "staff send it again"
+    CardRefund.last.update!(settled_at: Time.current, settled_by: users(:marcus), settled_note: "Paid by PayNow")
+    assert_nil said_on_page
   end
 
   test "the place is given up because it has no hold: it goes back, and the email doesn't say that nothing was charged" do
@@ -174,6 +242,26 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     end
   end
 
+  test "her bank decided twice, once for her and once for HiCoach: staff read only what it gave her" do
+    payment = taken
+    { "dst_1" => [ "LOST", 2000 ], "dst_2" => [ "WON", 4000 ] }.each do |id, (status, cents)|
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    leave
+    assert_match(/\AThe bank gave Sarah S\$20 of this payment back .* S\$40 is still Sarah's/, LeftOverPayment.open.sole.bank_note)
+  end
+
+  test "money taken for a lesson where it was only to be held isn't sent back by this: staff have it" do
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: PaymentCard.find_by!(user: sarah), amount_cents: 8000, charged_cents: 8000,
+                                  status: "released", intent_id: "int_lesson", settled_at: Time.current)
+    LeftOverPayment.record(payment, 8000, LeftOverPayment::ONLY_HELD)
+    jobs
+    assert_empty sent_back
+    assert_equal [ payment ], LeftOverPayment.open.map(&:card_payment)
+  end
+
   test "marked settled by staff first: it isn't sent; on its way to the card first: it can't be marked" do
     taken
     LeftOverPayment.sole.settle(by: users(:nina))
@@ -199,6 +287,18 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     # Given up a second time, only the new hold is let go: the S$60 of before isn't promised again.
     travel 1.hour
     assert_equal "The place is cancelled. Daniel has been told.", GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
+  end
+
+  test "she joins again after it went back, and the coach cancels the class: the S$60 of before isn't promised again" do
+    payment = taken
+    leave
+    assert_all_back(payment)
+    @place.reload.update!(status: "confirmed", cancelled_at: nil)
+    travel 1.hour
+    GroupClasses::Cancel.new(daniel, @class.reload, reason: "other", scope: "this_class", now: Time.current, note: "Court closed").call
+    intro = GroupClasses::Page.new(@class.reload, sarah, now: Time.current).intro
+    assert_match(/Nobody is charged\./, intro)
+    assert_no_match(/goes back/, intro)
   end
 
   test "she joins again after it went back, and the card says no at the end of the class: her page and History name what is still to pay" do

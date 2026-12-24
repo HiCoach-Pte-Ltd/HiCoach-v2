@@ -98,7 +98,7 @@ class WebPageScriptsTest < BrowserTest
     lisa_with_a_card
     CoachStudent.create!(coach_profile: daniel, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
     with_payments do |fake|
-      params = ActionController::Parameters.new(student: { learner_id: learners(:chloe).id, payer_id: lisa.id }, starts_at: "2026-12-16T08:00:00+08:00",
+      params = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00",
                                                 duration_minutes: 60, repeats: false, place_chosen_by: "coach", location_name: "Condo court",
                                                 court_booker: "student")
       link = "/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}"
@@ -323,5 +323,35 @@ class WebPageScriptsTest < BrowserTest
     find("label", text: "Me, Marcus").click
     2.times { find(".web-who-children summary").click }
     assert find(me, visible: :all).checked?
+  end
+
+  test "a lesson link's place that was typed and not picked: Accept waits, and never books the place picked before" do
+    lisa_with_a_card
+    params = ActionController::Parameters.new(
+      student: { new: true }, starts_at: "2026-12-17T08:00:00+08:00",
+      duration_minutes: 60, repeats: false, place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    link = LessonLinks::Create.new(daniel, params, now: Time.current).call
+    page = "/l/#{link.display_code}"
+    with_places do
+      open_page(page)
+      find("#place-input").set("kallang tennis")
+      assert_selector "#place-list button"
+      click_button "Accept"
+      assert_selector "#place-status", text: "Type the place, then pick it from the suggestions."
+      assert_equal "kallang tennis", find("#place-input").value
+      next_page { find("#place-list button").click }
+
+      click_button "Change"
+      find("#place-input").set("kallang riverside")
+      click_button "Accept"
+      assert_selector "#place-status", text: "Pick the place from the suggestions, or clear what you typed to keep Kallang Tennis Centre."
+      assert_equal 0, times_sent("POST #{page}/confirm")
+
+      find("#place-input").set("")
+      next_page { click_button "Accept" }
+      assert_text "Your lesson is booked"
+      assert_equal "Kallang Tennis Centre", link.first_lesson.reload.location_name
+    end
   end
 end

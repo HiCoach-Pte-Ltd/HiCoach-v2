@@ -31,6 +31,10 @@ module Waivable
       !Credits::AfterPayment.unpaid?(lesson, now: now)
   end
 
+  # What was given back stays as it is while the payer's bank has the lesson's payment: unused, it is taken from them until
+  # the money is back (Payments::CreditGivenBack).
+  def waiver_with_the_bank? = waived_minutes.present? && Payments::CreditGivenBack.bank_has?(lesson)
+
   def waiver_steps
     Waivers.steps(waivable_max_minutes)
   end

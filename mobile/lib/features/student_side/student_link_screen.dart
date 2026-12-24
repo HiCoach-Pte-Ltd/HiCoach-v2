@@ -115,6 +115,21 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
 
   Future<void> _accept(LinkAccept accept, PlaceFieldController place) async {
     if (_sending) return;
+    // Another place typed over the picked one isn't picked: the link still has
+    // the first, which Accept would book.
+    if (accept.place case LinkPlace(search: true, picked: final picked?)
+        when place.name.isNotEmpty && place.placeId == null) {
+      setState(
+        () => _refusal = (
+          message:
+              'Pick the place from the suggestions, or clear what you typed to '
+              'keep ${picked.name}.',
+          code: null,
+          webUrl: null,
+        ),
+      );
+      return;
+    }
     setState(() {
       _sending = true;
       _refusal = null;
