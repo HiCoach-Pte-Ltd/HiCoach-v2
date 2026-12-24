@@ -22,7 +22,7 @@ for him.
 ## Start here: what needs your answer
 
 **Answered on 24 Dec 2026.** In the morning Joshua wrote "Yes to p26 and start the test build. All as recommended." At 12:04 pm he wrote "Put them all in". Together
-they settle every question that had a recommendation, except the 78 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
+they settle every question that had a recommendation, except the 79 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
 also covers the two repairs of the website (#1362 and #1354, both live) and the finished changes that waited for one yes: #1108, #1180, #1109, #1277, #1099,
 #1141, #1142, #1327, #1236, #1471, #1465 and #1581.
 
@@ -49,10 +49,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 75 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 76 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M242 to M244, M246, M247, M250, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
+- New since the last list: M242 to M244, M246, M247, M250, P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -126,6 +126,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Number | The question | Recommended |
 |---|---|---|
 | Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
+| P57 | Dan asks his bank to take back what he paid for his child's lesson. Does the child's other parent read that? | No, only that Dan's card was charged |
 | P53 | Two parents separate. May one leave a child, and may staff remove one? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
@@ -1900,6 +1901,11 @@ All of these are merged, except where it says "not merged yet".
   It is in (#1827).
 - **P56. What a coach earned with a lesson.** Once a lesson is over, its page says "S$90 charged to Grace's card", and not where S$4.24 went. Add "You earned
   S$85.76 after HiCoach's S$4.24 fee."? Recommended: yes. It is in (#1823). S569 says when the line is left out.
+- **P57. What a child's other parent reads about the payment.** Dan pays S$130 for Mia's lesson with his card, and Lisa is Mia's other parent. Dan then asks his bank
+  to take the money back. On the lesson's page Lisa now reads "S$130 charged to Dan's card, S$130 taken back by the bank". So she learns about something
+  between Dan, his bank and HiCoach. The same goes for money that Dan's bank took early and that paid for nothing: before the lesson Lisa also reads
+  "HiCoach is asked to settle the other S$80". Recommended: Lisa reads only "S$130 charged to Dan's card", and Dan goes on reading all of it. No amount changes.
+  Nothing is changed until you answer.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
