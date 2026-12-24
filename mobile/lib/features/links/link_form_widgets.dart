@@ -1,9 +1,12 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 
 /// A titled group of fields on New lesson and the group class form.
 class LinkSection extends StatelessWidget {
@@ -138,10 +141,56 @@ class LinkNotice extends StatelessWidget {
           // (Joshua, 9 Dec 2026).
           if (danger) Icon(Symbols.block_rounded, size: 18, color: color),
           Expanded(
-            child: Text(text, style: HiCoachText.label.copyWith(color: color)),
+            // It comes and goes with what is picked above it.
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                text,
+                style: HiCoachText.label.copyWith(color: color),
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Why the time or the price couldn't be checked, with the way on: "Set your
+/// rate" for a sport that has none yet, else "Try again".
+class LinkCheckFailed extends StatelessWidget {
+  const LinkCheckFailed({
+    super.key,
+    required this.error,
+    required this.onRetry,
+  });
+
+  final Object? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = this.error;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            error is ApiError ? error.message : "Couldn't check this time.",
+            style: HiCoachText.label.copyWith(color: context.colors.danger),
+          ),
+        ),
+        if (error is ApiError && error.code == 'rate_needed')
+          TextButton(
+            onPressed: () async {
+              await context.push(Routes.fromSettings(Routes.setupRate));
+              if (context.mounted) onRetry();
+            },
+            child: const Text('Set your rate'),
+          )
+        else
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
     );
   }
 }

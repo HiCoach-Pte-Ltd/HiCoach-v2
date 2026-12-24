@@ -5,7 +5,10 @@ require "support/v1_database"
 class Import::V1::CreditTest < ActiveSupport::TestCase
   include V1Database::Connected
 
-  def import(**options) = Import::V1::Run.call(write: true, **options)
+  # The made-up v1's lessons to come are in March 2027, and Tom's credit moves over with his.
+  NOW = Time.utc(2027, 3, 1, 4)
+
+  def import(**options) = travel_to(NOW) { Import::V1::Run.call(write: true, **options) }
 
   def where(v1_table, name) = V1Import.find_by!(v1_table: v1_table, v1_id: V1Database.id(name))
 

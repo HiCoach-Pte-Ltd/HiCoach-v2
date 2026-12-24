@@ -7,7 +7,7 @@ Before you paste:
 
 - **Google Calendar.** Keep that line only if Google has approved the calendar connection by then (section E of
   `joshua-steps.md`).
-- **"Your account and lessons come with you"** is true only once the move on cutover night has gone well. The texts go
+- **"Coming from the old app?"** The line under it is true only once the move on cutover night has gone well. The texts go
   live with the release, so check it before you press release.
 - **Sports in the keywords.** Keep one only if a coach on HiCoach teaches it on the day.
 - **The age of 18 isn't in the texts yet.** Only after your yes to Q17 (`docs/decisions-to-check.md`), and once the app asks
@@ -45,7 +45,7 @@ Apple already searches the name and the subtitle, so their words aren't repeated
 Find a coach in Singapore, pick a time they have open, and keep your lessons, packages and messages in one app.
 ```
 
-**What's New in This Version** (670 of 4,000)
+**What's New in This Version** (761 of 4,000)
 
 ```text
 HiCoach is rebuilt from the start.
@@ -65,10 +65,10 @@ Coaches
 - Mark a holiday and see which lessons it changes first.
 - See your earnings and withdraw them to your bank account.
 
-Your account and lessons come with you.
+Coming from the old app? Sign in the way you did before. Your account, your lessons and any lesson credit you have left are there.
 ```
 
-**Description** (1,130 of 4,000)
+**Description** (1,154 of 4,000)
 
 ```text
 HiCoach is for sports lessons in Singapore, for students, parents and coaches.
@@ -76,7 +76,7 @@ HiCoach is for sports lessons in Singapore, for students, parents and coaches.
 STUDENTS AND PARENTS
 - Find a coach by sport and area, and see their rate before you book.
 - Pick from the times your coach has open, for yourself or your child.
-- Pay by card, or buy a package of hours and use it lesson by lesson.
+- Pay with a card issued in Singapore, or buy a package of hours and use it lesson by lesson.
 - Join a group class.
 - See your coming lessons, and ask to move one or cancel it.
 - Message your coach.
@@ -113,7 +113,7 @@ You need an account to use the app. Parents book lessons for their children.
 Find a coach in Singapore, book lessons, and run your coaching in one app.
 ```
 
-**What's new** (369 of 500)
+**What's new** (460 of 500)
 
 ```text
 HiCoach is rebuilt from the start.
@@ -122,10 +122,10 @@ Students and parents: find a coach, book from their open times, join a group cla
 
 Coaches: a new schedule, lesson requests with an alert, links for lessons, classes and packages, holidays, and withdrawals to your bank account.
 
-Your account and lessons come with you.
+Coming from the old app? Sign in the way you did before. Your account, your lessons and any lesson credit you have left are there.
 ```
 
-**Full description** (1,094 of 4,000)
+**Full description** (1,118 of 4,000)
 
 Apple's description above, with two lines changed, because the Android app has no Apple Calendar:
 
@@ -135,7 +135,7 @@ HiCoach is for sports lessons in Singapore, for students, parents and coaches.
 STUDENTS AND PARENTS
 - Find a coach by sport and area, and see their rate before you book.
 - Pick from the times your coach has open, for yourself or your child.
-- Pay by card, or buy a package of hours and use it lesson by lesson.
+- Pay with a card issued in Singapore, or buy a package of hours and use it lesson by lesson.
 - Join a group class.
 - See your coming lessons, and ask to move one or cancel it.
 - Message your coach.

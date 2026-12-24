@@ -42,10 +42,11 @@ module Admin
 
     # What making the lesson longer can do to it (CardHoldsJob: the hold that is too small is let go, and a new one is
     # tried), said on the form before staff save. Nil when no card pays for a longer one or none can say no: payments
-    # off, credit or a code pays for all of it, no saved card, the longest length, money already taken (check_not_paid!),
-    # or a lesson from the old app that goes ahead whatever the card says.
+    # off, credit or a code pays for all of it, the longest length, money already taken (check_not_paid!),
+    # or a lesson from the old app that goes ahead whatever the card says. With no saved card: no_card_line.
     def self.longer_line(lesson, now:)
-      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last && Payments::PlaceHold.card_for(lesson.payer)
+      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last
+      return no_card_line(lesson, now: now) unless Payments::PlaceHold.card_for(lesson.payer)
       return unless Lessons::Payment.new(lesson, now: now).card_cents.positive?
 
       held = lesson.card_payments.find_by(status: "held")
@@ -60,8 +61,36 @@ module Admin
       "#{Copy.money(held.amount_cents)} is held on #{card} now. A longer lesson that costs more needs a bigger hold. If the card says no, #{no}."
     end
 
+    # For a lesson that needs no card as it is, because credit or a code pays for all of it: what a card would have to pay
+    # for each longer length, and when CardHoldsJob then cancels it. Nil when every length is paid for too, and where
+    # CardHoldsJob does something else: a payer never set up to pay by card is left alone, a coach-confirmed week goes
+    # out as a link.
+    def self.no_card_line(lesson, now:)
+      payer = lesson.payer
+      return unless payer && (payer.airwallex_customer_id || payer.moved_from_v1?)
+      return if lesson.card_payments.any? || Lessons::Payment.new(lesson, now: now).card_cents.positive?
+      return if Series::WeekAsLink.for?(lesson) || Payments::CardGrace.paid_at_once?(lesson)
+
+      longer = Lesson.find(lesson.id) # changed here only, never saved
+      parts = LENGTHS.select { _1 > lesson.duration_minutes }.filter_map do |minutes|
+        longer.ends_at = longer.starts_at + minutes.minutes
+        cents = Lessons::Payment.new(longer, now: now, credit: Credits::Settle.would_hold(longer, now: now)).card_cents
+        "#{Copy.money(cents)} for #{Copy.duration(minutes)}" if cents.positive?
+      end
+      return if parts.empty?
+
+      deadline = Payments::PlaceHold.deadline(lesson)
+      cancelled = now < deadline ? "on #{Copy.day_time(deadline)}, unless they add a card before" : "within 5 minutes, unless they add a card first"
+      "#{payer.name} has no card, so the card's part of a longer lesson can't be held: #{parts.to_sentence(last_word_connector: " and ")}. " \
+        "It is then cancelled #{cancelled}. A new day or time changes when."
+    end
+
+    # The lesson's day, start and minutes as the form shows them: "2026-12-19 11:00 60". It goes along with the form (seen:),
+    # so a page from before somebody moved the lesson can't put the old time or length back.
+    def self.shown(lesson) = "#{lesson.starts_at.in_time_zone.strftime('%Y-%m-%d %H:%M')} #{lesson.duration_minutes}"
+
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
-                   place_session: nil, location_detail: nil)
+                   place_session: nil, location_detail: nil, seen: nil)
       @lesson = lesson
       @by = by
       @now = now
@@ -72,14 +101,15 @@ module Admin
       @ticket = place_ticket.to_s.presence
       @session = place_session
       @detail = location_detail
+      @seen = seen
     end
 
     # The LessonChange.
     def call
-      raise Refused, "Write why the lesson is changed." if @reason.empty?
-      raise Refused, "Keep the reason under #{REASON_MAX} characters." if @reason.length > REASON_MAX
-      raise Refused, "Pick a length from the list." if @minutes && !LENGTHS.include?(@minutes)
-      raise Refused, "Pick this lesson, or this and later lessons." unless SCOPES.include?(@scope)
+      raise Refused.new("Write why the lesson is changed.", field: :reason) if @reason.empty?
+      raise Refused.new("Keep the reason under #{REASON_MAX} characters.", field: :reason) if @reason.length > REASON_MAX
+      raise Refused.new("Pick a length from the list.", field: :minutes) if @minutes && !LENGTHS.include?(@minutes)
+      raise Refused.new("Pick this lesson, or this and later lessons.", field: :scope) unless SCOPES.include?(@scope)
 
       # Before the coach's lock: picking the place can mean asking Google.
       pick = Places::Chosen.read(coach, @ticket, now: @now, session: @session, tiers: @lesson.surcharge_tiers) if @ticket
@@ -87,13 +117,14 @@ module Admin
       change = CoachLock.with(coach) do
         @lesson.reload
         check_lesson!
+        check_seen!
         was = snapshot(@lesson)
         new_start = @starts_at || @lesson.starts_at
         new_minutes = @minutes || @lesson.duration_minutes
         moves = new_start != @lesson.starts_at
         lengthens = new_minutes != @lesson.duration_minutes
-        raise Refused, "Change the day, time, length or place." unless moves || lengthens || pick
-        raise Refused, "Pick a time that hasn't passed." if moves && new_start <= @now
+        raise Refused.new("Change the day, time, length or place.", field: :date) unless moves || lengthens || pick
+        raise Refused.new("Pick a time that hasn't passed.", field: :date) if moves && new_start <= @now
         check_not_paid! if lengthens
 
         @skipped = []
@@ -126,6 +157,13 @@ module Admin
       raise Refused, "This lesson isn't part of a running weekly lesson, so only it can be changed."
     end
 
+    def check_seen!
+      return if @seen.nil? || @seen == self.class.shown(@lesson)
+
+      raise Refused, "This lesson was changed while the page was open. It is now on #{Copy.day_time(@lesson.starts_at)}, " \
+                     "#{Copy.duration(@lesson.duration_minutes)} long. Your change wasn't made: check the page, then send it again."
+    end
+
     # Money taken early pays for the lesson as it was booked, and nothing more is taken for it or given back
     # (Payments::TakenEarly): for another length the lesson is cancelled, which gives it back as credit.
     def check_not_paid!
@@ -141,7 +179,7 @@ module Admin
     def check_within_a_week!(new_start)
       return if Coach::SeriesChangeOptions.offset_minutes(@lesson, new_start)
 
-      raise Refused, 'This and later lessons can move by less than a week. To move only this one, pick "This lesson only".'
+      raise Refused.new('This and later lessons can move by less than a week. To move only this one, pick "This lesson only".', field: :date)
     end
 
     # Before the change, which would else decline a request for the very time staff pick as taken by someone else.
@@ -193,7 +231,9 @@ module Admin
 
     def place!(pick)
       params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
-      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true).call
+      edit = Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true)
+      edit.call
+      @new_charge = edit.new_charge
     rescue ::Requests::Refused => e
       raise Refused, e.message
     end
@@ -220,7 +260,8 @@ module Admin
 
     def tell(record)
       data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601), closed_requests: @closed.size,
-               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] } }
+               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] },
+               **@new_charge.to_h }
       [ coach.user, @lesson.payer, *@closed.flat_map { Reschedules::Answer.told(_1) } ].compact.uniq.each do |user|
         Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
       end

@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:dio/dio.dart';
 import 'package:hi_coach/core/api/api_error.dart';
+import 'package:material_ui/material_ui.dart' show Scrollable;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -85,6 +88,76 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(store.clears, 1);
     expect(app.adapter.requests, isEmpty);
+  });
+
+  // The old app had this app's id, so its storage is still on the phone.
+  group('something else kept under the names the app reads:', () {
+    for (final junk in [
+      '',
+      '{"a":1}',
+      '[1]',
+      'null',
+      'old\nvalue',
+      '\u4ee4\u724c',
+    ]) {
+      Future<TestApp> start(
+        WidgetTester t,
+        ResponseBody Function(RequestOptions) reply, {
+        String? token,
+      }) async {
+        final app = TestApp(
+          token: token ?? junk,
+          android: true,
+          appVersion: '2.0.0',
+          reply: reply,
+        );
+        for (final store in [
+          app.lastSide,
+          app.lastArea,
+          app.lastLogin,
+          app.lastHome,
+          app.lastSchedule,
+          app.referrerRead,
+          app.fullScreenAsked,
+        ]) {
+          await store.write(junk);
+        }
+        await app.pump(t);
+        return app;
+      }
+
+      testWidgets('${jsonEncode(junk)} shows Sign in, once', (t) async {
+        final app = await start(t, (_) => errorReply(401, 'unauthorized'));
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
+      });
+
+      testWidgets('${jsonEncode(junk)} beside a good sign-in opens Home, and '
+          'with no signal offers a retry', (t) async {
+        var online = false;
+        await start(
+          t,
+          token: 'saved',
+          (o) => online ? jsonReply(200, {'user': userJson()}) : offline(o),
+        );
+        expect(find.text("Can't reach HiCoach right now."), findsOneWidget);
+        online = true;
+        await t.tap(find.text('Try again'));
+        await t.pumpAndSettle();
+        expect(find.text('Home'), findsOneWidget);
+      });
+    }
+
+    testWidgets(
+      "a token no request can carry isn't kept, and nothing is sent",
+      (t) async {
+        final app = TestApp(token: 'old\ntoken', reply: offline);
+        await app.pump(t);
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
+        expect(app.adapter.requests, isEmpty);
+      },
+    );
   });
 
   testWidgets('a 401 while restoring clears the token once', (t) async {
@@ -254,6 +327,109 @@ void main() {
     });
   });
 
+  group('a sign-in that ran out', () {
+    const said = 'test message for sign_in_ran_out';
+
+    testWidgets('is said at launch', (t) async {
+      final app = TestApp(
+        token: 'saved',
+        reply: (_) => errorReply(401, 'sign_in_ran_out'),
+      );
+      await app.pump(t);
+
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(said), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+    });
+
+    // Signed in on a lesson's page, opened over Home or gone to, then the
+    // 30 days run out and [login] signs in.
+    Future<TestApp> signInAgain(
+      WidgetTester t, {
+      required String login,
+      bool opened = true,
+      bool web = false,
+    }) async {
+      var over = false;
+      final app = TestApp(
+        token: 'tok',
+        web: web,
+        reply: (o) => over && o.path != '/api/v1/sessions'
+            ? errorReply(401, 'sign_in_ran_out')
+            : switch (o.path) {
+                '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+                '/api/v1/sessions' => jsonReply(201, {
+                  'token': 'new',
+                  'user': {...userJson(), 'id': login},
+                }),
+                '/api/v1/coach/lessons/7' => jsonReply(
+                  200,
+                  readExample('coach_lesson'),
+                ),
+                _ => errorReply(404, 'not_found'),
+              },
+      );
+      await app.pump(t);
+      final router = app.container.read(routerProvider);
+      if (opened) {
+        router.push(Routes.lesson('7')).ignore();
+      } else {
+        router.go(Routes.lesson('7'));
+      }
+      await t.pumpAndSettle();
+
+      over = true;
+      final call = app.container
+          .read(apiClientProvider)
+          .get('/api/v1/coach/schedule')
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      await t.pumpAndSettle();
+      expect(await call, isA<ApiError>());
+      expect(find.text(said), findsOneWidget);
+
+      over = false;
+      final signIn = app.container
+          .read(sessionControllerProvider.notifier)
+          .signInWithEmail('daniel@example.sg', 'secret');
+      await t.pumpAndSettle();
+      await signIn;
+      await t.pumpAndSettle();
+      return app;
+    }
+
+    String at(TestApp app) =>
+        app.container.read(routerProvider).state.uri.toString();
+
+    for (final opened in [true, false]) {
+      testWidgets('goes back to the screen that was open '
+          '(${opened ? 'over Home' : 'by its address'})', (t) async {
+        final app = await signInAgain(
+          t,
+          login: userJson()['id']! as String,
+          opened: opened,
+        );
+        expect(at(app), Routes.lesson('7'));
+        expect(find.text(said), findsNothing);
+      });
+    }
+
+    testWidgets('goes back in a browser that was refreshed before', (t) async {
+      t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+      addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+      final app = await signInAgain(
+        t,
+        login: userJson()['id']! as String,
+        web: true,
+      );
+      expect(at(app), Routes.lesson('7'));
+    });
+
+    testWidgets('opens Home for somebody else who signs in', (t) async {
+      final app = await signInAgain(t, login: 'somebody-else');
+      expect(at(app), Routes.home);
+    });
+  });
+
   group('sign out', () {
     testWidgets('from Account calls DELETE and clears the token', (t) async {
       final app = TestApp(
@@ -267,7 +443,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -291,7 +471,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -317,7 +501,11 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
+      await t.scrollUntilVisible(
+        find.text('Sign out'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();

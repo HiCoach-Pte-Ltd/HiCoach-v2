@@ -2,10 +2,10 @@
 <h1 class="admin-title">Reported reviews</h1>
 
 <nav class="admin-tabs" aria-label="Review reports">
-  <%= link_to admin_reviews_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_reviews_path(view: "reported"), open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
+  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
 </nav>
 
 <% if @view == "reported" %>
@@ -31,7 +31,7 @@
           <td><%= link_to review.coach_profile.user.name, admin_coach_path(review.coach_profile, anchor: "reviews"), class: "admin-review-author" %></td>
           <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
           <td>
-            <%= sg_time(report.created_at) %>, by <%= render "admin/shared/person", user: report.reporter %>
+            <%= sg_time(report.created_at) %>, by <%= person_link report.reporter, class: "admin-review-author" %>
             <p class="admin-text admin-review-reason"><%= report.reason || "No reason given" %></p>
           </td>
           <td>
@@ -47,4 +47,5 @@
     </tbody>
   </table>
   </div>
+  <%= page_links(@reports) { |page| admin_reviews_path(view: @view, page: page) } if @view == "dealt_with" %>
 <% end %>

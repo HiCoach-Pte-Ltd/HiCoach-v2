@@ -7,10 +7,11 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:hi_coach/features/payments/wallet_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, FilledButton, TextButton, ValueKey;
+    show AlertDialog, FilledButton, SizedBox, TextButton, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -99,6 +100,8 @@ Future<void> openWallet(WidgetTester t, TestApp app) async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   test('the example parses', () {
     final wallet = Wallet.fromJson(_example('coach_wallet'));
     expect(wallet.availableCents, 139956);
@@ -129,10 +132,14 @@ void main() {
   });
 
   test('a wallet with a field missing or of the wrong kind is refused', () {
-    // All but owed_line, disagreed_line and unpaid_line, which a backend from before them
-    // doesn't send.
+    // All but the lines a backend from before them doesn't send.
     for (final key in _example('coach_wallet').keys.where(
-      (key) => !{'owed_line', 'disagreed_line', 'unpaid_line'}.contains(key),
+      (key) => !{
+        'owed_line',
+        'disagreed_line',
+        'unpaid_line',
+        'moved_credit_line',
+      }.contains(key),
     )) {
       final json = _example('coach_wallet')..remove(key);
       expect(() => Wallet.fromJson(json), throwsFormatException, reason: key);
@@ -261,6 +268,28 @@ void main() {
     expect(find.text('Thu 10 Dec'), findsNothing);
   });
 
+  testPhone('Pending stands beside Available, and under it from the same edge '
+      'when the amounts are too big', (t) async {
+    Offset at(String label) => t.getTopLeft(find.text(label));
+    await openWallet(t, walletApp());
+    expect(at('Pending').dy, at('Available').dy);
+    expect(at('Pending').dx, greaterThan(at('Available').dx));
+
+    t.view.physicalSize = const Size(320, 2400);
+    final json = _example('coach_wallet')
+      ..['available_cents'] = 123456789
+      ..['pending_cents'] = 9876543;
+    final app = walletApp(
+      replies: {('GET', _wallet): (_) => jsonReply(200, json)},
+    );
+    await t.pumpWidget(const SizedBox());
+    await openWallet(t, app);
+    expect(at('Pending').dy, greaterThan(at('Available').dy));
+    expect(at('Pending').dx, at('Available').dx);
+    expect(t.getTopLeft(find.text(r'S$98,765.43')).dx, at('Available').dx);
+    expect(t.takeException(), isNull);
+  });
+
   testPhone('with nothing pending and nothing on the way it says when money '
       'can be withdrawn', (t) async {
     final json = _empty();
@@ -380,13 +409,37 @@ void main() {
     expect(find.text(line), findsOneWidget);
   });
 
+  testPhone('credit from the old app is said on the page, not on withdrawing', (
+    t,
+  ) async {
+    const line = 'Credit from the old app adds nothing to your wallet.';
+    final json = _example('coach_wallet')
+      ..['moved_credit_line'] = line
+      ..['notice'] = null;
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text(line), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, r'Withdraw S$1,399.56'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(line),
+      ),
+      findsNothing,
+    );
+  });
+
   testPhone('a wallet from a backend without the owed line still shows', (
     t,
   ) async {
     final json = _example('coach_wallet')
       ..remove('owed_line')
       ..remove('disagreed_line')
-      ..remove('unpaid_line');
+      ..remove('unpaid_line')
+      ..remove('moved_credit_line');
     await openWallet(
       t,
       walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),

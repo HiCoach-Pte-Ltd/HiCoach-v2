@@ -102,6 +102,8 @@ void main() {
     testPhone('can sign out, as when it is the wrong account', (t) async {
       final app = sidesApp([]);
       await app.pump(t);
+      // The test font is wider than ours, so the button is further down.
+      await t.ensureVisible(find.text('Sign out'));
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
@@ -255,6 +257,23 @@ void main() {
       await t.pumpAndSettle();
       expect(shown(), darkStatusBar);
     });
+  });
+
+  // Seen on Android, 23 Dec 2026: dark on dark on Home, Schedule and Wallet.
+  testPhone("a coach reads the clock over every tab's dark top", (t) async {
+    final app = sidesApp(['coach']);
+    await app.pump(t);
+    for (var tab = 0; tab < 5; tab++) {
+      app.container.read(routerProvider).go(Routes.forTab(tab));
+      await t.pumpAndSettle();
+      expect(
+        t.binding.renderViews.first.debugLayer!.find<SystemUiOverlayStyle>(
+          const Offset(10, 5),
+        ),
+        lightStatusBar,
+        reason: Routes.forTab(tab),
+      );
+    }
   });
 
   group('someone who is both', () {

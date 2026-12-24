@@ -27,7 +27,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     request = anns
     answers = at_once(-> { Requests::TakeBack.new(ann, Lesson.find(request.id), now: now - 1).call },
                       -> { Requests::AcceptBooking.new(mia, request, now: now - 1).call }, -> { Requests::Lapse.new(now: now).call })
-    assert_equal [ :done, Copy.refusal("not_waiting"), :done ], answers
+    # In the order they finished, which can be any: who won is what the lesson says.
+    assert_equal({ :done => 2, Copy.refusal("not_waiting") => 1 }, answers.tally)
     assert_equal [ "cancelled", [ "request_withdrawn" ] ], [ anns.status, Cancellation.pluck(:reason) ]
     assert_books("2027-01-07 12:00")
     assert_empty @bank.captured
@@ -122,8 +123,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal UnpaidCharge.sole.paid_to ? [] : [ 8000 ], @bank.captured.map(&:last)
   end
 
-  def class_of_two(start = "2027-01-07 10:00")
-    params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: false, location_name: "Kallang Tennis Centre", capacity: 2,
+  def class_of_two(start = "2027-01-07 10:00", repeats: false)
+    params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
     GroupClasses::Create.new(@mia, ActionController::Parameters.new(params), now: now).call
   end
@@ -137,6 +138,17 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal [ 2, 2 ], [ group_class.reload.joined, @bank.held.size ]
     assert_books("2027-01-07 12:00")
     assert_equal 2, @bank.captured.size
+  end
+
+  test "two students join a weekly class for its last place every week at once, one away for a week: one is in, with no place that week" do
+    group_class = class_of_two(repeats: true)
+    joins(group_class, student("Cat")).call
+    [ @ann, @ben ].each { StudentHoliday.create!(learner: own(_1), set_by: _1, starts_on: "2027-01-14", ends_on: "2027-01-14") }
+    assert_equal [ 1, 2 ], at_once(joins(group_class, @ann), joins(group_class, @ben)).then { [ _1.count(:done), _1.size ] }
+    weeks = group_class.group_class_series.group_classes.order(:starts_at)
+    assert_equal [ 2, 1 ], weeks.first(2).map(&:joined)
+    assert_equal [ 2 ], weeks.drop(2).map(&:joined).uniq
+    assert_equal 2, @bank.held.size
   end
 
   test "the waiting list gives the last place as another student joins: the one in line gets it" do
@@ -221,5 +233,87 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_empty Lesson.where(status: "waiting_for_coach")
     assert_books("2027-01-07 12:00")
     assert_empty @bank.held
+  end
+
+  # Ann's package of 2 hours for S$190 renews once it is all booked, and she buys the same package by hand (spec, "A
+  # package that renews is paid once"). Whichever goes first, S$190 is taken once.
+  def anns_package_is_used_up
+    @package = package(2, 19_000)
+    @first = buy(@ann, @package, renew: true)
+    travel 1.minute
+    @bank.captured.clear
+    @link = PackageLink.create!(coach_profile: @mia, package: @package)
+    @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now).start[:intent_id]) if yield
+    travel 1.minute
+    book_for(@ann, "2027-01-07 10:00")
+    book_for(@ann, "2027-01-08 10:00")
+  end
+
+  def renews = -> { Packages::Renew.new(PackagePurchase.find(@first.id), now: now).call }
+  def buys = -> { Packages::Buy.new(PackageLink.find(@link.id), ann, now: now).call }
+
+  def assert_package_paid_once
+    assert_equal [ [ 19_000 ], [], 2 ], [ @bank.captured.map(&:last), @bank.held, PackagePurchase.paid.where(payer: @ann).count ]
+    PackageCreditsJob.perform_now
+    travel 1.hour
+    PackageCreditsJob.perform_now
+    assert_equal [ [ 19_000 ], [], [] ], [ @bank.captured.map(&:last), @bank.held, CardRefund.all.to_a ]
+  end
+
+  test "a package renews as the payment she approved by hand arrives, in either order: it is paid once" do
+    2.times do |i|
+      empty_the_database(but: [ Sport, Fee ])
+      Payments.gateway = @bank = Books::Bank.new
+      @mia = coach("Mia Seah", "mia-seah")
+      @ann = student("Ann")
+      anns_package_is_used_up { true }
+      @bank.approve(@open.intent_id)
+      arrives = -> { Packages::Buy.settle(PackagePurchase.find(@open.id), now: now) }
+      assert_equal [ :done, :done ], at_once(*[ renews, arrives ].rotate(i))
+      assert_package_paid_once
+      assert @open.reload.paid?
+    end
+  end
+
+  test "a package's renewal is asking the card as she presses Pay for it: the press is refused" do
+    anns_package_is_used_up { false }
+    assert_equal [ Copy.refusal("package_renewing"), :done ], as_the_card_is_held(renews, buys)
+    assert_package_paid_once
+  end
+
+  test "her press of Pay is asking the card as her last hours are booked and the package renews: it is paid once" do
+    @package = package(2, 19_000)
+    @first = buy(@ann, @package, renew: true)
+    @bank.captured.clear
+    @link = PackageLink.create!(coach_profile: @mia, package: @package)
+    travel 1.minute
+    last_hours = lambda do
+      travel 1.second
+      book_for(@ann, "2027-01-07 10:00")
+      book_for(@ann, "2027-01-08 10:00")
+      renews.call
+    end
+    # Her press is refused while the renewal is still going on, or once it is done.
+    refused, renewed = as_the_card_is_held(buys, last_hours).partition { _1 != :done }
+    assert_equal [ :done ], renewed
+    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_renewed") ], refused.sole
+    assert_package_paid_once
+    assert @first.reload.renewal.paid?
+  end
+
+  test "Mia accepts the request for her last hours as she buys the package by hand, and the renewal runs at once: it is paid once" do
+    @package = package(2, 19_000)
+    @first = buy(@ann, @package, renew: true)
+    @bank.captured.clear
+    @link = PackageLink.create!(coach_profile: @mia, package: @package)
+    travel 1.minute
+    book_for(@ann, "2027-01-08 10:00")
+    ask(@ann, "2027-01-07 10:00")
+    accept = lambda do
+      Requests::AcceptBooking.new(mia, Lesson.find_by!(payer: @ann, status: "waiting_for_coach"), now: now).call
+      renews.call
+    end
+    as_the_card_is_held(buys, accept)
+    assert_package_paid_once
   end
 end

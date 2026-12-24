@@ -10,8 +10,10 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -91,13 +93,12 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
     from: _from,
   );
 
-  void _leave() {
+  void _leave({bool sent = false}) {
     // Already sliding away: Close was tapped just as the answer landed, and
     // leaving again would close the lesson under it too.
     if (ModalRoute.of(context)?.isActive == false) return;
-    context.canPop()
-        ? context.pop()
-        : context.go(Routes.lesson(widget.lessonId));
+    final lesson = Routes.lesson(widget.lessonId);
+    sent ? leaveSaved(context, lesson) : leavePage(context, lesson);
   }
 
   // Another page shows other days, so the time chosen on this one goes.
@@ -189,16 +190,20 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) _leave();
+      if (mounted) _leave(sent: true);
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      if (neverSent(e) && mounted) {
+        // Nothing has changed: what was picked stays, to be sent again.
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
+        setState(() => _sending = false);
+        return;
+      }
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
@@ -242,7 +247,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
         about: lesson == null || widget.scope != SeriesScope.thisLesson
             ? null
             : 'Pick one time, or several for '
-                  '${_firstName(lesson.payerName ?? lesson.learnerName)} to '
+                  '${shortName(lesson.payerName ?? lesson.learnerName)} to '
                   'choose from.',
       ),
       fill: options != null
@@ -251,6 +256,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           ? _Failed(
               error: page.error!,
               onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
+              onLeave: _leave,
             )
           : CircularProgressIndicator(color: c.emerald700),
       footer: options == null
@@ -287,6 +293,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
             onWeek: _changeWeek,
             onPage: _openPage,
             onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
+            onLeave: _leave,
           ),
       ],
     );
@@ -303,7 +310,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
           return '${SgFormat.day(at)}, ${SgFormat.time(at)}';
         }(),
     ];
-    return '${_firstName(payer)} picks one: ${labels.join(' · ')}';
+    return '${shortName(payer)} picks one: ${labels.join(' · ')}';
   }
 }
 
@@ -311,10 +318,22 @@ bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
 /// The picker could not be read: the API's own words when it said something.
 class _Failed extends StatelessWidget {
-  const _Failed({required this.error, required this.onRetry});
+  const _Failed({
+    required this.error,
+    required this.onRetry,
+    required this.onLeave,
+  });
 
   final Object error;
   final VoidCallback onRetry;
+  final VoidCallback onLeave;
+
+  /// HiCoach answered that this lesson can't be moved (it has started, or a
+  /// new time is already waiting): it would say so again.
+  bool get _refused => switch (error) {
+    ApiError(:final status) => const {403, 404, 409, 422}.contains(status),
+    _ => false,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -338,7 +357,10 @@ class _Failed extends StatelessWidget {
               ),
             ),
             const SizedBox(height: HiCoachShape.space16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+            OutlinedButton(
+              onPressed: _refused ? onLeave : onRetry,
+              child: Text(_refused ? 'Back to the lesson' : 'Try again'),
+            ),
           ],
         ),
       ),
@@ -362,6 +384,7 @@ class _Picker extends ConsumerWidget {
     required this.onWeek,
     required this.onPage,
     required this.onRetry,
+    required this.onLeave,
   });
 
   final RescheduleOptions options;
@@ -382,6 +405,7 @@ class _Picker extends ConsumerWidget {
   final void Function(TakenWeek week, {required bool pickAnother}) onWeek;
   final void Function(DateTime first, {DateTime? day}) onPage;
   final VoidCallback onRetry;
+  final VoidCallback onLeave;
 
   // The day picked, or the lesson's own when this week has it, or the first with
   // hours.
@@ -401,7 +425,7 @@ class _Picker extends ConsumerWidget {
     final days = options.days;
     final shown = days.isEmpty ? null : _shown;
     final booked = SgFormat.toSingapore(lesson.startsAt);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final today = () {
       final t = SgFormat.toSingapore(ref.watch(clockProvider)());
       return DateTime.utc(t.year, t.month, t.day);
@@ -455,7 +479,9 @@ class _Picker extends ConsumerWidget {
               ),
             )
           else if (error != null)
-            _Failed(error: error!, onRetry: onRetry)
+            _Failed(error: error!, onRetry: onRetry, onLeave: onLeave)
+          else if (options.noHours)
+            _NoHours(onSet: onRetry)
           else
             _Times(
               options: options,
@@ -473,7 +499,7 @@ class _Picker extends ConsumerWidget {
               child: TakenWeeksSection(
                 weeks: chosen!.takenWeeks,
                 choices: weeks,
-                payerName: _firstName(lesson.payerName ?? lesson.learnerName),
+                payerName: shortName(lesson.payerName ?? lesson.learnerName),
                 onChanged: onWeek,
               ),
             ),
@@ -482,8 +508,6 @@ class _Picker extends ConsumerWidget {
     );
   }
 }
-
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 class _ScopeLine extends StatelessWidget {
   const _ScopeLine({required this.lead, required this.line});
@@ -568,10 +592,15 @@ class _Week extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Text(
-                range,
-                textAlign: TextAlign.center,
-                style: HiCoachText.caption.copyWith(color: c.grey),
+              // Said when the arrows change it.
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(
+                  range,
+                  textAlign: TextAlign.center,
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
               ),
             ),
             IconButton(
@@ -587,7 +616,6 @@ class _Week extends StatelessWidget {
           ],
         ),
         HcDayStrip(
-          label: range,
           days: [
             for (final d in days)
               HcDayStripDay(
@@ -605,6 +633,34 @@ class _Week extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A coach with no weekly hours has no time to pick on any day: says so, and
+/// opens the hours. [onSet] reads the times again on the way back.
+class _NoHours extends StatelessWidget {
+  const _NoHours({required this.onSet});
+
+  final VoidCallback onSet;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: HiCoachShape.space12,
+    children: [
+      Text(
+        "You haven't set your weekly hours yet, so there are no times to pick "
+        'here.',
+        style: HiCoachText.label.copyWith(color: context.colors.ink),
+      ),
+      OutlinedButton(
+        onPressed: () async {
+          await context.push(Routes.fromSettings(Routes.setupHours));
+          if (context.mounted) onSet();
+        },
+        child: const Text('Set your hours'),
+      ),
+    ],
+  );
 }
 
 class _Times extends StatelessWidget {
@@ -627,26 +683,26 @@ class _Times extends StatelessWidget {
     final c = context.colors;
     final slots = day.slots;
     final next = day.nextFree;
+    final heading = HcSectionLabel(
+      '${SgFormat.day(day.date)} · ${options.lengthLine}',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Expanded(
-              child: HcSectionLabel(
-                '${SgFormat.day(day.date)} · ${options.lengthLine}',
-              ),
+        if (slots.isEmpty)
+          heading
+        else
+          HcLabelAndValue(
+            oneStop: false,
+            gap: 0,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            label: heading,
+            value: Text(
+              'Crossed out: busy',
+              style: HiCoachText.caption.copyWith(color: c.grey),
             ),
-            if (slots.isNotEmpty)
-              Text(
-                'Crossed out: busy',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-          ],
-        ),
+          ),
         Text(
           day.offWord ?? day.hoursLine ?? '',
           style: HiCoachText.caption.copyWith(color: c.grey),

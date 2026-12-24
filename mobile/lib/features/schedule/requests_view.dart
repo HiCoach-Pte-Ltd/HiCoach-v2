@@ -8,11 +8,12 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/line_names.dart';
+import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
+import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -140,7 +141,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         _picked.remove(request.id);
       });
     }
-    if (accept && result.ok) {
+    if (accept && result.ok && request.groupClass == null) {
       await lessonReadAgain(container, request.lesson.id);
     }
     messenger
@@ -261,8 +262,6 @@ List<List<CoachRequest>> sameTimeStacks(List<CoachRequest> requests) {
   return items;
 }
 
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 class _RequestCard extends StatelessWidget {
   const _RequestCard({
     super.key,
@@ -319,8 +318,8 @@ class _RequestCard extends StatelessWidget {
   /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
-    final first = _firstName(request.lesson.learnerName);
-    final whom = others.length == 1 ? _firstName(others.first) : 'them';
+    final first = shortName(request.lesson.learnerName);
+    final whom = others.length == 1 ? shortName(others.first) : 'them';
     return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
         'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
@@ -334,11 +333,11 @@ class _RequestCard extends StatelessWidget {
     final age = lesson.learnerAge;
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
-    final asker = _firstName(lesson.payerName ?? lesson.learnerName);
+    final asker =
+        request.askedBy ?? shortName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
-    final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final note = request.studentNote;
     final series = request.series;
     final report = request.report;
@@ -358,7 +357,8 @@ class _RequestCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         // The name is a heading and the times are buttons: each piece is read
         // where it stands, not all of them before the buttons.
@@ -534,6 +534,8 @@ class _RequestCard extends StatelessWidget {
                         '$len';
                   }(),
                 ),
+                if (request.changeLine case final line?)
+                  _Line(icon: Symbols.repeat_rounded, text: line),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
                   style: HiCoachText.label.copyWith(color: c.grey),
@@ -557,48 +559,32 @@ class _RequestCard extends StatelessWidget {
                   ),
                 )
               else
-                // With large text the two go one under another, the answer that
-                // moves the lesson on top: side by side, "Decline" split.
-                Flex(
-                  direction: large ? Axis.vertical : Axis.horizontal,
-                  verticalDirection: large
-                      ? VerticalDirection.up
-                      : VerticalDirection.down,
-                  crossAxisAlignment: large
-                      ? CrossAxisAlignment.stretch
-                      : CrossAxisAlignment.center,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    Expanded(
-                      flex: large ? 0 : 10,
-                      child: _AnswerButton(
-                        label: onItsWay == false
-                            ? 'Sending…'
-                            : report?.kind.declineLabel ?? 'Decline',
-                        accept: false,
-                        sending: sending,
-                        onPressed: () => onAnswer(false),
-                      ),
-                    ),
-                    Expanded(
-                      flex: large ? 0 : 16,
-                      child: _AnswerButton(
-                        sending: sending,
-                        // A request offering several times waits for a pick.
-                        onPressed: request.times != null && picked == null
-                            ? null
-                            : () => onAnswer(true),
-                        label: onItsWay == true
-                            ? 'Sending…'
-                            : report != null
-                            ? report.kind.agreeLabel
-                            : series == null
-                            ? 'Accept'
-                            : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
-                        accept: true,
-                      ),
-                    ),
-                  ],
+                HcAnswerPair(
+                  decline: _AnswerButton(
+                    who: name,
+                    label: onItsWay == false
+                        ? 'Sending…'
+                        : report?.kind.declineLabel ?? 'Decline',
+                    accept: false,
+                    sending: sending,
+                    onPressed: () => onAnswer(false),
+                  ),
+                  accept: _AnswerButton(
+                    who: name,
+                    sending: sending,
+                    // A request offering several times waits for a pick.
+                    onPressed: request.times != null && picked == null
+                        ? null
+                        : () => onAnswer(true),
+                    label: onItsWay == true
+                        ? 'Sending…'
+                        : report != null
+                        ? report.kind.agreeLabel
+                        : series == null
+                        ? 'Accept'
+                        : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
+                    accept: true,
+                  ),
                 ),
             ],
           ),
@@ -647,7 +633,8 @@ class _ClassCard extends StatelessWidget {
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         explicitChildNodes: true,
         button: opens,
@@ -867,7 +854,7 @@ class _TimeOption extends StatelessWidget {
         ],
       ),
     );
-    return Semantics(
+    return HcTapSemantics(
       button: free,
       selected: selected,
       enabled: free && enabled,
@@ -989,12 +976,16 @@ class _Times extends StatelessWidget {
 class _AnswerButton extends StatelessWidget {
   const _AnswerButton({
     required this.label,
+    required this.who,
     required this.accept,
     required this.sending,
     required this.onPressed,
   });
 
   final String label;
+
+  /// Whose request it answers, for screen readers: a page has several.
+  final String who;
   final bool accept;
   final bool sending;
 
@@ -1023,7 +1014,11 @@ class _AnswerButton extends StatelessWidget {
               rest: BorderSide(color: live ? c.emerald700 : c.line),
             ),
           ),
-      child: Text(label, textAlign: TextAlign.center),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        semanticsLabel: '$label, $who',
+      ),
     );
     // A button that is off has no tap of its own, so the tap would fall
     // through to the card and open the lesson: absorb it.

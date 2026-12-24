@@ -59,6 +59,76 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   # What each parent was told about places given up: [[ kind, words ], ...].
   def told(user) = Notification.where(user: user, kind: %w[class_left_by_parent class_late_charge]).order(:created_at, :id).pluck(:kind, :body)
 
+  # Lisa's holiday gave up 23 and 30 Dec, she cancelled the entire series, and Tom booked Chloe in anew.
+  test "a holiday removed after Tom took over the weekly class gives its weeks back on Tom's card, not Lisa's" do
+    with_payments do
+      add_chloe(lisa)
+      holiday = travel_to(now) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: now).call.sole }
+      give_up(lisa, at: now + 1.hour, scope: "every_week")
+      add_chloe(@tom, at: now + 2.hours)
+      assert_equal({ "16 Dec" => "Tom", "6 Jan" => "Tom" }, payers)
+
+      later = now + 3.hours
+      done = travel_to(later) { StudentHolidays::Change.new(holiday, by: lisa, now: later).call }
+      assert_equal [ @tom ], done.class_back.map(&:payer).uniq
+      assert_equal({ "16 Dec" => "Tom", "23 Dec" => "Tom", "30 Dec" => "Tom", "6 Jan" => "Tom" }, payers)
+      assert Notification.exists?(user: @tom, kind: "student_holiday_removed"), "the parent who now pays is told"
+      run_job(t("2026-12-18 10:00"))
+      assert_equal [ [ "Tom", "23 Dec" ] ], holds
+    end
+  end
+
+  # The same, with 16 Dec given up inside Daniel's 72 hours: Lisa pays for that place, so removing the holiday doesn't
+  # give Tom one as well.
+  test "a week a holiday gave up late stays paid by Lisa alone after Tom took over the weekly class" do
+    coach.update!(cancellation_window_hours: 72)
+    first = make_weekly(starts_at: "2026-12-16T10:00:00+08:00")
+    paid = ->(user) { CardPayment.where(payer: user, status: "charged").sum(:charged_cents) }
+    late = t("2026-12-14 10:00")
+    with_payments do
+      add_chloe(lisa, to: first)
+      holiday = travel_to(late) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 25), now: late).call.sole }
+      give_up(lisa, first, at: late + 1.hour, scope: "every_week")
+      second = first.group_class_series.group_classes.order(:starts_at).second
+      add_chloe(@tom, to: second, at: late + 2.hours)
+      travel_to(late + 3.hours) { StudentHolidays::Change.new(holiday, by: lisa, now: Time.current).call }
+
+      run_job(t("2026-12-16 11:05"))
+      assert_equal [ 6000, 0 ], [ paid.(lisa), paid.(@tom) ]
+      assert_equal [ 5684 ], CoachEarning.where(coach_profile: coach, source: "class_charge").pluck(:amount_cents)
+      assert_equal [ @tom ], second.places.confirmed.map(&:payer)
+      run_job(t("2026-12-17 11:00"))
+      assert_equal [ [ @tom, 6000 ] ], CardPayment.where(status: "held", group_class_place: second.places).map { [ _1.payer, _1.amount_cents ] }
+      assert_empty CardPayment.where(payer: @tom, group_class_place: first.places)
+    end
+  end
+
+  test "a week Tom added Chloe back for stays Tom's when a holiday that gave it up is removed" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"), at: now + 1.hour)
+      set_at = now + 2.hours
+      holiday = travel_to(set_at) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: set_at).call.sole }
+      assert_equal({ "16 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
+      later = now + 3.hours
+      travel_to(later) { StudentHolidays::Change.new(holiday, by: lisa, now: later).call }
+      assert_equal({ "16 Dec" => "Lisa", "23 Dec" => "Tom", "30 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
+    end
+  end
+
+  test "a holiday Lisa sets tells Tom of the week he pays for only" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"), at: now + 1.hour)
+      set_at = now + 2.hours
+      travel_to(set_at) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: set_at).call }
+      note = Notification.find_by!(user: @tom, kind: "student_holiday_set")
+      assert_equal [ "2026-12-23T08:00:00+08:00" ], note.data["classes"].map { _1["starts_at"] }
+    end
+  end
+
   test "Tom gives up a place Lisa pays for: she is told once, and nobody is told of their own" do
     with_payments do
       add_chloe(lisa)

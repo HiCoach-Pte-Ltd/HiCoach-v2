@@ -4,6 +4,7 @@ require "rails/test_help"
 # The schedule tests read config/recurring.yml with Solid Queue's own parser, which loads only when a queue runs.
 require "fugit"
 require "support/page_reads_well"
+require "support/sent_again"
 
 module ActiveSupport
   class TestCase
@@ -236,5 +237,6 @@ end
 
 class ActionDispatch::IntegrationTest
   include ApiTestHelper
+  include SentAgain
   include ExampleMatching
 end
