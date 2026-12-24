@@ -73,7 +73,8 @@ module Student
                            "Your coaches can still read their chats with you. Nobody can send new messages.",
                            "Reviews you wrote stay, without your name.",
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-                           "You are signed out on every phone and browser, and can't sign in again." ] },
+                           "You are signed out on every phone and browser. This account can't be opened again.",
+                           "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
