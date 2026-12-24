@@ -119,7 +119,7 @@ class CardDispute < ApplicationRecord
   def standing
     case status
     when "REQUIRES_RESPONSE" then stage == "RFI" ? "The bank is asking for information" : "Needs HiCoach's answer"
-    when "CHALLENGED" then "Answered, waiting for the bank"
+    when "CHALLENGED" then ended_by_hand? ? "Answered" : "Answered, waiting for the bank"
     when "PENDING_CLOSURE" then "Airwallex is reviewing it"
     when "PENDING_DECISION" then "The card network is deciding"
     # shortcut: Airwallex's pages differ on whether accepting an enquiry (RFI) refunds the student by itself, so staff look; say which once it is tried.
