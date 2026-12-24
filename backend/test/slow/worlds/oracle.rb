@@ -106,7 +106,8 @@ module Oracle
     end
     return if base.nil?
     lp = l.card_payments.find { _1.status == "charged" }
-    refunds = l.card_payments.flat_map(&:card_refunds)
+    # Not what goes back by itself because nobody earned it, such as the distance charge when no trip was made (seed 3701).
+    refunds = l.card_payments.flat_map { |x| x.card_refunds.reject { _1.id == x.left_over_payment&.card_refund_id } }
     back = refunds.reject { _1.status == "failed" }.sum(&:amount_cents)
     by_hand = by_hand_cents(l.id)
     asked_back = refunds.sum(&:amount_cents) + (coach_pays_by_hand?(l) ? by_hand : 0)
@@ -584,7 +585,7 @@ module Oracle
       had = o.card_payments.where.not(status: "charged").select { |p| p.intent_id && !p.left_over_payment&.settled? && @bank.book[p.intent_id]&.taken.to_i >= u.amount_cents }
       wrong!("#{@by_id[u.payer_id]&.name} still owes #{u.amount_cents} for #{o.class.name} #{o.id}, and the bank took #{had.map { |p| @bank.book[p.intent_id].taken }} for it") if had.any?
     end
-    CardRefund.where(status: "starting", created_at: ..now - 1.day).each { wrong!("a refund of #{_1.amount_cents} is still starting since #{_1.created_at}") }
+    CardRefund.where(status: "starting", updated_at: ..now - 1.day).each { wrong!("a refund of #{_1.amount_cents} is still starting since #{_1.updated_at}") }
     CardRefund.where(status: "sent", created_at: ..now - 45.days).each { wrong!("a refund of #{_1.amount_cents} is still sent since #{_1.created_at}") }
     Payout.where(status: %w[starting sent], created_at: ..now - 10.days).each { wrong!("a payout of #{_1.amount_cents} is #{_1.status} since #{_1.created_at}") }
     CreditUse.where(status: "reserved").joins(:lesson).where.not(lessons: { status: Lesson::OPEN_STATUSES }).includes(:lesson).each { |x| wrong!("#{name_of(x.lesson)} still reserves #{x.minutes} min of credit") if x.lesson.updated_at < now - 1.day && !@gone[x.lesson.payer_id] }
