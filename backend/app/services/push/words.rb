@@ -62,10 +62,11 @@ module Push
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
-                    calendar_access_lost
+                    calendar_access_lost google_calendar_connected whatsapp_number_changed
                     student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
-    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost].freeze
+    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost
+                       google_calendar_connected whatsapp_number_changed].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
@@ -244,6 +245,10 @@ module Push
     # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
     def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"
 
+    # In a coach's notice that names a parent: "Chloe's lesson", as they can have several children with the coach. "the
+    # lesson" when the student has their own login, and so is the one named.
+    def childs_lesson = learner.user_id ? "the lesson" : "#{Copy.first_name(learner.name)}'s lesson"
+
     # "your" when the person named is the one told, else "Chloe's".
     def named(name) = name == user.name ? "your" : "#{Copy.first_name(name)}'s"
 
@@ -304,7 +309,7 @@ module Push
     def reschedule_requested
       request = waiting_move
       who = Copy.first_name((request&.requested_by || @lesson.learner).name)
-      [ "Reschedule request", "#{who} asked to move the lesson on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
+      [ "Reschedule request", "#{who} asked to move #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
         answer_screen(request) ]
     end
 
@@ -312,9 +317,9 @@ module Push
       report = @lesson.student_weather_report or return
       who = Copy.first_name(report.reported_by.name)
       line = if report.stopped_at
-        "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in the lesson on #{Copy.day(@lesson.starts_at)}."
+        "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{childs_lesson} on #{Copy.day(@lesson.starts_at)}."
       else
-        "#{who} asks you to cancel the lesson on #{Copy.day_time(@lesson.starts_at)} for the weather."
+        "#{who} asks you to cancel #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} for the weather."
       end
       [ "Weather report", "#{line} #{Coach::LessonDetailLines.student_weather_answer_by(report)}", answer_screen(report.answerable?) ]
     end
@@ -326,10 +331,10 @@ module Push
         no_show_screen(report) ]
     end
 
-    # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
-    # beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
+    # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am" or "Chloe's lesson on ...", or
+    # "Mira's place in Saturday beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
     def no_show_of
-      return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
+      return "#{childs_lesson} on #{Copy.day_time(@lesson.starts_at)}" if @lesson
 
       whose = "#{Copy.first_name(@data.fetch('learner_name'))}'s place in " unless class_place&.no_show_report&.about_own_place?
       "#{whose}#{class_title} on #{Copy.day_time(class_starts)}"
@@ -351,7 +356,7 @@ module Push
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
       [ "Payment not held",
-        "#{payer}'s card can't be held for the lesson on #{Copy.day_time(@lesson.starts_at)} any more. " \
+        "#{payer}'s card can't be held for #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)} any more. " \
         "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
         answer_screen(LostHold.answerable.exists?(lesson_id: @lesson.id)) ]
     end
@@ -361,7 +366,7 @@ module Push
     def lesson_disagreed
       by = Copy.first_name(@data["by"])
       if coach?
-        [ "Disagreement", "#{by} disagrees about the lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
+        [ "Disagreement", "#{by} disagrees about #{childs_lesson} on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           answer_screen(Disagreement.for_coach_to_answer.exists?(lesson_id: @lesson.id)) ]
       else
         [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
@@ -387,13 +392,20 @@ module Push
       end
     end
 
+    # What the coach reads about the money of a lesson or place lost for its payment: only what is known.
+    def money_of_lost(name)
+      return CardPayment::STILL_CHECKING if @data["checking"]
+
+      "Nothing was charged#{our_fault(name)}." unless @data["taken_settled"]
+    end
+
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
     def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
-             "is cancelled. Nothing was charged#{our_fault(payer)}."
+             "is cancelled. #{money_of_lost(payer)}"
       line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
       [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
     end
@@ -402,7 +414,8 @@ module Push
       name = Copy.first_name(@data.fetch("learner_name"))
       line = "#{not_held(payer = Copy.first_name(@data.fetch('payer_name')))}, so #{name}'s " \
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
-      line += " Nothing was charged#{our_fault(payer)}." if @data["out_of_reach"]
+      money = money_of_lost(payer) if @data["out_of_reach"] || @data["checking"]
+      line += " #{money}" if money
       if @data["for_everyone"]
         line += " #{name} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone."
       elsif @data["weekly_ended"]

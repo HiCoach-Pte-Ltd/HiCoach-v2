@@ -50,8 +50,9 @@ module GroupClasses
       end
       CoachLock.with(@coach) { tell }
       given
-    rescue Payments::Unavailable
+    rescue Payments::Unavailable => e
       # The same person is tried again on the next run, and nobody is told before then.
+      KeepsFailures.not_done("GroupClass #{@class.id}", e)
       given
     end
 

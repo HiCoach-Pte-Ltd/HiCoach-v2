@@ -208,6 +208,10 @@ now, it would lead visitors to join before the emptying.
 
 Items 1 to 4 have to be done **before the apps are sent for review**.
 
+**First tell Claude "the live server is up, start the store build".** Item 3 needs that app on your phone, and it takes up to an hour. Claude changes two values in Codemagic
+before it starts: `API_BASE_URL` becomes `https://api.hicoach.app`, and `APPLE_REDIRECT_URI` becomes `https://api.hicoach.app/api/v1/sessions/apple/callback`.
+A build from before that talks to the test site for good.
+
 1. **The list of offensive words.** Apple asks an app with a chat for a filter (its rule 1.2), and HiCoach's checks nothing until your list is on the live server. Save the list you
    approved as `words.txt`, one on each line. In Cloud Shell: the three dots → **Upload**, then the paste below, which deletes the upload once it is kept. **The list never
    goes in the repository or in a chat.**
@@ -236,9 +240,6 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
 6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
    `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
-
-Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
-`https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
 The two sign-ins cost nothing, and the night's emptying removes them.
@@ -286,9 +287,9 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 | What you see | What it is | What you do |
 |---|---|---|
-| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps running.** The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
-| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above. On a first release nothing was running before, so nothing is lost |
-| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again |
+| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps showing the site, but the jobs are off if they were on** (`releases.md`, "Red, and the jobs are off"). The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
+| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above, then the workflow again with the jobs `as they are`. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**. On a first release nothing was running before, so nothing is lost |
+| The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again with the jobs `on` |
 | "There is an issue connecting to your database with your username/password" in the log | **The password isn't wrong.** The database had too many connections open, and Rails words it this way | Don't change the password or run `make`. It passes by itself within minutes. Tell Claude if it comes back |
 | "The webhook's key is only a stand-in" | Airwallex's real key was left for later. HiCoach refuses every message from Airwallex until it is there | `bash live.sh keys webhook`, then the workflow again |
 | Google won't make the database, and names a "flag" | One of its three settings isn't accepted | Nothing was made. Copy the line to Claude: it is one line in the script |
@@ -325,6 +326,7 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
+| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
@@ -339,9 +341,10 @@ Addresses of personal links are left out of Google's request list: step 1 sets t
 
 ## The night: the pastes for the live server
 
-These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
+These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal. **For a rehearsal** use the list in `cutover.md`, "The rehearsal, in clicks":
+it leaves out what stops the old app, turns the jobs on or releases v2.
 
-**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers of the last dress rehearsal, from its run's summary. Have them on
+**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers that `bash live.sh ready` prints. Have them on
 paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
 notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
@@ -508,8 +511,8 @@ It works only for v2's own versions, not for the old app.
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its
-summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs as they are. The server and
-the jobs both go back.
+summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs `as they are`. The server and
+the jobs both go back. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**: where they are off on purpose, `on` starts charging cards and sending emails.
 
 **Faster, web pages only:** `https://console.cloud.google.com` → **Cloud Run → hicoach-live-web → Revisions**, the three dots beside the one
 before → **Manage traffic → 100%** **(not checked)**. Do the full way after: the jobs still run the new version until then.
@@ -526,9 +529,8 @@ used, **the job that charges lessons stops at that lesson and the ones after it 
 names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
-**Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (as `restore-test` does,
-with another name) and the server is then pointed at it. Everything written after that time is lost, and card payments made
-after it stay taken at Airwallex, so it is the last thing to try and never done alone.
+**Data was damaged, not the site.** Tell Claude first. The steps, and what they cost, are in `bad-days.md`, "The data is gone or wrong". Everything written
+after the time you go back to is lost, and Airwallex keeps what it took, so it is the last thing to try and never done alone.
 
 ## Taking it away again
 
@@ -659,7 +661,7 @@ Claude read the code for this on 23 Dec 2026, and measured two and four web serv
 | Connections to the database | A web server answers 12 people at a time and opens up to 15 connections: 12 for the app's own data, and 1 each for the cache, the jobs' queue and the chats (pull request #983). The sum is below |
 
 **The sum of the connections.** 4 web servers at 15 are 60, and the jobs worker opens about 28: 88. While a release changes them the old and the new ones run side by side: 176 at the
-most. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
+most, and fewer since the old jobs stop first. The database allows **200**, and PostgreSQL keeps 3 of those for its owner. Measured on 23 Dec 2026 with a release in the middle at full load: 158 open, none refused. The alert is at 185,
 which even a busy release doesn't reach. Leave `JOB_CONCURRENCY` and `RAILS_MAX_THREADS` unset: the first starts a second set of jobs that isn't in this sum, and the second raises the 12.
 A test does the sum again when a setting in the code changes (`backend/test/config/connections_test.rb`, in #983).
 
@@ -715,7 +717,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `BACK_TO` (`live.sh lost-hours`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people
@@ -757,7 +759,7 @@ for the picture, what it says and its dates.
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The release workflow.** It is a draft in `docs/deploy/live-workflow.yml`, outside `.github/workflows/`, so it can't run. Claude moves it after step 3.
-3. **One dress rehearsal of the whole night** on the empty live server, before the real one.
+3. **One dress rehearsal of the night's commands** on the empty live server, before the real one (`cutover.md`, "The rehearsal, in clicks").
 
 **Who can release.** The draft's first lines say how it is guarded. GitHub's own approval button ("Required reviewers") isn't used: it stops working on a private repository on
 our plan. The guard stops a slip and another person's press. It doesn't stop somebody who can change `main`, because the check is in a file on `main`. So `main` needs a rule that

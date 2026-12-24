@@ -250,6 +250,7 @@ module GroupClasses
       yield
     rescue Payments::Unavailable => e
       Rails.logger.warn("Subscriptions: #{what}: #{e.message}")
+      KeepsFailures.not_done(what, e)
       nil
     end
   end

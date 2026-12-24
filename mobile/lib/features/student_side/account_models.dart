@@ -227,6 +227,7 @@ class ChildEntry {
       birthYear = jsonOptInt(j, 'birth_year'),
       ageLine = jsonString(j, 'age_line'),
       years = _years(j),
+      editable = !j.containsKey('editable') || jsonBool(j, 'editable'),
       removeLabel = jsonBool(j, 'removable')
           ? jsonString(j, 'remove_label')
           : null,
@@ -269,6 +270,10 @@ class ChildEntry {
 
   /// The years to offer when changing it, with the child's own.
   final List<int> years;
+
+  /// Whether this login may change the name and year: not once another parent
+  /// has removed them as a parent. True in an answer from before it was sent.
+  final bool editable;
 
   /// "Remove Chloe"; null when the child can't be removed.
   final String? removeLabel;

@@ -43,7 +43,7 @@ class _NoticeBellState extends ConsumerState<NoticeBell> {
       context.push(widget.route);
     }
 
-    return Semantics(
+    return HcTapSemantics(
       // Its own node: beside the date it would otherwise merge with it.
       container: true,
       button: true,

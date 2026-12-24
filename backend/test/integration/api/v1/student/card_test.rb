@@ -322,6 +322,31 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Pay now with a card Airwallex itself refuses says to try a different one; when the card isn't what it refuses, to try again" do
+    give_card(lisa)
+    owed = owed_lesson
+    no = ->(status, code) { ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: code) } }
+    press = -> { post("#{CARD}/pay", headers: auth(:lisa)) && error }
+    with_payments do |fake|
+      again = [ "card_hold_unavailable", "Your card couldn't be checked right now. Try again in a minute." ]
+      fake.stub(:confirm_hold, no.(403, "forbidden")) { assert_equal again, press.call }
+      fake.stub(:intent, no.(404, "resource_not_found")) { assert_equal again, press.call }
+      fake.stub(:confirm_hold, no.(400, "invalid_status_for_operation")) { assert_equal again, press.call }
+
+      fake.stub(:confirm_hold, no.(404, "resource_not_found")) do
+        assert_equal [ "payment_not_taken", "That payment didn't go through. Try a different card." ], press.call
+        assert_response :conflict
+      end
+      assert_empty fake.captured
+      assert_nil owed.reload.paid_at
+
+      # It works again: paid, once.
+      2.times { post "#{CARD}/pay", headers: auth(:lisa) }
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert owed.reload.paid_at
+    end
+  end
+
   test "Pay now with a card that is declined again says so, and it stays owed; so it does when Airwallex can't be reached" do
     give_card(lisa)
     owed = owed_lesson

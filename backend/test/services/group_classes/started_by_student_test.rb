@@ -124,6 +124,14 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     end
   end
 
+  test "while it waits, Marcus's page says class, not lesson" do
+    with_payments do
+      page = Student::LessonPage.new(book.lessons.sole, users(:marcus), now: now)
+      assert_equal "Tennis group class with Daniel", page.about
+      assert_includes page.intro, "S$110 is held on your card, not taken. It is let go if the class isn't booked."
+    end
+  end
+
   test "with nobody else in it, Marcus pays the one-student rate and the whole distance charge" do
     with_payments do
       made = start_class
