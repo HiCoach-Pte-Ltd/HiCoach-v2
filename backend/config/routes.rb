@@ -475,6 +475,7 @@ Rails.application.routes.draw do
           post :sign_out
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
+          post :name
         end
       end
       resources :credit_batches, only: [] do
@@ -577,6 +578,8 @@ Rails.application.routes.draw do
     # The number changed later, from Account's WhatsApp row.
     get "account/whatsapp", to: "accounts#edit_whatsapp"
     post "account/whatsapp", to: "accounts#update_whatsapp"
+    # "Your name": asked of a login moved without one, and changed later from Account.
+    get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
     post "account/parent", to: "accounts#parent"
     get "account/password", to: "passwords#edit", as: :change_password_page

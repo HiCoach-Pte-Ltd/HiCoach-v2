@@ -2453,6 +2453,11 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - Who sees a student's number: coaches the student has a lesson or a chat with, and HiCoach staff.
   - The privacy policy says this.
   - The sample data on the test site has no numbers: a made-up number could open a stranger's WhatsApp chat.
+- A person can change their own name (waits for Joshua, P23; the choices below are Recommended: Claude's choice, 23 Dec 2026).
+    - "Your name" is a row above "WhatsApp number" in the student's Account, in the app and on hicoach.app (`/account/name`), and in the coach's "Your profile and settings". It opens a page with the name filled in and "Save", up to 80 characters.
+    - The new name shows everywhere at once, on past lessons too, because they read it from the person. What was already sent (emails, notices, chat messages) keeps the old one. A coach's booking link and the names of children stay.
+    - Staff can correct a name on the person's page in the admin panel, with a reason. The Account card then lists who did it, when, and the name before. Any staff member may. The person isn't told. A closed account's name can't be changed.
+    - The email stays as it is: it is how people sign in.
 - "Seen" (Decided): each side sees "Seen" under their last message once the other has read it. There is no "typing…" sign, which costs server traffic for little gain.
 - Hearing about a new message inside the app (Decided): the Messages tab and Home show the unread count, updated whenever the app is opened or brought back to the front, and at once while the chat screen is open. With the app open on another screen it follows within a minute, for a coach and for a student or parent whose app is in a browser (Recommended: Claude's choice, 23 Dec 2026; see "Notifications"). A new message is also pushed to the phone since slice 8; it isn't emailed.
 - Offensive words (Decided, Joshua, 23 Dec 2026: "yes this is good"): HiCoach blocks a list of offensive words, because Apple asks for a filter in apps where people write to each other. It covers chats, reviews and profiles. Joshua approves the list before it is used. Built, and off until the approved list is on the server.

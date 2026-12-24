@@ -172,12 +172,13 @@ void main() {
       t,
     ) async {
       await _onAccount(t, _app());
-      expect(find.text('Lisa Moh'), findsOneWidget);
+      expect(find.text('Lisa Moh'), findsNWidgets(2));
       final rows = [
         ('Your card', 'Visa ending 4242'),
         ('Your children', 'Chloe'),
         ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
+        ('Your name', 'Lisa Moh'),
         ('WhatsApp number', '+65 9123 4567'),
         ('Find a coach', null),
         ('Start coaching on HiCoach', null),
@@ -408,6 +409,38 @@ void main() {
       await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
     });
+  });
+
+  testPhone('"Your name" is changed, and Account shows the new name', (
+    t,
+  ) async {
+    var name = 'Lisa Moh';
+    final app = await _onAccount(
+      t,
+      _app(
+        account: () => _account({'name': name}),
+        reply: (o) {
+          if (o.method != 'PATCH' || o.path != '/api/v1/me') return null;
+          name = (o.data as Map)['name'] as String;
+          return jsonReply(200, {
+            'user': {
+              ...userJson(sides: ['student']),
+              'name': name,
+            },
+          });
+        },
+      ),
+    );
+    await _tap(t, _row('Your name'));
+    expect(_at(app), Routes.studentName);
+    expect(find.textContaining('Your coach sees it'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Lisa Mok');
+    await _tap(t, find.text('Save'));
+    expect(_at(app), Routes.studentAccount);
+    expect(
+      find.descendant(of: _row('Your name'), matching: find.text('Lisa Mok')),
+      findsOneWidget,
+    );
   });
 
   group('the WhatsApp number', () {

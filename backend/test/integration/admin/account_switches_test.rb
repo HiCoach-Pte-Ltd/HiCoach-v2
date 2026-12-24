@@ -26,10 +26,11 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       [ lisa, daniel ].each { _1.update!(whatsapp_number: number) }
       [ admin_student_path(lisa), admin_coach_path(daniel.coach_profile) ].sum("") { |path| get(path); page.squish }
     end
-    # Each page's Account section twice (a lost phone, and switching off), Lisa's Booking and Daniel's "Remove this coach".
+    # Each page's Account section twice (a lost phone, and switching off) and its Name section, Lisa's Booking and Daniel's
+    # "Remove this coach".
     [ [ "+6591234567", "in WhatsApp", "by email" ], [ nil, "by email", "in WhatsApp" ] ].each do |number, how, not_how|
       words = read.call(number)
-      assert_equal 6, words.scan("tell them #{how}.").size, how
+      assert_equal 8, words.scan("tell them #{how}.").size, how
       assert_not_includes words, "tell them #{not_how}"
     end
     BookingStop.create!(user: lisa, stopped_by: users(:daniel), reason: "Two card disputes", stopped_at: Time.current)
