@@ -41,10 +41,11 @@ module Payments
     private_class_method :nothing_to_pay?, :with_the_bank?
 
     # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it." Nil with none, and
-    # for what went back when they had given up the same place once before.
+    # for what went back when they had given up the same place once before. Only their own card's: a child's place can be
+    # the other parent's by now.
     def self.line(places, user)
-      theirs = places.select { _1.payer_id == user.id }.map(&:id)
-      left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD, card_payments: { group_class_place_id: theirs })
+      left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD,
+                                   card_payments: { group_class_place_id: places.map(&:id), payer_id: user.id })
                             .includes(:card_refund, card_payment: [ :card_disputes, { group_class_place: :group_class } ])
       cents = left.reject { with_the_bank?(_1.card_payment) || before_this?(_1) }.sum(&:amount_cents)
       "The #{Copy.money(cents)} already taken from your card goes back to it." if cents.positive?
