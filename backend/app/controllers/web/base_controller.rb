@@ -115,7 +115,7 @@ module Web
     def current_user
       return @current_user if defined?(@current_user)
 
-      @current_user = session[:user_id] && User.find_by(id: session[:user_id])
+      @current_user = session[:user_id] && EndedWebSignIn.person(session[:user_id], session)
       # Signed in before the account was switched off or closed: signed out now, and told why by the sign-in buttons.
       # Before the password is looked at, which closing an account takes away.
       if @current_user && ::Identity::Access.refused?(@current_user)
@@ -137,6 +137,7 @@ module Web
       ::Identity::Access.check!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
       find_from = session[:find_from]
+      EndedWebSignIn.add(session)
       reset_session
       # The way back to Find a coach from a coach's page (BookingPagesController), found before signing in.
       session[:find_from] = find_from if find_from
