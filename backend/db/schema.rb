@@ -512,6 +512,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_095000) do
     t.datetime "updated_at", null: false
     t.uuid "package_purchase_id"
     t.integer "paid_back_minutes", default: 0, null: false
+    t.uuid "kept_from_id"
     t.date "ends_soon_told_for"
     t.uuid "kept_from_id"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
