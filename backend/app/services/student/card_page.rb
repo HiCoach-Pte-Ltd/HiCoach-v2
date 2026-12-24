@@ -312,14 +312,14 @@ module Student
     def paying_stopped? = Paused.stops_paying?(@user)
     def saving_stopped? = Paused.stops_saving?(@user)
 
-    # What the next run of the jobs takes for a lesson cancelled late while the cards were stopped, or nil: it isn't owed
+    # What the next run of the jobs takes for a lesson cancelled while the cards were stopped, or nil: it isn't owed
     # yet, and a card added meanwhile pays it (Payments::WithoutCard; Recommended: Claude's choice, 25 Dec 2026).
     def late_line
-      late = Payments::Charge.still_to_charge(now: @now, payer_id: @user.id, id: Payments::WithoutCard.cancelled_late.select(:id))
+      late = Payments::Charge.still_to_charge(now: @now, payer_id: @user.id, id: Payments::WithoutCard.cancelled.select(:id))
       return if late.empty?
 
       "#{Copy.money(late.sum { Lessons::Payment.new(_1, now: @now).card_cents })} for " \
-        "#{late.one? ? 'a lesson' : "#{late.size} lessons"} cancelled late is still to be taken from your card."
+        "#{late.one? ? 'a cancelled lesson' : "#{late.size} cancelled lessons"} is still to be taken from your card."
     end
 
     # Booked, still to come and with no hold yet.
