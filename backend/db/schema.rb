@@ -1687,7 +1687,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
     t.datetime "held_at"
     t.string "held_reason"
     t.uuid "held_by_id"
+    t.integer "extra_cents", default: 0, null: false
+    t.datetime "extra_at"
+    t.datetime "extra_dealt_at"
+    t.uuid "extra_dealt_by_id"
     t.index ["coach_profile_id"], name: "index_withdrawals_on_coach_profile_id"
+    t.index ["extra_dealt_by_id"], name: "index_withdrawals_on_extra_dealt_by_id"
     t.index ["held_by_id"], name: "index_withdrawals_on_held_by_id"
   end
 
@@ -1944,5 +1949,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
   add_foreign_key "weather_reports", "users", column: "waived_by_id"
   add_foreign_key "weekly_availabilities", "coach_profiles"
   add_foreign_key "withdrawals", "coach_profiles"
+  add_foreign_key "withdrawals", "users", column: "extra_dealt_by_id"
   add_foreign_key "withdrawals", "users", column: "held_by_id"
 end
