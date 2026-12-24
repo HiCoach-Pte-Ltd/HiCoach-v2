@@ -1225,14 +1225,14 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     run_job(at("09:10"))
   end
 
-  test "reported after the class, the bank took S$60 for it: S$50 goes back, and staff settle the other S$10" do
+  test "reported after the class, the bank took S$60 for it: staff give back S$50, and the other S$10 goes back by itself (M226)" do
     with_payments do |airwallex|
       before = wallet_cents
       bank_took_it(airwallex, heard: at("09:05"))
-      assert_equal [ 6000, [ 1000 ] ], [ charged["Chloe"], LeftOverPayment.open.pluck(:amount_cents) ]
+      assert_equal [ 6000, [ 1000 ] ], [ charged["Chloe"], CardRefund.pluck(:amount_cents) ]
       write("student")
       decide("refunded-60")
-      assert_equal [ [ 5000 ], [ 1000 ] ], [ CardRefund.pluck(:amount_cents), LeftOverPayment.open.pluck(:amount_cents) ]
+      assert_equal [ [ 1000, 5000 ], [] ], [ CardRefund.pluck(:amount_cents).sort, LeftOverPayment.open.to_a ]
       assert_equal before + (3 * 4720) - 5000, wallet_cents
     end
   end
