@@ -34,6 +34,9 @@ class CardPayment < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate :for_one_thing
 
+  # Credit for weather waits until the lesson's money is there (Credits::AfterPayment).
+  after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_status? && %w[held charged].include?(status) }
+
   scope :open, -> { where(status: OPEN_STATUSES) }
 
   def held? = status == "held"
@@ -42,13 +45,14 @@ class CardPayment < ApplicationRecord
   # (Payments::Charge#taken_before?).
   def asked_for? = held? && !charged_cents.nil? && taken_early_at.nil?
 
-  # Since when this card has been asked for this lesson or place, with nothing held yet. A payer already told since then
+  # The first payment this card was asked for, for this lesson or place, with nothing held yet. A payer told of that one
   # that the bank wants to approve it isn't told again when they open the approval page, which starts a payment afresh.
-  # A new card, or a hold needed again after one was held, is told anew.
-  def asked_since
+  # A new card, or a hold needed again after one was held, is told anew. The notice keeps this id, not the time: two
+  # servers' clocks can be some seconds apart, and a notice dated before its payment was sent again and again.
+  def first_asked_id
     payments = subject.card_payments
     payments.where(payment_card_id: payment_card_id, held_at: nil)
-            .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
+            .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).order(:created_at, :id).pick(:id) || id
   end
 
   # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
@@ -64,6 +68,19 @@ class CardPayment < ApplicationRecord
 
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
+
+  # What becomes of the money held for a lesson that costs nothing now: "The S$80 held on your card is let go.", or "was"
+  # once it has been. nil when the card held nothing for it, or it isn't known that nothing was taken. when_cancelled: nil
+  # before it is cancelled; a hold let go earlier than that isn't said.
+  def self.let_go_line(lesson, whose:, when_cancelled: nil)
+    hold = lesson.card_payments.select(&:only_held?).max_by(&:held_at)
+    return if hold.nil? || (hold.status == "released" && (when_cancelled.nil? || hold.settled_at < when_cancelled))
+
+    "The #{Copy.money(hold.amount_cents)} held on #{whose} card #{hold.held? ? 'is' : 'was'} let go."
+  end
+
+  # Held on the card, or let go since, with none of it taken as far as HiCoach knows.
+  def only_held? = held_at.present? && %w[held released].include?(status) && taken_early_at.nil? && charged_cents.nil? && left_over_payment.nil?
 
   STILL_CHECKING = "HiCoach is still checking the payment.".freeze
 

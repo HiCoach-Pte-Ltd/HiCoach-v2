@@ -856,7 +856,7 @@ module Disagreements
         page = -> { Page.new(Lesson.find(lesson.id), side: "student", viewer: sarah, now: Time.current).line }
         coach_note = -> { Coach::LessonDetails.new(lesson.coach_profile, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :note) }
         assert_includes page.call, "S$65 isn't sent to your card for now, #{why}. HiCoach checks what is still due to you."
-        assert_includes line.call(sarah), "S$80 charged to your card, S$65 isn't sent for now, #{why}"
+        assert_includes line.call(sarah), "S$80 charged to your card, S$15 went back, S$65 isn't sent for now, #{why}"
         assert_includes coach_note.call, "S$65 isn't sent to Sarah's card for now, #{why}. It stays off your wallet, for Sarah."
         [ page.call, line.call(sarah), coach_note.call ].each { assert_no_match(/couldn't be sent back/, _1) }
 
@@ -947,6 +947,12 @@ module Disagreements
     # What each side reads once it is decided.
     def read(side) = Page.new(lesson.reload, side: side, viewer: side == "coach" ? daniel.user : sarah, now: Time.current).line
 
+    # What the student reads on the lesson and in History, and the coach on the lesson.
+    def lines
+      line = Student::PaymentLine.new(lesson.reload, sarah)
+      [ line.call, line.short, Coach::LessonDetails.new(lesson.coach_profile, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :note) ]
+    end
+
     test "half was given back by hand and half is right: staff can say so, nothing more is sent, and both sides read what went back" do
       with_payments do |fake|
         before = wallet_cents
@@ -961,6 +967,7 @@ module Disagreements
         assert_equal [ 0, 4000, before + 7612 ], [ CardRefund.count, card_got(fake), wallet_cents ]
         assert_equal "HiCoach looked into it. S$40 already went back to your card.", read("student")
         assert_equal "HiCoach looked into it. S$40 already went back to Sarah's card.", read("coach")
+        assert_equal [ "S$80 charged to your card, S$40 went back", "S$80, S$40 back", "S$40 went back to Sarah's card." ], lines
       end
     end
 
@@ -978,6 +985,11 @@ module Disagreements
         decide_seeing(1500, "refunded-30")
         assert_equal "HiCoach looked into it. S$25 goes back to your card. The bank can take some days to show it. S$15 already went back to your card.", read("student")
         assert_equal "HiCoach looked into it. S$25 goes back to Sarah's card and comes off your wallet. S$15 already went back to Sarah's card.", read("coach")
+        assert_equal [ "S$80 charged to your card, S$15 went back, S$25 is going back", "S$80, S$15 back, S$25 going back", "S$25 is going back to Sarah's card." ], lines
+        CardRefund.sole.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund")
+        assert_equal [ "S$80 charged to your card, S$15 went back, S$25 couldn't be sent back", "S$80, S$15 back", "S$25 couldn't be sent back to Sarah's card. It stays off your wallet, for Sarah." ], lines
+        CardRefund.sole.update!(status: "done")
+        assert_equal [ "S$80 charged to your card, S$40 went back", "S$80, S$40 back", "S$40 went back to Sarah's card." ], lines
       end
     end
 

@@ -35,8 +35,21 @@ module GroupClasses
     end
 
     # What changing the way tells the student, on hicoach.app and in the app.
-    WAY_NOTICES = { "automatic" => "You'll join automatically when a place opens and you're first in line.",
-                    "tell" => "We'll tell you when there's a place. You won't join automatically." }.freeze
+    # For a child it names them. "automatic" with a place open gives it at once: then the page says it is
+    # booked, so nothing is said here (nil), or the payment couldn't be held and they are off the list.
+    def self.way_notice(group_class, way, user, learner_id)
+      child = Learner.where(id: Family.child_ids(user)).find_by(id: learner_id.to_s)
+      name = Copy.first_name(child.name) if child
+      status = GroupClassWait.where(group_class: group_class, learner_id: learner_id.to_s).in_line.last&.status
+      return if status == "given"
+      return "A place was open, but the payment couldn't be held, so #{name || 'you'} didn't get it. Check your card, then join again." if status == "missed"
+
+      if way == "automatic"
+        return name ? "#{name} joins automatically when a place opens and it's their turn." : "You'll join automatically when a place opens and you're first in line."
+      end
+
+      "We'll tell you when there's a place#{" for #{name}" if name}. #{name || 'You'} won't join automatically."
+    end
 
     # One of this login's learners (Family) in line changes to the other way, keeping their place in
     # line. Sent again, nothing changes. Raises Requests::Refused: class_way, class_not_in_line, and
