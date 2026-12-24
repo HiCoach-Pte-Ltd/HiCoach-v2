@@ -278,7 +278,8 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "starting", left.card_refund.reload.status
     # Staff can't also mark it as settled by hand.
     post settle_admin_left_over_payment_path(left)
-    assert_response :not_found
+    assert_equal "Lisa Moh's S$10 goes back to the card by itself, so there is nothing to settle.", flash[:alert]
+    assert_not left.reload.settled?
   end
 
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do

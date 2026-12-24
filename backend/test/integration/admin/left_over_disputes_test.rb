@@ -251,6 +251,10 @@ class AdminLeftOverDisputesTest < ActionDispatch::IntegrationTest
     2.times { Payments::Sync.new(CardPayment.find(first.id), now: Time.current).call }
     assert_equal [ [ [ 5000, "needs_action", nil ], [ 8000, "released", nil ] ], false, 8000 ], [ taken_for(place), owed.reload.paid?, left.amount_cents ]
 
+    travel 5.minutes
+    ClassPaymentsJob.perform_now
+    assert_equal [ 0, 8000 ], [ CardRefund.count, left.amount_cents ], "it doesn't go back while she still owes the S$50 it can pay"
+
     Student::CardPage.pay(User.find(sarah.id), now: Time.current, shown_cents: 5000)
     assert_equal [ [ [ 5000, "released", nil ], [ 8000, "charged", 8000 ] ], true, 3000 ], [ taken_for(place), owed.reload.paid?, left.amount_cents ]
     assert_equal [ [ 4720 ], [] ], [ earned_for(place), @bank.captured ]

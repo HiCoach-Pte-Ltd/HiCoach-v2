@@ -118,7 +118,6 @@ module Payments
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
-      lesson = @refund.disagreement&.lesson || @refund.lesson
       return if @refund.card_payment && !lesson&.disagreement&.decided?
       return if ::Packages::PayBack.says_why?(@refund)
 
@@ -130,9 +129,12 @@ module Payments
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
     end
 
+    # The lesson it was decided for, also when credit had paid for that one.
+    def lesson = @refund.disagreement&.lesson || @refund.lesson
+
     # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").
     def tell_sent
-      payer = @refund.lesson&.payer || @refund.paid.payer
+      payer = (lesson || @refund.paid).payer
       tell_once(payer, "refund_sent", amount_cents: @refund.amount_cents) if !@refund.class_month && told?(payer, "refund_failed")
     end
 
@@ -141,7 +143,7 @@ module Payments
     def tell_once(user, kind, **data)
       return if told?(user, kind)
 
-      Notify.record(user: user, kind: kind, lesson: @refund.lesson, data: { refund_id: @refund.id, **data })
+      Notify.record(user: user, kind: kind, lesson: lesson, data: { refund_id: @refund.id, **data })
     end
 
     def intent_id = @refund.intent_id
