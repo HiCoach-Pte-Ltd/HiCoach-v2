@@ -129,7 +129,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       again, by_hand = month_refund_again_admin_disagreements_path(refund.id), refund_by_hand_admin_disagreements_path(refund.id)
       get admin_disagreements_path
       assert_select "form[action='#{again}'], form[action='#{by_hand}']", count: 0
-      post by_hand, params: { note: "Paid by PayNow", hicoach_paid: "yes" }
+      post by_hand, params: { note: "Paid by PayNow", hicoach_paid: "yes", paid: "36" }
       assert_match(/Wait until the dispute is over/, flash[:alert])
 
       page = -> { GroupClasses::Page.new(cancelled.reload, marcus, now: Time.current).intro }

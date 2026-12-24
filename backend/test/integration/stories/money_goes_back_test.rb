@@ -368,7 +368,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
       # Airwallex never gave us this refund, so it is asked once more, half an hour after it failed.
       travel 30.minutes
-      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app, 17 Dec.", hicoach_paid: true, by: @staff, now: Time.current)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app, 17 Dec.", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current)
       assert_empty @airwallex.refunds
       books_agree(t("2026-12-17 14:00"))
     end
@@ -423,7 +423,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(%w[CHARGEBACK REQUIRES_RESPONSE])
       CardRefundsJob.perform_now
       refund = CardRefund.sole
-      by_hand = ->(note, paid = "yes") { post "/admin/disagreements/refunds/#{refund.id}/by_hand", params: { note: note, hicoach_paid: paid }; follow_redirect! }
+      by_hand = ->(note, answer = "yes", paid: "40.00") { post "/admin/disagreements/refunds/#{refund.id}/by_hand", params: { note: note, hicoach_paid: answer, paid: paid }; follow_redirect! }
       get "/admin/disagreements"
       assert_select "form[action$='by_hand']", count: 0
       by_hand.call("Refunded there.")
@@ -438,11 +438,17 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_not refund.reload.settled_by_hand?
       by_hand.call("Refunded in its web app.", nil)
       assert_includes css_select("[role=alert], .admin-alert").text, "Say whether Sarah Koh got this money from HiCoach."
+      { "" => "Write how much HiCoach paid", "0" => "Write how much HiCoach paid", "40.01" => "can't have paid more of this than S$40",
+        "30" => "The bank gave nothing of this payment back" }.each do |paid, why|
+        by_hand.call("Refunded in its web app.", paid: paid)
+        assert_includes css_select("[role=alert], .admin-alert").text, why
+      end
       by_hand.call("The bank paid it.", "no")
       assert_includes css_select("[role=alert], .admin-alert").text, "The bank gave nothing of this payment back"
       assert_not refund.reload.settled_by_hand?
       get "/admin/disagreements"
       assert_includes response.body, "Disagreements (1)"
+      assert_equal "40.00", css_select("form[action$='by_hand'] input[name=paid]").sole["value"]
       # The answer is in each button's address, for the page switches its buttons off when a form is sent. Neither is chosen before.
       assert_equal [ [ "Yes, HiCoach paid it", "yes" ], [ "No, the bank's money covers it", "no" ] ],
                    css_select("form[action$='by_hand'] button").map { [ _1.text, _1["formaction"][/hicoach_paid=(\w+)/, 1] ] }
@@ -456,7 +462,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
 
       dispute(WON)
       assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: @staff) }
-      assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Again", hicoach_paid: true, by: @staff, now: Time.current) }
+      assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Again", hicoach_paid_cents: refund.amount_cents, by: @staff, now: Time.current) }
       CardRefundsJob.perform_now
       assert_equal before, money.call
 
@@ -474,11 +480,11 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       StaffMember.update_all(approves_payouts: false)
       get "/admin/disagreements"
       assert_select "form[action$='by_hand']", count: 0
-      assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid", hicoach_paid: true, by: @staff, now: Time.current) }
+      assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current) }
       assert_not CardRefund.sole.settled_by_hand?
 
       StaffMember.update_all(approves_payouts: true)
-      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid by PayNow", hicoach_paid: true, by: @staff, now: Time.current)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Paid by PayNow", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current)
       assert_equal "HiCoach settled S$40 for Sarah another way. It stays off your wallet.", coach_lesson.dig("payment", "note")
     end
   end

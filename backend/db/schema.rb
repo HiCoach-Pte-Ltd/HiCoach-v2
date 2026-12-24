@@ -239,7 +239,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_091000) do
     t.string "earlier_ids", default: [], null: false, array: true
     t.datetime "failed_at"
     t.uuid "disagreement_id"
-    t.boolean "hicoach_paid"
+    t.integer "hicoach_paid_cents"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"

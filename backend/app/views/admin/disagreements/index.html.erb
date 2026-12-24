@@ -59,11 +59,15 @@
               <span class="admin-label">What did you check at Airwallex, and how was it settled? Only staff read this.</span>
               <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
             </label>
+            <label class="admin-field">
+              <span class="admin-label">How much HiCoach paid <%= name %>, in S$ (at most <%= Copy.money(refund.amount_cents) %>). It counts only with Yes.</span>
+              <input type="text" name="paid" inputmode="decimal" autocomplete="off" value="<%= format("%d.%02d", *Payments::Chargeback.still_theirs_cents(refund).divmod(100)) %>">
+            </label>
             <%# The answer is in each button's address: the page switches its buttons off when a form is sent (layouts/admin), so a name and value on them would be lost. %>
             <fieldset class="admin-field">
               <legend class="admin-label">Mark as settled by hand: did <%= name %> get this money from HiCoach?</legend>
               <button type="submit" formaction="<%= refund_by_hand_admin_disagreements_path(refund.id, hicoach_paid: "yes") %>" class="admin-button admin-button-secondary"
-                      data-ask="<%= mark %>: HiCoach paid it to <%= name %>? <%= never %>">Yes, HiCoach paid it</button>
+                      data-ask="<%= mark %>: HiCoach paid <%= name %> S${paid} of it? <%= never %>">Yes, HiCoach paid it</button>
               <button type="submit" formaction="<%= refund_by_hand_admin_disagreements_path(refund.id, hicoach_paid: "no") %>" class="admin-button admin-button-secondary"
                       data-ask="<%= mark %>: <%= name %> has it from the bank, and HiCoach paid nothing? <%= never %>">No, the bank's money covers it</button>
             </fieldset>
@@ -173,7 +177,7 @@
         <tr>
           <td><%= Copy.money(refund.amount_cents) %></td>
           <td><%= person_link refund.paid.payer %></td>
-          <td><%= { true => "HiCoach", false => "The bank" }[refund.hicoach_paid] %></td>
+          <td><%= who_paid(refund) %></td>
           <td class="admin-text"><%= refund.settled_note %></td>
           <td><%= sg_time(refund.settled_at) %>, <%= refund.settled_by.name %></td>
         </tr>
