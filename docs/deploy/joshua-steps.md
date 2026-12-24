@@ -52,7 +52,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 25 | [cutover.md](cutover.md), "Before the night": what the old app still has open is settled there by hand. The same week, credit that can't move is paid back by hand, and those students are written to ("The credit that doesn't move") | The check on the night passes, and nobody finds credit missing | Depends on the counts | Nothing | Nothing: you said yes to both (Q31 and M139, 24 Dec) | Move |
 | | **The night, and after** | | | | | |
 | 26 | [cutover.md](cutover.md), "Have beside you on the night": `bash live.sh ready` a week before, and again the evening before. Then "The night on one page" | HiCoach v2 is open | 1 am to 5 am | | Rows 15 to 25. Your staff have read [a day at the desk](../staff-day.md), because people write from the first morning. It can go ahead without the photos and the cards (rows 19, 21 and 22). Rows 2 (email 2) and 3 it can't do without | Move |
-| 27 | [cutover.md](cutover.md), "The morning after": what the emptying took away, put in again. Then "The first two days". In the days after, each coach's statement of what they earned in the old app ("Before the night" there): **you can't run it yet**, ask Claude to build its step first | | Half an hour, then a few minutes twice a day | | Row 26 | Move |
+| 27 | [cutover.md](cutover.md), "The morning after": what the emptying took away, put in again. Then "The first two days". In the days after, each coach's statement of what they earned in the old app ("Before the night" there, steps 3 to 6), before `live remove` in I | | Half an hour, then a few minutes twice a day | | Row 26 | Move |
 | 28 | [staff-handbook.md](../staff-handbook.md), 2: approve the first Sunday's payouts. **By the Thursday before, look whether the money has arrived:** "Money for the first payouts", under this table | Coaches are paid | 10 minutes | The bank | Row 26, and Airwallex's written yes (row 2) | Live |
 | 29 | [google-calendar-approval.md](google-calendar-approval.md): ask Google to approve the calendars, with a video | No warning when somebody connects | 45 minutes | Google, up to 10 days | Rows 4 and 26, and the live key ([live.md](live.md), "Google Calendar") | Live |
 | 30 | [**I**](#i-after-the-move-to-v2-is-checked-15-minutes-once), then section 7: take both copies and the keys at Amazon down, and two answers on Google Play | US$15 to US$25 a month less | 30 minutes | Nothing | A week after the night, when Claude says that the check is finished | Move |
@@ -786,7 +786,8 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
 1. Cloud Shell, with the newest script: `bash rehearsal.sh destroy`. Type `hicoach-rehearsal` when asked. It
    deletes the rehearsal copy and its site. Send Claude the last lines it prints.
 2. Cloud Shell: `bash rehearsal.sh live remove`. It deletes the copy of the old app's data beside the live database, and Airwallex's list. **Only when the photos and
-   every card are in**: nothing more can be moved after it. If it says that the copies of the photos are still there, paste the line it gives you.
+   every card are in, and the coaches' statements are made** (row 27): nothing more can be moved after it. If it says that the copies of the photos are still there, paste the line it gives you. The same for the
+   coaches' statements, but only once each coach has theirs.
 3. AWS console → **IAM → Users → `hicoach-rehearsal-claude`** → **Delete**, and type the name to confirm. The same for the user of R, the photos' key. Then
    **IAM → Policies**: delete `hicoach-rehearsal-copy` and `hicoach-v1-files-read`.
 4. In the Claude environment "HiCoach Testing": remove `HICOACH_V1_AWS_KEY_ID` and `HICOACH_V1_AWS_SECRET`.

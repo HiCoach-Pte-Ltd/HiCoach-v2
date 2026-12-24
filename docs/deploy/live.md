@@ -484,10 +484,10 @@ bash rehearsal.sh live import files-dry
 bash rehearsal.sh live import files-write
 ```
 
-The cards and the files may also be done on a later day, with the jobs on. The other steps refuse then.
+The cards, the files and the coaches' statements (`cutover.md`, "Before the night") may also be done on a later day, with the jobs on. The other steps refuse then.
 
 **Take v1's copy away, once nothing more has to come from it.** After it no card, photo or video can be moved. So wait for the
-second list of cards and for the photos. After a no-go do it straight away. It deletes Airwallex's list too, so before the next try run
+second list of cards, for the photos and for the coaches' statements. After a no-go do it straight away. It deletes Airwallex's list too, so before the next try run
 `cards-list` again:
 
 ```sh
@@ -508,6 +508,7 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 | `cards-lookup` | Nothing to undo: it only asks | Nothing |
 | `import cards-write` | Before the go only: `import empty` with what it names | Nothing extra |
 | `import files-write` | Nothing takes them out in one go. A coach changes their own photo or video in the app | Cents a month in storage |
+| `import statements-write` | `gcloud storage rm -r gs://hicoach-live-v1-statements`. Nobody was sent one | Google deletes the PDFs after 30 days |
 
 After the go nothing here can be undone without losing what people did since.
 
