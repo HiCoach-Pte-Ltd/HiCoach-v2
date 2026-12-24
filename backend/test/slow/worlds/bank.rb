@@ -112,7 +112,7 @@ class SimBank < Payments::Fake
       @messages << { name: "payout.transfer.#{p[:state].downcase}", data: { request_id: p[:request_id], id: id } }
     end
     @refunds.each do |id, r|
-      next unless r[:state] == "RECEIVED" && random.rand < 0.3
+      next unless r[:state] == "RECEIVED" && random.rand < (ENV["REFUND_LATE"] ? 0.04 : 0.3)
       refund_becomes(id, random.rand < (ENV["REFUND_FAILS"] || 0.1).to_f ? "FAILED" : "SETTLED")
     end
   end
