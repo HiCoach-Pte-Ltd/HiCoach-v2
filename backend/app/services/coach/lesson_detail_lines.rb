@@ -144,6 +144,8 @@ module Coach
       when :held_more then "#{Copy.money(cents)} of it is charged when the lesson ends. The rest goes back to #{payer}'s card."
       when :not_held_yet
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :declined_for_now
+        "#{payer}'s card was declined. HiCoach asks #{payer} for another every day. If there is no working card by #{Copy.day_time(at)}, the lesson is cancelled."
       when :no_card_yet then "#{payer} has no card saved yet. Without one by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
@@ -152,6 +154,9 @@ module Coach
       when :goes_ahead_approval then "#{payer}'s bank wants #{payer} to approve the payment. #{GOES_AHEAD}"
       when :goes_ahead_unheld then "The card isn't held yet. HiCoach keeps trying. #{GOES_AHEAD}"
       when :hold_lost then "#{payer}'s card can't be held for this lesson any more."
+      when :bank_not_reached then "HiCoach can't reach the bank to hold it, and keeps trying. Nothing is wrong with #{payer}'s card."
+      when :bank_still_tried
+        "HiCoach can't reach the bank to hold it, and keeps trying. If it still isn't held by #{Copy.day_time(at)}, you choose whether to teach the lesson."
       when :teaching_unheld
         "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
       when :charging then "It's charged within a few minutes."
@@ -367,7 +372,13 @@ module Coach
     # penalty point."
     def self.lost_hold(payment)
       payer = payment.payer_first_name
-      "#{payer}'s card can't be held for this lesson any more (#{Copy.money(payment.card_cents)}). If you teach it, the card " \
+      money = Copy.money(payment.card_cents)
+      what = if payment.lesson.lost_hold&.out_of_reach?
+        "HiCoach can't reach the bank to hold #{payer}'s payment for this lesson (#{money}). Nothing is wrong with #{payer}'s card."
+      else
+        "#{payer}'s card can't be held for this lesson any more (#{money})."
+      end
+      "#{what} If you teach it, the card " \
         "is tried again at the end, and you're paid once the money arrives. If you call it off, #{payer} isn't charged and " \
         "you get no penalty point."
     end

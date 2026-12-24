@@ -280,9 +280,18 @@ module Student
     # A lesson whose hold was lost close to it (LostHold): the line above "Fix the payment", or nil.
     def lost_hold_line
       record = @lesson.lost_hold
-      return if other_payer || !record&.unresolved?(@now)
+      return if other_payer || !record&.unresolved?(@now) || record.out_of_reach?
 
       "We can't hold the payment for this lesson any more. #{record.next_step(coach_first_name)}"
+    end
+
+    # The same while Airwallex can't be reached: there is nothing for them to fix, so no button. Or nil.
+    def out_of_reach_alert
+      record = @lesson.lost_hold
+      return if other_payer || !record&.unresolved?(@now) || !record.out_of_reach?
+
+      "HiCoach can't reach the bank to hold the payment for this lesson. Nothing is wrong with your card, and HiCoach keeps trying. " \
+        "#{record.waiting? ? "Until it's held, #{coach_first_name} can call the lesson off." : "#{coach_first_name} is still teaching it."}"
     end
 
     # A lesson still owed for (Payments::Unpaid): the line above "See what's owed", or nil. "Your card" is where it is paid.
@@ -512,8 +521,7 @@ module Student
         "#{still_checking? ? [ CardPayment::STILL_CHECKING, credit_back(cancellation) ].compact.join(" ") : not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
-        "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \
-        "#{not_charged(cancellation)}"
+        "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
       when SwitchedOff::REASON then [ SwitchedOff::LINE, credit_gone ].compact.join(" ")
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
