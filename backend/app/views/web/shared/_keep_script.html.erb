@@ -5,7 +5,8 @@
     another tab. Only for the same account: when somebody else signs in, it is thrown away. Any other visit starts clean,
     and so does Back after a booking was sent (web/shared/_request_sent). Of the hidden fields only the place picked is put back: the
     rest is the page's own, as what the card pays. A form with data-keep-text in its place keeps only what was written in its
-    large boxes, and not what it opened with: what else it shows may have been changed elsewhere since. Signing out throws all
+    large boxes, and not what it opened with: what else it shows may have been changed elsewhere since. A chat's id for the
+    message (press) stays with its words: sent again after its answer was lost, it is one message. Signing out throws all
     of it away, in every tab (layouts/web). Last on the page, so its other scripts read the form on pageshow as it is put back
     here. %>
 <script>
@@ -27,7 +28,7 @@
     var whose = form.getAttribute(textOnly ? "data-keep-text" : "data-keep");
     if (kept && kept.whose !== whose) kept = null;
     var boxes = Array.from(form.elements).filter(function (box) {
-      if (textOnly) return box.type === "textarea";
+      if (textOnly) return box.type === "textarea" || box.name === "press";
       return box.name && box.type !== "submit" && (box.type !== "hidden" || box.name.indexOf("place_") === 0);
     });
     sessionStorage.removeItem(KEPT);

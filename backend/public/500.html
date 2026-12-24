@@ -26,7 +26,9 @@
       .button:hover { text-decoration: underline; }
       .button:active { background: var(--emerald-600); }
       :focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 3px; }
-      footer { padding: 0 20px 24px; color: var(--grey); font-size: 12px; line-height: 16px; text-align: center; }
+      footer { max-width: 560px; margin: 0 auto; padding: 0 20px 24px; color: var(--grey); font-size: 14px; line-height: 20px; text-align: center; }
+      footer p + p { margin-top: 16px; font-size: 12px; line-height: 16px; }
+      footer a { display: inline-block; padding: 12px 0; margin: -12px 0; color: var(--emerald-700); white-space: nowrap; }
     </style>
   </head>
   <body>
@@ -39,6 +41,9 @@
       <p>Try again in a minute. If you were booking or paying, look at your lessons first: it may have gone through.</p>
       <a class="button" href="/lessons">See your lessons</a>
     </main>
-    <footer>Error 500</footer>
+    <footer>
+      <p>Need help? Message HiCoach on WhatsApp at <a href="https://wa.me/6597375966">+65 9737 5966</a>.</p>
+      <p>Error 500</p>
+    </footer>
   </body>
 </html>
