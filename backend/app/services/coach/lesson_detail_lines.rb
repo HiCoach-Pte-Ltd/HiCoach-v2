@@ -59,7 +59,7 @@ module Coach
       return ("Nothing to pay" if payment.promo_off_cents.positive?) unless credits || card
 
       case state
-      when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
+      when :waiting then [ ("#{credits} once #{payer} accepts" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
       when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
       when :charging then paid_line(used, ("#{card} held on #{payer}'s card" if card), given)

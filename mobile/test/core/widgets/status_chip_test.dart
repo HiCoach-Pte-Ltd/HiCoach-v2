@@ -40,7 +40,7 @@ void main() {
         StatusChipKind.forLesson(LessonCard.fromJson(m)).label;
     expect(label(j('confirmed')), 'Confirmed');
     expect(label(j('waiting_for_coach')), 'Requested');
-    expect(label(j('waiting_for_student')), 'Waiting for confirmation');
+    expect(label(j('waiting_for_student')), 'Not accepted yet');
     expect(label(j('completed')), 'Completed');
     expect(label(j('cancelled')), 'Cancelled');
     expect(label(j('cancelled', late: true)), 'Cancelled late');

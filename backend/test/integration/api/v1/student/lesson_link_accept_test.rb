@@ -207,7 +207,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
                    blocked.values_at("line", "button", "web_url")
       post path("accept"), headers: auth(:lisa)
       assert_response :conflict
-      assert_equal [ "card_needed", "Add a card before you confirm.", "https://hicoach.app/account/card?return_to=%2Fl%2F#{@link.display_code}" ],
+      assert_equal [ "card_needed", "Add a card first.", "https://hicoach.app/account/card?return_to=%2Fl%2F#{@link.display_code}" ],
                    error.values_at("code", "message", "web_url")
     end
     assert_equal "waiting_for_student", lesson.status
@@ -464,7 +464,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     post path("accept"), headers: auth(:lisa)
     assert_response :ok
     assert_equal [ "taken", "This time has been taken" ], response.parsed_body["lesson_link"].values_at("state", "title")
-    assert_equal "This time was taken before it was confirmed. Pick a new time on Daniel's booking page.", response.parsed_body["notice"]
+    assert_equal "This time was taken before it was accepted. Pick a new time on Daniel's booking page.", response.parsed_body["notice"]
     assert_equal 1, Notification.where(kind: "link_taken").count
     assert_empty users(:lisa).reload.roles
 

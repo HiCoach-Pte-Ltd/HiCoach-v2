@@ -14,10 +14,7 @@ import '../models/lesson_card.dart';
 enum StatusChipKind {
   requested('Requested', Symbols.inbox_rounded),
   confirmed('Confirmed', Symbols.check_circle_rounded),
-  waitingForConfirmation(
-    'Waiting for confirmation',
-    Symbols.hourglass_empty_rounded,
-  ),
+  waitingForConfirmation('Not accepted yet', Symbols.hourglass_empty_rounded),
 
   /// The student side: the coach asked, and this person has to answer.
   waitingForYou('Waiting for you', Symbols.hourglass_empty_rounded),

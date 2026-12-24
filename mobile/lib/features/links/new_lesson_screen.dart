@@ -830,7 +830,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             subtitle: chosen == null
                 ? (widget.chatId == null
                       ? 'No account yet. They add their name when they open the link.'
-                      : 'They add the name when they confirm.')
+                      : 'They add the name when they accept.')
                 : (widget.chatId != null && chosen.forChild
                       ? chosen.learnerAge
                       : chosen.detail),
@@ -861,8 +861,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               ),
               subtitle: Text(
                 _forChild
-                    ? 'On: the parent confirms and pays.'
-                    : 'Off: the student confirms and pays.',
+                    ? 'On: the parent accepts and pays.'
+                    : 'Off: the student accepts and pays.',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
             ),
@@ -948,7 +948,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           subtitle: chatId == null
               ? 'Anyone not on your list yet, even if you invited them. '
                     'They add their name when they open the link.'
-              : 'They add the name when they confirm.',
+              : 'They add the name when they accept.',
           selected: false,
           icon: Symbols.person_add_rounded,
           onTap: () => setState(() {
