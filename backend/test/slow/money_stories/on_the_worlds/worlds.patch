@@ -1,6 +1,6 @@
 --- a/bank.rb
 +++ b/bank.rb
-@@ -107,7 +107,7 @@
+@@ -113,7 +113,7 @@
      end
      @refunds.each do |id, r|
        next unless r[:state] == "RECEIVED" && random.rand < 0.3
@@ -11,25 +11,7 @@
  
 --- a/run.rb
 +++ b/run.rb
-@@ -18,6 +18,8 @@
- require_relative "world"
- require_relative "acts"
- require_relative "oracle"
-+require_relative "words"
-+require_relative "more"
- 
- require_relative "dbfault" if ENV["DBF"]
- class Sim
-@@ -62,7 +64,7 @@
-       stops.each do |at|
-         next if at <= clock
-         outages(at)
--        if chance(0.01) then note("the jobs stop for a while") else run_jobs(clock, at); @last_jobs = at end
-+        if jobs_off?(at) || chance(0.01) then note("the jobs stop for a while") else run_jobs(clock, at); @last_jobs = at end
-         travel_to at
-         clock = at
-         @bank.settle(@r) if chance(0.2)
-@@ -70,11 +72,14 @@
+@@ -77,16 +77,20 @@
          finish_approvals unless @bank.down
          acts_this_tick(1.0 / 32) if at.hour.between?(7, 22) || (ENV["EDGE"] && (at.hour == 23 || at.hour.zero?))
          sunday if at.sunday? && at.hour == 10 && !@bank.down
@@ -44,19 +26,27 @@
        check_all(full: (d % 14) == 13 || d == @days - 1)
        ActionMailer::Base.deliveries.clear
        @log.flush
-@@ -102,6 +107,8 @@
+       puts "seed #{SEED} day #{d + 1} #{day}: #{Lesson.count} lessons, #{@bank.captured.size} payments, #{@wrong.size} wrong" if d % 10 == 9 || d == @days - 1
+       $stdout.flush
++      note("MORE RULES #{rules_met.sort.map { |k, n| "#{k}: #{n}" }.join("; ")}")
+       break if ENV["STOP_AT"] && @wrong.size >= ENV["STOP_AT"].to_i
+     end
+     if ENV["CLOSE"] then require_relative "close"; close_books; audit_statements if ENV["YEAR2"] end
+@@ -119,6 +123,8 @@
    end
  
    def report
 +    safely { finish_words }
-+    puts "RULES #{rules_met.sort.map { |k, n| "#{k}: #{n}" }.join("; ")}"
++    puts "MORE RULES #{rules_met.sort.map { |k, n| "#{k}: #{n}" }.join("; ")}"
      puts "=== seed #{SEED}: #{@days} days, #{Lesson.count} lessons (#{Lesson.where(status: "completed").count} taught), #{GroupClass.count} classes, #{PackagePurchase.where(status: 'paid').count} packages, #{@bank.captured.size} payments of #{@bank.captured.sum(&:last)}, #{@bank.refunds.size} refunds, #{@bank.payouts.size} transfers, #{@disputes.size} disputes, #{UnpaidCharge.count} unpaid, faults #{@bank.faults.values.sum}"
-     if defined?(DbFault)
-       puts "DB #{DbFault::COUNT.map { |k, n| "#{k.join(' ')} #{n}" }.sort.join(', ')}"
-@@ -117,6 +124,10 @@
- require_relative "year2" if ENV["YEAR2"]
+     taught = Lesson.where(status: "completed")
+     by_card = taught.where(id: CardPayment.where(status: "charged").select(:lesson_id)).count
+@@ -139,6 +145,12 @@
+ require_relative "meet" if ENV["MEET"]
  require_relative "move" if ENV["MOVE"]
  require_relative "real_size" if ENV["REAL"]
++require_relative "words"
++require_relative "more"
 +Sim.prepend(Words)
 +Sim.prepend(More)
 +require_relative "rules"
@@ -66,7 +56,7 @@
    def self.call(s, staff)
 --- a/oracle.rb
 +++ b/oracle.rb
-@@ -98,7 +98,9 @@
+@@ -105,7 +105,9 @@
      end
      return if base.nil?
      lp = l.card_payments.find { _1.status == "charged" }
@@ -77,102 +67,14 @@
      back = refunds.reject { _1.status == "failed" }.sum(&:amount_cents)
      asked_back = refunds.sum(&:amount_cents)
      hic = code && code.coach_profile_id.nil? ? fee.coach(part + trip) - fee.coach(part - offc + trip) : 0
-@@ -115,7 +117,7 @@
-     taken_by_bank = by["chargeback"].to_i + by["chargeback_returned"].to_i
-     should = l.card_payments.select { _1.status == "charged" }.sum do |p|
-       d = p.card_disputes.select { |x| %w[CHARGEBACK PRE_ARBITRATION ARBITRATION].include?(x.stage) && !%w[WON REVERSED].include?(x.status) || (x.stage == "PRE_CHARGEBACK" && %w[ACCEPTED LOST].include?(x.status)) }.sum(&:amount_cents)
--      [ d, 0 ].max
-+      [ off_for_enquiry(p.intent_id) || d, 0 ].max
-     end
-     # A refund and a chargeback of the same payment: the coach bears no more than was charged in all.
-     low = [ should, paid - asked_back ].min
-@@ -132,13 +134,17 @@
-     GroupClass.where(ends_at: since..(now - 75.minutes)).or(GroupClass.where(status: "cancelled", updated_at: since..(now - 75.minutes))).includes(places: [ :unpaid_charge, :no_show_report, { card_payments: %i[card_refunds card_disputes left_over_payment] } ]).find_each { one_class(_1) }
-   end
- 
-+  def counted_of(g) = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
-+
-   def one_class(g)
-     return if @bank.just_lost?(now)
-     who = "class #{g.id} (#{coach_of(g).slug}, #{g.starts_at.in_time_zone.strftime('%-d %b %H:%M')}, #{g.status})"
-     fee = fee_of(g.fee_id)
-     return if g.places.any? { |p| (r = p.no_show_report) && (r.status == "waiting" || r.updated_at > now - 75.minutes) } # answered at 23:58: the 00:00 run takes it (seed 918)
--    missed = ->(p) { p.status == "confirmed" && p.no_show_report&.status == "accepted" }
--    counted = g.places.count { |p| p.status == "confirmed" || (p.status == "cancelled" && !p.late_charge_cents.nil? && p.still_counts != false) }
-+    # One student's report the coach agreed to, or didn't answer, is enough: nobody pays, nor one who cancelled late (M129).
-+    away = g.places.any? { _1.no_show_report&.status == "accepted" }
-+    met("M129 the coach missed a class of #{[ counted_of(g), 3 ].min}#{'+' if counted_of(g) >= 3}#{', one of them late' if g.places.any? { |p| p.late_charge_cents }}", g.id) if away
-+    counted = counted_of(g)
-     minutes = ((g.ends_at - g.starts_at) / 60).round
-     played = g.weather_stopped_at ? class_played(g, minutes) : minutes
-     wrong!("#{who}: weather stopped it at #{g.weather_stopped_at.in_time_zone.strftime('%H:%M')}, #{played} min count, not #{g.weather_played_minutes}") if g.weather_stopped_at && played != g.weather_played_minutes
-@@ -147,7 +153,7 @@
-       books = p.card_payments.filter_map { @bank.book[_1.intent_id] }
-       left = p.card_payments.sum { _1.left_over_payment&.amount_cents.to_i }
-       taken = books.sum(&:taken) - left
--      pays = !missed[p] && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
-+      pays = !away && !never_checked?(g) && ((p.status == "confirmed" && g.status == "open") || (p.status != "confirmed" && !p.late_charge_cents.nil? && (g.status == "open" || g.cancelled_reason == "starter")))
-       due = 0
-       if pays
-         size = [ [ counted, 1 ].max, g.min_students ].max
-@@ -167,7 +173,7 @@
-       wrong!("#{name}: paid #{taken}, the coach earned #{earned}, not #{base}") if earned != base
-     end
-     # One whose payer is switched off waits for staff (SwitchedOff.not_charged).
--    wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && @outage_ends < now - 1.hour
-+    wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && !never_checked?(g) && @outage_ends < now - 1.hour
-   end
- 
-   def class_played(g, minutes)
-@@ -319,7 +325,7 @@
-       end
-     end
-     ours = CardRefund.where.not(status: "failed").where.not(airwallex_id: nil).sum(:amount_cents)
--    theirs = @bank.refunds.values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
-+    theirs = @bank.refunds.values.reject { _1[:state] == "FAILED" || _1[:request_id].nil? }.sum { _1[:amount_cents] }
-     failing = CardRefund.where(status: "sent").any?
-     wrong!("Airwallex gave #{theirs} back, HiCoach says #{ours}") if quiet && theirs != ours && !failing && CardRefund.where(status: "starting").none?
-     @bank.payouts.values.group_by { _1[:request_id] }.each { |id, l| wrong!("transfer #{id} was sent #{l.size} times") if l.size > 1 }
-@@ -400,6 +406,7 @@
-       year = Admin::Students::Page.new(User.find(s.id), now: now).spent_cents rescue (wrong!("the staff page of #{s.name}: #{$!.class} #{$!.message[0, 100]}"); next)
-       mine = @bank.book.values.select { |b| b.customer == customer(s) && b.taken_at }
-       next if @outage_ends > now - 2.hours || mine.any? { _1.taken_at > now - 2.hours }
-+      next if web_unrecorded?(mine.map(&:id))
-       next if LeftOverPayment.joins(:card_payment).exists?(card_payments: { payer_id: s.id }) # known: staff settle it by hand
-       # Money given back or disputed counts in the year that happens, also for a payment of last year. Here that is this year.
-       spent = mine.sum { |b| (b.taken_at.in_time_zone.year == now.year ? b.taken : 0) - @bank.refunds.values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
-@@ -451,7 +458,8 @@
-     check_students
-     # While the database fails, what is late is told to staff as it should be. Nothing may still be late at the end.
-     @errors.all.reject! { |e| defined?(DbFault) && !DbFault.off && e.inspect.match?(/StuckMoneyJob::Stuck|MoneyWatchJob::LessonNotHeld/) }
--    @errors.all.each { |e| wrong!("an error was reported: #{e.inspect[0, 900].sub(/\A\["[^"]+", /, '[')}") }
-+    @errors.all.each { |e| next if e.inspect.include?("LessonNotHeld") && @jobs_off&.any? { |_, to| to > now - 30.hours }
-+      wrong!("an error was reported: #{e.inspect[0, 900].sub(/\A\["[^"]+", /, '[')}") }
-     @errors.all.clear
-   end
- end
---- a/close.rb
-+++ b/close.rb
-@@ -33,8 +33,10 @@
-     (theirs.keys | ours.keys).each do |id|
-       a, b = theirs[id]&.fetch(:amount_cents).to_i, ours[id]&.amount_cents.to_i
-       sums["given back"][0] += a; sums["given back"][1] += b
--      wrong!("CLOSE refund #{id}: #{a} at Airwallex, #{b} here") if a != b
-+      wrong!("CLOSE refund #{id}: #{a} at Airwallex, #{b} here") if a != b && !theirs[id]&.fetch(:request_id, 1).nil?
-     end
-+    # Staff made these at Airwallex: HiCoach has those they recorded for an enquiry.
-+    sums["given back"][1] += theirs.values.select { _1[:request_id].nil? && !web_unrecorded?([ _1[:intent_id] ]) }.sum { _1[:amount_cents] }
-     CardRefund.where(status: "starting").each { wrong!("CLOSE refund #{_1.id} of #{_1.amount_cents} never left") }
-     sent = @bank.payouts.values.reject { _1[:state] == "FAILED" }.group_by { _1[:request_id] }.transform_values { |l| l.sum { _1[:amount_cents] } }
-     mine = Payout.where(status: %w[sent paid])
 --- a/acts.rb
 +++ b/acts.rb
-@@ -460,7 +460,7 @@
+@@ -468,7 +468,7 @@
      @approving = rest
      due.each do |_, s, path, intent|
        next if @bank.status(intent) == "CANCELLED"
 -      @bank.approve(intent, at_once: chance(ENV["SILENT"] ? 0.5 : path.start_with?("lessons") ? 0.12 : 0.02))
-+      @bank.approve(intent, at_once: chance(ENV["SILENT"] || (ENV["EARLY"] && path.start_with?("lessons")) ? 0.5 : path.start_with?("lessons") ? 0.12 : 0.02))
++      @bank.approve(intent, at_once: chance(ENV["SILENT"] || (ENV["EARLY_LESSONS"] && path.start_with?("lessons")) ? 0.5 : path.start_with?("lessons") ? 0.12 : 0.02))
        deliver_messages if chance(0.3)
        call(:post, s, "student/payments/#{path}", { intent_id: intent }) unless (silent = chance(ENV["SILENT"] ? 0.5 : 0.1))
        if silent && ENV["SILENT"] && chance(0.7) # planted: nobody hears of it, and they press again

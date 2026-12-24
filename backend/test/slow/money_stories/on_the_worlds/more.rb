@@ -16,8 +16,8 @@ module More
     list.merge!(lapse_soon: 90, card_trouble: 12, card_fine: 1, disagree: 80, decide: 60, cover: 25, mark_paid: 25, refund_again: 20, refund_by_hand: 14, new_card: 0.1) if ENV["UNPAID"]
     # CLASSES=1: weather, no-shows and late cancels in the classes going on, and the coach's answers to them.
     list.merge!(class_weather: 60, class_no_show: 90, class_report_answer: 10, leave_late: 1.5, make_class: 5, join_class: 50, cover: 60, mark_paid: 60) if ENV["CLASSES"]
-    # EARLY=1: the bank asks for approval and takes the money at once, of lessons with a distance charge, which are then called off or moved.
-    list.merge!(card_asks: 25, approve: 90, cancel_late: 10, cancel: 12, coach_cancel: 22, edit_place: 10, new_card: 0.5, staff_length: 5, link_place: 25, any_link: 60, link_answer: 50) if ENV["EARLY"]
+    # EARLY_LESSONS=1: the bank asks for approval and takes the money at once, of lessons with a distance charge, which are then called off or moved.
+    list.merge!(card_asks: 25, approve: 90, cancel_late: 10, cancel: 12, coach_cancel: 22, edit_place: 10, new_card: 0.5, staff_length: 5, link_place: 25, any_link: 60, link_answer: 50) if ENV["EARLY_LESSONS"]
     # RUNOUT=1: credit runs out while a lesson is booked with it, and somebody cancels.
     list.merge!(credit_runs_out: 30, cancel_run_out: 45, buy_package: 8, confirmed_by_credit: 30) if ENV["RUNOUT"]
     list.merge!(EXTRA_GO) if ENV["GO"] == "1" && now > @start + (@days / 3).days
