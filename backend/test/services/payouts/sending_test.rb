@@ -468,9 +468,9 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       at = sunday + 4.hours
       page = Coach::Wallet.new(daniel, now: at).call
       assert page[:available_cents].negative?
-      assert_equal "You owe #{Copy.money(-page[:available_cents])} for a payment that went back to a student and a withdrawal that was paid twice. " \
+      assert_equal "You owe #{Copy.money(-page[:available_cents])} for a payment a student gets back and a withdrawal that was paid twice. " \
                    "It comes off your next earnings, and you can withdraw again once it's cleared.", page[:owed_line]
-      assert_equal "Paid on Sun 13 Dec, less S$80 for a payment that went back, and S$1,399.56 was paid a second time", page[:withdrawals].first[:line]
+      assert_equal "Paid on Sun 13 Dec, less S$80 for a payment a student gets back, and S$1,399.56 was paid a second time", page[:withdrawals].first[:line]
       travel_to(at) { assert_raises(Requests::Refused) { Coach::Withdraw.new(daniel, now: at).call } }
 
       # A bank turns one of them back a week later: it is on the wallet again.
