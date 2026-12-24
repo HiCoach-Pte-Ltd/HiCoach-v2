@@ -86,6 +86,9 @@ class CardPayment < ApplicationRecord
   # What Airwallex took. Ask it only of a payment whose money was taken.
   def taken_cents = charged_cents || left_over_payment&.amount_cents || amount_cents
 
+  # Whether the student's bank has this money, or may still take it. An enquiry HiCoach accepted counts: the refund is made at Airwallex.
+  def with_the_bank? = card_disputes.any? { !CardDispute::RETURNED_STATUSES.include?(_1.status) }
+
   # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end
