@@ -411,19 +411,19 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
   end
 
   # The card came over with her, and Airwallex itself won't have it (M214).
-  def moved_card
+  def card_from_old_app
     give_card(sarah).tap { V1Import.create!(v1_table: "payment_methods", v1_id: SecureRandom.uuid, v2_table: "payment_cards", v2_id: _1.id, created_at: now) }
   end
 
-  def refusing(fake, step: :confirm_hold, error: Payments::Unavailable.new("refused", status: 404, code: "resource_not_found"), &)
+  def with_refusal(fake, step: :confirm_hold, error: Payments::Unavailable.new("refused", status: 404, code: "resource_not_found"), &)
     fake.stub(step, ->(*, **) { raise error }, &)
   end
 
   test "a moved card Airwallex refuses: the lesson taught ends and is owed once, and a card added pays it and the coach once" do
-    moved_card
+    card_from_old_app
     soon
     with_payments do |fake|
-      refusing(fake) do
+      with_refusal(fake) do
         run_at(now)
         assert_equal "confirmed", soon.reload.status
         assert_difference -> { Notification.where(user: sarah, kind: "lesson_unpaid").count }, 1 do
@@ -450,11 +450,11 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
   end
 
   test "it isn't owed while Airwallex can't be reached, refuses HiCoach's own access or makes no payment, or for a card added here" do
-    card = moved_card
+    card = card_from_old_app
     soon
     after = t("2026-12-13 08:05")
     waits = ->(fake, **how) do
-      refusing(fake, **how) { charge_at(after) }
+      with_refusal(fake, **how) { charge_at(after) }
       assert_equal [ "confirmed", nil ], soon.reload.then { [ _1.status, _1.unpaid_charge ] }
     end
     with_payments do |fake|
