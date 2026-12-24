@@ -190,6 +190,24 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_equal "The place is cancelled. Daniel has been told.", GroupClasses::Leave.new(@class.reload, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
   end
 
+  test "she joins again after it went back, and the card says no at the end of the class: her page and History name what is still to pay" do
+    payment = taken
+    leave
+    assert_all_back(payment)
+    @place.reload.update!(status: "confirmed")
+    ClassPaymentsJob.perform_now
+    @bank.intent_becomes(@place.card_payments.find_by!(status: "held").intent_id, "CANCELLED")
+    @bank.decline_with = "card_declined"
+    travel_to t("2026-12-16 09:05")
+    3.times { jobs }
+    owed = UnpaidCharge.owing.find_by!(group_class_place: @place)
+    line = -> { Student::PaymentLine.new(GroupClassPlace.find(@place.id), sarah).then { [ _1.call, _1.short ] } }
+    assert_equal [ "S$60 charged to your card, S$60 is going back, S$60 not paid yet", "S$60, S$60 going back, S$60 to pay" ], line.call
+
+    owed.update!(paid_at: Time.current, paid_to: "hicoach")
+    assert_equal [ "S$60 charged to your card, S$60 is going back, S$60 paid to HiCoach", "S$60, S$60 going back, S$60" ], line.call
+  end
+
   test "she gives up the place late: the money pays for that after the class, on a card that says no by then too, and nothing goes back" do
     @class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
     give_card(users(:marcus))
