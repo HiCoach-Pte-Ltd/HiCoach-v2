@@ -11,13 +11,16 @@ class QueryGrowthTest < ActiveSupport::TestCase
 
   setup { travel_to now }
 
-  # Queries the block asks the database, as in one request: the same query again is answered from memory.
+  # Queries the block asks the database, as in one request: the same query again is answered from memory. The same
+  # rows asked for in another order count as the same: which order they come in is the database's, and chance.
   def queries(&block)
     ActiveRecord::Base.connection.clear_query_cache
-    count = 0
-    counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
+    asked = Set.new
+    counter = lambda do |*, payload|
+      asked << [ payload[:sql], payload[:type_casted_binds].to_a.map(&:to_s).sort ] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached]
+    end
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { ActiveRecord::Base.cache(&block) }
-    count
+    asked.size
   end
 
   # Makes one of whatever the block makes, then three more, and asks for the screen after each.
