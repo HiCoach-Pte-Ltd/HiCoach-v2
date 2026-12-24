@@ -616,8 +616,6 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get place_path(place), headers: headers
       assert_equal taken, body["nothing_line"]
       lost = Notification.where(kind: "class_place_lost")
-      assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
-      assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
       # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
       assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
       assert_empty fake.captured
@@ -630,7 +628,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       Notification.where(kind: "class_place_lost").delete_all
       place.update_columns(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
-      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
+      assert_equal true, lost.find_by!(user: lisa).data["taken_settled"]
     end
   end
 

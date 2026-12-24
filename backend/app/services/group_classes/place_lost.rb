@@ -11,8 +11,7 @@ module GroupClasses
   # When the student who started the class loses their place, there is no class, as when they cancel it (GiveUp): that
   # week is cancelled for everyone, and the third time the entire weekly class. Nobody pays.
   #
-  # The payer and the coach are each told (class_place_lost). The payer's email also names money that was taken
-  # for it all the same, until staff have settled it (taken_cents).
+  # The payer and the coach are each told (class_place_lost).
   #
   # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
   # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't, or that nothing

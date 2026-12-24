@@ -95,9 +95,12 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
       happens.call
       travel Emails::Urgent::PUSH_WAIT
       perform_enqueued_jobs(only: UrgentEmailJob)
-      return emails(to: user) { nil } + emails(to: user) { perform_enqueued_jobs(only: SendEmailJob) }
+      return not_the_change(emails(to: user) { nil } + emails(to: user) { perform_enqueued_jobs(only: SendEmailJob) })
     end
   end
+
+  # A change HiCoach made has an email of its own (Emails::Moved).
+  def not_the_change(mails) = mails.reject { _1.subject == "Lesson changed by HiCoach" }
 
   def marcus = users(:marcus)
   def lesson = @lesson ||= create_confirmed(learner: :marcus, starts_at: t("2026-12-18 10:00"), ends_at: t("2026-12-18 11:00"))
@@ -187,7 +190,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     answer("2026-12-21")
     staff_move("2026-12-22")
     perform_enqueued_jobs(only: SendEmailJob)
-    assert_empty ActionMailer::Base.deliveries.select { _1.to == [ marcus.email ] }
+    assert_empty not_the_change(ActionMailer::Base.deliveries.select { _1.to == [ marcus.email ] })
   end
 
   test "a lesson the coach books as confirmed, once or weekly, is one email" do

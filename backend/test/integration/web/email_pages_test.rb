@@ -21,7 +21,7 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_equal t("2026-12-12 08:45"), marcus.reload.reminder_emails_stopped_at
     follow_redirect!
     assert_select "h1", "Reminder emails are off"
-    assert_select "[role=status]", /We still email you about\s+your sign-in and your account, about money HiCoach pays back to you, and when your coach cancels\s+a lesson or class, or a lesson gets another place or time or your coach asks to move it, and our notice\s+didn't reach your phone\./
+    assert_select "[role=status]", /We still email you about\s+your sign-in and your account, about money HiCoach pays back to you, and when your coach cancels\s+a lesson or class or puts a lesson back on, books a lesson for you, or answers your request or lets it run out,\s+a class doesn't go ahead, or a lesson gets another place or time or your coach asks to move it, and our notice\s+didn't reach your phone\. Without HiCoach on your phone, you also get an email when you accept a lesson your coach\s+sent you\./
     assert_select "p", /You may miss important news: a lesson can be cancelled because its payment didn't go through, or\s+your coach's price can go up, without you hearing about it by email\./
     assert_select "form[action='#{path}/undo'] button", "Turn reminders back on"
 
