@@ -64,7 +64,8 @@ module Coach
                            "Your students can still read their chats with you. Nobody can send new messages.",
                            "Your wallet is empty, so nothing is paid out.",
                            "Your photo, showcase video and password are deleted at once.",
-                           "You are signed out on every phone and browser, and can't sign in again." ] },
+                           "You are signed out on every phone and browser. This account can't be opened again.",
+                           "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
@@ -327,6 +328,7 @@ module Coach
       @store.put(ben.video_key, byte_size: 10, content_type: "video/mp4")
       phone = give_phone(user)
       calendar = CalendarConnection.create!(user: user, google_account: "ben.ong@gmail.example", access_token: "at", refresh_token: "rt")
+      CoachDayHours.create!(coach_profile: ben, on: Date.new(2026, 12, 1), lessons_seconds: [ 3600 ], travel_seconds: [ 0 ], free_seconds: [ 0 ], busy_seconds: [ 0 ])
       assert user.encrypted_password.present?
 
       close
@@ -340,6 +342,8 @@ module Coach
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
+      # The totals of the hours read from the coach's own calendar (question Q60, waits for Joshua).
+      assert_empty CoachDayHours.where(coach_profile: ben)
       # The profile picture and the showcase video, from the bucket too.
       assert_equal [ nil, nil, nil ], ben.reload.values_at(:photo_key, :video_key, :photo_url)
       assert_equal [ "coaches/#{ben.id}/photo/a.jpg", "coaches/#{ben.id}/video/b.mp4" ], @store.deleted

@@ -249,7 +249,10 @@ module Push
     end
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
 
-    Outage.over("firebase") if result.outcome == "sent"
+    return unless result.outcome == "sent"
+
+    Outage.over("firebase")
+    GroupClasses::GivePlaces.notice_reached(notification) if notification
   end
   private_class_method :chat_readers, :read_since?, :coach_off?, :send_now, :record, :record_fault
 end

@@ -5,7 +5,8 @@
 #   started it cancelled late, as soon as it is cancelled.
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
-#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost). A
+#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost); when
+#   Airwallex can't be reached, only no hold by the last try (ClassHold.last_try). A
 #   student whose bank wants to approve it is told once for each card (class_needs_approval). A payer who was never
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
@@ -72,15 +73,16 @@ class ClassPaymentsJob < ApplicationJob
       next if subscriptions.untold?(place)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
       next if Identity::Access.refused_now?(place.payer)
-      next if @asked.wait?(place, since: Payments::ClassHold.deadline(place.group_class))
+      waiting = place.card_payments.find_by(status: "needs_action")
+      next if waiting && @asked.wait?(place, since: Payments::ClassHold.approve_by(place.group_class, waiting))
 
       payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
       next if payment&.held?
 
-      if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
+      if payment&.status == "failed" || now >= decided_at(place.group_class, payment)
         GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(place),
                                           unsure: @asked.unsure?(place)).call
-      elsif payment&.status == "needs_action"
+      elsif payment&.status == "needs_action" && !LeftOverPayment.taken_for(place)
         ask_to_approve(place, payment)
       end
     rescue StandardError => e
@@ -88,16 +90,23 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
+  # When a place with nothing held is given up.
+  def decided_at(group_class, payment)
+    if @out_of_reach then Payments::ClassHold.last_try(group_class)
+    elsif payment&.status == "needs_action" then Payments::ClassHold.approve_by(group_class, payment)
+    else Payments::ClassHold.deadline(group_class)
+    end
+  end
+
   # Told once for each payment that needs them, also by two runs at once (as CardHoldsJob#ask_to_approve).
   def ask_to_approve(place, payment)
     place.with_lock("FOR NO KEY UPDATE") do
-      asked = Notification.where(user: place.payer, kind: "class_needs_approval", created_at: payment.asked_since..).where("data->>'place_id' = ?", place.id)
-      next if asked.exists?
+      next if Notification.where(user: place.payer, kind: "class_needs_approval").exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
 
       Notify.record(user: place.payer, kind: "class_needs_approval",
                     data: GroupClasses.place_data(place).merge(
-                      amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
-                      approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
+                      payment_id: payment.first_asked_id, amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
+                      approve_by: Payments::ClassHold.approve_by(place.group_class, payment).in_time_zone.iso8601
                     ))
     end
   end

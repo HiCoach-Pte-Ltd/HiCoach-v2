@@ -465,6 +465,7 @@ void main() {
       await t.pumpAndSettle();
       expect(_side(app), Side.student);
       expect(_at(app), Routes.studentHome);
+      expect(await app.lastSide.read(), 'student', reason: 'kept as it was');
     });
 
     testPhone('a hicoach.app page the app shows opens its screen, on the '
@@ -694,6 +695,7 @@ void main() {
         'http://hicoach.app/account/card',
         'https://hicoach.app:8443/account/card',
         '//evil.example/x',
+        'my/lessons/$_lesson',
         'javascript:alert(1)',
       ]) {
         unawaited(
@@ -706,6 +708,19 @@ void main() {
       }
       expect(shown, isEmpty);
       expect(sharing.opened, isEmpty);
+    });
+
+    testPhone('another host with the path of a screen opens Home, not that '
+        'screen', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      unawaited(app.container.read(routerProvider).push(Routes.messages));
+      await t.pumpAndSettle();
+
+      phone.tap(_notice('//evil.example/lessons/$_coachLesson'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.home);
     });
 
     testPhone('an app address with no screen opens Home, not an error', (

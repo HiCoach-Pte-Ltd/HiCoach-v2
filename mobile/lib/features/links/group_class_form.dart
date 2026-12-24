@@ -116,6 +116,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
   void initState() {
     super.initState();
     _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
+    _place.text.addListener(_placeTyped);
     _loadDefaults();
     _runCheck();
     _startAtNextFree();
@@ -170,6 +171,11 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm>
     }
     _loadDefaults();
     _runCheck();
+  }
+
+  /// "Type the place." doesn't stay beside a typed place.
+  void _placeTyped() {
+    if (_error != null && _place.name.isNotEmpty) setState(() => _error = null);
   }
 
   @override

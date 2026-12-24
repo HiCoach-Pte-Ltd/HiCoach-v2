@@ -94,11 +94,14 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen>
     final control = ref.read(studentPackagesProvider.notifier);
     await keepUntilDone(context, studentPackagesProvider, () async {
       try {
-        final notice = await control.send(path, shownCents: package.shownCents);
-        // The package's own line says it now is off or on. A purchase, or a
+        final (:notice, :renewed) = await control.send(
+          path,
+          shownCents: package.shownCents,
+        );
+        // The package's own line says it now is off or on. Money taken, or a
         // screen that was left, needs the bar.
         final bought = package.shownCents != null;
-        if (!saidOnceClosed(this, messenger, notice) && bought) {
+        if (!saidOnceClosed(this, messenger, notice) && (bought || renewed)) {
           messenger
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(notice)));
