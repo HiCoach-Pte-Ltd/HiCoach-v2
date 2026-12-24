@@ -41,6 +41,7 @@ void main() {
 
     expect(app.requestsTo('POST', _google).single.data, {
       'id_token': 'google-id-token',
+      'adult': false,
     });
     expect(
       find.text('Only people of 18 and over have their own sign-in.'),

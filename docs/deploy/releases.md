@@ -40,6 +40,11 @@ side on the same database. These rules keep that safe. They come from trying it 
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
+**The first store release** also ends an allowance: the test build 2.0.0 (28), on Joshua's own phones only, can't ask "I'm 18 or over",
+so the server makes an account for someone new who comes from it without the tick. Once the store app is on those phones, take the first
+half of `adult?` out of `backend/app/controllers/api/v1/sessions_controller.rb`, with its test and the line in `docs/api/README.md`.
+The store app always asks.
+
 ## Trying an app that is out against a newer server
 
 Claude does this in a copy of the code, before a release that changes many answers:

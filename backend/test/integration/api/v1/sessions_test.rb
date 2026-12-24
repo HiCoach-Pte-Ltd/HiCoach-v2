@@ -319,14 +319,26 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     asked = { "error" => { "code" => "adult_needed", "message" => "Only people of 18 and over have their own sign-in. " \
                            "Under 18? A parent makes the account and adds you as their child." } }
     assert_no_difference([ "User.count", "SecurityEvent.count", "AppleLink.count" ]) do
-      [ {}, { adult: false }, { adult: "true" } ].each do |sent|
+      [ { adult: false }, { adult: nil }, { adult: "true" }, { adult: false, password: "guess-1234" } ].each do |sent|
         google_sign_in({ uid: "g-new", email: "new@gmail.com" }, sent)
         assert_response :conflict
         assert_equal asked, response.parsed_body
       end
       Identity::AppleToken.stub(:verify, { uid: "a-new", email: "new@example.sg" }) do
-        post "/api/v1/sessions/apple", params: { identity_token: "x", authorization_code: "one" }, as: :json
+        post "/api/v1/sessions/apple", params: { identity_token: "x", authorization_code: "one", adult: false }, as: :json
         assert_equal asked, response.parsed_body
+      end
+    end
+  end
+
+  # Build 28, on the test phones, doesn't know the question. Goes with the first store release (docs/deploy/releases.md).
+  test "an app that can't ask, and so sends no `adult`, still makes an account" do
+    assert_difference("User.count", 2) do
+      google_sign_in({ uid: "g-28", email: "new@gmail.com" })
+      assert_response :created
+      Identity::AppleToken.stub(:verify, { uid: "a-28", email: "new@example.sg" }) do
+        post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim" }, as: :json
+        assert_response :created
       end
     end
   end
