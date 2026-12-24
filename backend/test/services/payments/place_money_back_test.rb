@@ -191,7 +191,8 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
   end
 
   test "she joins again after it went back, and the card says no at the end of the class: her page and History name what is still to pay" do
-    @class.update!(min_students: 1)
+    @class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    give_card(users(:marcus))
     payment = taken
     leave
     assert_all_back(payment)
