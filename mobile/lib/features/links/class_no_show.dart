@@ -9,8 +9,8 @@ import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 
-/// A student's report that the coach didn't show up for a group class, about
-/// that student's place only. Both sentences are the API's.
+/// A student's report that the coach didn't show up for a group class. Both
+/// sentences are the API's.
 class ClassNoShow {
   const ClassNoShow({
     required this.id,
@@ -49,13 +49,14 @@ Future<Map<String, dynamic>> sendClassNoShowAnswer(
   '${agree ? 'agree' : 'decline'}',
 );
 
-/// What the coach is told once the answer is in.
+/// What the coach is told once the answer is in. A yes is for the whole class:
+/// nobody pays, and everyone with a place is told.
 String classNoShowSaid({required bool agree}) => agree
-    ? "Saved. That place isn't charged, and they are told."
+    ? 'Saved. Nobody pays for this class, and everyone in it is told.'
     : 'Saved. They are told you were there.';
 
 /// Until when, and a lesson's two answers. Either can cost the coach the
-/// place's pay, so neither stands out.
+/// class's pay, so neither stands out.
 class ClassNoShowAnswer extends StatelessWidget {
   const ClassNoShowAnswer({
     super.key,
