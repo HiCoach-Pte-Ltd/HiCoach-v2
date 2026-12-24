@@ -184,7 +184,13 @@ module Payments
       payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
-      payment.update!(intent_id: setup.intent_id)
+      # Let go while Airwallex made it, when it had nothing there to cancel (somebody else accepted the same lesson link, or
+      # this page was opened again). Its screen never opens: money taken for it would pay for nothing, and nobody would know.
+      open = payment.with_lock { payment.update!(intent_id: setup.intent_id) && payment.status == "needs_action" }
+      unless open
+        Payments.gateway.release(setup.intent_id)
+        refuse("card_hold_unavailable")
+      end
       { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,
         customer_id: @user.airwallex_customer_id }
     rescue ActiveRecord::RecordNotUnique

@@ -40,4 +40,25 @@ class PaymentsApprovalLinkTest < ActiveSupport::TestCase
       assert_equal [ "held", lisa ], approval(lesson, lisa).finish(intent_id).then { [ _1.status, _1.payer ] }
     end
   end
+
+  # Her payment has no id at Airwallex yet, so there was nothing there to cancel. A screen that opened after that took S$80
+  # that nobody heard of.
+  test "Sarah accepts the lesson as Lisa's bank screen is being opened: the screen never opens, and its payment is cancelled" do
+    with_payments do |fake|
+      lesson = lesson_for({ new: true })
+      made = fake.method(:start_payment)
+      sarah_accepts = lambda do |**asked|
+        made.call(**asked).tap do
+          LessonLinks::Confirm.new(LessonLink.find_by!(lesson: lesson), sarah, now: now, learner_name: "Sarah").call
+        end
+      end
+      refused = fake.stub(:start_payment, sarah_accepts) { assert_raises(Requests::Refused) { approval(lesson, lisa).start } }
+
+      assert_equal Copy.refusal("card_hold_unavailable"), refused.message
+      lisas = CardPayment.find_by!(payer: lisa)
+      assert_equal [ "released", [ lisas.intent_id ] ], [ lisas.status, fake.released ]
+      assert_equal [ [ sarah.id, 8000 ] ], CardPayment.where(status: "held").pluck(:payer_id, :amount_cents)
+      assert_equal "link_closed", assert_raises(Requests::Refused) { LessonLinks::Confirm.new(LessonLink.find_by!(lesson: lesson), lisa, now: now, learner_name: "Lisa").call }.code
+    end
+  end
 end
