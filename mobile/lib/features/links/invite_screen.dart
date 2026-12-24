@@ -426,7 +426,7 @@ class _BookingPageCard extends ConsumerWidget {
                   await sharing.copy(page.url);
                   unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Address copied')),
+                    const SnackBar(content: Text('Address copied.')),
                   );
                 },
                 icon: const Icon(Symbols.content_copy_rounded, size: 18),

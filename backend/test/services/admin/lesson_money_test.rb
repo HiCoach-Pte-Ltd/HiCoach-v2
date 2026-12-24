@@ -187,6 +187,16 @@ module Admin
       assert_equal [ "Payment: Not paid in the old app" ], lines
     end
 
+    test "a lesson cancelled in the old app says where to look for its payment" do
+      book
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: 1.hour.from_now)
+      Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false)
+      lesson.update!(status: "cancelled")
+      assert_equal [ "Payment: Cancelled in the old app: look there for its payment" ], lines
+      assert_equal "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment.",
+                   Disagreements::GiveBack.new(lesson, now: Time.current).problem
+    end
+
     test "a lesson the old app was paid for, whose coach didn't show up, says what to give back by hand" do
       book
       lesson.update!(paid_in_old_app: true)
