@@ -8,7 +8,7 @@ ratings**, and **Target audience and content**. Answer from this table. Neither 
 | Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
 | Things people write that others see | Yes: coaches' profiles, photos and videos, the title and description of a group class, and reviews of coaches |
 | Reporting and blocking | Yes. A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
-| A filter that stops bad words | Built. It works once your list is on the live server (`docs/deploy/live.md`, `live-blocked-words`). Until then: none. It doesn't read a group class's words until your yes to Q18 (#1063) |
+| A filter that stops bad words | Built. It works once your list is on the live server (`docs/deploy/live.md`, `live-blocked-words`). Until then: none. It reads a group class's title and description, and booking notes, as well (#1063) |
 | Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
 | Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
 | Open web browsing | No |
@@ -22,8 +22,8 @@ Advertising: no, the banner is HiCoach's own and nobody pays for it. Parental Co
 by itself. **Don't choose 18+ yourself:** Apple then blocks the app in Singapore for anyone it hasn't confirmed is an adult.
 
 **Which ages is the app for?** (Google: Target audience. Check on the page.) **18 and over** only. You decided on 23 Dec 2026 that 18 is the
-youngest age for having your own sign-in; a child takes lessons through a parent's account. The terms don't say it yet, and
-the app doesn't ask.
+youngest age for having your own sign-in; a child takes lessons through a parent's account. The app asks for the 18-or-over tick at
+sign-up (#959). The terms don't say it yet.
 
 **Could the store page appeal to children?** (Google asks this too: check on the page.) No: the pictures and words speak to adults. Apple
 doesn't allow words like "For Kids" outside its Kids Category (2.3.8), and none are used.

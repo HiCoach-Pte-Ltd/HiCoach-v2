@@ -7,22 +7,25 @@
     <%# Closed by its own person (Identity::CloseAccount): no button here switches it on or off. A login
         closes once, so one that is a coach and a student or parent reads what closing did to both sides. %>
     <% closed_on = Copy.day_year(user.closed_at.in_time_zone("Asia/Singapore").to_date) %>
-    <% inactive = Identity::Inactive.closed?(user) %>
+    <%# Closed by HiCoach, and why: switched off long ago, or never used. nil: closed by the person. %>
+    <% off = user.switched_off_at.present? %>
+    <% why = if off then "because it had been switched off for 3 years"
+             elsif Identity::Inactive.closed?(user) then "because nobody had signed in for 3 years" end %>
     <% if user.coach_profile %>
-      <p id="account-closed">Closed <%= inactive ? "by HiCoach" : "by the coach" %> on <%= closed_on %><%= ", because nobody had signed in for 3 years" if inactive %>.
+      <p id="account-closed">Closed <%= why ? "by HiCoach" : "by the coach" %> on <%= [ closed_on, why ].compact.join(", ") %>.
         <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
       <p class="admin-hint">The coach had nothing outstanding: no unused credit with students, no lessons to come and no money
-        owed. Students can still read their chats and nobody can write in them. Money in the wallet is paid with the Sunday
+        owed. <%= off ? "Students can't open their chats with the coach." : "Students can still read their chats and nobody can write in them." %> Money in the wallet is paid with the Sunday
         payouts as usual. The photo, showcase video, password and calendar connection were deleted.</p>
     <% else %>
-      <p id="account-closed">Closed by <%= inactive ? "HiCoach" : user.name %> on <%= closed_on %><%= ", because nobody had signed in for 3 years" if inactive %>.
+      <p id="account-closed">Closed by <%= why ? "HiCoach" : user.name %> on <%= [ closed_on, why ].compact.join(", ") %>.
         They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
     <% end %>
     <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>
       <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no unused credit, no
         lessons to come and nothing owed. Requests and links still waiting were cancelled free, and packages don't renew by
-        themselves. Their coaches can still read their chats and nobody can write in them. Reviews they wrote stay, without
-        their name. Children's profiles stay with the records of their lessons. The password and calendar connection were
+        themselves. Their coaches can still read their chats and nobody can write in them. Reviews they wrote <%= off ? "stay hidden." : "stay, without their name." %>
+        Children's profiles stay with the records of their lessons. The password and calendar connection were
         deleted, and the payment records stay.
         <% if user.payment_cards.permitted.any? %>
           The saved card isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it.
@@ -58,6 +61,8 @@
                   form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
+  <% elsif !Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
+    <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
   <% else %>
     <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
     <% will = booked.line %>

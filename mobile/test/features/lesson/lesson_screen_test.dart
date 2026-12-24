@@ -116,6 +116,10 @@ void main() {
     expect(find.text('Not agreed yet'), findsOneWidget);
     expect(find.textContaining('You book the court'), findsOneWidget);
     expect(find.text('Open in Google Maps'), findsNothing);
+    // The row is the way to set it.
+    await t.tap(find.text('Not agreed yet'));
+    await t.pumpAndSettle();
+    expect(find.text('Change which lessons?'), findsOneWidget);
   });
 
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
