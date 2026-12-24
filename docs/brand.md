@@ -274,7 +274,8 @@ above; gradients, glows and stock photos stay out.
    wallet, the bar against the best month, when to withdraw). Schedule: the title and both
    switches. Sign-in: the whole screen is Ink. Students (with how many) and Messages (with New
    message) have the band on a phone too (Decided, Joshua, 23 Dec 2026), so all five coach tabs do;
-   on a computer their title is on the page (`HcTabBand`).
+   on a computer their title is on the page (`HcTabBand`). The student's Lessons, Messages and Account have
+   it as well, so all four student tabs do (Recommended: Claude's choice, 24 Dec 2026).
    **One kind of page top** (Decided, Joshua, 23 Dec 2026): every page opened from another, in the coach
    app as in the student app, has the same Ink band: Back, the title, then a line under it. A small word
    such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
