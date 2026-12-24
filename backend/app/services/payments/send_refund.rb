@@ -27,22 +27,27 @@ module Payments
     # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
     # money. note: what they checked at Airwallex. One Airwallex never gave us can have been made and its answer lost, so
     # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
-    # twice. Raises Admin::Refused.
-    def self.by_hand!(refund, note:, by:, now:)
+    # twice. seen: what the page said of the student's bank when it was opened (Chargeback.why_no_refund, "" for nothing). Once
+    # that has changed, the refund can be the student's after all, so nothing is marked. Raises Admin::Refused.
+    def self.by_hand!(refund, note:, by:, now:, seen: nil)
       raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
       raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
 
-      to_settle(refund, by) { nil }
+      to_settle(refund, by, seen) { nil }
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
-      to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
+      to_settle(refund, by, seen) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
       ::Packages::PayBack.follow_up(refund)
       RefundedByHand.count_settled(refund)
       refund
     end
 
-    def self.to_settle(refund, by)
+    def self.to_settle(refund, by, seen)
       waiting(refund, by) do
-        raise Admin::Refused, Chargeback.why_no_refund(refund) unless Chargeback.can_settle?(refund)
+        why = Chargeback.why_no_refund(refund)
+        raise Admin::Refused, why unless Chargeback.can_settle?(refund)
+        unless seen.nil? || seen == why.to_s
+          raise Admin::Refused, "What this page says about the #{Copy.money(refund.amount_cents)} has changed since you opened it, so nothing was marked. Read it again below."
+        end
 
         yield
       end

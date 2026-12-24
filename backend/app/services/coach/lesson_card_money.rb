@@ -26,6 +26,9 @@ module Coach
       dispute = charged.card_disputes.max_by(&:opened_at)
       returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
       note = if dispute.nil? then nil
+      # Refunded in Airwallex's web app: that doesn't come back, also when the bank's own dispute is won.
+      elsif dispute.refunded_by_hicoach? then dispute.taken_cents.zero? ? :dispute_refunded_no_more : :dispute_refunded
+      elsif dispute.refunded_cents.positive? then dispute.taken_cents.zero? ? :dispute_no_more : :dispute_lost
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
@@ -100,11 +103,11 @@ module Coach
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
       return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
-      if moved_without_card?
+      if waits_for_card?
         return Money.new(state: :open, note: :no_card_yet, at: Payments::PlaceHold.deadline(@lesson))
       end
       # Booked before payments were on, by someone who has never saved a card: left as it is.
-      return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
+      return Money.new(state: :open, note: :no_card) if Payments::PlaceHold.left_alone?(@lesson)
 
       deadline = Payments::PlaceHold.deadline(@lesson)
       if @lesson.lost_hold
@@ -123,13 +126,14 @@ module Coach
       end
     end
 
-    # Someone moved from the old app whose card didn't move: the lesson is cancelled at the deadline without one
-    # (CardHoldsJob). Not a week that is sent to them as a lesson link then.
-    def moved_without_card?
-      @lesson.lost_hold.nil? && Payments::CardGrace.no_card?(@lesson.payer) && !Series::WeekAsLink.for?(@lesson)
+    # The payer has no card, because it didn't move from the old app or because none was needed until staff made the
+    # lesson longer: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
+    # lesson link then.
+    def waits_for_card?
+      @lesson.lost_hold.nil? && Payments::CardGrace.waits_for_card?(@lesson) && !Series::WeekAsLink.for?(@lesson)
     end
 
-    # A lesson from the old app that goes ahead whatever its card does (Payments::CardGrace.paid_at_once).
+    # A lesson that goes ahead whatever its card does (Payments::CardGrace.paid_at_once?).
     def at_once_note
       if records.any? { _1.status == "needs_action" } then :goes_ahead_approval
       elsif Payments::PlaceHold.card_for(@lesson.payer).nil? then :goes_ahead_no_card
