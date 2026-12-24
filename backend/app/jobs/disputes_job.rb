@@ -15,8 +15,6 @@ class DisputesJob < ApplicationJob
   OVER_FOR = 90.days
   # Refused for this long: about 24 tries, or two nights for one that is over.
   REFUSED_FOR = 23.hours
-  # The ids that are written out.
-  SHOWN = 10
 
   class Refused < StandardError; end
 
@@ -53,7 +51,7 @@ class DisputesJob < ApplicationJob
     return if ids.empty?
 
     Rails.error.report(Refused.new("Airwallex refuses to say how #{ids.size} #{"dispute".pluralize(ids.size)} #{ids.one? ? "stands" : "stand"}: #{refused[ids.first].message}"),
-                       handled: true, context: { disputes: ids.first(SHOWN), what_it_means: WHAT_IT_MEANS })
+                       handled: true, context: { disputes: ids, what_it_means: WHAT_IT_MEANS })
     ids.each { JobRun.finished!(told(_1), at: now) }
   end
 
