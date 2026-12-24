@@ -10,6 +10,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/told.dart';
 import '../rain/rain.dart';
 import 'schedule_controller.dart';
 import 'week_view.dart';
@@ -21,11 +22,13 @@ class LessonListView extends StatelessWidget {
     super.key,
     required this.kind,
     required this.state,
+    required this.now,
     required this.onMore,
   });
 
   final LessonListKind kind;
   final LessonListState state;
+  final DateTime now;
   final VoidCallback onMore;
 
   @override
@@ -40,7 +43,7 @@ class LessonListView extends StatelessWidget {
         if (lastDay != null) {
           children.add(const SizedBox(height: HiCoachShape.space12));
         }
-        children.add(HcSectionLabel(SgFormat.day(day)));
+        children.add(HcSectionLabel(SgFormat.pastDay(day, now)));
         children.add(const SizedBox(height: HiCoachShape.space8));
         lastDay = day;
       } else {
@@ -85,10 +88,12 @@ class LessonListView extends StatelessWidget {
         if (state.moreFailed)
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space12),
-            child: Text(
-              "Couldn't load more lessons.",
-              textAlign: TextAlign.center,
-              style: HiCoachText.caption.copyWith(color: c.grey),
+            child: HcTold(
+              child: Text(
+                "Couldn't load more lessons.",
+                textAlign: TextAlign.center,
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
             ),
           ),
         if (state.page.nextPage != null)

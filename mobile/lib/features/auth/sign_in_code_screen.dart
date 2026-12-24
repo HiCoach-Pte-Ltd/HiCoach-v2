@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 
 /// Google or Apple sign-in found a HiCoach account, moved from the old app,
 /// under another email: the person types the code HiCoach emailed to that
@@ -99,92 +100,90 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
         (_sentAgain
             ? 'Asked for a new code. It replaces the one before.'
             : null);
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Enter your code'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Read out when the screen opens.
+    return HcInnerPage(
+      band: HcPageBand(onBack: () => context.pop(), title: 'Enter your code'),
+      children: [
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Read out when the screen opens.
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Your $provider account is linked to a HiCoach account '
+                  'under another email address. HiCoach emails a code to '
+                  '${_rules.sentTo}. Each code lasts '
+                  '${_rules.codeLastsMinutes} minutes.',
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              ),
+              const SizedBox(height: HiCoachShape.space24),
+              HcTextField(
+                label: 'Code from the email',
+                controller: _code,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: _rules.codeDigits,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => ready ? _finish() : null,
+              ),
+              const SizedBox(height: HiCoachShape.space4),
+              Text(
+                '${_rules.codeDigits} digits. The email can take a few '
+                'minutes. Look in your spam folder too.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+              // What went wrong, or that a new code was asked for: read out
+              // when it appears.
+              if (message != null) ...[
+                const SizedBox(height: HiCoachShape.space12),
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    'Your $provider account is linked to a HiCoach account '
-                    'under another email address. A code is on its way to '
-                    '${_rules.sentTo}. The code lasts '
-                    '${_rules.codeLastsMinutes} minutes.',
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
-                  ),
-                ),
-                const SizedBox(height: HiCoachShape.space8),
-                Text(
-                  'You do this once. After that, $provider signs you in '
-                  "straight away. Can't open that inbox? Go back and sign in "
-                  'with your email and password.',
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-                const SizedBox(height: HiCoachShape.space8),
-                // The way on for someone new whose Google or Apple account the
-                // old app held for another person.
-                Text(
-                  "New to HiCoach, and that address isn't yours? Go back and "
-                  'start with a different Google or Apple account.',
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-                const SizedBox(height: HiCoachShape.space24),
-                HcTextField(
-                  label: 'Code from the email',
-                  controller: _code,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  maxLength: _rules.codeDigits,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => ready ? _finish() : null,
-                ),
-                const SizedBox(height: HiCoachShape.space4),
-                Text(
-                  '${_rules.codeDigits} digits.',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
-                ),
-                // What went wrong, or that a new code was asked for: read out
-                // when it appears.
-                if (message != null) ...[
-                  const SizedBox(height: HiCoachShape.space12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      message,
-                      style: HiCoachText.label.copyWith(
-                        color: _error == null ? c.emerald700 : c.danger,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    message,
+                    style: HiCoachText.label.copyWith(
+                      color: _error == null ? c.emerald700 : c.danger,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-                const SizedBox(height: HiCoachShape.space24),
-                FilledButton(
-                  onPressed: ready ? _finish : null,
-                  child: Text(_signingIn ? 'Signing in…' : 'Sign in'),
-                ),
-                const SizedBox(height: HiCoachShape.space8),
-                TextButton(
-                  onPressed: _busy ? null : _askAgain,
-                  child: const Text('Send a new code'),
                 ),
               ],
-            ),
+              const SizedBox(height: HiCoachShape.space24),
+              FilledButton(
+                onPressed: ready ? _finish : null,
+                child: Text(_signingIn ? 'Signing in…' : 'Sign in'),
+              ),
+              const SizedBox(height: HiCoachShape.space8),
+              TextButton(
+                onPressed: _busy ? null : _askAgain,
+                child: const Text('Send a new code'),
+              ),
+              const SizedBox(height: HiCoachShape.space8),
+              // After the form: at large text it pushed the box for the code
+              // out of sight.
+              Text(
+                'You do this once. After that, $provider signs you in '
+                "straight away. Can't open that inbox? Go back and sign in "
+                'with your email and password, or write to '
+                'hello@hicoach.app.',
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+              const SizedBox(height: HiCoachShape.space8),
+              // The way on for someone new whose Google or Apple account the
+              // old app held for another person.
+              Text(
+                "New to HiCoach, and that address isn't yours? Go back and "
+                'start with a different Google or Apple account.',
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

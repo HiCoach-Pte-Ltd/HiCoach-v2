@@ -4,6 +4,13 @@
 # including the ones the other booked, and can cancel or move any of them. The parent who booked a
 # lesson still pays for it, and is told when the other parent changes it (lesson_changed_by_parent).
 module Family
+  # Another parent removed the login as the child's parent, after the page or screen found the lesson for them and
+  # before their change had the coach's lock. The message is for them. ArgumentError, as for a login that never had
+  # the lesson: no page or screen gets that far with one.
+  class NotTheirs < ArgumentError
+    def code = "not_parent"
+  end
+
   # What tell_payer says happened.
   CHANGES = %w[cancelled asked_to_move accepted_move declined_move took_back asked_for_another_time].freeze
 
@@ -24,6 +31,11 @@ module Family
     record.payer_id == user.id || child_ids(user).include?(record.learner_id)
   end
 
+  # For a change to one, inside the coach's lock and after a reload: who the parents are is read afresh there.
+  def self.member!(user, record)
+    raise NotTheirs, Copy.not_parent(record.learner.name) unless member?(user, record)
+  end
+
   # The other parent, who pays for it, when the login doesn't; nil when the login pays.
   def self.payer_for(user, record)
     record.payer if record.payer_id && record.payer_id != user.id
@@ -32,8 +44,13 @@ module Family
   # Who is told what became of a booking the coach hadn't answered: the one who pays, and the parent who asked
   # for another time for a skipped week, while they are still a parent.
   def self.told_of_answer(lesson)
-    asker = lesson.events.find_by(kind: "made")&.user if lesson.make_up_series_id
+    asker = asker(lesson)
     [ lesson.payer, (asker if asker && member?(asker, lesson)) ].compact.uniq
+  end
+
+  # Who asked for a booking: the one who pays, or the parent who asked for another time for a skipped week.
+  def self.asker(lesson)
+    (lesson.events.find_by(kind: "made")&.user if lesson.make_up_series_id) || lesson.payer
   end
 
   # Tells the parent who pays that another parent changed their lesson or weekly request. Nothing

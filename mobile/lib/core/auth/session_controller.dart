@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/short_name.dart';
+import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
 
 /// The two sides of the app: the coach's screens, and those of a student or
@@ -18,6 +20,7 @@ class User {
     required this.sides,
     this.whatsappNumber,
     this.nameNeeded = false,
+    this.hasPassword = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -29,6 +32,7 @@ class User {
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
     nameNeeded: json['name_needed'] == true,
+    hasPassword: json['has_password'] == true,
   );
 
   final String id;
@@ -48,8 +52,12 @@ class User {
   /// server that doesn't send it asks nothing.
   final bool nameNeeded;
 
+  /// False for a login with Google or Apple only, which has no password to
+  /// change.
+  final bool hasPassword;
+
   /// "Lisa" for "Lisa Moh", to greet them with.
-  String get firstName => name.trim().split(' ').first;
+  String get firstName => shortName(name);
 }
 
 /// Google sign-in found an existing HiCoach login with this email that Google
@@ -123,17 +131,22 @@ class RestoreFailed extends SessionState {
 }
 
 class SignedOut extends SessionState {
-  const SignedOut({this.notice});
+  const SignedOut({this.notice, this.ranOut});
 
   /// Why the session ended, in the API's words, when the person should be
-  /// told: their account has been switched off. Shown on the sign-in screen.
+  /// told: their account has been switched off, or their sign-in ran out.
+  /// Shown on the sign-in screen.
   final String? notice;
+
+  /// The login whose sign-in ran out while they were using the app: signing in
+  /// as them again goes back to the screen they were on.
+  final String? ranOut;
 }
 
 class SignedIn extends SessionState {
   /// Opens the [last] side used, when this login still has it; otherwise the
   /// first it has.
-  SignedIn(this.user, {Side? last, this.restored = false})
+  SignedIn(this.user, {Side? last, this.restored = false, this.kept = false})
     : side = user.sides.contains(last) ? last : user.sides.firstOrNull;
 
   final User user;
@@ -143,6 +156,9 @@ class SignedIn extends SessionState {
 
   /// Opened with the sign-in saved on this device, not by signing in now.
   final bool restored;
+
+  /// Opened as the login last loaded, before the server had answered.
+  final bool kept;
 }
 
 final sessionControllerProvider =
@@ -159,22 +175,45 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void>? _expiry;
 
+  DateTime? _openedAt;
+
+  /// How much of [showKeptAfter] is left for the first screen: checking the
+  /// sign-in comes out of the same 5 seconds. Every later screen has them all.
+  Duration takeWait() {
+    final opened = _openedAt;
+    _openedAt = null;
+    if (opened == null) return showKeptAfter;
+    final gone = ref.read(clockProvider)().difference(opened);
+    // Longer ago, or the phone's clock was set: not the first screen's wait.
+    if (gone.isNegative || gone > showKeptAfter * 2) return showKeptAfter;
+    return gone < showKeptAfter ? showKeptAfter - gone : Duration.zero;
+  }
+
+  /// Every token is plain letters, digits and signs. The phone refuses to send
+  /// anything else, which would read as "Can't reach HiCoach" at every try.
+  static final _canBeSent = RegExp(r'^[\x20-\x7e]*$');
+
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
   /// (no connection, server trouble, an answer the app cannot read) keeps it
-  /// and waits for a retry. With no connection a coach still gets in, as the
-  /// login last loaded: their Home and Schedule are kept on the phone
-  /// (docs/requirements.md, "No signal"). A sign-in the server has ended
-  /// closes at the first answer.
+  /// and waits for a retry. With no connection they still get in, as the
+  /// login last loaded: Home, and a coach's Schedule, are kept on the phone
+  /// (docs/requirements.md, "No signal"), also when no answer has come after
+  /// [showKeptAfter]. A sign-in the server has ended closes at the first
+  /// answer.
   Future<void> restore() async {
     state = const Restoring();
     _expiry = null;
+    _openedAt = ref.read(clockProvider)();
     final tokens = ref.read(tokenStoreProvider);
     final String? token;
     try {
       token = await tokens.read();
+      if (token != null && !_canBeSent.hasMatch(token)) {
+        throw const FormatException('Not a token');
+      }
     } on Object {
-      // Unreadable storage (e.g. after a backup restore): start clean rather
-      // than loop on it.
+      // Unreadable storage (e.g. after a backup restore), or something no
+      // request can carry: start clean rather than loop on it.
       try {
         await tokens.clear();
       } on Object {
@@ -188,11 +227,25 @@ class SessionController extends Notifier<SessionState> {
       return;
     }
     try {
-      final body = await ref.read(apiClientProvider).get('/api/v1/me');
+      final answer = ref.read(apiClientProvider).get('/api/v1/me');
+      SignedIn? early;
+      final body = await answer.timeout(
+        showKeptAfter,
+        onTimeout: () async {
+          early = await _keptLogin();
+          return early == null ? answer : const {};
+        },
+      );
+      if (early case final kept?) {
+        // The answer is still awaited for one thing: a sign-in that has ended,
+        // which the API client reports by itself.
+        if (state is Restoring) state = kept;
+        return;
+      }
       final user = await _keepLogin(body);
       state = SignedIn(user, last: await _lastSide(), restored: true);
     } on ApiError catch (e) {
-      final kept = e.status == 0 ? await _keptCoach() : null;
+      final kept = e.status == 0 ? await _keptLogin() : null;
       if (e.status == 401) {
         // The API client has already reported this 401; wait for that.
         await (_expiry ?? expire(token));
@@ -213,6 +266,11 @@ class SessionController extends Notifier<SessionState> {
     {'email': email.trim(), 'password': password},
   );
 
+  /// The last forgotten-password code asked for, so that someone who left the
+  /// screen to read the email can come back to the box for the code. Gone once
+  /// somebody signs in, and when the app is closed: it isn't kept on the phone.
+  ({String email, PasswordCodeRules rules})? passwordCodeAsked;
+
   /// Asks for a forgotten-password code by email. The API answers the same
   /// whether or not the email has an account. Throws [ApiError]
   /// (`too_many_tries`, `network_error`).
@@ -224,11 +282,13 @@ class SessionController extends Notifier<SessionState> {
           body: {'email': email.trim()},
           asks: true,
         );
-    return (
+    final rules = (
       codeDigits: answer['code_digits'] as int,
       codeLastsMinutes: answer['code_lasts_minutes'] as int,
       passwordMinLength: answer['password_min_length'] as int,
     );
+    passwordCodeAsked = (email: email.trim(), rules: rules);
+    return rules;
   }
 
   /// Sets a new password with the emailed code, which signs in. Throws
@@ -245,9 +305,11 @@ class SessionController extends Notifier<SessionState> {
   /// [GooglePasswordNeeded] when the existing login's password is needed
   /// first (see [linkGoogleWithPassword]), and [EmailCodeNeeded] when a code
   /// from the account's email is (see [signInWithCode]); other failures throw
-  /// [ApiError].
-  Future<bool> signInWithGoogle() async {
-    final idToken = await ref.read(socialSignInProvider).googleIdToken();
+  /// [ApiError]. In the browser Google's own button has already given
+  /// [answer], its ID token.
+  Future<bool> signInWithGoogle({String? answer}) async {
+    final idToken =
+        answer ?? await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
     try {
       await _signIn('/api/v1/sessions/google', {'id_token': idToken});
@@ -338,6 +400,7 @@ class SessionController extends Notifier<SessionState> {
     final user = _userIn(answer);
     await ref.read(tokenStoreProvider).write(token);
     await _keepLogin(answer);
+    passwordCodeAsked = null;
     state = SignedIn(user, last: await _lastSide());
   }
 
@@ -378,7 +441,9 @@ class SessionController extends Notifier<SessionState> {
       _become(Side.student, '/api/v1/student/profile');
 
   Future<void> _become(Side side, String path) async {
-    final user = await _keepLogin(await ref.read(apiClientProvider).post(path));
+    final user = await _keepLogin(
+      await ref.read(apiClientProvider).post(path, asks: true),
+    );
     if (state is SignedIn) _open(user, side);
   }
 
@@ -403,15 +468,15 @@ class SessionController extends Notifier<SessionState> {
     return user;
   }
 
-  /// The login kept from before, when it opens on the coach's side; else null
-  /// (none, unreadable, or the student's side, which keeps no screens).
-  Future<SignedIn?> _keptCoach() async {
+  /// The login kept from before; null when there is none, it can't be read or
+  /// it has no side to open on.
+  Future<SignedIn?> _keptLogin() async {
     try {
       final raw = await ref.read(lastLoginStoreProvider).read();
       if (raw == null) return null;
       final user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      final kept = SignedIn(user, last: await _lastSide());
-      return kept.side == Side.coach ? kept : null;
+      final kept = SignedIn(user, last: await _lastSide(), kept: true);
+      return kept.side == null ? null : kept;
     } on Object {
       return null;
     }
@@ -423,17 +488,54 @@ class SessionController extends Notifier<SessionState> {
   Future<void> saveWhatsappNumber(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
+        .patch(
+          '/api/v1/me',
+          body: {'whatsapp_number': typed.trim()},
+          asks: true,
+        );
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
+  /// Reads the login again when the app comes back from the background: the
+  /// name or the WhatsApp number may have been changed on another phone or
+  /// computer. With no answer the app keeps what it has.
+  Future<void> readAgain() async {
+    final before = state;
+    if (before is! SignedIn) return;
+    try {
+      final answer = await ref.read(apiClientProvider).get('/api/v1/me');
+      final User(:name, :whatsappNumber) = before.user;
+      final user = _userIn(answer);
+      if (user.name == name && user.whatsappNumber == whatsappNumber) return;
+      // Something was changed here meanwhile: that is the newer one.
+      if (!identical(state, before)) return;
+      await _keepLogin(answer);
+      if (identical(state, before)) {
+        state = SignedIn(user, last: before.side, restored: before.restored);
+      }
+    } on Object {
+      // Asked again the next time.
+    }
+  }
+
+  /// Sets a new password with the [current] one. This phone stays signed in
+  /// and every other phone and browser is signed out. Throws [ApiError]
+  /// (`wrong_password`, `invalid_password`, `too_many_tries`). The passwords
+  /// are never logged.
+  Future<void> changePassword(String current, String password) => ref
+      .read(apiClientProvider)
+      .post(
+        '/api/v1/me/password',
+        body: {'current_password': current, 'password': password},
+      );
+
   /// Saves the name asked of a login moved from the old app without one.
   Future<void> saveName(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'name': typed.trim()});
+        .patch('/api/v1/me', body: {'name': typed.trim()}, asks: true);
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
@@ -457,13 +559,15 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Deletes the login and screens kept for no signal, so the next person on this phone
-  /// never sees them.
+  /// Deletes the login and screens kept for no signal, and the words of a class
+  /// not made yet, so the next person on this phone never sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
       ref.read(lastHomeStoreProvider),
       ref.read(lastScheduleStoreProvider),
+      ref.read(lastStudentHomeStoreProvider),
+      ref.read(classWordsStoreProvider),
     ]) {
       try {
         await store.clear();
@@ -473,12 +577,18 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// The API answered 401 to a request sent with [sentToken]. An account that
-  /// has been switched off is told so on the sign-in screen.
+  /// The API answered 401 to a request sent with [sentToken]. Someone whose
+  /// account has been switched off, or whose sign-in ran out, is told so on the
+  /// sign-in screen.
   void onUnauthorized(String? sentToken, ApiError error) => _expiry = expire(
     sentToken,
-    notice: error.code == 'account_switched_off' ? error.message : null,
+    notice: const {'account_switched_off', _ranOut}.contains(error.code)
+        ? error.message
+        : null,
+    ranOut: error.code == _ranOut,
   );
+
+  static const _ranOut = 'sign_in_ran_out';
 
   /// The coach closed their account (`POST /api/v1/coach/account_closure`):
   /// the API has ended every sign-in, so this phone forgets its token and the
@@ -496,7 +606,11 @@ class SessionController extends Notifier<SessionState> {
   /// Forgets the saved token and goes to Sign in, with no error screen, but
   /// only if it is still the token that was refused: a late 401 for an old
   /// token must not sign out a newer sign-in.
-  Future<void> expire(String? sentToken, {String? notice}) async {
+  Future<void> expire(
+    String? sentToken, {
+    String? notice,
+    bool ranOut = false,
+  }) async {
     final tokens = ref.read(tokenStoreProvider);
     try {
       if (await tokens.read() != sentToken) return;
@@ -505,6 +619,10 @@ class SessionController extends Notifier<SessionState> {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
     await _forgetKeptScreens();
-    state = SignedOut(notice: notice);
+    final was = state;
+    state = SignedOut(
+      notice: notice,
+      ranOut: ranOut && was is SignedIn ? was.user.id : null,
+    );
   }
 }

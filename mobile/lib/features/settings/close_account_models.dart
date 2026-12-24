@@ -8,6 +8,7 @@ class AccountClosure {
   const AccountClosure({
     required this.title,
     required this.does,
+    required this.ownEventsLine,
     required this.kept,
     required this.outstanding,
     required this.confirm,
@@ -15,6 +16,10 @@ class AccountClosure {
 
   final String title;
   final ClosureLines does;
+
+  /// Beside [does] with Apple Calendar on: the events the person added to its
+  /// HiCoach calendar go too. Null when there is nothing to say.
+  final String? ownEventsLine;
   final ClosureLines kept;
 
   /// Null when nothing is outstanding.
@@ -26,9 +31,11 @@ class AccountClosure {
   factory AccountClosure.fromJson(Map<String, dynamic> json) {
     final outstanding = jsonOptMap(json, 'outstanding');
     final confirm = jsonOptMap(json, 'confirm');
+    final ownEvents = jsonOptMap(json, 'own_events');
     return AccountClosure(
       title: jsonString(json, 'title'),
       does: ClosureLines.fromJson(jsonMap(json, 'does')),
+      ownEventsLine: ownEvents == null ? null : jsonString(ownEvents, 'line'),
       kept: ClosureLines.fromJson(jsonMap(json, 'kept')),
       outstanding: outstanding == null
           ? null

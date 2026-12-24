@@ -11,8 +11,13 @@ side on the same database. These rules keep that safe. They come from trying it 
    being null. What is new gets a new name. `backend/test/lib/released_app_test.rb` stops the rest.
 2. **A new word goes under a new key** when the app knows only some words of the old one: status, state, kind, scope,
    blocked, sent_by. An older app that meets a word it doesn't know there can't open the whole screen.
+   No test stops this one. The first app refuses an unknown word in a lesson's `status` and `court_booker`, a move's
+   `status`, `requested_by` and `scope`, the `state` of a time in the coach's picker, a request's `kind`, and the `state` of
+   a card on the student's Home and Lessons. A new kind of request for the coach goes in a list of its own, as `class_no_show_reports`
+   does. An older app doesn't show it, so whatever waits there must also end by itself.
 3. **The server never starts demanding something new in a request.** Without it, the server does what it did before, or
    refuses with a sentence the person can act on. The app shows the server's own sentence.
+   A check of what the person was shown (`shown`, `seen_starts_on`, `shown_place`) runs only when the app sends it.
 4. **A migration only adds.** Taking away, renaming or demanding a column takes two releases: first the code stops using
    it, then it goes. `backend/test/db/release_safe_migrations_test.rb` stops the rest.
 5. **A job's name and arguments keep working for one release,** and a new argument has a default. The old worker runs for
@@ -20,7 +25,8 @@ side on the same database. These rules keep that safe. They come from trying it 
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
-7. **Each store release raises the version name** (below).
+7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
+   after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
 
 ## Each store release
 
@@ -30,7 +36,58 @@ side on the same database. These rules keep that safe. They come from trying it 
 2. Write down the version the build was made from (the 40 letters and numbers of its commit). Going back needs it.
 3. Write the record of what this app reads again, on that commit, once older apps are no longer let in:
    `REMEMBER_RELEASED_APP=1 bin/rails test test/lib/released_app_test.rb`, in `backend/`.
-4. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
+4. In the first release after the first three months, take the line "Had the old HiCoach app? Sign in the same way as before."
+   off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
+5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
+
+## Trying an app that is out against a newer server
+
+Claude does this in a copy of the code, before a release that changes many answers:
+
+1. **What the app asks.** Take `backend/test` from the commit the app was built from, and run `test/integration/api` against
+   the new server. Read each failure. Changed words and a second press that now answers as the first are fine. A refusal
+   where there was none, or a key that is gone, isn't.
+2. **What the app reads.** Keep every answer the new server's own tests get, and read each with the older app's models.
+
+Done on 24 Dec 2026 with the app of 1cc4c5111 and the server of f05a56d21, about an hour of merges later: 1,244 tests of the
+app's requests, 19 that read differently, none that harms. The app read all of about 5,600 answers. Some small answers (a link
+to open, "done") were only compared by reading the code. Not tried on a phone.
+
+## Before a release that changes money
+
+Ask Claude to run the worlds, each with two new seed numbers: `backend/test/slow/worlds/README.md`. A made-up HiCoach lives
+for weeks, and every cent is compared with what the stand-in for Airwallex took, gave back and sent. It takes about 2 hours
+on Claude's machine and touches nothing outside it.
+
+## Every press of "Live" is a release, also when you only switch the jobs
+
+**For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
+
+**Actions → Live** goes in this order: with the jobs `off` they are taken away first of all, then it prepares the database, changes the web server, and changes
+the jobs. One run at a time: a second press waits until the first is over.
+
+**Which version**, the box:
+
+- **Empty:** the version that is live now. So switching the jobs on or off changes no code.
+- **`newest`:** what the test site runs at that minute. For the first release, and for each one that brings something new.
+- **40 letters and numbers:** that version. They are in Actions → Live → a green run → its summary, "Version:". Copy all 40.
+
+**On the night of the move type the version, the same one each time.** It is on the list in `cutover.md`, "Have beside you on the night".
+
+**What you see, and what to do.** Acted out on 23 Dec 2026 with the draft of the workflow against a stand-in for Google, stopped at each step:
+
+| The run | What is true then | What you do |
+|---|---|---|
+| Green, "Jobs: OFF." | The jobs are off | Open `https://api.hicoach.app/up/jobs`: "Jobs are not running." Go on |
+| Green, "Jobs: on, and running." | Everything runs the version in the summary | Compare the 40 letters with your paper |
+| "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
+| Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
+| Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
+| Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
+
+**Nothing on this button can only be done once.** Pressed again with the same version, each stop came out as if it had never happened. What can't be
+taken back on the night is in `cutover.md`, "Going back": the emails once the jobs are on, a payout, and the release in the stores.
+If a paste in Cloud Shell stops: `cutover.md`, "If a step stops halfway".
 
 ## Going back to an older server
 
@@ -45,3 +102,62 @@ account didn't open. So:
   that app would miss. Nothing listed means that nothing the examples show is missing.
 
 `live.md`, "Going back to the version before", has the steps, and the one release that must not be gone back past.
+
+## A fault in the app
+
+A rehearsal on paper, 23 Dec 2026: on day 3 after the move, chat closes the iPhone app each time it is opened. Nothing was uploaded.
+The times come from where the last column says. Those marked "not checked" are not promises.
+
+| When | Who | What | Where the time comes from |
+|---|---|---|---|
+| 0 min | A person writes in, or an "Error report:" email comes | Send Claude the words, the phone and the version (its student or coach page in the admin panel shows the version) | |
+| 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.0: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
+| At once | Claude | Is it the server's answer that the app trips over? Then the server can be repaired alone, and no phone needs an update | |
+| 1 to 2 hours | Claude, then Joshua | A repair on the server: the change and its checks (25 to 35 min), then **Actions → Live** (9 to 30 min on the test site, GitHub's queue included) | Measured on 23 Dec |
+| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
+| The same day | Joshua | Send it to Apple and to Google. **Apple:** also ask for an expedited review, with the steps that show the fault. **Google:** no such request is known (not checked) | |
+| 1 to 2 days | Apple | Half of all apps are reviewed in under 24 hours, 9 in 10 in under 48 | Apple's review page, 23 Dec |
+| Up to 7 days, sometimes longer | Google | Its review | An extract of Google's help, 23 Dec |
+| Then | Joshua | Release to everyone at once, not in steps. On Apple that means no **Phased Release**, which takes 7 days | Apple's help |
+| When it is in the store | Any staff member | Change the line: "Chat works again. Update HiCoach." Phones that update by themselves follow over days; how many was not measured | |
+| Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.1 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |
+
+**A store can't put the version before back on a phone.** Google can stop a release that is on its way: who has it keeps it, and new
+phones get the one before. **Never do that with the first v2 release:** the one before is the old app, which no longer works after the move.
+Release a repair instead, and don't use steps for the first release for the same reason.
+This is from extracts of Google's help; the page itself couldn't be opened from here on 23 Dec.
+
+### What can be turned off from the server, today
+
+| Part | When its service fails | What can be turned off at once | What can't |
+|---|---|---|---|
+| Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow | Cards. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
+| Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | Nothing. One coach can put a holiday in the app, so nobody books those days | All bookings. "Close HiCoach" (#1148) does it, and waits for Joshua (Q29) |
+| Chat | "Couldn't load your messages." with **Try again**. The rest of the app works | Nothing | Chat alone. Use the line on top |
+| Calendars | Google: tried again every 15 minutes, lessons go on. Apple: the phone writes them itself, the server plays no part | All of Google Calendar: Claude gives you the line that takes the two `live-google-calendar-` keys out of Secret Manager, then the Live workflow. Lessons are then not written and busy hours not read, so a coach can be booked over something of their own | Apple Calendar on the phone. Each person can turn it off in Settings |
+| One request of one broken version | | With a small server release: each phone app says its kind and version with every request (`X-HiCoach-App: ios 2.0.0 (41)`), so the server can refuse just that request, with a sentence and `"on_top": true`, which the app shows on top of the screen | A fault that never asks the server. Then only the line and an update help |
+
+The line, the header and `on_top` work only in an app that has them, so they must be in the first v2 release.
+
+### A phone too old for v2
+
+v2 needs Android 7 or iOS 15. A phone below that can't get v2 from its store, and the old app stops on the night of the move.
+
+- **Students and parents** use hicoach.app in the phone's browser. It is made of plain pages (not tried on a phone that old).
+- **Coaches** use coach.hicoach.app on a newer phone or a computer. It doesn't open on an iPhone below iOS 15.6.
+- **Coaches who sign in with Google or Apple** can't do that there until `joshua-steps.md`, X, is done: it asks for an email and a password. They write to hello@hicoach.app.
+
+`announcement.md` tells people so a week ahead. The "Update HiCoach" screen says the first two.
+
+### A phone with too little space
+
+Android refuses the update long before the phone is really full: it keeps a reserve free. The update itself takes about 30 MB.
+Tried on 23 Dec 2026 with our release build on an Android 11 emulator:
+
+| Kept free by the phone | Refused with | Worked with |
+|---|---|---|
+| About 300 MB (a small phone) | 200, 280, 320 and 340 MB free | 400 MB free |
+| 500 MB (what larger phones keep, from memory) | 500, 540 and 580 MB free | Not tried above 580 |
+
+The app that was there stayed as it was. So `announcement.md` says: free about 1 GB, then try again, or use the browser. What Google Play
+itself says then was not seen, and nothing was tried on an iPhone.

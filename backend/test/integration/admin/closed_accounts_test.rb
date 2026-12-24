@@ -25,6 +25,9 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "section#account form", count: 0
     assert_select "section#account button", count: 0
     assert_select "section#removal", count: 0
+    # Nothing leads to a page that is shut, or waits for a withdrawal that can't be asked for.
+    assert_select "a", text: "Booking page", count: 0
+    assert_includes page, "No withdrawals."
   end
 
   # A student or parent who closed their own account (Student::CloseAccount), on their page.
@@ -137,7 +140,9 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "p#closed-with-credit", /\ABen Ong's account is closed, and a student has had credit with them since/
     assert_includes page, "Removing Ben Ong\n      leaves the account closed"
     assert_select "ul#not-paid-back li", "Sarah Koh: 2 h of tennis credit, weather credit."
-    assert_select "section#removal form button", "Remove coach and pay students back"
+    assert_select "section#removal form button", "Remove coach", "the credit has no price, so no money goes back"
+    assert_not_includes page, "Money sent back"
+    assert_not_includes page, "what goes back"
 
     post admin_coach_removal_path(coach), params: { reason: "Credit came back after closing" }
     assert_nil flash[:alert]

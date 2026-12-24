@@ -14,6 +14,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_parts.dart';
+import '../chat/half_typed.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'student_chat_controller.dart';
 import 'student_chat_models.dart';
@@ -36,7 +37,8 @@ class StudentChatScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
-  final _text = TextEditingController();
+  late final HalfTyped _halfTyped;
+  late final _text = TextEditingController(text: _halfTyped[widget.slug]);
 
   /// A message is on its way: a second tap does nothing until it lands.
   bool _sending = false;
@@ -52,7 +54,18 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       ref.read(studentChatProvider(widget.slug).notifier);
 
   @override
+  void initState() {
+    super.initState();
+    _halfTyped = ref.read(halfTypedProvider);
+    _text.addListener(_keep);
+  }
+
+  void _keep() => _halfTyped[widget.slug] = _text.text;
+
+  @override
   void dispose() {
+    // One on its way may arrive: kept, it could be sent twice.
+    _halfTyped[widget.slug] = _sending ? '' : _text.text;
     _text.dispose();
     super.dispose();
   }
@@ -299,6 +312,9 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
               photoUrl: chat?.coach.photoUrl,
               line: chat?.replyLine,
               onBack: _back,
+              onBook: chat != null && chat.canBook
+                  ? () => context.push(Routes.studentBook(chat.coach.slug))
+                  : null,
               // Nothing to report or block until there is a chat.
               onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
             ),

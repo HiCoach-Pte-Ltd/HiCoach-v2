@@ -4,8 +4,10 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
-    show packageLiveDelay, packageWorkingOut;
+    show packageLiveDelay;
 import 'package:hi_coach/features/settings/promo_codes.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +30,6 @@ const _stopLine =
     'Nobody can type it from then on. It stays on lessons and packages '
     'already booked with it.';
 const _taken = 'That word is already a code. Pick another.';
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 Map<String, dynamic> _example() =>
     deepCopy(readExample('coach_promo_codes')) as Map<String, dynamic>;
@@ -228,7 +229,10 @@ void main() {
         t,
         _app(replies: {('GET', _path): (_) => jsonReply(200, _with([]))}),
       );
-      expect(find.text('No codes yet.'), findsOneWidget);
+      expect(
+        find.widgetWithText(HcEmptyStateCard, 'No codes yet'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(FilledButton, 'New code'), findsOneWidget);
       expect(find.text('Stop code'), findsNothing);
     });
@@ -404,7 +408,7 @@ void main() {
       // Back on the list, which shows the answer without reading again.
       expect(_at(app), Routes.settingsPromoCodes);
       expect(find.text('SUMMER10'), findsOneWidget);
-      expect(find.text('No codes yet.'), findsNothing);
+      expect(find.text('No codes yet'), findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(1));
     });
 
@@ -466,7 +470,11 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Thu 24 Dec 2026'), findsOneWidget);
 
-      await _tapKey(t, 'promo-ends-on-clear');
+      final clear = find.text('Remove the last day');
+      await t.ensureVisible(clear);
+      await t.tap(clear);
+      await t.pumpAndSettle();
+      expect(clear, findsNothing);
       expect(find.text('No last day'), findsOneWidget);
       await _tapKey(t, 'promo-ends-on');
       await t.tap(find.text('OK'));
@@ -515,13 +523,13 @@ void main() {
       expect(_previews(app), isEmpty);
       await t.pump(packageLiveDelay);
       expect(_previews(app).single.queryParameters, {'percent_off': '50'});
-      expect(find.text(packageWorkingOut), findsOneWidget);
+      expect(find.text('Working out what you receive…'), findsOneWidget);
 
       answer.complete(
         jsonReply(200, {'discount_line': '50% off', 'receive_line': _receive}),
       );
       await t.pumpAndSettle();
-      expect(find.text(packageWorkingOut), findsNothing);
+      expect(find.text('Working out what you receive…'), findsNothing);
       expect(find.text('50% off'), findsOneWidget);
       expect(find.text(_receive), findsOneWidget);
     });
@@ -640,7 +648,7 @@ void main() {
 
       answer.complete(jsonReply(201, {'codes': 'none'}));
       await t.pumpAndSettle();
-      expect(find.text(_notUnderstood), findsOneWidget);
+      expect(find.text(unreadableAnswer), findsOneWidget);
       expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
       expect(app.requestsTo('POST', _path), hasLength(1));
     });
@@ -657,6 +665,13 @@ void main() {
     await t.scrollUntilVisible(row, 300);
     expect(
       find.descendant(of: row, matching: find.text('Promo codes')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text('A discount for students who type your code'),
+      ),
       findsOneWidget,
     );
     await t.tap(row);
@@ -684,7 +699,7 @@ void main() {
 
     await _scrollTo(t, _stop);
     final stop = t.getSemantics(_stop).getSemanticsData();
-    expect(stop.label, 'Stop code');
+    expect(stop.label, 'Stop code SUMMER10');
     expect(stop.flagsCollection.isButton, isTrue);
     expect(t.getSize(_stop).height, greaterThanOrEqualTo(48));
 

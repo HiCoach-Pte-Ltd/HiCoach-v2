@@ -30,6 +30,7 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
 
     get "/admin/reviews"
     assert_response :ok
+    assert_select "h1", "Reviews"
     assert_equal 2, rows.size, "only open reports"
     first, second = rows
     assert_select first, "a[href='/admin/coaches/#{daniel.id}#reviews']", "Daniel Reyes"
@@ -44,6 +45,16 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_includes second.text, "No reason given"
     assert_not_includes response.body, "Cara Goh"
     assert_select "nav.admin-nav a[href='/admin/reviews']", "Reviews (2)"
+  end
+
+  test "a review's author on the staff list is named with no link, as they have no page" do
+    review = make_review(daniel, name: "Ana Lim", words: "Late twice.")
+    report(review)
+    StaffMember.create!(email: "ana@hicoach.app", user: review.author)
+
+    get "/admin/reviews"
+    assert_includes rows.sole.text, "Ana Lim"
+    assert_select "a[href='/admin/students/#{review.author_id}']", count: 0
   end
 
   test "the coach's page shows every open report of a review with who sent it, and Leave it closes them all" do
@@ -210,6 +221,19 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_equal "Review shown again.", flash[:notice]
     # Once each. Both are made in the same frozen minute, so the time can't put them in order.
     assert_equal %w[hidden shown], review.moderations.pluck(:action).sort
+  end
+
+  test "on an older page, a review a colleague already hid or showed again says who did, and keeps their reason" do
+    review = make_review(daniel)
+    ana = User.create!(email: "ana@hicoach.app", name: "Ana Ong", password: "correct-horse")
+    ::Reviews::Hide.call(review: review, staff: ana, reason: "Names another student", now: NOW)
+    post "/admin/reviews/#{review.id}/hide", params: { reason: "Spam." }
+    assert_equal "Already hidden by Ana Ong on Mon 14 Dec 2026, 10:00 am: Names another student. The reason you typed wasn't kept.", flash[:alert]
+    assert_equal "Names another student", review.reload.hidden_reason
+
+    ::Reviews::Show.call(review: review, staff: ana, now: NOW)
+    post "/admin/reviews/#{review.id}/show_again"
+    assert_equal "Already shown again by Ana Ong on Mon 14 Dec 2026, 10:00 am.", flash[:notice]
   end
 
   test "the coach's page shows the newest 20 reviews, with a link to all of them" do

@@ -208,7 +208,7 @@ class _Item extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    return Semantics(
+    return HcTapSemantics(
       button: true,
       selected: selected,
       label: badge > 0 ? '$label, $badge $badgeNoun' : label,

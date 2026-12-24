@@ -31,12 +31,12 @@ class _ClassWordsSheet extends ConsumerStatefulWidget {
 class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
   /// What a class without a title is called; not a title of its own.
   late final _default = '${widget.details.sportName} group class';
-  late final _title = TextEditingController(
-    text: widget.details.title == _default ? '' : widget.details.title,
-  );
-  late final _description = TextEditingController(
-    text: widget.details.description ?? '',
-  );
+  late final _shownTitle = widget.details.title == _default
+      ? ''
+      : widget.details.title;
+  late final _shownDescription = widget.details.description ?? '';
+  late final _title = TextEditingController(text: _shownTitle);
+  late final _description = TextEditingController(text: _shownDescription);
   late String _scope = widget.details.editChoices.first.scope;
   bool _saving = false;
   String? _error;
@@ -56,14 +56,21 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final provider = groupClassProvider(widget.details.id);
     final it = ref.read(provider.notifier);
+    final title = _title.text.trim();
+    final description = _description.text.trim();
+    // Only what was changed: the other text may be newer on the server. With
+    // neither, the coach gives later classes the words this one has.
+    final newTitle = title != _shownTitle.trim();
+    final newDescription = description != _shownDescription.trim();
+    final neither = !newTitle && !newDescription;
     try {
       await keepUntilDone(
         context,
         provider,
         () => it.editWords(
           scope: _scope,
-          title: _title.text.trim(),
-          description: _description.text.trim(),
+          title: newTitle || neither ? title : null,
+          description: newDescription || neither ? description : null,
         ),
       );
       if (mounted) closeLessonSheet<void>(context);
@@ -107,6 +114,7 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
               HcTextField(
                 label: 'Title',
                 controller: _title,
+                enabled: !_saving,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -117,6 +125,7 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
               HcTextField(
                 label: 'What the class covers',
                 controller: _description,
+                enabled: !_saving,
                 maxLength: 600,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
@@ -146,11 +155,10 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
                 child: Text(_saving ? 'Saving…' : 'Save'),
               ),
               TextButton(
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                child: Text(
-                  'Go back',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
+                child: const Text('Go back'),
               ),
             ],
           ),

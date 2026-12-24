@@ -416,10 +416,20 @@ void main() {
       expect(money(held), findsNothing);
       await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
       expect(money(r'S$90 is paid by card.'), findsOneWidget);
-      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      await _tap(t, _time('Sun 13 Dec, 9:00 am'));
       expect(money(held), findsOneWidget);
       expect(money(r'S$90 is paid by card.'), findsNothing);
+      // Less than 24 hours away: what the server says of cancelling is there.
+      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      expect(
+        money(
+          '$held For a time less than 24 hours away: once Daniel accepts, '
+          'you pay for the lesson even if you cancel.',
+        ),
+        findsOneWidget,
+      );
       await _tap(t, _time('Sun 13 Dec, 7:00 am, chosen'));
+      await _tap(t, _time('Sun 13 Dec, 9:00 am, chosen'));
       await _tap(t, _ask);
       expect(_posts(app).single.data, containsPair('shown_cents', 9000));
     });
@@ -520,6 +530,7 @@ void main() {
       (422, 'text_too_long', 'note'),
       (409, 'coach_off', 'button'),
       (409, 'card_declined', 'button'),
+      (409, 'card_still_checked', 'button'),
       (409, 'payment_owed', 'button'),
     ]) {
       testPhone('$code by the $at', (t) async {
@@ -648,6 +659,38 @@ void main() {
     expect(find.text('test message for week_not_open'), findsOneWidget);
     expect(_path(app), Routes.studentLessons);
     expect(app.requestsTo('GET', _lessons).length, greaterThan(lessonsRead));
+  });
+
+  testPhone('the answer is lost and Ask Daniel is pressed again: the request '
+      'the first made opens, with its notice', (t) async {
+    var tries = 0;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == _week && tries++ == 0
+            ? offline(o)
+            : null,
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+    await t.enterText(find.byType(TextField), 'Mornings are best');
+    await _tap(t, _ask);
+    expect(_path(app), Routes.studentSkippedWeek(_cardId));
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    await _tap(t, _ask);
+    final sent = _posts(app).map((o) => o.data).toList();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(_path(app), Routes.studentLesson(_lessonId));
+    expect(
+      find.text(_example('skipped_week_sent')['notice'] as String),
+      findsOneWidget,
+    );
   });
 
   testPhone('opening a week that is no longer open says so too', (t) async {

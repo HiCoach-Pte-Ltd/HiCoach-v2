@@ -38,19 +38,25 @@ module PhoneCalendars
   # The words of the spec's choice 3, "One calendar at a time".
   GOOGLE_ON = "Google Calendar is connected. Using Apple Calendar disconnects it, and your coming lessons leave Google Calendar.".freeze
   OTHER_IPHONE = "Apple Calendar is on, on another iPhone.".freeze
+  # After it replaced Google Calendar, when Google didn't let the coming lessons go (GoogleCalendar::Disconnect#call).
+  GOOGLE_LEFT = {
+    "soon" => "Apple Calendar is on. Your coming lessons are still in Google Calendar for now. HiCoach takes them out once Google answers.",
+    "left" => "Apple Calendar is on, but your coming lessons may still be in Google Calendar too. To remove them, delete the calendar " \
+              "called HiCoach in Google Calendar."
+  }.freeze
 
   # Turns Apple Calendar on for this sign-in's iPhone (an AllowlistedJwt) and returns the connection.
   # With Google Calendar or another iPhone on, it refuses unless replace is true, and then turns that
   # one off first (Google's through GoogleCalendar::Disconnect). The same phone again keeps its row
-  # and its busy times.
-  def self.turn_on(sign_in, phone_id:, replace:)
+  # and its busy times. The block is given where Google Calendar's coming lessons are, when it was replaced.
+  def self.turn_on(sign_in, phone_id:, replace:, &google_left)
     Import::V1::Quiet.refuse!("turn on Apple Calendar")
     check_phone_id!(phone_id)
     refuse "replace is true or false." unless [ true, false, nil ].include?(replace)
 
     attempts = 0
     begin
-      decide_and_save(sign_in, phone_id, replace == true)
+      decide_and_save(sign_in, phone_id, replace == true, &google_left)
     rescue ActiveRecord::RecordNotUnique
       # Another request saved first: this phone sent twice at once, or two iPhones of the person turned
       # it on at once. The decision is made again, so the second iPhone is refused or replaces the first.
@@ -74,12 +80,7 @@ module PhoneCalendars
     CalendarBusyBlock.transaction do
       # One phone sending twice at once: the second waits, then replaces what the first wrote.
       connection.lock!
-      connection.calendar_busy_blocks.where("ends_at > ?", now).delete_all
-      rows = times.select { |_, ends_at| ends_at > now }.map do |starts_at, ends_at|
-        { calendar_connection_id: connection.id, user_id: connection.user_id, starts_at:, ends_at:, created_at: now, updated_at: now }
-      end
-      CalendarBusyBlock.insert_all!(rows) if rows.any?
-      connection.update!(busy_read_at: now)
+      connection.replace_busy(times.select { |_, ends_at| ends_at > now }, from: now, now: now)
     end
     connection
   rescue ActiveRecord::RecordNotFound
@@ -118,6 +119,16 @@ module PhoneCalendars
     user.calendar_connections.iphone.destroy_all.any?
   end
 
+  # Tells each person whose iPhone's connection goes with these sign-ins, once (calendar_access_lost, as when Google stops
+  # HiCoach's access): the times they're busy no longer count, and nothing else would say so.
+  def self.tell_ended(sign_ins)
+    CalendarConnection.iphone.where(allowlisted_jwt_id: sign_ins.select(:id)).includes(user: :coach_profile).find_each { tell_off(_1.user) }
+  end
+
+  def self.tell_off(user)
+    Notify.record(user: user, kind: "calendar_access_lost", data: { to_coach: user.coach_profile.present?, iphone: true })
+  end
+
   def self.decide_and_save(sign_in, phone_id, replace)
     user = sign_in.user
     mine = user.calendar_connections
@@ -125,7 +136,8 @@ module PhoneCalendars
     if mine.google.or(other_phones).exists?
       raise Requests::Refused.new("calendar_other_on", mine.google.exists? ? GOOGLE_ON : OTHER_IPHONE) unless replace
 
-      GoogleCalendar::Disconnect.new(user).call
+      lessons = GoogleCalendar::Disconnect.new(user).call
+      yield lessons if block_given?
       other_phones.destroy_all
     end
     save(user, sign_in, phone_id)

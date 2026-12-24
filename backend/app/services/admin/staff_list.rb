@@ -2,7 +2,7 @@ module Admin
   # Adding and removing people on the staff list (spec, "Admin panel sign-in", Decided 8 Dec 2026).
   # by: the staff member doing it. Raises Refused with the words to show.
   class StaffList
-    class Refused < StandardError; end
+    class Refused < Admin::Refused; end
 
     def initialize(by:, now: Time.current)
       @by = by
@@ -11,10 +11,14 @@ module Admin
 
     def add!(email)
       staff = StaffMember.new(email: email, added_by: @by)
-      raise Refused, "#{staff.email} is already on the staff list." if StaffMember.active.exists?(email: staff.email)
-      raise Refused, "Add a @#{StaffMember.domain} email." unless staff.save
+      already = "#{staff.email} is already on the staff list."
+      raise Refused.new(already, field: :email) if StaffMember.active.exists?(email: staff.email)
+      raise Refused.new("Add a @#{StaffMember.domain} email.", field: :email) unless staff.save
 
       staff
+    rescue ActiveRecord::RecordNotUnique
+      # Added twice at the same moment, by a second press or by someone else.
+      raise Refused.new(already, field: :email)
     end
 
     # Who approves payouts (Decided, Joshua, 9 Dec 2026): only someone who does can name another or
@@ -34,7 +38,8 @@ module Admin
     end
 
     # Nobody removes themselves, so the list is never left empty. The admin role goes with the place
-    # on the list; the next click of someone removed finds them signed out. Someone who approves
+    # on the list; the next click of someone removed finds them signed out. A browser they were signed in to stays
+    # signed out when they are added again (Identity::Access.stamp): it may be on a lost computer. Someone who approves
     # payouts is removed only by another who does, so the approvers can't be removed by the rest.
     def remove!(staff)
       one_at_a_time(staff) do
@@ -46,7 +51,7 @@ module Admin
 
         staff.update!(removed_at: @now, removed_by: @by, approves_payouts: false)
         user = staff.user
-        user&.update!(roles: user.roles - %w[admin]) unless StaffMember.active_user?(user)
+        user&.update!(roles: user.roles - %w[admin], sign_ins_ended_at: @now) unless StaffMember.active_user?(user)
       end
       staff
     end

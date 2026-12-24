@@ -22,7 +22,7 @@
       <p class="web-hint"><%= @page.busy_line %></p>
     <% end %>
     <% type = @page.one_time? ? "radio" : "checkbox" %>
-    <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
+    <%= form_with url: @page.path, method: :post, class: "web-sheet", data: { keep_text: current_user.id } do %>
       <%# What was picked before a refusal is still picked: among the suggestions if it is there, else on its day. %>
       <% picked = Array(flash[:times]) %>
       <% if @page.suggestions.any? %>
@@ -38,3 +38,5 @@
     <% end %>
   <% end %>
 </div>
+<%= render "web/shared/ticked_script" %>
+<%= render "web/shared/keep_script" %>

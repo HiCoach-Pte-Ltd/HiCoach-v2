@@ -6,8 +6,9 @@
 # - starting: about to be asked of Airwallex, or asked with no answer yet (tried again later).
 # - held: the money is set aside on the card and not taken.
 # - needs_action: the bank wants the student to approve it (3-D Secure) before it holds.
-# - failed: the card was declined; failure_code is Airwallex's word for why.
-# - released: the hold was let go and nothing was taken.
+# - failed: the card was declined; failure_code is Airwallex's word for why. On one still starting, Airwallex refuses the
+#   card itself and staff were told (Payments::PlaceHold#tell_staff).
+# - released: the hold was let go and nothing was taken; or, with a LeftOverPayment, what was taken is staff's to settle.
 # - charged: the money was taken, charged_cents of it. On one still held, charged_cents is what a charge asked for
 #   without hearing back (Payments::Charge#taken_before?).
 # - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit,
@@ -15,6 +16,8 @@
 #
 # taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
 # the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
+#
+# surcharge_cents: the distance charge in amount_cents, for a lesson; nil for a place in a class, and before 24 Dec 2026.
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 
@@ -44,11 +47,47 @@ class CardPayment < ApplicationRecord
             .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
   end
 
+  # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
+  # them. One the bank asks about only now is nobody's fault: they weren't told yet.
+  def self.waited_for_approval?(subject, now:)
+    last = subject.card_payments.where(payer_id: subject.payer_id).order(:created_at).last
+    last.present? && last.status == "needs_action" && last.created_at < now
+  end
+
+  # Its money was taken and is staff's to settle (LeftOverPayment), and the place in a class is somebody else's by now or
+  # was taken again: only the record closes, so that the place can have a payment of its own.
+  def left_to_staff!(now:) = update!(status: "released", settled_at: now)
+
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
 
+  STILL_CHECKING = "HiCoach is still checking the payment.".freeze
+
+  # Whether it isn't known, or not settled yet, what became of money asked for a lesson or place that is given up: the
+  # bank may have let Airwallex take it (Payments::AskApprovals), or did, and staff still have to look at it
+  # (LeftOverPayment). Nobody then reads that nothing was charged. Read from its payments as they are loaded.
+  def self.still_checking?(subject) = unfinished(subject).any? { !_1.left_over_payment&.settled? }
+
+  # Money was taken for it, paid for nothing, and staff have settled it since.
+  def self.taken_and_settled?(subject) = unfinished(subject).any? { _1.left_over_payment&.settled? }
+
+  def self.unfinished(subject)
+    subject.card_payments.select { _1.status == "needs_action" && _1.intent_id && _1.payer_id == subject.payer_id }
+  end
+  private_class_method :unfinished
+
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
+
+  # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
+  # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.
+  def paid_for_nothing? = status != "charged" && taken_early_at.nil?
+
+  # What Airwallex took. Ask it only of a payment whose money was taken.
+  def taken_cents = charged_cents || left_over_payment&.amount_cents || amount_cents
+
+  # Whether the student's bank has this money, or may still take it. An enquiry HiCoach accepted counts: the refund is made at Airwallex.
+  def with_the_bank? = card_disputes.any? { !CardDispute::RETURNED_STATUSES.include?(_1.status) }
 
   # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)

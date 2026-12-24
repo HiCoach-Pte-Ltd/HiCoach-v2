@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,21 +10,22 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/told.dart';
 import '../links/link_models.dart';
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
 import 'price_controller.dart';
 import 'price_models.dart';
 import 'rates_screen.dart' show SettingsPage;
-
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 /// The price sheet: a new rate for one of the coach's sports (spec, "New
 /// prices, Joshua's answers of 8 Dec 2026"). The coach types the rate, sees
@@ -109,7 +109,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _rateError = e.message);
     } on FormatException {
-      if (mounted) setState(() => _rateError = _notUnderstood);
+      if (mounted) setState(() => _rateError = unreadableAnswer);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -123,15 +123,16 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   };
 
   Future<void> _pickStart(PricePreview p) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: p.risesFromOn,
-      firstDate: p.earliestRiseOn,
-      lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: p.risesFromOn,
+      first: p.earliestRiseOn,
+      last: p.earliestRiseOn.add(const Duration(days: 365)),
       helpText: 'Rise starts',
     );
     if (picked == null || !mounted) return;
-    _startsOn = DateTime.utc(picked.year, picked.month, picked.day);
+    _startsOn = picked;
     await _load(p.hourlyRateCents);
   }
 
@@ -171,7 +172,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           ..showSnackBar(SnackBar(content: Text(lines.join(' '))));
         return;
       }
-      context.canPop() ? context.pop(lines) : context.go(Routes.settingsRates);
+      leaveSaved(context, Routes.settingsRates, lines);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -191,13 +192,26 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         children: [
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
-          else
-            Text(
-              sports.hasError
-                  ? "Couldn't load your sports."
-                  : "This sport isn't one you teach.",
-              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          else ...[
+            HcTold(
+              child: Text(
+                sports.hasError
+                    ? "Couldn't load your sports."
+                    : "This sport isn't one you teach.",
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
             ),
+            if (sports.hasError) ...[
+              const SizedBox(height: HiCoachShape.space8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: () => ref.invalidate(sportsProvider),
+                  child: const Text('Try again'),
+                ),
+              ),
+            ],
+          ],
         ],
       );
     }

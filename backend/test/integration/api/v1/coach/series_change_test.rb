@@ -90,7 +90,10 @@ class CoachSeriesChangeApiTest < ActionDispatch::IntegrationTest
     assert_equal "invalid_date", error_code
     send_change(:chloe_today, starts_at: "2026-12-13T09:00:00+08:00", scope: "all_later")
     assert_response :created
-    assert_no_difference("RescheduleRequest.count") { send_change(:chloe_today, starts_at: "2026-12-13T09:00:00+08:00", scope: "all_later") }
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
+    assert_no_difference("RescheduleRequest.count") do
+      send_change(:chloe_today, starts_at: "2026-12-13T09:00:00+08:00", scope: "until", until_on: "2027-01-02")
+    end
     assert_response :conflict
     assert_equal "reschedule_waiting", error_code
   end

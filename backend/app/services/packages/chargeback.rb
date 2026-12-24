@@ -54,10 +54,15 @@ module Packages
     end
 
     # What the coach keeps for the credit lessons used. "Paid per lesson": what the wallet received
-    # for it. "Paid upfront": its hours at the hour's value, or all of the coach's money when every
+    # for it, and for an hour it received as expired before a lesson used it after all (Earn.paid_as_expired) that hour's
+    # value. "Paid upfront": its hours at the hour's value, or all of the coach's money when every
     # hour was used.
     def self.kept_cents(purchase, used_minutes)
-      return purchase.coach_earnings.where(source: "package_credit_used").sum(:amount_cents) unless purchase.upfront?
+      unless purchase.upfront?
+        paid = purchase.coach_earnings.where(source: "package_credit_used").group(:lesson_id).sum(:amount_cents)
+        used = CreditUse.where(status: "used").joins(:credit_batch).where(credit_batches: { package_purchase_id: purchase.id })
+        return used.sum { [ paid[_1.lesson_id].to_i, purchase.hour_cents * _1.minutes / 60 ].max }
+      end
 
       used_minutes >= purchase.minutes ? purchase.coach_cents : purchase.hour_cents * used_minutes / 60
     end
@@ -119,6 +124,7 @@ module Packages
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
       [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase),
+        (Payments::Chargeback.not_sent_note(purchase.card_refunds.select { _1.status == "starting" }) if dispute.money_taken?),
         (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
     end
 
@@ -132,7 +138,7 @@ module Packages
     # Money that went back to the card before the bank took the whole payment (PayBack, a removed
     # coach): the student has it twice, and it is in nothing this settles.
     def self.refunded_note(dispute, purchase)
-      refunded = purchase.card_refunds.reject(&:failed?).sum(&:amount_cents)
+      refunded = purchase.card_refunds.reject { _1.failed? || _1.status == "starting" }.sum(&:amount_cents)
       return unless dispute.money_taken? && refunded.positive?
 
       "#{Copy.money(refunded)} of this payment was already refunded to the card: it is not in what the student owes, settle it by hand"

@@ -84,6 +84,42 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     end
   end
 
+  test "with credit and no card, the form's line says what can't be held and when CardHoldsJob then cancels the lesson" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    give_credit(lisa, 90)
+    with_payments do
+      line = ->(at) { Admin::ChangeLesson.longer_line(one_off.reload, now: t(at)) }
+      cant = "Lisa Moh has no card, so the card's part of a longer lesson can't be held: S$40 for 2 h, S$80 for 2 h 30 min and S$120 for 3 h. "
+      assert_equal "#{cant}It is then cancelled on Tue 15 Dec, 10:00 am, unless they add a card before. A new day or time changes when.", line.(NOW)
+      assert_equal "#{cant}It is then cancelled within 5 minutes, unless they add a card first. A new day or time changes when.", line.("2026-12-15 10:00")
+      assert_equal [ t("2026-12-16 11:00"), 60 ], [ one_off.reload.ends_at, one_off.reserved_credit_minutes ], "asking changes nothing"
+
+      change(one_off, minutes: 90)
+      run = ->(at) { travel_to(t(at)) { CardHoldsJob.perform_now } }
+      run.("2026-12-15 10:00")
+      assert_equal "confirmed", one_off.reload.status, "1 h 30 min isn't in the line: credit pays for it"
+
+      change(one_off, minutes: 120)
+      assert_equal 4000, Lessons::Payment.new(one_off.reload, now: t(NOW)).card_cents
+      run.("2026-12-15 09:55")
+      assert_equal "confirmed", one_off.reload.status
+      run.("2026-12-15 10:00")
+      assert_equal [ "cancelled", "failed_hold" ], [ one_off.reload.status, one_off.cancellation.reason ]
+    end
+  end
+
+  test "with no card, no line where a longer lesson isn't cancelled for it" do
+    batch = give_credit(lisa, 60)
+    line = -> { Admin::ChangeLesson.longer_line(one_off.reload, now: t(NOW)) }
+    with_payments do
+      assert_nil line.call, "never set up to pay by card: CardHoldsJob leaves the lesson alone"
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id, created_at: t(NOW))
+      assert_match(/has no card, .* S\$80 for 2 h,/, line.call, "from the old app")
+      batch.update!(minutes: 180)
+      assert_nil line.call, "credit pays for 3 h too"
+    end
+  end
+
   test "no line about a longer lesson where it wouldn't be true" do
     give_card(lisa)
     line = -> { Admin::ChangeLesson.longer_line(one_off.reload, now: t(NOW)) }
@@ -175,6 +211,27 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_not Notification.exists?(kind: %w[time_taken reschedule_declined reschedule_withdrawn])
   end
 
+  # A lesson of S$70 became S$105 with a notice that said only how long it is (a month's notices, 24 Dec 2026).
+  test "another length says to whoever pays, and nobody else, how the lesson is now paid for" do
+    said = ->(user) { Push::Words.for(Notification.where(lesson: one_off, user: user).order(:created_at).last).body }
+    with_payments do
+      give_card(lisa)
+      ask(one_off, "2026-12-17 10:00")
+      change(one_off, minutes: 90)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 1 h 30 min long. S$120 is charged to your card when it ends. " \
+                   "The request to move it is closed.", said.(lisa)
+      [ tom, users(:daniel) ].each { assert_no_match(/S\$/, said.(_1)) }
+
+      travel_to(t(NOW)) { give_credit(lisa, 60) }
+      change(one_off, minutes: 120)
+      assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 2 h long. " \
+                   "Your 1 h of credit pays for part of it, and S$80 is charged to your card when it ends.", said.(lisa)
+
+      change(one_off, starts_at: t("2026-12-18 09:00"))
+      assert_no_match(/S\$/, said.(lisa), "only the day changed")
+    end
+  end
+
   test "a new place, or a change that is refused, leaves a waiting request as it is" do
     request = ask(one_off, "2026-12-17 10:00")
     with_places { change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1") }
@@ -211,9 +268,23 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal [ "Kallang Tennis Centre", "Court 3", 3000 ], [ one_off.location_name, one_off.location_detail, one_off.surcharge_cents ]
     assert_equal t("2026-12-16 10:00"), one_off.starts_at
     assert_equal "Kallang Tennis Centre", Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["location_name"]
-    assert_equal "HiCoach changed the place of Chloe's lesson on Wed 16 Dec, 10:00 am to Kallang Tennis Centre · Court 3, " \
-                 "so the distance charge is now S$30 a lesson.", Push::Words.for(Notification.find_by!(user: lisa, kind: "distance_charge_changed")).body
-    assert_not Notification.exists?(kind: "lesson_place_changed"), "HiCoach's own notice says the new place"
+    told = ->(user) { Push::Words.for(Notification.where(user: user).sole).body }
+    assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now at Kallang Tennis Centre · Court 3. " \
+                 "The distance charge is now S$30.", told.(lisa), "one notice, with the place and the charge"
+    assert_equal "HiCoach changed the lesson with Chloe on Wed 16 Dec, 10:00 am: it is now at Kallang Tennis Centre · Court 3.",
+                 told.(coach_profiles(:daniel).user), "the charge is told to whoever pays"
+  end
+
+  test "a place for a lesson booked with no distance charge is saved while Google can't measure trips, whatever the coach charges now" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach_profiles(:daniel).update!(trips_start_from: "1 Home Rd", trips_start_place: home, surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ])
+    with_places do
+      with_trips do |trips|
+        trips.down = true
+        change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1")
+      end
+    end
+    assert_equal [ "Kallang Tennis Centre", 0 ], [ one_off.reload.location_name, one_off.surcharge_cents ]
   end
 
   test "another court at the same place is told to the coach and the payer, naming it" do
