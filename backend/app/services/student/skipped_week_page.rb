@@ -77,9 +77,11 @@ module Student
     # One time only: the form shows round buttons instead of tick boxes.
     def one_time? = limit == 1
 
-    # The suggested times, nearest first: at most 3 on the skipped day, then the same time on other days.
+    # The suggested times, nearest first: at most 3 on the skipped day, then the same time on other days. None on a day
+    # the student is away.
     def suggestions
-      @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at, dates: dates,
+      @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at,
+                                                           dates: StudentHolidays.at_home(dates, @series.learner, @coach),
                                                            now: @now, diary: diary, travel_minutes: @coach.travel_minutes).call
                                               .select { _1.starts_at >= earliest }
                                               .map { slot(Copy.day_time(_1.starts_at), _1.starts_at) }
