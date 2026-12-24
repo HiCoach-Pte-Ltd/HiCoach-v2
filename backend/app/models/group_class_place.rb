@@ -84,6 +84,9 @@ class GroupClassPlace < ApplicationRecord
     group_class.status == "open" && (status == "confirmed" || late?)
   end
 
+  # The card was refused at the end of the class and nobody has paid the coach since, HiCoach neither.
+  def owed_to_coach? = !unpaid_charge.nil? && !unpaid_charge.paid? && !unpaid_charge.covered?
+
   # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
   # size: another student's report changes nothing for the others.
   def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
