@@ -58,6 +58,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 | The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
 | Paper, for the old app's holds and for anybody who joined | Step 9, and "If it is a no-go", step 3 |
 | The hour at which you call it off: 4 am is recommended | "Going back" |
+| The name of the old app's update setting in Firebase, and its value today, on paper | "The old app asks for the update", under step 9b. Whoever runs v1 knows the name |
 | **On the night itself:** the block of download addresses for the last copy. It works for one hour, so ask for it when you are ready to paste it. Too late? Ask for a new one: the copy itself is still there | Claude, once the copy is uploaded |
 
 The numbers after `import empty` (`rows=`, `people=`, `settled=`) can't be prepared: the refusal itself names them.
@@ -95,6 +96,7 @@ also has to start the job each time.
 | 9. v2's jobs on | Joshua | The release workflow, jobs `on`, the version typed | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start before the time in the check's note |
 | 9. The reviewers | Joshua | `bash live.sh reviewers` | 5 s | "The reviewers' sign-ins are ready" | |
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | Anything looks wrong. There is no way back after this |
+| 9c. The old app asks for the update | Joshua, or whoever runs v1 | Firebase, Remote Config: "The old app asks for the update", below | 5 minutes **(a guess)** | A phone with the old app says that it needs an update | A store doesn't show 2.0.0 on a phone yet. Wait: the button would lead to the old app |
 | The next morning: the old app's timed jobs | Whoever runs v1 | The findings, section 5, step 9 | 10 minutes **(a guess)** | None left for a lesson v2 has | |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked, the version typed | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
 | 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
@@ -166,14 +168,14 @@ v1 coach ...". It gives ids and no names, because Google keeps what it prints in
 Under the balances is a second list: what v1 had taken, credit or card money, for lessons it hasn't finished and that don't move.
 `cancellation_pending_in_v1`, `weather_request_open`, `hot_slot_open`, `still_open_after_its_end` and
 `credit_lesson_with_no_usable_wallet`: settle those in v1, as items 2 to 4 above say. `coach_not_moved`, `student_not_moved` and
-`account_switched_off`: what these people get isn't decided either (step 3 below).
+`account_switched_off`: step 3 below goes for `coach_not_moved`. For the other two, ask Joshua for each person.
 
 1. Open the student in the rehearsal site's admin panel: Students, any student, then put the v2 login id in the address in
    place of the one that is there. Their name is the real one. Their email and phone number aren't: look those up by name in v1.
    "not in v2" means the student's own account doesn't move: look them up in v1.
 2. `expired_in_v1` needs nothing: v1 had ended that credit too.
-3. For the others Joshua decides what the student gets, and somebody writes to them before the night. **What they get
-   isn't decided yet** (asked on 23 Dec 2026, M139). Until it is, nothing moves by itself.
+3. The others are written to before the night. **Joshua's answer to M139, 24 Dec 2026: it is paid back by hand before the move.** Nothing
+   does it by itself. Example: 6 hours at S$80 is S$480.
 4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
 
 Three things on the live server can be switched on before the night or on any later day. None of them stops it:
@@ -383,6 +385,14 @@ and `live.md`, "The night", has each one to paste.
 
    The first is a dry run: it opens and checks every file and keeps none. Read its "left out" lines. `not_in_the_folder`
    means a file wasn't copied, `broken_file` that the copy isn't what v1 has.
+9c. **The old app asks for the update.** The spec's last step of the night (`docs/requirements.md`, "Cutover plan", 3). Without it somebody who didn't read the announcement
+   opens the old app, nothing works, and nothing says why. v2's own page **App versions** can't do it: it reaches only v2.
+   - **When:** once both stores show 2.0.0 on a phone. Before that its button leads to the old app.
+   - **Where:** <https://console.firebase.google.com> → HiCoach's project → **Remote Config**. The old app reads there the oldest version it still allows. It is raised to `2.0.0`
+     and published. **What the setting is called isn't written down in this repository, and the screen was not checked.** Find it before the night, and write its name and today's value on paper.
+   - **What you should see:** a phone that still has the old app says that it needs an update, when it is opened again. It can take a while **(not measured)**.
+   - **To undo it:** put the old value back.
+
 10. **After a go: coach.hicoach.app sends students and parents to hicoach.app.** First open
     `https://hicoach.app/home` in a browser and see v2's sign-in page: until v2 answers there, a student
     would be sent to a page that doesn't exist. Then the clicks in `live.md`, "Step 10, coach.hicoach.app".
@@ -600,6 +610,16 @@ puts itself right. On the night of the move, go by the time
 If it was longer, write to everybody with a lesson in that time, and afterwards send Claude the dates: it lists the lessons under 2 and 3.
 
 Not tried: any of this on Google Cloud.
+
+## The morning after
+
+The emptying took away everything that was typed into the live server before the night. Put it in again, in the admin panel:
+
+1. **Staff**: every colleague, and who may approve payouts. `bash live.sh staff` put back only the person you typed.
+2. The banners and promo codes you had made. **The fee** is the first one again, 3.6% and S$1 for each payment: look at **Fee**. Another one can only start 14 days later
+   (`joshua-steps.md`, M).
+3. The coach who helped, and the coach the reviewers saw in Find a coach: each makes their page again.
+4. The alerts, the keys, the word list and the settings in GitHub stay. The emptying doesn't touch them.
 
 ## The first two days
 
