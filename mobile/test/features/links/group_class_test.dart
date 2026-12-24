@@ -668,6 +668,7 @@ void main() {
       await tapText(t, 'Create class link');
       expect(find.text('Type the place.'), findsOneWidget);
       await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      expect(find.text('Type the place.'), findsNothing);
       await tapText(t, 'Create class link');
       expect(find.text('Type a rate for every class size.'), findsOneWidget);
       expect(find.text(rateHint), findsNWidgets(3));

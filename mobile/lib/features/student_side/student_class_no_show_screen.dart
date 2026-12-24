@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/page_band.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 import 'student_report_page.dart';
@@ -37,6 +38,8 @@ class _StudentClassNoShowScreenState
   /// A failure, said above the button, where it is seen without scrolling.
   String? _refusal;
 
+  void _leaveSent() => leaveSaved(context, Routes.studentClass(widget.id));
+
   void _leave() => context.canPop()
       ? context.pop()
       : context.go(Routes.studentClass(widget.id));
@@ -63,7 +66,7 @@ class _StudentClassNoShowScreenState
       // The page under this one may have been opened by the class's link.
       container.invalidate(groupClassProvider);
       if (answer.notice case final notice?) sayNotice(messenger, notice);
-      if (stillOpen(this)) _leave();
+      if (stillOpen(this)) _leaveSent();
     } on Object catch (e) {
       container.invalidate(groupClassProvider);
       if (saidOnceClosed(this, messenger, e)) return;
@@ -75,7 +78,7 @@ class _StudentClassNoShowScreenState
       // was lost: the class shows how it stands.
       if (e is ApiError && e.code == notReportable) {
         sayNotice(messenger, e.message);
-        return _leave();
+        return _leaveSent();
       }
       setState(() {
         _sending = false;

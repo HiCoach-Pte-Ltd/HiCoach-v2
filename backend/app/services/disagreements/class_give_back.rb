@@ -40,7 +40,8 @@ module Disagreements
     def lock_credit = nil
     def settle_credit = nil
 
-    def paid_by_card_cents = share&.cents || super
+    # What the class didn't cost of money taken early goes back to the card by itself, and isn't given back twice.
+    def paid_by_card_cents = share&.cents || super&.-(charged.card_refunds.sum(&:amount_cents))
     def send_to_card(cents) = share ? GroupClasses::Subscriptions.to_card(months, cents) : super
 
     # Each minute's part of the price, half a cent rounded up. Its part of the distance charge goes back only with all of it.

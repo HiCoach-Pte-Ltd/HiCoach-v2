@@ -550,6 +550,22 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
 
   # --- The bank ---------------------------------------------------------------------------------------
 
+  test "money that goes back to the card already isn't offered again: S$20 of the S$50 does, so S$30 is all there is" do
+    with_payments do
+      everyone_joins
+      report
+      answer(false)
+      run_job(at("09:01"))
+      before = wallet_cents
+      CardPayment.find_by!(group_class_place: place, status: "charged").card_refunds.create!(amount_cents: 2000)
+      write("student")
+      assert_equal [ "Give back 1 h (all of it): S$30 to Lisa's card", "Give back 30 min: S$15 to Lisa's card" ], choices.values_at("refunded-60", "refunded-30")
+      decide("refunded-60")
+      assert_equal [ 2000, 3000 ], CardRefund.pluck(:amount_cents).sort
+      assert_equal before - 3000, wallet_cents
+    end
+  end
+
   def dispute(payment, cents)
     payment.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: cents, opened_at: at("12:00"))
   end

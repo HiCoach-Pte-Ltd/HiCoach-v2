@@ -4,6 +4,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/disagreement_files_test.dart' show FakePicker, pdf;
@@ -126,7 +127,9 @@ void main() {
     expect(_at(app), Routes.studentClassDisagreement(_id, _place));
     await t.enterText(find.byType(TextField), _words);
     await _tap(t, 'Add a PDF');
+    final told = browserHistory(t);
     await _tap(t, 'Send');
+    expect(told.single.$2, isTrue, reason: "takes the form's place");
     final file = _example('disagreement_upload')['id'];
     expect(app.requestsTo('POST', _path).single.data, {
       'text': _words,

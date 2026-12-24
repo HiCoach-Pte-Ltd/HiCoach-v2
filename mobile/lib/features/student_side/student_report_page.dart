@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/whole_text.dart';
@@ -47,7 +48,7 @@ void showReportedLesson(
 ) {
   final messenger = ScaffoldMessenger.of(context);
   refreshReportedLesson(ref, id);
-  leaveReport(context, id);
+  leaveSaved(context, Routes.studentLesson(id));
   messenger.hideCurrentSnackBar();
   if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
 }
