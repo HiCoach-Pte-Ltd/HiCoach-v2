@@ -856,18 +856,17 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "reported after the class, the bank took S$60 before it began: that money pays for the place, and then goes back the same" do
+  test "reported after the class, the bank took S$60 before it began: the job counts it for the place, and it goes back the same" do
     with_payments do |airwallex|
       before = wallet_cents
       bank_took_it(airwallex, heard: at("07:45"))
-      assert_equal [ 5000, false, [ 6000 ] ], [ place.unpaid_charge.amount_cents, place.unpaid_charge.paid?, LeftOverPayment.open.pluck(:amount_cents) ]
       write("student")
-      assert_equal "Give back 1 h (all of it): Lisa no longer owes S$50", choices["refunded-60"]
+      # Owed since the class ended; the job's next run, 5 minutes later, finds the money. Until then nothing can be decided.
       assert_equal "This class's payment changed a moment ago. Look at it again, then decide.", refused { decide("refunded-60") }
-      assert_equal [ nil, 0 ], [ place.disagreement.decided_at, CardRefund.count ]
-
-      assert_equal "Give back 1 h (all of it): S$50 to Lisa's card", choices["refunded-60"]
-      decide("refunded-60")
+      assert_equal [ nil, 0, 5000 ], [ place.disagreement.decided_at, CardRefund.count, place.unpaid_charge.amount_cents ]
+      run_job(at("15:05"))
+      assert_equal "Give back 1 h (all of it): S$50 to Lisa's card", choices(time: at("15:06"))["refunded-60"]
+      decide("refunded-60", time: at("15:06"))
       assert_equal [ 6000, [ 5000 ], [ 1000 ] ], [ charged["Chloe"], CardRefund.pluck(:amount_cents), LeftOverPayment.open.pluck(:amount_cents) ]
       assert_equal before + (3 * 4720) - 5000, wallet_cents
     end
