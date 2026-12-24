@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
     show packageLiveDelay;
 import 'package:hi_coach/features/settings/promo_codes.dart';
@@ -228,7 +229,10 @@ void main() {
         t,
         _app(replies: {('GET', _path): (_) => jsonReply(200, _with([]))}),
       );
-      expect(find.text('No codes yet.'), findsOneWidget);
+      expect(
+        find.widgetWithText(HcEmptyStateCard, 'No codes yet'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(FilledButton, 'New code'), findsOneWidget);
       expect(find.text('Stop code'), findsNothing);
     });
@@ -404,7 +408,7 @@ void main() {
       // Back on the list, which shows the answer without reading again.
       expect(_at(app), Routes.settingsPromoCodes);
       expect(find.text('SUMMER10'), findsOneWidget);
-      expect(find.text('No codes yet.'), findsNothing);
+      expect(find.text('No codes yet'), findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(1));
     });
 

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -138,6 +139,24 @@ Future<TestApp> openWho(WidgetTester t, TestApp app) async {
 }
 
 void main() {
+  testPhone('a coach with no students yet is told when they show', (t) async {
+    await openWho(
+      t,
+      studentHolidayApp(
+        other: (o) => o.path == '/api/v1/coach/students'
+            ? jsonReply(200, {'students': <Object>[]})
+            : null,
+      ),
+    );
+    expect(
+      find.widgetWithText(
+        HcEmptyStateCard,
+        'They show here once they book with you.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('lists that fail to load say so with Try again at once', (t) async {
     var down = true;
     final app = studentHolidayApp(
