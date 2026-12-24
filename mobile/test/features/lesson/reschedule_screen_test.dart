@@ -584,17 +584,27 @@ void main() {
     expect(find.text("Chloe's backhand"), findsOneWidget);
   });
 
-  testPhone('a request already waiting shows the API message', (t) async {
-    await openPicker(
+  testPhone('a request already waiting shows the API message, and the lesson '
+      'is read again', (t) async {
+    final app = await openPicker(
       t,
       optionsReply: (_) => errorReply(409, 'reschedule_waiting'),
     );
     expect(find.text('test message for reschedule_waiting'), findsOneWidget);
-    // Asking again gets the same answer, so it isn't offered.
+    // Asking again gets the same answer, so it isn't offered, nor done unseen.
     expect(find.text('Try again'), findsNothing);
+    await t.pump(const Duration(seconds: 5));
+    expect(
+      app.requestsTo(
+        'GET',
+        '/api/v1/coach/lessons/$lessonId/reschedule_options',
+      ),
+      hasLength(1),
+    );
     await t.tap(find.text('Back to the lesson'));
     await t.pumpAndSettle();
     expect(find.text("Chloe's backhand"), findsOneWidget);
+    expect(app.requestsTo('GET', '/api/v1/coach/lessons/$lessonId').length, 2);
   });
 
   testPhone('a failure that may pass offers Try again', (t) async {

@@ -843,17 +843,24 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages>
   );
 
   /// Posts the package's `api_path`, with the price its button named when it
-  /// buys the next package ([PackageEntry.shownCents]).
-  Future<String> send(String apiPath, {int? shownCents}) async {
+  /// buys the next package ([PackageEntry.shownCents]). `renewed`: it had
+  /// renewed since the screen was read, and the notice says what that took.
+  Future<({String notice, bool renewed})> send(
+    String apiPath, {
+    int? shownCents,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
         .post(apiPath, body: {'shown_cents': ?shownCents});
-    final notice = jsonString(json, 'notice');
+    final answer = (
+      notice: jsonString(json, 'notice'),
+      renewed: json.containsKey('renewed') && jsonBool(json, 'renewed'),
+    );
     final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
-    if (!ref.mounted) return notice;
+    if (!ref.mounted) return answer;
     state = AsyncData(screen);
     ref.invalidate(studentHomeProvider);
-    return notice;
+    return answer;
   }
 
   /// The packages as they stand now ([readQuietly]).

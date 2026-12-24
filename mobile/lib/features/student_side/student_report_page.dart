@@ -21,10 +21,6 @@ import 'student_move_screen.dart' show MoveFooter;
 import 'student_page.dart';
 import 'student_providers.dart';
 
-/// The way back when the screen couldn't be read, so the server sent no
-/// `back_label`. The same words the server uses.
-const _backToLesson = 'Back to the lesson';
-
 /// Back to lesson [id]'s page, which opened the report.
 void leaveReport(BuildContext context, String id) =>
     context.canPop() ? context.pop() : context.go(Routes.studentLesson(id));
@@ -91,7 +87,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     this.below,
     this.refusal,
     this.closedCode = notReportable,
-    this.backLabel = _backToLesson,
+    this.backLabel = backToLesson,
   });
 
   final AsyncValue<S> state;
