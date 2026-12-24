@@ -94,16 +94,17 @@ class Lesson < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
   scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
-  # The old app took the money and the lesson was then cancelled free here, or declined: HiCoach's staff give it back in
-  # Stripe, by hand (M235). Not one cancelled late or for the weather, which is charged (Cancellations::Rules), and not
+  # The old app took the money and the lesson was then cancelled free here, or declined: its money goes back, and the
+  # student reads so for good (M235). Not one cancelled late or for the weather, which is charged (Cancellations::Rules), and not
   # one the old app cancelled itself (Cancellation#in_old_app?).
-  # shortcut: nothing records that it is given back, so it stays on their list; add a mark if there are ever more
-  # than a few.
-  scope :old_app_to_give_back, -> do
+  scope :old_app_money_back, -> do
     free = Cancellation.where.not(id: Cancellations::Rules.chargeable).where.not(id: Cancellation.joins(:moves).where("v1_imports.created_at >= cancellations.cancelled_at"))
     paid = where(paid_in_old_app: true)
     paid.where(status: "cancelled", id: free.select(:lesson_id)).or(paid.where(status: "declined"))
   end
+  # Those of them on staff's list, to give back in Stripe by hand.
+  # shortcut: nothing records that it is given back, so it stays on the list; add a mark if there are ever more than a few.
+  scope :old_app_to_give_back, -> { old_app_money_back }
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do
@@ -160,8 +161,7 @@ class Lesson < ApplicationRecord
   # Nobody answered the request or the lesson link in time, so it was never booked.
   def expired? = status == "cancelled" && LessonEvent::CANCELLATION_KINDS[cancellation&.reason] == "expired"
 
-  # Whether the student's money for it is still the old app's to give back.
-  def old_app_money_back? = paid_in_old_app == true && Lesson.old_app_to_give_back.exists?(id)
+  def old_app_money_back? = paid_in_old_app == true && Lesson.old_app_money_back.exists?(id)
 
   # HiCoach decided a disagreement about it for the student: what went back is what it decided.
   def refunded_by_hicoach? = disagreement&.refunded? || false

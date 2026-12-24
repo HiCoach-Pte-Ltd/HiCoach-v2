@@ -74,6 +74,16 @@ module Lessons
       assert_includes notice.body, LINE
     end
 
+    test "whatever the reason, exactly the cancellations that aren't charged are on the list" do
+      booked = lesson
+      booked.update!(status: "cancelled")
+      Cancellation::REASONS.product([ true, false ]).each do |reason, late|
+        Cancellation.where(lesson: booked).delete_all
+        cancellation = Cancellation.create!(lesson: Lesson.find(booked.id), reason: reason, inside_window: late)
+        assert_equal !cancellation.charged?, listed?(booked), "#{reason}, #{late ? 'late' : 'in time'}"
+      end
+    end
+
     test "late, nothing goes back, and the student reads so before she cancels" do
       soon = lesson("2026-12-14 12:00")
       assert_equal "It's less than 24 hours before the lesson, so what you paid for it in the old app doesn't come back.", before(soon)

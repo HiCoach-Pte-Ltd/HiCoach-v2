@@ -61,7 +61,7 @@ module Admin
     # The old app took the money for a lesson that was then cancelled free, or declined. Its price here is worked out from
     # what the old app asked.
     def to_give_back
-      return unless @lesson.old_app_money_back?
+      return unless Lesson.old_app_to_give_back.exists?(@lesson.id)
 
       Line.new("To give back by hand, in Stripe", "#{Copy.money(@lesson.price_cents)}: #{Reasons.called_off(@lesson)}")
     end
