@@ -471,6 +471,13 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal [ "HiCoach accepted the bank's enquiry about this payment at Airwallex, and S$10 is recorded as refunded there, so S$40 can't be sent from here: " \
                      "S$30 of it is still Sarah's. Refund only that at Airwallex, or settle it another way. Then mark it settled by hand.", false ], staff_read_of_refund
       assert_match(/S\$10 went back, S\$30 couldn't be sent back/, student_payment)
+
+      # A second refund that failed: the S$10 is said once for both, so neither says what is still hers.
+      payment = CardRefund.sole.card_payment
+      payment.card_refunds.create!(amount_cents: 3000, status: "failed")
+      payment.reload.card_refunds.each do |refund|
+        assert_match(/Check in Airwallex's web app that Sarah got it, or refund it there\. Then mark it settled by hand\.\z/, Payments::Chargeback.why_no_refund(refund))
+      end
     end
   end
 
