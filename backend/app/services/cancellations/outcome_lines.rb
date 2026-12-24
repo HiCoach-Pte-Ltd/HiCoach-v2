@@ -82,7 +82,8 @@ module Cancellations
       elsif @payment.card_cents.positive?
         parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
-      parts += Credits.back_clauses(@payment.back_minutes, @payment.expired_minutes, @payer).map { "#{_1.upcase_first}." }
+      parts += Credits.back_clauses(@payment.back_minutes, @payment.expired_minutes, @payer, kept_until: Credits.kept_until_for(@decision.reason, Time.current))
+                      .map { "#{_1.upcase_first}." }
       parts.join(" ")
     end
 

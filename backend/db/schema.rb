@@ -475,8 +475,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
     t.datetime "updated_at", null: false
     t.uuid "package_purchase_id"
     t.integer "paid_back_minutes", default: 0, null: false
+    t.uuid "kept_from_id"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
-    t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true
+    t.index ["kept_from_id"], name: "index_credit_batches_on_kept_from_id"
+    t.index ["lesson_id", "kept_from_id"], name: "index_credit_batches_on_lesson_id_and_kept_from_id", unique: true, where: "(kept_from_id IS NOT NULL)"
+    t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true, where: "(kept_from_id IS NULL)"
     t.index ["lesson_id"], name: "index_credit_batches_on_lesson_id"
     t.index ["package_purchase_id"], name: "index_credit_batches_on_package_purchase_id"
     t.index ["payer_id"], name: "index_credit_batches_on_payer_id"
@@ -1750,6 +1753,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_083700) do
   add_foreign_key "credit_batches", "coach_profiles"
   add_foreign_key "credit_batches", "lessons"
   add_foreign_key "credit_batches", "package_purchases"
+  add_foreign_key "credit_batches", "package_purchases", column: "kept_from_id"
   add_foreign_key "credit_batches", "sports"
   add_foreign_key "credit_batches", "users", column: "payer_id"
   add_foreign_key "credit_extensions", "credit_batches"
