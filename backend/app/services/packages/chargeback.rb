@@ -131,7 +131,7 @@ module Packages
         "#{Copy.duration(dispute.credit_minutes)} of unused credit taken from the student, #{Copy.money(dispute.credit_cents)} " \
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
-      [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase),
+      [ taken, *owed_notes(dispute, purchase.unpaid_charges), paid_twice_note(dispute, purchase), refunded_note(dispute, purchase),
         (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
     end
 
@@ -140,6 +140,14 @@ module Packages
       by_hand = " while the bank had the money: look at it by hand" unless dispute.money_taken?
       [ ("the student owes #{Copy.money(owing)} for the credit used" if owing.positive?),
         ("the student paid #{Copy.money(paid)} for the credit used#{by_hand}" if paid.positive?) ]
+    end
+
+    # The student paid for the credit used, and then Airwallex said that what HiCoach had given back for it never arrived.
+    def self.paid_twice_note(dispute, purchase)
+      return unless dispute.money_taken? && purchase.unpaid_charges.any?(&:paid?)
+
+      cents = purchase.card_refunds.select { _1.disagreement_id && _1.failed? && !_1.settled_by_hand? }.sum(&:amount_cents)
+      "#{Copy.money(cents)} given back for a lesson didn't go through, so that part wasn't owed: settle it by hand" if cents.positive?
     end
 
     # Money that went back to the card before the bank took the whole payment (PayBack, a removed
@@ -233,6 +241,6 @@ module Packages
       { purchase_id: purchase.id, hours: purchase.hours, credit_title: (purchase.title unless purchase.package?), sport_name: purchase.sport.name,
         price_cents: (purchase.card_payment || purchase).charged_cents }.compact
     end
-    private_class_method :never_sent_cents, :owed_notes, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
+    private_class_method :never_sent_cents, :owed_notes, :paid_twice_note, :refunded_note, :take, :give_back, :move_wallet, :owe, :tell_coach, :tell_payer, :package_data
   end
 end
