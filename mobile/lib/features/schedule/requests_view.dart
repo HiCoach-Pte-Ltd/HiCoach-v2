@@ -10,16 +10,19 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/line_names.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
@@ -793,7 +796,10 @@ class _Line extends StatelessWidget {
         ),
         const SizedBox(width: HiCoachShape.space8),
         Expanded(
-          child: Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
         ),
       ],
     );
@@ -941,6 +947,37 @@ class _Times extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final caption = HiCoachText.caption.copyWith(color: c.grey);
+    // With large text each time goes under its label when both don't fit side
+    // by side: beside it, the time had no room for a word.
+    if (HcLayout.crowdedOf(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space4,
+        children: [
+          HcLabelAndValue(
+            label: Text('Booked', style: caption),
+            value: HcWholeWords(
+              booked,
+              style: HiCoachText.label.copyWith(
+                color: c.grey,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+          if (fresh case final fresh?)
+            HcLabelAndValue(
+              label: Text('New time', style: caption),
+              value: HcWholeWords(
+                fresh,
+                style: HiCoachText.label.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       defaultColumnWidth: const IntrinsicColumnWidth(),
@@ -1025,7 +1062,7 @@ class _AnswerButton extends StatelessWidget {
               rest: BorderSide(color: live ? c.emerald700 : c.line),
             ),
           ),
-      child: Text(
+      child: HcWholeWords(
         label,
         textAlign: TextAlign.center,
         semanticsLabel: '$label, $who',

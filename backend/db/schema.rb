@@ -776,10 +776,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.integer "surcharge_km"
     t.boolean "surcharge_when_no_trip", default: false, null: false
     t.uuid "fee_id", null: false
+    t.boolean "said_held"
+    t.datetime "said_held_at"
+    t.uuid "said_held_by_id"
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
     t.index ["group_class_series_id"], name: "index_group_classes_on_group_class_series_id"
+    t.index ["said_held_by_id"], name: "index_group_classes_on_said_held_by_id"
     t.index ["sport_id"], name: "index_group_classes_on_sport_id"
     t.index ["place_id"], name: "index_group_classes_on_place_id"
     t.index ["started_by_id"], name: "index_group_classes_on_started_by_id"
@@ -1838,6 +1842,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "group_classes", "group_class_series"
   add_foreign_key "group_classes", "places"
   add_foreign_key "group_classes", "sports"
+  add_foreign_key "group_classes", "users", column: "said_held_by_id"
   add_foreign_key "group_classes", "learners", column: "started_by_id"
   add_foreign_key "guardian_links", "learners"
   add_foreign_key "guardian_links", "users", column: "invited_by_id", on_delete: :nullify

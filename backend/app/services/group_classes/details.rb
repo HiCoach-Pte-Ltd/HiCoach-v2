@@ -320,6 +320,7 @@ module GroupClasses
       # One who cancelled late can still pay, so "Nobody joined" would be wrong.
       return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)
       return "This class has ended. Nobody joined." if joined.zero?
+      return "This class has ended with fewer students than it needs. HiCoach asks you whether it was held before anyone pays." if WasHeld.unknown?(group_class)
       return "This class has ended." if unpriced?(group_class, places)
 
       "This class has ended. #{pays_line(group_class, joined)}"

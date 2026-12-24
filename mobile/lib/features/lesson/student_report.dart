@@ -9,6 +9,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/layout/wide_layout.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -131,12 +133,19 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final agreeText = Text(
+    final agreeText = HcWholeWords(
       _sending ? 'Sending…' : widget.report.kind.agreeLabel,
     );
     final onAgree = _sending ? null : () => _answer(agree: true);
     // Either answer can cost the coach the lesson's pay, so neither stands out.
     final even = widget.report.kind != StudentReportKind.weather;
+    final agree = even
+        ? OutlinedButton(onPressed: onAgree, child: agreeText)
+        : FilledButton(onPressed: onAgree, child: agreeText);
+    final decline = OutlinedButton(
+      onPressed: _sending ? null : () => _answer(agree: false),
+      child: HcWholeWords(widget.report.kind.declineLabel),
+    );
     return Column(
       key: const ValueKey('student-report'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -183,24 +192,18 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
             ],
           ),
         ),
-        Row(
-          spacing: HiCoachShape.space8,
-          children: [
-            Expanded(
-              flex: even ? 1 : 10,
-              child: OutlinedButton(
-                onPressed: _sending ? null : () => _answer(agree: false),
-                child: Text(widget.report.kind.declineLabel),
-              ),
-            ),
-            Expanded(
-              flex: even ? 1 : 16,
-              child: even
-                  ? OutlinedButton(onPressed: onAgree, child: agreeText)
-                  : FilledButton(onPressed: onAgree, child: agreeText),
-            ),
-          ],
-        ),
+        // One under the other with large text, as on Requests.
+        if (HcLayout.largeTextOf(context)) ...[
+          decline,
+          agree,
+        ] else
+          Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              Expanded(flex: even ? 1 : 10, child: decline),
+              Expanded(flex: even ? 1 : 16, child: agree),
+            ],
+          ),
       ],
     );
   }

@@ -15,6 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/student_report.dart' show StudentReportWords;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
@@ -294,14 +295,14 @@ class _Body extends StatelessWidget {
                 // In line with the rows above it.
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Edit title and description'),
+                label: const HcWholeWords('Edit title and description'),
               ),
             if (details.changeTerms != null)
               TextButton.icon(
                 onPressed: () => showClassTermsSheet(context, details),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_calendar_rounded, size: 18),
-                label: const Text('Change price or place'),
+                label: const HcWholeWords('Change price or place'),
               ),
           ],
         ),
@@ -485,7 +486,10 @@ class _Fact extends StatelessWidget {
           child: Icon(icon, size: 18, color: c.grey),
         ),
         Expanded(
-          child: Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
         ),
       ],
     );
