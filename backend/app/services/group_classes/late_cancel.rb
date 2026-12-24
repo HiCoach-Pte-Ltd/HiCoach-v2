@@ -131,9 +131,9 @@ module GroupClasses
     def self.paid_line(place)
       name = Copy.first_name(place.learner.name)
       money = Copy.money(Price.place_cents(place))
-      return "#{name} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
+      return "#{name.upcase_first} cancelled late and pays #{money}." if place.learner.user_id == place.payer_id
 
-      "#{name} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
+      "#{name.upcase_first} cancelled late, and #{Copy.first_name(place.payer.name)} pays #{money}."
     end
 
     def self.counts_line(place, now)

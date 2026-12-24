@@ -148,7 +148,10 @@ and `v1:check` fails while v1 still owes a refund.
 6. **Weekly lessons the import sets aside** (the report's reasons `next_time_in_the_past`,
    `crosses_8am_singapore`, `slots_not_back_to_back`, `slots_not_readable`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.
-7. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
+7. **Coaches with no name.** Their page and its address on hicoach.app would be made from the start of their email.
+   `v1:check` counts them and prints their v1 coach ids ("coaches moved without a name"): give each a name in v1. It
+   also counts everyone else without a name. They need nothing: they read "New student" until they give one in v2.
+8. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
 8. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the

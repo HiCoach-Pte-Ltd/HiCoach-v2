@@ -3,7 +3,7 @@ module Import
     # The numbers of the go or no-go check (docs/superpowers/plans/2026-12-12-v1-import.md, piece 13;
     # docs/migration/v1-findings.md, section 4, step 11). Run after the import and the fill forward, with
     # v2's job workers still off. It reads the copy of v1 and v2, writes nothing, and prints counts and
-    # v2 coach ids only, never a name or an address.
+    # coach ids only, never a name or an address.
     #
     # Each line passes or fails:
     #   - every booking v1 holds for the next 4 weeks is a lesson in v2 with the same coach and start, or
@@ -194,6 +194,7 @@ module Import
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
         changed_hours
         credit_left_behind
+        no_name
         taken_for_lessons_left_behind
         credit_below_zero
         odd_numbers
@@ -213,6 +214,17 @@ module Import
         CreditLeft.wallets.group_by { _1["reason"] }.sort.each do |reason, wallets|
           @lines << "note  credit in v1 that didn't move, #{reason}: #{wallets.size} #{'balance'.pluralize(wallets.size)}, #{wallets.sum { _1['minutes'].to_i }} minutes"
         end
+      end
+
+      # Moved without a name (findings 9.14). A student reads "New student" until they give one. A coach's page and
+      # its address are made from the start of their email, so each needs a name in v1 before the last import.
+      def no_name
+        logins = User.where(name_needed: true, id: V1Import.where(v1_table: "users").select(:v2_id))
+        profiles = CoachProfile.where(user_id: logins.select(:id)).select(:id)
+        coaches = V1Import.where(v1_table: "coaches", v2_table: "coach_profiles", v2_id: profiles).pluck(:v1_id).sort
+        @lines << "note  people who aren't coaches moved without a name, who give one at their first sign-in: #{logins.count - coaches.size}"
+        @lines << "note  coaches moved without a name, to be given one in v1 before the night: #{coaches.size}"
+        @lines << "    v1 coach ids: #{coaches.join(', ')}" if coaches.any?
       end
 
       # What v1 had taken for lessons that aren't in v2: it is in no balance and in no note above.
