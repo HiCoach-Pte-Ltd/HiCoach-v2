@@ -20,6 +20,8 @@ module Lessons
     def page(lesson, user = lisa) = Student::LessonPage.new(Lesson.find(lesson.id), user, now: Time.current).intro
     def coach_cancels(lesson, reason: "other") = CancelByCoach.new(daniel, lesson, reason: reason, scope: "this_lesson", now: Time.current).call
     def lisa_cancels(lesson) = CancelByStudent.new(lisa, lesson, scope: "this_lesson", now: Time.current).call
+    COACH_LINE = "HiCoach gives Lisa back what was paid for it in the old app.".freeze
+    def coach_reads(lesson) = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call.to_json
     def before(lesson, user = lisa) = Student::CancelPage.new(lesson, scope: "this_lesson", now: Time.current, user: user).intro_lines.first
 
     # On the list, and nobody reads that nothing is charged.
@@ -40,6 +42,8 @@ module Lessons
       assert_goes_back booked
       notice = Notification.find_by!(user: lisa, lesson: booked, kind: "lesson_cancelled_by_coach")
       assert_equal "Daniel cancelled Chloe's lesson on Fri 18 Dec, 10:00 am. #{LINE}", Push::Words.for(notice).body
+      assert_includes coach_reads(booked), COACH_LINE
+      assert_not_includes coach_reads(booked), "isn't charged"
     end
 
     test "the student cancels in time: she reads it before and after, and so does the other parent" do
@@ -51,6 +55,9 @@ module Lessons
       lisa_cancels(booked)
       assert_goes_back booked
       assert_includes page(booked, tom), LINE
+      told = Notification.find_by!(user: daniel.user, lesson: booked, kind: "lesson_cancelled_by_student")
+      assert_equal "Lisa cancelled Chloe's lesson on Fri 18 Dec, 10:00 am. #{COACH_LINE}", Push::Words.for(told).body
+      assert_not_includes coach_reads(booked), "isn't charged"
     end
 
     test "the coach's holiday: the notice about several lessons names the one whose money goes back" do
