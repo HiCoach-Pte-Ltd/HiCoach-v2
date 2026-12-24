@@ -212,7 +212,8 @@ HiCoach has no button for "refund this person". What works depends on when they 
 | The lesson hasn't started | They cancel it in the app. It shows what is charged, if anything, before they confirm. |
 | Up to 48 hours after the lesson ended | They press "Report" on the lesson. It becomes a disagreement, and an approver can send all or part back. See [the next section](#5-the-two-disagree-about-a-lesson). |
 | Up to 2 weeks after the lesson | The coach can press "Give credit back" on the lesson in the app. The student gets credit with that coach, not money. |
-| Later than that | Nothing in the panel does it. |
+| Later than 48 hours, and a card paid | An approver opens the lesson and uses "Give money back": pick how much, type why, press "Give it back". HiCoach pays it, the coach keeps the pay, and both sides read what was typed. It can be done once for a lesson. **Can't be undone.** |
+| Later than 2 weeks, and credit paid | Nothing in the panel does it. |
 | Unused hours of a package | Nothing in the panel does it for one student. "Extend" on their page gives them longer to use it. |
 | A place in a group class | Nothing in the panel does it by hand. |
 
