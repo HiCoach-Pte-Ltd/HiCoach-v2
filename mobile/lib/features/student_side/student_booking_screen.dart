@@ -20,6 +20,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
@@ -754,13 +755,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       sent: (title: sent.sent.title, line: sent.sent.line, steps: screen.steps),
       offer: sent.calendarOffer?.wordsFor(iphone: iphone),
     ));
-    router.go(Routes.studentLessons);
-    if (landsOn != Routes.studentLessons) router.push(landsOn);
-    // The bank wants to approve the hold: its approval screen, over the
-    // lesson's page, which is read again once it is approved.
-    if (sent.approve?.lessonId case final id?) {
-      router.push(Routes.studentLessonPayment(id));
-    }
+    moveOn(context, () {
+      router.go(Routes.studentLessons);
+      if (landsOn != Routes.studentLessons) router.push(landsOn);
+      // The bank wants to approve the hold: its approval screen, over the
+      // lesson's page, which is read again once it is approved.
+      if (sent.approve?.lessonId case final id?) {
+        router.push(Routes.studentLessonPayment(id));
+      }
+    });
   }
 
   /// "Your card" in the app, then the screen read again (it may be open
