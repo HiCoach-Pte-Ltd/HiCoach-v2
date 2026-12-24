@@ -288,7 +288,7 @@ module Emails
 
       why, card, button = why_card
       Message.new(subject: "Add #{card} to keep #{whose} lesson on #{day}",
-                  lines: [ @data["longer"] ? longer : "#{why}, so the payment for #{whose} lesson with #{coach} on #{day_time} can't be held yet.",
+                  lines: [ @data["longer"] && !@data["declined"] ? longer : "#{why}, so the payment for #{whose} lesson with #{coach} on #{day_time} can't be held yet.",
                            "Add #{card} #{passed?(@data) ? 'now' : "by #{Copy.day_time(add_by(@data))}"}, or the lesson is cancelled." ],
                   button: button, url: WebAddress.url("account/card"))
     end
