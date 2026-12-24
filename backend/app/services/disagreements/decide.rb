@@ -119,7 +119,7 @@ module Disagreements
       return @disagreement.update!(by_hand_coach_cents: 0) unless @by_hand_paid_by == "coach"
 
       payment = lesson.card_payments.find_by!(status: "charged")
-      cents = @by_hand_cents.clamp(0, [ payment.earned_from_cents - @disagreement.refunded_cents, 0 ].max)
+      cents = @by_hand_cents.clamp(0, [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents), 0 ].max)
       @disagreement.update!(by_hand_coach_cents: cents)
       Payments::Chargeback.settle_again(payment, now: @now)
       GiveBack.take_off_wallet(lesson, cents, now: @now) if cents.positive?

@@ -149,6 +149,23 @@ module Disagreements
       assert_equal "S$40, S$107.02 back", paid_line(short: true).split(", ").last(2).join(", ")
     end
 
+    test "half on the card and half with a package, S$20 of the card's given back by hand and Daniel pays it: all of it comes off him" do
+      before = wallet
+      buy
+      @purchase.update!(paid_back_cents: 40_216 - 6702)
+      @purchase.credit_batch.update!(paid_back_minutes: 150)
+      teach
+      leave
+      card = lesson.card_payments.find_by!(status: "charged")
+      @fake.refund_in_web_app(card.intent_id, 2000)
+      travel_to t("2026-12-15 15:00")
+      Decide.new(@disagreement.reload, choice: "refunded-60", decision: "The lesson didn't happen.", by: staff, now: Time.current,
+                                       by_hand_cents: 2000, by_hand_paid_by: "coach").call
+      # S$20 by hand, S$20 to the card and S$67.02 of the package.
+      assert_equal [ 2000, 8702 ], @disagreement.reload.values_at(:by_hand_coach_cents, :refunded_cents)
+      assert_equal before + 3756 + 6702 - 10_702, wallet
+    end
+
     test "while the bank has the package's money, or is asked about it, nothing goes back as money" do
       buy
       teach
