@@ -277,13 +277,17 @@ If you did give the money back another way (in Airwallex's web app, or by PayNow
 way?" under the refund, writes what they checked at Airwallex, and answers whether the student got this money from HiCoach:
 "Yes, HiCoach paid it", or "No, the bank's money covers it". With Yes, check the amount in the box first: only what HiCoach paid. Look before you press: if the bank takes the payment, a student
 who got it from HiCoach too has it twice and is asked for that amount, and one who didn't isn't. It leaves the list,
-and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
-the page then says to ask them first.
+and HiCoach never sends it. **Can't be undone.**
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
 dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
 over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
 already settled by hand" once the bank has taken the payment, but don't wait for that. Tell Joshua the same day: the bank must be told
 that the money went back.
+
+An answered or unanswered enquiry may never get an end from Airwallex, and the refund waits. Ask Airwallex first. Once
+they say the bank won't take the money, an approver opens **Disputes**, "End this enquiry", writes what Airwallex said,
+and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
+paid out. **If the bank takes the money after all, HiCoach can lose it.**
 
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
@@ -585,8 +589,9 @@ The panel has no button that makes a copy. The privacy policy sends such questio
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
 3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
 
-**What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
-email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
+**What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
+Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
+keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** what a copy holds, who makes it, and by when (P31).
 
