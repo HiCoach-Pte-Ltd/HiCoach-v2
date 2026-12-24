@@ -501,6 +501,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? No recommendation yet.
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
+  129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes.
+  130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
