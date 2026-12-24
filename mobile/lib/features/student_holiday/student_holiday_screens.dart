@@ -115,9 +115,10 @@ class _Me extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final own = ref.watch(coachHolidaysProvider).value ?? const [];
+    final state = ref.watch(coachHolidaysProvider);
+    final own = state.value ?? const [];
     final chevron = Icon(Symbols.chevron_right_rounded, color: c.grey);
-    return HcList(
+    final list = HcList(
       children: [
         HcListRow(
           icon: Symbols.beach_access_rounded,
@@ -137,6 +138,18 @@ class _Me extends ConsumerWidget {
             trailing: chevron,
             onTap: () => context.push(Routes.holidays),
           ),
+      ],
+    );
+    if (state.hasValue || !state.hasError || state.isLoading) return list;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space12,
+      children: [
+        list,
+        _Problem(
+          text: "Couldn't load your holidays.",
+          onRetry: () => ref.invalidate(coachHolidaysProvider),
+        ),
       ],
     );
   }
@@ -409,7 +422,10 @@ class _StudentHolidayReviewScreenState
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
       // Done perhaps, its answer lost: pressing again finds out.
-      if (!answerLost(e)) _load();
+      if (!answerLost(e)) {
+        ref.invalidate(studentHolidaysProvider);
+        _load();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

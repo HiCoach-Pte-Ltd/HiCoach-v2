@@ -190,6 +190,28 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "moved more than 6 days ahead while the bank's form is open: the page says the money is let go and held again later" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        lesson.reload.move_to!(t("2026-12-22 10:00"), t("2026-12-22 11:00"))
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Your lesson moved to Tue 22 Dec, 10:00 am, so the S$80 your bank approved isn't taken now. " \
+                                                         "The hold on your card is let go within a few minutes, and the payment is held again on Wed 16 Dec."
+
+        CardHoldsJob.perform_now
+        assert_includes fake.released, intent_id
+        assert_empty fake.captured
+      end
+    end
+  end
+
   test "with Apple Pay on, the approval offers it too, and still only holds the amount" do
     give_card(sarah)
     lesson = sarahs_lesson
@@ -407,6 +429,11 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         # Home names both, each with its own way there, until they are approved.
         get "/home"
         assert_select "#home-approve", "2 payments to approve"
+        first.update!(learner: learners(:chloe))
+        get "/home"
+        assert_select ".web-ask p", text: /\AYour bank wants to approve the payment for Chloe's lesson on Sun 13 Dec, 9:00 am\./
+        first.update!(learner: second.learner)
+        get "/home"
         assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Sun 13 Dec, 9:00 am. " \
                                           "Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_select ".web-ask a[href='#{pay_path(second)}?return_to=%2Fhome']", text: "Approve the payment for Wed 16 Dec, 5:00 pm"

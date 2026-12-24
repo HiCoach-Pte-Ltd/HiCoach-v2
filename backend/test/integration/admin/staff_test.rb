@@ -52,6 +52,22 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert_equal 1, StaffMember.active.where(email: "lee@hicoach.app").count
   end
 
+  test "a computer someone was signed in to when they were removed stays signed out once they are added again" do
+    travel_to t("2026-12-12 08:45")
+    lost, new = Array.new(2) { open_session.extend(AdminTestHelper) }
+    lost.sign_in_staff("nora@hicoach.app", name: "Nora Staff")
+    sign_in_staff
+    delete admin_staff_path(StaffMember.find_by!(email: "nora@hicoach.app"))
+    post admin_staff_index_path, params: { email: "nora@hicoach.app" }
+
+    travel 1.hour
+    new.google_sign_in(new.staff_claims("nora@hicoach.app", name: "Nora Staff"))
+    { new => 200, lost => 302 }.each do |computer, answer|
+      computer.get admin_staff_index_path
+      assert_equal answer, computer.response.status
+    end
+  end
+
   test "only someone who approves payouts can name another, and nobody takes it from themselves" do
     lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam)
     mine = StaffMember.active.find_by!(user: @sam)

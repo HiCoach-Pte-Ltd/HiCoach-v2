@@ -83,12 +83,7 @@ module PhoneCalendars
     CalendarBusyBlock.transaction do
       # One phone sending twice at once: the second waits, then replaces what the first wrote.
       connection.lock!
-      connection.calendar_busy_blocks.where("ends_at > ?", now).delete_all
-      rows = times.select { |_, ends_at| ends_at > now }.map do |starts_at, ends_at|
-        { calendar_connection_id: connection.id, user_id: connection.user_id, starts_at:, ends_at:, created_at: now, updated_at: now }
-      end
-      CalendarBusyBlock.insert_all!(rows) if rows.any?
-      connection.update!(busy_read_at: now)
+      connection.replace_busy(times.select { |_, ends_at| ends_at > now }, from: now, now: now)
     end
     connection
   rescue ActiveRecord::RecordNotFound
