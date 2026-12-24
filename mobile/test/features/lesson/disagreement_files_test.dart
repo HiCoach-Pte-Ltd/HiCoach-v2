@@ -36,6 +36,28 @@ class FakePicker implements MediaPicker {
   Future<PickedPdf?> pickPdf() async => pdf;
 }
 
+/// The phone's own picker, over the app: the app is put away and comes back.
+class OverTheApp extends FakePicker {
+  OverTheApp(this.t, {super.pdf});
+
+  final WidgetTester t;
+
+  @override
+  Future<PickedPdf?> pickPdf() async {
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ];
+    away.forEach(t.binding.handleAppLifecycleStateChanged);
+    [
+      ...away.reversed.skip(1),
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
+    return this.pdf;
+  }
+}
+
 /// A photo that is only in iCloud, with no signal.
 class BrokenPicker extends FakePicker {
   @override
@@ -222,6 +244,18 @@ void main() {
       'file_ids': ['upload-1'],
     });
     expect(find.text('Report a problem with this lesson'), findsNothing);
+    expect(find.text('court-booking.pdf'), findsOneWidget);
+  });
+
+  testPhone('the words stay when the phone opens its picker over the app', (
+    t,
+  ) async {
+    final a = FilesApp(picker: OverTheApp(t, pdf: pdf()));
+    await a.open(t);
+    await tapText(t, 'Report');
+    await t.enterText(find.byType(TextField), 'We finished at 12.');
+    await tapText(t, 'Add a PDF');
+    expect(find.text('We finished at 12.'), findsOneWidget);
     expect(find.text('court-booking.pdf'), findsOneWidget);
   });
 
