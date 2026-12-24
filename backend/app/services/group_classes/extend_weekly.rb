@@ -24,6 +24,8 @@ module GroupClasses
         @series.reload
         next [] unless @series.status == "active"
 
+        @series.settle_terms!(@now)
+
         today = @now.in_time_zone.to_date
         last_day = [ today + AHEAD_DAYS - 1, @series.starts_on ].max
         first_day = [ today, @series.weeks_created_until&.next_day ].compact.max
@@ -51,9 +53,8 @@ module GroupClasses
 
       week = GroupClass.create!(
         coach_profile: @coach, sport_id: @series.sport_id, group_class_series: @series, starts_at: starts_at, ends_at: ends_at,
-        location_name: @series.location_name, place_id: @series.place_id, location_detail: @series.location_detail,
-        capacity: @series.capacity, min_students: @series.min_students,
-        rates: @series.rates, title: @series.title, description: @series.description, prerequisite: @series.prerequisite,
+        **@series.terms_on(date), capacity: @series.capacity, min_students: @series.min_students,
+        title: @series.title, description: @series.description, prerequisite: @series.prerequisite,
         cancellation_window_hours: @series.cancellation_window_hours,
         cancellation_night_before_minute: @series.cancellation_night_before_minute,
         weather_step_minutes: @series.weather_step_minutes, started_by_id: @series.started_by_id,

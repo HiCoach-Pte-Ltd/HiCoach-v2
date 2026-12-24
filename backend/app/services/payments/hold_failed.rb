@@ -88,6 +88,7 @@ module Payments
       [ @lesson.payer, (@coach.user unless @by) ].compact.each do |user|
         Notify.record(user: user, kind: "lesson_hold_failed", lesson: @lesson, series: series, data: data)
       end
+      OtherParents.tell_of("cancelled", @lesson, weekly: series_ended || nil)
     end
   end
 end

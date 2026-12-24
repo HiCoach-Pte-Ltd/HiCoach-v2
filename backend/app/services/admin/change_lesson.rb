@@ -264,7 +264,7 @@ module Admin
       data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601), closed_requests: @closed.size,
                **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] },
                **@new_charge.to_h }
-      [ coach.user, @lesson.payer, *@closed.flat_map { Reschedules::Answer.told(_1) } ].compact.uniq.each do |user|
+      [ coach.user, @lesson.payer, *OtherParents.of(@lesson), *@closed.flat_map { Reschedules::Answer.told(_1) } ].compact.uniq.each do |user|
         Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
       end
     end
