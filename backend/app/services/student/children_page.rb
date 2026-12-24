@@ -9,9 +9,10 @@ module Student
     # years: the birth years to choose from, with the child's own. removable: Children.removable?.
     # parents: the child's other parents. parents_line: who else is a parent, or nil. others: the
     # parents the login can remove. invite: the login's link that is still open, or nil.
+    # editable: whether they may change the name and year; a parent another parent removed may not.
     # invite_path: where "Add another parent" posts, or nil once the child has 4 parents.
     Child = Data.define(:id, :name, :birth_year, :age_line, :years, :removable, :path, :parents, :parents_line, :others,
-                        :invite, :invite_path, :full_line)
+                        :editable, :invite, :invite_path, :full_line)
     # One of the child's other parents.
     Parent = Data.define(:id, :name)
     # A parent the login can remove.
@@ -51,7 +52,7 @@ module Student
         parents = (mine ? ParentLinks.parents(child) : []).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
         Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
                   years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child),
-                  path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), invite: (invite(child) if mine),
+                  path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), editable: mine, invite: (invite(child) if mine),
                   invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name))
       end
     end

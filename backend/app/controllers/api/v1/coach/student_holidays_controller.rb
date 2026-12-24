@@ -70,7 +70,7 @@ module Api
 
         def change(holiday, new_dates)
           now = Time.current
-          done = ::StudentHolidays::Change.new(holiday, by: current_user, now: now, dates: new_dates, waive: waive?).call
+          done = ::StudentHolidays::Change.new(holiday, by: current_user, now: now, dates: new_dates, waive: waive?, seen: seen_dates).call
           render json: { holiday: (entry(holiday, now) if StudentHoliday.exists?(holiday.id)),
                          notice: ::Coach::StudentHolidayChangeReview.changed_notice(done) }
         rescue ::Requests::Refused => e

@@ -479,6 +479,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final today = sgDay(ref.read(clockProvider)());
     final picked = await showDatePicker(
       context: context,
+      dayBuilder: hcCalendarDay,
       initialDate: _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
@@ -555,7 +556,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) context.go(Routes.lesson(lessonId));
+      if (mounted) openSaved(context, Routes.lesson(lessonId));
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
@@ -605,7 +606,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted && stillOpen(this)) {
-          context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
+          leaveSaved(context, Routes.chat(chatId));
         }
         return;
       }
@@ -634,7 +635,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
-        context.go(Routes.lessonShare(lessonId));
+        openSaved(context, Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
           const SnackBar(
