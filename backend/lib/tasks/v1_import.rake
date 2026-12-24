@@ -171,5 +171,8 @@ namespace :v1 do
     puts Import::V1::CoachStatements.call(folder: folder, test_accounts: Import::V1::People::TEST_ACCOUNTS + extra)
   rescue Import::V1::Source::NotReadOnly => error
     abort error.message
+  rescue SystemCallError => error
+    # Its own message names the file, which is a coach's address, and a server keeps what is printed.
+    abort "A statement couldn't be written to the folder (#{error.class.name.demodulize}). Some may be there. Run it again."
   end
 end
