@@ -187,8 +187,9 @@ module Coach
         more = held.amount_cents > @payment.card_cents
         return Money.new(state: :charging, cents: held.amount_cents, note: more ? :charging_part : :charging, note_cents: @payment.card_cents)
       end
-      # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob).
-      return Money.new(state: :open, note: :charging) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
+      # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob), but none
+      # comes while staff have stopped the cards.
+      return Money.new(state: :open, note: (:charging unless Paused.cards_stopped?)) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
       Money.new(state: :not_charged)
     end

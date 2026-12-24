@@ -1,11 +1,14 @@
 module Payments
   # The lessons nobody pays for because staff had stopped the cards (Paused). A lesson whose payer has no card is cancelled
-  # at its deadline (PlaceHold.deadline), but that job stood still. When it was cancelled late instead, nothing is charged
-  # or owed and the coach earns nothing: staff are told of each (MoneyWatchJob). When it went ahead it is owed, as when the
-  # jobs were off (CardChargesJob; waits for Joshua, M239), and it is here only if that wasn't recorded. A place in a group
-  # class is recorded as owed (Unpaid.record_class).
+  # at its deadline (PlaceHold.deadline), but that job stood still. When it went ahead it is owed, as when the jobs were off,
+  # and so it is when the student cancelled it late (cancelled_late), both once the cards are on again (CardChargesJob; waits
+  # for Joshua, M239). So lessons has only what that leaves: called off for weather, say, or a week its payer was never asked
+  # to accept. Nothing is charged or owed for those and the coach earns nothing: staff are told of each (MoneyWatchJob). A
+  # place in a group class is recorded as owed (Unpaid.record_class).
   module WithoutCard
     LOOKS_BACK = 30.days
+    # What JobRun remembers that staff were told of one by.
+    TOLD = "not_paid_for".freeze
     # A lesson that starts just after the cards go on again can begin before the first run looks at it.
     FIRST_RUN_WITHIN = 10.minutes
 
@@ -19,6 +22,21 @@ module Payments
               .where.not(id: Charge.cancellations_owed.select(:id)).where.not(id: over_in_old_app.select(:id))
               .includes(:payer, :cancellation).select { nobody_pays?(_1, now) }
       end.uniq
+    end
+
+    # The lessons students cancelled late in such a stop, which they owe with no card too (waits for Joshua, M239, second
+    # part). For whoever would have lost the lesson at its deadline: set up to pay by card, or moved from the old app. Not a
+    # week that would have gone out as a link (Series::WeekAsLink), nor one staff were told nothing is owed for (MoneyWatchJob).
+    def self.cancelled_late
+      late = Cancellations::Rules.chargeable.where(reason: Cancellations::Rules::LATE_REASONS, cancelled_at: Charge::LATE_CHARGE_FOR.ago..)
+                                 .where("EXISTS (SELECT 1 FROM pauses WHERE cards_stopped AND cancellations.cancelled_at >= pauses.started_at " \
+                                        "AND (pauses.ended_at IS NULL OR cancellations.cancelled_at <= pauses.ended_at + INTERVAL '#{FIRST_RUN_WITHIN.to_i} seconds'))")
+      as_link = Lesson.joins(:recurring_series).where.not(recurring_series: { coach_confirmed_at: nil })
+                      .where.not(payer_id: PaymentCard.active.select(:user_id))
+      told = JobRun.where("job_runs.name = 'told_#{TOLD}_' || lessons.id")
+      payers = User.where.not(airwallex_customer_id: nil).or(User.where(id: V1Import.where(v2_table: "users").select(:v2_id)))
+      Lesson.where(status: "cancelled", id: late.select(:lesson_id), payer_id: payers.select(:id))
+            .where.not(id: as_link.select(:id)).where.not(id: over_in_old_app.select(:id)).where.not(told.arel.exists)
     end
 
     # Those that came from the old app when they were over already: they were that app's to be paid for.
