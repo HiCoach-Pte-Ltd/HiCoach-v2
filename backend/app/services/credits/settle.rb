@@ -52,7 +52,7 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson), (uses.reject(&:returned?) + still_booked(uses, now: now)).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson), uses.reject(&:returned?).sum(&:minutes) + still_booked(uses, now: now).sum(&:last) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
@@ -61,14 +61,13 @@ module Credits
       lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
     end
 
-    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again: a
-    # holiday that cancelled it was removed. Not what is no longer in its batch. A dispute at the payer's bank takes no
-    # credit past its last day, so it doesn't matter here: once used, the hour is owed (Packages::Chargeback).
+    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again (a
+    # holiday that cancelled it was removed), as [ [ CreditUse, minutes ] ]: what is left of it, when another lesson took
+    # part while it was free. A dispute at the payer's bank takes no credit past its last day, so it doesn't matter here:
+    # once used, the hour is owed (Packages::Chargeback).
     def self.still_booked(uses, now:)
-      uses.select do |use|
-        batch = use.credit_batch
-        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
-      end
+      past = uses.select { _1.returned? && _1.credit_batch.expires_on < Credits.today(now) }
+      past.map { [ _1, [ _1.minutes, _1.credit_batch.left_minutes ].min ] }.select { |_, minutes| minutes.positive? }
     end
 
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
@@ -152,7 +151,7 @@ module Credits
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
-      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") }
+      self.class.still_booked(uses, now: @now).each { |use, minutes| use.update!(status: "reserved", minutes: minutes) }
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       wanted = self.class.wanted_minutes(@lesson)
