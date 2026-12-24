@@ -131,7 +131,7 @@ module GroupClasses
       Notify.record(user: member.payer, kind: "class_month_ending",
                     data: GroupClasses.place_data(place).merge(
                       group_class_series_id: member.group_class_series_id, learner_id: member.learner_id,
-                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_cents(group_class),
+                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_for(group_class, member.learner_id),
                       hold_on: hold_at&.in_time_zone&.to_date&.iso8601
                     ))
     end
