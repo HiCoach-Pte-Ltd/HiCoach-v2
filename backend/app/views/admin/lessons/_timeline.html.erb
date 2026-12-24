@@ -1,3 +1,4 @@
+<% timed = rows.any?(&:took) %>
 <section class="admin-card">
   <h2 class="admin-subtitle">History</h2>
   <% if rows.any?(&:old) %>
@@ -5,18 +6,20 @@
   <% end %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="History">
   <table class="admin-table">
-    <thead><tr><th>When</th><th>What happened</th><th>Who</th><th>Took</th></tr></thead>
+    <thead><tr><th>When</th><th>What happened</th><th>Who</th><% if timed %><th>Took</th><% end %></tr></thead>
     <tbody>
       <% rows.each do |row| %>
         <tr>
           <td><%= sg_time(row.at) %></td>
           <td class="admin-words"><%= row.what %></td>
           <td><%= row.who %></td>
-          <td><%= row.took %></td>
+          <% if timed %><td><%= row.took %></td><% end %>
         </tr>
       <% end %>
     </tbody>
   </table>
   </div>
-  <p class="admin-hint">"Took" leaves out 10 pm to 10 am Singapore time, unless the answer came during those hours.</p>
+  <% if timed %>
+    <p class="admin-hint">"Took" leaves out 10 pm to 10 am Singapore time, unless the answer came during those hours.</p>
+  <% end %>
 </section>

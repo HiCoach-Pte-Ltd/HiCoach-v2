@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 class HcSegment {
   const HcSegment(this.label, {this.count, this.enabled = true});
@@ -205,7 +206,10 @@ class _Segment extends StatelessWidget {
       // can carry letter spacing from the theme.
       text: TextSpan(
         text: text,
-        style: DefaultTextStyle.of(context).style.merge(style),
+        style: drawnStyle(
+          context,
+          DefaultTextStyle.of(context).style.merge(style),
+        ),
       ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
