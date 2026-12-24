@@ -162,6 +162,20 @@ class ParentLinksTest < ActiveSupport::TestCase
     # Removed by Lisa, he still sees the child he pays a coach for.
     ParentLinks.remove(lisa, chloe, tom.id)
     assert_equal [ chloe ], Children.of(tom)
+    # So the notice doesn't say that she is gone, and there is no button left that does nothing.
+    assert_equal "You're no longer Chloe's parent on HiCoach.", Student::ChildrenPage.removed_notice(tom, chloe)
+    row = Student::ChildrenPage.new(tom, now: now).children.sole
+    assert_equal [ false, NO_LONGER ], [ row.removable, row.full_line ]
+  end
+
+  # P53 (waits for Joshua): what holds one of two parents ends, so the page says when.
+  test "a co-parent who pays for a lesson still to come reads that they can leave after it" do
+    join
+    travel_to(now) { create_confirmed(learner: :chloe, payer: tom, starts_at: now + 2.days, ends_at: now + 2.days + 1.hour) }
+    line = "You pay for a lesson or class of Chloe's that is still to come. Once nothing is left to come, you can remove Chloe."
+    page = Student::ChildrenPage.new(tom, now: now)
+    assert_equal line, page.kept_line(page.children.sole)
+    assert_equal line, travel_to(now) { refusal { Children.remove(tom, chloe) } }.message
   end
 
   # P53 (waits for Joshua): a co-parent is held by a lesson still to come, not by one that is over.

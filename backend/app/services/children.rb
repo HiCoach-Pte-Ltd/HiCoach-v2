@@ -199,7 +199,9 @@ module Children
       # has the coach's lock first.
       ParentLinks.leave_lines(user, child, Time.current)
       child.lock!
-      refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
+      unless removable?(user, child)
+        refuse("child_in_use", other_parents?(user, child) ? Copy.child_still_paid_for(child.name) : Copy.child_in_use(child.name))
+      end
 
       waits = GroupClassWait.where(learner_id: child.id)
       # The child stays if any other parent is left who could come back for it: an active co-parent

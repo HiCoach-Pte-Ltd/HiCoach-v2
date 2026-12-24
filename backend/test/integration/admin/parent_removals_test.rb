@@ -31,6 +31,9 @@ class AdminParentRemovalsTest < ActionDispatch::IntegrationTest
 
     get admin_student_path(lisa)
     assert_select "#people", /Tom Lee removed as a parent of Chloe/
+    # He writes in and asks why: his own page says it too.
+    get admin_student_path(tom)
+    assert_select "#people", /Tom Lee removed as a parent of Chloe by .*Separation order shown\./m
   end
 
   test "signed out, the removal is refused" do

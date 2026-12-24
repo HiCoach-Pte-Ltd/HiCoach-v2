@@ -51,13 +51,18 @@ module Student
         full = ParentLinks.full?(child)
         parents = (mine ? ParentLinks.parents(child) : []).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
         Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
-                  years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child),
+                  years: (years | [ child.birth_year ].compact).sort.reverse, removable: mine && Children.removable?(@user, child),
                   path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), editable: mine, invite: (invite(child) if mine),
                   invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name))
       end
     end
 
-    def kept_line(child) = "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
+    # With another parent, only what they pay for that is still to come keeps the child (question P53, waits for Joshua).
+    def kept_line(child)
+      return Copy.child_still_paid_for(child.name) if child.parents.any?
+
+      "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
+    end
 
     def add_parent_label = "Add another parent"
 
@@ -106,7 +111,10 @@ module Student
 
     def self.added_notice(child) = "#{child.name} is added."
     def self.changed_notice(child) = "#{child.name} is saved."
-    def self.removed_notice(child) = "#{child.name} is removed."
+    # Whoever paid for a lesson of the child's keeps the child on their list (remove_lines).
+    def self.removed_notice(user, child)
+      Children.of(user).include?(child) ? "You're no longer #{child.name}'s parent on HiCoach." : "#{child.name} is removed."
+    end
     def self.parent_removed_notice(parent, child) = "#{parent.name} is no longer a parent of #{child.name}."
 
     private
