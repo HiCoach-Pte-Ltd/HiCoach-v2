@@ -65,4 +65,7 @@ class Disagreement < ApplicationRecord
 
   # Whether this side has sent its words.
   def written_by?(asked) = side == asked || replied_at.present?
+
+  # What both sides have sent so far: it changes with the other side's answer and with each file (Disagreements::Decide).
+  def sent = [ replied_at.to_i, files.size ].join("-")
 end

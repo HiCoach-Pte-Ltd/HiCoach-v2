@@ -111,12 +111,13 @@
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.for(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <label class="admin-field">

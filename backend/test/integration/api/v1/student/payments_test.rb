@@ -607,11 +607,10 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get place_path(place), headers: headers
       assert_equal "Chloe has no place in this class any more. There is nothing to approve for this class.", body["nothing_line"]
 
-      # Settled before the place is given up: the email still can't say that nothing was charged.
-      Notification.where(kind: "class_place_lost").delete_all
+      # In the class again, once staff have settled it: the card is held as for anybody.
       place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
-      assert_equal [ true, false ], lost.find_by!(user: lisa).data.values_at("taken_settled", "checking")
+      assert_equal %w[confirmed held], [ place.reload.status, place.card_payments.order(:created_at).last.status ]
     end
   end
 

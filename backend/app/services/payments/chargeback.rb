@@ -116,24 +116,30 @@ module Payments
 
       paid = dispute.paid
       by_hand, others = paid.card_refunds.partition(&:settled_by_hand?)
+      waiting, others = others.partition { _1.status == "starting" }
       failed, sent = others.partition(&:failed?).map { |refunds| refunds.sum(&:amount_cents) }
       back = sent + dispute.amount_cents
       if sent.positive? && back > paid.charged_cents
         twice = "#{Copy.money(sent)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
                 "for the #{Copy.money(paid.charged_cents)} they paid"
       end
-      hand = by_hand_note(by_hand)
+      hand = [ not_sent_note(waiting), by_hand_note(by_hand) ].compact.join("; ").presence
       settle = if dispute.class_month then month_note(dispute)
       elsif unearned?(dispute) then taken_early_note(dispute)
       end
       return [ settle, ("#{twice}: look at it by hand" if twice), hand ].compact.join("; ") if settle
 
-      [ wallet_note(dispute), twice, *shared_note(dispute, failed, by_hand.sum(&:amount_cents)), hand ].compact.join("; ")
+      [ wallet_note(dispute), twice, *shared_note(dispute, failed, (by_hand + waiting).sum(&:amount_cents)), hand ].compact.join("; ")
     end
 
     # A refund staff had settled by hand: with it and the bank's money the student can have it twice.
     def self.by_hand_note(refunds)
       "#{Copy.money(refunds.sum(&:amount_cents))} was already settled by hand (see Disagreements): check that nobody got it twice" if refunds.any?
+    end
+
+    # Refunds Airwallex doesn't have yet. The bank has the payment, so the next run (CardRefundsJob) doesn't send them.
+    def self.not_sent_note(refunds)
+      "#{Copy.money(refunds.sum(&:amount_cents))} that HiCoach gave back isn't sent yet: look here again in 10 minutes" if refunds.any?
     end
 
     # Its money went back to the card, or waits to: if the bank gives it back too, the student has it twice.
@@ -195,7 +201,7 @@ module Payments
     private_class_method :wallet_note
 
     # Why less than the disputed amount came off the coach. failed: refunds that came off the wallet and never reached
-    # the card, so nothing went back twice for them. by_hand: those staff settled another way.
+    # the card, so nothing went back twice for them. by_hand: those staff settled another way, or that aren't sent yet.
     def self.shared_note(dispute, failed, by_hand)
       less = dispute.amount_cents - dispute.taken_cents
       borne = less - failed - by_hand

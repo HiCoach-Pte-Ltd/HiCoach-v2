@@ -327,6 +327,7 @@ class _Body extends StatelessWidget {
                 if (report.answerByLine case final line?)
                   ClassNoShowAnswer(
                     answerByLine: line,
+                    who: report.learnerName,
                     sending: sending,
                     onItsWay: onItsWay?.place == report.id
                         ? onItsWay?.yes
@@ -376,6 +377,7 @@ class _Body extends StatelessWidget {
                 if (cancel.question != null)
                   LateCancelQuestion(
                     cancel: cancel,
+                    who: cancel.learnerName,
                     sending: sending,
                     onItsWay: onItsWay?.place == cancel.id
                         ? onItsWay?.yes

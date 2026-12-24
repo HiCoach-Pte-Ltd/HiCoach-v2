@@ -36,8 +36,6 @@ void main() {
       final words = [for (final s in spoken(t)) s.words];
       expect(words, isNot(contains('')));
       for (var i = 1; i < words.length; i++) {
-        // The briefing is a sheet named by its own heading, as a dialog is.
-        if (words[i] == 'Daily briefing') continue;
         expect(words[i], isNot(words[i - 1]));
       }
     });
@@ -203,5 +201,60 @@ void main() {
     app.container.read(routerProvider).go(Routes.studentCard);
     await t.pumpAndSettle();
     expect(readAloud(t), contains("(told) Couldn't load your card."));
+  });
+
+  // Each page's own words for it, said when they take the spinner's place.
+  for (final (name, route, words) in [
+    ('Home', Routes.home, "Couldn't load your day."),
+    ('Schedule', Routes.schedule, "Couldn't load your schedule."),
+    ('Students', Routes.students, "Couldn't load your students."),
+    ('Settings', Routes.settings, "Couldn't load your settings."),
+    ('Reviews', Routes.settingsReviews, "Couldn't load your reviews."),
+  ]) {
+    _hear("$name tells that it can't load", (t) async {
+      final app = coachAppWith(
+        (o) => o.path == '/api/v1/me' ? null : errorReply(500, 'fault'),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(route);
+      await t.pumpAndSettle();
+      expect(readAloud(t), contains('(told) $words'));
+    });
+  }
+
+  for (final (name, route, said) in [
+    (
+      'the income statement',
+      Routes.earnings,
+      "HiCoach's fee / minus S\$698.40",
+    ),
+    ('weather', Routes.stats, 'minus S\$76.12'),
+    ('students away', Routes.studentsAway, 'minus S\$685.08'),
+  ]) {
+    _hear('$name: a sum below zero is said as minus', (t) async {
+      await openCoach(t, coachApp(), route);
+      expect(readAloud(t), contains(contains(said)));
+      expect(readAloud(t), isNot(contains(matches(r'[-−]S\$'))));
+    });
+  }
+
+  _hear("the earnings graph's months are buttons", (t) async {
+    await openCoach(t, coachApp(), Routes.earnings);
+    expect(readAloud(t), contains('November 2026 · S\$4,683.36, button'));
+  });
+
+  _hear("a request's name is read once, as the card's heading", (t) async {
+    await openCoach(t, coachApp(), Routes.scheduleRequests);
+    final heard = readAloud(t);
+    expect(heard, contains('Booking request from James Wu, heading, button'));
+    expect(heard, isNot(contains(startsWith('James Wu'))));
+  });
+
+  _hear('weather: the question is asked once', (t) async {
+    await openStudent(t, studentApp(), Routes.studentWeather('l1'));
+    expect(
+      readAloud(t).where((l) => l.startsWith('When did weather stop play?')),
+      ['When did weather stop play?, heading'],
+    );
   });
 }

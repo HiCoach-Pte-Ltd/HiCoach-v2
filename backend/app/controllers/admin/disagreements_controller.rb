@@ -49,11 +49,11 @@ module Admin
       redirect_to admin_disagreements_path, alert: "That file can't be opened right now. Try again soon."
     end
 
-    # POST /disagreements/:id/decide {choice, decision} (Disagreements::Decide)
+    # POST /disagreements/:id/decide {choice, decision, sent} (Disagreements::Decide)
     def decide
       disagreement = Disagreement.find(params[:id])
       decide = Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current,
-                                                       by_hand_cents: params[:by_hand_cents].to_i)
+                                                       by_hand_cents: params[:by_hand_cents].to_i, sent: text_param(:sent))
       decide.call
       subject = disagreement.subject
       noun = disagreement.group_class_place_id ? "place in the class" : "lesson"
@@ -62,9 +62,9 @@ module Admin
       redirect_to admin_disagreements_path, notice: "Decided: #{what} #{told_words(subject)}"
     rescue Refused => e
       @by_hand_cents = decide&.by_hand_cents
-      show_again(e.message, field: e.field)
+      show_again(decided_already(disagreement) || e.message, field: e.field)
     rescue Payments::Unavailable
-      show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
+      show_again(decided_already(disagreement) || "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
     # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
@@ -113,6 +113,14 @@ module Admin
       end
 
       subject.monthly && subject.month_share ? "#{Copy.money(subject.month_share.cents)} of a month paid ahead" : "nothing charged to a card"
+    end
+
+    # Pressed again after the answer was lost, or while someone else decided: "Already decided by Sam Staff on Thu 24 Dec
+    # 2026, 9:24 am. Gave back 1 h: S$80 to the card (being sent by Airwallex)." nil while it is open.
+    def decided_already(disagreement)
+      return unless disagreement.reload.decided?
+
+      "Already decided by #{disagreement.decided_by.name} on #{sg_time(disagreement.decided_at)}. #{decided_words(disagreement)}."
     end
 
     # "Both sides are told.", or "Mia is told. Ann can't read it: the account is closed."

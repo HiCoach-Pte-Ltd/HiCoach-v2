@@ -323,6 +323,25 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "HiCoach had paid Daniel for the place she still owes: staff read that it comes off his wallet again, and it does" do
+    with_payments do
+      everyone_joins
+      report
+      answer(false)
+      CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("08:30"))
+      lisa.payment_cards.update_all(status: "replaced")
+      run_job(at("09:01"))
+      before = wallet_cents
+      travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) }
+      assert_equal before + 4720, wallet_cents
+      write("student")
+      assert_equal "HiCoach paid Daniel S$47.20 for this class, because Lisa hadn't paid. If Lisa no longer owes it, that comes off Daniel's wallet again.",
+                   Disagreements::GiveBack.for(place, now: at("15:00")).cover_note
+      decide("refunded-60")
+      assert_equal before, wallet_cents
+    end
+  end
+
   # --- The coach is right ---------------------------------------------------------------------------
 
   test "Daniel is right about a report he let run out: Chloe's place is charged after all, and nobody else again" do

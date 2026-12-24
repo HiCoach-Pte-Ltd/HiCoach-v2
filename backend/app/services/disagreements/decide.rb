@@ -11,7 +11,8 @@ module Disagreements
   # by: staff named to approve payouts, since it settles what a coach is paid.
   #
   # Refused (Admin::Refused): other staff, nothing picked, nothing typed or too much, decided
-  # already, or a choice the lesson doesn't have (any more).
+  # already, an answer or a file sent since the page was opened, or a choice the lesson doesn't have
+  # (any more).
   class Decide
     UNCHANGED = "Leave it as it is".freeze
 
@@ -26,7 +27,9 @@ module Disagreements
     # What went back at Airwallex without HiCoach: what the page said, and what Airwallex said once it was asked.
     attr_reader :by_hand_cents
 
-    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0)
+    # sent: what both sides had sent when the page was opened (Disagreement#sent).
+    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0, sent: nil)
+      @sent = sent.presence
       @seen_cents = @by_hand_cents = [ by_hand_cents, 0 ].max
       @disagreement = disagreement
       @outcome, @minutes = choice.to_s.match(/\A(unchanged|charged|refunded)(?:-(\d{1,4}))?\z/)&.captures
@@ -48,6 +51,7 @@ module Disagreements
       CoachLock.with(@disagreement.subject.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
+          raise Admin::Refused, "Nothing is decided yet. More was sent about this #{@disagreement.noun} after you opened this page. Read it, then decide." if @sent && @sent != @disagreement.sent
 
           @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now, by_hand_cents: @by_hand_cents)
           carry_out(@disagreement.subject)
