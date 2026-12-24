@@ -329,9 +329,11 @@ module Payments
     # After the bank approved, for money that is credit already: "S$80 was taken from your card. It is 1 h of credit with
     # Daniel now, and pays for part of this lesson." With what is left over of it, which staff settle.
     def self.credited_line(payment, whose: "your")
-      batch = PackagePurchase.find_by(card_payment_id: payment.id)&.credit_batch
+      purchase = PackagePurchase.find_by(card_payment_id: payment.id)
+      batch = purchase&.credit_batch
       line = "#{Copy.money(payment.charged_cents)} was taken from #{whose} card."
-      kept = payment.earned_from_cents
+      # What is credit, and not all less what was left over: staff can have settled it before it paid (Sync).
+      kept = purchase ? purchase.price_cents : payment.earned_from_cents
       left = payment.charged_cents - kept
       if batch
         used = ", and pays for part of this lesson" if split?(payment)
