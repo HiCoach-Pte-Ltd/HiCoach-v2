@@ -10,6 +10,7 @@ import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/segmented_control.dart';
 import 'agenda_card.dart';
@@ -63,54 +64,34 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.colors.paper2,
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HiCoachShape.space20,
-              HiCoachShape.space20,
-              HiCoachShape.space20,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space12,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    'Lessons',
-                    style: HiCoachText.title1.copyWith(
-                      color: context.colors.ink,
-                    ),
-                  ),
-                ),
-                HcSegmentedControl(
-                  segments: const [
-                    HcSegment('Coming up'),
-                    HcSegment('History'),
+    body: Column(
+      children: [
+        const HcTabBand(title: 'Lessons'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space20,
+            HiCoachShape.space16,
+            HiCoachShape.space20,
+            0,
+          ),
+          child: HcSegmentedControl(
+            segments: const [HcSegment('Coming up'), HcSegment('History')],
+            selectedIndex: _shown,
+            onChanged: _pick,
+          ),
+        ),
+        Expanded(
+          child: _shown == 0
+              ? _ComingUp(
+                  afterBooking: [
+                    if (bookingSent case final sent?) BookingSentCard(sent),
+                    if (calendarOffer case final words?)
+                      CalendarOfferCard(words, onPressed: openCalendar),
                   ],
-                  selectedIndex: _shown,
-                  onChanged: _pick,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _shown == 0
-                ? _ComingUp(
-                    afterBooking: [
-                      if (bookingSent case final sent?) BookingSentCard(sent),
-                      if (calendarOffer case final words?)
-                        CalendarOfferCard(words, onPressed: openCalendar),
-                    ],
-                  )
-                : const _History(),
-          ),
-        ],
-      ),
+                )
+              : const _History(),
+        ),
+      ],
     ),
     bottomNavigationBar: const StudentTabBar(1),
   );
