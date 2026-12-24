@@ -46,12 +46,15 @@ module Payments
     # withdrawn again later. One whose transfer is with
     # Airwallex can't be changed any more; one whose transfer failed can (Payouts::Outcome asks for
     # this again when a transfer fails). Call it inside CoachLock.
+    # Returns each withdrawal made smaller, for the coach's notice of a dispute: what it was and what it is now.
     def self.recover(coach, now)
+      smaller = []
       short = -Coach::Wallet.available_cents(coach, now)
       coach.withdrawals.to_send.order(requested_at: :desc, id: :desc).each do |withdrawal|
         break unless short.positive?
 
         take = [ short, withdrawal.amount_cents ].min
+        smaller << { "was_cents" => withdrawal.amount_cents, "cents" => withdrawal.amount_cents - take }
         if take == withdrawal.amount_cents
           use_up(withdrawal)
         else
@@ -59,6 +62,7 @@ module Payments
         end
         short -= take
       end
+      smaller
     end
 
     # Why a refund (CardRefund) can't be sent to the card, for HiCoach's staff, or nil when it can: money the student's
@@ -575,9 +579,11 @@ module Payments
     # The payment's other disputes too: one that goes back can leave more for another to take.
     def settle_all(dispute, payment, coach)
       moved = [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].to_h { [ _1, settle(_1, payment, coach) ] }.reject { |_, change| change.zero? }
-      self.class.recover(coach, @now) if moved.values.any?(&:negative?)
+      smaller = self.class.recover(coach, @now) if moved.values.any?(&:negative?)
+      # Withdrawals made smaller are said once, in the last notice of money that came off.
+      last_taken = moved.keys.reverse.find { moved[_1].negative? }
       # What one gives back and another takes at once changes nothing for the coach.
-      moved.each { |each, change| tell_moved(each, payment, coach, change) } unless moved.values.sum.zero?
+      moved.each { |each, change| tell_moved(each, payment, coach, change, (smaller if each == last_taken)) } unless moved.values.sum.zero?
     end
 
     # HiCoach won back what the bank had taken. What staff said the coach pays of a refund made by hand is then HiCoach's, as
@@ -673,9 +679,11 @@ module Payments
       change
     end
 
-    def tell_moved(dispute, payment, coach, change)
+    # smaller: the withdrawals it made smaller (recover).
+    def tell_moved(dispute, payment, coach, change, smaller)
       Notify.record(user: coach.user, kind: change.negative? ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
-                    data: lesson_data(payment, change.abs).merge(over: dispute.over? || dispute.refunded_cents.positive?, refunded: dispute.refunded_by_hicoach?))
+                    data: lesson_data(payment, change.abs).merge({ over: dispute.over? || dispute.refunded_cents.positive?, refunded: dispute.refunded_by_hicoach?,
+                                                                  withdrawals: smaller.presence }.compact))
     end
 
     # What this dispute takes: what all of the payment's disputes take together, less what the others hold already, and

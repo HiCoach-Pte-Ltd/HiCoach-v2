@@ -64,6 +64,14 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
                                    "If Daniel doesn't answer by then, the report is accepted."
   end
 
+  test "a coach who counts the whole class as played: the page says so, and no time is said to count" do
+    @class.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    get api, params: { learner_id: chloe.id }, headers: auth(:lisa)
+    assert_equal "Daniel counts the whole class as played when weather stops it, so the price stays the same.", body["intro_lines"].first
+    assert_not_empty body["choices"]
+    assert_no_match(/counts as played/, body["choices"].to_json)
+  end
+
   test "before the class it asks Daniel to cancel it" do
     travel_to t("2026-12-16 07:00")
     get api, params: { learner_id: chloe.id }, headers: auth(:lisa)
@@ -73,6 +81,8 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
     assert_response :ok
     assert_same_when_sent_again
+    assert_includes Notification.find_by!(user: users(:daniel), kind: "student_weather_reported").body,
+                    "Lisa asks you to cancel Beginners' clinic on Wed 16 Dec, 8:00 am for the weather."
     get "/api/v1/coach/requests", headers: auth(:daniel)
     assert_equal [ "Lisa asks you to cancel the class for the weather. If you agree before it starts, it is cancelled and nobody is charged for it.",
                    "Answer by 10:00 am. If you don't, HiCoach asks you, and nobody is charged until you answer." ],
