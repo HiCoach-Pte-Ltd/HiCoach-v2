@@ -235,7 +235,8 @@ class _Body extends StatelessWidget {
                   children: [
                     for (final slot in shown.slots)
                       SizedBox(
-                        width: 104,
+                        // Wider with larger text, so "10:00 am" stays whole.
+                        width: MediaQuery.textScalerOf(context).scale(104),
                         child: HcSlotChip(
                           time: SgFormat.time(
                             SgFormat.toSingapore(slot.startsAt),

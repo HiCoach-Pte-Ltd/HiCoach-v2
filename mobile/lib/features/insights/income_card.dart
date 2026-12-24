@@ -11,6 +11,7 @@ import '../../core/models/json_fields.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/whole_text.dart';
 import 'earnings_screen.dart';
 
 /// The answer of `GET /api/v1/coach/income_statement` (docs/api/README.md).
@@ -191,7 +192,7 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
           textStyle: HiCoachText.labelStrong,
         ),
         icon: Icon(icon, size: 20),
-        label: Text(
+        label: HcWholeWords(
           _saving == kind ? 'Saving' : label,
           semanticsLabel: 'Save ${statement.title} as $label',
         ),

@@ -482,13 +482,13 @@ class _SettingSwitchState extends ConsumerState<_SettingSwitch> {
             key: ValueKey('setting-${widget.field}'),
             value: widget.on,
             onChanged: _sending ? null : _flip,
-            title: Text(
+            title: HcWholeWords(
               widget.title,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
             subtitle: line == null
                 ? null
-                : Text(
+                : HcWholeWords(
                     line,
                     style: HiCoachText.label.copyWith(
                       color: _error == null ? c.grey : c.danger,
@@ -592,7 +592,7 @@ class _TagsState extends ConsumerState<_Tags> {
                   onChanged: _sending ? null : (_) => _toggle(t),
                   controlAffinity: ListTileControlAffinity.leading,
                   activeColor: c.emerald700,
-                  title: Text(
+                  title: HcWholeWords(
                     t.label,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),

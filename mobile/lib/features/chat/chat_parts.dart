@@ -48,7 +48,16 @@ class ChatHeader extends StatelessWidget {
     required this.onBack,
     required this.onMenu,
     this.onBook,
+    this.short = false,
   });
+
+  /// Whether [room] is what the keyboard or a phone on its side leaves, too
+  /// little with large text for a name and a line of several rows.
+  static bool shortOf(BuildContext context, BoxConstraints room) =>
+      HcLayout.largeTextOf(context) && room.maxHeight < 420;
+
+  /// The name alone, on one row.
+  final bool short;
 
   final String? name;
   final String? photoUrl;
@@ -94,17 +103,25 @@ class ChatHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: HcWholeWords(
-                    name,
-                    maxLines: large ? 2 : 1,
-                    style: HiCoachText.bodyStrong.copyWith(color: ink),
-                  ),
+                  child: short
+                      ? HcWholeText(
+                          name,
+                          style: HiCoachText.bodyStrong.copyWith(color: ink),
+                        )
+                      : HcWholeWords(
+                          name,
+                          maxLines: large ? 2 : 1,
+                          style: HiCoachText.bodyStrong.copyWith(color: ink),
+                        ),
                 ),
-                if (line case final line?)
-                  Text(
+                if (line case final line? when !short)
+                  HcWholeWords(
                     line,
-                    maxLines: large || onBook != null ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: large
+                        ? 3
+                        : onBook != null
+                        ? 2
+                        : 1,
                     style: HiCoachText.caption.copyWith(
                       color: dark ? c.greyOnDark : c.grey,
                     ),
@@ -446,7 +463,7 @@ class _Bubble extends StatelessWidget {
                           saidBy: message.from == null ? saidBy : null,
                         )
                       else
-                        Text(
+                        HcWholeWords(
                           message.text,
                           // Which side it is on says who wrote it; HiCoach's
                           // has its name above.

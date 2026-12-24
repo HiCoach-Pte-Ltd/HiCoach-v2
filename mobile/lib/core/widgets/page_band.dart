@@ -100,7 +100,7 @@ class HcPageBand extends StatelessWidget {
         ],
         if (about case final about?) ...[
           const SizedBox(height: HiCoachShape.space4),
-          Text(
+          HcWholeWords(
             about,
             style: HiCoachText.bodyText.copyWith(
               color: dark ? c.greyOnDark : c.grey,
@@ -232,7 +232,7 @@ class HcTabBand extends StatelessWidget {
           ),
         ),
         if (about case final about?)
-          Text(
+          HcWholeWords(
             about,
             style: HiCoachText.label.copyWith(
               color: dark ? c.greyOnDark : c.grey,
@@ -306,7 +306,9 @@ class HcBandButton extends StatelessWidget {
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
+      label: HcLayout.largeTextOf(context)
+          ? HcWholeWords(label, semanticsLabel: semanticsLabel)
+          : Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }

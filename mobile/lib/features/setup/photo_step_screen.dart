@@ -11,6 +11,7 @@ import '../../core/widgets/avatar.dart' show shownPixels;
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
 import 'setup_scaffold.dart';
@@ -228,7 +229,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                           children: [
                             OutlinedButton(
                               onPressed: _busy ? null : _addPhoto,
-                              child: Text(
+                              child: HcWholeWords(
                                 media.photoUrl == null
                                     ? 'Add a photo'
                                     : 'Change photo',
@@ -239,7 +240,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                                 onPressed: _busy
                                     ? null
                                     : () => _remove('photo'),
-                                child: const Text('Remove photo'),
+                                child: const HcWholeWords('Remove photo'),
                               ),
                           ],
                         ),

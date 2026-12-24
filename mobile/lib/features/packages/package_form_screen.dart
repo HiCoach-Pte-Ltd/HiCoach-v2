@@ -18,6 +18,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
@@ -421,7 +422,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           onChanged: (_) => _edited(),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        Text(
+        HcWholeWords(
           'Counted from the day a student buys. 52 weeks is recommended.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),

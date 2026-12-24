@@ -23,7 +23,7 @@ class LinkSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space12,
       children: [
-        Text(title, style: HiCoachText.title2.copyWith(color: c.ink)),
+        HcWholeWords(title, style: HiCoachText.title2.copyWith(color: c.ink)),
         ...children,
       ],
     );

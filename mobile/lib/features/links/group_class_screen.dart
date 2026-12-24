@@ -15,6 +15,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 import '../places/open_in_maps.dart';
@@ -294,7 +295,7 @@ class _Body extends StatelessWidget {
                 // In line with the rows above it.
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Edit title and description'),
+                label: const HcWholeWords('Edit title and description'),
               ),
           ],
         ),

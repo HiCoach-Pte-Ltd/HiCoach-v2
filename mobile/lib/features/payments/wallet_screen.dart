@@ -398,7 +398,7 @@ class _BalanceState extends ConsumerState<_Balance> {
                           color: c.ink,
                         ),
                       )
-                    : Text(
+                    : HcWholeWords(
                         'Withdraw ${SgFormat.signedMoney(w.withdraw.amountCents)}',
                       ),
               ),
@@ -505,7 +505,7 @@ class _MoneyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final large = _largeText(context);
-    final money = Text(
+    final money = HcWholeWords(
       amount,
       semanticsLabel: SgFormat.spoken(amount),
       style: HiCoachText.price.copyWith(color: waiting ? c.grey : c.ink),
@@ -524,11 +524,14 @@ class _MoneyRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  HcWholeWords(
                     title,
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
-                  Text(sub, style: HiCoachText.label.copyWith(color: c.grey)),
+                  HcWholeWords(
+                    sub,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                   if (large) money,
                 ],
               ),
@@ -558,7 +561,7 @@ class _BankAccountRow extends StatelessWidget {
         sub: bank.line,
         action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
-          child: Text(
+          child: HcWholeWords(
             bank.needed ? 'Add' : 'Change',
             semanticsLabel: '${bank.needed ? 'Add' : 'Change'} bank account',
           ),

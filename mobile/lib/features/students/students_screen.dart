@@ -18,6 +18,7 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/page_top.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/whole_text.dart';
 import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
@@ -219,7 +220,7 @@ class NoStudentsCard extends StatelessWidget {
       OutlinedButton.icon(
         onPressed: () => context.push(Routes.inviteFrom(tabIndex)),
         icon: const Icon(Symbols.person_add_rounded, size: 18),
-        label: const Text('Invite students'),
+        label: const HcWholeWords('Invite students'),
       ),
     ],
   );

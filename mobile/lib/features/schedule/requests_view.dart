@@ -1055,7 +1055,7 @@ class _AnswerButton extends StatelessWidget {
               rest: BorderSide(color: live ? c.emerald700 : c.line),
             ),
           ),
-      child: Text(
+      child: HcWholeWords(
         label,
         textAlign: TextAlign.center,
         semanticsLabel: '$label, $who',

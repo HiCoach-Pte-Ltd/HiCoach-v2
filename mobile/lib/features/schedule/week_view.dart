@@ -954,11 +954,11 @@ class ScheduleHolidayRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    HcWholeWords(
                       'Holiday · ${dayRange(holiday.startsOn, holiday.endsOn)}',
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
-                    Text(
+                    HcWholeWords(
                       'Lessons on these days are cancelled. '
                       'Your series resume after it.',
                       style: HiCoachText.label.copyWith(color: c.grey),

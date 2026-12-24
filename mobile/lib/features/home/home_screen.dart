@@ -246,7 +246,7 @@ class _Header extends StatelessWidget {
         Text(date, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
         Semantics(
           header: true,
-          child: Text(
+          child: HcWholeWords(
             s == null ? greeting : '$greeting, ${s.firstName}',
             style: HiCoachText.title2.copyWith(color: c.paper),
           ),
@@ -716,7 +716,7 @@ class _RequestsState extends ConsumerState<_Requests> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          HcWholeWords(
                             title,
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
@@ -826,7 +826,7 @@ class _StudentsCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
+                        child: HcWholeWords(
                           students.heading,
                           style: HiCoachText.labelStrong.copyWith(
                             color: c.grey,
@@ -1007,13 +1007,12 @@ class _StudentBar extends StatelessWidget {
                   // With large text the amount goes under the name, which was
                   // cut to a letter or two beside it.
                   HcLabelAndValue(
-                    label: Text(
+                    label: HcWholeWords(
                       student.name,
                       maxLines: large ? null : 1,
-                      overflow: large ? null : TextOverflow.ellipsis,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
-                    value: Text(
+                    value: HcWholeWords(
                       amount,
                       style: (top ? HiCoachText.bodyStrong : HiCoachText.label)
                           .copyWith(color: c.ink),

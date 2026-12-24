@@ -279,49 +279,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: SafeArea(
         // The header reaches under the clock itself.
         top: false,
-        child: Column(
-          children: [
-            ChatHeader(
-              name: thread?.name,
-              photoUrl: null,
-              line: thread?.line,
-              onBack: _back,
-              onMenu: thread == null ? null : () => _menu(thread),
-            ),
-            Expanded(
-              child: HcPageFoot(
-                page: body,
-                kept: thread == null || thread.blocked != null
-                    ? null
-                    : (_) => ChatComposer(
-                        side: ChatSide.coach,
-                        controller: _text,
-                        sending: _sending,
-                        error: _error,
-                        onSend: _send,
-                        onChanged: () => setState(() {}),
-                        onAdd: () => _add(thread),
-                      ),
-                foot: thread == null || thread.blocked == null
-                    ? null
-                    : ChatBlockedNotice(
-                        line:
-                            thread.blockedLine ??
-                            (thread.blocked == ChatBlock.byYou
-                                ? 'You blocked ${thread.firstName}. Neither of '
-                                      'you can send messages here.'
-                                : "You can't send messages in this chat."),
-                        canUnblock: thread.blocked == ChatBlock.byYou,
-                        error: _error,
-                        onUnblock: () => _try(
-                          () => ref
-                              .read(chatThreadProvider(widget.id).notifier)
-                              .setBlocked(false),
-                        ),
-                      ),
+        child: LayoutBuilder(
+          builder: (context, room) => Column(
+            children: [
+              ChatHeader(
+                short: ChatHeader.shortOf(context, room),
+                name: thread?.name,
+                photoUrl: null,
+                line: thread?.line,
+                onBack: _back,
+                onMenu: thread == null ? null : () => _menu(thread),
               ),
-            ),
-          ],
+              Expanded(
+                child: HcPageFoot(
+                  page: body,
+                  kept: thread == null || thread.blocked != null
+                      ? null
+                      : (_) => ChatComposer(
+                          side: ChatSide.coach,
+                          controller: _text,
+                          sending: _sending,
+                          error: _error,
+                          onSend: _send,
+                          onChanged: () => setState(() {}),
+                          onAdd: () => _add(thread),
+                        ),
+                  foot: thread == null || thread.blocked == null
+                      ? null
+                      : ChatBlockedNotice(
+                          line:
+                              thread.blockedLine ??
+                              (thread.blocked == ChatBlock.byYou
+                                  ? 'You blocked ${thread.firstName}. Neither of '
+                                        'you can send messages here.'
+                                  : "You can't send messages in this chat."),
+                          canUnblock: thread.blocked == ChatBlock.byYou,
+                          error: _error,
+                          onUnblock: () => _try(
+                            () => ref
+                                .read(chatThreadProvider(widget.id).notifier)
+                                .setBlocked(false),
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

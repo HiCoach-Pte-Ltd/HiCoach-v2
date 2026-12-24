@@ -19,6 +19,8 @@ import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/side_by_side.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/layout/wide_layout.dart';
 import '../lesson/series_scope_sheet.dart';
 import '../links/link_form_widgets.dart' show LinkNotice;
 import 'setup_controller.dart';
@@ -274,6 +276,11 @@ class _DayRow extends StatelessWidget {
     final lines = off
         ? [day.line ?? 'Day off']
         : [for (final b in day.blocks) b.label];
+    final large = HcLayout.largeTextOf(context);
+    final name = Text(
+      day.name,
+      style: HiCoachText.bodyStrong.copyWith(color: off ? c.grey : c.ink),
+    );
     return HcTapSemantics(
       button: true,
       label: '${day.name}, ${lines.join(', ')}',
@@ -290,21 +297,20 @@ class _DayRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: MediaQuery.textScalerOf(context).scale(48),
-                child: Text(
-                  day.name,
-                  style: HiCoachText.bodyStrong.copyWith(
-                    color: off ? c.grey : c.ink,
-                  ),
+              // With large text the day goes above its hours: beside them,
+              // "7:00 am" had room for two figures a line.
+              if (!large)
+                SizedBox(
+                  width: MediaQuery.textScalerOf(context).scale(48),
+                  child: name,
                 ),
-              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (large) name,
                     for (final l in lines)
-                      Text(
+                      HcWholeWords(
                         l,
                         style: HiCoachText.bodyText.copyWith(
                           color: off ? c.grey : c.ink,
@@ -464,23 +470,26 @@ class _DaySheetState extends State<_DaySheet> {
                   spacing: HiCoachShape.space8,
                   children: [
                     Expanded(
-                      child: _TimePick(
-                        label: 'From',
-                        value: b.start,
-                        times: _halfHours.where((m) => m + 60 <= 24 * 60),
-                        // A stretch is an hour or more: To moves along.
-                        onChanged: (m) => setState(() {
-                          b.start = m;
-                          b.end = math.max(b.end, m + 60);
-                        }),
-                      ),
-                    ),
-                    Expanded(
-                      child: _TimePick(
-                        label: 'To',
-                        value: b.end,
-                        times: _halfHours.where((m) => m >= b.start + 60),
-                        onChanged: (m) => setState(() => b.end = m),
+                      child: HcSideBySide(
+                        spacing: HiCoachShape.space8,
+                        children: [
+                          _TimePick(
+                            label: 'From',
+                            value: b.start,
+                            times: _halfHours.where((m) => m + 60 <= 24 * 60),
+                            // A stretch is an hour or more: To moves along.
+                            onChanged: (m) => setState(() {
+                              b.start = m;
+                              b.end = math.max(b.end, m + 60);
+                            }),
+                          ),
+                          _TimePick(
+                            label: 'To',
+                            value: b.end,
+                            times: _halfHours.where((m) => m >= b.start + 60),
+                            onChanged: (m) => setState(() => b.end = m),
+                          ),
+                        ],
                       ),
                     ),
                     IconButton(

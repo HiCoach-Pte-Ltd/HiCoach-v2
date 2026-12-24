@@ -21,15 +21,15 @@ class HcPageTop extends StatefulWidget {
 }
 
 class _HcPageTopState extends State<HcPageTop> {
-  // The keys keep what the two hold (a name being typed in a search) when the
-  // phone is turned.
+  // Keeps what the top holds (a name being typed in a search) when the phone is
+  // turned. The page has no key: its list can't be handed from one scroll view
+  // to the other, so it is built again and starts from its first row.
   final _top = GlobalKey();
-  final _page = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     final top = KeyedSubtree(key: _top, child: widget.top);
-    final page = KeyedSubtree(key: _page, child: widget.page);
+    final page = widget.page;
     if (!HcLayout.lowOf(context) || HcLayout.wideOf(context)) {
       return Column(
         children: [

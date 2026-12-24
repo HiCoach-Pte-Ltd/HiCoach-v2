@@ -28,6 +28,7 @@ import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/side_by_side.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
 import '../packages/send_package_form.dart';
@@ -1221,12 +1222,12 @@ class _ChoiceTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Text(
+                    HcWholeWords(
                       title,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
                     if (subtitle != null)
-                      Text(
+                      HcWholeWords(
                         subtitle!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),
