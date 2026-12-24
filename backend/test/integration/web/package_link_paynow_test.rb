@@ -41,7 +41,7 @@ class WebPackageLinkPaynowTest < ActionDispatch::IntegrationTest
       get path
       assert_equal [ "Pay S$955 with PayNow", "Pay S$955 by card" ], buttons
       assert_select "#auto-renew-hint", /A renewal is charged to Visa ending 4242\./
-      assert_select "p", "If you pay by card, S$955 is taken from it now."
+      assert_select "p", "If you pay by card, S$955 is taken from it now for 10 hours of tennis with Daniel."
     end
   end
 
@@ -77,7 +77,7 @@ class WebPackageLinkPaynowTest < ActionDispatch::IntegrationTest
       get path, params: { promo_code: "SUMMER" }
       assert_equal [ "Apply", "Pay S$915" ], buttons
       assert_select "p", "This package is S$915 (S$40 off with SUMMER). PayNow can't be used with a promo code. Pay by card, or take the " \
-                         "code out. S$915 is taken from your card now."
+                         "code out. S$915 is taken from your card now for 10 hours of tennis with Daniel."
     end
   end
 

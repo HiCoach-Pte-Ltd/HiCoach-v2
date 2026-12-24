@@ -544,6 +544,232 @@ module Packages
       assert_equal [ 91_512 ], CoachEarning.where(package_purchase: expired).pluck(:amount_cents)
     end
 
+    # The simulation's case (seed 211): 3 hours for S$419.26. HiCoach's fee is S$17.10, so S$402.16 is the coach's, S$134.05 an hour and 1 cent over.
+    def three_hours(payout: "per_lesson")
+      buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout).tap { assert_equal 40_216, _1.coach_cents }
+    end
+
+    def expired_pay(purchase) = CoachEarning.where(package_purchase: purchase, source: "package_credit_expired").sum(:amount_cents)
+
+    # Everything that runs by itself, twice.
+    def jobs
+      2.times { [ LapseRequestsJob, PackageCreditsJob ].each(&:perform_now) }
+      send_refunds
+    end
+
+    test "booked in time, and past its last day when the removal cancels the lessons: the student gets it back, and the coach nothing" do
+      purchase = three_hours
+      %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }
+      travel_to now
+      assert_operator purchase.credit_batch.reload.expires_on, :<, now.to_date
+      PackageCreditsJob.perform_now
+      assert_equal [ [ 180, 40_216 ] ], Admin::CoachRemovals.plan(daniel, now: now).rows.map { [ _1.minutes, _1.cents ] }
+
+      remove
+      jobs
+      assert_equal [ [ purchase.intent_id, 40_216 ] ], sent
+      assert_equal [ 40_216, 0, 0 ], [ purchase.reload.paid_back_cents, purchase.paid_out_cents, expired_pay(purchase) ]
+      assert_predicate purchase, :settled?
+      assert_equal [ 180, 40_216 ], told(sarah).sole.data.values_at("minutes", "amount_cents")
+      assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
+    end
+
+    test "the same, Paid upfront: it comes off the wallet, and HiCoach pays what the wallet doesn't have" do
+      purchase = three_hours(payout: "upfront")
+      %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }
+      travel_to now
+      CoachEarning.create!(coach_profile: daniel, source: "chargeback", amount_cents: 10_216 - wallet, earned_at: now - 3.days)
+      assert_equal 10_216, wallet
+      plan = Admin::CoachRemovals.plan(daniel, now: now)
+      assert_equal [ 40_216, 40_216, 30_000 ], [ plan.cents, plan.wallet_cents, plan.short_cents ]
+
+      remove
+      jobs
+      assert_equal [ [ purchase.intent_id, 40_216 ] ], sent
+      assert_equal [ [ -40_216 ], -30_000 ], [ taken_off(purchase), wallet ]
+    end
+
+    # The cent the rounding leaves goes with the last of the credit.
+    { before: [ 13_406, 26_810 ], after: [ 13_405, 26_811 ] }.each do |when_paid, (back, coach)|
+      test "partly booked, the coach paid for the rest #{when_paid} the removal: only the booked part goes back" do
+        purchase = three_hours
+        book("2026-12-14 13:00")
+        travel_to now
+        Earn.expired(now: now) if when_paid == :before
+        remove
+        jobs
+        assert_equal [ [ purchase.intent_id, back ] ], sent
+        assert_equal [ back, coach, coach ], [ purchase.reload.paid_back_cents, purchase.paid_out_cents, expired_pay(purchase) ]
+      end
+    end
+
+    # The cent the rounding leaves goes with the last of the credit.
+    { "per_lesson" => 13_406, "upfront" => 13_405 }.each do |payout, kept|
+      test "removed on the credit's last day (#{payout}), a lesson running that doesn't count: its hour is the coach's, an hour booked for later isn't paid back twice" do
+        purchase = buy(at: "2026-11-16 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout)
+        assert_equal Date.new(2026, 12, 14), purchase.credit_batch.expires_on
+        running = book("2026-12-14 08:30")
+        book("2026-12-20 13:00")
+        travel_to t("2026-12-14 08:46")
+        NoShows::Report.new(sarah, running, now: Time.current).call
+        remove(at: t("2026-12-14 08:50"))
+        jobs
+        travel_to t("2026-12-15 00:01")
+        NoShows::AcceptUnanswered.new(now: Time.current).call
+        assert_equal "coach_no_show", running.reload.cancellation.reason
+        travel 1.hour
+        jobs
+        assert_equal [ 120, 40_216 - kept ], [ purchase.credit_batch.reload.paid_back_minutes, sent.sum(&:last) ]
+        assert_equal kept, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+      end
+    end
+
+    test "a lesson that has started keeps its credit and pays the coach, and one the student had cancelled before stays the coach's" do
+      purchase = three_hours
+      cancelled = book("2026-12-13 13:00")
+      started = book("2026-12-12 08:30")
+      book("2026-12-14 13:00")
+      travel_to now
+      Lessons::CancelByStudent.new(sarah, cancelled, scope: "this_lesson", now: now).call
+      remove
+      assert_equal "confirmed", started.reload.status
+      travel_to started.ends_at + 5.minutes
+      CardChargesJob.perform_now
+      jobs
+      assert_equal [ [ purchase.intent_id, 13_405 ] ], sent
+      assert_equal [ [ "package_credit_expired", 13_406 ], [ "package_credit_used", 13_405 ] ],
+                   CoachEarning.where(package_purchase: purchase).pluck(:source, :amount_cents).sort
+    end
+
+    def dispute(purchase, stage, status)
+      @fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: stage, status: status, amount_cents: 41_926)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+
+    # A holiday cancelled the lesson, the coach was paid for its hour as expired, and then the lesson was on again
+    # (Credits::Settle.still_booked). That pay is undone: the student gets the hour's value, off the wallet.
+    { 1 => 13_405, 2 => 26_811 }.each do |booked, back|
+      test "#{booked} booked, one of them paid as expired while a holiday had it: all of it goes back, that hour off the wallet" do
+        purchase = three_hours
+        lesson = book("2026-12-19 13:00")
+        book("2026-12-20 13:00") if booked == 2
+        travel_to now
+        day = Date.new(2026, 12, 19)
+        Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: now).call
+        jobs
+        lesson.reload.cancellation.destroy!
+        lesson.reload.update!(status: "confirmed")
+        assert_equal 60, lesson.reload.reserved_credit_minutes
+        plan = Admin::CoachRemovals.plan(daniel, now: now)
+        assert_equal [ [ 60 * booked, back, 13_405 ] ], plan.rows.map { [ _1.minutes, _1.cents, _1.wallet_cents ] }
+
+        remove
+        jobs
+        assert_equal [ [ purchase.intent_id, back ] ], sent
+        assert_equal [ [ -13_405 ], 40_216 - back ], [ taken_off(purchase), CoachEarning.where(package_purchase: purchase).sum(:amount_cents) ]
+        assert_equal [ 60 * booked, back ], told(sarah).sole.data.values_at("minutes", "amount_cents")
+        assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
+      end
+    end
+
+    test "removed, on again and removed again: the hour booked since goes back too, and nothing twice" do
+      purchase = buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 6)
+      running = book("2026-12-10 10:00")
+      remove(at: t("2026-12-10 10:15"))
+      jobs
+      assert_equal [ [ purchase.intent_id, 26_810 ] ], sent
+      Admin::AccountSwitches.on(daniel.user, by: nina, now: Time.current)
+      Cancellation.create!(lesson: running, reason: "coach", inside_window: false, cancelled_at: Time.current)
+      running.reload.update!(status: "cancelled")
+      assert_equal 60, book("2026-12-20 13:00").reload.reserved_credit_minutes
+      remove(daniel.reload, at: t("2026-12-16 09:00"))
+      jobs
+      assert_equal [ [ purchase.intent_id, 13_406 ], [ purchase.intent_id, 26_810 ] ], sent.sort
+      assert_equal 0, expired_pay(purchase)
+    end
+
+    # The bank takes the payment on 10 Dec. The last day is 14 Dec (6 weeks) or 30 Nov (4 weeks). Of 3 hours one is booked.
+    # What goes to the card, and what the coach is paid, once the dispute is over.
+    [ [ 6, "LOST", 0, 0 ], [ 6, "WON", 13_405, 26_811 ], [ 4, "LOST", 0, 26_810 ], [ 4, "WON", 13_406, 26_810 ] ].each do |weeks, result, back, coach|
+      test "the bank had the payment at the removal, #{weeks} weeks of credit, #{result}: nothing goes back before it is over, or twice" do
+        purchase = buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: weeks)
+        book("2026-12-20 13:00")
+        travel_to t("2026-12-10 10:00")
+        jobs
+        dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+        remove(daniel.reload, at: t("2026-12-16 09:00"))
+        jobs
+        assert_empty [ *sent, *told(sarah), *Admin::CoachRemovals.plan(daniel, now: Time.current).rows ]
+
+        dispute(purchase, "CHARGEBACK", result)
+        jobs
+        assert_equal [ back, coach ], [ sent.sum(&:last), expired_pay(purchase) ]
+        assert_empty Admin::CoachRemovals.plan(daniel, now: Time.current).rows
+      end
+    end
+
+    test "the hourly job runs while the removal cancels the lessons: the coach still isn't paid for them" do
+      purchase = three_hours
+      %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }
+      travel_to now
+      follow = SwitchedOff.method(:follow)
+      SwitchedOff.stub(:follow, ->(user, now:) { follow.call(user, now: now).tap { PackageCreditsJob.perform_now } }) { remove }
+      jobs
+      assert_equal [ [ [ purchase.intent_id, 40_216 ] ], 0 ], [ sent, expired_pay(purchase) ]
+    end
+
+    test "only switched off, not removed: nothing changes, the credit past its last day is still the coach's" do
+      purchase = three_hours
+      book("2026-12-14 13:00")
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+      jobs
+      assert_empty sent
+      assert_equal 40_216, expired_pay(purchase)
+    end
+
+    # Staff press "Switch off" first. The hourly job pays the coach for the credit in between, and that comes off the wallet again.
+    { "five minutes" => 5.minutes, "a month" => 30.days }.each do |name, later|
+      # Per lesson, the cent the rounding leaves went to the coach with the last of the credit.
+      { "per_lesson" => 13_405, "upfront" => 13_406 }.each do |payout, back|
+        test "switched off and removed #{name} later (#{payout}): the hour booked in time goes back, one the student had cancelled before doesn't" do
+          purchase = three_hours(payout: payout)
+          cancelled = book("2026-12-13 13:00")
+          book("2026-12-14 13:00")
+          travel_to now
+          Lessons::CancelByStudent.new(sarah, cancelled, scope: "this_lesson", now: now).call
+          Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+          jobs
+          assert_empty sent
+          assert_equal 40_216, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+          travel later
+          plan = Admin::CoachRemovals.plan(daniel.reload, now: Time.current)
+          assert_equal [ [ 60, back, back ] ], plan.rows.map { [ _1.minutes, _1.cents, _1.wallet_cents ] }
+          remove(daniel, at: Time.current)
+          jobs
+          assert_equal [ [ purchase.intent_id, back ] ], sent
+          assert_equal [ 60, [ -back ] ], [ purchase.credit_batch.reload.paid_back_minutes, taken_off(purchase) ]
+        end
+      end
+    end
+
+    test "switched off, on again and then removed: a lesson the first switch cancelled stays as it was, one booked since goes back" do
+      purchase = buy(at: "2026-11-02 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 6)
+      book("2026-12-18 13:00")
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+      travel 5.minutes
+      Admin::AccountSwitches.on(daniel.user, by: nina, now: Time.current)
+      book("2026-12-20 13:00")
+      travel_to t("2026-12-16 09:00")
+      jobs
+      assert_equal 26_810, expired_pay(purchase)
+      remove(daniel.reload, at: Time.current)
+      jobs
+      assert_equal [ [ purchase.intent_id, 13_406 ] ], sent
+      assert_equal 26_810, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+    end
+
     test "where payments are off nothing was paid, so the credit ends and no money moves" do
       Payments.gateway = nil
       travel_to t("2026-12-01 10:00")

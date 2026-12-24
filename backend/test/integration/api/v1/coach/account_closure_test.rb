@@ -75,13 +75,13 @@ class CoachAccountClosureApiTest < ActionDispatch::IntegrationTest
     # The password went with the account, so it opens nothing and says nothing.
     post "/api/v1/sessions", params: { email: ben.email, password: "correct-horse" }, as: :json
     assert_equal [ 401, "invalid_login" ], [ response.status, error["code"] ]
-    # A sign-in Google has checked is told the account is closed.
+    # A sign-in Google has checked starts a new account with nothing in it.
     ben.update_columns(google_uid: "g-ben")
     Identity::GoogleToken.stub(:verify, { uid: "g-ben", email: ben.email, name: "Ben Ong", hd: nil }) do
       post "/api/v1/sessions/google", params: { id_token: "x" }, as: :json
     end
-    assert_response :forbidden
-    assert_equal({ "code" => "account_switched_off", "message" => CLOSED }, error)
+    assert_equal [ 201, [] ], [ response.status, response.parsed_body.dig("user", "roles") ]
+    assert_not_equal ben.id, response.parsed_body.dig("user", "id")
   end
 
   test "the booking screens of a closed coach answer not found, as for a coach who doesn't exist" do

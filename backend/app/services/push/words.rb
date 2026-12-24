@@ -95,13 +95,17 @@ module Push
     end
 
     # as_sent: false gives them as they would be written now, for a page that says how things stand (Student::Home).
-    def message(as_sent: true)
+    # hours: true names the hour of each lesson a holiday gave back, for the email.
+    def message(as_sent: true, hours: false)
+      @hours = hours
       words = URGENT.include?(@kind) && !coach? ? email : send(@kind)
       return unless words
 
       title, body, address = words
       # The lesson page's words (page_intro) say it already.
       body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
+      # "New student" reads "the student" (Copy.first_name), which can open a sentence.
+      body = body.gsub(/(\A|[.?!] )the student\b/, '\1The student')
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.

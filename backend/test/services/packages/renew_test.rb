@@ -145,7 +145,7 @@ module Packages
     # What the page says under "Renew automatically" before she buys, against what her card then pays.
     test "the page says she is asked first once the price is raised, and booking the last hour then takes nothing" do
       link = PackageLink.create!(coach_profile: daniel, package: @package)
-      assert_match(/again, if Daniel's price is the same or lower\. If it has gone up, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
+      assert_match(/again, if Daniel's price is the same or lower\. If it has gone up, or the credit then lasts shorter, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
@@ -181,14 +181,15 @@ module Packages
       end
     end
 
-    # A renewal lasts as long as the package does now, which can be shorter than the credit she bought before.
+    # A renewal lasts as long as the package does now, which can be longer than the credit she bought before.
     test "the notice says until when the new credit lasts, and next year Home says which year it renewed in" do
       with_payments do |fake|
+        @package.update!(expiry_weeks: 20)
         buy(fake)
         @package.update!(expiry_weeks: 26)
         book(3, 3, 3, 1)
         batch = PackagePurchase.where.not(renewed_from_id: nil).sole.credit_batch
-        assert_operator batch.expires_on, :<, 27.weeks.from_now.to_date
+        assert_equal 26.weeks.from_now.to_date, batch.expires_on
         assert_equal "The new credit lasts until #{Copy.day_year(batch.expires_on)}.", Push::Words.for(told("package_renewed").sole).body[/The new credit.*/]
         travel_to t("2027-01-04 09:00")
         assert_match(/ It last renewed on \w+ \d+ Dec 2026 for S\$955\./, on_home.renewals.sole.line)
@@ -725,20 +726,21 @@ module Packages
         coach = first.coach_profile
         CoachEarning.where(coach_profile: coach).delete_all
         coach.withdrawals.destroy_all
-        lesson = owed_for("2026-12-08", promo_code: PromoCode.create!(code: "FREE", percent_off: 100), surcharge_cents: 1_000)
-        assert_equal 7_712, hicoach_paid(lesson)
-        withdrawal = coach.withdrawals.create!(amount_cents: 7_712, status: "requested", requested_at: now, paid_on: now.to_date + 7)
+        lesson = owed_for("2026-12-08", promo_code: PromoCode.create!(code: "NEARLY", percent_off: 99), surcharge_cents: 1_000)
+        # The S$90 with the trip would bring S$85.76; the S$10.80 the card owes brings S$9.41.
+        assert_equal 7_635, hicoach_paid(lesson)
+        withdrawal = coach.withdrawals.create!(amount_cents: 7_635, status: "requested", requested_at: now, paid_on: now.to_date + 7)
 
         PayOwed.call(first, now: now)
 
         assert_equal [ 0, first.hour_cents ], [ Coach::Wallet.available_cents(coach, now), withdrawal.reload.amount_cents ]
         # No payment went back to anyone, so the wallet doesn't say one did.
         shown = -> { Coach::Wallet.new(coach, now: now).call }
-        assert_match(/, less S\$66\.11 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        assert_match(/, less S\$65\.34 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
         CoachEarning.create!(coach_profile: coach, source: "refund", amount_cents: -8_000, earned_at: now)
         assert_equal "You owe S$80 for a payment a student gets back and HiCoach's part of a promo code. " \
                      "It comes off your next earnings, and you can withdraw again once it's cleared.", shown.call[:owed_line]
-        assert_match(/, less S\$66\.11 for a payment a student gets back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        assert_match(/, less S\$65\.34 for a payment a student gets back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
       end
     end
 

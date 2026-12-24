@@ -77,6 +77,7 @@ module StudentHolidays
         end
       end
       plan.bookings.each { ::Requests::TakeBack.new(by, _1, now: now).call }
+      plan.places.each { _1.assign_attributes(given_up_by: by, for_holiday: true) }
       # A holiday the coach sets never charges for a class.
       GroupClasses::GiveUp.call(plan.places, now: now, free: plan.coach.present?)
       waive_all(plan, by: by, now: now) if waive
@@ -87,7 +88,8 @@ module StudentHolidays
     def self.waive_all(plan, by:, now:)
       plan.items.select { _1.lesson && _1.decision.charged }.each do |item|
         cancellation = Cancellation.find_by(lesson_id: item.lesson.id)
-        next unless cancellation&.waivable?(now: now)
+        # Also when the card's money is already lost: the notification says it is waived.
+        next unless cancellation&.waivable_max_minutes&.positive?
 
         cancellation.update!(waived_minutes: cancellation.waiver_steps.max, waived_at: now, waived_by: by)
       end
