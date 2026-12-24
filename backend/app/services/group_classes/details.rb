@@ -131,9 +131,10 @@ module GroupClasses
     end
 
     # "Lisa disputed this payment and the bank took it back. S$60 is off your wallet, and goes back if the dispute is won."
+    # Nothing for money that paid for nothing and went back (Payments::PlaceMoneyBack): it was never the coach's.
     def self.dispute_line(place)
       charged = CardPayment.taken(place)
-      note, cents = Coach::LessonCardMoney.dispute_note(charged) if charged
+      note, cents = Coach::LessonCardMoney.dispute_note(charged) if charged && charged.status != "returned"
       Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(place.payer.name), cents: cents) if note
     end
 
