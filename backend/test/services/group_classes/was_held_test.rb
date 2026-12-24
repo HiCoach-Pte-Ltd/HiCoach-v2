@@ -1,7 +1,6 @@
 require "test_helper"
 
-# A class one student short whose check for too few students never ran, because the server's jobs were off (M164,
-# waits for Joshua): nobody is charged until staff say what the coach answered. The class is on Wed 16 Dec at 8:00 am
+# A class one student short whose check for too few students never ran, because the server's jobs were off (M164): nobody is charged until staff say what the coach answered. The class is on Wed 16 Dec at 8:00 am
 # and needs 2; Marcus alone is in it, with S$60 held. Its check was due on Tue 15 Dec at 8 pm.
 class GroupClasses::WasHeldTest < ActiveSupport::TestCase
   def now = t("2026-12-12 08:45")

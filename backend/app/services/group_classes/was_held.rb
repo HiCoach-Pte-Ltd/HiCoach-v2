@@ -1,7 +1,6 @@
 module GroupClasses
   # A class that ended with fewer students than it needs, because the check that would have cancelled it never ran: the
-  # server's jobs were off from the check's time until the class started (MinimumCheck; M164, waits for Joshua, 24 Dec
-  # 2026). Nobody knows whether it was held, so nobody is charged (Settle) until staff asked the coach. It stays on the
+  # server's jobs were off from the check's time until the class started (MinimumCheck; M164). Nobody knows whether it was held, so nobody is charged (Settle) until staff asked the coach. It stays on the
   # admin panel's Unpaid page until then. Holds run out meanwhile as they do; a card is then asked afresh.
   module WasHeld
     # The classes to ask about, soonest first.
