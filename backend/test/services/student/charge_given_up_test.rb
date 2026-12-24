@@ -1,6 +1,6 @@
 require "test_helper"
 
-# What the lesson's page, the notices list and History say of a cancelled lesson whose charge never came and no longer
+# What the lesson's page and History say of a cancelled lesson whose charge never came and no longer
 # will: it was left 30 days ago (Payments::Charge::LATE_CHARGE_FOR), or staff had stopped the cards and there was none.
 class Student::ChargeGivenUpTest < ActiveSupport::TestCase
   def sarah = users(:sarah_koh)
