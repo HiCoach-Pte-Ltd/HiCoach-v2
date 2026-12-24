@@ -448,6 +448,33 @@ module Disagreements
       assert_equal 13_405, @fake.refunds.values.sum { _1[:amount_cents] }
     end
 
+    # M175 with M232: 45 minutes of rain credit are used, so S$20 of the S$50 stays owed and nothing of the package goes back.
+    test "half with a package and S$50 still owed, with 45 minutes of rain credit used: S$20 stays owed, and Daniel keeps the package's part" do
+      before = wallet
+      buy
+      @purchase.update!(paid_back_cents: 40_216 - 6702)
+      @purchase.credit_batch.update!(paid_back_minutes: 150)
+      travel_to t("2026-12-14 08:00")
+      give_card(sarah)
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), surcharge_cents: 1000, surcharge_km: 5)
+      @fake.decline_with = "insufficient_funds"
+      travel_to t("2026-12-15 11:01")
+      CardChargesJob.perform_now
+      @fake.decline_with = nil
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), lesson: lesson, minutes: 45, source: "weather",
+                          added_at: Time.current, expires_on: Date.new(2027, 6, 1))
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 11:15"), ends_at: t("2026-12-15 12:00"))
+      travel_to t("2026-12-15 12:05")
+      CardChargesJob.perform_now
+      travel_to t("2026-12-15 12:30")
+      @disagreement = Write.new(lesson, user: sarah, side: "student", text: "It rained.", now: Time.current).call
+      leave
+      assert_equal "Give back 1 h (all of it): Sarah no longer owes S$30 and still owes S$20", choices["refunded-60"]
+      decide("refunded-60")
+      assert_equal [ 2000, 3000 ], [ lesson.unpaid_charge.amount_cents, lesson.let_go_cents ]
+      assert_equal [ {}, before + 6702 ], [ @fake.refunds, wallet ]
+    end
+
     # M175 with M177: what the package gave back is no part of what the card paid, so it takes nothing off what the coach owes.
     { "coach" => 2000, "hicoach" => 0 }.each do |paid_by, off|
       test "half with a package, half by card, and S$20 of the card's S$40 given back by hand that #{paid_by} pays: S$#{off / 100} comes off for it" do

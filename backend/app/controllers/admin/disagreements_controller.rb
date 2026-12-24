@@ -162,6 +162,7 @@ module Admin
       refunds = [ disagreement.lesson.card_payments.flat_map(&:card_refunds).first, *disagreement.card_refunds ].compact
       parts = [ *refunds.map { "#{Copy.money(_1.amount_cents)} to the #{_1.goes_to} (#{_1.standing})" }, by_hand,
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
+                ("#{Copy.money(disagreement.lesson.let_go_cents)} no longer owed" if disagreement.lesson.let_go_cents.positive?),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
       "Gave back #{Copy.duration(disagreement.refunded_minutes)}: #{parts.join(', ')}"
     end
