@@ -16,7 +16,7 @@ module Packages
       @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
     end
 
-    def buy(fake, auto_renew: true)
+    def buy(fake, auto_renew: true, now: self.now)
       give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
       purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew).call
       fake.captured.clear
@@ -77,7 +77,8 @@ module Packages
         first = buy(fake)
         2.times { book(10) }
         last = first.reload.renewal.renewal
-        by_hand = buy(fake)
+        travel 11.minutes # sooner, the same package isn't sold a second time
+        by_hand = buy(fake, now: Time.current)
         AutoRenew.off(first)
         assert_equal [ false, true ], [ last.reload.auto_renew, by_hand.reload.auto_renew ]
         assert_match(/won't renew again\. It had already renewed on Sat 12 Dec: S\$955 was charged/, AutoRenew.notice(first))
@@ -145,7 +146,7 @@ module Packages
     # What the page says under "Renew automatically" before she buys, against what her card then pays.
     test "the page says she is asked first once the price is raised, and booking the last hour then takes nothing" do
       link = PackageLink.create!(coach_profile: daniel, package: @package)
-      assert_match(/again, if Daniel's price is the same or lower\. If it has gone up, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
+      assert_match(/again, if Daniel's price is the same or lower\. If it has gone up, or the credit then lasts shorter, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
@@ -181,14 +182,15 @@ module Packages
       end
     end
 
-    # A renewal lasts as long as the package does now, which can be shorter than the credit she bought before.
+    # A renewal lasts as long as the package does now, which can be longer than the credit she bought before.
     test "the notice says until when the new credit lasts, and next year Home says which year it renewed in" do
       with_payments do |fake|
+        @package.update!(expiry_weeks: 20)
         buy(fake)
         @package.update!(expiry_weeks: 26)
         book(3, 3, 3, 1)
         batch = PackagePurchase.where.not(renewed_from_id: nil).sole.credit_batch
-        assert_operator batch.expires_on, :<, 27.weeks.from_now.to_date
+        assert_equal 26.weeks.from_now.to_date, batch.expires_on
         assert_equal "The new credit lasts until #{Copy.day_year(batch.expires_on)}.", Push::Words.for(told("package_renewed").sole).body[/The new credit.*/]
         travel_to t("2027-01-04 09:00")
         assert_match(/ It last renewed on \w+ \d+ Dec 2026 for S\$955\./, on_home.renewals.sole.line)
@@ -408,7 +410,7 @@ module Packages
         left = { full: {}, over: { minutes: 61 }, last: { minutes: 60 }, today: { minutes: 45, expires_on: today },
                  expired: { minutes: 45, expires_on: today - 1 }, paid_back: { minutes: 600, paid_back_minutes: 540 },
                  used: { minutes: 180 }, came_back: { minutes: 180 }, used_up: { minutes: 120 } }
-        bought = left.transform_values { buy(fake) }
+        bought = left.transform_values { buy(fake).tap { |one| one.update!(paid_at: now - 1.hour) } }
         left.each { |name, credit| bought[name].credit_batch.update!(credit) }
         { used: %w[used reserved], came_back: %w[used returned], used_up: %w[used used] }.each do |name, statuses|
           statuses.each { CreditUse.create!(credit_batch: bought[name].credit_batch, lesson: taught.shift, minutes: 60, status: _1) }

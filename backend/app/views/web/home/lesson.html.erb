@@ -41,7 +41,7 @@
   <% end %>
 
   <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
-       [ @page.add_card_line, nil ],
+       [ @page.add_card_line, nil ], [ @page.out_of_reach_alert, nil ],
        [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ],
        [ @page.owed_line, Student::CardPage::OWED_BUTTON, "/#{Student::CardPage::WEB_PATH}" ] ].each do |line, label, path| %>
     <% next unless line %>
