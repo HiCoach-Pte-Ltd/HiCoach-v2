@@ -186,6 +186,15 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
   # Tom, Chloe's other parent, asks to move the lesson; Lisa pays for it.
   def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: []).tap { |tom| [ lisa, tom ].each { GuardianLink.create!(parent: _1, learner: learners(:chloe)) } }
 
+  # Questions Q28 and P28, wait for Joshua.
+  test "the child's other parent is told as the one who pays is, once" do
+    tom
+    change(one_off, starts_at: t("2026-12-18 09:00"))
+    told = Notification.where(user: tom)
+    assert_equal [ "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now on Fri 18 Dec, 9:00 am." ], told.map { Push::Words.for(_1).body }
+    assert_equal told.map { Push::Words.for(_1).body }, Notification.where(user: lisa).map { Push::Words.for(_1).body }
+  end
+
   def ask(lesson, starts_at, by: tom, scope: "this_lesson", **columns)
     RescheduleRequest.create!(lesson: lesson, requested_by: by, scope: scope, new_starts_at: t(starts_at), new_ends_at: t(starts_at) + 1.hour, **columns)
   end
@@ -266,7 +275,7 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     change(lessons(:chloe_dec_19), starts_at: t("2026-12-18 11:00"), scope: "all_later")
     assert_equal %w[withdrawn waiting withdrawn], [ earlier, before, later ].map { _1.reload.status }
     assert_match(/The later lessons change with it\. The requests to move them are closed\.\z/,
-                 Push::Words.for(Notification.where(user: tom, kind: "lesson_changed_by_hicoach").sole).body)
+                 Push::Words.for(Notification.where(user: tom, kind: "lesson_changed_by_hicoach").order(:created_at).last).body)
   end
 
   test "a place picked on the map is saved with its distance charge worked out again" do

@@ -12,7 +12,7 @@ module PackageLinks
       shown = WebAddress.shown(link.url)
       { url: link.url, shown: shown, code: link.display_code,
         heading: "#{title} with #{link.coach_profile.user.name}",
-        message: "#{link.payer ? "Hi #{Copy.first_name(link.payer.name)}" : 'Hi'}, here's my package of #{title}. " \
+        message: "#{link.payer ? Copy.hi(link.payer.name) : 'Hi'}, here's my package of #{title}. " \
                  "See the price and buy it here: #{shown}" }
     end
   end

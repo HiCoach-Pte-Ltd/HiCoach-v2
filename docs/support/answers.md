@@ -140,7 +140,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Lessons, History, the lesson, Report. A coach has the same button on the lesson.
 - **You look first:** **Disagreements**, then [section 5](../staff-handbook.md#5-the-two-disagree-about-a-lesson).
-- **Waits for Joshua:** anything later than 48 hours. The coach can still give credit back until 2 weeks after the lesson, if they choose to.
+- **Later than 48 hours:** the coach can still give credit back until 2 weeks after the lesson, if they choose to. For a lesson paid by card, an approver can
+  also give money back on the lesson's page, and HiCoach pays it. Don't promise either. For credit or a class, ask Joshua.
 
 ## Money, cards and packages
 
@@ -254,7 +255,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ## Not on this page
 
-- Changing a name or an email address, or a copy of their data: [section 17](../staff-handbook.md#17-someone-asks-for-a-copy-of-their-data). Neither is settled.
+- Changing a name or an email address, or a copy of their data: [section 17](../staff-handbook.md#17-someone-asks-for-a-copy-of-their-data). An email address
+  can't be changed yet: ask Joshua.
 - A report about a person or a chat: [section 8](../staff-handbook.md#8-someone-reports-a-chat-a-profile-or-a-review). It comes before every other message. How fast staff act on one **waits for Joshua**, so don't name a time.
 
 ## How this was checked
