@@ -62,7 +62,8 @@ module Payments
 
     def intent(id)
       check!
-      @intents.fetch(id) { raise Unavailable.new("no such payment", code: "resource_not_found", status: 404) }
+      intent = @intents.fetch(id) { raise Unavailable.new("no such payment", code: "resource_not_found", status: 404) }
+      intent.status == "SUCCEEDED" ? intent.with(captured_cents: @captured.to_h.fetch(id, intent.amount_cents)) : intent
     end
 
     def consent(id)

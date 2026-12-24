@@ -1974,6 +1974,26 @@ void main() {
         expect(_steps(t), ['Pick a time, done', 'Book, current step']);
       });
 
+      testPhone('an older server says it only once for the screen', (t) async {
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': next, 'steps': steps}),
+            details: _details()
+              ..remove('card_line')
+              ..remove('steps'),
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
+        ]);
+      });
+
       testPhone('leaving without a card sends nothing and keeps the booking', (
         t,
       ) async {
