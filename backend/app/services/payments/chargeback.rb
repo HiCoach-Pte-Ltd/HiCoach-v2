@@ -130,9 +130,13 @@ module Payments
       [ wallet_note(dispute), twice, *shared_note(dispute, failed, by_hand.sum(&:amount_cents)), hand ].compact.join("; ")
     end
 
-    # A refund staff had settled by hand: with it and the bank's money the student can have it twice.
+    # Refunds staff had settled by hand. When HiCoach paid one, the student can have it twice with the bank's money. When
+    # the bank's money covered it, they have it once, or not at all if the bank didn't give it to them.
     def self.by_hand_note(refunds)
-      "#{Copy.money(refunds.sum(&:amount_cents))} was already settled by hand (see Disagreements): check that nobody got it twice" if refunds.any?
+      covered, paid = refunds.partition { _1.hicoach_paid == false }.map { |list| list.sum(&:amount_cents) }
+      [ ("#{Copy.money(paid)} was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice" if paid.positive?),
+        ("#{Copy.money(covered)} was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them" if covered.positive?)
+      ].compact.join("; ").presence
     end
 
     # Its money went back to the card, or waits to: if the bank gives it back too, the student has it twice.

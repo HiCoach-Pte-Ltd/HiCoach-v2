@@ -92,7 +92,7 @@ module Packages
           minutes += taking?(dispute) ? take(dispute, purchase, batch, now) : -give_back(dispute, purchase, batch)
           cents += move_wallet(dispute, purchase, now)
         end
-        owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase, taking.map(&:opened_at).min) : 0
+        owed = taking.any? ? split(batch, now: now).owed_cents - never_sent_cents(purchase) : 0
         change, owing = owe(purchase, [ owed, 0 ].max)
         tell_coach(purchase, minutes, cents)
         tell_payer(purchase, taking.any?, minutes, change, owing)
@@ -109,10 +109,10 @@ module Packages
     end
 
     # What HiCoach gave back for a lesson that credit paid for (Disagreements::GiveBack) and that never reached the student:
-    # the bank gave it to them instead, so they don't owe that credit. Settled by hand before the bank took the payment, it did.
-    def self.never_sent_cents(purchase, taken_at)
-      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) || (_1.settled_at && _1.settled_at < taken_at) }
-              .sum(&:amount_cents)
+    # the bank gave it to them instead, so they don't owe that credit. One settled by hand did when staff said HiCoach paid it.
+    # shortcut: all of it or nothing, also when staff paid only what the bank's part left. Upgrade: keep how much they paid.
+    def self.never_sent_cents(purchase)
+      purchase.card_refunds.reject { _1.disagreement_id.nil? || %w[sent done].include?(_1.status) || _1.hicoach_paid }.sum(&:amount_cents)
     end
 
     # What the coach is told when a dispute they read of while it was open is lost (Payments::Chargeback).

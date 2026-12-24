@@ -174,8 +174,8 @@ module Disagreements
     end
 
     # The bank's dispute of the whole S$419.26, or how it ended.
-    def bank(status)
-      @fake.dispute_becomes("dst_1", intent_id: @purchase.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 41_926)
+    def bank(status, stage: "CHARGEBACK")
+      @fake.dispute_becomes("dst_1", intent_id: @purchase.intent_id, stage: stage, status: status, amount_cents: 41_926)
       Payments::Chargeback.new("dst_1", now: Time.current).call
     end
     def owed = @purchase.unpaid_charges.reload.reject(&:paid?).sum(&:amount_cents)
@@ -194,9 +194,43 @@ module Disagreements
       assert_equal "The bank gave Sarah S$419.26 of this payment back, which is all of it, so the S$134.05 isn't sent any more.",
                    Payments::Chargeback.why_no_refund(refunds.sole)
       travel 1.hour
-      Payments::SendRefund.by_hand!(refunds.sole, note: "The bank paid it.", by: staff, now: Time.current)
+      Payments::SendRefund.by_hand!(refunds.sole, note: "The bank paid it.", hicoach_paid: false, by: staff, now: Time.current)
       Packages::Chargeback.settle(@purchase.reload, now: Time.current)
       assert_equal 0, owed
+      assert_includes Packages::Chargeback.note(@purchase.reload.card_disputes.sole),
+                      "S$134.05 was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them"
+    end
+
+    test "HiCoach pays Sarah by PayNow while the bank's enquiry stays open, then the bank takes the whole package: Sarah has the hour twice, so owes it" do
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+      bank("CHALLENGED", stage: "RFI")
+      travel 1.hour
+      Payments::SendRefund.by_hand!(refunds.sole, note: "Paid by PayNow.", hicoach_paid: true, by: staff, now: Time.current)
+      assert_equal 0, owed
+      travel 1.hour
+      bank("REQUIRES_RESPONSE")
+      assert_equal 13_405, owed
+      assert_includes Packages::Chargeback.note(@purchase.reload.card_disputes.sole),
+                      "S$134.05 was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice"
+      bank("WON")
+      assert_equal 0, owed
+    end
+
+    test "HiCoach paid Sarah by PayNow, and staff say so only after the bank has the whole package: Sarah owes the hour from then" do
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+      bank("LOST")
+      travel 1.hour
+      assert_equal 0, owed
+      Payments::SendRefund.by_hand!(refunds.sole, note: "Paid by PayNow on Tuesday.", hicoach_paid: true, by: staff, now: Time.current)
+      assert_equal 13_405, owed
     end
 
     test "the bank gives the package's payment back to HiCoach: the refund that failed can be sent, and Sarah owes nothing" do

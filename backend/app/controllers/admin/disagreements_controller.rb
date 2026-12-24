@@ -82,10 +82,11 @@ module Admin
       redirect_to admin_disagreements_path, **refusal(e)
     end
 
-    # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
+    # POST /disagreements/refunds/:refund_id/by_hand {note, hicoach_paid: "yes" or "no"}: any of them, settled another way. Moves no money.
     def by_hand
       refund = CardRefund.find(params[:refund_id])
-      Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
+      Payments::SendRefund.by_hand!(refund, note: text_param(:note), hicoach_paid: { "yes" => true, "no" => false }[params[:hicoach_paid]],
+                                              by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
       redirect_to admin_disagreements_path, alert: e.message
