@@ -61,7 +61,14 @@ module Identity
       user.allowlisted_jwts.delete_all
     end
 
-    # The same, read from the database now: one small query, for where money is about to move or a
+    # Ends every sign-in of an account that stays open: the person signs in again. Call it holding a lock on the
+    # user's row. The live connections are the caller's to close (Chat::Live.cut), once this is saved.
+    def self.sign_out_everywhere!(user, now:)
+      user.update_columns(sign_ins_ended_at: now, updated_at: now)
+      user.allowlisted_jwts.end_all
+    end
+
+    # The same as refused?, read from the database now: one small query, for where money is about to move or a
     # job is about to act for the account. The user in hand may have been loaded before the account
     # was switched off: a job loads its batch first, and a request has the user it signed in with.
     # Uncached: a job, and a request, answer a query they have made before from memory until their

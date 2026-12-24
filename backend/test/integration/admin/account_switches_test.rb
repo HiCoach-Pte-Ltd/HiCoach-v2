@@ -26,16 +26,71 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       [ lisa, daniel ].each { _1.update!(whatsapp_number: number) }
       [ admin_student_path(lisa), admin_coach_path(daniel.coach_profile) ].sum("") { |path| get(path); page.squish }
     end
-    # Each page's Account section, Lisa's Booking and Daniel's "Remove this coach".
+    # Each page's Account section twice (a lost phone, and switching off), Lisa's Booking and Daniel's "Remove this coach".
     [ [ "+6591234567", "in WhatsApp", "by email" ], [ nil, "by email", "in WhatsApp" ] ].each do |number, how, not_how|
       words = read.call(number)
-      assert_equal 4, words.scan("tell them #{how}.").size, how
+      assert_equal 6, words.scan("tell them #{how}.").size, how
       assert_not_includes words, "tell them #{not_how}"
     end
     BookingStop.create!(user: lisa, stopped_by: users(:daniel), reason: "Two card disputes", stopped_at: Time.current)
     post admin_account_switch_path(lisa), params: { reason: "Asked to be shut out" }
     get admin_student_path(lisa)
     assert_equal 2, page.scan("Nobody is told: tell them by email.").size
+  end
+
+  test "a lost phone: Lisa is signed out in the app and in her browser, nothing of hers is cancelled, and she signs in again" do
+    phone, browser = Array.new(2) { open_session }
+    phone.post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
+    token = { "Authorization" => "Bearer #{phone.response.parsed_body["token"]}" }
+    browser.post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account" }
+    signed_in = lambda do
+      phone.get "/api/v1/student/account", headers: token
+      browser.get "/account/password"
+      [ phone.response.status, browser.response.body.include?("Current password") ]
+    end
+    assert_equal [ 200, true ], signed_in.call
+    before = lisa.reload.attributes.except("sign_ins_ended_at", "updated_at")
+    lessons = Lesson.order(:id).map(&:attributes)
+
+    sam = sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "section#account form[action='#{sign_out_admin_account_switch_path(lisa)}'][data-ask] button", "Sign out on every phone"
+    assert_no_difference -> { Notification.count } do
+      travel_to(t("2026-12-12 10:00")) { post sign_out_admin_account_switch_path(lisa) }
+    end
+    assert_equal "Lisa Moh is signed out on every phone. Nothing was cancelled.", flash[:notice]
+
+    assert_equal [ 401, false ], signed_in.call
+    assert_equal before, lisa.reload.attributes.except("sign_ins_ended_at", "updated_at")
+    assert_equal lessons, Lesson.order(:id).map(&:attributes)
+    get admin_student_path(lisa)
+    assert_select "section#account li", /Signed out on every phone by Sam Staff,\s+Sat 12 Dec 2026, 10:00 am/
+    post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
+    assert_response :success
+    assert_equal [ sam ], AccountSwitch.where(user: lisa, action: "signed_out").map(&:staff)
+  end
+
+  test "the page says who could still sign in on a lost phone, by how the person signs in" do
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "p#sign-out-does", /Forgot password\?/
+    lisa.update_columns(encrypted_password: "", google_uid: "g-lisa")
+    get admin_student_path(lisa)
+    assert_select "p#sign-out-does", /with the Google or Apple account on it\. Ask them to\s+lock or erase the phone first/
+  end
+
+  test "nobody signs themself out here, and a switched-off or closed account is signed out already" do
+    sam = sign_in_staff
+    Admin::AccountSwitches.off(lisa, reason: "Card fraud", by: sam, now: Time.current)
+    daniel.update_columns(closed_at: Time.current)
+    { lisa => "Lisa Moh's account is switched off, so it is signed out already.",
+      daniel => "Daniel Reyes's account is closed, so it is signed out already." }.each do |user, words|
+      post sign_out_admin_account_switch_path(user)
+      assert_equal words, flash[:alert]
+    end
+    error = assert_raises(Admin::Refused) { Admin::AccountSwitches.sign_out(sam, by: sam, now: Time.current) }
+    assert_match(/can't sign yourself out/, error.message)
+    assert_empty AccountSwitch.where(action: "signed_out")
   end
 
   test "staff switch Lisa's account off with a reason, her page says since when, and switching on lets her in again" do
