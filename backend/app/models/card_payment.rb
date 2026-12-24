@@ -34,6 +34,9 @@ class CardPayment < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate :for_one_thing
 
+  # Credit for weather waits until the lesson's money is there (Credits::AfterPayment).
+  after_save { Credits::AfterPayment.follow(lesson_id) if saved_change_to_status? && %w[held charged].include?(status) }
+
   scope :open, -> { where(status: OPEN_STATUSES) }
 
   def held? = status == "held"
