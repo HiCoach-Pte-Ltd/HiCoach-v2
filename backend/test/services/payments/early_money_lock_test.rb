@@ -94,6 +94,21 @@ class EarlyMoneyLockTest < ActiveSupport::TestCase
     end
   end
 
+  test "Mia takes the link back as Ben's press lets Ann's money go: Ann is told once that it came back" do
+    link_ann_paid
+    @answers = Queue.new
+    stopping(Payments::TakenEarly, :let_go, :ben) do |arrived, go_on|
+      bens = as(:ben) { confirm(ben) }
+      arrived.call
+      mias = as(:mia) { CoachLock.with(mia) { LessonLinks::Close.call(@link.first_lesson, kind: "link_withdrawn", now: now) } }
+      mias.join(15)
+      go_on.call
+      answers(bens, mias)
+    end
+    assert_equal [ "credited", [ [ "taken_early", 60, 60 ] ] ], [ early.status, credit ]
+    assert_equal 1, Notification.where(user: @ann, kind: "link_money_back").count
+  end
+
   # Ben's press has seen that the time is free and is letting Ann's money go, when Ann confirms.
   test "Ann confirms as Ben's press lets her money go: it pays for her lesson, and isn't credit" do
     link_ann_paid

@@ -27,22 +27,27 @@ module Payments
     # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
     # money. note: what they checked at Airwallex. One Airwallex never gave us can have been made and its answer lost, so
     # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
-    # twice. Raises Admin::Refused.
-    def self.by_hand!(refund, note:, by:, now:)
+    # twice. seen: what the page said of the student's bank when it was opened (Chargeback.why_no_refund, "" for nothing). Once
+    # that has changed, the refund can be the student's after all, so nothing is marked. Raises Admin::Refused.
+    def self.by_hand!(refund, note:, by:, now:, seen: nil)
       raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
       raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
 
-      to_settle(refund, by) { nil }
+      to_settle(refund, by, seen) { nil }
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
-      to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
+      to_settle(refund, by, seen) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
       ::Packages::PayBack.follow_up(refund)
       RefundedByHand.count_settled(refund)
       refund
     end
 
-    def self.to_settle(refund, by)
+    def self.to_settle(refund, by, seen)
       waiting(refund, by) do
-        raise Admin::Refused, Chargeback.why_no_refund(refund) unless Chargeback.can_settle?(refund)
+        why = Chargeback.why_no_refund(refund)
+        raise Admin::Refused, why unless Chargeback.can_settle?(refund)
+        unless seen.nil? || seen == why.to_s
+          raise Admin::Refused, "What this page says about the #{Copy.money(refund.amount_cents)} has changed since you opened it, so nothing was marked. Read it again below."
+        end
 
         yield
       end
@@ -90,6 +95,7 @@ module Payments
         # One that waits because money went back by hand: the student has money on their card already, so this would only
         # worry them. Staff look at it.
         tell_payer if @refund.failed? && !@refund.back_by_hand?
+        tell_sent if @refund.done?
       end
       ::Packages::PayBack.follow_up(@refund)
       @refund
@@ -97,13 +103,17 @@ module Payments
 
     # Records the refund Airwallex has for a failed one, if it has one.
     def look_for_it
-      @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+      @refund.with_lock do
+        record(find) if @refund.failed? && !@refund.settled_by_hand?
+        # No later run looks at one that is done.
+        tell_sent if @refund.done?
+      end
       ::Packages::PayBack.follow_up(@refund)
     end
 
     private
 
-    # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
+    # Who paid is told when the money doesn't go back, whatever it was for, and a lesson's coach too: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
@@ -111,10 +121,26 @@ module Payments
       return if @refund.card_payment && !lesson&.disagreement&.decided?
       return if ::Packages::PayBack.says_why?(@refund)
 
-      payer = (lesson || @refund.paid).payer
-      return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+      tell_once((lesson || @refund.paid).payer, "refund_failed")
+      # The bank has that payment: the coach reads of the dispute, and HiCoach doesn't send this.
+      return if @refund.failure_reason == DISPUTED
 
-      Notify.record(user: payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
+      coach = lesson&.coach_profile&.user
+      tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
+    end
+
+    # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").
+    def tell_sent
+      payer = @refund.lesson&.payer || @refund.paid.payer
+      tell_once(payer, "refund_sent", amount_cents: @refund.amount_cents) if !@refund.class_month && told?(payer, "refund_failed")
+    end
+
+    def told?(user, kind) = Notification.where(user: user, kind: kind).exists?([ "data->>'refund_id' = ?", @refund.id ])
+
+    def tell_once(user, kind, **data)
+      return if told?(user, kind)
+
+      Notify.record(user: user, kind: kind, lesson: @refund.lesson, data: { refund_id: @refund.id, **data })
     end
 
     def intent_id = @refund.intent_id

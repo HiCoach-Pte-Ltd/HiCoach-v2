@@ -243,8 +243,8 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson that is cancelled because its payer's card didn't move from the old app, or did and was declined
-    # (Payments::CardGrace.needs_card_by), or one that is never cancelled for it (paid_at_once) and has no card that can
+    # A lesson that is cancelled because its payer has no card, or a moved one that was declined
+    # (Payments::CardGrace.needs_card_by), or one that is never cancelled for it (paid_at_once?) and has no card that can
     # pay: what to do. nil for the other parent.
     def add_card_line
       return if other_payer
@@ -474,9 +474,14 @@ module Student
     # How a past lesson was paid (PaymentLine); nil for one still to come.
     def payment_line = @payment_line ||= (PaymentLine.new(@lesson, @user).call if past?)
 
-    # What a lesson the coach didn't come to costs, and the credit that came back: here and in its notice.
+    # What a lesson the coach didn't come to costs, and the credit that came back: here and in its notice. Never that
+    # nothing is charged when a charge's answer was lost; nothing about the card once staff have settled that.
     def no_show_money
       cancellation = @lesson.cancellation
+      if cancellation && (still_checking? || CardPayment.taken_and_settled?(@lesson))
+        return [ (CardPayment::STILL_CHECKING if still_checking?), credit_back(cancellation) ].compact.join(" ")
+      end
+
       @lesson.paid_in_old_app || !cancellation ? Copy.no_show_money(@lesson) : not_charged(cancellation)
     end
 
@@ -510,7 +515,7 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{no_show_money}"
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{no_show_money}".strip
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
       when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE

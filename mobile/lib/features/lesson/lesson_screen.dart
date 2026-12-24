@@ -23,6 +23,7 @@ import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
@@ -1030,7 +1031,7 @@ class _Facts extends StatelessWidget {
                         null
                 ? TextButton(
                     onPressed: onChangeWaiver,
-                    child: const Text(
+                    child: const HcWholeWords(
                       'Change',
                       semanticsLabel: 'Change credit given back',
                     ),
@@ -1188,7 +1189,10 @@ class _NoteRow extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+                  HcWholeWords(
+                    text,
+                    style: HiCoachText.label.copyWith(color: c.ink),
+                  ),
                 ],
               ),
             ),

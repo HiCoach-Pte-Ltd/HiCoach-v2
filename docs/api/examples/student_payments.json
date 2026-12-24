@@ -1,0 +1,21 @@
+{
+  "title": "Payments",
+  "payer_line": "Paid by Lisa Moh",
+  "hint": "Each payment is on the day it was taken or sent back. Your bank can show it a few days later. Money held for a coming lesson isn't here until it is taken.",
+  "none_line": null,
+  "old_app_line": "What you paid in the old app isn't here.",
+  "print_line": "To print or save this, open hicoach.app/account/payments on a computer.",
+  "year": 2026,
+  "other_years": [2025],
+  "months": [
+    {
+      "name": "December 2026",
+      "total_line": "Total S$785",
+      "ways_line": "S$80 by card, S$705 by PayNow",
+      "payments": [
+        { "day": "Wed 9 Dec", "title": "10 hours of tennis with Daniel", "who": null, "lines": ["PayNow"], "amount": "S$705" },
+        { "day": "Tue 8 Dec", "title": "Tennis with Daniel", "who": "Chloe", "lines": ["Lesson on Tue 8 Dec, 9:00 am", "Visa ending 4242"], "amount": "S$80" }
+      ]
+    }
+  ]
+}

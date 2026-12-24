@@ -55,6 +55,7 @@ module Copy
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
     # not_reportable, for a student's report (Weather::StudentReport)
     "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
+    "student_class_not_reportable" => "Weather can be reported once for a class, from 1.5 hours before it starts until it ends.",
     # not_waiting, for the coach's answer to a student's weather report
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
@@ -122,6 +123,7 @@ module Copy
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
     "class_over" => "This class is over or was cancelled, so it can't be changed now.",
+    "class_change_too_late" => "The class ends before then, so no class would have the new price or place.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
@@ -144,6 +146,8 @@ module Copy
     "class_payment_owed" => "#{OWES} Pay it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
+    "price_scope" => "Only one lesson's price can be lowered at a time. Pick this lesson only.",
+    "price_fixed" => "The price of this lesson can't be changed now.",
     "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
     # Editing a lesson's details
     "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
@@ -298,6 +302,7 @@ module Copy
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
+    "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
@@ -485,6 +490,11 @@ module Copy
     payer = first_name(lesson.payer.name)
     "This place has a #{money(cents)} distance charge, which is always paid by card, and #{payer} has no saved card. " \
       "Ask #{payer} to add a card in HiCoach, then change the place."
+  end
+
+  # A price for one booked lesson that isn't lower than its own, or is under the lowest there is (Lessons::LowerPrice).
+  def self.price_lower(lesson, lowest_cents)
+    "This lesson is #{money(lesson.rate_cents)} an hour, and its price can only go down. Set it from #{money(lowest_cents)} to #{money(lesson.rate_cents)}."
   end
 
   # Before the coach saves a new place (Lessons::EditDetails#charge_line): "This place has a S$30 distance charge. It

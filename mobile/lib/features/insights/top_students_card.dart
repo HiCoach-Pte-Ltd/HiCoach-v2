@@ -10,6 +10,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/whole_text.dart';
 import 'earnings_models.dart';
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
@@ -239,10 +240,9 @@ class _Pie extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
+                            child: HcWholeWords(
                               row.name,
                               maxLines: large ? null : 1,
-                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(color: c.ink),
                             ),
                           ),

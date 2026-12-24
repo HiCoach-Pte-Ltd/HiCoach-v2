@@ -62,7 +62,8 @@ module Payments
 
     def intent(id)
       check!
-      @intents.fetch(id) { raise Unavailable.new("no such payment", code: "resource_not_found", status: 404) }
+      intent = @intents.fetch(id) { raise Unavailable.new("no such payment", code: "resource_not_found", status: 404) }
+      intent.status == "SUCCEEDED" ? intent.with(captured_cents: @captured.to_h.fetch(id, intent.amount_cents)) : intent
     end
 
     def consent(id)
@@ -145,11 +146,11 @@ module Payments
     def held = @intents.values.select { _1.status == "REQUIRES_CAPTURE" }.map { [ _1.id, _1.amount_cents ] }
 
     # captured: [intent id, amount in cents] for each hold the money was taken from. One already taken counts as taken
-    # and takes nothing more, as at Airwallex.
+    # and takes nothing more, as at Airwallex: all that was held, unless HiCoach's own try took it (captured).
     def capture(intent_id, amount_cents)
       check!
       intent = @intents.fetch(intent_id)
-      return if intent.status == "SUCCEEDED"
+      return @captured.to_h.fetch(intent_id, intent.amount_cents) if intent.status == "SUCCEEDED"
       raise Unavailable, "nothing is held" unless intent.status == "REQUIRES_CAPTURE"
       raise Unavailable, "more than was held" if amount_cents > intent.amount_cents
 

@@ -7,10 +7,12 @@ module GroupClasses
   # started it cancelled late, only they are charged (GiveUp). Safe to call again: a place already
   # charged or owed for is left alone. A place whose payer's account is switched off isn't charged
   # (Identity::Access.check_payer!): the others are, and the class is settled, that place with it,
-  # once the account is switched on again. So does a place whose student reported that the coach didn't show up,
-  # until that is settled (NoShows); accepted, it has nothing to pay. A place with nothing to pay has its hold let go whoever's
+  # once the account is switched on again. While a student's report that the coach didn't show up waits, nobody
+  # is charged (NoShows); accepted, no place has anything to pay. Nor while a student's weather report waits: its
+  # answer sets what everybody pays (Weather::AnswerStudentReport). A place with nothing to pay has its hold let go whoever's
   # account is off: letting a hold go is never a charge. A place that fails for a reason nobody expected is reported and
   # waits for the next call too, so that one student's trouble never leaves the coach unpaid for the others.
+  # A class that may not have been held waits for staff (WasHeld).
   class Settle
     def initialize(group_class, now:)
       @class = group_class
@@ -21,9 +23,14 @@ module GroupClasses
     # money was taken early): once every other place is done, so one never keeps the others' money held or not charged.
     # Those done stay done and the next call carries on.
     def call
+      # As it is now, not as the caller read it: the answer to a report changes the price. The class again after the reports,
+      # so an answer that comes between the two is seen.
+      return if NoShowReport.waiting.exists?(group_class_place: @class.places) || @class.reload.waiting_weather_report
+      return if WasHeld.unknown?(@class.reload)
+
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       refused = nil
-      waiting = places.where(monthly: false).includes(:payer, :no_show_report).order(:created_at, :id).reject do |place|
+      waiting = places.where(monthly: false).includes(:payer).order(:created_at, :id).reject do |place|
         finish(place)
       rescue Payments::Unavailable => e
         refused ||= e
@@ -42,10 +49,9 @@ module GroupClasses
     end
 
     # True once nothing more is to do for the place; false for one that waits for its payer's account
-    # to be switched on again, or for an answer to a report that the coach didn't show up, or that failed.
+    # to be switched on again, or that failed.
     def finish(place)
       return true if settled?(place)
-      return false if place.no_show_report&.waiting?
 
       # Weather stopped it before anything was played, or the coach didn't show up.
       if Price.place_cents(place).zero?

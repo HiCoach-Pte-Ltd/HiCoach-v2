@@ -86,7 +86,7 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
   test "a payment and a saved card are read from Airwallex's answers" do
     @replies.push(signed_in,
                   reply(200, id: "int_1", status: "SUCCEEDED", customer_id: "cus_1", payment_consent_id: "cst_1", amount: 0),
-                  reply(200, id: "int_2", status: "SUCCEEDED", customer_id: "cus_1", amount: 80.5,
+                  reply(200, id: "int_2", status: "SUCCEEDED", customer_id: "cus_1", amount: 80.5, captured_amount: 40.25,
                              latest_payment_attempt: { payment_consent_id: "cst_2",
                                                        payment_method: { card: { issuer_country_code: "us" } } }),
                   reply(200, id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant",
@@ -99,6 +99,8 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
     later = @gateway.intent("int_2")
     assert_equal [ "cst_2", 8050 ], [ later.consent_id, later.amount_cents ]
+    # What was taken of it, when Airwallex says.
+    assert_equal [ nil, 4025 ], [ intent.captured_cents, later.captured_cents ]
     # Where the card was issued, when Airwallex says.
     assert_equal [ nil, "US" ], [ intent.issuer_country, later.issuer_country ]
 
@@ -256,7 +258,10 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
 
     @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "SUCCEEDED"))
-    assert_nil @gateway.capture("int_9", 7628)
+    assert_nil @gateway.capture("int_9", 7628), "it doesn't say how much was taken"
+
+    @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "SUCCEEDED", amount: 160, captured_amount: 80.5))
+    assert_equal 8050, @gateway.capture("int_9", 7628), "what was taken, not what was held"
 
     @replies.push(reply(400, code: "invalid_status_for_operation"), reply(200, id: "int_9", status: "CANCELLED"))
     assert_raises(Payments::Unavailable) { @gateway.capture("int_9", 7628) }
@@ -279,6 +284,18 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal %w[dst_1 dst_2], @gateway.disputes_changed_since(t("2026-12-09 08:45"))
     assert_equal "/api/v1/pa/payment_disputes?from_updated_at=2026-12-09T00:45:00Z&size=1000", @requests.last.path
     assert_empty @gateway.disputes_changed_since(t("2026-12-09 08:45"))
+  end
+
+  test "half a list of disputes isn't read as if the rest weren't there" do
+    full = Array.new(1000) { { id: "dst_#{_1}" } }
+    @replies.push(signed_in, reply(200, {}), reply(200, items: nil), reply(200, items: full), reply(200, items: full.drop(1)))
+    3.times { assert_raises(Payments::Unavailable) { @gateway.disputes_changed_since(t("2026-12-09 08:45")) } }
+    assert_equal 999, @gateway.disputes_changed_since(t("2026-12-09 08:45")).size
+  end
+
+  test "a dispute without an id in the list is nil, beside the others" do
+    @replies.push(signed_in, reply(200, items: [ { id: "dst_1" }, {}, { id: "" }, nil, { id: "dst_2" } ]))
+    assert_equal [ "dst_1", nil, nil, nil, "dst_2" ], @gateway.disputes_changed_since(t("2026-12-09 08:45"))
   end
 
   test "a dispute is read with its payment, stage, amount and the date to answer by" do

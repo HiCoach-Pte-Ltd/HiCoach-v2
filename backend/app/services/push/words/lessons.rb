@@ -136,12 +136,21 @@ module Push
       end
 
       def weather_report_declined
-        return unless @lesson
+        return class_weather_report_declined unless @lesson
 
         outcome = Student::LessonPage.new(@lesson, user, now: Time.current).declined_outcome
         later = " #{Disagreements::Page.later_line}" unless Time.current < @lesson.starts_at
         [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
                                          "so #{outcome}.#{later}", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The same in a group class. A yes is told to everybody in it, as the class's own notice (Weather::AnswerStudentReport).
+      def class_weather_report_declined
+        report = class_place&.student_weather_report or return
+        outcome = GroupClasses::StudentWeatherWords.new(report, now: Time.current).declined_outcome
+        wrong = " #{GroupClasses::NoShowWords.wrong_line}" unless Time.current < class_starts
+        [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{class_title} on #{Copy.day(class_starts)}, " \
+                                         "so #{outcome}.#{wrong}", class_screen ]
       end
 
       # A report that the coach didn't show up.
@@ -168,7 +177,7 @@ module Push
         unless coach?
           money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}".strip, "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
@@ -188,15 +197,20 @@ module Push
 
       # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
       def class_no_show_accepted
-        report = class_place&.no_show_report or return
-        words = GroupClasses::NoShowWords.new(report)
+        return unless class_place
+
+        words = GroupClasses::NoShowWords.about(class_place)
+        title = "No-show report accepted"
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line("#{class_title} on #{Copy.day_time(class_starts)}")}."
         else
-          late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+          # Someone who reported nothing isn't told of a report.
+          reported = class_place.no_show_report&.accepted?
+          title = "#{coach_first} didn't show up" unless reported
+          late = "#{coach_first} didn't answer in time. " if reported && !@data["answered"]
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
         end
-        [ "No-show report accepted", said, class_screen ]
+        [ title, said, class_screen ]
       end
 
       def class_no_show_declined
@@ -245,6 +259,24 @@ module Push
 
         said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
         [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]
+      end
+
+      # Staff's next try for it went through (Payments::SendRefund.tell_sent).
+      def refund_sent
+        shows = "It can take a few days to show."
+        if @lesson
+          return [ "Refund sent", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} was sent back to your card " \
+                                  "after all. #{shows}", disagreement_screen ]
+        end
+
+        bought = CardRefund.find_by(id: @data["refund_id"])&.package_purchase or return
+        [ "Refund sent", "#{package_refund(bought, @data.fetch('amount_cents'))} was sent back to the #{package_paid_from(bought)} after all. #{shows}", "/my/packages" ]
+      end
+
+      # refund_failed for the coach: what HiCoach decided is off their wallet already.
+      def student_refund_failed
+        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{Copy.money(@data.fetch('amount_cents'))} couldn't be sent back to " \
+                                      "#{payer}'s card yet. HiCoach sorts that out. Nothing more comes off your wallet for it.", lesson_screen ] if @lesson
       end
 
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"

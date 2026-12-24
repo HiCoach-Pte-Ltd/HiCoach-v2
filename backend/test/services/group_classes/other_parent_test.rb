@@ -37,7 +37,11 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     travel_to(at) { GroupClasses::Leave.new(group_class, user, learner_id: chloe.id, scope: scope, now: at).call }
   end
 
-  def run_job(at) = travel_to(at) { ClassPaymentsJob.perform_now }
+  # The check for too few students isn't what is tried here: it counts as done.
+  def run_job(at)
+    GroupClass.where(night_checked_at: nil).update_all(night_checked_at: now)
+    travel_to(at) { ClassPaymentsJob.perform_now }
+  end
   def week(date) = @series.group_classes.find_by!(starts_at: t("#{date} 08:00"))
   def member = @series.members.find_by!(learner: chloe)
 
@@ -776,9 +780,9 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       place.card_payments.where(status: "held").update_all(status: "released")
       travel_to(t("2026-12-22 08:00")) { GroupClasses::PlaceLost.new(place, now: Time.current).call }
       told = Notification.where(kind: "class_place_lost")
-      assert_equal [ 6000, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
+      assert_equal [ nil, nil ], [ lisa, coach.user ].map { told.find_by!(user: _1).data["taken_cents"] }
       mail = Emails::UrgentClass.new(told.find_by!(user: lisa)).message.lines.join(" ")
-      assert_includes mail, "But S$60 was taken from your card for it. HiCoach is sorting it out."
+      assert_includes mail, "The S$60 already taken from your card goes back to it."
       assert_not_includes mail, "Nothing was charged"
     end
   end
@@ -789,7 +793,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       add_chloe(lisa, to: week("2026-12-23"), at: t("2026-12-17 10:11"))
       give_up(lisa, week("2026-12-23"), at: t("2026-12-17 10:12"))
       line = -> { Student::PaymentLine.new(week("2026-12-23").places.find_by!(learner: chloe), lisa).call }
-      assert_equal "HiCoach is still checking the payment", line.call
+      assert_equal "The S$60 already taken from your card goes back to it", line.call
       LeftOverPayment.sole.update!(settled_at: Time.current)
       assert_nil line.call
     end
@@ -805,7 +809,8 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
         [ "2026-12-17 10:15", "2026-12-22 08:00", "2026-12-22 19:00" ].each { run_job(t(_1)) }
         assert_equal name, payers["23 Dec"]
         assert_equal [ [ name, "23 Dec" ] ], holds
-        assert_equal [ 1, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
+        # It was hers from before, so it goes back to her, once (M127).
+        assert_equal [ 1, 0, [ [ lisa, 6000 ] ] ], [ fake.held.size, LeftOverPayment.open.count, CardRefund.all.map { [ _1.card_payment.payer, _1.amount_cents ] } ]
       end
     end
   end

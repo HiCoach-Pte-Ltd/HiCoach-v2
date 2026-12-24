@@ -1,0 +1,26 @@
+<% coach = @dispute.coach_profile.user.name %>
+<% content_for :title, "Refund for a bank's enquiry" %>
+<p class="admin-back"><%= link_to "← Disputes", admin_disputes_path %></p>
+<h1 class="admin-title">Which refund was for the bank's enquiry?</h1>
+<p class="admin-hint"><%= @dispute.payer.name %>'s bank asked about <%= Copy.money(@dispute.amount_cents) %> paid to <%= coach %>, and HiCoach
+  accepted. HiCoach didn't send these refunds of that payment itself, and it can't tell what each was for.<%= " #{Copy.money(@dispute.refunded_cents)} is recorded already." if @dispute.refunded_cents.positive? %></p>
+<%= form_with url: record_refund_admin_dispute_path(@dispute), method: :post, class: "admin-stack-form" do %>
+  <fieldset class="admin-field">
+    <legend class="admin-label">Tick only what was refunded for the enquiry</legend>
+    <% @refunds.each do |made| %>
+      <label><input type="checkbox" name="refund_ids[]" value="<%= made.refund.id %>"> <%= Copy.money(made.amount_cents) %>, <%= sg_time(made.made_at) %> (<%= made.refund.id %>)</label>
+    <% end %>
+  </fieldset>
+  <p class="admin-hint">What you tick comes off <%= coach %>'s wallet once. This can't be undone. Leave out a refund made for anything
+    else, such as a report about the lesson. If one is for more than the bank asked about, all of it comes off. If you aren't sure,
+    ask Joshua first.</p>
+  <% if (stands_in = Payments::Chargeback.to_stand_in_for(@dispute.card_payment)).positive? %>
+    <p class="admin-hint">HiCoach's own refund didn't go through, but <%= Copy.money(stands_in) %> of it is off the wallet already. That much isn't
+      taken a second time for a refund made after it was decided.</p>
+  <% end %>
+  <% @dispute.card_payment.card_refunds.select(&:settled_by_hand?).each do |refund| %>
+    <p class="admin-hint"><%= Copy.money(refund.amount_cents) %> of HiCoach's own was settled by hand: "<%= refund.settled_note %>" It is off the wallet
+      already. Don't tick the refund that settled it, if it is here.</p>
+  <% end %>
+  <button type="submit" class="admin-button">Record the refund</button>
+<% end %>

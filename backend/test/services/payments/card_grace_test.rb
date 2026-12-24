@@ -130,18 +130,32 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
-  test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
+  test "someone whose first lesson is months after the move is asked once it is 6 days away, then daily, and keeps it with a card" do
     travel_to(now)
-    moved
-    inside = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 08:00"), ends_at: t("2027-01-01 09:00"))
-    assert_empty Payments::CardGrace.never_asked([ inside ])
-    later = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-01 09:00"), ends_at: t("2027-01-01 10:00"))
-    assert_equal [ sarah.id ], Payments::CardGrace.never_asked([ later ])
-    assert_empty Payments::CardGrace.never_asked([ inside, later ])
+    moved(at: now - 90.days)
+    kept, lost = [ 16, 17 ].map { lesson_on(_1) }
+    with_payments do
+      run_at(t("2026-12-10 09:55"))
+      assert_empty told
+      run_at(t("2026-12-10 10:00"))
+      assert_equal "Add your card to keep your lesson on Wed 16 Dec", told.sole.title
+      assert_equal [ kept.id ].to_set, Payments::CardGrace.missing_ids([ kept, lost ], now: t("2026-12-10 10:00"))
+      run_at(t("2026-12-11 10:00"))
+      assert_equal "Add your card for 2 lessons", told.last.title
 
-    inside.destroy!
-    with_payments { run_at(t("2026-12-26 09:01")) }
-    assert_empty Notification.where(kind: "lesson_card_missing")
+      # Airwallex ends the permission of the card they added: the words no longer blame the move.
+      run_at(t("2026-12-12 09:00"))
+      travel_to(t("2026-12-12 09:30"))
+      give_card(sarah).update!(status: "disabled")
+      run_at(t("2026-12-12 10:00"))
+      assert_match(/\AYour saved card can't be used any more\. These lessons need one:/, told.last.body)
+
+      give_card(sarah)
+      run_at(t("2026-12-12 10:05"))
+      assert_equal %w[held held], [ kept, lost ].map { _1.card_payments.sole.status }
+      run_at(t("2026-12-13 10:00"))
+    end
+    assert_equal 3, told.count
   end
 
   test "the notice says what to do and by when, on the phone and by email, even with a phone the push reaches" do
@@ -312,18 +326,6 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal [ true ], cards.map { _1[:card_missing] }
   end
 
-  test "after the 2 weeks a lesson not yet reminded gets none, and one already reminded keeps getting them" do
-    moved(at: now - 14.days)
-    booked
-    with_payments { run_at(now) }
-    assert_empty reminders
-    assert_not card_missing?(now)
-
-    Notification.create!(user: sarah, lesson: booked, kind: "lesson_card_missing", channel: "in_app", created_at: now - 1.day)
-    with_payments { run_at(t("2026-12-12 10:00")) }
-    assert_equal 2, reminders.count
-  end
-
   # A card that came over from the old app and is declined in the 2 weeks (Joshua, M122).
   def moved_card(at: now)
     moved(at: at)
@@ -491,7 +493,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_empty reminders
   end
 
-  # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
+  # A lesson that came over as booked, starting less than 2 days after the import.
   def soon(starts_at = t("2026-12-13 07:00"))
     @booked ||= create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour).tap do |lesson|
       moved
@@ -504,7 +506,25 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
   def student_page(at = now) = Student::LessonPage.new(soon.reload, sarah, now: at)
   def goes_ahead = "The lesson goes ahead, and you're paid once the money arrives."
 
-  test "a lesson that starts within a day of the import isn't cancelled: its payer is asked to pay at once" do
+  test "a card they added here stopped: the words don't blame the move, for a lesson that goes ahead too" do
+    soon
+    give_card(sarah).update!(status: "disabled")
+    with_payments do
+      run_at(now)
+      assert_equal "Your saved card can't be used any more, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
+                   "The lesson goes ahead. Add your card now, and S$80 is taken when it ends.", reminders.sole.body
+    end
+  end
+
+  test "the same in one notice for several lessons, when the soonest is one that goes ahead" do
+    soon
+    lesson_on(16)
+    give_card(sarah).update!(status: "disabled")
+    with_payments { run_at(now) }
+    assert_match(/\AYour saved card can't be used any more\. These lessons need one:/, told.sole.body)
+  end
+
+  test "a lesson that starts within 2 days of the import isn't cancelled: its payer is asked to pay at once" do
     soon
     with_payments do
       2.times { run_at(now) }
@@ -679,26 +699,31 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "needs_approval", soon.reload.unpaid_charge.reason
   end
 
-  test "exactly 24 hours after the import is within the day; a minute more is not" do
-    soon(now + 24.hours)
-    with_payments { run_at(now) }
-    assert_equal "confirmed", soon.reload.status
+  test "exactly 48 hours after the import is within the 2 days; a minute more is not" do
+    soon(now + 48.hours)
+    with_payments do
+      # Its hold's deadline comes and goes a day later, with no card and the free cancellation over.
+      [ now, now + 24.hours, now + 25.hours ].each { run_at(_1) }
+      assert_equal "confirmed", soon.reload.status
+      charge_at(now + 49.hours + 5.minutes)
+    end
+    assert_equal UnpaidCharge::NO_CARD, soon.reload.unpaid_charge.reason
 
     @booked = nil
     V1Import.delete_all
     Lesson.where(learner: learners(:sarah_koh), status: "confirmed").destroy_all
-    soon(now + 24.hours + 1.minute)
+    soon(now + 48.hours + 1.minute)
     with_payments do
       run_at(now)
       assert_match "or the lesson is cancelled.", reminders.sole.body
       assert_equal "Remind Sarah Koh to add a card. Without one the lesson is cancelled.", note[:card_missing_line]
-      run_at(now + 1.minute)
+      run_at(now + 24.hours + 1.minute)
     end
     assert_equal "failed_hold", soon.reload.cancellation.reason
   end
 
-  test "moved in v2 to another time within the 24 hours, the last included, it still goes ahead" do
-    [ t("2026-12-13 08:00"), now + 24.hours ].each do |time|
+  test "moved in v2 to another time within the 48 hours, the last included, it still goes ahead" do
+    [ t("2026-12-13 08:00"), now + 48.hours ].each do |time|
       soon
       with_payments do
         run_at(now)
@@ -715,11 +740,11 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
-  test "moved in v2 to a minute past the 24 hours it keeps the usual rule" do
+  test "moved in v2 to a minute past the 48 hours it keeps the usual rule" do
     soon
     with_payments do
-      travel_to(now) { soon.move_to!(now + 24.hours + 1.minute, now + 25.hours) }
-      run_at(now + 2.minutes)
+      travel_to(now) { soon.move_to!(now + 48.hours + 1.minute, now + 49.hours) }
+      run_at(now + 24.hours + 2.minutes)
     end
     assert_equal "failed_hold", soon.reload.cancellation.reason
   end

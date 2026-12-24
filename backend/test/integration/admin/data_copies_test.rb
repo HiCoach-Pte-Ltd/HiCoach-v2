@@ -71,6 +71,7 @@ class AdminDataCopiesTest < ActionDispatch::IntegrationTest
       assert_not_includes file, theirs
     end
     assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Thu 10 Dec 2026, 10:00 to 11:00 am", "Somebody else", "Tennis", "Completed" ]
+    assert_empty rows(Nokogiri::HTML(response.body), "Your lessons").select { _1.first.start_with?("Fri 11 Dec") }, "Alex's lesson, without a name"
     assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Wed 9 Dec 2026, 10:00 to 11:00 am", "Chloe", "Tennis", "Cancelled: by the coach" ]
   end
 
