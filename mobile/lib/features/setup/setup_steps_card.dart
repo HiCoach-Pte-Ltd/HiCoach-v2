@@ -91,6 +91,7 @@ class SetupStepsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HcLabelAndValue(
+            oneStop: false,
             gap: 0,
             crossAxisAlignment: CrossAxisAlignment.baseline,
             label: Semantics(
@@ -132,29 +133,22 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      label: 'Setup steps done',
-      value: '$done of $total',
-      child: ExcludeSemantics(
-        child: Row(
-          spacing: HiCoachShape.space4,
-          children: [
-            for (var i = 0; i < total; i++)
-              Expanded(
-                child: Container(
-                  key: i < done ? const ValueKey('setup-bar-done') : null,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i < done ? c.emerald600 : c.emerald200,
-                    borderRadius: BorderRadius.circular(
-                      HiCoachShape.radiusPill,
-                    ),
-                  ),
-                ),
+    // Says nothing to a screen reader: "2 of 6 done" stands above it.
+    return Row(
+      spacing: HiCoachShape.space4,
+      children: [
+        for (var i = 0; i < total; i++)
+          Expanded(
+            child: Container(
+              key: i < done ? const ValueKey('setup-bar-done') : null,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i < done ? c.emerald600 : c.emerald200,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+      ],
     );
   }
 }

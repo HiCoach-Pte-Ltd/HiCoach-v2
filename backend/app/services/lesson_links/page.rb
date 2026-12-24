@@ -4,7 +4,8 @@ module LessonLinks
   #   waiting        open: the lesson and its price; sign in, then accept (Confirm) or decline (Decline)
   #   yours          open, seen by the coach who sent it (who can't confirm it: issue #250)
   #   other_account  open, but for another account (the coach picked another student, or someone
-  #                  else claimed it); sign out to switch
+  #                  else claimed it); sign out to switch. Without the child's name and the place, but for a
+  #                  parent of the child (whose?)
   #   confirmed      booked: the booking details, for the account it's for
   #   booked         booked, seen by anyone else (no details)
   #   taken          another booking took the time: the coach's booking page, to pick a new time
@@ -96,7 +97,12 @@ module LessonLinks
 
     # Under the heading, beside the coach's photo: the coach, and which lesson while its details show.
     def about = coach_name
-    def who_line = (Coach::LessonDetailLines.title(@lesson) if details?)
+    # The coach's own title can hold the child's name ("Chloe's serve"), so a stranger reads the sport.
+    def who_line
+      return unless details?
+
+      whose? ? Coach::LessonDetailLines.title(@lesson) : "#{@lesson.sport.name} lesson"
+    end
 
     # The lesson's details show while it is open, or booked for this login.
     def details? = %i[waiting yours other_account confirmed].include?(state)
@@ -125,14 +131,19 @@ module LessonLinks
       @other_parent = self.class.other_parent(@link, @lesson, @user)&.then { Copy.first_name(_1.name) }
     end
 
+    # Whether whose lesson it is and where may be read (P30). Not by someone signed in to an account it isn't for,
+    # unless they are the child's parent too, who sees all of the child's lessons. Signed out they may: the one it was
+    # sent to often opens it before signing in.
+    def whose? = state != :other_account || Family.member?(@user, @lesson)
+
     # Label and value pairs for the lesson.
     def rows
       [
         [ "When", when_line ],
         [ "Length", Copy.duration(@lesson.duration_minutes) ],
-        [ "Place", place_line ],
+        ([ "Place", place_line ] if whose?),
         ([ "Court", court_line ] if court_line),
-        ([ "For", @lesson.learner.name ] if child_named?),
+        ([ "For", @lesson.learner.name ] if child_named? && whose?),
         [ "Price", price_line ]
       ].compact
     end
@@ -207,7 +218,7 @@ module LessonLinks
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book it"
+      when "student" then other_parent ? "#{other_parent} books it" : "You book it"
       when "coach" then "#{coach_first_name} books it"
       end
     end
@@ -227,7 +238,7 @@ module LessonLinks
     # the lesson and a S$30 distance charge, because the place is 5 km or more from where Daniel's
     # trips start. It isn't charged if the lesson is cancelled."
     def surcharge_line
-      return unless @lesson.surcharge_cents.positive?
+      return unless @lesson.surcharge_cents.positive? && whose?
 
       "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(@lesson.surcharge_cents)} distance charge, " \
         "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}. " +
@@ -266,25 +277,24 @@ module LessonLinks
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = rest.card_cents
 
-    # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
-    def card_needed? = self.class.card_needed?(@lesson, @now, @user)
+    # While payments are on, a lesson with a part to pay by card needs a saved card to confirm. The credit of the login
+    # confirming pays first. Not a lesson that money already taken from them pays for: nothing more is asked of a card,
+    # also when it is cancelled late. A weekly lesson needs the card whatever money or credit there is: they run out and
+    # the lessons go on.
+    def card_needed?
+      return false if !Payments.on? || (pays_early? && @link.recurring_series.nil?)
+      return @lesson.fee.charge_cents(@lesson.price_cents + @lesson.surcharge_cents).positive? if @lesson.recurring_series_id
 
-    # user: the login confirming, whose credit with the coach pays first. A weekly lesson needs the
-    # card whatever credit there is: the credit runs out and the lessons go on.
-    def self.card_needed?(lesson, now, user = nil)
-      return false unless Payments.on?
-      return lesson.fee.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
-
-      Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
+      rest.card_cents.positive?
     end
 
-    # The card named beside the price; not for a lesson whose money has been taken from it already.
-    def paying_card = (card if card_needed? && !(pays_early? && @link.recurring_series.nil?))
+    # The card named beside the price.
+    def paying_card = (card if card_needed?)
 
     # The signed-in person's card, when it can still be charged.
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
-    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add it.".freeze
+    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add your card.".freeze
     def card_missing? = card_needed? && !@user.nil? && card.nil?
 
     # A login HiCoach's staff stopped from booking (BookingStop).
@@ -315,6 +325,7 @@ module LessonLinks
 
     # The place picked so far, with its address; nil before one is picked.
     def picked_place = (@lesson.place if needs_place?)
+    def picked_place_name = (@lesson.location_name if picked_place)
     PLACE_LABEL = "Where would you like the lesson?".freeze
     def types_place? = needs_place? && !place_search? && picked_place.nil?
 

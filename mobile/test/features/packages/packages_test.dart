@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey, SystemChannels;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
     show packageLiveDelay;
 import 'package:hi_coach/features/packages/package_models.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
 import '../../support/button_look.dart';
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
@@ -343,7 +345,10 @@ void main() {
         },
       ),
     );
-    expect(find.textContaining('No packages yet.'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No packages yet'),
+      findsOneWidget,
+    );
     expect(find.text('Add a package'), findsOneWidget);
   });
 
@@ -360,7 +365,10 @@ void main() {
       ),
     );
     expect(
-      find.text('Add the sport you teach first, then its packages.'),
+      find.widgetWithText(
+        HcEmptyStateCard,
+        'Add the sport you teach first, then its packages.',
+      ),
       findsOneWidget,
     );
     expect(find.text('Add a package'), findsNothing);
@@ -457,18 +465,7 @@ void main() {
 
   testPhone('with the keyboard, Continue hands the focus to Add package, and '
       "the list takes the form's place in the browser's history", (t) async {
-    final told = <(String, bool)>[];
-    final messenger = t.binding.defaultBinaryMessenger
-      ..setMockMethodCallHandler(SystemChannels.navigation, (call) async {
-        if (call.method == 'routeInformationUpdated') {
-          final to = call.arguments as Map<Object?, Object?>;
-          told.add((to['uri']! as String, to['replace']! as bool));
-        }
-        return null;
-      });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.navigation, null),
-    );
+    final told = browserHistory(t);
     final check = Completer<void>();
     final app = packagesApp(
       web: true,
@@ -847,7 +844,10 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/packages/$_package'),
       hasLength(1),
     );
-    expect(find.textContaining('No packages yet.'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No packages yet'),
+      findsOneWidget,
+    );
   });
 
   testPhone('Settings opens Packages', (t) async {
@@ -1208,8 +1208,14 @@ void main() {
     expect(find.byKey(const ValueKey('packages-send')), findsNothing);
     app.container.read(routerProvider).push(Routes.packageSend);
     await t.pumpAndSettle();
-    expect(find.textContaining('Your packages are paused.'), findsOneWidget);
     expect(find.byKey(const ValueKey('send-package')), findsNothing);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'Your packages are paused'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Open Packages'));
+    await t.pumpAndSettle();
+    expect(find.text('Add a package'), findsOneWidget);
   });
 
   testPhone('the links sent: one not bought is shared again or cancelled', (

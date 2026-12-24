@@ -21,6 +21,7 @@ class HcEmptyStateCard extends StatelessWidget {
     this.sectionLabel,
     this.actionLabel,
     this.onAction,
+    this.buttons = const [],
     this.row = false,
   });
 
@@ -33,6 +34,9 @@ class HcEmptyStateCard extends StatelessWidget {
   final String text;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Two ways on, where one [actionLabel] isn't enough. Not with [row].
+  final List<Widget> buttons;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +118,14 @@ class HcEmptyStateCard extends StatelessWidget {
                   ],
                   words,
                   ?action,
+                  if (buttons.isNotEmpty) ...[
+                    const SizedBox(height: HiCoachShape.space16),
+                    Wrap(
+                      spacing: HiCoachShape.space8,
+                      runSpacing: HiCoachShape.space8,
+                      children: buttons,
+                    ),
+                  ],
                 ],
               ),
       ),

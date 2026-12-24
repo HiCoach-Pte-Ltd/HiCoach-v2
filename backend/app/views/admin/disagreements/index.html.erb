@@ -5,6 +5,7 @@
   You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
   because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   Only the student or the coach can open one: "Report" on the lesson, in the app or on hicoach.app, until 48 hours after it ends.
+  After that, "Give money back" is on the lesson's own page, and HiCoach pays.
   <% unless @approver %>Only staff named to approve payouts can decide.<%= ask_an_approver %><% end %></p>
 
 <% if @failed.any? %>
@@ -27,7 +28,7 @@
         <% end %>
       <% else %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
-          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+          <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. <%= refund.lesson.disagreement&.hicoach_pays? ? "HiCoach pays it." : "It is already off the coach's wallet." %></p>
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
@@ -70,11 +71,12 @@
   <% lesson = disagreement.lesson %>
   <% coach = lesson.coach_profile.user.name %>
   <% charged = lesson.card_payments.select { _1.status == "charged" }.sum(&:charged_cents) %>
+  <% early = Payments::TakenEarly.payment(lesson) %>
   <section class="admin-card" id="disagreement-<%= disagreement.id %>">
     <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %>, <%= sg_time(lesson.starts_at) %></h2>
     <p class="admin-muted">
       <%= lesson.cancellation ? "Cancelled (#{Admin::Reasons.cancelled(lesson.cancellation.reason)})" : Admin::Reasons.state(lesson) %> ·
-      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : "nothing charged to a card") %> ·
+      <%= charged.positive? ? "#{Copy.money(charged)} charged to #{lesson.payer.name}'s card" : Copy.old_app_paid(lesson)&.downcase_first || (lesson.cancellation&.in_old_app? ? "look in the old app for its payment" : early&.status == "credited" ? Payments::TakenEarly.came_back_line(early, whose: "#{lesson.payer.name}'s").downcase_first.chomp(".") : "nothing charged to a card") %> ·
       <%= "#{Copy.credits(lesson.reserved_credit_minutes)} used · " if lesson.reserved_credit_minutes.positive? && lesson.cancellation&.charged? != false %>
       <%= (pay = @earned[lesson.id].to_i).positive? ? "#{Copy.money(pay)} waits for #{coach}" : "no pay waits for #{coach}" %>
     </p>
@@ -103,12 +105,13 @@
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
         <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
+        <input type="hidden" name="sent" value="<%= disagreement.sent %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.by_hand_note, back.cover_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <label class="admin-field">

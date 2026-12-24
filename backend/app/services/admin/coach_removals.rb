@@ -64,7 +64,8 @@ module Admin
       Packages::PayBack.preview(coach, now: now).empty? && Packages::PayBack.left_out(coach, now: now).empty?
     end
 
-    def self.remove(coach, reason:, by:, now:)
+    # cents: what the page said goes back to students, so more or less isn't sent unseen.
+    def self.remove(coach, reason:, by:, now:, cents: nil)
       user = coach.user
       reason = reason.to_s.strip
       raise Refused, "Only staff named to approve payouts can remove a coach." unless StaffMember.approves_payouts?(by)
@@ -74,7 +75,20 @@ module Admin
       raise Refused.new("Write why #{user.name} is removed.", field: :reason) if reason.empty?
       raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
-      AccountSwitches.off(user, reason: reason, by: by, now: now) unless Identity::Access.refused?(user)
+      if cents && (due = plan(coach, now: now).cents) != cents.to_i
+        raise Refused, "What goes back to students changed while the page was open: it is #{Copy.money(due)} now. Nothing was done. Check it below, then press again."
+      end
+
+      # Marked as removed before the lessons are cancelled: the hourly job (Packages::Earn.expired) could run in between, and
+      # would pay the coach for credit that goes back to the student.
+      if Identity::Access.refused?(user) then mark(coach, reason: reason, by: by, now: now)
+      else AccountSwitches.off(user, reason: reason, by: by, now: now) { mark(coach, reason: reason, by: by, now: now) }
+      end
+      Packages::PayBack.call(coach, now: now)
+    end
+
+    def self.mark(coach, reason:, by:, now:)
+      user = coach.user
       # The account's row first, as switching it on takes the two (AccountSwitches.on), or two staff could wait for each other.
       user.with_lock("FOR NO KEY UPDATE") do
         raise Refused, "#{user.name}'s account was switched on again just now, so nothing is removed or paid back. Look again." unless Identity::Access.refused?(user)
@@ -85,7 +99,7 @@ module Admin
         coach.update_columns(removed_at: now, updated_at: now)
         AccountSwitch.create!(user: user, staff: by, action: "removed", note: reason, created_at: now)
       end
-      Packages::PayBack.call(coach, now: now)
     end
+    private_class_method :mark
   end
 end

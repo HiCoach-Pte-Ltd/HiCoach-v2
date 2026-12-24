@@ -13,6 +13,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/phone_back.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'report_widgets.dart';
 import 'review_models.dart';
@@ -261,11 +262,11 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
                     activeColor: c.emerald700,
-                    title: Text(
+                    title: HcWholeWords(
                       screen.anonymousLabel,
                       style: HiCoachText.label.copyWith(color: c.ink),
                     ),
-                    subtitle: Text(
+                    subtitle: HcWholeWords(
                       screen.anonymousHint,
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
@@ -278,13 +279,16 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
         if (_refusal case final refusal?) StudentRefusal(refusal),
         FilledButton(
           onPressed: _sending ? null : _save,
-          child: Text(screen.saveLabel),
+          child: HcWholeWords(screen.saveLabel, textAlign: TextAlign.center),
         ),
         if (review != null)
           OutlinedButton(
             onPressed: _sending ? null : () => _delete(screen),
             style: dangerButtonStyle(c, ready: !_sending),
-            child: Text(screen.deleteLabel),
+            child: HcWholeWords(
+              screen.deleteLabel,
+              textAlign: TextAlign.center,
+            ),
           ),
       ],
     ];
@@ -476,13 +480,13 @@ class ReviewBand extends StatelessWidget {
                     children: [
                       Semantics(
                         header: true,
-                        child: Text(
+                        child: HcWholeWords(
                           title,
                           style: HiCoachText.title2.copyWith(color: c.paper),
                         ),
                       ),
                       if (coach != null)
-                        Text(
+                        HcWholeWords(
                           coach.name,
                           style: HiCoachText.label.copyWith(
                             color: c.greyOnDark,

@@ -75,21 +75,20 @@ module Reschedules
 
     # The waiting RescheduleRequest.
     def call
-      raise ArgumentError, "only the lesson's family asks to move it as the student" unless Family.member?(@user, @lesson)
-
       refuse("invalid_scope", Copy.refusal("invalid_scope")) unless RescheduleRequest::SCOPES.include?(@scope)
       refuse("no_reschedules", Copy.no_reschedules(@coach)) unless self.class.taken_by?(@coach)
       refuse("one_time_for_series", Copy.refusal("one_time_for_series")) if series_change? && @times.size > 1
       limit = @coach.reschedule_times_limit
       refuse("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
       refuse("reason_needed", Copy.refusal("reason_too_long")) if @note && @note.length > NOTE_MAX_LENGTH
+      BlockedWords.check!(@note, code: "reason_needed")
       refuse("slot_not_offered", Copy.refusal("pick_a_time_first")) if @times.empty?
       Identity::Access.check_coach!(@coach)
 
       # Before the coach's lock, as a booking does (Requests::Book).
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
       CoachLock.with(@coach) do
-        @lesson.reload
+        Family.member!(@user, @lesson.reload)
         sent = sent_already
         next sent if sent
 
