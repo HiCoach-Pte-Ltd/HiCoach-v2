@@ -8,7 +8,11 @@ module Api
           series = RecurringSeries.find_by(id: params[:series_id], coach_profile: coach_profile)
           return render_error(:not_found, "not_found", Copy.refusal("series_not_found")) unless series
 
-          render json: ::Coach::SeriesWeekSkip.new(coach_profile, series, dates: dates, now: Time.current).call, status: :created
+          skipped = nil
+          answer = once(done: -> { skipped = sent_again.skipped_weeks(series, dates) }) do
+            ::Coach::SeriesWeekSkip.new(coach_profile, series, dates: dates, now: Time.current).call
+          end
+          render json: answer || skipped, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end

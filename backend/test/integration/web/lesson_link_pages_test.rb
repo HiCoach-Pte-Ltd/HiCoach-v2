@@ -82,6 +82,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/confirm"
       assert_redirected_to path
       get path
+      # Nothing is emailed and no phone takes her notices: the page says how to find it without the link.
+      assert_select ".web-lines-lead p", "To see this lesson again, sign in at hicoach.app."
+      give_phone(users(:lisa))
+      get path
+      assert_not_includes response.body, "sign in at hicoach.app"
     end
     assert_includes response.body, "Your lesson is booked"
     assert_equal "confirmed", @link.lesson.reload.status
@@ -473,6 +478,25 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # A home's block and unit number: whoever the link was passed on to can open the page.
+  test "the unit or court number shows only to who the link is for, once signed in" do
+    @link.lesson.update!(location_name: "Riverside Condo", location_detail: "Blk 12 #04-05")
+    at_sample_time do
+      get path
+      assert_includes response.body, "Riverside Condo"
+      assert_not_includes response.body, "#04-05"
+
+      post "/auth/password", params: { email: users(:daniel_two).email, password: "correct-horse", return_to: path }
+      get path
+      assert_includes response.body, "This link is for another account"
+      assert_not_includes response.body, "#04-05"
+
+      sign_in_lisa
+      get path
+      assert_includes response.body, "Blk 12 #04-05"
+    end
+  end
+
   test "a return address on another site is ignored" do
     at_sample_time { post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "//evil.example" } }
     assert_redirected_to "/home"
@@ -688,9 +712,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_lisa
       create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
-      post "#{path}/confirm"
-      get path
+      # Pressed twice, as when the first page never came: no red box over the sentence.
+      2.times { post "#{path}/confirm" }
+      follow_redirect!
       assert_select "h1", text: "This time has been taken"
+      assert_select "p.web-error", count: 0
       href = css_select("a.web-button[href*='daniel-reyes?']").first["href"]
       get URI(href).request_uri
       assert_select "legend", text: "Suggested"

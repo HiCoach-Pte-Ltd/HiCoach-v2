@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,10 +10,12 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
@@ -121,15 +122,16 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   };
 
   Future<void> _pickStart(PricePreview p) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: p.risesFromOn,
-      firstDate: p.earliestRiseOn,
-      lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
+    final picked = await pickDay(
+      context,
+      now: ref.read(clockProvider)(),
+      initial: p.risesFromOn,
+      first: p.earliestRiseOn,
+      last: p.earliestRiseOn.add(const Duration(days: 365)),
       helpText: 'Rise starts',
     );
     if (picked == null || !mounted) return;
-    _startsOn = DateTime.utc(picked.year, picked.month, picked.day);
+    _startsOn = picked;
     await _load(p.hourlyRateCents);
   }
 
@@ -169,7 +171,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
           ..showSnackBar(SnackBar(content: Text(lines.join(' '))));
         return;
       }
-      context.canPop() ? context.pop(lines) : context.go(Routes.settingsRates);
+      leaveSaved(context, Routes.settingsRates, lines);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));

@@ -92,6 +92,12 @@ module Push
   end
   private_class_method :queue
 
+  # After the last try of a push of any kind: with Firebase down, or HiCoach's way in to it broken, nobody's phone rings,
+  # and nobody at HiCoach would know. Told once while it lasts (Outage).
+  def self.given_up(error)
+    Outage.failed("firebase", error, what_it_means: "No phone is told of anything: Firebase doesn't answer. The notices are in the app")
+  end
+
   # Whether the push of this notice reached one of the person's phones (slice 8, piece 11): Firebase took
   # it (outcome "sent") and that phone is still one of phones: it still says it allows notifications, on
   # a sign-in whose 30 days haven't run out. One phone is enough. "recorded only" (Push::Recorder: no
@@ -242,6 +248,8 @@ module Push
       Rails.error.report(Refused.new("Firebase answered #{result.answer&.truncate(100)}"), handled: true, context: { push_kind: message.kind })
     end
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
+
+    Outage.over("firebase") if result.outcome == "sent"
   end
   private_class_method :chat_readers, :read_since?, :coach_off?, :send_now, :record, :record_fault
 end

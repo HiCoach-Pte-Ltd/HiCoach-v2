@@ -230,6 +230,50 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 0, 0, 1, 0, 0, 0, 0 ], body["days"].map { _1["blocks"].size }
   end
 
+  test "a day changed on one phone keeps the days changed on another since it opened the week" do
+    hours = ->(from) { [ { starts: from, ends: "12:00" } ] }
+    put_hours(:new_coach, [ { weekday: 1, blocks: hours["09:00"] }, { weekday: 2, blocks: hours["09:00"] } ])
+    opened = body["days"].map { _1.slice("weekday", "blocks") }
+    put_hours(:new_coach, [ { weekday: 1, blocks: hours["07:00"] }, { weekday: 2, blocks: hours["09:00"] } ])
+
+    # The other phone still shows Monday from 9 and changes only Tuesday, to a day off.
+    opened[1]["blocks"] = []
+    put "/api/v1/coach/weekly_hours", params: { days: opened, changed: [ 2 ] }, headers: auth(:new_coach), as: :json
+    assert_response :ok
+    assert_equal [ [ "07:00" ], [] ], body["days"].first(2).map { |day| day["blocks"].map { _1["starts"] } }
+  end
+
+  # A date from the old app with hours of its own (SingleDateHours). Mon 14 Dec 2026; the usual Monday is 5 to 9 pm.
+  test "a date with its own hours is listed until it is over, stays when the week is saved, and the coach can go back to the usual hours" do
+    coach = coach_profiles(:new_coach)
+    [ [ "2026-12-14", 9, 10 ], [ "2026-12-14", 15, 17 ], [ "2026-12-07", 9, 10 ] ].each do |on, from, to|
+      SingleDateHours.create!(coach_profile: coach, on: on, start_minute: from * 60, end_minute: to * 60)
+    end
+    at_sample_time { put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "17:00", ends: "21:00" } ] } ]) }
+    assert_matches_example "coach_weekly_hours.json", body
+    assert_equal [ { "date" => "2026-12-14", "name" => "Mon 14 Dec", "hours" => "9:00 am – 10:00 am, 3:00 pm – 5:00 pm" } ], body["other_dates"]
+
+    monday = -> { Coach::FreeSlots.new(CoachProfile.find(coach.id), date: Date.new(2026, 12, 14), length_minutes: 60, now: t("2026-12-12 08:45")) }
+    assert_equal %w[09:00 15:00 15:30 16:00], monday.call.starts_to_book.map { _1.first.strftime("%H:%M") }
+    outside = -> { Requests::CustomTime.outside_hours?(CoachProfile.find(coach.id), t("2026-12-14 17:00"), t("2026-12-14 18:00")) }
+    assert outside.call
+
+    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/2026-12-14", headers: auth(:daniel) }
+    assert_response :ok
+    assert outside.call, "another coach changes nothing of theirs"
+
+    2.times do
+      at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/2026-12-14", headers: auth(:new_coach) }
+      assert_response :ok
+      assert_empty body["other_dates"]
+    end
+    assert_equal "17:00", monday.call.starts_to_book.first.first.strftime("%H:%M")
+    assert_not outside.call
+
+    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/monday", headers: auth(:new_coach) }
+    assert_response :unprocessable_entity
+  end
+
   test "hours that touch are saved as one, so a lesson across the join can be booked" do
     put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "12:00", ends: "15:00" }, { starts: "09:00", ends: "12:00" },
                                                     { starts: "18:00", ends: "20:00" } ] } ])

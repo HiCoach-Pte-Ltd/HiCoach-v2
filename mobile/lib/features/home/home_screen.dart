@@ -650,12 +650,13 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
+    final large = HcLayout.largeTextOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
+          HcTapSemantics(
             button: true,
             expanded: _open,
             label: '$count ${title.toLowerCase()}, $names',
@@ -717,8 +718,8 @@ class _RequestsState extends ConsumerState<_Requests> {
                             const SizedBox(height: 2),
                             Text(
                               names,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: large ? null : 1,
+                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(
                                 color: c.emerald800,
                               ),
@@ -871,7 +872,8 @@ class _StudentsCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: HiCoachShape.space16),
-                Semantics(
+                HcTapSemantics(
+                  inBuilder: true,
                   button: true,
                   onTap: () => context.go(Routes.earningsStudents),
                   child: _SeeMore('See all rankings', color: c.emerald700),
@@ -1263,6 +1265,7 @@ class _Today extends StatelessWidget {
               HcLessonCard(
                 lesson: lesson,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 onTap: () => context.push(Routes.lesson(lesson.id)),
                 onAskAboutRain: () => askAboutRain(context, lesson),
                 onOfferPackage: switch (lesson.credit?.offer) {
@@ -1276,6 +1279,7 @@ class _Today extends StatelessWidget {
               HcClassCard(
                 groupClass: groupClass,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 over: !groupClass.endsAt.isAfter(now),
                 onTap: () => context.push(Routes.groupClass(groupClass.id)),
               ),
@@ -1395,6 +1399,15 @@ class _MoneyBand extends StatelessWidget {
                           alignEnd: !large,
                         ),
                       ),
+                      if (summary.oldAppLine case final line?) ...[
+                        const SizedBox(height: HiCoachShape.space8),
+                        Text(
+                          line,
+                          style: HiCoachText.caption.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
                         _MonthBar(

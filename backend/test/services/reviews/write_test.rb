@@ -53,7 +53,7 @@ class Reviews::WriteTest < ActiveSupport::TestCase
   test "the same request twice keeps one review and one notice" do
     first = write
     second = write
-    refute second.made
+    assert second.made, "a first save sent twice is told so twice"
     assert_equal first.review.id, second.review.id
     assert_equal 1, Review.where(author: lisa, coach_profile: daniel).count
     assert_equal 1, notices.count
@@ -113,6 +113,16 @@ class Reviews::WriteTest < ActiveSupport::TestCase
   test "Daniel turned the notice off: the review is saved and he isn't told" do
     daniel.update!(review_notices: false)
     assert write.made
+    assert_empty notices
+  end
+
+  test "Daniel isn't told of a review that starts hidden: one written again after staff hid it" do
+    daniel.update!(review_notices: false)
+    hide(write(stars: 1).review)
+    Reviews::Delete.call(author: lisa, coach: daniel)
+    daniel.update!(review_notices: true)
+    again = write(stars: 1)
+    assert_equal [ true, true ], [ again.made, again.review.hidden? ]
     assert_empty notices
   end
 

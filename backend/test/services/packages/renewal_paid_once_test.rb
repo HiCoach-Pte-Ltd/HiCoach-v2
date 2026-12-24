@@ -26,6 +26,12 @@ module Packages
       end
     end
 
+    # Another payment opened while this one is open, as before a press settled those through every link for the package.
+    def beside(open)
+      open.update_columns(status: "failed")
+      yield.tap { open.update_columns(status: "starting") }
+    end
+
     # A lesson that takes all of a package's credit; renewing is asked for, and not run yet.
     public def take_all(day = 20, status: "confirmed")
       create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{day} 10:00"), ends_at: t("2026-12-#{day} 12:00"), status: status)
@@ -234,7 +240,9 @@ module Packages
     test "two payments by hand are open, one was approved and the other can't be cancelled just then: nothing renews" do
       with_payments do |fake|
         first = first_package(fake)
-        approved, other = Array.new(2) { travel(1.second) || PackagePurchase.find_by!(intent_id: by_hand.start[:intent_id]) }
+        begin_one = -> { travel(1.second) || PackagePurchase.find_by!(intent_id: by_hand.start[:intent_id]) }
+        approved = begin_one.call
+        other = beside(approved) { begin_one.call }
         take_all
         fake.approve(approved.intent_id)
         fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "not just now" }
@@ -269,6 +277,24 @@ module Packages
           assert_equal opened, PackagePurchase.find_by!(package_link: link).intent_id
           assert_paid_once(fake, first.reload.renewal)
         end
+      end
+    end
+
+    test "it renews while her bank is asked about the payment she pressed for, and the bank says no: she reads that it renewed, not that her card was declined" do
+      with_payments do |fake|
+        first = first_package(fake)
+        test, begun = self, false
+        fake.define_singleton_method(:confirm_hold) do |id, **asked|
+          next super(id, **asked) if begun # the renewal's own
+
+          begun = true
+          test.travel 1.second
+          test.take_all
+          RenewPackageJob.perform_now(first.id)
+          Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+        end
+        assert_equal Copy.refusal("package_renewed"), refusal { by_hand.call }
+        assert_paid_once(fake, first.reload.renewal)
       end
     end
 
@@ -314,10 +340,10 @@ module Packages
 
     # --- What she reads and hears ---------------------------------------------------------------------------
 
-    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. " \
+    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. " \
            "We tell you then.".freeze
     LATE_NOTICE = "A payment for your 2 hours of tennis with Daniel is still being checked with the bank. Until we know what became of it, " \
-                  "nothing more is taken from your card. We tell you then.".freeze
+                  "nothing more is taken for this package. We tell you then.".freeze
 
     def waiting_told = told("package_renewal_waiting").order(:created_at).map { Push::Words.for(_1).body }
     def refusal(&) = assert_raises(Requests::Refused, &).message
@@ -368,7 +394,7 @@ module Packages
         first_package(fake)
         links = Array.new(2) { new_link }
         form = PackagePurchase.find_by!(intent_id: by_hand(link: links.first).start[:intent_id])
-        code = PackagePurchase.find_by!(intent_id: by_hand(PayNow, link: links.last).start[:intent_id])
+        code = beside(form) { PackagePurchase.find_by!(intent_id: by_hand(PayNow, link: links.last).start[:intent_id]) }
         take_all
         fake.decline_with = "issuer_declined"
         hourly
@@ -384,12 +410,13 @@ module Packages
       end
     end
 
-    test "with an hour of the first still free, the app says before she buys another that it renews too, in Home's words" do
+    test "with some of the first still free, the app says before she buys another that it renews too, in its last hour in Home's words" do
       with_payments do |fake|
         first = first_package(fake)
         line = -> { Student::App::PackageLinkScreen.new(PackageLinks::Page.new(new_link, sarah, now: Time.current)).call.dig(:buy, :payment_line) }
         alone = "S$190 is taken from your card now."
-        assert_equal alone, line.call, "2 hours left"
+        assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$190 is taken from your card. #{alone}",
+                     line.call, "2 hours left"
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
         last_hour = "It is down to its last hour: once that is booked, S$190 is taken from your card."
         assert_equal "You already have this package, and it renews automatically. #{last_hour} #{alone}", line.call
@@ -399,6 +426,8 @@ module Packages
         first.update!(auto_renew: true)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "waiting_for_coach")
         assert_equal alone, line.call, "all asked for: the one she buys stands in for it"
+        assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line),
+                        "Your 2 hours of tennis renews automatically. All of its credit is booked or asked for: once Daniel accepts what you asked for, S$190 is taken from your card."
       end
     end
 
@@ -529,7 +558,7 @@ module Packages
         hourly
         cancel(lesson)
         96.times { hourly }
-        by_hand(PayNow).start
+        beside(PackagePurchase.find_by!(status: "starting")) { by_hand(PayNow).start }
         take_all(21)
         hourly
         assert_match(/usually have the new credit within an hour/, refusal { by_hand.call })

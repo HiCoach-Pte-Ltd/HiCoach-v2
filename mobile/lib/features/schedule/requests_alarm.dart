@@ -172,6 +172,15 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     super.dispose();
   }
 
+  static ThemeData _noMessages(ThemeData theme) => theme.copyWith(
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      contentTextStyle: const TextStyle(color: Colors.transparent),
+      actionTextColor: Colors.transparent,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
@@ -205,7 +214,13 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
                 _appHandlesBack = n.canHandlePop;
                 return _shown;
               },
-              child: widget.child,
+              // The alarm's own Scaffold shows every message, so the page's
+              // copy under it isn't drawn as well. The page still has it when
+              // the alarm goes.
+              child: Theme(
+                data: show ? _noMessages(Theme.of(context)) : Theme.of(context),
+                child: widget.child,
+              ),
             ),
           ),
         ),
@@ -261,15 +276,12 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .post('/api/v1/coach/requests/snooze');
+          .post('/api/v1/coach/requests/snooze', asks: true);
       snooze.set(jsonOptInstant(json, 'snoozed_until'));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     }
     if (mounted) setState(() => _snoozing = false);
   }

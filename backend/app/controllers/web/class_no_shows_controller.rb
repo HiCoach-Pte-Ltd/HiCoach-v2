@@ -4,7 +4,7 @@ module Web
   # else's place, and one given up, is "not found".
   class ClassNoShowsController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number("/home/classes/#{params[:id]}/no-show") }
     before_action :find_place
@@ -19,8 +19,8 @@ module Web
 
     # POST /home/classes/:id/no-show
     def create
-      ::NoShows::Report.new(current_user, @place, now: Time.current).call
-      back_to_class ::Student::ClassNoShowPage.done_notice(@place)
+      once(done: -> { sent_again.no_show?(@place) }) { ::NoShows::Report.new(current_user, @place, now: Time.current).call }
+      back_to_class ::Student::ClassNoShowPage.done_notice(@place, phone: told_on_phone?)
     rescue Requests::Refused => e
       back_to_class e.message, :error
     end

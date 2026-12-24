@@ -7,7 +7,8 @@ module Web
 
     WRONG_LOGIN = "Email or password is not right.".freeze
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create google apple]
+    # Wider than the pages' limit: nobody is signed in yet, so everyone behind a phone network's one address counts together.
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create google apple]
     # Google's sign-in tries a password only when one is sent, to link an account.
     limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }
     # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
@@ -24,8 +25,11 @@ module Web
     end
 
     # Read before the action too, for the limit on password tries.
-    rescue_from Identity::InvalidToken, Identity::ProviderUnavailable do
+    rescue_from Identity::InvalidToken do
       refused "That sign-in didn't work. Try again."
+    end
+    rescue_from Identity::ProviderUnavailable do
+      refused Copy.provider_unavailable(action_name)
     end
 
     # POST /auth/password {email, password, return_to}

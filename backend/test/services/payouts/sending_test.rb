@@ -339,6 +339,32 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  # Airwallex's message is lost too, and a bank has taken back more than the payout: staff have nothing to send again.
+  test "a payout called failed that was made after all is found by the job alone, for 3 days" do
+    with_payments do |fake|
+      payout = approved
+      fake.lose_answer = true
+      send_job(payout)
+      fake.lose_answer = false
+      fake.refuse_payout = true
+      fake.stub(:find_payout, nil) { every_five_minutes(sunday + 5.minutes) }
+      CoachEarning.create!(coach_profile: daniel, amount_cents: -150_000, source: "chargeback", earned_at: sunday + 10.minutes)
+      Payments::Chargeback.recover(daniel, sunday + 10.minutes)
+      wallet = -> { Coach::Wallet.available_cents(daniel, sunday + 2.hours) }
+      assert_equal [ "failed", "used_up", 139_956 - 150_000 ], [ payout.reload.status, payout.withdrawal.reload.status, wallet.call ]
+
+      fake.payout_becomes(fake.payouts.keys.sole, "PAID")
+      every_five_minutes(sunday + 3.days + 6.minutes)
+      assert_equal "failed", payout.reload.status
+      # After its first hour it is asked about in the first 15 minutes of each hour.
+      every_five_minutes(sunday + 3.days)
+      assert_equal "failed", payout.reload.status
+      every_five_minutes(sunday + 3.days + 5.minutes)
+      assert_equal [ "paid", "paid", 139_956, -150_000 ], [ payout.reload.status, *payout.withdrawal.reload.values_at(:status, :amount_cents), wallet.call ]
+      assert_equal [ 139_956 ], paid_out(fake)
+    end
+  end
+
   # S$1,399.56 is called failed though it was made, a bank takes S$80 back, and staff send the other S$1,319.56.
   def two_payouts(fake)
     first = approved
@@ -371,6 +397,28 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       heard_of(first, sunday + 4.hours)
       assert_equal [ "sending", 131_956, 8000, later ], stands(first)
       assert_equal 0, Payouts::List.due_count(sunday + 4.hours)
+    end
+  end
+
+  test "a replaced payout that turns out to be made, and is then turned back: Daniel hears only of the one sent since" do
+    with_payments do |fake|
+      first, second = two_payouts(fake) do |payout|
+        fake.refuse_payout = false
+        send_job(payout, at: sunday + 1.hour)
+      end
+      heard = -> { [ told("payout_failed"), told("payout_paid") ] }
+      assert_equal [ 1, 0 ], heard.call, "the first one's refusal"
+
+      made = late_transfer(fake, first)
+      heard_of(first, sunday + 2.hours)
+      fake.payout_becomes(made, "FAILED", failure_reason: "Account closed")
+      heard_of(first, sunday + 3.hours)
+      assert_equal [ "failed", "sending", [ 1, 0 ] ], [ first.reload.status, first.withdrawal.reload.status, heard.call ]
+
+      fake.payout_becomes(second.reload.airwallex_id, "PAID")
+      heard_of(second, sunday + 4.hours)
+      assert_equal [ 1, 1 ], heard.call
+      assert_equal second.amount_cents, Notification.find_by!(user: daniel.user, kind: "payout_paid").data["amount_cents"]
     end
   end
 

@@ -19,6 +19,8 @@
         "private_note_from": null,
         "status": "confirmed",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
@@ -40,6 +42,8 @@
         "private_note_from": null,
         "status": "confirmed",
         "late_cancellation": false,
+        "expired": false,
+        "new_student_title": null,
         "weather_stopped": false,
         "rain": null,
         "money": null,
@@ -75,6 +79,8 @@
       "private_note_from": null,
       "status": "confirmed",
       "late_cancellation": false,
+      "expired": false,
+      "new_student_title": null,
       "weather_stopped": false,
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
@@ -97,7 +103,8 @@
     "earned_cents": 159852,
     "booked_cents": 38060,
     "best_month_cents": 468336,
-    "best_since_moving": false
+    "best_since_moving": false,
+    "old_app_line": null
   },
   "students": {
     "heading": "Top by earnings in December",

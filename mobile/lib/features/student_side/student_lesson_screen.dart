@@ -196,7 +196,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               ),
             ]
           : [
-              if (bookingSent case final sent?) BookingSentCard(sent),
+              // Not once the coach has answered, on a page left open: it says
+              // that the coach still has to.
+              if (bookingSent case final sent?
+                  when lesson.chip == StatusChipKind.waitingForConfirmation)
+                BookingSentCard(sent),
               if (calendarOffer case final words?)
                 CalendarOfferCard(words, onPressed: openCalendar),
               if (lesson.notice case final notice?) StudentNotice(notice),
@@ -750,7 +754,8 @@ class StudentFact extends ConsumerWidget {
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
-      builder: (context, pressed) => Semantics(
+      builder: (context, pressed) => HcTapSemantics(
+        inBuilder: true,
         container: true,
         button: url != null,
         onTap: open,

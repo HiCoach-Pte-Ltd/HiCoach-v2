@@ -78,7 +78,7 @@ class PromoCodesTest < ActiveSupport::TestCase
   end
 
   test "only the staff who approve payouts make or stop a HiCoach code" do
-    words = "Only the staff who approve payouts can make or stop a HiCoach code."
+    words = "Only staff named to approve payouts can make or stop a HiCoach code."
     code = make
     StaffMember.find_by!(user: sam).update!(approves_payouts: false)
     assert_equal words, assert_raises(Admin::Refused) { make(code: "OTHER10") }.message

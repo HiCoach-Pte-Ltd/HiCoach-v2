@@ -17,6 +17,7 @@ class ApiClient {
     required String baseUrl,
     required this.tokens,
     this.onUnauthorized,
+    this.onAnswerLost,
     this.app,
     this.onRefusedPage,
     Dio? dio,
@@ -29,6 +30,10 @@ class ApiClient {
   /// answer to an old request cannot sign out a newer session, and with what
   /// the API said.
   final void Function(String? sentToken, ApiError error)? onUnauthorized;
+
+  /// Called when the answer to a change was lost, or can't be read: the server
+  /// may have done it all the same.
+  final void Function()? onAnswerLost;
 
   /// Which app asks, "ios 2.0.0 (41)": with it the server can refuse one call
   /// for one broken version, in words the person can act on. Null in a
@@ -52,8 +57,9 @@ class ApiClient {
   Future<Map<String, dynamic>> get(String path, {Map<String, Object>? query}) =>
       _send('GET', path, query: query);
 
-  /// [asks]: it only asks something (a search whose words stay out of the
-  /// address), so nothing is done twice by asking again.
+  /// [asks]: it changes nothing a screen shows (a search whose words stay out
+  /// of the address, a chat marked as read), or a step of signing up, which has
+  /// nowhere to check, so asking again is always right.
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
@@ -63,7 +69,8 @@ class ApiClient {
   Future<Map<String, dynamic>> patch(
     String path, {
     Map<String, dynamic>? body,
-  }) => _send('PATCH', path, body: body);
+    bool asks = false,
+  }) => _send('PATCH', path, body: body, asks: asks);
 
   Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body);
@@ -116,6 +123,7 @@ class ApiClient {
       final data = response.data;
       if (data == null || data == '') return <String, dynamic>{};
       if (data is Map<String, dynamic>) return data;
+      if (method != 'GET' && !asks) onAnswerLost?.call();
       throw ApiError(
         'unexpected_response',
         unreadableAnswer,
@@ -130,6 +138,12 @@ class ApiClient {
     final error = _toApiError(e, changes: changes);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
       onUnauthorized?.call(token, error);
+    }
+    // Not when it never left the phone, or for a refusal in the server's words.
+    if (changes &&
+        answerLost(error) &&
+        const {'no_answer', 'unexpected_response'}.contains(error.code)) {
+      onAnswerLost?.call();
     }
     if (!changes && error.details['on_top'] == true) {
       onRefusedPage?.call(error.message);

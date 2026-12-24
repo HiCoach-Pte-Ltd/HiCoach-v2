@@ -12,9 +12,8 @@ module Admin
 
     def rows
       events = LessonEvent.for(@record).in_order.includes(:user).to_a
-      return old_rows if events.empty?
-
-      events.map { row(_1, events) }
+      rows = events.empty? ? old_rows : events.map { row(_1, events) }
+      (rows + waived).sort_by.with_index { |row, i| [ row.at, i ] }
     end
 
     private
@@ -57,10 +56,25 @@ module Admin
     end
 
     def cancelled_words(data)
-      return SwitchedOff::SENTENCE if data["reason"] == SwitchedOff::REASON
+      if data["reason"] == SwitchedOff::REASON
+        return !@class && Payments::TakenEarly.came_back?(@record) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
+      end
 
       why = Reasons.cancelled(data["reason"], data["detail"])
       why.empty? ? "Cancelled" : "Cancelled (#{why})"
+    end
+
+    # The coach gave credit back on a late cancellation: "Coach waived the late cancellation: 30 min of the 1 h given
+    # back as credit".
+    # shortcut: only the amount as it is now, with the day of its last change, as nothing keeps the earlier ones; record
+    # each change as a LessonEvent when staff need them.
+    def waived
+      late = @record.cancellation unless @class
+      return [] unless late&.late? && late.waived_minutes
+
+      all = Copy.duration(@record.duration_minutes)
+      given = late.waived_minutes == @record.duration_minutes ? "all #{all}" : "#{Copy.duration(late.waived_minutes)} of the #{all}"
+      [ Row.new(at: late.waived_at, what: "Coach waived the late cancellation: #{given} given back as credit", who: late.waived_by&.name, took: nil, old: false) ]
     end
 
     # A lesson cancelled because the coach didn't show up, booked again by staff's decision (Disagreements::ChargeAfterAll).

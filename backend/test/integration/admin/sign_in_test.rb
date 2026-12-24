@@ -73,6 +73,28 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     assert_equal "That sign-in didn't work. Try again.", response.parsed_body["error"]
   end
 
+  test "with Google's keys out of reach staff read that it's Google, not their sign-in" do
+    Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::ProviderUnavailable }) do
+      post "/admin/sign_in/google", params: { credential: "good" }, as: :json
+    end
+    assert_equal "Google sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+  end
+
+  test "one home's IPv6 addresses count as one, and the home next door isn't held up" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    try = ->(address) { post "/admin/sign_in/google", params: { credential: "bad" }, as: :json, env: { "REMOTE_ADDR" => address } }
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::InvalidToken }) do
+        Admin::BaseController::REQUESTS_A_MINUTE.times { try.("2001:db8:1:1::#{(_1 + 1).to_s(16)}") }
+        assert_response :unprocessable_entity
+        try.("2001:db8:1:1::ffff")
+        assert_response :too_many_requests
+        try.("2001:db8:1:2::1")
+        assert_response :unprocessable_entity
+      end
+    end
+  end
+
   test "someone taken off the staff list is out at their next click" do
     sam = sign_in_staff("sam@hicoach.app")
     other = User.create!(email: "lee@hicoach.app", name: "Lee Staff", roles: %w[admin])

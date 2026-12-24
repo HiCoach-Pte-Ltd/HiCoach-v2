@@ -20,12 +20,17 @@ module Payments
     # payments: CardPayments; those waiting for the bank are picked from them.
     def initialize(payments, now:)
       @now = now
-      @unsure = []
+      @unsure = {} # lesson or place => whether Airwallex couldn't be reached to ask (OutOfReach)
       payments.where(status: "needs_action").where.not(intent_id: nil).includes(:lesson, :group_class_place).find_each { ask(_1) }
     end
 
     # Whether the lesson or place is left as it is this time. since: when it would otherwise be decided.
-    def wait?(subject, since:) = @unsure.include?(subject) && @now < since + WAIT
+    def wait?(subject, since:) = unsure?(subject) && @now < since + WAIT
+
+    # Whether the student may have approved it without HiCoach knowing, and whether that is because Airwallex couldn't be
+    # reached.
+    def unsure?(subject) = @unsure.key?(subject)
+    def out_of_reach?(subject) = @unsure.fetch(subject, false)
 
     # The same for a booked lesson that needs its hold. updated_at: when it was accepted or moved, at the earliest.
     def wait_for_hold?(lesson)
@@ -40,10 +45,11 @@ module Payments
 
       Sync.new(payment, now: @now).call
     rescue Unavailable => e
-      @unsure << payment.subject unless anothers
+      @unsure[payment.subject] = e.is_a?(OutOfReach) unless anothers
       Rails.logger.warn("Payment #{payment.id} waiting for the bank not asked about: #{e.message}")
+      KeepsFailures.not_done("Payment #{payment.id}", e)
     rescue StandardError => e
-      @unsure << payment.subject unless anothers
+      @unsure[payment.subject] = false unless anothers
       Rails.error.report(e, handled: true, context: { approval_not_asked_about: "Payment #{payment.id}" })
     end
   end

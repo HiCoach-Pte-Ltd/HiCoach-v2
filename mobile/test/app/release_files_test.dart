@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/push/push_phone.dart';
 
 /// The files a release build needs, which no other test reads.
 void main() {
@@ -159,6 +160,16 @@ exit 1
     },
   );
 
+  test(
+    'a push without a channel shows in one of the app\'s own on Android',
+    () {
+      expect(
+        read('android/app/src/main/AndroidManifest.xml'),
+        contains('android:value="${androidChannelId(noticeChannels.last)}"'),
+      );
+    },
+  );
+
   test("an iPhone drops the old app's number and reminders at the start", () {
     final start = read('ios/Runner/AppDelegate.swift');
     expect(start, contains('.removeAllPendingNotificationRequests()'));
@@ -175,6 +186,24 @@ exit 1
     expect(
       read('../backend/app/services/push/fcm.rb'),
       isNot(contains('badge')),
+    );
+  });
+
+  test('the Android app trusts no certificate that was added to the phone', () {
+    // Airwallex's package has a file of this name that does. The app's own
+    // takes its place only under the same name.
+    expect(
+      read('android/app/src/main/AndroidManifest.xml'),
+      contains('android:networkSecurityConfig="@xml/network_security_config"'),
+    );
+    final rules = read(
+      'android/app/src/main/res/xml/network_security_config.xml',
+    );
+    expect(rules, contains('cleartextTrafficPermitted="false"'));
+    expect(rules, contains('<certificates src="system" />'));
+    expect(
+      rules,
+      isNot(matches('src="user"|cleartextTrafficPermitted="true"')),
     );
   });
 

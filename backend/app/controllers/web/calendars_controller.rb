@@ -8,7 +8,7 @@ module Web
     self.tab = :account
     PATH = ::Student::CalendarPage::PATH
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[connect disconnect turn_off]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: %i[connect disconnect turn_off]
 
     before_action -> { redirect_to(PATH) unless current_user }, except: :show
 
@@ -33,7 +33,8 @@ module Web
 
     # POST /account/calendar/turn_off: Apple Calendar off, for the signed-in person only.
     def turn_off
-      flash[:notice] = ::PhoneCalendars::Section::TURNED_OFF if PhoneCalendars.turn_off(current_user)
+      PhoneCalendars.turn_off(current_user)
+      flash[:notice] = ::PhoneCalendars::Section::TURNED_OFF
       redirect_to PATH
     end
   end
