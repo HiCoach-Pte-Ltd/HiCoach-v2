@@ -79,6 +79,8 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
                  saved.dig("screen", "review"))
     assert_matches_example "student_review_saved.json", saved
 
+    assert_same_when_sent_again
+    travel 1.minute
     2.times do
       changed = put_review({ stars: 3, words: "" })
       assert_response :ok

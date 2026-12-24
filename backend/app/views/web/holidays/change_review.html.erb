@@ -7,6 +7,8 @@
 <div class="web-detail">
   <%= render "lines", review: @review %>
   <%= form_with url: @path, method: :post, class: "web-sheet" do %>
+    <%= hidden_field_tag :seen_starts_on, @review.was[0], id: nil %>
+    <%= hidden_field_tag :seen_ends_on, @review.was[1], id: nil %>
     <% if @review.starts_on %>
       <%= hidden_field_tag :starts_on, @review.starts_on, id: nil %>
       <%= hidden_field_tag :ends_on, @review.ends_on, id: nil %>

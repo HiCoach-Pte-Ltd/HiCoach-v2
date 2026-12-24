@@ -29,12 +29,13 @@ module Payments
     # Airwallex is asked once more first, half an hour after it failed at the earliest: the student would get the money
     # twice. Raises Admin::Refused.
     def self.by_hand!(refund, note:, by:, now:)
-      raise Admin::Refused, "Write what you checked at Airwallex and how it was settled." if note.blank?
-      raise Admin::Refused, "Keep it to #{NOTE_LENGTH} characters." if note.length > NOTE_LENGTH
+      raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
+      raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
 
       to_settle(refund, by) { nil }
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
       to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
+      ::Packages::PayBack.follow_up(refund)
       RefundedByHand.count_settled(refund)
       refund
     end
@@ -86,21 +87,29 @@ module Payments
         when "starting" then record(find || create)
         when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
         end
-        tell_payer if @refund.failed? && !@back_by_hand
+        # One that waits because money went back by hand: the student has money on their card already, so this would only
+        # worry them. Staff look at it.
+        tell_payer if @refund.failed? && !@refund.back_by_hand?
       end
+      ::Packages::PayBack.follow_up(@refund)
       @refund
     end
 
     # Records the refund Airwallex has for a failed one, if it has one.
-    def look_for_it = @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+    def look_for_it
+      @refund.with_lock { record(find) if @refund.failed? && !@refund.settled_by_hand? }
+      ::Packages::PayBack.follow_up(@refund)
+    end
 
     private
 
     # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
-    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say.
+    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
+    # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
       lesson = @refund.lesson
       return if @refund.card_payment && !lesson&.disagreement&.decided?
+      return if ::Packages::PayBack.says_why?(@refund)
 
       payer = (lesson || @refund.paid).payer
       return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
@@ -119,9 +128,7 @@ module Payments
       end
       # Sums, not times: one made there while HiCoach was still saving this one counts too.
       if (by_hand = RefundedByHand.cents(@refund.paid) - @refund.by_hand_cents).positive?
-        # The student has money on their card already: "couldn't be sent back" would only worry them. Staff look at it.
-        @back_by_hand = true
-        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent: " \
+        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} #{CardRefund::BACK_BY_HAND} and wasn't counted here, so this wasn't sent: " \
                                                           "the student could get it twice. Give back there what is still missing, then mark it settled by hand.")
         return
       end
@@ -133,7 +140,7 @@ module Payments
       return made if made
 
       Rails.logger.warn("Card refund #{@refund.id} refused: #{e.message}")
-      @refund.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund (#{e.message})".first(250))
+      @refund.update!(status: "failed", failure_reason: "#{CardRefund::REFUSED} (#{e.message})".first(250))
       nil
     rescue Unavailable => e
       # Since it was decided or last sent again: nothing else changes one that is starting.

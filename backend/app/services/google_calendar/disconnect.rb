@@ -29,11 +29,15 @@ module GoogleCalendar
 
     private
 
-    # One connection of the person's; answers as call.
+    # One connection of the person's; answers as call. The connection goes before the lessons do, so that a run writing
+    # lessons at that moment stops at its next one (WriteLessons) and leaves none behind.
     def leave(connection, now)
-      gone = take_lessons_away(connection, now)
-      token = connection.refresh_token.presence || connection.access_token.presence
-      last = forget(connection)
+      gone, token, last = GoogleCalendar.within(TO_CLEAR) do
+        access_token = token_now(connection, now)
+        token = connection.refresh_token.presence || connection.access_token.presence
+        to_come, last = forget(connection, now)
+        [ take_away(access_token, connection.hicoach_calendar_id, to_come), token, last ]
+      end
       begin
         GoogleCalendar.within(TO_REVOKE) { GoogleCalendar.client.revoke(token) } if last && token && GoogleCalendar.on?
       rescue Unavailable, AccessLost => e
@@ -44,14 +48,33 @@ module GoogleCalendar
       cleared_by_another?(connection) ? "soon" : "left"
     end
 
-    # Deletes the connection. Returns whether no other login still uses its Google account. Every connection of
-    # the account is held meanwhile, so of two leaving at once the second finds the first gone.
-    def forget(connection)
+    # A token to take the lessons away with; nil with none to take, or when Google gives none.
+    def token_now(connection, now)
+      return if to_come(connection, now).empty? || !GoogleCalendar.on? || connection.access_lost?
+
+      Access.new(connection, now: now, tell: false).token
+    rescue Unavailable, AccessLost => e
+      Rails.logger.warn("Lessons not taken out of Google Calendar on disconnecting: #{e.message}")
+      nil
+    end
+
+    # Google's ids of the lessons still to come that are in the calendar.
+    def to_come(connection, now)
+      CalendarEvent.where(calendar_connection_id: connection.id).select { _1.written != WriteLessons::DELETED && (_1.starts_at || now) > now }
+                   .map(&:google_event_id)
+    end
+
+    # Deletes the connection. Returns the lessons still to come that were in the calendar then, and whether no other
+    # login still uses its Google account. Every connection of the account is held meanwhile, so of two leaving at once
+    # the second finds the first gone.
+    def forget(connection, now)
       CalendarConnection.transaction do
         same = CalendarConnection.google.where(google_account: connection.google_account).order(:id).lock.to_a
+        connection.hicoach_calendar_id = same.find { _1 == connection }&.hicoach_calendar_id
+        lessons = to_come(connection, now)
         connection.destroy!
         # Accounts without a name may not be the same one.
-        connection.google_account == Connect::UNNAMED || (same - [ connection ]).none?(&:readable?)
+        [ lessons, connection.google_account == Connect::UNNAMED || (same - [ connection ]).none?(&:readable?) ]
       end
     end
 
@@ -61,16 +84,11 @@ module GoogleCalendar
       connection.hicoach_calendar_id.present? && others.one? && others.first.readable?
     end
 
-    # Whether none of the lessons still to come is left in the calendar.
-    def take_lessons_away(connection, now)
-      to_come = connection.calendar_events.select { _1.written != WriteLessons::DELETED && (_1.starts_at || now) > now }
-      return true if to_come.empty?
-      return false unless GoogleCalendar.on? && !connection.access_lost?
+    # Whether none of the lessons is left in the calendar.
+    def take_away(access_token, calendar_id, ids)
+      return ids.empty? if ids.empty? || access_token.nil?
 
-      GoogleCalendar.within(TO_CLEAR) do
-        token = Access.new(connection, now: now, tell: false).token
-        delete(token, connection.hicoach_calendar_id, to_come.map(&:google_event_id))
-      end
+      delete(access_token, calendar_id, ids)
       true
     rescue Unavailable, AccessLost => e
       Rails.logger.warn("Lessons not taken out of Google Calendar on disconnecting: #{e.message}")
