@@ -78,7 +78,7 @@ Map<String, Object?> _wallet() => {
   ...readExample('coach_wallet')! as Map<String, Object?>,
   'bank_account': {
     'needed': false,
-    'line': 'Paid to your DBS / POSB account ending 4321.',
+    'line': 'Withdrawals go to your DBS / POSB account ending 4321.',
   },
 };
 
