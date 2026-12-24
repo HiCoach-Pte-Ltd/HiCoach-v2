@@ -25,7 +25,7 @@ module Coach
       elsif card
         lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
-      lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer).map { "#{_1.upcase_first}." }
+      lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer, kept_until: Credits.kept_until(Time.current)).map { "#{_1.upcase_first}." }
       Copy.sentences(lines.join(" "))
     end
 

@@ -253,6 +253,7 @@ still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
+   Is it missing, with a line that says the card could pay twice? Then settle that money first, on the **Unpaid** page.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
@@ -347,7 +348,8 @@ there: send him the name, the lesson's day and the amount. The lesson stays on t
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex took
 all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken for a
-lesson or class above what was still owed for it, or a place in a class that was only to be held. "Why" says which. Ask
+lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson HiCoach
+charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says which. Ask
 Joshua what to do with it (M127), settle it with the student, and only then press "Settled". The button moves no money. A
 distance charge for a trip nobody made, or for a place that was changed since, goes back to the card by itself. It is on
 this list only when the student's bank was already asked about the payment.
