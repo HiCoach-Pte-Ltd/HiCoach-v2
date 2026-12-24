@@ -99,7 +99,7 @@ import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
 import 'providers.dart'
     show
-        clockProvider,
+        phoneClockProvider,
         isWebProvider,
         studentsOnWebsiteProvider,
         waitingLinkStoreProvider;
@@ -516,7 +516,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(changes.dispose);
   final web = ref.read(isWebProvider);
   final link = ref.read(waitingLinkStoreProvider);
-  final now = ref.read(clockProvider);
+  final now = ref.read(phoneClockProvider);
   final router = buildRouter(
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,

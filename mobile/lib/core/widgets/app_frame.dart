@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_line.dart';
-import '../../app/install_referrer.dart' show isAndroidProvider;
 import '../../app/providers.dart';
 import '../../app/push_opening.dart';
 import '../../app/router.dart';
@@ -185,7 +184,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   }
 
   /// What the phone itself still shows of a login that left: its notices, and
-  /// on Android hicoach.app's pages. A sign-in that ran out leaves them for
+  /// hicoach.app's pages inside the app. A sign-in that ran out leaves them for
   /// the same person, until somebody else signs in.
   void _forgetLastLogin(SessionState? before, SessionState now) {
     final left = switch ((before, now)) {
@@ -195,7 +194,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     };
     if (!left) return;
     ref.read(pushDevicesProvider).clearNotices();
-    if (ref.read(isAndroidProvider)) {
+    if (!ref.read(isWebProvider)) {
       ref.read(forgetWebViewProvider)().ignore();
     }
   }

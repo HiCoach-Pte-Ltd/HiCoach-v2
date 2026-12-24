@@ -39,6 +39,10 @@ ApiClient client(
   FakeAdapter adapter,
   TokenStore tokens, {
   void Function(String? sentToken, ApiError error)? onUnauthorized,
+  void Function(String? words)? onRefusedPage,
+  void Function()? onAnswerLost,
+  void Function(DateTime now)? onServerTime,
+  bool isWeb = false,
 }) {
   final dio = Dio()..httpClientAdapter = adapter;
   return ApiClient(
@@ -46,6 +50,10 @@ ApiClient client(
     tokens: tokens,
     dio: dio,
     onUnauthorized: onUnauthorized,
+    onRefusedPage: onRefusedPage,
+    onAnswerLost: onAnswerLost,
+    onServerTime: onServerTime,
+    isWeb: isWeb,
   );
 }
 
@@ -251,6 +259,158 @@ void main() {
       );
     });
   }
+
+  group("a cafe's Wi-Fi that wants a sign-in", () {
+    ResponseBody page(int status) => ResponseBody.fromString(
+      '<html>Sign in to our Wi-Fi</html>',
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+      },
+    );
+
+    for (final status in [200, 302, 511]) {
+      Future<ApiError> error(
+        Future<Object?> Function(ApiClient api) ask, {
+        List<String?>? onTop,
+        void Function()? lost,
+      }) async {
+        final api = client(
+          FakeAdapter((_) => page(status)),
+          InMemoryTokenStore(),
+          onRefusedPage: onTop?.add,
+          onAnswerLost: lost,
+        );
+        try {
+          await ask(api);
+        } on ApiError catch (e) {
+          return e;
+        }
+        fail('the page was taken for an answer');
+      }
+
+      test(
+        'a page ($status) counts as no signal, and says why on top',
+        () async {
+          for (final ask in [
+            (ApiClient api) => api.get('/api/v1/x'),
+            (ApiClient api) => api.download('/api/v1/x.pdf'),
+          ]) {
+            final onTop = <String?>[];
+            final e = await error(ask, onTop: onTop);
+            expect((e.code, e.status), ('network_error', 0));
+            expect(e.message, contains('Wi-Fi may need you to sign in'));
+            expect(onTop, [e.message]);
+          }
+        },
+      );
+
+      test(
+        'a change ($status) is looked up again, never called unsent',
+        () async {
+          var lost = 0;
+          final e = await error(
+            (api) => api.post('/api/v1/x'),
+            lost: () => lost++,
+          );
+          expect((e.code, e.status), ('no_answer', 0));
+          expect(e.message, contains('Wi-Fi may need you to sign in'));
+          expect(neverSent(e), isFalse);
+          expect(lost, 1);
+        },
+      );
+    }
+
+    test('the words on top go once HiCoach answers', () async {
+      var signedIn = false;
+      final onTop = <String?>[];
+      final api = client(
+        FakeAdapter((_) => signedIn ? json(200, {'ok': true}) : page(200)),
+        InMemoryTokenStore(),
+        onRefusedPage: onTop.add,
+      );
+      await expectLater(api.get('/api/v1/x'), throwsA(isA<ApiError>()));
+      signedIn = true;
+      await api.get('/api/v1/x');
+      await api.get('/api/v1/x');
+      expect(onTop, hasLength(2));
+      expect(onTop.last, isNull);
+    });
+
+    test('a server that is down is not taken for one', () async {
+      for (final status in [500, 502, 503]) {
+        await expectLater(
+          client(
+            FakeAdapter((_) => page(status)),
+            InMemoryTokenStore(),
+          ).get('/api/v1/x'),
+          throwsA(
+            isA<ApiError>()
+                .having((e) => e.status, 'status', status)
+                .having((e) => e.message, 'message', contains('at HiCoach')),
+          ),
+        );
+      }
+    });
+  });
+
+  test('a browser counts a slow answer as connecting: it may have been '
+      'done', () async {
+    final api = client(
+      FakeAdapter(
+        (o) => throw DioException.connectionTimeout(
+          timeout: const Duration(seconds: 15),
+          requestOptions: o,
+        ),
+      ),
+      InMemoryTokenStore(),
+      isWeb: true,
+    );
+    await expectLater(
+      api.post('/api/v1/x'),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'no_answer')),
+    );
+    await expectLater(
+      api.get('/api/v1/x'),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'network_error')),
+    );
+  });
+
+  test("tells the server's time, never the Wi-Fi page's", () async {
+    final heard = <DateTime>[];
+    ResponseBody dated(ResponseBody body) =>
+        body..headers['date'] = ['Thu, 24 Dec 2026 01:02:03 GMT'];
+    await client(
+      FakeAdapter((_) => dated(json(200, {'ok': true}))),
+      InMemoryTokenStore(),
+      onServerTime: heard.add,
+    ).get('/api/v1/x');
+    expect(heard, [DateTime.utc(2026, 12, 24, 1, 2, 3)]);
+
+    for (final date in ['', 'yesterday']) {
+      await client(
+        FakeAdapter((_) => json(200, {'ok': true})..headers['date'] = [date]),
+        InMemoryTokenStore(),
+        onServerTime: heard.add,
+      ).get('/api/v1/x');
+    }
+    final wifi = ResponseBody.fromString(
+      '<html>',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['text/html'],
+      },
+    );
+    await expectLater(
+      client(
+        FakeAdapter((_) => dated(wifi)),
+        InMemoryTokenStore(),
+        onServerTime: heard.add,
+      ).get('/api/v1/x'),
+      throwsA(isA<ApiError>()),
+    );
+    expect(heard, hasLength(1));
+  });
 
   group('no answer', () {
     const notSent =

@@ -2330,7 +2330,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
         end
         assert owed.reload.paid?, button
         assert_equal [ [ "charged", 8000 ] ], owed.group_class_place.card_payments.pluck(:status, :charged_cents), button
-        assert_equal [ [ 3000, nil ] ], LeftOverPayment.pluck(:amount_cents, :settled_at), button
+        assert_equal [ [ 3000 ], 0 ], [ owed.group_class_place.card_payments.sole.card_refunds.pluck(:amount_cents), LeftOverPayment.count ], button
         assert_equal [ 4720 ], earned_for(owed), button
         assert_empty @bank.captured
         raise ActiveRecord::Rollback
@@ -2497,7 +2497,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
   # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
   # the place could cost.
-  test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
+  test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest goes back to the card" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
@@ -2524,7 +2524,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert owed.reload.paid?
     payment = place.card_payments.sole
     assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
-    assert_left_over 3000, "the class cost less than was taken: the approval was for the most the place could cost"
+    assert_equal [ [ 3000 ], 0 ], [ payment.card_refunds.pluck(:amount_cents), LeftOverPayment.count ]
     assert_equal [ [ "class_charge", place.fee.coach_receives_cents(5000) ] ],
                  daniel.coach_earnings.where(group_class_place: place).pluck(:source, :amount_cents)
   end
