@@ -326,7 +326,7 @@ What that means between the first release and the night:
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
-| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
+| A lesson, class, package, refund, payout or bank dispute fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
 | Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Airwallex refuses for a day to say anything about a dispute it told HiCoach of | "HiCoach: something failed", once a week for each dispute ("Airwallex refuses to say how") | A day; two nights for one that is over |
@@ -342,6 +342,45 @@ What to do then, and what never to do: `bad-days.md`.
 
 Addresses of personal links are left out of Google's request list: step 1 sets that, and `check` looks at it. HiCoach's own lines ("Started GET") stay, without the code. **To undo it:**
 `gcloud logging sinks update _Default --project hicoach-live --remove-exclusions=link-codes`
+
+### Every timed job
+
+What `backend/config/recurring.yml` starts by itself while the jobs are on, in Singapore time. "Timed work" in the admin panel lists only the eight that
+move money or ask about it; the last column says which. An unexpected error in any other is in "HiCoach: something failed".
+
+| Job | When | What it does | On "Timed work" |
+|---|---|---|---|
+| `lapse_requests` | Every minute | Requests, lesson links and reports whose time is up are closed or accepted. Reminders, and urgent emails that couldn't go |  |
+| `card_charges` | Every 5 min | Lessons that ended, and late cancellations, are charged | Yes |
+| `card_holds` | Every 5 min | The price of lessons in the next 6 days is held. A lesson with no card in time is cancelled | Yes |
+| `class_payments` | Every 5 min | The same for classes | Yes |
+| `cancel_small_classes` | Every 5 min | A class with too few students is cancelled |  |
+| `payouts` | Every 5 min | Approved payouts are sent, and asked after | Yes |
+| `refresh_rain` | Every 5 min | Rain on the lesson cards, and rain notices |  |
+| `card_refunds` | Every 10 min | Refunds are sent, and asked after | Yes |
+| `give_class_places` | Every 10 min | Open places go to a class's waiting list | Yes |
+| `lost_jobs` | Every 10 min | Work cut off by a release or a stopped machine is done once more |  |
+| `report_alert` | Every 15 min | Emails staff about something reported, and about a bank's dispute with a day to answer by |  |
+| `calendar_busy_times` | Every 15 min | Google Calendar is read, and lessons are written to it |  |
+| `package_credits` | Hourly, at 9 past | Packages renew. Credit that ended pays the coach. The notice 14 days before credit ends | Yes |
+| `clear_solid_queue_finished_jobs` | Hourly, at 19 past | Finished work is cleared from the list |  |
+| `money_watch` | Hourly, at 21 past | Does Airwallex answer, do its messages come in, is a lesson on with no money held |  |
+| `disputes` | Hourly, at 33 past | Airwallex is asked where each bank dispute stands | Yes |
+| `clear_ended_sign_ins` | 3:11 am | Ended sign-ins are deleted |  |
+| `clear_old_records` | 3:13 am | What the retention list says is old is deleted. Accounts not used for 3 years are emailed, then closed |  |
+| `extend_series` | 3:17 am | Weekly lessons are booked 4 weeks ahead |  |
+| `extend_weekly_classes` | 3:23 am | The same for weekly classes |  |
+| `clear_email_codes` | 3:29 am | Old email codes are deleted |  |
+| `day_hours` | 3:32 am | Each coach's day is saved, and old busy times are deleted |  |
+| `clear_invited_students` | 3:41 am | Names on invite lists go after 90 days |  |
+| `clear_place_positions` | 3:47 am | Map positions go after 30 days |  |
+| `clear_failed_jobs` | 3:49 am | Old failed work is cleared from the list |  |
+| `clear_disagreement_files` | 3:53 am | Files sent with a disagreement go after 2 years |  |
+| `trip_start_positions` | 3:59 am | Where a listed coach starts from is looked up again |  |
+| `staff_work` | 8:39 am | The morning email to staff: how much waits |  |
+| `stuck_money` | 9:13 am | Looks for money that has stopped moving |  |
+| `books` | 9:43 am | Airwallex's list is compared with HiCoach's records |  |
+| `tell_quiet_iphones` | 10:23 am | A coach whose iPhone calendar has gone quiet is told |  |
 
 ## The night: the pastes for the live server
 

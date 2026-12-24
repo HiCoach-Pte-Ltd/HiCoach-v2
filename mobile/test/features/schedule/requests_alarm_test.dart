@@ -7,6 +7,7 @@ import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/back_swipe.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/slow_answer.dart';
@@ -547,6 +548,29 @@ void main() {
       expect(toAndroid.last, isFalse, reason: 'on Home, Back leaves the app');
     },
   );
+
+  // The page under the alarm is the top one of its own navigator, so it took
+  // the swipe: it went back unseen and the alarm stayed (24 Dec 2026).
+  testPhone("Android's Back as a swipe closes the alarm, not the page under "
+      'it', (t) async {
+    var count = 0;
+    final app = alarmApp(requests: () => waiting(count));
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('home-profile')));
+    await t.pumpAndSettle();
+    final router = app.container.read(routerProvider);
+    count = 4;
+    app.container.invalidate(requestsProvider);
+    await t.pumpAndSettle();
+    expect(alarm, findsOneWidget);
+
+    await backSwipe(t);
+    expect(alarm, findsNothing);
+    expect(router.canPop(), isTrue, reason: 'the page under it stays');
+
+    await backSwipe(t);
+    expect(router.canPop(), isFalse);
+  });
 
   testPhone('on Home, Back closes the alarm and the next one leaves the app', (
     t,
