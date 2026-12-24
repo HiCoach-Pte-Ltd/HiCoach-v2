@@ -173,25 +173,27 @@ module Books
   # What a payment paid for: all that was taken, less what nobody earned of it, which goes back to the card or to staff.
   def paid_with(payment) = payment.charged_cents - (LeftOverPayment.find_by(card_payment: payment)&.amount_cents || 0)
 
+  # The bank's disputes of a card payment: those of the credit it became are its own too.
+  def disputes_of(payment) = CardDispute.where(card_payment: payment).or(CardDispute.where(package_purchase_id: PackagePurchase.where(card_payment: payment).select(:id)))
+
   # Money that paid for nothing is dealt with once (spec, "Money taken early"). A distance charge goes back to the card by
   # itself (M126), and so does what was taken for a place with nothing to pay (M127), unless the student's bank was asked about
   # the payment: staff then settle it. Never both. The rest is always for staff.
   def wrong_left_over
-    LeftOverPayment.includes(:card_refund, card_payment: %i[card_disputes payer]).flat_map do |left|
+    LeftOverPayment.includes(:card_refund, card_payment: :payer).flat_map do |left|
       whose = "#{left.card_payment.payer.name}'s S$#{left.amount_cents / 100} left over (#{left.why})"
-      asked = left.card_payment.card_disputes.any? { !_1.returned? }
       by_itself = LeftOverPayment::DISTANCES.include?(left.why)
       wrong = []
       wrong << "#{whose} is more than was taken" if left.amount_cents > left.card_payment.taken_cents
       wrong << "#{whose} was marked settled and goes back to the card too" if left.settled_at && left.card_refund_id
       wrong << "#{whose} goes back as #{left.card_refund.amount_cents}" if left.card_refund && left.card_refund.amount_cents != left.amount_cents
-      wrong << "#{whose} doesn't go back to the card, and no bank was asked" if by_itself && left.card_refund_id.nil? && !asked
+      wrong << "#{whose} doesn't go back to the card, and no bank was asked" if by_itself && left.card_refund_id.nil? && disputes_of(left.card_payment).none?
       wrong << "#{whose} is for staff, and goes back by itself" if left.card_refund_id && !by_itself && left.why != LeftOverPayment::ONLY_HELD
       wrong
-    end + CardPayment.where.not(taken_early_at: nil).where("surcharge_cents > 0").where(status: %w[charged credited]).includes(:lesson, :card_disputes, :left_over_payment).filter_map do |payment|
+    end + CardPayment.where.not(taken_early_at: nil).where("surcharge_cents > 0").where(status: %w[charged credited]).includes(:lesson, :left_over_payment).filter_map do |payment|
       # The distance charge in it is owed only for a trip that was made, or is charged though none was.
       lesson = payment.lesson
-      next if payment.card_disputes.any? || Lesson::OPEN_STATUSES.include?(lesson.status)
+      next if disputes_of(payment).any? || Lesson::OPEN_STATUSES.include?(lesson.status)
 
       trip = payment.status == "charged" && (lesson.status == "completed" || lesson.surcharge_when_no_trip) ? lesson.surcharge_cents : 0
       over = [ payment.surcharge_cents - trip, 0 ].max
@@ -305,6 +307,8 @@ module Books
     wrong.concat(places.where(group_class: asked_about).joins(:card_payments).where(card_payments: { status: "charged" }).map { "#{title(_1)} was charged, and nobody knows whether the class was held" })
     CardPayment.open.includes(:lesson, group_class_place: :group_class).each do |payment|
       over = payment.occasion.ends_at < now - 1.hour || %w[cancelled declined expired].include?(payment.occasion.status)
+      # Airwallex took it, and it is on staff's list: its record waits for the bank as before.
+      over = false if LeftOverPayment.exists?(card_payment: payment)
       over = false if Identity::Access.refused?(payment.payer) || asked_about.include?(payment.group_class_place&.group_class)
       # A place in a class still owed for: it waits for the student to approve it with their bank, or to pay again.
       over = false if payment.group_class_place && UnpaidCharge.owing.exists?(group_class_place: payment.group_class_place)
@@ -315,7 +319,8 @@ module Books
     wrong + PackagePurchase.where(status: "starting", created_at: ..now - 2.days).map { "#{_1.payer.name}'s package never finished" } +
       PackagePurchase.paid.where(coach_profile: coaches, settled_at: nil).joins(:credit_batch).where(credit_batches: { expires_on: ...now.to_date - 1 })
                      .map { "#{_1.payer.name}'s credit ran out and the coach wasn't paid the rest" } +
-      CardRefund.where(status: %w[starting failed], created_at: ..now - 1.day).map { "a refund of #{_1.amount_cents} is #{_1.status}" } +
+      # One that the student's bank stands in the way of is for staff (Disagreements).
+      CardRefund.where(status: %w[starting failed], created_at: ..now - 1.day).reject { _1.failed? && _1.card_payment && disputes_of(_1.card_payment).any? }.map { "a refund of #{_1.amount_cents} is #{_1.status}" } +
       GroupClass.where(coach_profile: coaches, status: "open", settled_at: nil, ends_at: ..now - 1.hour).reject { asked_about.include?(_1) }.map { "the class of #{_1.starts_at.in_time_zone} was never settled" }
   end
 

@@ -920,11 +920,14 @@ class AtTheSameMoment < ActiveSupport::TestCase
       end }
   end
 
-  # Ann's bank took the S$90 for her lesson of Wed 13 Jan at once, S$10 of it for the trip. asked: her bank has asked about
+  # Ann's bank took the S$90 for her lesson of Thu 7 Jan at once, S$10 of it for the trip. asked: her bank has asked about
   # it since. off: she has cancelled, and the job that sends the S$10 back hasn't run.
   def a_trip_paid_early(asked: false, off: false)
     @ann = student("Ann")
-    booked(@ann, "2027-01-13 10:00")
+    @bank.asks_first << @ann.airwallex_customer_id
+    booked(@ann, "2027-01-07 10:00")
+    finish
+    @bank.asks_first.clear
     the_lesson.update_columns(surcharge_cents: 1000, surcharge_km: 5)
     intent = Payments::Approval.new(the_lesson, ann, now: now).start.fetch(:intent_id)
     @bank.approve(intent)
@@ -945,11 +948,11 @@ class AtTheSameMoment < ActiveSupport::TestCase
   end
 
   TRIP = [ "the student cancels", "the coach cancels", "the refunds job", "her bank takes it back", "staff press Settled", "Airwallex's message", "the holds job", "the charging job" ].freeze
-  either_order("a trip paid early", happens: TRIP, at: "2027-01-05 09:00", ends: "2027-01-13 15:00") { a_trip_paid_early }
+  either_order("a trip paid early", happens: TRIP, at: "2027-01-05 09:00", ends: "2027-01-07 15:00") { a_trip_paid_early }
   either_order("a trip paid early, on its way back", happens: [ "the refunds job", "her bank takes it back", "staff press Settled", "Airwallex's message" ],
-                                                     at: "2027-01-05 09:00", ends: "2027-01-13 15:00") { a_trip_paid_early(off: true) }
+                                                     at: "2027-01-05 09:00", ends: "2027-01-07 15:00") { a_trip_paid_early(off: true) }
   either_order("a trip paid early, and her bank had asked", happens: [ "the student cancels", "the coach cancels", "the refunds job", "her bank gives it back", "staff press Settled" ],
-                                                            at: "2027-01-05 09:00", ends: "2027-01-13 15:00") { a_trip_paid_early(asked: true) }
+                                                            at: "2027-01-05 09:00", ends: "2027-01-07 15:00") { a_trip_paid_early(asked: true) }
 
   # --- money taken for a place in a class, on its way back ----------------------------------------------------------------------
 
@@ -957,9 +960,9 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   # Dan's bank took the S$60 for a place in class_with_a_place that was only to be held. left: Dan has given the place up since.
   def a_place_paid_early(left: false)
-    @on = "2027-01-13 10:00"
     acts = class_with_a_place
     place = GroupClassPlace.find_by!(payer: @dan)
+    place.card_payments.each { Payments::ReleaseHold.new(_1, now: now).call }
     intent = Payments::ClassApproval.new(place, User.find(@dan.id), now: now).start.fetch(:intent_id)
     @bank.intent_becomes(intent, "SUCCEEDED")
     @bank.captured << [ intent, 6000 ]
@@ -970,9 +973,9 @@ class AtTheSameMoment < ActiveSupport::TestCase
                "Dan's account is switched off" => -> { Admin::AccountSwitches.off(User.find(@dan.id), reason: "Asked to", by: User.find(@staff.id), now: now) })
   end
 
-  either_order("a place paid early", happens: PLACE_BACK, at: "2027-01-05 09:00", ends: "2027-01-13 13:00") { a_place_paid_early }
+  either_order("a place paid early", happens: PLACE_BACK, at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_place_paid_early }
   either_order("a place paid early, given up", happens: PLACE_BACK - [ "Dan leaves" ], with: [ "the class job", "the refunds job", "staff press Settled", "his bank takes it back" ],
-                                               at: "2027-01-05 09:00", ends: "2027-01-13 13:00") { a_place_paid_early(left: true) }
+                                               at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_place_paid_early(left: true) }
 
   # --- an hour that had run out, as its lesson is called off -------------------------------------------------------------------
 
@@ -984,6 +987,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
   def an_hour_that_ran_out
     @ann = student("Ann")
     bought = buy(@ann, package(2, 16_000, weeks: 4), renew: false)
+    travel_to t("2027-01-25 09:00")
     booked(@ann, "2027-02-15 10:00")
     late = the_lesson.id
     @bank.dispute_becomes("dst_ann", intent_id: bought.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
@@ -1032,7 +1036,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
       "Airwallex's message" => -> { Payments::Sync.new(GroupClassPlace.find_by!(payer: @ann).card_payments.last, now: now).call },
       "a new card" => -> { Student::CardPage.save(ann, intent_id: setup, now: now) },
       "the account is switched off" => -> { Admin::AccountSwitches.off(ann, reason: "Asked to", by: User.find(@staff.id), now: now) },
-      "the coach says rain stopped it" => -> { GroupClasses::WeatherStop.new(GroupClass.find(group.id), now: now, stopped_at: t("2027-01-07 10:30")).call } }
+      "the coach says rain stopped it" => -> { GroupClasses::WeatherStop.new(GroupClass.find(group.id), now: now).report(stopped_at: t("2027-01-07 10:30")) } }
   end
 
   either_order("a class never checked", happens: NEVER_CHECKED, with: NEVER_CHECKED.first(3), at: "2027-01-05 09:00", now: "2027-01-07 12:00", ends: "2027-01-08 13:00") { a_class_never_checked }
