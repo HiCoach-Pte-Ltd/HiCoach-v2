@@ -206,3 +206,4 @@ Git joins these without a word, and the result is wrong.
 | `lesson_price_lowered` (main and the drafts) | **git puts it twice in `Notification::KINDS` without a clash**: once, at main's place |
 | #1754's `place_at_the_bank` with the money going back by itself | main's helper and first test; the second test keeps the drafts' title (the money goes back once Sarah leaves) |
 | #1757 | `cents`, `whose` and `free?` stand once |
+| #1753 (landed) with the drafts' dialogs | `HcDialogTitle` is called `HcDialogWords` now, also for the text under it: a draft that adds a dialog must use the new name |
