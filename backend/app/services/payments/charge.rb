@@ -177,7 +177,7 @@ module Payments
 
         # Asked again: the other run can have ended in between.
         remove_instance_variable(:@taken_before)
-        Credits::Settle.new(@lesson, now: @now).call unless taken_before?
+        Credits::Settle.new(@lesson, now: @now, at_the_end: true).call unless taken_before?
         true
       end
     end
