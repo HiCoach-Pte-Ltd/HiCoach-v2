@@ -448,7 +448,7 @@ module Disagreements
         # What Sarah paid, HiCoach's fee, what Daniel received.
         assert_equal [ no_longer_paid, no_longer_paid - taken.sum, taken.sum ], before.zip(statement).map { _1 - _2 }
         off = " The S$37.56 HiCoach paid you comes off your wallet." if covered
-        assert_includes line("coach"), "Sarah no longer owes S$40 for this lesson, so it pays you nothing.#{off}"
+        assert_includes line("coach"), "Sarah no longer owes S$40 for this lesson, so you aren't paid that.#{off}"
       end
     end
 
