@@ -197,7 +197,9 @@ module Payments
       used = 0
       paid.card_refunds.select(&:failed?).sort_by { -(_1.settled_at || Time.current + 1.day).to_f }.to_h do |refund|
         there = taken.select { |dispute| refund.settled_at.nil? || (dispute.taken_at || dispute.opened_at) <= refund.settled_at }
-        part = (beyond_coach(paid, there) - used).clamp(0, refund.amount_cents - (refund.hicoach_paid_cents || 0))
+        # HiCoach's own refund (LateGiveBack) never came off the coach, so all that the bank gave back covers it.
+        gave = hicoach_paid?(paid) ? there.sum(&:amount_cents) : beyond_coach(paid, there)
+        part = (gave - used).clamp(0, refund.amount_cents - (refund.hicoach_paid_cents || 0))
         used += part
         [ refund, part ]
       end
