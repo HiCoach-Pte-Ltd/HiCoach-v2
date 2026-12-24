@@ -3,8 +3,12 @@
 # the other side can answer once (replied_by, reply), and HiCoach's staff decide (decided_by,
 # outcome, and decision: what they tell both sides). A lesson has one at most, and the decision ends
 # it. While it is open the coach's pay for the lesson stays pending (Coach::Wallet).
+#
+# Side "hicoach": nobody disagreed in time, and staff gave the money back later, which HiCoach pays (hicoach_pays?;
+# Disagreements::LateGiveBack). It is decided from the start.
 class Disagreement < ApplicationRecord
   SIDES = %w[student coach].freeze
+  HICOACH = "hicoach".freeze
   # - unchanged: the lesson and its charge stay as they are.
   # - refunded: for the student. refunded_minutes of the lesson went back, as refunded_cents to the
   #   card and refunded_credit_minutes of new credit, or it isn't owed any more. Credit given back for
@@ -29,7 +33,7 @@ class Disagreement < ApplicationRecord
   has_many :files, -> { order(:attached_at, :created_at, :id) }, class_name: "DisagreementFile", dependent: :destroy,
                                                                  inverse_of: :disagreement
 
-  validates :side, inclusion: { in: SIDES }
+  validates :side, inclusion: { in: [ *SIDES, HICOACH ] }
   validates :opened_at, presence: true
   validates :reason, presence: true, length: { maximum: MAX_LENGTH }
   validates :reply, :decision, length: { maximum: MAX_LENGTH }
@@ -42,6 +46,7 @@ class Disagreement < ApplicationRecord
 
   def decided? = decided_at.present?
   def refunded? = outcome == "refunded"
+  def hicoach_pays? = side == HICOACH
   def charged? = outcome == "charged"
 
   # Whether this side ("student" or "coach") can still send theirs.

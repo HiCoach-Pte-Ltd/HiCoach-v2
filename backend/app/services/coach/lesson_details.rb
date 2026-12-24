@@ -321,7 +321,7 @@ module Coach
       page = disagreement_page
       return unless page.any?
 
-      { title: Disagreements::Page::TITLE, line: page.line, messages: page.messages.map(&:to_h),
+      { title: page.title, line: page.line, messages: page.messages.map(&:to_h),
         add_files: (page.files_form unless page.writable?) }
     end
 
