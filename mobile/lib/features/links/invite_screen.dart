@@ -430,10 +430,12 @@ class _BookingPageCard extends ConsumerWidget {
             children: [
               TextButton.icon(
                 onPressed: () async {
-                  await sharing.copy(page.url);
-                  unawaited(markInviteDone(ref));
+                  final copied = await copyText(sharing, page.url);
+                  if (copied) unawaited(markInviteDone(ref));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Address copied.')),
+                    SnackBar(
+                      content: Text(copied ? 'Address copied.' : copyRefused),
+                    ),
                   );
                 },
                 icon: const Icon(Symbols.content_copy_rounded, size: 18),
