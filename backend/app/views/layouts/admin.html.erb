@@ -22,7 +22,7 @@
       </span>
       <% if current_staff %>
         <% chats = ChatReport.not_dealt_with.count %>
-        <% reviews = ReviewReport.open.count %>
+        <% reviews = ReviewReport.open.distinct.count(:review_id) %>
         <% coaches = ProfileReport.not_dealt_with.count %>
         <% to_pay = Payouts::List.due_count(Time.current) %>
         <%# With what the old app took to give back by hand. %>
