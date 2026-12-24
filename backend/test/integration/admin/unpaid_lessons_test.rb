@@ -39,6 +39,25 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, ">Unpaid</a>"
   end
 
+  test "one the coach cancelled, and one the coach declined, say why, and the bar counts both for 14 days" do
+    travel_to t("2026-12-14 08:00")
+    sign_in_staff
+    cancelled, declined = [ "10:00", "12:00" ].map do |at|
+      create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-18 #{at}"), ends_at: t("2026-12-18 #{at}") + 1.hour)
+    end
+    Lessons::CancelByCoach.new(coach_profiles(:daniel), cancelled, reason: "other", scope: "this_lesson", now: Time.current).call
+    declined.update!(status: "declined")
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (2)"
+    assert_equal [ "Cancelled by the coach", "Declined by the coach" ], css_select("#give-back ~ .admin-table-scroll:first-of-type td:nth-child(5)").map(&:text)
+
+    travel_to t("2026-12-29 08:00")
+    sign_in_staff
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 1
+    assert_includes response.body, ">Unpaid</a>"
+  end
+
   # A class on Wed 16 Dec, 8 to 9 am, that needs 2 and has Marcus alone; its check at 8 pm the evening before never ran.
   def class_to_ask_about
     travel_to t("2026-12-12 08:45")
