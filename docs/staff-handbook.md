@@ -430,13 +430,6 @@ again: tell Joshua. A package or a month of a weekly class has no button: tell J
 lesson, record the refund after the lesson. A removed coach isn't paid what is left until you record the refund, or press
 **No refund was made** after you have looked in Airwallex.
 
-**"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
-give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An
-enquiry counts as well. Airwallex may never say how one ends, so for one that was answered or ran out of time the button is back after
-120 days (from the enquiry, if that came later than the money), and the page names the day. Ask Airwallex first. The
-button is back at once when the bank has taken the money in another dispute that is over. Once it is over, the page says what is left to settle.
-When HiCoach has won and the place is cancelled, or was paid for another way, the money goes back to the card by itself and leaves the list.
-
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
 **Not settled, ask Joshua:** who pays the bank's dispute fee (M31), a dispute about part of a package's payment (M25), and one we win after
