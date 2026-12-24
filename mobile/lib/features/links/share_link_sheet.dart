@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/pressable.dart';
@@ -68,7 +69,7 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 share.heading,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
@@ -120,11 +121,16 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
                   onTap: () =>
                       open(ShareLinks.mail(share.heading, share.message)),
                 ),
-                _ShareTarget(
-                  icon: Symbols.ios_share_rounded,
-                  label: 'More',
-                  onTap: () =>
-                      sharing.share(share.message, subject: share.heading),
+                Builder(
+                  builder: (button) => _ShareTarget(
+                    icon: Symbols.ios_share_rounded,
+                    label: 'More',
+                    onTap: () => sharing.share(
+                      share.message,
+                      origin: placeOf(button),
+                      subject: share.heading,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -156,11 +162,22 @@ class LinkAddressBox extends ConsumerStatefulWidget {
 }
 
 class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
-  bool _copied = false;
+  /// What the last press on Copy did, said under the address.
+  String? _said;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
+    final copy = TextButton(
+      onPressed: () async {
+        final copied = await copyText(ref.read(sharingProvider), widget.url);
+        if (mounted) {
+          setState(() => _said = copied ? 'Link copied' : copyRefused);
+        }
+      },
+      child: const Text('Copy', semanticsLabel: 'Copy link'),
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space16,
@@ -185,23 +202,19 @@ class _LinkAddressBoxState extends ConsumerState<LinkAddressBox> {
                   style: HiCoachText.label.copyWith(color: c.ink),
                 ),
               ),
-              TextButton(
-                onPressed: () async {
-                  await ref.read(sharingProvider).copy(widget.url);
-                  if (mounted) setState(() => _copied = true);
-                },
-                child: const Text('Copy', semanticsLabel: 'Copy link'),
-              ),
+              if (!large) copy,
             ],
           ),
-          if (_copied)
+          // Beside it, large text would leave the link two letters a line.
+          if (large) copy,
+          if (_said case final said?)
             Semantics(
               container: true,
               liveRegion: true,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
                 child: Text(
-                  'Link copied',
+                  said,
                   style: HiCoachText.label.copyWith(color: c.ink),
                 ),
               ),

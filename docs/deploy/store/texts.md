@@ -9,10 +9,11 @@ Before you paste:
   `joshua-steps.md`).
 - **"Coming from the old app?"** The line under it is true only once the move on cutover night has gone well. The texts go
   live with the release, so check it before you press release.
+  It is not true for everybody: a few people's credit, or a weekly lesson, stays behind (`cutover.md`, "Before the night").
+  You write to each of them yourself. Is that enough, or should the line leave the credit out?
 - **Sports in the keywords.** Keep one only if a coach on HiCoach teaches it on the day.
-- **The age of 18 isn't in the texts yet.** Only after your yes to Q17 (`docs/decisions-to-check.md`), and once the app asks
-  for it (#959), change the last line of both descriptions to: "You need an account to use the app. It is for people aged
-  18 and over; children take lessons through a parent's account."
+- **The age of 18 is in the texts**, because a new account asks for the 18-or-over tick. The last line of both descriptions
+  says so.
 - Apple doesn't want prices in these texts, or the names of other phone systems (guidelines 2.3.7 and 2.3.10).
 
 ## Both stores
@@ -68,7 +69,7 @@ Coaches
 Coming from the old app? Sign in the way you did before. Your account, your lessons and any lesson credit you have left are there.
 ```
 
-**Description** (1,154 of 4,000)
+**Description** (1,198 of 4,000)
 
 ```text
 HiCoach is for sports lessons in Singapore, for students, parents and coaches.
@@ -92,7 +93,7 @@ COACHES
 
 Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your coach's rule before you book. Prices are in Singapore dollars.
 
-You need an account to use the app. Parents book lessons for their children.
+You need an account to use the app. It is for people aged 18 and over; children take lessons through a parent's account.
 ```
 
 **Addresses and the rest**
@@ -125,7 +126,7 @@ Coaches: a new schedule, lesson requests with an alert, links for lessons, class
 Coming from the old app? Sign in the way you did before. Your account, your lessons and any lesson credit you have left are there.
 ```
 
-**Full description** (1,118 of 4,000)
+**Full description** (1,162 of 4,000)
 
 Apple's description above, with two lines changed, because the Android app has no Apple Calendar:
 
@@ -151,7 +152,7 @@ COACHES
 
 Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your coach's rule before you book. Prices are in Singapore dollars.
 
-You need an account to use the app. Parents book lessons for their children.
+You need an account to use the app. It is for people aged 18 and over; children take lessons through a parent's account.
 ```
 
 | Field | Paste |

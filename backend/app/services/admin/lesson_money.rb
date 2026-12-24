@@ -14,7 +14,8 @@ module Admin
     EARNING_LABELS = {
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
       "package_credit_used" => "Coach's earning from the package", "class_charge" => "Coach's earning",
-      "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach for what went back to the card",
+      "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach after HiCoach's decision",
+      "refund_made_up" => "Paid to the coach by HiCoach: too much went back",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
       "promo_code" => "Paid to the coach by HiCoach for its promo code",
       "promo_code_returned" => "Taken back from the coach for the promo code: credit paid the lesson"
@@ -136,7 +137,9 @@ module Admin
     end
 
     def refunds
-      @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
+      # A class place has no disagreement.
+      packages = @lesson.disagreement&.card_refunds if @lesson.is_a?(Lesson)
+      [ *@lesson.card_payments.flat_map(&:card_refunds), *packages ].sort_by(&:created_at).map do |refund|
         Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end
@@ -152,6 +155,7 @@ module Admin
       @lesson.card_payments.filter_map(&:left_over_payment).map do |left|
         value = "#{Copy.money(left.amount_cents)}: #{left.why}"
         next Line.new("Left over, settled", value, left.settled_at, left.settled_by&.name) if left.settled?
+        next Line.new("Left over, goes back to the card", value, left.created_at) if left.card_refund_id
 
         Line.new("Left over, to settle on the Unpaid page", value, left.created_at)
       end

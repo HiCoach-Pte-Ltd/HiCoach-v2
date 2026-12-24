@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/typed_text.dart';
 import 'lesson_details.dart';
 
@@ -57,7 +58,16 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (context) => HcTypedSheet(child: Builder(builder: builder)),
+    // The sheet ends above the keyboard, so what it scrolls to (the box being
+    // typed in) is never behind it. Inside there is no keyboard to add room for.
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: HcTypedSheet(child: Builder(builder: builder)),
+      ),
+    ),
   );
 }
 
@@ -77,6 +87,57 @@ class SheetGrabber extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// What a sheet says, which scrolls, with its title ([top]) and its buttons
+/// ([foot]) in place around it. With large text or on a phone on its side
+/// those two would leave it a line or none, so the whole sheet scrolls.
+class LessonSheetBody extends StatelessWidget {
+  const LessonSheetBody({
+    super.key,
+    this.top = const [],
+    required this.page,
+    this.foot = const [],
+  });
+
+  final List<Widget> top;
+  final List<Widget> page;
+  final List<Widget> foot;
+
+  @override
+  Widget build(BuildContext context) {
+    final low = HcLayout.lowOf(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            if (!low) ...top,
+            Flexible(
+              key: const ValueKey('sheet-page'),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space16,
+                  children: [if (low) ...top, ...page, if (low) ...foot],
+                ),
+              ),
+            ),
+            if (!low) ...foot,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SeriesScopeSheet extends StatelessWidget {

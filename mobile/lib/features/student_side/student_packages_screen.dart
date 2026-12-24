@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'follows_others.dart';
 import 'package_models.dart';
@@ -93,11 +94,14 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen>
     final control = ref.read(studentPackagesProvider.notifier);
     await keepUntilDone(context, studentPackagesProvider, () async {
       try {
-        final notice = await control.send(path, shownCents: package.shownCents);
-        // The package's own line says it now is off or on. A purchase, or a
+        final (:notice, :renewed) = await control.send(
+          path,
+          shownCents: package.shownCents,
+        );
+        // The package's own line says it now is off or on. Money taken, or a
         // screen that was left, needs the bar.
         final bought = package.shownCents != null;
-        if (!saidOnceClosed(this, messenger, notice) && bought) {
+        if (!saidOnceClosed(this, messenger, notice) && (bought || renewed)) {
           messenger
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(notice)));
@@ -342,7 +346,7 @@ class _CoachPackages extends StatelessWidget {
               children: [
                 Semantics(
                   liveRegion: true,
-                  child: Text(
+                  child: HcWholeWords(
                     package.line,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),

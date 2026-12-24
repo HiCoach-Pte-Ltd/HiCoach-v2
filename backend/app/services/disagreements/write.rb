@@ -30,7 +30,8 @@ module Disagreements
       arrived = files.arrived!(@file_ids)
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
-        raise Requests::Refused.new("cant_disagree", Copy.refusal("cant_disagree")) unless Disagreements.writable?(@lesson, side: @side, now: Time.current)
+        Family.member!(@user, @lesson) if @side == "student"
+        raise Disagreements.refused("cant_disagree", @lesson) unless Disagreements.writable?(@lesson, side: @side, now: Time.current)
         raise Requests::Refused.new("disagree_text", Copy.refusal("disagree_text")) unless @text.length.between?(1, Disagreement::MAX_LENGTH)
 
         disagreement = @lesson.disagreement ? answer(@lesson.disagreement) : open
@@ -42,7 +43,7 @@ module Disagreements
     private
 
     def open
-      disagreement = Disagreement.create!(lesson: @lesson, side: @side, opened_by: @user, opened_at: @now, reason: @text)
+      disagreement = @lesson.create_disagreement!(side: @side, opened_by: @user, opened_at: @now, reason: @text)
       tell("lesson_disagreed")
       disagreement
     end

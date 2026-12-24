@@ -13,6 +13,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -70,7 +71,11 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(coachHolidaysProvider);
-      router.push(Routes.holidayDone);
+      if (mounted && stillOpen(this)) {
+        replacePage(context, Routes.holidayDone);
+      } else {
+        router.push(Routes.holidayDone);
+      }
     } on ApiError catch (e) {
       if (e.status == 401) return;
       messenger

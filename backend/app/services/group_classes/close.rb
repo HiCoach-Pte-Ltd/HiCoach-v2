@@ -27,7 +27,11 @@ module GroupClasses
         group_class.update!(status: "cancelled", cancelled_reason: reason, cancelled_detail: detail, cancelled_note: note, cancelled_at: now)
       end
       back = Subscriptions.give_back(classes, reason: reason, now: now)
-      (seats(places) | paid_for_seats(classes, back, except)).group_by(&:payer).map do |payer, mine|
+      seats = seats(places) | paid_for_seats(classes, back, except)
+      by_id = classes.index_by(&:id)
+      OtherParents.tell_of_class("cancelled", classes.first, seats.map { OtherParents.place(by_id[_1.group_class_id], learner: _1.learner, payer: _1.payer) },
+                                 told: seats.map(&:payer), weekly: every_week || nil)
+      seats.group_by(&:payer).map do |payer, mine|
         tell(payer, mine, classes, reason: reason, every_week: every_week, note: note, detail: detail, back_cents: back[payer.id], &told_with)
         payer.name
       end

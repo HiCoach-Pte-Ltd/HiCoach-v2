@@ -4,7 +4,8 @@ module Admin
   # Staff named to approve payouts can have HiCoach cover the coach, or mark a lesson paid outside
   # the app (decided 9 Dec 2026); everyone else sees the page. Money taken from a card that paid for
   # nothing is listed here too (LeftOverPayment, LeftOverPaymentsController), and money the old app took
-  # for a lesson whose coach didn't show up, for staff to give back in Stripe (OldAppRefundsController).
+  # for a lesson whose coach didn't show up, for staff to give back in Stripe (OldAppRefundsController). So are classes to
+  # ask the coach about (GroupClasses::WasHeld).
   class UnpaidLessonsController < BaseController
     PAID_SHOWN = 50
 
@@ -18,11 +19,12 @@ module Admin
       paid = charges.where.not(paid_at: nil).order(paid_at: :desc, id: :desc)
       @paid = params[:paid] == "all" ? in_pages(paid) : paid.limit(PAID_SHOWN)
       @left_over = LeftOverPayment.open.order(:created_at)
-                                  .includes(card_payment: [ :payer, :card_disputes, { lesson: [ :learner, { coach_profile: :user } ],
-                                                                      group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ])
+                                  .includes(card_payment: [ :payer, :card_disputes, { lesson: [ :learner, :unpaid_charge, { coach_profile: :user } ],
+                                                                      group_class_place: [ :learner, :unpaid_charge, { group_class: { coach_profile: :user } } ] } ])
       @to_give_back = Lesson.old_app_to_give_back.includes(:payer, :cancellation, coach_profile: :user).order(:starts_at)
       # shortcut: every one is listed, a page at a time if there are ever more than a few (Lesson.old_app_to_give_back).
       @given_back = OldAppRefund.includes(:given_back_by, :undone_by, lesson: [ :payer, { coach_profile: :user } ]).order(given_back_at: :desc)
+      @to_ask = GroupClasses::WasHeld.to_ask(Time.current)
       @approver = StaffMember.approves_payouts?(current_staff)
     end
 

@@ -85,7 +85,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_equal "", css_select("form#buy input[type=hidden][name=promo_code]").sole["value"].to_s
       assert_select "button[formaction='#{path}/promo']", text: "Apply"
       assert_select "#package-promo-hint", text: "Type a code Daniel gave you. What it takes off shows before you pay."
-      assert_equal "S$955 is taken from your card now.", money_line
+      assert_equal "S$955 is taken from your card now for 10 hours of tennis with Daniel.", money_line
       assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$955"
 
       # Signed out there is nothing to type a code into: signing in comes first.
@@ -126,7 +126,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_select "details.web-pick[open] .web-pick-value.web-pick-set", text: "SUMMER"
       assert_select "#package-promo[value=SUMMER]"
       assert_select "#package-promo-error", count: 0
-      assert_equal "This package is S$915 (S$40 off with SUMMER). S$915 is taken from your card now.", money_line
+      assert_equal "This package is S$915 (S$40 off with SUMMER). S$915 is taken from your card now for 10 hours of tennis with Daniel.", money_line
       # The new price takes the focus, so a screen reader says it.
       assert_select "#buy p.web-money[data-answer]", text: money_line
       assert css_select("body > script").any? { _1.text.include?("shown.focus()") }
@@ -165,7 +165,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
         assert_select "#package-promo[aria-invalid=true][aria-describedby='package-promo-error package-promo-hint'][value='#{typed}']"
         assert_includes response.body, "shown.focus()"
         assert_select "#buy input[type=hidden][name=promo_code]:not([value])"
-        assert_equal "S$50 is taken from your card now.", money_line
+        assert_equal "S$50 is taken from your card now for 10 hours of tennis with Daniel.", money_line
         assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$50"
       end
     end
@@ -237,7 +237,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_equal 1, promo.uses.counted.count
       promo.update!(stopped_at: Time.current)
       follow_redirect!
-      assert_includes response.body, "Your bank wants to approve this payment with you. S$915 is taken from your card once it has."
+      assert_includes response.body, "Your bank wants you to approve this payment. S$915 is taken from your card once you have."
       assert_select "#pay-start[data-promo-code=SUMMER]"
       assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
 
@@ -247,7 +247,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
 
       # She loads the page again while the bank's form is open: the same price, and the form opens for it again.
       get "#{path}?approve=1&promo_code=SUMMER"
-      assert_includes response.body, "S$915 is taken from your card once it has."
+      assert_includes response.body, "S$915 is taken from your card once you have."
       assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
       post "#{path}/setup", params: { promo_code: "SUMMER", auto_renew: "1" }, as: :json
       assert_response :ok
@@ -267,7 +267,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       sign_in
       get "#{path}?approve=1&promo_code=LESSONS"
       assert_select "section[aria-label='Approve with your bank'] p.web-error[role=alert]", text: "LESSONS is for lessons, not packages."
-      assert_includes response.body, "S$955 is taken from your card once it has."
+      assert_includes response.body, "S$955 is taken from your card once you have."
       assert_select "#pay-start[data-promo-code='']"
     end
   end

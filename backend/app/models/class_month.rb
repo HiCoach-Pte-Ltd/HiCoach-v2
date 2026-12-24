@@ -56,6 +56,10 @@ class ClassMonth < ApplicationRecord
     end
     CardRefund.not_sent(waiting, to: "your card") || "goes back to your card"
   end
+
+  # "S$36 goes back to your card" until the card's side has accepted it, then "went back". Said of the month, like back_words.
+  def refund_verb = card_refunds.any?(&:under_way?) ? "goes" : "went"
+
   def open? = status.in?(%w[starting unpaid])
 
   # "December".
