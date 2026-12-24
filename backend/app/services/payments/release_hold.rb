@@ -2,7 +2,7 @@ module Payments
   # Lets a hold go: the payment is cancelled at Airwallex and nothing is taken from the card (spec,
   # "What happens to the held amount"). A hold that never reached Airwallex just closes. Money already taken is never
   # let go: it stays with a lesson that goes ahead, and becomes credit for one that doesn't (TakenEarly). For a place in a
-  # class with nothing to pay it is staff's to settle (LeftOverPayment), so the class is settled without it.
+  # class with nothing to pay it goes back to the card (PlaceMoneyBack), and the class is settled without it.
   class ReleaseHold
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
     # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
@@ -43,8 +43,8 @@ module Payments
 
     def disputed_and_owed? = @set_aside && @payment.subject.unpaid_charge && @payment.with_the_bank?
 
-    # Whether Airwallex took it for a place in a class that has nothing to pay: staff then have it on their list, also when
-    # HiCoach had it as held, because Airwallex's message was lost.
+    # Whether Airwallex took it for a place in a class that has nothing to pay: it is recorded, for PlaceMoneyBack to send
+    # back, also when HiCoach had it as held, because Airwallex's message was lost.
     def left_to_staff?
       return false unless @payment.intent_id && nothing_to_pay?(@payment.subject)
 
@@ -56,7 +56,7 @@ module Payments
 
         LeftOverPayment.record(@payment, @payment.charged_cents || intent.amount_cents, LeftOverPayment::ONLY_HELD)
         @payment.left_to_staff!(now: @now)
-        Rails.logger.error("Payment #{@payment.id}: Airwallex took money for a place in a class that has nothing to pay: staff must look at it.")
+        Rails.logger.error("Payment #{@payment.id}: Airwallex took money for a place in a class that has nothing to pay. It goes back to the card.")
       end
       true
     end

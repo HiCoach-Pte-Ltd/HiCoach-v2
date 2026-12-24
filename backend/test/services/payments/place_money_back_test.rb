@@ -97,15 +97,20 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_empty sent_back
   end
 
-  test "its record is closed while she still owes for the place: it stays with staff, as it can pay that, and goes back once that is paid another way" do
+  test "its record is closed while she still owes for the place: it isn't sent, as it can pay that, and goes back once that is paid another way" do
     payment = taken
+    travel_to t("2026-12-15 20:00")
+    leave
+    travel_to t("2026-12-16 09:05")
     owed = UnpaidCharge.create!(group_class_place: @place, payer: sarah, amount_cents: 6000, reason: "declined")
     payment.update!(status: "released", settled_at: Time.current)
-    3.times { jobs }
-    assert_empty sent_back
-    assert_equal 1, LeftOverPayment.open.count
+    2.times { Payments::PlaceMoneyBack.call(now: Time.current) }
+    assert_equal [ 0, 1 ], [ CardRefund.count, LeftOverPayment.open.count ]
+
     owed.update!(paid_at: Time.current)
-    assert_all_back(payment)
+    2.times { Payments::PlaceMoneyBack.call(now: Time.current) }
+    assert_equal [ [ payment.id, 6000 ] ], CardRefund.pluck(:card_payment_id, :amount_cents)
+    assert_equal "returned", payment.reload.status
   end
 
   test "somebody gave it back at Airwallex by hand first: HiCoach doesn't send it a second time, and staff look at it" do
