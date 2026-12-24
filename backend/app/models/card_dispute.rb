@@ -8,6 +8,7 @@
 #   PENDING_DECISION, EXPIRED, WON, LOST, REVERSED (the bank dropped it).
 # - amount_cents: what is disputed, never more than was charged.
 # - respond_by: when Airwallex needs HiCoach's answer.
+# - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
@@ -30,6 +31,8 @@ class CardDispute < ApplicationRecord
   validates :airwallex_id, :stage, :status, :opened_at, presence: true
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
+
+  before_save { self.taken_at = (taken_at || Time.current if money_taken?) }
 
   # The same as over?, for queries.
   scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)) }
