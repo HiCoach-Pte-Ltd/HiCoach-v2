@@ -69,7 +69,7 @@ that says "Too late" until the bank decides.
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
 **A number behind "Timed work"** means something has failed for 3 hours or more: a lesson that couldn't be held or
-charged, a refund or a payout that couldn't be sent. Open the page and send Joshua its name and the times the same day.
+charged, a refund or a payout that couldn't be sent, or a bank dispute that Airwallex says nothing about. Open the page and send Joshua its name and the times the same day.
 "Why" says whether it was Airwallex or HiCoach. A failure on that page without a number is usually over by itself.
 
 **A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
@@ -335,16 +335,22 @@ already. If that money is to pay for it, press "Paid to HiCoach" first: HiCoach 
 list. Then settle the rest. If you have sent all of it back, press "Settled": the student can then pay from "Your card".
 "Settled" itself moves no money.
 
+**Ask the coach: was this class held?** This list is on the page only after HiCoach's jobs were off for a while. The class had
+fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the coach in WhatsApp, then an approver presses "It was held"
+(its students are charged, the coach is paid) or "It wasn't held" (nobody is charged, and HiCoach tells the students and the coach).
+Nothing is taken until then. It can't be undone.
+
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
 there: send him the name, the lesson's day and the amount. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
-nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
-place was changed since, the part that a lesson made shorter no longer costs (also when Airwallex took all that was held for it), what the two
-payments of a lesson made longer come to above its price, what was taken for a lesson or class above what was still owed for it, or a place in a class that
-was only to be held. "Why" says which. Ask Joshua what to do with it (M126, M127), settle it with the student, and only then press
-"Settled". The button moves no money.
+nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex took
+all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken for a
+lesson or class above what was still owed for it, or a place in a class that was only to be held. "Why" says which. Ask
+Joshua what to do with it (M127), settle it with the student, and only then press "Settled". The button moves no money. A
+distance charge for a trip nobody made, or for a place that was changed since, goes back to the card by itself. It is on
+this list only when the student's bank was already asked about the payment.
 
 ## 7. The bank took a payment back
 
@@ -630,7 +636,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
-| **Timed work** | What HiCoach holds, charges and pays by itself, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
+| **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 
 ## 19. The first week after the move
@@ -646,7 +652,7 @@ on **Students** first, with the email they used in the old app.
 | No card | Saved cards don't all move. They add theirs once: Account, then "Your card". |
 
 Without a card, a lesson to pay by card is cancelled 24 hours before it starts, or earlier with a coach whose free
-cancelling ends earlier, and nothing is charged. A lesson that starts within 24 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
+cancelling ends earlier, and nothing is charged. A lesson that starts within 48 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
 They get an email about it, and another each day.
 
 **"Where is my credit?"**

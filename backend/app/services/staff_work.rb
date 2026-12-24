@@ -35,7 +35,8 @@ module StaffWork
 
   # The number beside "Unpaid" in the menu.
   def self.unpaid_count
-    UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count
+    UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count +
+      GroupClasses::WasHeld.to_ask(Time.current).size
   end
 
   def self.on? = ReportAlert.to && Emails.on?

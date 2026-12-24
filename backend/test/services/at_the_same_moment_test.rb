@@ -109,7 +109,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal [ :done, :done ], as_the_notice_is_written(-> { CardHoldsJob.perform_now })
     assert_equal [ :done, :done ], as_the_notice_is_written(-> { ClassPaymentsJob.perform_now })
     assert_equal({ "lesson_needs_approval" => 1, "class_needs_approval" => 1 }, Notification.where("kind LIKE '%_needs_approval'").group(:kind).count)
-    # She doesn't, so a day before they start she loses both. Ben's place stays.
+    # She doesn't, so a day before they start she loses both. Ben's place stays: the check for too few students counts as done.
+    group_class.update!(night_checked_at: now)
     travel_to t("2027-01-12 14:00")
     assert_books("2027-01-13 16:00")
     assert_equal [ [], [ 6000 ] ], [ @bank.held, @bank.captured.map(&:last) ]
