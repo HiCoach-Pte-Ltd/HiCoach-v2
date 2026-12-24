@@ -78,10 +78,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
                  [ body.dig("weekly_request", "status"), body.dig("weekly_request", "lines", 0), body.dig("weekly_request", "buttons", "take_back") ]
     assert_equal "cancelled", asked.reload.status
 
-    post path(asked, "take_back"), headers: auth(:lisa), as: :json
-    assert_response :conflict
-    assert_equal "not_waiting", response.parsed_body.dig("error", "code")
-
+    assert_same_when_sent_again
     get path, headers: auth(:lisa)
     assert_response :ok
     assert_equal "Not booked", response.parsed_body["status"]

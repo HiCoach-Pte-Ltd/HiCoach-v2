@@ -9,12 +9,15 @@
 # One it answers about with a refusal (404, say) is asked about again and again, and once that has gone on for a day staff
 # are told, once for each dispute. When it has answered in between, the next time is told of anew.
 #
-# shortcut: a dispute HiCoach never heard of isn't found. Read Airwallex's list of disputes when that happens.
+# Last, Airwallex's list of the disputes that changed lately is read, for one HiCoach never heard of because its first
+# message was lost: every hour those of the last 3 days, and in the run after 4 am those of the last 90. Also when one of
+# the others gave no answer, or one Airwallex never answers about would keep a new one from being found.
 class DisputesJob < ApplicationJob
   OVER_AT_HOUR = 4
   OVER_FOR = 90.days
   # Refused for this long: about 24 tries, or two nights for one that is over.
   REFUSED_FOR = 23.hours
+  LATELY = 3.days
 
   class Refused < StandardError; end
 
@@ -23,23 +26,30 @@ class DisputesJob < ApplicationJob
   def perform
     return unless Payments.on?
 
-    refused = {}
-    to_ask_about.pluck(:airwallex_id).shuffle.each do |id|
+    @refused = {}
+    ask_about(to_ask_about.pluck(:airwallex_id))
+    ask_about(never_heard_of)
+    tell_of_refused(@refused, Time.current)
+  end
+
+  private
+
+  def ask_about(ids)
+    ids.shuffle.each do |id|
       Payments::Chargeback.new(id, now: Time.current).call
       JobRun.where(name: [ since(id), told(id) ]).delete_all
     rescue Payments::Unavailable => e
       Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
       break if e.is_a?(Payments::OutOfReach)
 
-      refused[id] = e
+      @refused[id] = e
     rescue StandardError => e
       # An answer that can't be read: the disputes after it are still asked about.
       Rails.error.report(e, handled: true, context: { dispute_not_asked_after: id })
     end
-    tell_of_refused(refused, Time.current)
   end
 
-  private
+  def nightly? = Time.current.hour == OVER_AT_HOUR
 
   # Since when Airwallex refuses to say anything about it, and when staff were told, by name (JobRun).
   def since(id) = "dispute_refused_#{id}"
@@ -62,8 +72,16 @@ class DisputesJob < ApplicationJob
 
   # A dispute's row changes only when what Airwallex says does, so the last change of one that is over is its end.
   def to_ask_about
-    return CardDispute.still_open unless Time.current.hour == OVER_AT_HOUR
+    return CardDispute.still_open unless nightly?
 
     CardDispute.still_open.or(CardDispute.where(updated_at: OVER_FOR.ago..))
+  end
+
+  def never_heard_of
+    ids = Payments.gateway.disputes_changed_since((nightly? ? OVER_FOR : LATELY).ago)
+    ids - CardDispute.where(airwallex_id: ids).pluck(:airwallex_id)
+  rescue Payments::Unavailable => e
+    Rails.logger.warn("DisputesJob: Airwallex's list of disputes not read: #{e.message}")
+    []
   end
 end

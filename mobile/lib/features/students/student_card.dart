@@ -132,7 +132,8 @@ class StudentCardState extends ConsumerState<StudentCard> {
             // The student's own page names them in its top.
             if (open != null) ...[
               // Screen readers hear who it is and can open the page from here.
-              Semantics(
+              HcTapSemantics(
+                inBuilder: true,
                 button: true,
                 label: [s.name, ?subLine].join(', '),
                 hint: 'Opens their page',
@@ -299,6 +300,8 @@ class _Credit extends StatelessWidget {
               child: Semantics(
                 label: 'Package used',
                 value: '${(used * 100).round()}%',
+                // The bar says its own bare number too: "70".
+                excludeSemantics: true,
                 child: ClipRRect(
                   key: const ValueKey('package-bar'),
                   borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
@@ -358,7 +361,7 @@ class _Action extends StatelessWidget {
     final large = HcLayout.largeTextOf(context);
     return Expanded(
       flex: large ? 0 : 1,
-      child: Semantics(
+      child: HcTapSemantics(
         button: true,
         label: semanticsLabel,
         excludeSemantics: true,

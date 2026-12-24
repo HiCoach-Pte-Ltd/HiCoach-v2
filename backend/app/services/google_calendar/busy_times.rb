@@ -20,13 +20,7 @@ module GoogleCalendar
         @connection.lock!
         next if @connection.access_lost? || @connection.blocking_calendar_ids != asked
 
-        @connection.calendar_busy_blocks.where("ends_at > ?", from).delete_all
-        rows = spans.map do
-          { calendar_connection_id: @connection.id, user_id: @connection.user_id, starts_at: _1.starts_at, ends_at: _1.ends_at,
-            created_at: @now, updated_at: @now }
-        end
-        CalendarBusyBlock.insert_all!(rows) if rows.any?
-        @connection.update!(busy_read_at: @now)
+        @connection.replace_busy(spans.map { [ _1.starts_at, _1.ends_at ] }, from: from, now: @now)
       end
       spans
     rescue ActiveRecord::RecordNotFound
