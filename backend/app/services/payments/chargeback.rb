@@ -295,7 +295,7 @@ module Payments
 
       back = dispute.card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       still = left.amount_cents - back
-      if_there = " if it is still there" if left.why == LeftOverPayment::ONLY_HELD
+      if_there = " if it is still there" if left.place_money?
       then_do = if left.settled? then "it was already marked settled on the Unpaid page: check that nobody got it twice"
       elsif !dispute.over? then "wait until the dispute is over, then settle it on the Unpaid page#{if_there}"
       elsif back.zero? then "settle it on the Unpaid page#{if_there}"

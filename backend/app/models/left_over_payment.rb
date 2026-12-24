@@ -4,7 +4,8 @@
 #   for an earlier place, when the place was changed since. It isn't owed, so it goes back to the card (card_refund;
 #   Joshua, M126), unless the student's bank is already dealing with the payment: it could then go back twice.
 # - A payment that was only to be held, for a place in a group class. It goes back to the card once the place has
-#   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127).
+#   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127). So does money for a place that HiCoach first
+#   heard of with its dispute.
 #
 # The rest is for staff to settle by hand (the admin panel's Unpaid page).
 #
@@ -23,6 +24,8 @@ class LeftOverPayment < ApplicationRecord
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
   ALL_HELD = "all that was held was taken, and the lesson cost less".freeze
   ONLY_HELD = "nothing was owed for it: the money was only to be held".freeze
+  # HiCoach first heard that it was taken when the student's bank already had it, and the lesson or class was owed for.
+  DISPUTED = "the student disputes it with their bank".freeze
   # A charge took it and its answer was lost; then a report that the coach didn't show up was accepted, say.
   ASKED_FOR = "HiCoach charged it, but the bank's answer was lost, and by the time HiCoach knew there was nothing to pay".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
@@ -77,6 +80,9 @@ class LeftOverPayment < ApplicationRecord
 
   def settled? = settled_at.present?
 
+  # Whether Payments::PlaceMoneyBack can send it back by itself. A lesson's disputed money is for staff to settle.
+  def place_money? = why == ONLY_HELD || (why == DISPUTED && card_payment.group_class_place_id.present?)
+
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   def settle(by:)
     with_lock do
@@ -90,7 +96,7 @@ class LeftOverPayment < ApplicationRecord
   # Of a payment for a place in a class that the student's bank is dealing with or took back: what staff read in place of
   # why. Nil for any other.
   def bank_note
-    return unless why == ONLY_HELD
+    return unless place_money?
 
     taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
     name = Copy.first_name(card_payment.payer.name)
