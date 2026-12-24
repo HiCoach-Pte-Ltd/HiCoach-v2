@@ -144,18 +144,71 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "a token that has expired is refused, and says why" do
-    token = sign_in(:daniel)
-    travel 31.days do
-      get "/api/v1/me", headers: bearer(token)
-      assert_response :unauthorized
-      assert_equal({ "code" => "sign_in_ran_out",
-                     "message" => "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on " \
-                                  "and to get notices on your phone." }, response.parsed_body["error"])
+  NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and to " \
+             "get notices on your phone.".freeze
 
+  def me(token)
+    get "/api/v1/me", headers: bearer(token)
+    [ response.status, response.parsed_body.dig("error", "code") ].compact
+  end
+
+  test "a sign-in ends after 30 days without use, and says why, before and after its row is deleted at night" do
+    token = sign_in(:daniel)
+    assert_equal [ 200 ], me(token)
+    travel 30.days + 1.minute do
+      assert_equal [ 401, "sign_in_ran_out" ], me(token)
+      assert_equal NOT_USED, response.parsed_body.dig("error", "message")
+
+      AllowlistedJwt.sweep
+      assert_equal [ 401, "sign_in_ran_out" ], me(token)
       # Not one that HiCoach never signed.
-      get "/api/v1/me", headers: bearer("#{token[0..-6]}AAAAA")
-      assert_equal "unauthorized", response.parsed_body.dig("error", "code")
+      assert_equal [ 401, "unauthorized" ], me("#{token[0..-6]}AAAAA")
+    end
+  end
+
+  test "a phone left alone for 30 days ends, while the one in use stays signed in" do
+    left, used = sign_in(:daniel), sign_in(:daniel)
+    travel 20.days
+    assert_equal [ 200 ], me(used)
+    travel 11.days
+    assert_equal [ 401, "sign_in_ran_out" ], me(left)
+    assert_equal [ 200 ], me(used)
+    AllowlistedJwt.sweep
+    assert_equal [ 401, "unauthorized" ], me(left), "its row is gone, and it can't be told from a sign-in ended another way"
+  end
+
+  test "using the app keeps the sign-in, for a year at most" do
+    token = sign_in(:daniel)
+    16.times do
+      travel 22.days
+      assert_equal [ 200 ], me(token)
+    end
+    travel 14.days
+    assert_operator users(:daniel).allowlisted_jwts.sole.exp, :<=, Time.current, "the row ends with the token"
+    assert_equal [ 401, "sign_in_ran_out" ], me(token)
+    assert_match "a long time since you signed in", response.parsed_body.dig("error", "message")
+  end
+
+  test "the date moves at most once a day" do
+    token = sign_in(:daniel)
+    row = users(:daniel).allowlisted_jwts.sole
+    travel(23.hours) { assert_no_changes(-> { row.reload.exp }) { me(token) } }
+    travel(25.hours) { assert_changes(-> { row.reload.exp }) { me(token) } }
+  end
+
+  test "a kept sign-in still ends at once with signing out and switching off, and stays ended" do
+    ends = { "signed out" => ->(token) { delete "/api/v1/session", headers: bearer(token) },
+             "switched off" => ->(_) { users(:daniel).with_lock { Identity::Access.shut!(users(:daniel), :switched_off_at, now: Time.current) } } }
+    ends.each do |name, ending|
+      token = sign_in(:daniel)
+      travel 20.days
+      assert_equal [ 200 ], me(token), name
+      # Read before it ended, written after: the deleted row doesn't come back.
+      row = users(:daniel).allowlisted_jwts.order(:created_at).last
+      ending.call(token)
+      row.used!(1.year.from_now, now: 2.days.from_now)
+      assert_equal 401, me(token).first, name
+      assert_empty users(:daniel).allowlisted_jwts.reload, name
     end
   end
 

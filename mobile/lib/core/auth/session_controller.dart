@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/json_fields.dart' show jsonString;
 import '../models/short_name.dart';
 import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
@@ -658,6 +659,13 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
+  /// "Sign out on all phones": the API ends every sign-in of this login, here
+  /// too. Throws [ApiError] when it couldn't.
+  Future<void> signOutEverywhere() async {
+    final answer = await ref.read(apiClientProvider).delete('/api/v1/sessions');
+    await closed(jsonString(answer, 'notice'));
+  }
+
   /// Deletes the login and screens kept for no signal, so the next person on this phone
   /// never sees them.
   Future<void> _forgetKeptScreens() async {
@@ -688,17 +696,16 @@ class SessionController extends Notifier<SessionState> {
 
   static const _ranOut = 'sign_in_ran_out';
 
-  /// The API has ended every sign-in (the account was closed, or a parent took
-  /// it over), so this phone forgets its token and the sign-in screen says the
-  /// API's [notice].
+  /// The API has ended every sign-in (the account was closed, a parent took it
+  /// over, or the person signed out on all phones), so this phone forgets its
+  /// token and the sign-in screen says the API's [notice].
   Future<void> closed(String notice) async {
-    String? token;
     try {
-      token = await ref.read(tokenStoreProvider).read();
+      await ref.read(tokenStoreProvider).clear();
     } on Object {
-      // Storage trouble: expire leaves the session all the same.
+      // Storage trouble: still leave the session; the token is refused anyway.
     }
-    await expire(token, notice: notice);
+    await _leave(notice: notice);
   }
 
   /// Forgets the saved token and goes to Sign in, with no error screen, but
@@ -716,8 +723,15 @@ class SessionController extends Notifier<SessionState> {
     } on Object {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
+    await _leave(notice: notice, ranOut: ranOut);
+  }
+
+  Future<void> _leave({String? notice, bool ranOut = false}) async {
     await _forgetKeptScreens();
     final was = state;
+    // Another request refused in the same moment, with no reason to tell: the
+    // sign-in screen keeps the one it already says.
+    if (was is SignedOut && notice == null) return;
     state = SignedOut(
       notice: notice,
       ranOut: ranOut && was is SignedIn ? was.user.id : null,

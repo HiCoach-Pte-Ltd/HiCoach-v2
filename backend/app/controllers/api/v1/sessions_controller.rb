@@ -3,7 +3,7 @@ module Api
     class SessionsController < BaseController
       include PasswordTryLimits
 
-      before_action :authenticate_user!, only: :destroy
+      before_action :authenticate_user!, only: %i[destroy destroy_all]
       # Google's sign-in tries a password only when one is sent, to link an account.
       limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }
 
@@ -55,6 +55,11 @@ module Api
         User.revoke_jwt(Warden::JWTAuth::TokenDecoder.new.call(token), current_user)
         ::Chat::Live.signed_out(current_user)
         head :no_content
+      end
+
+      # DELETE /api/v1/sessions: "Sign out on all phones".
+      def destroy_all
+        render json: { notice: Identity::SignOutEverywhere.call(current_user, now: Time.current) }
       end
 
       private
