@@ -686,6 +686,22 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "the server stopped after the money was taken and before the lesson was ended: credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      travel_to t("2026-12-15 11:00")
+      Payments::Charge.new(Lesson.find(ended.id), now: Time.current).call
+      assert_equal [ "confirmed", "charged" ], [ ended.reload.status, hold.reload.status ]
+      batch = give_credit(sarah, 120)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 0, 0 ], [ ended.reload.status, ended.reserved_credit_minutes, batch.reload.taken_minutes ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
   test "a try that never reached Airwallex leaves the lesson to credit that came since" do
     give_card(sarah)
     ended = lesson

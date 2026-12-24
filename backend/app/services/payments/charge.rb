@@ -156,12 +156,15 @@ module Payments
       @taken || payment
     end
 
-    # Whether an earlier try took the money though its answer never arrived: the hold is still on record as held, with
-    # what was asked of it (charged_cents, saved before asking), and Airwallex says it was taken. Asked before credit
-    # that came since is used for the lesson (CardChargesJob), so it isn't paid for twice. Raises Unavailable when
-    # Airwallex can't be reached.
+    # Whether the card has paid already. Asked before credit that came since is used for the lesson (CardChargesJob), so
+    # it isn't paid for twice. Raises Unavailable when Airwallex can't be reached. Either:
+    # - its charge is on record and the lesson isn't ended yet: another run of the job is about to end it, or the server
+    #   stopped in between; or
+    # - an earlier try took the money though its answer never arrived: the hold is still on record as held, with what was
+    #   asked of it (charged_cents, saved before asking), and Airwallex says it was taken.
     def taken_before?
       return @taken_before if defined?(@taken_before)
+      return @taken_before = true if @lesson.card_payments.exists?(status: "charged")
 
       tried = @lesson.card_payments.where(status: "held").where.not(charged_cents: nil).first
       @taken_before = !tried.nil? && (tried.taken_early_at? || Payments.gateway.intent(tried.intent_id).status == "SUCCEEDED")
