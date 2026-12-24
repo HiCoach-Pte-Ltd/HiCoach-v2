@@ -204,11 +204,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
       }
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
