@@ -93,6 +93,7 @@ module LessonLinks
       @title = text(:title, TITLE_MAX)
       @note_for_student = text(:note_for_student, TEXT_MAX)
       @private_note = text(:private_note, TEXT_MAX)
+      [ @title, @note_for_student ].each { BlockedWords.check!(_1, code: "text_too_long") }
     end
 
     def read_student

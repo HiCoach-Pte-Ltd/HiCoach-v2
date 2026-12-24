@@ -99,7 +99,8 @@ module Cancellations
       elsif card.positive? && taken.empty? then parts << "nothing is taken from the card"
       end
       parts += taken
-      parts += Credits.back_clauses(payments(group).sum(&:back_minutes), payments(group).sum(&:expired_minutes), @payer)
+      parts += Credits.back_clauses(payments(group).sum(&:back_minutes), payments(group).sum(&:expired_minutes), @payer,
+                                    kept_until: Credits.kept_until_for(@reason, Time.current))
       parts.empty? ? "#{subject}." : "#{subject}; #{parts.to_sentence}."
     end
 

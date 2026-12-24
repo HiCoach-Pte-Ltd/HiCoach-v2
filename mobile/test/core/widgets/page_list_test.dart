@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_theme.dart';
+import 'package:hi_coach/core/widgets/hc_text_field.dart';
+import 'package:hi_coach/core/widgets/page_band.dart';
 import 'package:hi_coach/core/widgets/page_foot.dart';
 import 'package:hi_coach/core/widgets/page_list.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,4 +96,55 @@ void main() {
       _stillTyping(t);
     }
   });
+
+  // What a coach receives comes while they type on: the cursor went back to the
+  // box before, and the next digit there.
+  for (final (name, page) in <(String, Widget Function(List<Widget>))>[
+    ('a list', (children) => HcPageList(children: children)),
+    (
+      'an inner page',
+      (children) => HcInnerPage(
+        band: HcPageBand(onBack: () {}, title: 'New package'),
+        children: children,
+      ),
+    ),
+  ]) {
+    testWidgets('a line that comes and goes over a box of $name leaves it be', (
+      t,
+    ) async {
+      final price = TextEditingController(text: '720');
+      final weeks = TextEditingController();
+      addTearDown(price.dispose);
+      addTearDown(weeks.dispose);
+      Future<void> show({required bool line}) => t.pumpWidget(
+        MaterialApp(
+          theme: buildHiCoachTheme(),
+          home: Scaffold(
+            body: page([
+              HcTextField(label: 'Price', controller: price),
+              if (line) const Text('You receive S\$688.58.'),
+              HcTextField(label: 'Weeks', controller: weeks),
+            ]),
+          ),
+        ),
+      );
+      await show(line: false);
+      await t.tap(find.byType(EditableText).first);
+      await t.enterText(find.byType(EditableText).last, '5');
+      for (final line in [true, false]) {
+        await show(line: line);
+        await t.pumpAndSettle();
+        t.testTextInput.enterText('52');
+        await t.pumpAndSettle();
+        expect((price.text, weeks.text), ('720', '52'));
+        expect(
+          t
+              .widget<EditableText>(find.byType(EditableText).last)
+              .focusNode
+              .hasPrimaryFocus,
+          isTrue,
+        );
+      }
+    });
+  }
 }

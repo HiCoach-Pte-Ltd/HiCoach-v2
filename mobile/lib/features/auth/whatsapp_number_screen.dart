@@ -132,8 +132,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
     Side.coach =>
       'Your students use it to reach you, and to send you '
           'photos and videos on WhatsApp. Only students with a '
-          "lesson or a chat with you can see it. It isn't on "
-          'your booking page.',
+          'lesson, a lesson link or a chat with you, and HiCoach, '
+          "can see it. It isn't on your booking page.",
     Side.student =>
       'Your coach uses it to reach you about your lessons, and '
           'to send photos and videos on WhatsApp. Only coaches '
@@ -142,8 +142,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
     null =>
       'Coaches and students use it to reach each other about '
           'lessons, and to send photos and videos on WhatsApp. '
-          'Only people you have a lesson or a chat with, and '
-          'HiCoach, can see it.',
+          'Only people you have a lesson, a lesson link or a chat '
+          'with, and HiCoach, can see it.',
   };
 
   List<Widget> _box(HiCoachColors c) => [

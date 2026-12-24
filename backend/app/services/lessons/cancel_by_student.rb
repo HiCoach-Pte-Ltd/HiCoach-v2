@@ -37,9 +37,10 @@ module Lessons
       lesson.recurring_series&.status == "active"
     end
 
-    # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
+    # Checks the scope and that the lesson can be cancelled now; refuses otherwise. A lesson cancelled already says so
+    # whatever the scope: its weekly lesson may have stopped with it.
     def self.check!(lesson, scope:, now:)
-      unless SCOPES.include?(scope) && (scope == "this_lesson" || series?(lesson))
+      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.status == "cancelled" || series?(lesson))
         raise ::Requests::Refused.new("invalid_scope", Copy.refusal("cancel_scope"))
       end
       return if cancellable?(lesson, now: now)
@@ -85,6 +86,7 @@ module Lessons
         if @note && @note.length > NOTE_MAX_LENGTH
           raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long"))
         end
+        BlockedWords.check!(@note, code: "reason_needed")
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
         if @shown_cost && @shown_cost != self.class.cost(lessons, now: @now)
@@ -140,6 +142,7 @@ module Lessons
       series = @lesson.recurring_series
       Notify.record(user: @lesson.coach_profile.user, kind: "lesson_cancelled_by_student", lesson: @lesson, series: series, data: data)
       Family.tell_payer(@lesson, by: @user, change: "cancelled", data: data.except(:note).merge({ cost_line: cost_line }.compact))
+      OtherParents.tell_of("cancelled", @lesson, by: @user, weekly: @scope == "all_later" || nil)
       return unless @scope == "all_later"
 
       Notify.record(user: @user, kind: "series_cancelled_by_student", lesson: @lesson, series: series, data: data.except(:note))

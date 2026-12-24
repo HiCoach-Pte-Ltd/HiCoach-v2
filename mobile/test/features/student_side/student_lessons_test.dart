@@ -717,7 +717,7 @@ void main() {
       final app = _app(
         reply: _only('$_lessonsPath/pay', {
           ..._example('lesson'),
-          'alerts': ['Your bank wants to approve the payment.'],
+          'alerts': ['Your bank wants you to approve the payment.'],
           'approve': {
             'label': 'Approve the payment',
             'api_path': '/api/v1/student/payments/lessons/pay',
@@ -727,7 +727,7 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentLesson('pay'));
       expect(
-        find.text('Your bank wants to approve the payment.'),
+        find.text('Your bank wants you to approve the payment.'),
         findsOneWidget,
       );
       expect(
@@ -762,7 +762,7 @@ void main() {
       final app = _app(
         reply: _only('$_lessonsPath/pay', {
           ..._example('lesson'),
-          'alerts': ['Your bank wants to approve the payment.'],
+          'alerts': ['Your bank wants you to approve the payment.'],
           'approve': {
             'label': 'Approve the payment',
             'api_path': '/api/v1/student/payments/lessons/pay',

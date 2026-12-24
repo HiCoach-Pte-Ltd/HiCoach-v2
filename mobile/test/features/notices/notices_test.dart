@@ -6,6 +6,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/notices/notices.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -162,6 +163,18 @@ void main() {
       await t.pumpAndSettle();
       expect(_at(app), Routes.notices);
       expect(find.text('Notifications'), findsOneWidget);
+    });
+
+    testPhone('the number stands beside the bell with large text', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _app().pump(t);
+      final bell = t.getRect(
+        find.descendant(of: _bell, matching: find.byType(Icon)),
+      );
+      final count = t.getRect(find.byKey(const ValueKey('notice-bell-count')));
+      expect(count.overlaps(bell), isFalse);
+      expect(count.right, lessThanOrEqualTo(t.getRect(_bell).right));
     });
 
     testPhone('shows no number with nothing unread', (t) async {
@@ -488,6 +501,24 @@ void main() {
           await t.tap(_row(row['id'] as String));
           await t.pumpAndSettle();
           expect(_at(app), address);
+          if (address == Routes.schedule) {
+            final arrow = find.descendant(
+              of: back,
+              matching: find.byType(Icon),
+            );
+            expect(
+              t.getTopLeft(arrow).dx,
+              t
+                  .getTopLeft(
+                    find.descendant(
+                      of: find.byType(HcInkBand),
+                      matching: find.text('Schedule'),
+                    ),
+                  )
+                  .dx,
+              reason: 'in line with the title',
+            );
+          }
 
           await t.tap(back);
           await t.pumpAndSettle();
@@ -586,9 +617,7 @@ void main() {
   });
 
   testWidgets('at twice the text size the coach header, with the greeting '
-      'under the bell, and the list still fit, and the bell is 48 square', (
-    t,
-  ) async {
+      'under the bell, and the list still fit', (t) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     t.platformDispatcher.textScaleFactorTestValue = 2;
@@ -622,7 +651,9 @@ void main() {
     );
     await coach.pump(t);
     expect(t.takeException(), isNull);
-    expect(t.getSize(_bell), const Size(48, 48));
+    // Wider than 48: the number stands beside it.
+    expect(t.getSize(_bell).height, 48);
+    expect(t.getSize(_bell).width, greaterThan(48));
     final greeting = find.textContaining('Daniel');
     expect(t.getTopLeft(greeting).dy, greaterThan(t.getBottomLeft(_bell).dy));
     await t.tap(_bell);

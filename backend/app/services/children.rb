@@ -21,6 +21,28 @@ module Children
     Learner.where(id: ids, user_id: nil).order(:name, :created_at).to_a
   end
 
+  # Deletes the birth year of each child of these closed accounts who has no parent left with an account that isn't
+  # closed; the name stays with the lessons (Joshua, P2). A parent is who acting_for has it. One whose account is switched
+  # off still counts: it can be switched on again. Inside a closing, call it before anything else that a new parent's
+  # link could wait for (ParentLinks.accept has the child's lock first).
+  def self.forget_birth_years(closed)
+    listed = [ GuardianLink.where(parent_id: closed.select(:id)), *paid_for_by(closed) ].flat_map { _1.distinct.pluck(:learner_id) }
+    known = Learner.where(id: listed, user_id: nil).where.not(birth_year: nil)
+    # Locked before the parents are read: with both closing at once, the second one sees that the first has gone.
+    ids = known.order(:id).lock("FOR NO KEY UPDATE").pluck(:id)
+    return if ids.empty?
+
+    here = User.where(closed_at: nil)
+    links = GuardianLink.where(learner_id: ids)
+    unlinked = ids - links.pluck(:learner_id)
+    kept = links.where(parent_id: here.select(:id)).pluck(:learner_id) |
+           paid_for_by(here).flat_map { _1.where(learner_id: unlinked).distinct.pluck(:learner_id) }
+    Learner.where(id: ids - kept).update_all(birth_year: nil)
+  end
+
+  def self.paid_for_by(users) = [ CoachStudent, Lesson ].map { _1.where(payer_id: users.select(:id)) }
+  private_class_method :paid_for_by
+
   # The children the login acts for: books for, changes, sets holidays for. A parent another parent
   # removed (ParentLinks.remove) may still have the child on their list, because they paid for a
   # lesson, but no longer acts for them. Whoever pays acts for a child nobody is linked to yet.

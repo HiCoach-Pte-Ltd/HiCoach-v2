@@ -17,6 +17,9 @@ import 'links/group_class_test.dart'
 import 'links/links_test.dart' as links show open;
 import 'links/links_test.dart' show tapText;
 
+ResponseBody _wifiPage(RequestOptions _) => htmlReply(200);
+ResponseBody _serverDown(RequestOptions _) => htmlReply(503);
+
 /// A coach at the court presses a button and the signal is gone: once before
 /// anything left the phone, once after the server may have done it. Either way
 /// the coach reads which of the two it was, the button works again, and the
@@ -34,6 +37,8 @@ void main() {
       "HiCoach's answer didn't arrive. This may have gone through, so check "
           'before you try again.',
     ),
+    ("and a cafe's Wi-Fi wants a sign-in", _wifiPage, wifiWords),
+    ('and the server is down', _serverDown, serverDownWords),
   ];
 
   Future<TestApp> openLesson(WidgetTester t, TestApp app) async {

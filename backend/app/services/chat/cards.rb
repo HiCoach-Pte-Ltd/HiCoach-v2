@@ -84,7 +84,7 @@ module Chat
       return lesson.location_name if lesson.location_name
       return nil unless link.place_chosen_by == "student"
 
-      viewer == "coach" ? "#{Copy.first_name(conversation.person.name)} chooses the place" : "You choose the place"
+      viewer == "coach" ? "#{Copy.first_name(conversation.person.name)} chooses the place".upcase_first : "You choose the place"
     end
 
     private_class_method :booking_page, :lesson, :gone, :status_of, :closed_line, :status_line, :for_child, :place

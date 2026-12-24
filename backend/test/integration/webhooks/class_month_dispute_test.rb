@@ -86,7 +86,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "today, until Joshua decides (M123): the coach is still paid for the classes to come, and one they cancel isn't refunded while the bank has the payment" do
+  test "a month paid before monthly payments were dropped (M123): the coach is still paid for the classes to come, and one they cancel isn't refunded while the bank has the payment" do
     month_partly_used do
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
       assert_includes disputes_page.sole, "1 of its 3 classes is over"
@@ -129,7 +129,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       again, by_hand = month_refund_again_admin_disagreements_path(refund.id), refund_by_hand_admin_disagreements_path(refund.id)
       get admin_disagreements_path
       assert_select "form[action='#{again}'], form[action='#{by_hand}']", count: 0
-      post by_hand, params: { note: "Paid by PayNow" }
+      post by_hand, params: { note: "Paid by PayNow", hicoach_paid: "yes", paid: "36" }
       assert_match(/Wait until the dispute is over/, flash[:alert])
 
       page = -> { GroupClasses::Page.new(cancelled.reload, marcus, now: Time.current).intro }
@@ -142,7 +142,7 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       bank_says("CHARGEBACK", "LOST", "lost")
       assert_includes page.call, "S$36 of the month you paid isn't sent to your card, because your bank gave you S$108 of that payment back."
       travel 31.minutes
-      post by_hand, params: { note: "The bank gave back all of it." }
+      post by_hand, params: { note: "The bank gave back all of it.", hicoach_paid: "no" }
       assert_equal staff, refund.reload.settled_by
       assert_includes page.call, "S$36 of the month you paid was settled another way."
       post again

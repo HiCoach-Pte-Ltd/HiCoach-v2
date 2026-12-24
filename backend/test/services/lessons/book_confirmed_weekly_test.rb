@@ -412,11 +412,13 @@ module Lessons
                    BookConfirmed.booked_line(first)
 
       page = ->(lesson, user, at) { Student::LessonPage.new(lesson, user, now: at).intro }
-      assert_equal "Daniel booked this weekly lesson, paid with your credit. Free to cancel until Tue 15 Dec, 8:00 am.", page.call(first, lisa, now)
+      assert_equal "Daniel booked this weekly lesson, paid with your credit. Free to cancel until Tue 15 Dec, 8:00 am. You book the court.", page.call(first, lisa, now)
       assert_equal "Daniel booked this weekly lesson, paid with Lisa's credit. Free to cancel until Tue 15 Dec, 8:00 am.", page.call(first, tom, now)
       # A week the credit doesn't cover doesn't say the credit pays for it.
-      assert_equal "Daniel booked this weekly lesson. Free to cancel until Tue 22 Dec, 8:00 am.", page.call(week("2026-12-23"), lisa, now)
-      assert_nil page.call(first, lisa, t("2026-12-15 08:01"))
+      assert_equal "Daniel booked this weekly lesson. Free to cancel until Tue 22 Dec, 8:00 am. You book the court.", page.call(week("2026-12-23"), lisa, now)
+      assert_equal "You book the court.", page.call(first, lisa, t("2026-12-15 08:01"))
+      assert_nil page.call(first, tom, t("2026-12-15 08:01")), "Lisa books it"
+      assert_nil page.call(first, lisa, first.starts_at), "it has started"
     end
 
     test "cancelling one week in the 24 hours after being told is free, even inside the coach's window" do

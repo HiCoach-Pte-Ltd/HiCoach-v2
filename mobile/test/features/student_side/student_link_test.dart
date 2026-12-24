@@ -58,7 +58,7 @@ const _cardLine =
 const _cardUrl =
     'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
 const _approveLine =
-    'Your bank wants to approve this payment with you. Approve it, then '
+    'Your bank wants you to approve this payment. Approve it, then '
     'confirm again.';
 const _firstLesson = '00000000-0000-4000-8000-000000000701';
 const _approveUrl =
@@ -452,6 +452,48 @@ void main() {
         'shown_cents': 8000,
         'shown_place': 'Kallang Tennis Centre',
       });
+    });
+
+    testPhone('another place typed over the picked one and not picked: Accept '
+        'waits', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              placesReply(o) ??
+              switch ((o.method, o.path)) {
+                ('GET', _path) => jsonReply(
+                  200,
+                  _asking(search: true, picked: true),
+                ),
+                ('POST', '$_path/accept') => jsonReply(200, {
+                  'notice': _accepted,
+                  'lesson_link': _booked,
+                }),
+                _ => null,
+              },
+        ),
+      );
+      await typeIn(t, 'Where would you like the lesson?', 'Bishan');
+      await pause(t);
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
+      expect(
+        find.text(
+          'Pick the place from the suggestions, or clear what you typed to keep '
+          'Kallang Tennis Centre.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Bishan'), findsOneWidget);
+
+      await typeIn(t, 'Where would you like the lesson?', '');
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(_sent(app)['shown_place'], 'Kallang Tennis Centre');
     });
 
     testPhone('blocked: the line, and its button opens "Your card"', (t) async {

@@ -68,6 +68,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
+    payment = taken
+    left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
+    assert_not Payments::TakenEarly.too_little?(payment.reload, lesson, now: Time.current)
+    left.update!(card_refund: payment.card_refunds.create!(amount_cents: 2000))
+    assert Payments::TakenEarly.too_little?(CardPayment.find(payment.id), lesson, now: Time.current)
+  end
+
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
@@ -137,28 +145,218 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "cancellation_charge", expected(8000) ] ], earnings
     assert_empty batches
-    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_distance_goes_back
+    # The bank then takes all of it: the coach gives back what a late cancellation brought, never the trip's part.
+    @bank.dispute_becomes("dst_1", intent_id: CardPayment.last.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal [ [ "chargeback", -8000 ] ], earnings - [ [ "cancellation_charge", expected(8000) ] ]
+    assert_match(/S\$80 of it off the coach's wallet; S\$10 of this payment was already refunded.*gets S\$100 back for the S\$90/, Payments::Chargeback.note(dispute.reload))
+  end
+
+  test "money staff gave back at Airwallex by hand counts in full beside a distance charge that HiCoach sent back itself" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    payment = taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    assert_distance_goes_back
+    assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
+    @bank.refund_in_web_app(payment.intent_id, 3000)
+    counted = Payments::RefundedByHand.cents(payment.reload)
+    assert_equal 3000, counted
+    back = Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current, by_hand_cents: counted)
+    assert_equal "1 h (all of it): S$50 to Sarah's card", back.choices.first.last
+  end
+
+  test "the distance charge given back at Airwallex by hand before HiCoach sent it: it isn't sent too, and once settled it is no part of the lesson's money" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    payment = taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    # The stand-in bank gives back only what it knows it took.
+    @bank.captured << [ payment.intent_id, 9000 ]
+    @bank.refund_in_web_app(payment.intent_id, 1000)
+    CardRefundsJob.perform_now
+    refund = CardRefund.sole
+    assert_equal [ 1, "failed" ], [ @bank.refunds.size, refund.status ]
+    refund.update!(settled_by: users(:nina), settled_at: Time.current, settled_note: "S$10 at Airwallex")
+    assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
+  end
+
+  test "HiCoach refunds S$40 for the bank's enquiry while the distance charge couldn't be sent back: all S$40 comes off the coach" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    payment = taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    @bank.captured << [ payment.intent_id, 9000 ]
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 9000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    CardRefundsJob.perform_now
+    refund = CardRefund.sole
+    assert_equal [ "failed", refund ], [ refund.status, LeftOverPayment.sole.card_refund ]
+    assert_match(/HiCoach accepted the bank's enquiry.*so S\$10 can't be sent from here/, Payments::Chargeback.why_no_refund(refund))
+
+    made = @bank.refund_in_web_app(payment.intent_id, 4000)
+    StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+    travel 31.minutes
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: users(:nina))
+    assert_equal [ 4000, 4000 ], [ dispute.reload.refunded_cents, dispute.taken_cents ]
+  end
+
+  # M148, for the distance charge on its way back to the card.
+  { 1000 => 0, 5000 => 4000, 9000 => 8000 }.each do |takes, off|
+    test "the distance charge couldn't be sent back and the bank takes #{takes} cents: #{off} cents come off the coach, and the S$10 is hers again once it is won" do
+      lesson(surcharge_cents: 1000, surcharge_km: 12)
+      payment = taken
+      cancel(at: t("2026-12-17 08:00"))
+      jobs
+      @bank.captured << [ payment.intent_id, 9000 ]
+      bank = ->(status) do
+        travel 1.hour
+        @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: takes)
+        capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new("dst_1", now: Time.current).call }.size
+      end
+      bank.("REQUIRES_RESPONSE")
+      CardRefundsJob.perform_now
+      assert_equal [ 0, off ], [ bank.("LOST"), CardDispute.sole.taken_cents ]
+      refund = CardRefund.sole
+      assert_match(/so the S\$10 isn't sent any more/, Payments::Chargeback.why_no_refund(refund))
+      note = Payments::Chargeback.note(CardDispute.sole)
+      assert_includes note, "S$10 comes from what HiCoach still held of this payment, so don't give that back again"
+      assert_no_match(/HiCoach bears|had given back/, note)
+
+      travel 1.hour
+      StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
+      Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: 0, by: users(:lisa), now: Time.current)
+      assert_equal [ 1, 0 ], [ bank.("WON"), CardDispute.sole.taken_cents ]
+      Payments::SendRefund.again!(CardRefund.waiting_for_staff.sole, by: users(:lisa))
+      CardRefundsJob.perform_now
+      assert_equal [ 1000 ], @bank.refunds.values.map { _1[:amount_cents] }
+    end
+  end
+
+  test "a late cancellation in the coach's app: the trip's part going back is no money of theirs" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    late = Lesson.find(lesson.id)
+    assert_nil Coach::LessonCardMoney.new(late, Lessons::Payment.new(late, now: Time.current), now: Time.current).call.note
+  end
+
+  # The money for a trip nobody made is on its way back to the card, once, and staff have nothing to settle.
+  def assert_distance_goes_back(cents = 1000)
+    left = LeftOverPayment.sole
+    assert_equal [ cents, LeftOverPayment::DISTANCE, CardRefund.sole ], [ left.amount_cents, left.why, left.card_refund ]
+    assert_empty LeftOverPayment.open
+    # The stand-in bank gives back only what it knows it took.
+    @bank.captured << [ left.card_payment.intent_id, left.card_payment.charged_cents ]
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ [ left.card_payment.intent_id, cents ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
   end
 
   def assert_left_over(cents, why)
     assert_equal [ cents, why, false ], LeftOverPayment.sole.then { [ _1.amount_cents, _1.why, _1.settled? ] }
   end
 
-  test "cancelled in time with a distance charge in it: credit for the lesson, and staff are asked to settle the distance charge" do
+  test "cancelled in time with a distance charge in it: credit for the lesson, and the distance charge goes back to the card" do
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     taken
     cancel
     jobs
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
-    assert_left_over 1000, LeftOverPayment::DISTANCE
-    assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
+    assert_distance_goes_back
+    assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and the S\$10 distance charge in it goes back to the card\.\z/, page.intro)
+    assert_equal "S$90 was taken from your card. S$80 of it is 1 h of credit with Daniel now. The S$10 distance charge in it goes back to the card.",
+                 Payments::TakenEarly.credited_line(LeftOverPayment.sole.card_payment)
     assert_includes coach_reads, "S$90 charged to Sarah's card"
-    assert_includes coach_reads, "It was taken before the lesson. All but S$10 came back to Sarah as credit with you. HiCoach settles the S$10 with Sarah."
-    LeftOverPayment.sole.update!(settled_at: Time.current)
-    assert_no_match(/settle/, page.intro)
-    assert_match(/All but S\$10 came back to Sarah as credit with you\."/, coach_reads)
+    assert_includes coach_reads, "It was taken before the lesson. All but S$10 came back to Sarah as credit with you. The S$10 goes back to Sarah's card."
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents
+  end
+
+  test "her bank is asked about the money before she cancels: the distance charge could go back twice, so staff settle it" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    @bank.dispute_becomes("dst_1", intent_id: taken.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel
+    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_equal 0, CardRefund.count
+    assert_match(/HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
+  end
+
+  test "her bank takes the money once it is credit: a distance charge not sent yet stays, and staff read why" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    intent = taken.intent_id
+    cancel
+    @bank.captured << [ intent, 9000 ]
+    dispute = ->(status) do
+      @bank.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 9000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    assert dispute.("REQUIRES_RESPONSE").package_purchase
+    CardRefundsJob.perform_now
+    assert_empty @bank.refunds
+    refund = CardRefund.sole
+    assert_equal [ "failed", false ], [ refund.status, Payments::Chargeback.can_settle?(refund) ]
+    assert_match(/disputed this payment with the bank, so S\$10 can't be sent now/, Payments::Chargeback.why_no_refund(refund))
+    dispute.("LOST")
+    refund = CardRefund.sole
+    assert_equal "The bank gave Sarah S$90 of this payment back, so the S$10 isn't sent any more.", Payments::Chargeback.why_no_refund(refund)
+    assert Payments::Chargeback.can_settle?(refund)
+    dispute.("WON")
+    assert_nil Payments::Chargeback.why_no_refund(CardRefund.sole)
+  end
+
+  test "the bank takes S$45 of the S$90 twice once it is credit: that can be the same money, so staff settle the distance charge" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    intent = taken.intent_id
+    cancel
+    @bank.captured << [ intent, 9000 ]
+    %w[dst_1 dst_2].each do |id|
+      @bank.dispute_becomes(id, intent_id: intent, stage: "CHARGEBACK", status: "LOST", amount_cents: 4500)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    CardRefundsJob.perform_now
+    assert_equal "The bank gave Sarah S$45 of this payment back, so S$10 can't be sent from here. Settle by hand what is still Sarah's.",
+                 Payments::Chargeback.why_no_refund(CardRefund.sole)
+  end
+
+  test "staff say the bank's money covers the distance charge, and the dispute about the credit is won: staff read that Sarah is still to be paid" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    intent = taken.intent_id
+    cancel
+    @bank.captured << [ intent, 9000 ]
+    dispute = ->(status) do
+      travel 1.hour
+      @bank.dispute_becomes("dst_1", intent_id: intent, stage: "CHARGEBACK", status: status, amount_cents: 9000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    dispute.("REQUIRES_RESPONSE")
+    CardRefundsJob.perform_now
+    dispute.("LOST")
+    refund = CardRefund.sole
+    assert_equal 1000, Payments::Chargeback.still_theirs_cents(refund)
+    travel 1.hour
+    StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
+    Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: 0, by: users(:lisa), now: Time.current)
+    assert_no_match(/pay Sarah/, Payments::Chargeback.note(CardDispute.sole).to_s)
+    dispute.("WON")
+    assert_match(/S\$10 was settled because the bank's money covered it, and the bank gave that back: pay Sarah/, Packages::Chargeback.note(CardDispute.sole))
+  end
+
+  test "booked again after the distance charge went back: the credit pays for the lesson, and the card only for the trip" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    cancel
+    assert_distance_goes_back
+    book_again
+    2.times { jobs }
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    assert_equal [ 1000 ], @bank.held.map(&:last)
+    finish
+    assert_equal [ 9000, 1000 ], @bank.captured.map(&:last)
+    assert_empty CreditBatch.where(payer: sarah).filter_map { _1.left_minutes.nonzero? }
+    assert_equal 1, CardRefund.count
   end
 
   test "part credit, part card, and a distance charge: each part goes where it belongs" do
@@ -168,11 +366,11 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 5000, taken(of: lesson.reload).charged_cents
     cancel
     assert_equal [ [ "taken_early", 30 ], [ "waiver", 30 ] ], batches.map { _1.first(2) }.sort
-    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_distance_goes_back
     assert_equal expected(4000), PackagePurchase.sole.coach_cents
   end
 
-  test "only the distance charge was taken, as credit paid for the lesson: no credit comes of it, and staff settle it" do
+  test "only the distance charge was taken, as credit paid for the lesson: no credit comes of it, and it goes back" do
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12).sport, source: "waiver",
                         minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 6, 1))
     Credits::TopUp.call(lesson)
@@ -181,10 +379,36 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "waiver", 60 ] ], batches.map { _1.first(2) }
     assert_equal 0, PackagePurchase.count
+    assert_distance_goes_back
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. The S\$10 distance charge in it goes back to the card\./, page.intro)
+  end
+
+  # Due without a trip too, so the coach reads about the card.
+  def trip_alone_taken
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12, surcharge_when_no_trip: true).sport,
+                        source: "waiver", minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 6, 1))
+    Credits::TopUp.call(lesson)
+    taken(of: lesson.reload).tap { assert_equal 1000, _1.charged_cents }
+  end
+
+  test "only the distance charge was taken: the coach doesn't read that some of it came back as credit" do
+    trip_alone_taken
+    cancel
+    assert_includes coach_reads, "It was taken before the lesson. It goes back to Sarah's card."
+  end
+
+  test "only the distance charge was taken, and her bank is asked about it: both read that staff settle it, and that they have" do
+    @bank.dispute_becomes("dst_1", intent_id: trip_alone_taken.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 1000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel
     assert_left_over 1000, LeftOverPayment::DISTANCE
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+    @bank.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 1000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_includes coach_reads, "It was taken before the lesson. It didn't come back to Sarah as credit. HiCoach settles the S$10 with Sarah."
     LeftOverPayment.sole.update!(settled_at: Time.current)
-    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. 1 credit refunded, 1 left\.\z/, page.intro)
+    assert_includes coach_reads, "It was taken before the lesson. It didn't come back to Sarah as credit. HiCoach has settled the S$10 with Sarah."
+    assert_match(/doesn't come back as credit\. HiCoach has settled the S\$10 distance charge in it\. 1 credit refunded, 1 left\.\z/, page.intro)
   end
 
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
@@ -508,6 +732,116 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_includes Student::CardPage.new(sarah, now: Time.current).line(owed), "isn't paid: your bank took back the payment for it."
   end
 
+  # A lesson of S$87 an hour with HiCoach's code for S$80 off (docs/decisions-to-check.md, M142): the card pays S$7, and as
+  # credit an hour brings the coach S$5.74 from it. HiCoach adds S$77.12, for the S$82.86 the full price brings.
+  OF_THE_MONEY = 574
+  HICOACHS = 7712
+  def credited_with_code(minutes: 60, code: { amount_off_cents: 8000 })
+    lesson(minutes: minutes, rate_cents: 8700, promo_code: PromoCode.create!(code: "HI80", **code))
+    credited(minutes: minutes)
+  end
+
+  def wallet_titles = earned.order(:earned_at, :created_at).map { Coach::Wallet.new(daniel, now: Time.current).title(_1) }
+
+  test "HiCoach's code paid most of it: when the hour is used, HiCoach adds its part, once, and the coach has what the full price brings" do
+    credited_with_code
+    used = book("2026-12-20")
+    assert_equal expected(8700), Coach::LessonCredit.for([ used.reload ], now: Time.current).fetch(used.id)[:wallet_cents]
+    assert_equal expected(8700), Coach::LessonWorth.new([ used ]).cents(used)
+    year = -> { Coach::IncomeStatement.new(daniel, year: "2026", now: t("2026-12-31 20:00")).then { [ _1.paid, _1.received ] } }
+    before = year.call
+    end_of(used)
+    3.times { jobs }
+    assert_equal [ [ OF_THE_MONEY ], [ HICOACHS ], expected(8700) ], [ paid, paid("promo_code"), earned.sum(:amount_cents) ]
+    assert_equal [ "Lesson with Sarah Koh, from credit", "HiCoach paid for HI80, Sarah Koh" ], wallet_titles
+    assert_equal({ lesson.promo_code_id => HICOACHS }, PromoCodes::HicoachPays.paid_by_code([ lesson.promo_code_id ]))
+    assert_equal [ 700 + HICOACHS, expected(8700) ], year.call.zip(before).map { _1 - _2 }, "the income statement"
+  end
+
+  test "HiCoach's code, and the hour used in parts: each part brings its share, and all of them the whole to the cent" do
+    credited_with_code
+    parts = [ "2026-12-20", "2026-12-21", "2026-12-22" ].map { book(_1, minutes: 20) }
+    says = parts.map { |part| Coach::LessonCredit.for([ part.reload ], now: Time.current).fetch(part.id)[:wallet_cents] }
+    parts.each { end_of(_1) }
+    assert_equal [ 2570, 2571, 2571 ], paid("promo_code")
+    assert_equal says, paid.zip(paid("promo_code")).map(&:sum)
+    assert_equal expected(8700), earned.sum(:amount_cents)
+  end
+
+  test "HiCoach's code, and the credit's lesson cancelled late or for weather: HiCoach adds its part, as for a lesson with the code" do
+    credited_with_code(minutes: 120, code: { percent_off: 50 })
+    late, rained = [ "2026-12-20", "2026-12-21" ].map { book(_1) }
+    cancel(at: late.starts_at - 1.hour, of: late)
+    late_brought = [ paid, paid("promo_code") ].map(&:sole)
+    travel_to rained.starts_at - 1.hour
+    Lessons::CancelByCoach.new(daniel, rained.reload, reason: "weather", scope: "this_lesson", now: Time.current, note: nil).call
+    # Half of S$174 is S$87, but HiCoach's codes take off S$80 at most: the card paid S$94.
+    whole = [ expected(9400), expected(17_400) - expected(9400) ]
+    assert_equal whole.map { _1 / 2 }, late_brought
+    assert_equal whole, [ paid, paid("promo_code") ].map(&:sum)
+  end
+
+  test "HiCoach's code, and the credit's lesson cancelled in time: nothing is paid until another lesson uses it" do
+    credited_with_code
+    cancel(of: book("2026-12-20"))
+    assert_empty earned
+    end_of(book("2026-12-21"))
+    assert_equal expected(8700), earned.sum(:amount_cents)
+  end
+
+  test "HiCoach's code, and credit that runs out: no hour was taught, so HiCoach adds nothing" do
+    credited_with_code
+    2.times { Packages::Earn.expired(now: t("2027-12-12 09:00")) }
+    assert_equal [ [ OF_THE_MONEY ], [] ], [ paid("package_credit_expired"), paid("promo_code") ]
+  end
+
+  test "HiCoach's code, and the bank takes the S$7 back: unused, nobody is paid; used, the coach keeps all of it and she owes only what the S$7 brought" do
+    purchase = credited_with_code
+    dispute(purchase)
+    assert_empty earned
+    dispute(purchase, status: "WON")
+    end_of(book("2026-12-20"))
+    dispute(purchase)
+    assert_equal expected(8700), earned.sum(:amount_cents)
+    assert_equal OF_THE_MONEY, UnpaidCharge.sole.amount_cents
+  end
+
+  test "HiCoach's code, and the coach is removed: only what the card paid goes back, and HiCoach adds nothing" do
+    credited_with_code
+    daniel.update!(removed_at: Time.current)
+    Packages::PayBack.call(daniel, now: Time.current)
+    assert_equal [ OF_THE_MONEY, 0 ], [ CardRefund.sole.amount_cents, earned.count ]
+  end
+
+  test "two of HiCoach's codes: the credit's hour and the hour the card pays each bring HiCoach's part for their own" do
+    credited_with_code
+    second = PromoCode.create!(code: "HALF50", percent_off: 50)
+    used = book("2026-12-20", minutes: 120, rate_cents: 8000, promo_code: second)
+    assert_equal expected(8700) + expected(8000), Coach::LessonWorth.new([ used.reload ]).cents(used)
+    end_of(used)
+    own = expected(8000) - expected(4000)
+    assert_equal [ own, HICOACHS ].sort, paid("promo_code").sort
+    assert_equal expected(8700) + expected(8000), earned.sum(:amount_cents)
+    assert_equal own, PromoCodes::HicoachPays.paid_cents(used)
+    assert_equal({ lesson.promo_code_id => HICOACHS, second.id => own }, PromoCodes::HicoachPays.paid_by_code([ lesson.promo_code_id, second.id ]))
+  end
+
+  test "a code of the coach's own: HiCoach adds nothing" do
+    credited_with_code(code: { amount_off_cents: 8000, coach_profile: daniel })
+    end_of(book("2026-12-20"))
+    assert_equal [ OF_THE_MONEY ], earned.pluck(:amount_cents)
+  end
+
+  test "made longer with HiCoach's code, then cancelled in time: each credited hour brings the full price's part once it is used" do
+    lesson(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50))
+    taken_after(minutes: 120)
+    jobs
+    cancel
+    assert_empty earned
+    end_of(book("2026-12-20"))
+    assert_equal [ [ expected(4000) ], [ expected(8000) - expected(4000) ] ], [ paid, paid("promo_code") ]
+  end
+
   test "disputed while the lesson was ahead, then cancelled: the dispute is the credit's from there" do
     payment = taken
     dispute(payment)
@@ -574,6 +908,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
   end
 
+  test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(minutes: 120)
+    Credits::Settle.new(lesson, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    taken
+    %w[waiting_for_coach confirmed].each do |status|
+      lesson.update_columns(status: status)
+      assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    end
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
+  test "credit beside money taken early on the coach's link isn't reserved yet, for the coach, until she accepts" do
+    CoachStudent.create!(coach_profile: daniel, learner: learners(:sarah_koh), payer: sarah, joined_on: Date.new(2026, 12, 1))
+    CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    params = { student: { learner_id: learners(:sarah_koh).id, payer_id: sarah.id }, starts_at: t(START).iso8601, duration_minutes: 120, repeats: false,
+               place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student", title: "Serve" }
+    made = LessonLinks::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    @lesson = made.lesson
+    taken
+    assert_equal 0, lesson.reload.reserved_credit_minutes
+    assert_includes coach_reads, "1 h of credit once Sarah accepts, S$80 charged to Sarah's card"
+    LessonLinks::Confirm.new(made.reload, sarah, now: Time.current).call
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    assert_includes coach_reads, "1 h of credit reserved, S$80 charged to Sarah's card"
+    finish
+    assert_includes coach_reads, "1 credit used, 0 left, S$80 charged to Sarah's card"
+  end
+
   test "her account is switched off with the lesson ahead: the money is her credit, and nothing more is taken" do
     taken
     Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
@@ -588,13 +954,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ payment, 8000 ], [ dispute.card_payment, dispute.amount_cents ]
-    assert_equal "wait until the dispute is over, then settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
-                 "Nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
+    waits = "it was taken before the lesson, which hasn't been charged yet. Nothing is off the coach's wallet yet: " \
+            "once the lesson is charged it comes off by itself, so don't settle it by hand"
+    assert_equal waits, Payments::Chargeback.note(dispute)
     assert_empty earnings
     finish
     # Airwallex's next message about it finds the coach's pay, and takes the disputed amount as for any lesson.
     Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ [ "chargeback", -8000 ], [ "lesson_charge", expected(8000) ] ], earnings.sort
+  end
+
+  test "her bank rules against HiCoach before the lesson: staff are told not to settle it, and the night after the lesson it comes off the coach once" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_match(/once the lesson is charged it comes off by itself, so don't settle it by hand\z/, Payments::Chargeback.note(dispute))
+    finish
+    travel_to lesson.ends_at.tomorrow.change(hour: 4, min: 39)
+    2.times { DisputesJob.perform_now }
+    assert_equal [ [ "chargeback", -8000 ], [ "lesson_charge", expected(8000) ] ], earnings.sort
+    assert_equal "off the coach's wallet", Payments::Chargeback.note(dispute.reload)
+  end
+
+  test "her bank rules against HiCoach and the lesson is cancelled: she keeps the bank's money and not the credit, and the coach loses nothing" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel
+    travel_to Time.current.tomorrow.change(hour: 4, min: 39)
+    DisputesJob.perform_now
+    assert_equal 0, CreditBatch.find_by!(payer: sarah, source: "taken_early").left_minutes
+    assert_match(/\A1 h of unused credit taken from the student/, Packages::Chargeback.note(CardDispute.find(dispute.id)))
+    assert_empty earnings
   end
 
   test "HiCoach deciding for her once it was taught gives the money back to the card, as for any charge" do
@@ -618,7 +1009,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   end
 
   { "she cancels late" => "2026-12-17 08:00", "Daniel cancels for the weather" => nil }.each do |how, late|
-    test "only the distance charge was taken, as credit paid for the lesson, and #{how}: the credit pays Daniel, and staff settle the charge" do
+    test "only the distance charge was taken, as credit paid for the lesson, and #{how}: the credit pays Daniel, and the charge goes back to the card" do
       CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 3000, surcharge_km: 12).sport, source: "waiver",
                           minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 12, 1))
       Credits::Settle.new(lesson, now: Time.current).call
@@ -630,11 +1021,11 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
         Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: Time.current).call
       end
       3.times { jobs }
-      assert_equal [ [ 3000, LeftOverPayment::DISTANCE ] ], LeftOverPayment.where(card_payment: payment).pluck(:amount_cents, :why)
       assert_equal [ "charged", 3000 ], payment.reload.values_at(:status, :charged_cents)
       assert_empty earnings
       assert_empty UnpaidCharge.where(lesson: lesson)
-      assert_nothing_more_asked
+      assert_empty @bank.held + @bank.captured
+      assert_distance_goes_back(3000)
     end
   end
 
@@ -773,6 +1164,207 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 8000, Coach::IncomeStatement.new(daniel).send(:paid_for, daniel.coach_earnings.find_by(lesson: lesson, source: "lesson_charge"))
   end
 
+  test "made shorter, so S$80 of the S$160 is still with HiCoach: that pays the bank first, for two disputes together, and not once staff had settled it" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left_over = payment.reload.left_over_payment
+    bank = ->(id, cents, status = "REQUIRES_RESPONSE") do
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new(id, now: Time.current).call
+    end
+    off = -> { earnings.sum(&:last) - expected(8000) }
+
+    bank.("dst_1", 5000)
+    assert_equal [ 0, 5000 ], [ off.call, LeftOverPayment.find(left_over.id).bank_took_cents ]
+    bank.("dst_2", 5000)
+    assert_equal [ -2000, 8000 ], [ off.call, LeftOverPayment.find(left_over.id).bank_took_cents ]
+    # Staff mark it as settled now that the bank has it. Later messages change nothing.
+    travel 1.hour
+    left_over.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("dst_2", 5000, "LOST")
+    assert_equal(-2000, off.call)
+    # Won after all: S$30 of the S$80 is hers again, so it is on staff's list, until they have given it to her.
+    bank.("dst_1", 5000, "WON")
+    assert_equal [ 0, 5000, false ], [ off.call, *LeftOverPayment.find(left_over.id).then { [ _1.bank_took_cents, _1.settled? ] } ]
+    left_over.reload.update!(settled_at: Time.current, settled_by: users(:nina))
+
+    travel 1.hour
+    bank.("dst_3", 5000)
+    assert_equal(-5000, off.call)
+  end
+
+  # S$160 taken, the lesson costs S$80, and HiCoach decided that S$40 of that goes back, which failed: she is due S$120.
+  # Only what the bank took beyond the S$80 HiCoach held and what came off the coach stands in for the S$40.
+  { [ 4000 ] => nil, [ 5000 ] => nil, [ 8000 ] => nil, [ 12_000 ] => nil, [ 16_000 ] => 16_000, [ 12_000, 4000 ] => 16_000 }.each do |takes, all|
+    test "S$40 that failed to go back is still hers when the bank takes #{takes.join(' and ')} cents, unless that is all of it" do
+      lesson(minutes: 120)
+      payment = taken_after(minutes: 60)
+      finish
+      refund = payment.card_refunds.create!(amount_cents: 4000, status: "failed", failure_reason: "no")
+      CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: "refund", amount_cents: -4000, earned_at: Time.current)
+      takes.each_with_index do |cents, i|
+        travel 1.minute
+        @bank.dispute_becomes("dst_#{i}", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: cents)
+        Payments::Chargeback.new("dst_#{i}", now: Time.current).call
+      end
+      why = Payments::Chargeback.why_no_refund(CardRefund.find(refund.id))
+      all ? assert_equal("The bank gave Sarah S$160 of this payment back, so the S$40 isn't sent any more.", why) : assert_nil(why)
+      assert_equal expected(8000) - 4000 - [ takes.sum - 8000, 0 ].max.clamp(0, 4000), earnings.sum(&:last)
+    end
+  end
+
+  # The same when HiCoach pays the S$40 itself (Disagreements::LateGiveBack). The S$80 HiCoach held was hers already, so only
+  # what the bank took beyond it stands in for the S$40.
+  { 4000 => nil, 8000 => nil, 10_000 => 2000, 12_000 => 0, 16_000 => 0 }.each do |takes, left|
+    test "S$40 that HiCoach gives back itself and that failed to go: the bank takes #{takes} cents" do
+      lesson(minutes: 120)
+      payment = taken_after(minutes: 60)
+      finish
+      @bank.refuse_refund = true
+      travel_to lesson.reload.ends_at + 3.days
+      Disagreements::LateGiveBack.new(Lesson.find(lesson.id), minutes: 30, words: "Daniel left early.", by: approver, now: Time.current).call
+      CardRefundsJob.perform_now
+      refund = CardRefund.sole
+      assert_equal [ 4000, "failed" ], [ refund.amount_cents, refund.status ]
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: takes)
+      dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+
+      why, note = Payments::Chargeback.why_no_refund(CardRefund.find(refund.id)), Payments::Chargeback.note(CardDispute.find(dispute.id))
+      if left.nil?
+        assert_nil why
+        assert_no_match(/own refund/, note)
+      elsif left.positive?
+        assert_equal "The bank gave Sarah S$100 of this payment back. S$20 of the S$40 is still Sarah's, so settle that by hand.", why
+        assert_match(/HiCoach's own refund of S\$40 didn't go through: don't send it again, and give the student the other S\$20 by hand/, note)
+      else
+        assert_match(/so the S\$40 isn't sent any more\.\z/, why)
+        assert_match(/HiCoach's own refund of S\$40 didn't go through: don't send it again(;|\z)/, note)
+      end
+      assert_equal expected(8000) - [ takes - 8000, 0 ].max, earnings.sum(&:last)
+    end
+  end
+
+  test "the bank only asked, staff gave the S$80 back by hand, and then the bank took S$80: HiCoach holds nothing, so the coach pays" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left_over = payment.reload.left_over_payment
+    bank = ->(stage, status) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("RFI", "CHALLENGED")
+    left_over.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE")
+    assert_equal [ expected(8000) - 8000, 0 ], [ earnings.sum(&:last), LeftOverPayment.find(left_over.id).bank_took_cents ]
+  end
+
+  test "lost, marked as settled, and won after all: the S$80 is on staff's list again, once, and what they settle then stays settled" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left = -> { LeftOverPayment.find_by!(card_payment: payment) }
+    bank = ->(stage, status, cents = 16_000) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("CHARGEBACK", "LOST")
+    left.call.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("CHARGEBACK", "LOST")
+    assert left.call.settled?
+    bank.("PRE_ARBITRATION", "WON")
+    assert_equal [ nil, nil, 0, expected(8000) ], [ left.call.settled_at, left.call.settled_by, left.call.bank_took_cents, earnings.sum(&:last) ]
+
+    # They give it to her and mark it.
+    left.call.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("PRE_ARBITRATION", "WON")
+    assert left.call.settled?
+  end
+
+  # S$160 taken for a lesson of S$80: the bank takes S$30, staff give her the other S$50 and mark it.
+  test "lost for S$30, the other S$50 given to her, and won after all: the S$30 is on staff's list, once, and they are told" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    left = -> { LeftOverPayment.find_by!(card_payment: payment) }
+    bank = ->(status, cents = 3000) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new("dst_1", now: Time.current).call }.map { _1.error.message }
+    end
+    settle = -> { left.call.update!(settled_at: Time.current, settled_by: users(:nina)) }
+    assert_empty bank.("LOST")
+    settle.call
+    assert_empty bank.("LOST")
+    assert_match(/\AS\$30 came back from the bank after staff had settled it by hand: it is the student's\./, bank.("WON").sole)
+    assert_equal [ 3000, 8000, false, 0 ], left.call.then { [ _1.still_cents, _1.amount_cents, _1.settled?, _1.bank_took_cents ] }
+    assert_empty bank.("WON")
+    assert_equal expected(8000), earnings.sum(&:last)
+
+    # They give it to her and mark it. HiCoach then holds nothing more of it.
+    settle.call
+    assert_empty bank.("WON")
+    assert left.call.settled?
+    bank.("LOST")
+    assert_equal [ expected(8000) - 3000, 0 ], [ earnings.sum(&:last), left.call.bank_took_cents ]
+  end
+
+  test "S$30 is on staff's list again, and the bank takes S$80 of the payment before they give it to her: S$30 of that is HiCoach's, S$50 the coach's" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    [ [ "LOST", 3000 ], [ "WON", 3000 ], [ "LOST", 8000 ] ].each do |status, cents|
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      travel 1.hour
+      payment.reload.left_over_payment.update!(settled_at: Time.current, settled_by: users(:nina)) if cents == 3000 && status == "LOST"
+    end
+    assert_equal [ expected(8000) - 5000, 3000 ], [ earnings.sum(&:last), LeftOverPayment.sole.bank_took_cents ]
+  end
+
+  test "two disputes take S$30 and S$50 of it, staff mark it, and they are won one after the other: all S$80 is hers, told in two parts" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    bank = ->(id, status, cents) do
+      travel 1.day
+      @bank.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+      capture_error_reports(Payments::Chargeback::CameBack) { Payments::Chargeback.new(id, now: Time.current).call }.size
+    end
+    bank.("dst_1", "LOST", 3000)
+    bank.("dst_2", "LOST", 5000)
+    LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina))
+    left = -> { LeftOverPayment.sole.then { [ _1.still_cents, _1.bank_took_cents, _1.settled? ] } }
+    assert_equal 1, bank.("dst_1", "WON", 3000)
+    assert_equal [ 8000, 5000, false ], left.call
+    # They give her the S$30, and the other comes back too.
+    LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina))
+    assert_equal 1, bank.("dst_2", "WON", 5000)
+    assert_equal [ 5000, 0, false ], left.call
+    assert_equal expected(8000), earnings.sum(&:last)
+  end
+
+  test "the bank gave the S$80 back, staff gave it to her, and the bank takes it again: the coach pays" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    finish
+    bank = ->(stage, status) do
+      travel 1.day
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    bank.("CHARGEBACK", "REQUIRES_RESPONSE")
+    assert_equal expected(8000), earnings.sum(&:last)
+    bank.("CHARGEBACK", "WON")
+    payment.reload.left_over_payment.update!(settled_at: Time.current, settled_by: users(:nina))
+    bank.("PRE_ARBITRATION", "REQUIRES_RESPONSE")
+    assert_equal expected(8000) - 8000, earnings.sum(&:last)
+  end
+
   test "made shorter and then cancelled: credit for the lesson, and staff are asked to settle the other part" do
     lesson(minutes: 120)
     taken_after(minutes: 60)
@@ -824,6 +1416,191 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 8000 ], @bank.captured.map(&:last)
     assert_equal [ [ "lesson_charge", expected(8000) ], [ "package_credit_used", expected(8000) ] ], earnings.sort
     assert_equal 0, LeftOverPayment.count
+  end
+
+  # M166: agreed at S$160, S$80 taken. The coach is paid for that part, and what wasn't taken is owed.
+  def assert_rest_owed(payment, tells: 8000)
+    lesson.reload
+    owed = lesson.unpaid_charge
+    assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
+    assert_equal [ 8000, "made_longer", false ], [ owed.amount_cents, owed.reason, owed.paid? ]
+    assert_equal [ [ "package_credit_used", expected(8000) ] ], earnings
+    assert_equal [ tells ], Notification.where(user: sarah, kind: "lesson_unpaid").map { _1.data["amount_cents"] }
+    assert_empty @bank.held + @bank.captured, "the card isn't asked for the rest by itself"
+
+    card = Student::CardPage.new(sarah, now: Time.current)
+    assert_equal 8000, card.shown_cents.to_i
+    Payments::Unpaid.pay(sarah, now: Time.current, shown_cents: card.shown_cents)
+    assert_equal [ 8000 ], @bank.captured.map(&:last)
+    assert owed.reload.paid?
+    assert_equal [ [ "lesson_charge", expected(8000) ], [ "package_credit_used", expected(8000) ] ], earnings.sort
+    2.times { jobs }
+    assert_equal [ 1, 2 ], [ @bank.captured.size, earnings.size ]
+    assert_equal 0, LeftOverPayment.count
+  end
+
+  # Her bank's screen is open for S$80 while staff make the lesson 2 hours. Airwallex's message waits for the caller.
+  def approved_late
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    Admin::ChangeLesson.call(lesson, by: users(:nina), now: Time.current, reason: "She asked", minutes: 120)
+    @bank.approve(intent)
+    intent
+  end
+
+  test "made longer, and the money comes in once it was taught, before it is charged: it pays its part, and the rest is owed" do
+    intent = approved_late
+    travel_to lesson.reload.ends_at + 1.minute
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    payment = hear(intent)
+    jobs
+    coach = Coach::LessonDetails.new(daniel, lesson.reload, now: Time.current).call.fetch(:payment)
+    assert_equal [ "1 credit used, 0 left, S$80 not paid yet",
+                   "Sarah paid for part of the lesson before it was made longer. Sarah can't book again until the rest is paid, and you're paid for it once the money arrives." ],
+                 coach.values_at(:line, :note)
+    assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
+                 Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    assert_rest_owed(payment)
+  end
+
+  test "made longer, and the money comes in once all of it was owed: what is owed comes down to the rest" do
+    intent = approved_late
+    travel_to lesson.reload.ends_at + 1.minute
+    lesson.update!(status: "completed")
+    Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    assert_rest_owed(hear(intent), tells: 16_000)
+  end
+
+  test "made longer and cancelled late, with the money coming in after: the cancellation is paid in part, and the rest is owed" do
+    intent = approved_late
+    cancel(at: lesson.reload.starts_at - 2.hours)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    payment = hear(intent)
+    jobs
+    assert_equal [ "credited", 8000 ], [ payment.reload.status, lesson.reload.unpaid_charge.amount_cents ]
+    assert_equal [ [ "package_credit_used", expected(8000) ] ], earnings
+  end
+
+  test "made longer, all of it owed, and HiCoach has paid the coach: the money is HiCoach's, and the coach isn't paid again" do
+    intent = approved_late
+    travel_to lesson.reload.ends_at + 1.minute
+    lesson.update!(status: "completed")
+    charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true) unless StaffMember.approves_payouts?(users(:lisa))
+    Payments::Unpaid.cover(charge, by: users(:lisa), now: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    told = capture_error_reports(Payments::Charge::LessTaken) { hear(intent) }
+    assert_equal [ "Lesson #{lesson.id}: S$80 was taken and S$160 was to be paid" ], told.map { _1.error.message }
+    assert charge.reload.paid?
+    assert_equal [ [ "lesson_charge", expected(16_000) ] ], earnings
+  end
+
+  # All S$160 is owed, and the S$80 is taken. HiCoach has recorded that and gets no further: the server stops there.
+  def recorded_and_stopped
+    intent = approved_late
+    travel_to lesson.reload.ends_at + 1.minute
+    lesson.update!(status: "completed")
+    charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    Payments::TakenEarly.stub(:follow, nil) { hear(intent) }
+    [ charge, CardPayment.find_by!(intent_id: intent) ]
+  end
+
+  test "HiCoach pays the coach between the S$80 being recorded and put to use: the coach is paid once, and the money is HiCoach's" do
+    charge, payment = recorded_and_stopped
+    StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true) unless StaffMember.approves_payouts?(users(:lisa))
+    Payments::Unpaid.cover(charge, by: users(:lisa), now: Time.current)
+    2.times { jobs }
+    assert_equal [ [ "lesson_charge", expected(16_000) ] ], earnings
+    assert_equal [ "charged", true ], [ payment.reload.status, charge.reload.paid? ]
+    assert_empty batches
+  end
+
+  test "the S$80 is disputed in that same gap: the coach is paid for the first hour, whoever wins" do
+    charge, payment = recorded_and_stopped
+    dispute = lambda do |status|
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    dispute.("REQUIRES_RESPONSE")
+    2.times { jobs }
+    first_hour = [ [ "package_credit_used", expected(8000) ] ]
+    assert_equal first_hour, earnings
+    assert_equal 8000, charge.reload.amount_cents
+    # The bank has the S$80, so Sarah owes HiCoach what the coach keeps for that hour, as for any used credit.
+    assert_equal [ expected(8000) ], UnpaidCharge.owing.where.not(package_purchase_id: nil).pluck(:amount_cents)
+    dispute.("WON")
+    assert_equal first_hour, earnings
+    assert_empty UnpaidCharge.owing.where.not(package_purchase_id: nil)
+    assert_equal 8000, charge.reload.amount_cents
+  end
+
+  # All S$160 is owed. Sarah's bank asks about the S$80 before HiCoach hears that it was taken. The block is what happens
+  # until HiCoach wins. pays: what the coach has then.
+  def disputed_unheard_then_won(pays: [ [ "package_credit_used", 7612 ] ])
+    intent = approved_late
+    travel_to lesson.reload.ends_at + 1.minute
+    lesson.update!(status: "completed")
+    charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    dispute = lambda do |stage, status|
+      @bank.dispute_becomes("dst_1", intent_id: intent, stage: stage, status: status, amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      hear(intent)
+      2.times { jobs }
+    end
+    dispute.("RFI", "CHALLENGED")
+    assert_equal [ 16_000, false, [] ], [ charge.reload.amount_cents, charge.paid?, earnings ]
+    assert_equal [ 8000 ], LeftOverPayment.open.pluck(:amount_cents)
+    yield if block_given?
+    dispute.("RFI", "WON")
+    assert_equal pays, earnings
+    CardPayment.find_by!(intent_id: intent)
+  end
+
+  test "the S$80 is disputed before HiCoach hears of it: all S$160 stays owed, and once HiCoach wins it pays its part" do
+    assert_rest_owed(disputed_unheard_then_won, tells: 16_000)
+  end
+
+  test "the same, and staff had settled the S$80 by hand meanwhile: it pays for nothing, and all S$160 stays owed" do
+    payment = disputed_unheard_then_won(pays: []) { LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: users(:nina)) }
+    owed = lesson.reload.unpaid_charge
+    assert_equal [ "needs_action", 16_000, false ], [ payment.status, owed.amount_cents, owed.paid? ]
+    assert_equal [ users(:nina), 8000 ], LeftOverPayment.sole.then { [ _1.settled_by, _1.amount_cents ] }
+    assert_empty batches
+
+    Payments::Unpaid.settle(owed, now: Time.current)
+    assert_equal [ true, [ 16_000 ], [ [ "lesson_charge", expected(16_000) ] ] ], [ owed.reload.paid?, @bank.captured.map(&:last), earnings ]
+  end
+
+  # The answer to the hold for S$80 never came, and Airwallex took the money.
+  test "the charge itself finds the S$80 at the end of a lesson that costs S$160 by then: it pays its part, and the rest is owed" do
+    held_unheard
+    @bank.intent_becomes(lesson.card_payments.sole.intent_id, "SUCCEEDED")
+    CardChargesJob.perform_now
+    assert_rest_owed(lesson.card_payments.sole)
+  end
+
+  { "after the lesson" => "completed", "after a late cancellation" => "cancelled" }.each do |what, status|
+    test "all S$160 owed #{what}, and the S$80 was taken unheard: Approve asks for the S$80 that is left" do
+      first = approved_late
+      if status == "cancelled" then cancel(at: lesson.reload.starts_at - 2.hours)
+      else
+        travel_to lesson.reload.ends_at + 1.minute
+        lesson.update!(status: status)
+      end
+      charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: first), now: Time.current)
+      @bank.intent_becomes(first, "SUCCEEDED")
+      assert_equal "amount_changed", approve_again(shown: 16_000)
+      assert_equal 8000, charge.reload.amount_cents
+      second = approve_again(shown: 8000)
+      assert_equal [ 8000 ], asked
+      @bank.approve(second)
+      Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).finish(second)
+      assert charge.reload.paid?
+      assert_equal [ 8000 ], @bank.captured.map(&:last)
+      assert_equal expected(8000) * 2, earnings.sum(&:last)
+    end
   end
 
   # "Approve" pressed on a page that says shown. Returns the new screen's payment at Airwallex, or why there is none.
@@ -1032,6 +1809,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     finish
     assert_equal [ 15_000, expected(7000) + expected(8000) ], paid_and_earned
     assert_equal paid_and_earned.last, Coach::LessonWorth.new([ lesson ]).cents(lesson)
+  end
+
+  test "made longer with a promo code, and later credit pays for the second hour: the code took S$10 off the first, so its use stays" do
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000)
+    code.uses.create!(user: sarah, lesson: lesson(promo_code: code))
+    taken_after(minutes: 120)
+    Credits::TopUp.call(give_credit(sarah, 60))
+    assert_equal [ 120, 0, 1 ], [ lesson.reload.reserved_credit_minutes, Lessons::Payment.new(lesson, now: Time.current).card_cents, code.uses.counted.count ]
   end
 
   test "made longer with a percentage of the coach's: it comes off both hours, as if the card had paid them together" do
@@ -1330,6 +2115,18 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ [ "charged", 7000 ] ], [ 7000, expected(7000) ] ], [ lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned ]
   end
 
+  # The trip was made after all, so the card pays for it again. Her credit pays for the hour, and the code came off it before.
+  { nil => "S$90", 50 => "S$50" }.each do |off, says|
+    test "the distance charge went back when Daniel didn't come, and HiCoach charges the lesson after all: the card pays only the trip#{', with a code too' if off}" do
+      code = PromoCode.create!(code: "HALF", coach_profile: daniel, percent_off: off) if off
+      lesson(surcharge_cents: 1000, surcharge_km: 12, promo_code: code)
+      taken
+      charge_after_all(says: says) { assert_equal [ 1000, 1 ], [ CardRefund.sole.amount_cents, batches.size ] }
+      assert_equal [ 60, [ 1000 ], 1 ], [ lesson.reserved_credit_minutes, @bank.captured.map(&:last), CardRefund.count ]
+      assert_equal 0, CreditBatch.where(payer: sarah).sum(&:left_minutes)
+    end
+  end
+
   # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.
   def half_by_credit(**attributes)
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2027-06-30")
@@ -1457,13 +2254,30 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 1000 ], @bank.held.map(&:last)
   end
 
-  test "a place in a class has no credit to give back, so nothing is decided: it isn't recorded, and staff are told" do
+  # Sarah's place in a class, and her payment for it, open at the bank.
+  def place_at_the_bank
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, title: "Clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
     group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
     place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
-    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    [ group_class, place, Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id) ]
+  end
+
+  test "money taken for a place, left to staff and heard of again while nothing is owed for the place, stays staff's" do
+    _, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    place.card_payments.sole.left_to_staff!(now: Time.current)
+    hear(intent)
+    assert_equal "released", place.card_payments.sole.status
+    assert_left_over place.card_payments.sole.amount_cents, LeftOverPayment::ONLY_HELD
+  end
+
+  test "a place in a class given up while the bank's screen was open has no credit to give back: staff are told, and all of the money goes back to her card" do
+    group_class, place, intent = place_at_the_bank
+    place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     logged = []
     Rails.logger.stub(:error, ->(line) { logged << line }) { hear(intent) }
@@ -1473,14 +2287,246 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
 
-    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked every 5 minutes, now or once settled.
-    GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
+    # Airwallex can't let go what it has taken, so it isn't asked to: all of it is sent back, once (M127).
     asked = 0
     @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
+    2.times { ClassPaymentsJob.perform_now }
+    assert_equal [ 0, "returned" ], [ asked, place.card_payments.sole.status ]
+    assert_equal [ place.card_payments.sole.amount_cents ], CardRefund.pluck(:amount_cents)
+    assert_empty batches
+  end
+
+  # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
+  # It went to staff, as it did before such money paid for the place (Payments::TakenEarly.keeps?).
+  def owed_after_taken
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    Payments::TakenEarly.stub(:keeps?, false) { hear(intent) }
+    travel_to group_class.ends_at + 1.minute
     ClassPaymentsJob.perform_now
+    UnpaidCharge.find_by!(group_class_place: place)
+  end
+
+  def earned_for(owed) = daniel.coach_earnings.where(group_class_place: owed.group_class_place).pluck(:amount_cents)
+
+  test "a class owed for though its money was taken before it: paying uses that money, whoever presses first" do
+    owed = owed_after_taken
+    assert_equal [ 5000, false ], [ owed.amount_cents, owed.paid? ]
+    presses = { "Pay now" => ->(owed) { Payments::Unpaid.settle(owed, now: Time.current) },
+                "Paid to HiCoach" => ->(owed) { Payments::Unpaid.mark_paid(owed, to: "hicoach", by: approver, now: Time.current) } }
+    presses.each do |button, press|
+      ActiveRecord::Base.transaction do
+        owed = UnpaidCharge.find(owed.id)
+        begin
+          press.call(owed)
+        rescue Admin::Refused => e
+          assert_equal "That class is paid already.", e.message, button
+        end
+        assert owed.reload.paid?, button
+        assert_equal [ [ "charged", 8000 ] ], owed.group_class_place.card_payments.pluck(:status, :charged_cents), button
+        assert_equal [ [ 3000 ], 0 ], [ owed.group_class_place.card_payments.sole.card_refunds.pluck(:amount_cents), LeftOverPayment.count ], button
+        assert_equal [ 4720 ], earned_for(owed), button
+        assert_empty @bank.captured
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  # S$80 was taken for Sarah's place before the class; she gave it up and took it again, the new hold was lost, and the
+  # class is over. by: who took it again.
+  def owed_after_taken_again(by: sarah)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    place.update!(status: "confirmed", cancelled_at: nil, payer: by)
+    assert_equal [ "released", nil ], CardPayment.find_by!(intent_id: intent).then { [ _1.status, _1.left_over_payment.settled_at ] }
+    travel_to group_class.ends_at + 1.minute
+    UnpaidCharge.create!(group_class_place: place, payer: by, amount_cents: 8000, reason: "card_declined")
+  end
+
+  test "a place given up and taken again, and owed for: the money taken for it the first time pays, whatever is pressed" do
+    owed = owed_after_taken_again
+    presses = { "Pay now" => -> { Payments::Unpaid.settle(owed, now: Time.current) },
+                "Paid to HiCoach" => -> { assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(owed, to: "hicoach", by: approver, now: Time.current) } },
+                "her bank's screen" => lambda {
+                  refused = assert_raises(Requests::Refused) { Payments::ClassApproval.new(owed.group_class_place, sarah, now: Time.current).start }
+                  assert_equal "Your payment went through: this class is paid.", refused.message
+                } }
+    presses.each do |button, press|
+      ActiveRecord::Base.transaction do
+        owed = UnpaidCharge.find(owed.id)
+        press.call
+        assert owed.reload.paid?, button
+        assert_equal [ [ "charged", 8000 ] ], CardPayment.where(group_class_place: owed.group_class_place).pluck(:status, :charged_cents), button
+        assert_equal [ 0, [ 7612 ] ], [ LeftOverPayment.count, earned_for(owed) ], button
+        assert_empty @bank.captured, button
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "Airwallex's message about the money taken the first time, while her bank's screen is open again: nothing changes until the next press" do
+    owed = owed_after_taken_again
+    first = CardPayment.sole
+    # Her bank's screen was opened for what she owes before HiCoach had the first money on its list.
+    CardPayment.create!(group_class_place: owed.group_class_place, payer: sarah, payment_card: first.payment_card, status: "needs_action",
+                        amount_cents: 8000, intent_id: @bank.start_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 8000, order_id: "class-2").intent_id)
+    hear(first.intent_id)
+    assert_equal [ false, "released", nil ], [ owed.reload.paid?, first.reload.status, first.left_over_payment.settled_at ]
+
+    Payments::Unpaid.settle(owed, now: Time.current)
+    assert_equal [ true, "charged", [ 7612 ] ], [ owed.reload.paid?, first.reload.status, earned_for(owed) ]
+    assert_equal %w[charged released], owed.group_class_place.card_payments.pluck(:status).sort
+    assert_equal [ [], 0 ], [ @bank.captured, LeftOverPayment.count ]
+  end
+
+  test "once staff have settled the money taken the first time, or when somebody else took the place again, it pays for nothing" do
+    { "settled" => sarah, "the other parent's" => users(:lisa) }.each do |how, payer|
+      ActiveRecord::Base.transaction do
+        give_card(payer) unless payer.payment_cards.active.exists?
+        owed = owed_after_taken_again(by: payer)
+        LeftOverPayment.sole.update!(settled_at: Time.current) if payer == sarah
+        captured = @bank.captured.size
+        Payments::Unpaid.settle(owed, now: Time.current)
+        assert_equal [ [ payer, "charged" ], [ sarah, "released" ] ],
+                     CardPayment.where(group_class_place: owed.group_class_place).order(:status).map { [ _1.payer, _1.status ] }, how
+        assert_equal [ 8000 ], @bank.captured.drop(captured).map(&:last), how
+        assert_equal [ [ 8000, payer == sarah ] ], LeftOverPayment.all.map { [ _1.amount_cents, _1.settled? ] }, how
+        raise ActiveRecord::Rollback
+      end
+      travel_to t("2026-12-12 10:00")
+    end
+  end
+
+  test "staff press Paid to the coach for a class or a lesson the bank's money pays: they read that the coach may have to give cash back" do
+    back = ->(amount) { "#{amount} from Sarah's card pays for it. If the coach has the cash too, ask them to give it back to Sarah." }
+    owed = owed_after_taken
+    press = ->(charge) { assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "coach", by: approver, now: Time.current) }.message }
+    assert_equal "That class is paid already. #{back.call("S$50")}", press.call(owed)
+    assert_equal [ 4720 ], earned_for(owed)
+
+    travel_to t("2026-12-14 09:00")
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    @bank.intent_becomes(Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id), "SUCCEEDED")
+    assert_equal "That lesson is paid already. #{back.call("S$80")}", press.call(owed)
+
+    # Paid outside the app: no card paid it, so there is no more to say.
+    lesson.card_payments.update_all(status: "released")
+    assert_equal "That lesson is paid already.", press.call(owed.reload)
+  end
+
+  test "a lesson owed for, whose approval the bank took the money at unheard: starting again pays it and asks for no second payment" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    start = -> { Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start }
+    @bank.intent_becomes(start.call.fetch(:intent_id), "SUCCEEDED")
+    refused = assert_raises(Requests::Refused, &start)
+    assert_equal [ "nothing_to_approve", "S$80 paid. Thank you." ], [ refused.code, refused.message ]
+    assert owed.reload.paid?
+    assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+  end
+
+  test "a lesson ahead whose approval the bank took the money at unheard: starting again asks for no second payment" do
+    start = -> { Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start }
+    @bank.intent_becomes(start.call.fetch(:intent_id), "SUCCEEDED")
+    assert_equal "nothing_to_approve", assert_raises(Requests::Refused, &start).code
+    assert_equal [ [ "held", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+  end
+
+  # An amount HiCoach didn't ask for pays for nothing by itself: staff look at it first.
+  test "while staff still have that money to settle, Pay now takes nothing more" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.stub(:intent, @bank.intent(intent).with(amount_cents: 5000)) do
+      2.times { assert_raises(Payments::Unavailable) { Payments::Unpaid.settle(owed.reload, now: Time.current) } }
+    end
+    assert_equal [ 5000, nil ], LeftOverPayment.sole.then { [ _1.amount_cents, _1.settled_at ] }
+    assert_equal [ intent ], lesson.card_payments.pluck(:intent_id)
+    assert_empty @bank.captured
+    assert_not owed.reload.paid?
+  end
+
+  test "a place given up while the bank's screen was open, then taken, and no message comes: the next run records it, and it goes back to the card, once" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    2.times { ClassPaymentsJob.perform_now }
+    assert_left_over 8000, "nothing was owed for it: the money was only to be held"
+    assert_equal [ "returned", 8000 ], [ place.card_payments.sole.status, CardRefund.sole.amount_cents ]
+  end
+
+  test "once staff have settled that money, what is owed is paid another way, once" do
+    owed = owed_after_taken
     LeftOverPayment.sole.update!(settled_at: Time.current)
+    ActiveRecord::Base.transaction do
+      Payments::Unpaid.mark_paid(owed, to: "hicoach", by: approver, now: Time.current)
+      assert_equal [ true, [ 4720 ] ], [ owed.reload.paid?, earned_for(owed) ]
+      raise ActiveRecord::Rollback
+    end
+
+    2.times { Payments::Unpaid.settle(owed.reload, now: Time.current) unless owed.reload.paid? }
+    assert_equal [ true, [ 4720 ] ], [ owed.reload.paid?, earned_for(owed) ]
+    assert_equal [ 5000 ], @bank.captured.map(&:last)
+    assert_equal [ [ "charged", 5000 ], [ "released", nil ] ], owed.group_class_place.card_payments.order(:status).pluck(:status, :charged_cents)
+  end
+
+  def approver
+    StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true) unless StaffMember.approves_payouts?(users(:lisa))
+    users(:lisa)
+  end
+
+  # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
+  # the place could cost.
+  test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest goes back to the card" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    travel_to group_class.ends_at + 1.minute
     ClassPaymentsJob.perform_now
-    assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
+    owed = UnpaidCharge.find_by!(group_class_place: place)
+    assert_equal 5000, owed.amount_cents
+
+    # Heard of before the class was settled, all of it was left over. Staff have already sent it back in one case.
+    early = LeftOverPayment.record(place.card_payments.sole, 8000, "nothing was owed for it: the money was only to be held")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    early.update!(settled_at: Time.current)
+    hear(intent)
+    assert_not owed.reload.paid?
+    assert_empty daniel.coach_earnings.where(group_class_place: place)
+    early.update!(settled_at: nil)
+
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    2.times { hear(intent) }
+    assert owed.reload.paid?
+    payment = place.card_payments.sole
+    assert_equal [ "charged", 8000 ], [ payment.status, payment.charged_cents ]
+    assert_equal [ [ 3000 ], 0 ], [ payment.card_refunds.pluck(:amount_cents), LeftOverPayment.count ]
+    assert_equal [ [ "class_charge", place.fee.coach_receives_cents(5000) ] ],
+                 daniel.coach_earnings.where(group_class_place: place).pluck(:source, :amount_cents)
   end
 end
 

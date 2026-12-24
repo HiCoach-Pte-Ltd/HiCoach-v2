@@ -161,6 +161,7 @@ module World
   end
 
   def drain
+    return if @jobs_off
     20.times do
       jobs = @queue.due
       break if jobs.empty?

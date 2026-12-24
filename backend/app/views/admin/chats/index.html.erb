@@ -90,7 +90,7 @@
     <%= cut_short @reports, "last", "An older one is on its chat's page." if @view == "dealt_with" %>
   <% end %>
 <% else %>
-  <%= form_with url: admin_chats_path, method: :get, class: "admin-inline-form" do %>
+  <%= form_with url: admin_chats_path, class: "admin-inline-form" do %>
     <%= hidden_field_tag :view, "all" %>
     <label class="admin-field">
       <span class="admin-label">Find a coach or student</span>

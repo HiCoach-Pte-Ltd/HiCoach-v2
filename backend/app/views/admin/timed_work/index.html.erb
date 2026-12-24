@@ -1,7 +1,8 @@
 <% content_for :title, "Timed work" %>
 <h1 class="admin-title">Timed work</h1>
-<p class="admin-hint">HiCoach holds and charges cards, pays coaches and pays students back by itself, every few minutes or
-  every hour. This page says what the last runs couldn't do. There is nothing to press here: the next run tries again.</p>
+<p class="admin-hint">HiCoach holds and charges cards, pays coaches, pays students back and asks Airwallex about
+  bank disputes by itself, every few minutes or every hour. This page says what the last runs couldn't do. There is
+  nothing to press here: the next run tries again.</p>
 <% unless Payments.on? %><p class="admin-hint">Payments are off, so there is little for these runs to do.</p><% end %>
 
 <h2 class="admin-subtitle">Failing for <%= Admin::TimedWork::LISTED_AFTER.in_hours.to_i %> hours or more</h2>

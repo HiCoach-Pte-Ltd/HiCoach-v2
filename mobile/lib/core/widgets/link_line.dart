@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// A link on a line of its own, with an icon, for a screen without a list:
 /// "Open in Google Maps", "Add to calendar".
@@ -37,7 +38,7 @@ class HcLinkLine extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: c.emerald700),
               Flexible(
-                child: Text(
+                child: HcWholeWords(
                   label,
                   style: HiCoachText.bodyStrong.copyWith(
                     color: pressed ? c.emerald800 : c.emerald700,

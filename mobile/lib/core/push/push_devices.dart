@@ -88,7 +88,7 @@ class PushDevices {
   }
 
   Future<void> _send(String token) async {
-    if (_leaving || _ref.read(sessionControllerProvider) is! SignedIn) return;
+    if (_ref.read(sessionControllerProvider) is! SignedIn) return;
     try {
       final allows = await _phone.permission();
       if (_leaving) return; // Signing out began while the phone answered.
@@ -178,6 +178,16 @@ class PushDevices {
       await _phone.openNotificationSettings();
     } on Object {
       // The phone's settings can't be opened: nothing more to do here.
+    }
+  }
+
+  /// Takes HiCoach's notices off the phone, as they name people and lessons:
+  /// for the next person, once a login has left.
+  Future<void> clearNotices() async {
+    try {
+      await _phone.clearNotices();
+    } on Object {
+      // They stay, and a tap opens Home for anyone but their login.
     }
   }
 

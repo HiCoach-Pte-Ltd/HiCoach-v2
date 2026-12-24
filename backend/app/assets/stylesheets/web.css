@@ -104,6 +104,7 @@ body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-di
 @media (min-width: 960px) { .web-signed-in { display: inline; } }
 
 /* Said over the page a form came back to because the page it was sent from was out of date (layouts/web). */
+.web-notice.web-closed { width: min(600px, calc(100% - 2 * var(--gutter))); margin: var(--space-4) auto; }
 .web-error.web-out-of-date { width: min(600px, calc(100% - 2 * var(--gutter))); margin: var(--space-4) auto; }
 .web-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
 /* The four tabs' pages: wide enough on a computer that the column doesn't look lost. */
@@ -193,7 +194,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 /* Ours to look at, Google's to press: its button is laid over the face, see-through, and stretched past
    every edge so no part of the face misses it. */
 .web-google { position: relative; overflow: hidden; }
-.web-google[hidden], .web-apple[hidden], .web-or[hidden] { display: none; }
+.web-google[hidden], .web-apple[hidden], .web-or[hidden], #sign-in-adult[hidden] { display: none; }
 .web-google-face {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: inherit;
   background: var(--paper); color: var(--ink);
@@ -312,7 +313,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
   width: 100%; padding: var(--space-3); border: 1px solid var(--grey); border-radius: var(--radius-md);
   font: inherit; background: var(--paper); resize: vertical;
 }
-.web-keep { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
+.web-keep { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
 
 /* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
 p.web-said-by { margin: var(--space-2) 0 0; font-size: 14px; font-weight: 600; }
@@ -639,6 +640,10 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 .web-past-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .web-past-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .web-past-cost { flex: 0 1 auto; max-width: 128px; font-size: 14px; line-height: 20px; text-align: right; }
+/* A month's total on "Payments". */
+.web-paid-total { margin: 0 0 var(--space-2); font: 600 20px/28px var(--font-display); letter-spacing: -0.01em; }
+/* A refund keeps its minus sign: "-S$33.33" broke after it on a small phone and with large text. */
+.web-paid-amount { flex-shrink: 0; max-width: none; white-space: nowrap; }
 /* What credit paid ("1 credit used, 9 left") goes under the lesson, as in the app: beside it, it would be three short lines. */
 .web-past-row-under { flex-direction: column; gap: 2px; }
 .web-past-row-under .web-past-cost { max-width: none; text-align: left; }
@@ -1040,6 +1045,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 }
 .web-book-verified[data-quiet] + .web-book-verified-line { display: none; }
 .web-book-tags { margin-top: var(--space-2); }
+.web-about-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The showcase video: a button until it is pressed, then the player at the video's own shape (--ratio, set
    from the file once it is read; 16:9 until then), as wide as the box allows and no taller than most of the
@@ -1558,7 +1564,13 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 
 /* Printed or saved as a PDF: the page without its tabs and foot, and the Ink band's words in Ink, as paper has no band. */
 @media print {
-  .web-tabs, .web-signout, .web-foot, .web-head-back { display: none; }
+  .web-tabs, .web-signout, .web-foot, .web-head-back, .web-history-pages { display: none; }
   .web-tabbed { padding-bottom: 0; }
-  .web-band, .web-band *, .web-head, .web-head * { color: var(--ink); }
+  .web-past { break-inside: avoid; }
+  /* A month keeps its name and total with its first payment. */
+  .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
+  /* !important: a coach's line, rating and marks in the band have stronger rules of their own, in light colours. */
+  .web-band, .web-band *, .web-head, .web-head * { color: var(--ink) !important; }
+  /* Also with "Background graphics" ticked, when the band would print and hide those words. */
+  .web-band, .web-head { background: none; }
 }

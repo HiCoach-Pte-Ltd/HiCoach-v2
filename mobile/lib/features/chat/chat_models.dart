@@ -1,5 +1,5 @@
 import '../../core/models/json_fields.dart';
-import '../../core/models/short_name.dart';
+import '../../core/models/line_names.dart';
 
 /// Whose message it is (docs/requirements.md, "Chat, 8 Dec 2026"). A staff
 /// message is shown as from HiCoach.
@@ -287,7 +287,7 @@ class ChatThread {
   final int unread;
 
   /// "Lisa", for "Block Lisa" and the like.
-  String get firstName => shortName(name);
+  String get firstName => firstNameOf(name);
   final List<ChatMessage> messages;
 
   /// What to ask for to get the messages before these; null at the start.

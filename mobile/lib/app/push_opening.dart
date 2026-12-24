@@ -91,6 +91,7 @@ void readLessonsAgain(
           childrenProvider,
           myHolidaysProvider,
           studentAccountProvider,
+          studentPaymentsProvider,
           coachPackagesProvider,
           // Booking, the card, payments, packages and links a coach sent.
           changedElsewhereProvider,
@@ -187,12 +188,8 @@ class PushOpening {
   /// The app has been signed out in this run (or started signed out).
   bool _signedOutSeen = false;
 
-  /// Signed out (or the app started signed out): a notice still waiting is
-  /// dropped.
-  void signedOut() {
-    _waiting = null;
-    _signedOutSeen = true;
-  }
+  /// Signed out, or the app started signed out.
+  void signedOut() => _signedOutSeen = true;
 
   /// A sign-in has started (signing in, or the app opening signed in).
   Future<void> signedIn() async {
