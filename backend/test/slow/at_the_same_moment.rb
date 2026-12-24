@@ -926,7 +926,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
   end
 
   either_order("the wallet, as money goes back", happens: WALLET + BACK, with: BACK, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00",
-                                                but: { [ "staff give Dan's lesson back", "Dan's bank takes it back" ] => "his bank has the payment before the refund is sent, which then isn't (Payments::SendRefund)" }) { money_goes_back }
+                                                but: { [ "staff give Dan's lesson back", "Dan's bank takes it back" ] => "his bank has the payment before the refund is sent, which then isn't (Payments::SendRefund)",
+                                                       [ "a bank takes a package back", "Mia is removed" ] => "the same, for what Mia pays back of Eve's package" }) { money_goes_back }
   either_order("the coach's money, one or the other", happens: WALLET, at: "2027-01-04 09:00", now: "2027-01-10 09:00", ends: "2027-01-10 12:00") { money_to_pay_out }
 
   # --- a distance charge on its way back to the card ------------------------------------------------------------------------
