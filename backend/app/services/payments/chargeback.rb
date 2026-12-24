@@ -114,7 +114,14 @@ module Payments
     def self.can_settle?(refund) = refund.paid.card_disputes.all? { _1.over? || _1.may_never_end? }
 
     # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.
-    def self.beyond_coach(paid) = paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
+    def self.beyond_coach(paid)
+      taken = paid.card_disputes.select(&:money_taken?)
+      off = taken.sum(&:taken_cents)
+      # Of the refund, HiCoach made up a part to the coach (Disagreements::MakeUp), and the bank then took that from the coach.
+      made_up = paid.is_a?(CardPayment) ? paid.lesson&.disagreement&.made_up_cents.to_i : 0
+      again = made_up.positive? ? (off + paid.card_refunds.sum(&:amount_cents) - paid.earned_from_cents).clamp(0, made_up) : 0
+      taken.sum(&:amount_cents) - off + again
+    end
     private_class_method :beyond_coach
 
     # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, that
@@ -539,11 +546,13 @@ module Payments
 
     # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet
     # when it was decided (Disagreements::GiveBack), so one that failed counts too; one HiCoach paid didn't. What nobody
-    # earned of money taken early (LeftOverPayment) is never the coach's to give back.
+    # earned of money taken early (LeftOverPayment) is never the coach's to give back. What HiCoach made up to the coach of
+    # a refund that was too much is with the coach again (Disagreements::MakeUp).
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
       refunded = self.class.hicoach_paid?(payment) ? 0 : payment.card_refunds.sum(:amount_cents)
-      [ payment.earned_from_cents - refunded + others, 0 ].max
+      made_up = payment.lesson&.disagreement&.made_up_cents.to_i
+      [ payment.earned_from_cents - refunded + made_up + others, 0 ].max
     end
   end
 end

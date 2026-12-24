@@ -137,7 +137,29 @@
           <td><% if lesson.learner.user %><%= person_link lesson.learner.user %><% else %><%= lesson.learner.name %><br><span class="admin-muted">Paid by <%= person_link lesson.payer %></span><% end %></td>
           <td><%= person_link lesson.coach_profile.user %></td>
           <td><%= person_link disagreement.opened_by %>: <span class="admin-text"><%= disagreement.reason %></span></td>
-          <td><%= decided_words(disagreement) %>: <span class="admin-text"><%= disagreement.decision %></span></td>
+          <td><%= decided_words(disagreement) %>: <span class="admin-text"><%= disagreement.decision %></span>
+            <% if disagreement.made_up_at %>
+              <p>HiCoach paid <%= Copy.money(disagreement.made_up_cents) %> to the coach, because too much went back:
+                <span class="admin-text"><%= disagreement.made_up_reason %></span>
+                <span class="admin-muted"><%= sg_time(disagreement.made_up_at) %>, <%= disagreement.made_up_by.name %></span></p>
+            <% elsif @approver && (off = @came_off[disagreement.lesson_id].to_i).positive? %>
+              <% typed = params[:id] == disagreement.id ? params : {} %>
+              <details<%= " open" if typed.present? %>>
+                <summary>Too much went back?</summary>
+                <%= form_with url: make_up_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
+                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? This is final. The student keeps what went back." } do %>
+                  <label class="admin-field">
+                    <span class="admin-label">How much too much, in S$? <%= Copy.money(off) %> came off the coach's wallet.</span>
+                    <input name="amount" value="<%= typed[:amount] %>" inputmode="decimal" required>
+                  </label>
+                  <label class="admin-field">
+                    <span class="admin-label">What went wrong? Only staff read this.</span>
+                    <textarea name="reason" rows="2" required maxlength="<%= Disagreement::MAX_LENGTH %>"><%= typed[:reason] %></textarea>
+                  </label>
+                  <button type="submit" class="admin-button admin-button-secondary">Pay the coach</button>
+                <% end %>
+              </details>
+            <% end %></td>
           <td><%= sg_time(disagreement.decided_at) %>, <%= disagreement.decided_by.name %></td>
         </tr>
       <% end %>

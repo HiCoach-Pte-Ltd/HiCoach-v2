@@ -1,0 +1,70 @@
+module Disagreements
+  # Staff sent back more than they meant to, S$80 for S$40, and the coach's wallet paid all of it (GiveBack). HiCoach
+  # makes up the S$40 to the coach from its own money (M140). What the student has stays with them.
+  #
+  # Once for a disagreement, never more than came off the wallet for it, and with a reason that staff read on the
+  # Disagreements page. Nothing goes to or from the card.
+  class MakeUp
+    SOURCE = "refund_made_up".freeze
+
+    # What came off the coaches' wallets for these lessons' disagreements: { lesson id => cents }.
+    def self.came_off(lesson_ids)
+      CoachEarning.where(lesson_id: lesson_ids, source: "refund").group(:lesson_id).sum(:amount_cents).transform_values(&:-@)
+    end
+
+    def initialize(disagreement, by:, now:)
+      @disagreement = disagreement
+      @by = by
+      @now = now
+    end
+
+    # amount: dollars as staff typed them, "40" or "40.50". The Disagreement; raises Admin::Refused.
+    def call(amount:, reason:)
+      raise Admin::Refused, "Only staff named to approve payouts can pay a coach from HiCoach's money." unless StaffMember.approves_payouts?(@by)
+
+      cents, reason = cents_of(amount), reason.to_s.strip
+      unless reason.length.between?(1, Disagreement::MAX_LENGTH)
+        raise Admin::Refused.new("Type what went wrong, in up to 1,000 characters. Only staff read it.", field: :reason)
+      end
+
+      lesson = @disagreement.lesson
+      CoachLock.with(lesson.coach_profile) do
+        @disagreement.with_lock do
+          check(lesson, cents)
+          @disagreement.update!(made_up_cents: cents, made_up_reason: reason, made_up_by: @by, made_up_at: @now)
+          CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: SOURCE, amount_cents: cents, earned_at: @now)
+        end
+      end
+      @disagreement
+    end
+
+    private
+
+    def cents_of(amount)
+      match = /\A(\d{1,5})(?:\.(\d{2}))?\z/.match(amount.to_s.strip)
+      cents = match && match[1].to_i * 100 + match[2].to_i
+      cents&.positive? ? cents : raise(Admin::Refused.new("The amount is in dollars, like 40 or 40.50.", field: :amount))
+    end
+
+    def check(lesson, cents)
+      coach = Copy.first_name(lesson.coach_profile.user.name)
+      raise Admin::Refused, "#{Copy.money(@disagreement.made_up_cents)} was paid to #{coach} for this already." if @disagreement.made_up_at
+
+      off = self.class.came_off(lesson.id)[lesson.id].to_i
+      raise Admin::Refused, "Nothing came off #{coach}'s wallet for this lesson, so there is nothing to make up." unless off.positive?
+      raise Admin::Refused, "#{coach}'s account is closed, so nothing can be paid into its wallet. Pay it by hand." if Identity::Access.closed?(lesson.coach_profile.user)
+      if cents > off
+        raise Admin::Refused.new("#{Copy.money(off)} came off #{coach}'s wallet for this lesson. Type that much or less.", field: :amount)
+      end
+
+      payments = lesson.card_payments.includes(:card_refunds, :card_disputes)
+      # Sent again, it would send all of it; settled by hand, staff know what went.
+      if payments.flat_map(&:card_refunds).any? { _1.failed? && !_1.settled_by_hand? }
+        raise Admin::Refused, "That money didn't go back to the card. Settle the refund first, at the top of this page."
+      end
+      if payments.flat_map(&:card_disputes).any? { _1.money_taken? || !_1.over? }
+        raise Admin::Refused, "The student's bank is looking at this payment, or has taken it back. See Disputes, and settle this by hand."
+      end
+    end
+  end
+end
