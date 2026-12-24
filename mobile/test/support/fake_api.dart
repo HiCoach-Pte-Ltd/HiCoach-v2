@@ -231,6 +231,9 @@ class TestApp {
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
   final TokenStore lastStudentHome = InMemoryTokenStore();
+
+  /// What was written about a class not made yet, as the phone keeps it.
+  final TokenStore classWords = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -277,6 +280,7 @@ class TestApp {
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
+      classWordsStoreProvider.overrideWithValue(classWords),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(

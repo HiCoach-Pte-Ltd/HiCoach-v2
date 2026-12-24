@@ -666,14 +666,15 @@ class SessionController extends Notifier<SessionState> {
     await closed(jsonString(answer, 'notice'));
   }
 
-  /// Deletes the login and screens kept for no signal, so the next person on this phone
-  /// never sees them.
+  /// Deletes the login and screens kept for no signal, and the words of a class
+  /// not made yet, so the next person on this phone never sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
       ref.read(lastHomeStoreProvider),
       ref.read(lastScheduleStoreProvider),
       ref.read(lastStudentHomeStoreProvider),
+      ref.read(classWordsStoreProvider),
     ]) {
       try {
         await store.clear();

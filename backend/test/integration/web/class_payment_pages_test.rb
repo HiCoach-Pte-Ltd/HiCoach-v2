@@ -183,6 +183,28 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
   end
 
   # What the page's script does: starts the form, the bank approves, and HiCoach is told.
+  test "pressed again before HiCoach heard that the bank approved: the class is joined with that payment" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1", child_names: [ "Chloe" ] }
+        next_path = URI(response.location).path
+        [ true, false ].each do |another|
+          post "#{next_path}/setup", as: :json
+          fake.approve(response.parsed_body.fetch("intent_id"))
+          let_go = fake.released.dup
+          post "#{next_path}/setup", as: :json
+          assert_response :ok
+          assert_equal [ true, another, let_go ], [ response.parsed_body["saved"], response.parsed_body.key?("next"), fake.released ]
+          next_path = URI(response.parsed_body["next"]).path if another
+        end
+        assert_equal [ 2, [ 6000, 6000 ] ], [ @class.joined, fake.held.map(&:last) ]
+      end
+    end
+  end
+
   def approve_on(fake, page_path)
     post "#{page_path}/setup", as: :json
     assert_response :ok
