@@ -53,7 +53,7 @@ module Coach
         remove(gateway, recipient_id)
         raise
       end
-      tell(account) if old
+      tell(account) if old && !pressed_again?(old)
       old.destroy! if old && remove(gateway, old.recipient_id)
       account
     end
@@ -86,7 +86,7 @@ module Coach
 
     # The new account already stands, so a queue that can't take the email must not turn it into an error.
     def tell(account)
-      BankAccountMailer.replaced(@coach.user, account.last4, @now).deliver_later if Emails.can_reach?(@coach.user)
+      BankAccountMailer.replaced(@coach.user, account.last4, @now, account.pays_from).deliver_later if Emails.can_reach?(@coach.user)
     rescue StandardError => e
       Rails.logger.error("SaveBankAccount: the email about a new bank account wasn't queued (#{e.class})")
     end

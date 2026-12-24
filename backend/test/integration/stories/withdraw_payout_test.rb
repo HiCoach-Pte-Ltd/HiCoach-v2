@@ -391,6 +391,8 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
                                               params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" }
           end
           assert_response :ok, "Daniel couldn't replace his bank account: #{response.body}"
+          assert_equal "Your HiCoach bank account was changed", ActionMailer::Base.deliveries.sole.subject
+          ActionMailer::Base.deliveries.clear
           body = wallet(daniel_headers)
           assert_equal "Couldn't be paid. HiCoach will send it again, to your new bank account, on Sun 27 Dec",
                        body["withdrawals"].find { _1["id"] == id }["line"]

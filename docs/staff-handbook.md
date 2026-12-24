@@ -665,7 +665,7 @@ Whoever has the phone, and can unlock it, is in HiCoach as that person. They can
   they have a new phone.
 - **A coach:** look at "Payouts go to" on their page. It says which account, and when it was added. If the coach didn't add that one, "Hold back" the payout on
   **Payouts**, with the reason, and tell Joshua. The first payout to a changed account waits until the Sunday that
-  Payouts names. The coach gets a notice in the app when it is changed, and no email (Q66).
+  Payouts names. The coach gets a notice in the app and an email when it is changed (Q66).
 - **"Switch off the account"** signs every phone out at once, but it cancels every lesson they have booked. Only when somebody is using the phone, and
   after asking Joshua.
 

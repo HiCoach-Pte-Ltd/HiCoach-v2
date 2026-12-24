@@ -89,7 +89,7 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
     [ mail.text_part, mail.html_part ].each do |part|
       words = CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(part.body.to_s)).squish
       assert_includes words, "Hi Daniel, The bank account HiCoach pays you to was changed on Sat 12 Dec, 9:05 am, Singapore time. " \
-                             "Your payouts now go to the account ending 6655. If you did this, there is nothing to do. " \
+                             "Your next payout goes to the account ending 6655 on Sun 20 Dec. If you did this, there is nothing to do. " \
                              "If it wasn't you, tell us at once: write to hello@hicoach.app, or message HiCoach on WhatsApp at +65 9737 5966."
       [ "8776655", "4321", "UOB", "Daniel Lim", "receive reminders" ].each { assert_not_includes words, _1 }
     end
@@ -99,6 +99,20 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
     with_payments { %w[1234567890 9988776655].each { |number| save :daniel, bank: "uob", account_number: number } }
     perform_enqueued_jobs
     assert_equal %w[7890 6655], ActionMailer::Base.deliveries.map { _1.text_part.body.to_s[/account ending (\d+)/, 1] }
+  end
+
+  test "a change pressed again within 10 minutes sends one email, and a first account pressed again none" do
+    with_payments do
+      [ "09:00:00", "09:00:20", "09:09:59" ].each do |time|
+        travel_to(t("2026-12-10 #{time}")) { %i[daniel other_coach].each { save _1, bank: "uob", account_number: "9988776655" } }
+      end
+      perform_enqueued_jobs
+      mail = ActionMailer::Base.deliveries.sole
+      assert_equal [ daniel.user.email ], mail.to
+      assert_includes mail.text_part.body.to_s, "changed on Thu 10 Dec, 9:00 am, Singapore time. Your next payout goes to the account ending 6655 on Sun 20 Dec."
+
+      travel_to(t("2026-12-10 09:11")) { assert_enqueued_emails(1) { save :daniel, bank: "uob", account_number: "9988776655" } }
+    end
   end
 
   test "a first bank account replaces nothing, so nobody is emailed" do
