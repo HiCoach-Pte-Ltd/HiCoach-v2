@@ -1,7 +1,6 @@
 require "test_helper"
 
-# A class one student short whose check for too few students never ran, because the server's jobs were off (M164,
-# waits for Joshua): nobody is charged until staff say what the coach answered. The class is on Wed 16 Dec at 8:00 am
+# A class one student short whose check for too few students never ran, because the server's jobs were off (M164): nobody is charged until staff say what the coach answered. The class is on Wed 16 Dec at 8:00 am
 # and needs 2; Marcus alone is in it, with S$60 held. Its check was due on Tue 15 Dec at 8 pm.
 class GroupClasses::WasHeldTest < ActiveSupport::TestCase
   def now = t("2026-12-12 08:45")
@@ -46,6 +45,7 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
       run_jobs(ended + 7.days)
       assert_empty fake.captured
       assert_equal [ group_class ], to_ask(ended + 7.days)
+      travel_to(ended + 7.days) { assert_equal 1, StaffWork.unpaid_count }
       assert_equal [ "open", nil ], [ group_class.status, group_class.reload.settled_at ]
       assert_empty told(:marcus, "class_unpaid") + told(:marcus, "class_cancelled")
       assert_equal [ "This class has ended with fewer students than it needs. HiCoach asks you whether it was held before anyone pays." ],

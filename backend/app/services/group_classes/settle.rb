@@ -26,8 +26,7 @@ module GroupClasses
       # As it is now, not as the caller read it: the answer to a report changes the price. The class again after the reports,
       # so an answer that comes between the two is seen.
       return if NoShowReport.waiting.exists?(group_class_place: @class.places) || @class.reload.waiting_weather_report
-      @class.reload
-      return if WasHeld.unknown?(@class)
+      return if WasHeld.unknown?(@class.reload)
 
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       refused = nil
