@@ -266,25 +266,24 @@ module LessonLinks
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = rest.card_cents
 
-    # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
-    def card_needed? = self.class.card_needed?(@lesson, @now, @user)
+    # While payments are on, a lesson with a part to pay by card needs a saved card to confirm. The credit of the login
+    # confirming pays first. Not a lesson that money already taken from them pays for: nothing more is asked of a card,
+    # also when it is cancelled late. A weekly lesson needs the card whatever money or credit there is: they run out and
+    # the lessons go on.
+    def card_needed?
+      return false if !Payments.on? || (pays_early? && @link.recurring_series.nil?)
+      return @lesson.fee.charge_cents(@lesson.price_cents + @lesson.surcharge_cents).positive? if @lesson.recurring_series_id
 
-    # user: the login confirming, whose credit with the coach pays first. A weekly lesson needs the
-    # card whatever credit there is: the credit runs out and the lessons go on.
-    def self.card_needed?(lesson, now, user = nil)
-      return false unless Payments.on?
-      return lesson.fee.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
-
-      Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
+      rest.card_cents.positive?
     end
 
-    # The card named beside the price; not for a lesson whose money has been taken from it already.
-    def paying_card = (card if card_needed? && !(pays_early? && @link.recurring_series.nil?))
+    # The card named beside the price.
+    def paying_card = (card if card_needed?)
 
     # The signed-in person's card, when it can still be charged.
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
-    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add it.".freeze
+    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add your card.".freeze
     def card_missing? = card_needed? && !@user.nil? && card.nil?
 
     # A login HiCoach's staff stopped from booking (BookingStop).
