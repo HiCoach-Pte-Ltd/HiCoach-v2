@@ -13,7 +13,7 @@
                   data: { ask: "{minutes}? HiCoach pays it, it is final, and both sides are told." } do %>
       <label class="admin-field">
         <span class="admin-label">How much</span>
-        <%= select_tag :minutes, options_for_select(back.choices.map(&:reverse)), prompt: "Pick one", required: true %>
+        <%= select_tag :minutes, options_for_select(back.choices.map { |minutes, label| [ label.upcase_first, minutes ] }), prompt: "Pick one", required: true %>
       </label>
       <% if back.credit_note %><p class="admin-muted"><%= back.credit_note %></p><% end %>
       <label class="admin-field">
