@@ -219,6 +219,7 @@ module Oracle
   end
 
   # A lesson booked in time, cancelled free and on again has the credit it was booked with, also past its last day.
+  # Not when the payer's other lessons took all of it while it was free: it pays for those.
   def check_on_again
     @gone_back ||= {}
     CreditUse.where(status: "returned").joins(:lesson, :credit_batch).where(lessons: { status: "cancelled", starts_at: now.. })
@@ -228,7 +229,7 @@ module Oracle
       @on_again = @on_again.to_i + 1
       batch = CreditBatch.find(b)
       has = CreditUse.where(lesson_id: l.id).where.not(status: "returned").sum(:minutes)
-      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.paid_back_minutes.zero?
+      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes.positive? && batch.paid_back_minutes.zero?
     end
   end
 
