@@ -106,6 +106,7 @@ module Identity
       if kept.empty?
         raise InvalidToken, "no email on first sign-in" if email.blank?
 
+        Paused.check_new_account!(email)
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
         raise AdultNeeded unless adult
@@ -121,6 +122,7 @@ module Identity
 
       # No code is sent to a switched-off account: the person is told now.
       Access.check!(kept.first)
+      Paused.check_sign_in!(kept.first)
       raise SignInCode::Needed, SignInCode.seal(provider, uid, kept.first)
     rescue ActiveRecord::RecordNotUnique
       # Two sign-ins took the same uid or email in the same moment and the database let one through.

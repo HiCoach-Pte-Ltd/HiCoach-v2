@@ -140,8 +140,9 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.series => 'series',
       CoachRequestKind.reschedule => 'reschedule_requests',
       CoachRequestKind.report => null,
-      // Answered in words, on its lesson (DisagreementSection).
-      CoachRequestKind.disagreement => null,
+      // Answered in words, on its lesson or class (DisagreementSection).
+      CoachRequestKind.disagreement ||
+      CoachRequestKind.classDisagreement => null,
       CoachRequestKind.lateClassCancel ||
       CoachRequestKind.classNoShow ||
       CoachRequestKind.classWeather => null,
@@ -292,6 +293,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         CoachRequestKind.reschedule => 'Lesson moved.',
         CoachRequestKind.report ||
         CoachRequestKind.disagreement ||
+        CoachRequestKind.classDisagreement ||
         CoachRequestKind.lateClassCancel ||
         CoachRequestKind.classNoShow ||
         CoachRequestKind.classWeather => 'Answered.',
@@ -380,9 +382,19 @@ class LessonListController extends AsyncNotifier<LessonListState> {
     return LessonPage.fromJson(json);
   }
 
+  /// Read again, the list keeps as many as were shown, so a coach further
+  /// down stays where they were.
   @override
-  Future<LessonListState> build() async =>
-      LessonListState(page: await _fetch(1));
+  Future<LessonListState> build() async {
+    final shown = state.value?.page.count ?? 0;
+    var list = await _fetch(1);
+    while (list.count < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _fetch(next));
+    }
+    return LessonListState(page: list);
+  }
 
   /// Adds the next page to the end of the list. A failure keeps what is
   /// shown and sets [LessonListState.moreFailed].
@@ -390,21 +402,16 @@ class LessonListController extends AsyncNotifier<LessonListState> {
     final current = state.value;
     final next = current?.page.nextPage;
     if (current == null || next == null || current.loadingMore) return;
-    state = AsyncData(current.copyWith(loadingMore: true, moreFailed: false));
+    final waiting = current.copyWith(loadingMore: true, moreFailed: false);
+    state = AsyncData(waiting);
+    // Read again from the start meanwhile: this page may not follow on.
+    bool stale() => !ref.mounted || !identical(state.value, waiting);
     try {
       final more = await _fetch(next);
-      if (!ref.mounted) return;
-      state = AsyncData(
-        LessonListState(
-          page: LessonPage(
-            lessons: [...current.page.lessons, ...more.lessons],
-            groupClasses: [...current.page.groupClasses, ...more.groupClasses],
-            nextPage: more.nextPage,
-          ),
-        ),
-      );
+      if (stale()) return;
+      state = AsyncData(LessonListState(page: current.page.followedBy(more)));
     } on Object {
-      if (!ref.mounted) return;
+      if (stale()) return;
       state = AsyncData(current.copyWith(loadingMore: false, moreFailed: true));
     }
   }

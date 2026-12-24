@@ -13,7 +13,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 - **Never ask for** a password, a code from an email, a card number or a bank account number.
 - **Don't tell somebody whether an email is known to HiCoach** unless you are sure that it is theirs.
 - These answers are about lessons. For a group class, open its page in the app first: it shows its own last day to cancel for free. "My coach didn't
-  show up" and "Report weather" are on a class too, but "Report" after it ended isn't.
+  show up" and "Report weather" are on a class too. "Report" is there after the class only for somebody who reported during it that the coach didn't come.
 - Taps are for the app. Students find Home, Lessons, Messages and Account at the bottom. A coach finds Settings behind the round
   picture at the top left of Home.
 
@@ -198,7 +198,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 - **They tap:** Home, Book.
 - **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
 - **Good to know:** 14 days before the last day HiCoach tells them once, in the app and on the phone, how many hours aren't booked yet. Credit that has fewer days left when it comes is told of within the hour, but only from 10 am to 8 pm. After "Extend" they are told again before the new last day.
-- **Waits for Joshua:** money back for unused hours.
+- **Never promise:** money back for unused hours. Credit can't be refunded. The one exception is a coach who has left HiCoach: then HiCoach sends the money for the unused hours back without being asked. If they insist, ask Joshua.
 
 ### 24. Why was my lesson cancelled?
 

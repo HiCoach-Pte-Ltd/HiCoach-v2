@@ -43,7 +43,10 @@ namespace :v1 do
       Integer(ENV.fetch(name, "0"), 10, exception: false) || abort("#{name} is a number. Nothing was deleted.")
     end
     Import::V1::Emptying.new(money_rows: rows, people: people, settled: ENV.fetch("SETTLED", "").split(",")).check!
+    # HiCoach closed for a short while stays closed: hicoach.app is open to everybody.
+    closed = Paused.standing&.slice(:reason, :sign_in_shut, :cards_stopped, :let_in_emails, :started_at)
     Import::V1::Emptying.empty!
+    Pause.create!(closed) if closed
     puts "v2 is empty. Put the staff list back next: bash live.sh staff (on another server: bin/rails admin:payout_approver EMAIL=...)."
   rescue Import::V1::Emptying::Refused => error
     abort error.message
@@ -171,5 +174,8 @@ namespace :v1 do
     puts Import::V1::CoachStatements.call(folder: folder, test_accounts: Import::V1::People::TEST_ACCOUNTS + extra)
   rescue Import::V1::Source::NotReadOnly => error
     abort error.message
+  rescue SystemCallError => error
+    # Its own message names the file, which is a coach's address, and a server keeps what is printed.
+    abort "A statement couldn't be written to the folder (#{error.class.name.demodulize}). Some may be there. Run it again."
   end
 end

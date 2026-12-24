@@ -34,6 +34,9 @@ class FakePicker implements MediaPicker {
 
   @override
   Future<PickedPdf?> pickPdf() async => pdf;
+
+  @override
+  Future<LostPick?> lost() async => null;
 }
 
 /// The phone's own picker, over the app: the app is put away and comes back.

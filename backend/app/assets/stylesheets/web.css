@@ -104,6 +104,7 @@ body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-di
 @media (min-width: 960px) { .web-signed-in { display: inline; } }
 
 /* Said over the page a form came back to because the page it was sent from was out of date (layouts/web). */
+.web-notice.web-closed { width: min(600px, calc(100% - 2 * var(--gutter))); margin: var(--space-4) auto; }
 .web-error.web-out-of-date { width: min(600px, calc(100% - 2 * var(--gutter))); margin: var(--space-4) auto; }
 .web-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
 /* The four tabs' pages: wide enough on a computer that the column doesn't look lost. */
@@ -1568,5 +1569,8 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   .web-past { break-inside: avoid; }
   /* A month keeps its name and total with its first payment. */
   .web-section-label, .web-paid-total, .web-paid-total + .web-hint { break-after: avoid; }
-  .web-band, .web-band *, .web-head, .web-head * { color: var(--ink); }
+  /* !important: a coach's line, rating and marks in the band have stronger rules of their own, in light colours. */
+  .web-band, .web-band *, .web-head, .web-head * { color: var(--ink) !important; }
+  /* Also with "Background graphics" ticked, when the band would print and hide those words. */
+  .web-band, .web-head { background: none; }
 }

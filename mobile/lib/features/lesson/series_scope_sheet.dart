@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -40,10 +41,13 @@ Future<SeriesScope?> showSeriesScopeSheet(
 }
 
 /// A bottom sheet in the app's one style (Paper, a line border, round top).
-/// It appears without sliding when the phone asks for less motion.
+/// It appears without sliding when the phone asks for less motion. Taps wait
+/// until it has slid in: the second tap of a double tap on the button that
+/// opens it would close it again, or pick something in it.
 Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
   final c = context.colors;
-  return showModalBottomSheet<T>(
+  final overlay = Navigator.of(context).overlay!;
+  final answer = showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -69,6 +73,50 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
       ),
     ),
   );
+  late final OverlayEntry shield;
+  shield = OverlayEntry(
+    builder: (_) => _TapShield(
+      onDone: () => shield
+        ..remove()
+        ..dispose(),
+    ),
+  );
+  overlay.insert(shield);
+  return answer;
+}
+
+/// Takes every tap for the time a double tap lasts, also with less motion.
+class _TapShield extends StatefulWidget {
+  const _TapShield({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  State<_TapShield> createState() => _TapShieldState();
+}
+
+class _TapShieldState extends State<_TapShield>
+    with SingleTickerProviderStateMixin {
+  late final _time = AnimationController(
+    vsync: this,
+    duration: kDoubleTapTimeout,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _time.forward().whenComplete(widget.onDone);
+  }
+
+  @override
+  void dispose() {
+    _time.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const AbsorbPointer();
 }
 
 /// The small bar at the top of a sheet.

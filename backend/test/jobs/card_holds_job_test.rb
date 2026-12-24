@@ -50,6 +50,22 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_equal %w[confirmed confirmed confirmed], [ near, far, credits ].map { _1.reload.status }
   end
 
+  test "while staff have stopped the cards a cancelled lesson's hold is let go, and no other is placed" do
+    give_card(sarah)
+    kept, called_off = lesson, lesson(starts_at: t("2026-12-16 10:00"))
+    with_payments do |fake|
+      run_job
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      travel_to(now) { Lessons::CancelByStudent.new(sarah, called_off, scope: "this_lesson", now: now).call }
+      assert_equal "held", called_off.card_payments.sole.status
+      new_one = lesson(starts_at: t("2026-12-17 10:00"))
+      run_job
+      assert_equal %w[held released], [ kept, called_off ].map { _1.card_payments.sole.status }
+      assert_empty new_one.card_payments
+      assert_empty fake.captured
+    end
+  end
+
   test "a lesson whose hold fails for no known reason is reported and left for the next run, and the next lesson is held" do
     give_card(sarah)
     bad, good = [ lesson, lesson(starts_at: t("2026-12-16 10:00")) ].sort_by(&:id)

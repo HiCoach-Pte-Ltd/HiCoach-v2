@@ -157,4 +157,29 @@ class EarlyMoneyLockTest < ActiveSupport::TestCase
       assert_empty LeftOverPayment.all
     end
   end
+
+  # --- the bank takes the money back as it becomes credit ----------------------------------------------------------
+
+  # "Once the lesson is cancelled, the dispute is the credit's" (spec, "Money taken early"). The bank's message had found the
+  # money as the lesson's, and waited for the lock: the dispute stayed with it, and Ann had the S$80 and the hour.
+  { "Mia" => -> { Lessons::CancelByCoach.new(mia, Lesson.find(@week.id), reason: "other", scope: "this_lesson", now: now).call },
+    "Ann" => -> { cancel(ann, "2027-01-14 10:00") } }.each do |who, cancels|
+    test "#{who} cancels as Ann's bank takes the money back: the hour of credit goes with it" do
+      ask(@ann, "2027-01-14 10:00")
+      accept(@ann, "2027-01-14 10:00")
+      travel_to t("2027-01-09 09:00")
+      @week = Lesson.find_by!(payer: @ann, starts_at: t("2027-01-14 10:00"))
+      intent = open_screen(@week)
+      hear(intent)
+      @bank.dispute_becomes("dst_ann", intent_id: intent, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+      told = in_the_middle(-> { instance_exec(&cancels) }, -> { Payments::Chargeback.new("dst_ann", now: now).call })
+      assert_equal [ :done, :done ], told
+      assert_equal [ "credited", [ [ "taken_early", 60, 0 ] ] ], [ early.status, credit ]
+      assert_equal [ [ 8000, 60 ] ], CardDispute.pluck(:amount_cents, :credit_minutes)
+
+      @bank.dispute_becomes("dst_ann", intent_id: intent, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+      Payments::Chargeback.new("dst_ann", now: now).call
+      assert_equal [ [ "taken_early", 60, 60 ] ], credit, "HiCoach won: she has the hour again"
+    end
+  end
 end

@@ -146,11 +146,11 @@ module GoogleCalendar
     client.auth_url(state: state_for(user, phone: phone, web: web), redirect_uri: return_url)
   end
 
-  # A screen of the coach app, such as "lessons/ID": https://coach.hicoach.app/#/lessons/ID.
-  def self.app_link(path)
-    base = ENV.fetch("COACH_APP_URL", "").strip.delete_suffix("/").presence || COACH_APP
-    "#{base}/#/#{path}"
-  end
+  # The coach app in a browser: https://coach.hicoach.app.
+  def self.app_address = ENV.fetch("COACH_APP_URL", "").strip.delete_suffix("/").presence || COACH_APP
+
+  # A screen of it, such as "lessons/ID": https://coach.hicoach.app/#/lessons/ID.
+  def self.app_link(path) = "#{app_address}/#/#{path}"
 
   # The signed note that goes to Google and comes back: who is connecting, and the sign-in they did
   # it in (Identity::Access.stamp). It lasts 15 minutes.

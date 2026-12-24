@@ -306,6 +306,25 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "a parent there for a child: opening Add a child switches Me off, once, unless they set it" do
+    marcus = users(:marcus)
+    marcus.update!(password: "correct-horse")
+    give_card(marcus)
+    signed_in(marcus)
+    params = { starts_at: "2026-12-20T10:00:00+08:00", duration_minutes: 60, repeats: false, location_name: "Condo court",
+               capacity: 4, min_students: 1, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    open_page("/g/#{group_class.display_code}")
+    me = "[name=myself]"
+    assert find(me, visible: :all).checked?
+    find(".web-who-children summary").click
+    assert_not find(me, visible: :all).checked?
+
+    find("label", text: "Me, Marcus").click
+    2.times { find(".web-who-children summary").click }
+    assert find(me, visible: :all).checked?
+  end
+
   test "a lesson link's place that was typed and not picked: Accept waits, and never books the place picked before" do
     lisa_with_a_card
     params = ActionController::Parameters.new(
@@ -334,5 +353,52 @@ class WebPageScriptsTest < BrowserTest
       assert_text "Your lesson is booked"
       assert_equal "Kallang Tennis Centre", link.first_lesson.reload.location_name
     end
+  end
+
+  test "Enter in a box never books: a promo code shows its price first, on a lesson link and in a class nothing is sent" do
+    PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50)
+    lisa_with_a_card
+    open_page(BOOKING)
+    fill_in_booking
+    find("[name=repeat]", visible: :all).send_keys(:enter) # a tick box too: Space ticks it
+    find("summary", text: "Promo code").click
+    find("#book-promo").send_keys("summer10", :enter)
+    assert_selector "[data-book-money-line]", text: "S$40 off with SUMMER10"
+    assert_equal 0, times_sent("POST #{BOOKING}/book")
+
+    params = ActionController::Parameters.new(
+      student: { new: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, repeats: false,
+      place_chosen_by: "student", location_name: "", court_booker: "student"
+    )
+    page = "/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}"
+    with_places do
+      open_page(page)
+      find("#place-input").set("kallang tennis")
+      next_page { find("#place-list button").click }
+      find("[name=location_detail]").send_keys("Court 3", :enter)
+      assert_equal 0, times_sent("POST #{page}/confirm")
+      next_page { click_button "Accept" }
+      assert_text "Your lesson is booked"
+    end
+
+    params = { starts_at: "2026-12-20T10:00:00+08:00", duration_minutes: 60, repeats: false, location_name: "Condo court",
+               capacity: 2, min_students: 1, rates: (1..2).map { { students: _1, hourly_rate_cents: 6000 } } }
+    page = "/g/#{GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call.display_code}"
+    open_page(page)
+    find(".web-who-children summary").click
+    first("[name='child_names[]']").send_keys("Ben", :enter)
+    assert_equal 0, times_sent("POST #{page}/join")
+
+    first("[name='child_names[]']").set("")
+    find("label:has([name='children[]'][value=Chloe])").click unless find("[name='children[]'][value=Chloe]", visible: :all).checked?
+    find("label:has([name=myself])").click unless find("[name=myself]", visible: :all).checked?
+    next_page { click_button "Join the class" }
+    find("summary", text: GroupClasses::Page::WAIT_OTHERS_BUTTON).click
+    find(".web-who-children summary").click if has_no_selector?("[name='child_names[]']", wait: 0)
+    first("label:has([name=way])").click
+    first("[name='child_birth_years[]']").select("2019")
+    first("[name='child_names[]']").send_keys("Ben", :enter)
+    next_page { click_button GroupClasses::Page::WAIT_BUTTON }
+    assert_equal 1, times_sent("POST #{page}/wait")
   end
 end

@@ -15,7 +15,7 @@ module Push
         starts = Array(@data.fetch("starts_at")).map { Time.zone.parse(_1) }
         if @data["every_week"] then "from #{Copy.day(starts.first)} on"
         elsif starts.one? then "on #{Copy.day_time(starts.first)}"
-        else "on #{starts.map { Copy.day(_1) }.to_sentence}"
+        else "on #{starts.map { Copy.day(_1) }.uniq.to_sentence}"
         end
       end
 
@@ -159,12 +159,14 @@ module Push
       end
 
       # "S$36 of what you paid for Chloe's place in Saturday beginners in December couldn't be sent back to your card.", in
-      # the class page's words (ClassMonth#back_words). It opens the last class of the month whose money came back.
+      # the class page's words (ClassMonth#back_words). It opens the last class of the month whose money came back: the
+      # coach cancelled it or didn't come, or HiCoach decided so.
       def month_not_sent(refund)
         month = refund.class_month
         cents = Copy.money(refund.amount_cents)
         paid = refund.amount_cents < month.amount_cents ? "#{cents} of what you paid" : "The #{cents} you paid"
-        back = month.shares.where(status: "back").includes(:group_class).map(&:group_class).max_by(&:starts_at)
+        back = month.shares.includes(:group_class, group_class_place: :disagreement)
+                    .select { _1.status == "back" || _1.group_class_place&.disagreement&.refunded? }.map(&:group_class).max_by(&:starts_at)
         [ "#{paid} for #{named(month.learner.name)} place in #{month.group_class_series.shown_title} in #{month.name} #{month.back_words}.",
           back ? "/my/classes/#{back.id}" : "/my/home" ]
       end

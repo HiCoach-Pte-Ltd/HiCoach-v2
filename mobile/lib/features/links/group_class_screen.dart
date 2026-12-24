@@ -17,8 +17,8 @@ import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/whole_text.dart';
-import '../lesson/student_report.dart'
-    show StudentReportBox, StudentReportWords;
+import '../lesson/disagreement.dart';
+import '../lesson/student_report.dart' show StudentReportBox;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
@@ -353,13 +353,38 @@ class _Body extends StatelessWidget {
             ),
         if (settled.isNotEmpty)
           LinkSection(
-            title: settled.first.kind.title,
+            // Also what a student reported after the class, which can be about
+            // anything.
+            title: 'Reports',
             children: [
-              for (final report in settled)
+              for (final report in settled) ...[
                 Text(
                   report.line,
                   style: HiCoachText.bodyText.copyWith(color: c.ink),
                 ),
+                // As on a lesson, about this student's place.
+                if (report.disagreement case final disagreement?)
+                  DisagreementSection(
+                    key: ValueKey('disagreement-${report.id}'),
+                    about: classDisagreedAbout(details.id, report.id),
+                    disagreement: disagreement,
+                    form: report.disagree,
+                  )
+                else if (report.disagree case final form?)
+                  OutlinedButton.icon(
+                    onPressed: () => showDisagreeSheet(
+                      context,
+                      classDisagreedAbout(details.id, report.id),
+                      form,
+                    ),
+                    icon: const Icon(disagreementIcon),
+                    // Several students' reports can each have one.
+                    label: Text(
+                      form.label,
+                      semanticsLabel: '${form.label}, ${report.learnerName}',
+                    ),
+                  ),
+              ],
             ],
           ),
         if (details.weatherLine case final line?) LinkNotice(text: line),

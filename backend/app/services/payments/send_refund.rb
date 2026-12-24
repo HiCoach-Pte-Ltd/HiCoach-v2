@@ -121,8 +121,10 @@ module Payments
       follow_up
     end
 
-    # What the student owes a disputed package follows whether the money for a decided lesson reached them.
+    # What the student owes a disputed package follows whether the money for a decided lesson reached them, and what the
+    # bank took of a payment whether HiCoach still has this money.
     def follow_up
+      Chargeback.follow(@refund.card_payment, now: Time.current)
       ::Packages::PayBack.follow_up(@refund)
       ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
     end
@@ -133,20 +135,26 @@ module Payments
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
-      return if @refund.card_payment && !lesson&.disagreement&.decided?
-      return if ::Packages::PayBack.says_why?(@refund)
+      return if @refund.card_payment && (@refund.over_class_cost? || !about&.disagreement&.decided?)
+      return if ::Packages::PayBack.says_why?(@refund) || told_it_waits?
 
-      tell_once((lesson || @refund.paid).payer, "refund_failed")
+      tell_once((about || @refund.paid).payer, "refund_failed")
       # The bank has that payment: the coach reads of the dispute, and HiCoach doesn't send this.
       return if @refund.failure_reason == DISPUTED
 
-      coach = lesson&.coach_profile&.user
+      coach = about&.coach_profile&.user
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
+    end
+
+    # The bank was asking already when staff decided, so the decision said that it waits (Disagreements::Page).
+    def told_it_waits?
+      decided = about&.disagreement&.decided_at
+      decided.present? && @refund.waits_for_bank? && @refund.paid.card_disputes.any? { !_1.over? && _1.created_at <= decided }
     end
 
     # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").
     def tell_sent
-      payer = (lesson || @refund.paid).payer
+      payer = (about || @refund.paid).payer
       tell_once(payer, "refund_sent", amount_cents: @refund.amount_cents) if !@refund.class_month && told?(payer, "refund_failed")
     end
 
@@ -155,11 +163,12 @@ module Payments
     def tell_once(user, kind, **data)
       return if told?(user, kind)
 
-      Notify.record(user: user, kind: kind, lesson: lesson, data: { refund_id: @refund.id, **data })
+      data = { refund_id: @refund.id, **data }
+      about ? Notify.about(about, user: user, kind: kind, data: data) : Notify.record(user: user, kind: kind, data: data)
     end
 
-    # The lesson it is for, also when a package's credit had paid for it (Disagreements::GiveBack).
-    def lesson = @refund.disagreement&.lesson || @refund.lesson
+    # The lesson or the place in a class it is for, also when a package's credit had paid for the lesson (Disagreements::GiveBack).
+    def about = @refund.disagreement&.subject || @refund.card_payment&.subject
 
     def intent_id = @refund.intent_id
     def find = Payments.gateway.find_refund(intent_id, @refund.request_id)

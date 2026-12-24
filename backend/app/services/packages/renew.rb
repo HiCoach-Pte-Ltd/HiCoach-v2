@@ -24,6 +24,8 @@ module Packages
   # - Nothing while the student's bank has the package's payment (a dispute; Packages::Chargeback): its
   #   credit was taken, not used.
   #
+  # - Nothing while HiCoach is closed for a short while (Paused): the next hour's run takes it up.
+  #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
   # less, and when the coach accepts a request that took some of it (RenewPackageJob);
   # PackageCreditsJob runs it every hour too, in case that was missed.
@@ -151,6 +153,8 @@ module Packages
     # Nothing at all while the student's account, or the coach's, is switched off (Identity::Access):
     # no card is charged, and nobody is told of a renewal that can't happen.
     def call
+      return if Paused.on?
+
       batch = @purchase.credit_batch
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
       return unless renewable?(batch)

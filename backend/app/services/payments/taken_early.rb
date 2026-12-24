@@ -30,14 +30,22 @@ module Payments
   # - It only ever pays for a lesson of the login it came from. A lesson link can be opened by one and confirmed by
   #   another: the first then has credit.
   #
-  # Only for lessons. A place in a group class, or a booking that asks for one, has no credit to give back, and what
-  # happens to its money isn't decided: Sync tells staff.
+  # A place in a group class keeps its money while the class is ahead (keeps?). When the class ends the price is charged
+  # from it and the rest goes back to the card (ClassCharge). There is no credit to give back, so for a place that doesn't
+  # go ahead nothing is decided: the money is staff's to settle (LeftOverPayment). So is that of a booking that asks for a class.
   module TakenEarly
     SOURCE = "taken_early".freeze
     # With what comes after it when Airwallex couldn't be reached to hold the payment (Payments::OutOfReach).
     NOTHING_CHARGED = /Nothing (is|was) charged(, and nothing is wrong with [^.]+ card)?\./
 
     def self.for?(subject) = subject.is_a?(Lesson) && !subject.for_class?
+
+    # Whether money just taken stays with what it was taken for: a lesson (for?), or the payer's own place in a class not settled yet.
+    def self.keeps?(payment)
+      place = payment.group_class_place or return for?(payment.lesson)
+
+      place.payer_id == payment.payer_id && payment.left_over_payment.nil? && place.group_class.settled_at.nil? && !place.nothing_to_pay?
+    end
 
     # The money taken early from the lesson's payer for it, whatever has become of it since. Nil for none, once a later
     # payment is the lesson's, or once it is credit that pays for the lesson as any credit does (split). Read from the
@@ -66,7 +74,7 @@ module Payments
     def self.waiting(lesson) = unspent(lesson)&.then { _1 unless anothers?(_1, lesson) }
 
     # Money taken early that nothing has become of yet, whoever's it is.
-    def self.unspent(lesson) = CardPayment.where.not(taken_early_at: nil).find_by(lesson_id: lesson.id, status: "held")
+    def self.unspent(lesson) = CardPayment.about(lesson).where.not(taken_early_at: nil).find_by(status: "held")
 
     # Whether the lesson was booked by another login than the one who paid. Nobody's yet: a lesson link not confirmed.
     def self.anothers?(payment, lesson) = lesson.payer_id.present? && payment.payer_id != lesson.payer_id
@@ -92,6 +100,8 @@ module Payments
     # Under the coach's lock, as all credit is given, and with the lesson read again there. So never call it, or ReleaseHold,
     # with the payment's row held and that lock not: whoever has the lock waits for the row.
     def self.let_go(payment, now:)
+      return to_staff(payment) if payment.group_class_place
+
       CoachLock.with(payment.lesson.coach_profile) do
         lesson = payment.lesson.reload
         unused = Credits::Settle.gone_back?(lesson) || lesson.status == "waiting_for_student" || anothers?(payment, lesson) ||
@@ -99,6 +109,26 @@ module Payments
         if unused then to_credit(payment, now: now)
         elsif short?(payment, lesson, now: now) then split(payment, now: now)
         end
+      end
+    end
+
+    # A place that doesn't go ahead: the payment is again what it was before the money came.
+    def self.to_staff(payment)
+      payment.with_lock do
+        next unless payment.held?
+
+        LeftOverPayment.record(payment, payment.charged_cents, LeftOverPayment::ONLY_HELD)
+        payment.update!(status: "needs_action", taken_early_at: nil, charged_cents: nil)
+      end
+    end
+    private_class_method :to_staff
+
+    # A place that was given up is taken again: money taken for it before doesn't stand in the way of its new payment.
+    # free: giving it up cost nothing.
+    def self.taken_again(place, free:)
+      place.card_payments.open.find_each do |payment|
+        to_staff(payment) if free && payment.taken_early_at
+        payment.left_to_staff!(now: Time.current) if payment.left_over_payment
       end
     end
 
@@ -257,7 +287,7 @@ module Payments
 
     # False when it was used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
     def self.untouched?(payment, purchase, lesson)
-      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.settled? &&
+      purchase.credit_batch.taken_minutes.zero? && !purchase.settled? && purchase.card_disputes.none? && !payment.left_over_payment&.given_by_hand? &&
         lesson.card_payments.open.none?
     end
     private_class_method :untouched?
@@ -302,6 +332,11 @@ module Payments
     end
 
     def self.taken_line(payment, whose: "your") = "#{Copy.money(payment.charged_cents)} was already taken from #{whose} card."
+
+    # The same for a place in a class. what: what it pays for, "Mira's place" when the family has another there.
+    def self.class_line(cents, what = "this class")
+      "#{Copy.money(cents)} was already taken from your card. It pays for #{what}. When the class ends, what the class doesn't cost goes back to your card."
+    end
 
     # For the student, while the lesson is ahead: "S$80 was already taken from your card. It pays for this lesson, and
     # nothing more is taken." Nil when nothing was taken early. whose: "your", or "Lisa's" for the other parent.

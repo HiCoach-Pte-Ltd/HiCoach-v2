@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 import '../home/earnings_trend.dart';
 
@@ -328,14 +329,19 @@ final earningsPageProvider = FutureProvider.autoDispose
     });
 
 /// Whether top students are drawn as a pie rather than bars, kept while the
-/// app is open.
+/// app is open and the same login is signed in.
 final topStudentsPieProvider = NotifierProvider<TopStudentsPie, bool>(
   TopStudentsPie.new,
 );
 
 class TopStudentsPie extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    ref.watch(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+    );
+    return false;
+  }
 
   void show(bool pie) => state = pie;
 }

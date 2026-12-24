@@ -13,7 +13,8 @@ module Student
   #
   # Children: closing shuts one login and deletes no child's profile. A child stays on their lessons.
   # One with another parent linked (ParentLinks) stays on that parent's account; one without can no
-  # longer be opened by anyone. Who pays is not changed: whoever books pays, as before.
+  # longer be opened by anyone, and that child's birth year is deleted (Children.forget_birth_years).
+  # Who pays is not changed: whoever books pays, as before.
   class CloseAccount
     Item = Identity::CloseAccount::Item
     # Before where each thing is dealt with, for a login that also has coach screens.
@@ -111,8 +112,8 @@ module Student
         ("A package payment you haven't finished is given up. Nothing is taken from your card." if PackagePurchase.exists?(payer_id: @user.id, status: "starting")),
         ("Your packages stop renewing by themselves." if PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
         ("Your saved card, #{card.label}, is removed. The records of your payments stay." if card),
-        ("Your children's names and birth years stay with the records of their lessons. A child with another parent linked stays on " \
-         "that parent's account. Nobody can open the profile of a child without one." if Children.of(@user).any?) ].compact
+        ("Your children's names stay with the records of their lessons. A child with another parent linked stays on " \
+         "that parent's account. Nobody can open the profile of a child without one, and that child's birth year is deleted." if Children.of(@user).any?) ].compact
     end
 
     # Nothing of a student's own is on the retention policy's "at once" list beyond what every login has.
@@ -234,7 +235,7 @@ module Student
 
       return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.still_to_charge(payer_id: @user.id, now: @now).any? ||
-                    ended_classes.where(settled_at: nil).exists? ||
+                    ended_classes.where(settled_at: nil).exists? || theirs(GroupClassPlace).to_charge_after_all.exists? ||
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
@@ -258,8 +259,13 @@ module Student
     end
 
     def deciding
-      count = Disagreement.undecided.where(lesson_id: theirs(Lesson).select(:id)).count
-      Item.new("my_deciding", "HiCoach is still deciding about #{some(count, 'lesson')} you booked.", "You can close once HiCoach has decided.") if count.positive?
+      open = Disagreement.undecided
+      counts = { "lesson" => open.where(lesson_id: theirs(Lesson).select(:id)).count,
+                 "class place" => open.where(group_class_place_id: theirs(GroupClassPlace).select(:id)).count }.select { _2.positive? }
+      return if counts.empty?
+
+      Item.new("my_deciding", "HiCoach is still deciding about #{counts.map { |what, count| some(count, what) }.to_sentence} you booked.",
+               "You can close once HiCoach has decided.")
     end
 
     # An unpaid lesson or class place, and credit used from a package whose payment the bank took back.
