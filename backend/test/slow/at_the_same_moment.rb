@@ -7,7 +7,10 @@ require "support/books"
 # and the sums are checked (Books): money moved once, one earning, no credit lost, no time booked twice, nothing left
 # waiting for ever.
 #
-# All of it takes about 3 hours with 15 tries of each, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
+# Two of them fail until what is right is decided: "Ben confirms | the coach changes the place" (an old distance charge for
+# whoever takes a link that somebody else had paid for), and a package that renews as its owner replaces the card.
+#
+# With 15 tries of each, the pairs of either_order take about 8 hours and the rest about 3, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
 #
 #   bin/rails test test/slow/at_the_same_moment.rb
 #   TRIES=100 bin/rails test test/slow/at_the_same_moment.rb -i /withdraws/
