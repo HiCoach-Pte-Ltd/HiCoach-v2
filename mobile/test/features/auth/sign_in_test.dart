@@ -499,6 +499,7 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '/api/v1/sessions/google').single.data, {
         'id_token': 'google-id-token',
+        'adult': false,
       });
       expect(await app.tokens.read(), 'new-token');
       expect(find.text('Home'), findsOneWidget);
@@ -544,6 +545,7 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
         'authorization_code': 'apple-code',
+        'adult': false,
       });
       // A new login is asked first, and made a coach only if they say so.
       expect(find.text('How will you use HiCoach?'), findsOneWidget);
@@ -667,10 +669,14 @@ void main() {
 
         final sent = app.requestsTo('POST', '/api/v1/sessions/google').toList();
         expect(sent.length, 2);
-        expect(sent.first.data, {'id_token': 'google-id-token'});
+        expect(sent.first.data, {
+          'id_token': 'google-id-token',
+          'adult': false,
+        });
         expect(sent.last.data, {
           'id_token': 'google-id-token',
           'password': 'correct-horse',
+          'adult': false,
         });
         expect(await app.tokens.read(), 'new-token');
         expect(find.text('Home'), findsOneWidget);
@@ -921,7 +927,7 @@ void main() {
       final app = await open(t);
       await press(t, google);
       final sent = app.requestsTo('POST', '/api/v1/sessions/google').single;
-      expect(sent.data, {'id_token': 'google-id-token'});
+      expect(sent.data, {'id_token': 'google-id-token', 'adult': false});
       expect(await app.tokens.read(), 'new-token');
     });
 
@@ -933,6 +939,7 @@ void main() {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
         'authorization_code': 'apple-code',
+        'adult': false,
       });
       expect(await app.tokens.read(), 'new-token');
     });
