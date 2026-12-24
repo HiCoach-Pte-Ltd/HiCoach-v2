@@ -63,7 +63,7 @@ module Payments
     # For someone who was paying to accept a lesson link when it closed, most often because somebody else accepted it while
     # they were at their bank: trying again can't help. With what became of money their bank took instead of holding it.
     # nil for anyone else: the payment isn't there for them.
-    def closed_line
+    def link_closed_line
       return if @user.nil? || allowed? || !(@lesson.lesson_link || @lesson.recurring_series&.lesson_link)
 
       theirs = @lesson.card_payments.where(payer: @user).order(:created_at).to_a

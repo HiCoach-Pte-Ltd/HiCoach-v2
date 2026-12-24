@@ -52,14 +52,14 @@ module Api
           @approval = ::Student::App::PaymentScreen.find(params[:kind], params[:id], current_user, now: Time.current) if ::Payments.on?
           return if @approval
 
-          closed = closed_line if ::Payments.on? && action_name != "show"
+          closed = link_closed_line if ::Payments.on? && action_name != "show"
           closed ? render_error(:conflict, "link_closed", closed) : not_found("payment_not_yours")
         end
 
-        # They were paying to accept a lesson link that closed meanwhile (Payments::Approval#closed_line).
-        def closed_line
+        # They were paying to accept a lesson link that closed meanwhile (Payments::Approval#link_closed_line).
+        def link_closed_line
           lesson = Lesson.find_by(id: params[:id].to_s) if params[:kind] == "lessons"
-          ::Payments::Approval.new(lesson, current_user, now: Time.current).closed_line if lesson
+          ::Payments::Approval.new(lesson, current_user, now: Time.current).link_closed_line if lesson
         end
       end
     end

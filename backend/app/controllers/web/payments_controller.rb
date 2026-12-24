@@ -83,7 +83,7 @@ module Web
 
       return not_yours("payment") if action_name == "show"
 
-      closed = @approval.closed_line if @approval && lesson?
+      closed = @approval.link_closed_line if @approval && lesson?
       closed ? render(json: { error: closed }, status: :unprocessable_entity) : head(:not_found)
     end
 
