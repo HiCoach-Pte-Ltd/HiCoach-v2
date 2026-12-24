@@ -366,7 +366,10 @@ class _ChildCardState extends State<_ChildCard> {
               onPressed: on
                   ? () => widget.onSave(_name.text.trim(), _year)
                   : null,
-              child: Text(words.save),
+              child: Text(
+                words.save,
+                semanticsLabel: '${words.save} ${child.name}',
+              ),
             ),
           if (child.removeLabel case final label?)
             TextButton(
