@@ -1684,6 +1684,13 @@ void main() {
       expect(find.text('Add from contacts'), findsNothing);
       await tapText(t, 'Copy');
       expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
+
+      // On an iPad the phone's own share sheet points at the button tapped.
+      final share = find.text('Share').hitTestable();
+      await t.tap(share);
+      await t.pumpAndSettle();
+      expect(sharing.shared, hasLength(1));
+      expect(sharing.from.single.contains(t.getCenter(share)), isTrue);
     });
 
     testPhone('a browser that refuses to copy is said, and the step stays', (
