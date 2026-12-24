@@ -88,6 +88,33 @@ module Disagreements
       end
     end
 
+    test "made up, then the refund fails and the bank gives the student money: they never get more than the S$80 they paid" do
+      with_payments do |fake|
+        staff
+        # The refund, what is made up, what the bank gives, and what is then still the student's of the refund.
+        [ [ "refunded-60", "40", 8000, "The bank gave Sarah S$80 of this payment back, so the S$80 isn't sent any more." ],
+          [ "refunded-60", "40", 4000, "The bank gave Sarah S$40 of this payment back. S$40 of the S$80 is still Sarah's, so settle that by hand." ],
+          [ "refunded-60", "40", 2000, "The bank gave Sarah S$20 of this payment back. S$60 of the S$80 is still Sarah's, so settle that by hand." ],
+          # The bank's S$40 and the refund of S$40 are the S$80 they paid.
+          [ "refunded-30", "40", 4000, nil ] ].each do |choice, made_up, bank, says|
+          ActiveRecord::Base.transaction do
+            teach
+            disagree
+            decide(choice)
+            CardRefundsJob.perform_now
+            make_up(made_up)
+            fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "closed")
+            CardRefundsJob.perform_now
+            fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: bank)
+            dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+            assert_equal [ "failed", says ], [ refund.status, Payments::Chargeback.why_no_refund(CardRefund.find(refund.id)) ].map { _1&.gsub("\u00A0", " ") }, "#{choice}, #{bank}"
+            assert_no_match(/still the student's/, Payments::Chargeback.note(CardDispute.find(dispute.id))) if bank == 8000
+            raise ActiveRecord::Rollback
+          end
+        end
+      end
+    end
+
     test "nothing is made up without a decision that took it, for more than it took, by other staff, or while the bank has the payment" do
       with_payments do |fake|
         teach
