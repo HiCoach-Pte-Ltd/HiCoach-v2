@@ -152,9 +152,9 @@ hours, and ask Joshua (M154).
    "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
    Settings, "Bank account", and it goes with the next list.
    "Waits: new bank account" means that the coach changed their account less than 3 full days before this Sunday. It isn't
-   sent today, and goes with the list of the Sunday the row names: you don't have to do anything for that. If the coach
-   says that they didn't change it, press "Hold back" with that as the reason, and tell Joshua. Ask them by email too, at the
-   email on their page, not only on WhatsApp.
+   sent today, and goes with the list of the Sunday the row names: you don't have to do anything for that. It still counts in
+   the number beside Payouts. If the coach says that they didn't change it, press "Hold back" with that as the reason, and
+   tell Joshua. Ask them by email too, at the email on their page, not only on WhatsApp.
 2. If something looks wrong, type why and press "Hold back". The coach's wallet then says "On hold while HiCoach
    checks it". Nobody is told, so write to the coach. "Release" puts it back on the list.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell

@@ -19,7 +19,7 @@ module Coach
     end
 
     # An account in place of another waits for its first payout (CoachBankAccount.pays_from), and the coach is told. The
-    # same bank and last 4 digits are taken for the same account typed again, which waits no longer than it did already.
+    # same one typed again waits no longer than it did already.
     #
     # Returns the CoachBankAccount. Raises ::Requests::Refused (bank_unknown, bank_account_number,
     # bank_account_name, bank_account_refused, payouts_off) and Payments::Unavailable.
