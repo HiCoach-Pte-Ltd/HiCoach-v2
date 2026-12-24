@@ -266,6 +266,11 @@ If you did give the money back another way (in Airwallex's web app, or by PayNow
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
+**The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
+dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
+over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
+already settled by hand" once the bank has taken the payment, but don't wait for that. Tell Joshua the same day: the bank must be told
+that the money went back.
 
 **If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing

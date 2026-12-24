@@ -68,11 +68,15 @@ module Coach
       today + ((SATURDAY - today.cwday) % 7)
     end
 
-    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at.
+    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at. A decision
+    # that sends nothing to a card (the student never paid, and HiCoach had paid the coach) gives nobody a payment back.
     def self.taken_for(entries)
-      sources = entries.where(amount_cents: ...0).distinct.pluck(:source)
-      promo = "HiCoach's part of a promo code" if sources.include?("promo_code_returned")
-      [ ("a payment a student gets back" if promo.nil? || sources.many?), promo ].compact.join(" and ")
+      off = entries.where(amount_cents: ...0)
+      decided = off.where(source: "refund").where.not(lesson_id: nil).where.not(lesson_id: CardPayment.joins(:card_refunds).where.not(lesson_id: nil).select(:lesson_id))
+      promo = off.where(source: "promo_code_returned")
+      words = [ ("HiCoach's decision on a lesson" if decided.exists?), ("HiCoach's part of a promo code" if promo.exists?) ].compact
+      words.unshift("a payment a student gets back") if words.empty? || off.where.not(id: decided).where.not(id: promo).exists?
+      words.to_sentence
     end
 
     def initialize(coach_profile, now: Time.current)

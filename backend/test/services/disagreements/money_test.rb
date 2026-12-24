@@ -338,6 +338,11 @@ module Disagreements
         decide("refunded-60")
         assert_equal before, wallet_cents
         assert_includes line("coach"), "The S$76.12 HiCoach paid you comes off your wallet."
+        # Sarah never paid, so no student gets anything back.
+        off = daniel.coach_earnings.where(lesson: lesson)
+        assert_equal "HiCoach's decision on a lesson", Coach::Wallet.taken_for(off)
+        CoachEarning.create!(coach_profile: daniel, source: "chargeback", amount_cents: -4000, earned_at: Time.current)
+        assert_equal "a payment a student gets back and HiCoach's decision on a lesson", Coach::Wallet.taken_for(daniel.coach_earnings)
       end
     end
 
