@@ -82,9 +82,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/confirm"
       assert_redirected_to path
       get path
-      # Only somebody signed in reads this page, so it doesn't ask them to sign in; "See the lesson" is on it.
-      assert_select ".web-lines-lead p", 1
-      assert_not_includes response.body, "sign in at hicoach.app"
+      # Nothing is emailed and no phone takes her notices: the page says how to find it without the link.
+      assert_select ".web-lines-lead p", "You can find this lesson later at hicoach.app, under Lessons."
+      give_phone(users(:lisa))
+      get path
+      assert_not_includes response.body, "later at hicoach.app"
     end
     assert_includes response.body, "Your lesson is booked"
     assert_equal "confirmed", @link.lesson.reload.status
@@ -675,6 +677,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select "h1", text: "Your weekly lesson is booked"
+    assert_select ".web-lines-lead p", "You can find these lessons later at hicoach.app, under Lessons."
     assert_includes response.body, "Your lessons are on Wednesdays at 8:00 am, from Wed 16 Dec."
     assert_not_includes response.body, "every Wednesdays"
     assert_includes response.body, "No lesson on Wed 30 Dec:"
