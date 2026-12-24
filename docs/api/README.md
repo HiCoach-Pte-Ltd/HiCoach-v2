@@ -899,7 +899,7 @@ NEA's data requires a visible credit wherever it shows (spec, "Weather on the le
 }
 ```
 
-`place_line` is as on a lesson card. `ended` is how a class that is over ended, in the words of a lesson card's chip: `completed`, or `stopped_by_weather`. It is null until the class ends or weather stops it.
+`place_line` is as on a lesson card. `ended` is how a class that is over ended, in the words of a lesson card's chip: `completed`, `stopped_by_weather` or `cancelled`. It is null until the class ends, weather stops it or it is cancelled.
 
 `rain` is what the card says about rain, in the shape a lesson card's has ("Rain on a lesson card" above), for an open class whose place was picked from Google Maps, from 24 hours before it starts until it ends; else null. Its `check` never has an `ask`: a class has several students and a chat is with one. It is filled on Schedule and on Home (`group_classes` and `next_class`), and null on the holiday preview.
 
@@ -1125,7 +1125,9 @@ Query: `list` = `upcoming` (default), `completed` or `cancelled`; `page` (from 1
 - `completed`: completed lessons, latest first.
 - `cancelled`: cancelled and declined lessons, latest first.
 
-`200` `{"lessons": [lesson cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
+`completed` and `cancelled` hold the coach's group classes too (23 Dec 2026), as group class cards (above) in `group_classes`: those a student was in when they ended or were cancelled, and those cancelled by the student who started them. A page is 20 lessons and classes together, so the app lists the two by start time. `group_classes` is `[]` for `upcoming`, whose classes are on Schedule. An app that doesn't know it shows the lessons alone.
+
+`200` `{"lessons": [lesson cards], "group_classes": [group class cards], "next_page": 2}`. `next_page` is `null` on the last page; a page past the end is an empty list.
 
 ### GET /api/v1/coach/lessons/:id
 
