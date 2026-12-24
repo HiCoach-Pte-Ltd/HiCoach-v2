@@ -103,7 +103,7 @@ class StudentMessagesScreen extends ConsumerWidget {
 }
 
 /// The Account tab (design/student, Account; spec, "The app's Account tab and
-/// Your children"): the person's name, then the API's rows in the drawing's
+/// Your children"): the person's name and email, then the API's rows in the drawing's
 /// order, each with its line as the server writes it, then changing over to
 /// the coach side, and signing out. Those two stay while the rows load or
 /// fail, so a person can always sign out. Pulled down, it reads again.
@@ -130,7 +130,13 @@ class StudentAccountScreen extends ConsumerWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          HcTabBand(title: 'Account', about: account?.name ?? user?.name),
+          HcTabBand(
+            title: 'Account',
+            about: [
+              ?(account?.name ?? user?.name),
+              ?account?.emailLine,
+            ].join('\n'),
+          ),
           Expanded(
             child: StudentList(
               onRefresh: () {
@@ -168,6 +174,12 @@ class StudentAccountScreen extends ConsumerWidget {
                             ref.invalidate(studentAccountProvider);
                           },
                         ),
+                      _Row(
+                        key: const ValueKey('account-packages'),
+                        icon: Symbols.confirmation_number_rounded,
+                        name: 'Your packages',
+                        onTap: () => context.push(Routes.studentPackages),
+                      ),
                       _Row(
                         key: const ValueKey('account-children'),
                         icon: Symbols.group_rounded,

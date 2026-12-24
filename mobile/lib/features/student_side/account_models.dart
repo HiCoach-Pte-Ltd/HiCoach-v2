@@ -13,6 +13,10 @@ typedef AccountRow = ({String label, String? line});
 class StudentAccount {
   StudentAccount.fromJson(Map<String, dynamic> j)
     : name = jsonString(j, 'name'),
+      // A server from before 24 Dec 2026 doesn't send it.
+      emailLine = j.containsKey('email_line')
+          ? jsonString(j, 'email_line')
+          : null,
       // Its `browser_line` and `web_url` are the card screen's own too: the
       // screen shows them.
       card = switch (jsonOptMap(j, 'card')) {
@@ -41,6 +45,9 @@ class StudentAccount {
       (label: jsonString(j, 'label'), line: jsonOptString(j, 'line'));
 
   final String name;
+
+  /// The email they signed in with, or "Signed in with Apple".
+  final String? emailLine;
 
   /// "Your card", with "Visa ending 4242" or no line before one is saved.
   /// Null while payments are off on the server: no row.

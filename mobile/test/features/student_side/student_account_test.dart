@@ -172,9 +172,10 @@ void main() {
       t,
     ) async {
       await _onAccount(t, _app());
-      expect(find.text('Lisa Moh'), findsOneWidget);
+      expect(find.text('Lisa Moh\nlisa.moh@gmail.example'), findsOneWidget);
       final rows = [
         ('Your card', 'Visa ending 4242'),
+        ('Your packages', null),
         ('Your children', 'Chloe'),
         ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
@@ -198,6 +199,16 @@ void main() {
       }
       expect(find.text('Sign out'), findsOneWidget);
       expect(t.takeException(), isNull);
+    });
+
+    testPhone('Your packages opens the app\'s own screen, and Back returns', (
+      t,
+    ) async {
+      final app = await _onAccount(t, _app());
+      await _tap(t, _row('Your packages'));
+      expect(_at(app), Routes.studentPackages);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_at(app), Routes.studentAccount);
     });
 
     testPhone('leaves Google Calendar out while it is switched off', (t) async {
