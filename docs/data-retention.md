@@ -86,11 +86,12 @@ saving is in not keeping logs, media and backups long, which the schedule above 
 When someone closes their account (a coach can't while a student still holds package credits with them):
 
 1. **At once:** delete the profile picture, showcase video, chat photos and videos, device and calendar
-   tokens, sign-in tokens, the password, and a coach's totals of hours read from their own calendar
+   tokens, sign-in tokens, the password, the WhatsApp number (which stays while HiCoach still has money to give back to the person),
+   the Google and Apple sign-in ids, and a coach's totals of hours read from their own calendar
    (question Q60, waits for Joshua); remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
-   those records' 7 years end, because the law needs them. They are not used for anything else. Somebody who comes back with
-   the same email, through Google or Apple, starts a new account with nothing in it, and the closed one stays as it is.
+   those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there.
+   Somebody who comes back with the same email, through Google or Apple, starts a new account with nothing in it, and the closed one stays as it is.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
 4. **Chat reports and blocks** are deleted 2 years after the closing.
 
