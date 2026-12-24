@@ -105,4 +105,14 @@ class CalendarWordsTest < ActiveSupport::TestCase
     google.update!(access_lost_at: now)
     assert_nil Copy.calendar_label(google)
   end
+
+  test "an iPhone that has sent nothing for a day: Schedule says when it last did, and Google's label never changes" do
+    google = calendar_connections(:daniel)
+    google.update!(busy_read_at: now - 5.days)
+    assert_equal "Google Calendar connected", Coach::Schedule.new(coach, now: now).call[:calendar_label]
+
+    on_iphone(:daniel).update!(busy_read_at: now)
+    said = [ 23.hours, 25.hours, 5.days ].map { Coach::Schedule.new(CoachProfile.find(coach.id), now: now + _1).call[:calendar_label] }
+    assert_equal [ "Apple Calendar connected", "Apple Calendar: last sent Sat 12 Dec", "Apple Calendar: last sent Sat 12 Dec" ], said
+  end
 end

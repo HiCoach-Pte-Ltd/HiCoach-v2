@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/features/holiday/coach_holidays.dart';
 import 'package:hi_coach/features/holiday/holiday_change.dart';
 import 'package:hi_coach/features/holiday/holidays_screen.dart';
@@ -312,7 +313,10 @@ void main() {
     await t.ensureVisible(find.text('Your holidays'));
     await t.tap(find.text('Your holidays'));
     await t.pumpAndSettle();
-    expect(find.text('No holidays set'), findsOneWidget);
+    expect(
+      find.widgetWithText(HcEmptyStateCard, 'No holidays set'),
+      findsOneWidget,
+    );
     await t.tap(find.text('Add a holiday'));
     await t.pumpAndSettle();
     expect(find.text('Tap your first day away, then your last.'), findsOne);
@@ -639,7 +643,12 @@ void main() {
     await t.tap(find.text('Save new dates'));
     await t.pumpAndSettle();
     final patched = app.requestsTo('PATCH', christmasPath).single;
-    expect(patched.data, {'starts_on': '2026-12-24', 'ends_on': '2026-12-31'});
+    expect(patched.data, {
+      'starts_on': '2026-12-24',
+      'ends_on': '2026-12-31',
+      'seen_starts_on': '2026-12-24',
+      'seen_ends_on': '2026-12-27',
+    });
     expect(find.text('Holiday dates changed'), findsOneWidget);
     expect(
       t.widget<Text>(find.byKey(const ValueKey('holiday-was'))).data,
@@ -657,6 +666,26 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(HolidaysScreen), findsOneWidget);
     expect(find.text('Holiday dates changed'), findsNothing);
+  });
+
+  testPhone("the browser's Back from new dates that are saved goes to "
+      'Schedule', (t) async {
+    final app = changeApp(previewReply: (_) => jsonReply(200, longerPreview()));
+    await openHoliday(t, app);
+    await t.tap(find.text('Change dates'));
+    await t.pumpAndSettle();
+    for (final day in ['Thu 24 Dec', 'Thu 31 Dec']) {
+      await t.tap(find.bySemanticsLabel(RegExp('^$day')));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new dates'));
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Set a holiday'), findsOneWidget);
+    expect(app.requestsTo('PATCH', christmasPath), hasLength(1));
   });
 
   testPhone('a holiday that has started keeps its first day', (t) async {
@@ -709,6 +738,70 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('test message for holiday_over'), findsOneWidget);
     expect(find.text('Remove this holiday?'), findsOneWidget);
+  });
+
+  testPhone('changed on another phone since: the review is read again with '
+      'the dates now, and the next press goes by them', (t) async {
+    var changed = false;
+    final app = changeApp(
+      previewReply: (_) => jsonReply(200, {
+        ...removePreview(),
+        if (changed)
+          'holiday': {
+            ...removePreview()['holiday'] as Map<String, dynamic>,
+            'ends_on': '2026-12-28',
+          },
+      }),
+      deleteReply: (_) {
+        if (changed) return jsonReply(200, removedBody());
+        changed = true;
+        return errorReply(409, 'holiday_changed');
+      },
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(find.text('test message for holiday_changed'), findsOneWidget);
+    expect(find.text('Thu 24 – Mon 28 Dec'), findsOneWidget);
+
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', christmasPath).map((o) => o.data), [
+      {'seen_starts_on': '2026-12-24', 'seen_ends_on': '2026-12-27'},
+      {'seen_starts_on': '2026-12-24', 'seen_ends_on': '2026-12-28'},
+    ]);
+    expect(find.text('Holiday removed'), findsOneWidget);
+  });
+
+  testPhone('removed with the answer lost: pressing again says it is removed', (
+    t,
+  ) async {
+    var removed = false;
+    final app = changeApp(
+      deleteReply: (o) {
+        if (removed) return errorReply(404, 'not_found');
+        removed = true;
+        return noAnswer(o);
+      },
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', christmasPath), hasLength(2));
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('Thu 24 – Sun 27 Dec'), findsOneWidget);
+    expect(find.text('test message for not_found'), findsNothing);
   });
 
   // The page reloaded in the browser: which holiday, and what was being done

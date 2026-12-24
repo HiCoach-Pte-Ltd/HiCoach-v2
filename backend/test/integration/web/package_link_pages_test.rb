@@ -53,7 +53,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       sign_in
       post "#{path}/buy"
       get path
-      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 5 h is kept for your coming lessons."
+      assert_includes response.body, "You now have 8 h of tennis credit. It expires on 11 Dec 2027. Another 5 h is kept for your coming lessons."
     end
   end
 
@@ -101,7 +101,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to path
       get path
       assert_includes response.body, "Your package is bought"
-      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
       assert_includes response.body, %(href="/#{coach.slug}")
 
       # Sent again (a second click): the page she bought it on, with nothing refused.
@@ -391,7 +391,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/buy"
         assert_redirected_to path
         get path
-        assert_includes response.body, "Your bank wants to approve this payment with you. S$955 is taken from your card once it has."
+        assert_includes response.body, "Your bank wants you to approve this payment. S$955 is taken from your card once you have."
         assert_includes response.body, "Approve with your bank"
         assert_includes response.body, %(data-busy="Opening the payment form")
         assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."

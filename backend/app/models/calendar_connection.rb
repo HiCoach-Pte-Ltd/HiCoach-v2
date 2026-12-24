@@ -60,6 +60,33 @@ class CalendarConnection < ApplicationRecord
     false
   end
 
+  # Takes over what Google says the person's calendars are now (GoogleCalendar::Calendar), without HiCoach's own, also
+  # when they gave that another name. Their ticks stay, and a new calendar isn't ticked by itself. The main calendar blocks
+  # to begin with, and again when every ticked calendar has gone.
+  def list_calendars(listed)
+    own = listed.reject { _1.hicoach || _1.id == hicoach_calendar_id }
+    kept = blocking_ids & own.map(&:id)
+    self.blocking_ids = calendars.empty? || (blocking_ids.any? && kept.empty?) ? own.select(&:main).map(&:id) : kept
+    self.calendars = own.map { { "id" => _1.id, "name" => _1.name, "main" => _1.main } }
+  end
+
+  # Puts the times they are busy after from ([[starts_at, ends_at]], none overlapping) in place of the ones held. One that
+  # was going on at from keeps the part before it, which was already true.
+  def replace_busy(times, from:, now:)
+    began = calendar_busy_blocks.where("starts_at < ? AND ends_at > ?", from, from).minimum(:starts_at)
+    calendar_busy_blocks.where("ends_at > ?", from).delete_all
+    going_on, others = times.partition { |starts_at, ends_at| starts_at <= from && ends_at > from }
+    if began
+      ends_at = going_on.map(&:last).max || from
+      going_on = [ [ [ began, *going_on.map(&:first) ].min, ends_at ] ]
+    end
+    rows = (going_on + others).map do |starts_at, ends_at|
+      { calendar_connection_id: id, user_id: user_id, starts_at: starts_at, ends_at: ends_at, created_at: now, updated_at: now }
+    end
+    CalendarBusyBlock.insert_all!(rows) if rows.any?
+    update!(busy_read_at: now)
+  end
+
   # The calendar ids that block lesson times, among the calendars the account still has.
   def blocking_calendar_ids = blocking_ids & calendars.map { _1["id"] }
 end

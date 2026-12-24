@@ -24,7 +24,9 @@ import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/settings/coach_reviews.dart';
 import '../features/settings/notification_settings_screen.dart';
+import '../features/settings/settings_controller.dart';
 import '../features/settings/promo_codes.dart';
+import '../features/setup/setup_controller.dart' show weeklyHoursProvider;
 import '../features/student_holiday/student_holiday_controller.dart';
 import '../features/student_side/follows_others.dart';
 import '../features/student_side/student_chat_controller.dart';
@@ -109,6 +111,10 @@ void readLessonsAgain(
           incomeStatementProvider,
           statsPageProvider,
           packagesProvider,
+          // Settings changed on the coach's other phone or computer.
+          settingsProvider,
+          weeklyHoursProvider,
+          notificationSettingsProvider,
         ];
   open.forEach(invalidate);
 }
@@ -181,12 +187,8 @@ class PushOpening {
   /// The app has been signed out in this run (or started signed out).
   bool _signedOutSeen = false;
 
-  /// Signed out (or the app started signed out): a notice still waiting is
-  /// dropped.
-  void signedOut() {
-    _waiting = null;
-    _signedOutSeen = true;
-  }
+  /// Signed out, or the app started signed out.
+  void signedOut() => _signedOutSeen = true;
 
   /// A sign-in has started (signing in, or the app opening signed in).
   Future<void> signedIn() async {

@@ -119,7 +119,7 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     with_payments do |fake|
       fake.needs_action = true
       charge = end_unpaid(fake, ended)
-      assert_equal [ "needs_approval", "your bank wanted to approve the payment" ], [ charge.reason, charge.why ]
+      assert_equal [ "needs_approval", "your bank wanted you to approve the payment" ], [ charge.reason, charge.why ]
       waiting = ended.card_payments.sole
       assert_equal "needs_action", waiting.status
 
@@ -396,6 +396,111 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  # The bank's screen asks for the lesson's price when it was opened, and the jobs stood still or it would have been asked for
+  # again. By the end less is owed than the bank takes then. Returns the lesson and its payment, once owed is owed for it.
+  def owed_less(fake, owed, **booked)
+    give_card(sarah)
+    fake.needs_action = true
+    ended = lesson(**booked)
+    payment = Payments::PlaceHold.new(ended, now: t("2026-12-14 09:30")).call
+    yield ended if block_given?
+    travel_to(ended_at + 5.minutes) { CardChargesJob.perform_now }
+    assert_equal owed, ended.reload.unpaid_charge.amount_cents
+    fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+    [ ended, payment ]
+  end
+
+  def hear(payment) = 2.times { Payments::Sync.new(payment.reload, now: later).call }
+
+  # What was taken, what the coach has, and what staff read is over: once each, and nothing went back by itself.
+  def assert_paid_with_rest(ended, payment, taken:, owed:, source: "lesson_charge")
+    assert_equal [ "charged", taken ], [ payment.reload.status, payment.charged_cents ]
+    assert ended.unpaid_charge.reload.paid?
+    assert_equal [ [ ended.fee.coach_receives_cents(owed), source ] ], earnings(ended)
+    assert_equal [ [ payment.id, taken - owed, LeftOverPayment::OWED_LESS ] ], LeftOverPayment.pluck(:card_payment_id, :amount_cents, :why)
+    assert_equal "#{Copy.money(taken)} charged to your card, HiCoach is asked to settle the other #{Copy.money(taken - owed)}",
+                 Student::PaymentLine.new(Lesson.find(ended.id), sarah).call
+    assert_includes Coach::LessonDetails.new(daniel, Lesson.find(ended.id), now: later).call[:payment].to_s, "HiCoach settles the other #{Copy.money(taken - owed)} with Sarah."
+    assert_equal 0, CardRefund.count
+    assert_not UnpaidCharge.owing_by?(sarah)
+  end
+
+  two_hours = { ends_at: Time.find_zone!("Asia/Singapore").parse("2026-12-15 12:00") }
+  shorter = ->(ended) { ended.update!(ends_at: ended.starts_at + 1.hour) }
+  { "made shorter" => [ two_hours, shorter, 16_000, 8000 ],
+    "made shorter, with a distance charge" => [ { **two_hours, surcharge_cents: 1500, surcharge_km: 12 }, shorter, 17_500, 9500 ],
+    "moved to a place with no distance charge" => [ { surcharge_cents: 1500, surcharge_km: 12 }, ->(ended) { ended.update!(surcharge_cents: 0, surcharge_km: nil) }, 9500, 8000 ],
+    "made shorter, with S$10 off by a code" => [ { **two_hours, code: 1000 }, shorter, 15_000, 7000 ] }.each do |how, (booked, change, taken, owed)|
+    test "a lesson #{how} while the bank's screen was open, owed for when the money comes: it pays what is owed, and staff have the rest to settle" do
+      with_payments do |fake|
+        code = PromoCode.create!(coach_profile: daniel, code: "TENOFF", amount_off_cents: booked[:code]) if booked[:code]
+        ended, payment = owed_less(fake, owed, **booked.except(:code), **{ promo_code: code }.compact, &change)
+        hear(payment)
+        assert_paid_with_rest(ended, payment, taken: taken, owed: owed)
+      end
+    end
+  end
+
+  test "cancelled late, so with no trip and no distance charge, while the bank's screen was open: the same" do
+    with_payments do |fake|
+      ended, payment = owed_less(fake, 8000, surcharge_cents: 1500, surcharge_km: 12) do |booked|
+        travel_to(t("2026-12-15 08:00")) { Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call }
+      end
+      hear(payment)
+      assert_paid_with_rest(ended, payment, taken: 9500, owed: 8000, source: "cancellation_charge")
+    end
+  end
+
+  test "a package's credit pays half of what is owed while the bank's screen is open: the card's money pays the other half, and staff have the rest" do
+    with_payments do |fake|
+      ended, payment = owed_less(fake, 8000)
+      package = Package.create!(coach_profile: daniel, sport: ended.sport, hours: 2, price_cents: 16_000, payout: "per_lesson")
+      purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: ended.sport, payer: sarah, fee: ended.fee, hours: 2, price_cents: 16_000,
+                                         charged_cents: 16_000, expiry_weeks: 52, payout: "per_lesson", status: "paid", paid_at: later)
+      purchase.create_credit_batch!(payer: sarah, coach_profile: daniel, sport: ended.sport, source: "package", minutes: 30, added_at: later, expires_on: "2027-12-01")
+      Packages::PayOwed.call(purchase, now: later)
+      assert_equal 4000, ended.unpaid_charge.reload.amount_cents
+      hear(payment)
+      assert_equal [ [ payment.id, 4000, LeftOverPayment::OWED_LESS ] ], LeftOverPayment.pluck(:card_payment_id, :amount_cents, :why)
+      assert_includes earnings(ended), [ ended.fee.coach_receives_cents(4000), "lesson_charge" ]
+      assert_equal 2, earnings(ended).size
+      assert ended.unpaid_charge.reload.paid?
+    end
+  end
+
+  test "HiCoach had covered the coach for the shorter lesson: nobody is paid again, and staff still have the rest to settle" do
+    with_payments do |fake|
+      ended, payment = owed_less(fake, 8000, **two_hours, &shorter)
+      Payments::Unpaid.cover(ended.unpaid_charge, by: approver, now: later)
+      hear(payment)
+      assert_paid_with_rest(ended, payment, taken: 16_000, owed: 8000)
+    end
+  end
+
+  test "another card paid what is owed before the first one's money is heard of: all of that is staff's to settle" do
+    with_payments do |fake|
+      ended, payment = owed_less(fake, 8000, **two_hours, &shorter)
+      paid = CardPayment.create!(lesson: ended, payer: sarah, payment_card: payment.payment_card, amount_cents: 8000, charged_cents: 8000, status: "charged",
+                                 settled_at: later, intent_id: "int_other")
+      Payments::Charge.earn(ended, 8000, now: later)
+      ended.unpaid_charge.update!(paid_at: later)
+      hear(payment)
+      assert_equal [ [ payment.id, 16_000, "what was owed is paid already" ] ], LeftOverPayment.pluck(:card_payment_id, :amount_cents, :why)
+      assert_equal [ paid ], ended.card_payments.where(status: "charged")
+      assert_equal 1, earnings(ended).size
+    end
+  end
+
+  test "the bank takes back what a shorter lesson was paid with: the coach gives back the lesson's part only" do
+    with_payments do |fake|
+      ended, payment = owed_less(fake, 8000, **two_hours, &shorter)
+      hear(payment)
+      fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
+      Payments::Chargeback.new("dst_1", now: later).call
+      assert_equal [ [ -8000, "chargeback" ], [ 7612, "lesson_charge" ] ], earnings(ended).sort
+    end
+  end
+
   # Staff let the open payments go and then mark it paid. Sarah taps Pay now between the two, and her money
   # is held: the charge is about to take it, so marking it paid outside the app would pay Daniel twice.
   test "marked paid outside the app in the moment Pay now holds the money: refused, and the card pays it once" do
@@ -415,6 +520,52 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       assert pay.sole.paid?
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal 1, earnings(ended).size
+    end
+  end
+
+  # The bank's screen asks for S$80. The lesson is made 30 minutes longer, S$120, and ends before the bank's answer comes.
+  # The jobs stood still, or it would have been let go and asked for again. Whether the S$40 is owed is M166.
+  def made_longer_at_the_bank(fake)
+    give_card(sarah)
+    fake.needs_action = true
+    booked = lesson
+    payment = Payments::PlaceHold.new(booked, now: t("2026-12-14 09:30")).call
+    booked.update!(ends_at: t("2026-12-15 11:30"))
+    fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+    [ booked, payment ]
+  end
+
+  def run_charges(at) = travel_to(t(at)) { CardChargesJob.perform_now }
+  def hear(payment) = Payments::Sync.new(payment, now: t("2026-12-15 11:40")).call
+
+  { "all of it was owed by then" => true, "nothing was owed yet" => false }.each do |order, owed_first|
+    test "S$80 is taken for a lesson that now costs S$120, and #{order}: it counts as paid, and staff are told once" do
+      with_payments do |fake|
+        booked, payment = made_longer_at_the_bank(fake)
+        if owed_first
+          fake.stub(:intent, fake.intent(payment.intent_id).with(status: "REQUIRES_CUSTOMER_ACTION")) { run_charges("2026-12-15 11:35") }
+          assert_equal 12_000, booked.reload.unpaid_charge.amount_cents
+        end
+        reports = capture_error_reports(Payments::Charge::LessTaken) do
+          2.times { hear(payment.reload) }
+          2.times { |n| run_charges("2026-12-15 11:4#{5 + n}") }
+        end
+
+        assert_equal [ "Lesson #{booked.id}: S$80 was taken and S$120 was to be paid" ], reports.map { _1.error.message }
+        assert_match(/isn't asked for the other S\$40/, reports.sole.context[:what_it_means])
+        assert_equal [ [ "charged", 8000 ] ], booked.card_payments.pluck(:status, :charged_cents)
+        assert_equal [ [ 7612, "lesson_charge" ] ], earnings(booked)
+        assert_not UnpaidCharge.owing_by?(sarah)
+        assert_empty fake.captured
+      end
+    end
+  end
+
+  test "all of the money was taken: staff are told nothing" do
+    with_payments do |fake|
+      payment = taken_by_the_screen(fake, owed(fake))
+      assert_no_error_reported { Payments::Sync.new(payment, now: later).call }
+      assert_equal "charged", payment.reload.status
     end
   end
 end

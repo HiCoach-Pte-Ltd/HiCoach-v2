@@ -243,7 +243,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         assert_equal 1, fake.released.size
 
         follow_redirect!
-        assert_includes response.body, "Your bank wants to approve this payment with you."
+        assert_includes response.body, "Your bank wants you to approve this payment."
         assert_includes response.body, "held on your card, not taken"
         assert_includes response.body, %(data-return="#{path}")
 
@@ -420,6 +420,62 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/confirm"
     end
     assert_equal "waiting_for_student", @link.lesson.reload.status
+  end
+
+  test "signed in to another account, nobody reads whose lesson it is or where; signed out and as Lisa they do" do
+    @link.first_lesson.update!(surcharge_cents: 3000, surcharge_km: 5)
+    private_words = /Chloe|East Coast|maps|trips start/
+    at_sample_time do
+      get path
+      assert_match(/Chloe&#39;s serve.*Condo court, East Coast/m, response.body)
+
+      # Lisa again, with a new account made by signing in another way: what she needs to find the right one.
+      users(:alex).update!(password: "correct-horse")
+      post "/auth/password", params: { email: users(:alex).email, password: "correct-horse", return_to: path }
+      get path
+      assert_no_match private_words, response.body
+      assert_select "h1", "This link is for another account"
+      [ "Daniel Reyes", "Tennis lesson", "Wed 16 Dec, 8:00 am", "S$110", "then sign in with the account it was sent to.", "Sign out", "Message Daniel" ].each do |words|
+        assert_includes response.body, words
+      end
+
+      delete "/auth", params: { return_to: path }
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+      get path
+      assert_select ".web-fact", text: /For\s*Chloe/
+      assert_select ".web-fact", text: /Condo court, East Coast/
+      post "#{path}/confirm"
+      assert_equal "confirmed", @link.first_lesson.reload.status
+    end
+  end
+
+  test "Chloe's other parent reads whose lesson it is, though the link is Lisa's to answer; once removed he doesn't" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
+    at_sample_time do
+      ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), tom, now: Time.current)
+      post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: path }
+      get path
+      assert_select "h1", "Waiting for Lisa"
+      assert_select ".web-fact", text: /For\s*Chloe/
+      assert_select ".web-fact", text: /Condo court, East Coast/
+
+      ParentLinks.remove(users(:lisa), learners(:chloe), tom.id)
+      get path
+      assert_select "h1", "This link is for another account"
+      assert_no_match(/Chloe|East Coast/, response.body)
+    end
+  end
+
+  test "a new student's link, which is for whoever takes it first, shows its place to anyone signed in" do
+    params = ActionController::Parameters.new(student: { new: true, for_child: true }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60,
+                                              repeats: false, place_chosen_by: "coach", location_name: "Kallang Tennis Centre", court_booker: "coach")
+    at_sample_time do
+      @link = LessonLinks::Create.new(coach, params, now: Time.current).call
+      users(:alex).update!(password: "correct-horse")
+      post "/auth/password", params: { email: users(:alex).email, password: "correct-horse", return_to: path }
+      get path
+      assert_select ".web-fact", text: /Kallang Tennis Centre/
+    end
   end
 
   # A home's block and unit number: whoever the link was passed on to can open the page.
@@ -633,6 +689,19 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "a.web-button[href='/home/lessons/#{second.id}']", "See the lesson"
   end
 
+  test "a weekly link says nothing of a skipped week of another weekly lesson" do
+    weekly_link
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/confirm"
+      # Sat 26 Dec, which Daniel's holiday took.
+      assert_includes SkippedWeeks.for_user(users(:lisa), now: Time.current).map(&:series), recurring_series(:chloe_saturdays)
+      get path
+    end
+    assert_select "h1", text: "Your weekly lesson is booked"
+    assert_not_includes response.body, "No lesson on"
+  end
+
   test "a weekly link after the weekly lesson has ended says what is still booked" do
     weekly_link
     at_sample_time do
@@ -656,9 +725,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_lisa
       create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
-      post "#{path}/confirm"
-      get path
+      # Pressed twice, as when the first page never came: no red box over the sentence.
+      2.times { post "#{path}/confirm" }
+      follow_redirect!
       assert_select "h1", text: "This time has been taken"
+      assert_select "p.web-error", count: 0
       href = css_select("a.web-button[href*='daniel-reyes?']").first["href"]
       get URI(href).request_uri
       assert_select "legend", text: "Suggested"

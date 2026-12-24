@@ -530,7 +530,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
   end
 
   test "a Google id is not looked for among Apple ids, or the other way round" do
-    assert_difference("User.count", 1) { google(uid: "a-tom", email: "new.person@newmail.example") }
+    assert_difference("User.count", 1) { google({ uid: "a-tom", email: "new.person@newmail.example" }, adult: true) }
     assert_response :created
     assert_not_equal @tom.id, response.parsed_body.dig("user", "id")
     apple(uid: "g-tom", email: nil)
@@ -554,19 +554,20 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "one connection can ask 20 times an hour and try 30 times an hour" do
+  test "one connection can ask 200 times an hour and try 400 times an hour" do
     with_counting do
-      notes = 21.times.map do |i|
+      notes = 41.times.map do |i|
         User.create!(email: "moved#{i}@oldclub.example", name: "Moved #{i}", v1_google_uid: "g-#{i}")
         google(uid: "g-#{i}", email: "moved#{i}@newmail.example")
         confirmation
       end
-      notes.first(20).each { |note| assert_equal 202, ask(note) }
+      # Five each: the most for one account in a day.
+      notes.first(40).each { |note| 5.times { assert_equal 202, ask(note) } }
       assert_equal 429, ask(notes.last)
       assert_equal "Too many tries from this connection. Try again in an hour.", response.parsed_body.dig("error", "message")
       assert_equal 202, ask(notes.last, from: "203.0.113.7")
 
-      30.times { finish(notes.last, "00000000") }
+      400.times { finish(notes.last, "00000000") }
       assert_equal "invalid_code", error_code
       finish(notes.last, "00000000")
       assert_response :too_many_requests

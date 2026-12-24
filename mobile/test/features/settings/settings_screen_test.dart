@@ -688,7 +688,7 @@ void main() {
       'trips_start_from': '238801',
       'surcharge_when_no_trip': true,
     });
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a refusal of the distance surcharges goes once what it was about '
@@ -813,7 +813,7 @@ void main() {
       'trips_start_place_id': 'place-1',
       'surcharge_when_no_trip': false,
     });
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a picked start shows its address, and other words lose the '
@@ -862,7 +862,7 @@ void main() {
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(patchSent(app)!['trips_start_place_id'], 'place-1');
-    expect(find.text('Distance surcharges saved'), findsOneWidget);
+    expect(find.text('Distance surcharges saved.'), findsOneWidget);
   });
 
   testPhone('a set-up step opened from Settings has no step count or Skip', (
@@ -905,6 +905,59 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
     expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
+  group('Sign out on all phones', () {
+    const path = '/api/v1/sessions';
+    const label = 'Sign out on all phones';
+    const notice = 'You are signed out on every phone and in every browser.';
+
+    Future<void> ask(WidgetTester t, TestApp app) async {
+      await openSettings(t, app);
+      await scrollTo(t, find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(find.text('Sign out on all phones?'), findsOneWidget);
+    }
+
+    testPhone('asks first, and then the sign-in screen says it is done', (
+      t,
+    ) async {
+      final app = settingsApp(
+        replies: {
+          ('DELETE', path): (_) => jsonReply(200, {'notice': notice}),
+        },
+      );
+      await ask(t, app);
+      expect(app.requestsTo('DELETE', path), isEmpty);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), hasLength(1));
+      expect(await app.tokens.read(), isNull);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(notice), findsOneWidget);
+    });
+
+    testPhone('"Stay signed in" changes nothing', (t) async {
+      final app = settingsApp();
+      await ask(t, app);
+      await t.tap(find.text('Stay signed in'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), isEmpty);
+      expect(find.text(label), findsOneWidget);
+    });
+
+    testPhone('when it fails it says so, and nobody is signed out', (t) async {
+      final app = settingsApp(
+        replies: {('DELETE', path): (_) => errorReply(500, 'server_error')},
+      );
+      await ask(t, app);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      expect(find.text('test message for server_error'), findsOneWidget);
+      expect(await app.tokens.read(), 'tok');
+      expect(find.text(label), findsOneWidget);
+    });
   });
 
   testWidgets('on a computer the side menu opens it too', (t) async {

@@ -8,11 +8,14 @@ module Admin
     KINDS = { "sign_in" => "Signed in", "password_changed" => "Set a new password" }.freeze
 
     # "Signs in with Google and password", for the line under their name; nil for a closed account, which has no way in.
+    # The old app gave everyone who joined with Google or Apple a password they never saw, so for somebody who came from
+    # there it also says which of the two they used, until they have signed in with it here.
     def self.ways_line(user)
       return if ::Identity::Access.closed?(user)
 
       ways = [ ("Google" if user.google_uid), ("Apple" if user.apple_uid), ("password" if user.encrypted_password.present?) ].compact
-      "Signs in with #{ways.to_sentence.presence || 'nothing yet'}"
+      before = [ ("Google" if user.v1_google_uid && !user.google_uid), ("Apple" if user.v1_apple_uid && !user.apple_uid) ].compact
+      [ "Signs in with #{ways.to_sentence.presence || 'nothing yet'}", ("used #{before.to_sentence} in the old app" if before.any?) ].compact.join(", ")
     end
 
     # What signing up asked and this person hasn't answered yet (they stopped there, or came from the old app

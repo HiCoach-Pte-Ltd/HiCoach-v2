@@ -49,19 +49,47 @@ Future<void> _fill(WidgetTester t, String code, String password) async {
 }
 
 void main() {
-  testWidgets('who signed up with Google or Apple is sent on: back on a phone, '
-      'to the phone app from a browser', (t) async {
-    for (final (web, way) in [
-      (false, 'Go back and continue with Google or Apple.'),
-      (true, 'Sign in on the HiCoach app on your phone.'),
+  testWidgets('who signed up with Google or Apple is sent on: back, and from '
+      'a browser to the phone app for what it has not', (t) async {
+    const phone = 'sign in on the HiCoach app on your phone.';
+    for (final (web, google, apple, way) in [
+      (false, false, false, 'Go back and continue with Google or Apple.'),
+      (true, true, true, 'Go back and continue with Google or Apple.'),
+      (
+        true,
+        true,
+        false,
+        'Go back and continue with Google. With Apple, $phone',
+      ),
+      (
+        true,
+        false,
+        true,
+        'Go back and continue with Apple. With Google, $phone',
+      ),
+      (true, false, false, 'Sign in on the HiCoach app on your phone.'),
     ]) {
       await t.pumpWidget(const SizedBox());
-      await TestApp(reply: _ok, web: web).pump(t);
+      await TestApp(
+        reply: _ok,
+        web: web,
+        social: FakeSocialSignIn(
+          googleConfigured: google,
+          appleConfigured: apple,
+        ),
+      ).pump(t);
       await _open(t, email: 'mei@example.com');
       await _askForCode(t);
       expect(
         find.text(
           'Signed up with Google or Apple? There is no password to set. $way',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "Closed your account? No code is sent, because it can't be opened "
+          'again.',
         ),
         findsOneWidget,
       );
@@ -98,6 +126,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('8 characters or more.'), findsOneWidget);
+    // Said for every email alike: a typo, or an account that didn't move.
+    expect(find.textContaining('write to hello@hicoach.app.'), findsOneWidget);
   });
 
   testWidgets('opened by its own address, Back goes to the email sign-in and '

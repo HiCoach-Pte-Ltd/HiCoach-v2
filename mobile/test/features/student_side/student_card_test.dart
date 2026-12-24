@@ -14,6 +14,7 @@ import 'package:hi_coach/features/student_side/card_form.dart';
 import 'package:hi_coach/features/student_side/card_models.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 
@@ -718,6 +719,23 @@ void main() {
       expect(form.sessions, hasLength(2));
     });
 
+    testPhone('a card added before whose answer was lost: it shows, and no '
+        'form opens', (t) async {
+      final form = FakeCardForm();
+      final app = _app(
+        card: _none,
+        form: form,
+        reply: (o) => o.path == '$_card/setup'
+            ? jsonReply(200, {'session': null, 'screen': _saved})
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      expect(form.sessions, isEmpty);
+      expect(_count(app, 'POST', _card), 0);
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+    });
+
     testPhone('a card the server turned down is not sent again: the next tap '
         'opens the form', (t) async {
       final form = FakeCardForm();
@@ -828,7 +846,9 @@ void main() {
       await _open(t, app);
       await _tap(t, _outlined(_approveLine));
       final reads = _count(app, 'GET', _card);
+      final told = browserHistory(t);
       await _tap(t, _filled('Approve with your bank'));
+      expect(told.single.$2, isTrue, reason: "takes the form's place");
 
       final setup =
           _example('payment_setup')['session'] as Map<String, dynamic>;
@@ -1049,6 +1069,13 @@ void main() {
       ),
       (
         409,
+        'money_taken',
+        'S\$70 was taken from your card for this class. It was only meant to be '
+            'held. HiCoach is sorting it out, so there is nothing to approve here.',
+        _approval,
+      ),
+      (
+        409,
         'card_needed',
         'Add a card on Your card first.',
         '$_approval/setup',
@@ -1083,6 +1110,7 @@ void main() {
           'nothing_to_approve',
           'class_full',
           'class_closed',
+          'money_taken',
         }.contains(code);
         expect(_count(app, 'GET', _approval), reads + (gone ? 1 : 0));
       });
@@ -1180,7 +1208,7 @@ void main() {
         lesson: {
           ..._example('lesson'),
           'alerts': [
-            'Your bank wants to approve the payment for this lesson. '
+            'Your bank wants you to approve the payment for this lesson. '
                 'Approve it by Mon 14 Dec, 10:00 am, or the lesson is '
                 'cancelled.',
           ],

@@ -7,8 +7,11 @@ import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
+import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'package:hi_coach/core/widgets/typed_text.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
@@ -235,8 +238,49 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('PUT', '$_page/note').single.data, {
       'text': 'Serve is better',
+      'shown': (pageJson()['note'] as Map)['text'],
     });
     expect(find.text('Saved Sat 12 Dec · only you see this'), findsOneWidget);
+    expect(t.widget<FilledButton>(_save).onPressed, isNull);
+  });
+
+  testPhone('a note changed since on another phone is shown under what was '
+      'typed, and only then replaced', (t) async {
+    const now = {'text': 'Volleys next.', 'saved_on': 'Sat 12 Dec'};
+    final app = await openChloe(
+      t,
+      save: (o) => (o.data as Map)['shown'] == now['text']
+          ? jsonReply(200, {
+              'note': {'text': 'Serve is better', 'saved_on': 'Sat 12 Dec'},
+            })
+          : jsonReply(409, {
+              'error': {
+                'code': 'note_changed',
+                'message': 'changed since',
+                'note': now,
+              },
+            }),
+    );
+    await t.enterText(find.byType(TextField), 'Serve is better');
+    await t.pump();
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(find.text('Serve is better'), findsOneWidget);
+    expect(find.text('Volleys next.'), findsOneWidget);
+    expect(
+      find.text(
+        'You changed this on another phone or computer, after you opened it. '
+        'The note now:',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
+
+    await t.ensureVisible(_save);
+    await t.tap(_save);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('PUT', '$_page/note'), hasLength(2));
+    expect(find.text('Volleys next.'), findsNothing);
     expect(t.widget<FilledButton>(_save).onPressed, isNull);
   });
 
@@ -272,8 +316,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Saved'), findsNothing);
-    expect(find.text('Nothing booked'), findsOneWidget);
-    expect(find.text('No lessons yet'), findsOneWidget);
+    expect(find.widgetWithText(HcEmptyStateCard, 'Nothing booked'), findsOne);
+    expect(find.widgetWithText(HcEmptyStateCard, 'No lessons yet'), findsOne);
   });
 
   testPhone('tapping a history row opens the lesson', (t) async {
@@ -358,6 +402,8 @@ void main() {
 
     testPhone('Back asks first; Keep writing keeps the text', (t) async {
       final app = await typed(t);
+      // So does a browser before a refresh.
+      expect(TypedText.asksBeforeRefresh, isTrue);
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text(question), findsOneWidget);
@@ -376,6 +422,7 @@ void main() {
       expect(path(app), '/students');
       expect(app.requestsTo('PUT', '$_page/note'), isEmpty);
       expect(find.text(question), findsNothing);
+      expect(TypedText.asksBeforeRefresh, isFalse);
     });
 
     testPhone("the phone's own Back asks too", (t) async {

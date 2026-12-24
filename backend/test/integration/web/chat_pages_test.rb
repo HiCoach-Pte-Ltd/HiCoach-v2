@@ -213,7 +213,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       post "#{PATH}/messages", params: { text: "a" * 2001 }
     end
     assert_select ".web-chat-foot #chat-error[role=alert]", text: "Keep a message to 2,000 characters."
-    assert_select "textarea#chat-text[aria-describedby=chat-error]", text: "a" * 2001
+    assert_select "textarea#chat-text[aria-invalid=true][aria-describedby=chat-error]", text: "a" * 2001
   end
 
   test "Report and Block sit in a menu at the top once there is a chat, and what a report came to shows above the box" do
@@ -444,6 +444,20 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       assert_broadcast_on("action_cable/#{lisa.to_gid_param}", type: "disconnect", reconnect: true) { delete "/auth" }
       post "#{PATH}/live_ticket"
       assert_response :forbidden
+    end
+  end
+
+  test "what the open chat asks for in the background leaves the session cookie alone" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      sign_in_as(:lisa)
+      get PATH
+      get "#{PATH}/messages"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      post "#{PATH}/live_ticket"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
     end
   end
 

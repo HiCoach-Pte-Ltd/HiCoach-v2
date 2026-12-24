@@ -7,13 +7,13 @@ The email about moving the saved cards is a sixth one, in `joshua-steps.md`, Q.
 
 1. **Find two things.**
    - `[NAME]`: your contact at Airwallex.
-   - `[ACCOUNT ID]`: open `https://www.airwallex.com/app` and sign in. Go to **Settings → Account details**. It is under **Account
+   - `[ACCOUNT ID]`: open <https://www.airwallex.com/app> and sign in. Go to **Settings → Account details**. It is under **Account
      Information**. Take the account ID and not the organisation ID. It isn't a key: it only says which account you mean.
 2. **Send each one as a new email,** from your HiCoach address to the address your contact at Airwallex writes to you from. All five
    can go on the same day. They are separate so that each gets its own answer.
 3. **Never add** an API key, a webhook's secret, a password, a card number, or a coach's or student's name.
-4. **No answer after a few working days?** Sign in at `https://www.airwallex.com/app` and paste the same words into the chat there.
-   If you can't sign in, use `https://help.airwallex.com/hc/en-gb/requests/new`.
+4. **No answer after a few working days?** Sign in at <https://www.airwallex.com/app> and paste the same words into the chat there.
+   If you can't sign in, use <https://help.airwallex.com/hc/en-gb/requests/new>.
 5. **When an answer comes,** paste it to Claude without the account ID. Keep Airwallex's email: number 2 is the one you may have to
    show later.
 
@@ -22,7 +22,7 @@ email you send: "Is our account approved for taking payments and for sending pay
 
 | | Asks for | What the answer unlocks | How urgent |
 |---|---|---|---|
-| 1 | The price of nine things, and one question about refunds | Knowing what HiCoach keeps of each payment, and whether it sees a refund you make by hand. HiCoach's own fee doesn't change by it | Before the first real payment |
+| 1 | The price of nine things, and two questions about refunds | Knowing what HiCoach keeps of each payment, whether it sees a refund you make by hand, and whether a refund can still fail once it is accepted. HiCoach's own fee doesn't change by it | Before the first real payment |
 | 2 | A written yes to how HiCoach takes and pays out money | The first real payment and the first real payout. Both wait for it | **Send this one first** |
 | 3 | HICOACH on card statements | Students recognise the payment, so fewer of them ask their bank about it. Nothing is left to build | Before the first real payment |
 | 4 | Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app | Switching the three on once the live server is up (`live.md`, step 6, item 6). Cards work without them | The least: any time before then |
@@ -53,6 +53,8 @@ email you send: "Is our account approved for taking payments and for sending pay
 > Is GST added to any of these?
 >
 > When somebody refunds a payment in Airwallex's web app, is that refund in the list of the payment's refunds that the API returns?
+>
+> Can a refund still fail after its status is ACCEPTED, and do you send a webhook then?
 >
 > Thank you,
 > `[YOUR NAME]`

@@ -118,11 +118,22 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     assert_not CreditBatch.exists?(payer: users(:priya))
   end
 
+  test "the report counts a lesson v1 took the money for that hasn't started: it was moved to a later time after the charge" do
+    read = Import::V1::Source.method(:rows)
+    charged = lambda do |sql|
+      read.call(sql).each { _1["charged"] = true if sql == Import::V1::UpcomingLessons::BOOKINGS && _1["id"] == V1Database.id("booking-lisa_single") }
+    end
+    notes = Import::V1::Source.stub(:rows, charged) { import }.tables["upcoming bookings"].notes
+    assert_equal [ 2, 1 ], notes.values_at("paid_in_old_app", "paid_in_old_app_and_not_started")
+    assert lesson(:lisa_single).paid_in_old_app
+  end
+
   test "a lesson v1 took the money for already says so, and is never paid for again: no credit, no card" do
     report = import
     paid = lesson(:lisa_under_way)
     assert_equal [ true, 1 ], [ paid.paid_in_old_app, report.tables["upcoming bookings"].notes["paid_in_old_app"] ]
     assert_nil lesson(:lisa_single).paid_in_old_app
+    assert_nil report.tables["upcoming bookings"].notes["paid_in_old_app_and_not_started"], "it is under way"
 
     # Lisa has credit with Daniel, and her card has moved.
     lisa = moved(:lisa)

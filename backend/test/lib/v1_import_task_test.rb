@@ -6,11 +6,12 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   include V1Database::Connected
 
   # The last two are never set where these tests run; they are cleared so a stray one can't decide a test.
-  KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
+  KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR V1_STATEMENTS_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
+    travel_to Time.utc(2027, 3, 1, 4)   # the sample copy of v1 has lessons still to come on this day
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left].each { Rake::Task[_1].reenable }
+    %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left v1:coach_statements].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
@@ -35,6 +36,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "dry run. Nothing was written", output
     newest = [ "SELECT max(updated_at) AS at FROM bookings", "SELECT max(created_at) AS at FROM messages" ].map { Import::V1::Source.rows(_1).first["at"] }.max
     assert_match "The last booking or message in this copy of v1: #{Copy.day_time(newest.in_time_zone)} #{newest.in_time_zone.year}.", output
+    assert_match(/The four numbers in this copy of v1.*newest booking made: .*newest message: .*people: 19, or 20 .*bookings: 53, or 54 /m, output)
     assert_match "users: 20 in v1, 9 would be written to v2, 1 joined to a row v2 already has, 10 left out", output
     assert_match "left out, closed_in_v1: 1", output
     assert_equal users, User.count
@@ -52,6 +54,20 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     Rake::Task["v1:import"].reenable
     error = assert_raises(SystemExit) { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
     assert_match "already holds an import", error.message
+  end
+
+  test "a written import leaves Postgres with a true count of what it wrote, so that the check after it is quick" do
+    counted = -> { ApplicationRecord.connection.select_value("SELECT reltuples FROM pg_class WHERE oid = 'v1_imports'::regclass").to_i }
+    ApplicationRecord.connection.execute("ANALYZE v1_imports")
+    assert_equal 0, counted.call
+
+    asked = []
+    ActiveSupport::Notifications.subscribed(->(event) { asked << event.payload[:sql] }, "sql.active_record") { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
+
+    # Only HiCoach's own tables: for Postgres's own, the live login is told "permission denied" eleven times.
+    assert_match(/\AANALYZE "\w+", .*"v1_imports"/, asked.grep(/\AANALYZE/).sole)
+    assert_operator V1Import.count, :>, 0
+    assert_equal V1Import.count, counted.call
   end
 
   test "on the rehearsal site the same run replaces every contact but the keep list's, and prints counts" do
@@ -180,5 +196,17 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_no_match(/no_credit_left/, output)
     User.pluck(:name, :email).flatten.compact.each { assert_not_includes output, _1 }
     assert_equal before, [ V1Import.count, CreditBatch.count ]
+  end
+
+  test "v1:coach_statements needs no import, prints counts only, and won't write into the code's own folder, which is public" do
+    output = run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url)
+    assert_includes output, "Nothing was written."
+    assert_no_match(/@|Daniel|Reyes/, output)
+
+    { Rails.root.join("tmp").to_s => "inside the code's own folder", "/no/such/folder" => "There is no folder" }.each do |folder, words|
+      Rake::Task["v1:coach_statements"].reenable
+      error = assert_raises(SystemExit) { run_task("v1:coach_statements", V1_DATABASE_URL: V1Database.url, V1_STATEMENTS_DIR: folder) }
+      assert_match words, error.message
+    end
   end
 end

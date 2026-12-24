@@ -35,12 +35,12 @@ module Coach
     # As on the lesson card (LessonCredit), not one whose buyer has the next package already, or whose package buys it by itself.
     def finishing_packages
       @finishing_packages ||= batches.select(&:from_package?).group_by { [ _1.payer_id, _1.sport_id ] }.values.flat_map do |packages|
-        next [] if ::Packages::Renew.next_cents(packages, now: @now)
-
-        packages.select do |batch|
+        finishing = packages.select do |batch|
           batch.paid_back_minutes.zero? && batch.left_minutes <= FINISHING_MINUTES && used_minutes(batch) < batch.minutes &&
             (packages - [ batch ]).none? { _1.left_minutes.positive? }
         end
+        # Asked last: it asks the database about the buyer.
+        finishing.any? && ::Packages::Renew.next_cents(packages, now: @now) ? [] : finishing
       end
     end
 
@@ -68,7 +68,7 @@ module Coach
     # Credit that can still be booked with, the soonest to run out first. One that is all used up is in no list.
     def batches
       @batches ||= reachable(CreditBatch.where(coach_profile_id: @coach.id)).bookable(@today).not_used_up
-                   .includes(:credit_uses, :payer, :lesson, package_purchase: [ :package, :package_link ]).to_a
+                   .includes(:credit_uses, :payer, :lesson, package_purchase: [ :package, :package_link, :payer, :card_disputes ]).to_a
     end
 
     def used_minutes(batch) = batch.credit_uses.select { _1.status == "used" }.sum(&:minutes)

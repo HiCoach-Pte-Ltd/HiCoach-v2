@@ -57,7 +57,16 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (context) => HcTypedSheet(child: Builder(builder: builder)),
+    // The sheet ends above the keyboard, so what it scrolls to (the box being
+    // typed in) is never behind it. Inside there is no keyboard to add room for.
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: HcTypedSheet(child: Builder(builder: builder)),
+      ),
+    ),
   );
 }
 
@@ -95,7 +104,7 @@ class _SeriesScopeSheet extends StatelessWidget {
     };
     void answer(SeriesScope scope) => Navigator.of(context).pop(scope);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
@@ -139,10 +148,7 @@ class _SeriesScopeSheet extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Go back',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
+                  child: const Text('Go back'),
                 ),
               ],
             ),

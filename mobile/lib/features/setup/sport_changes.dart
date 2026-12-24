@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
@@ -34,7 +35,8 @@ Future<bool> confirmStopTeaching(
   final sure = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Stop teaching ${sport.name}?'),
+      scrollable: true,
+      title: HcDialogTitle('Stop teaching ${sport.name}?'),
       content: Text(
         [
           'Students can no longer book ${sport.name} with you, and your '
@@ -47,10 +49,7 @@ Future<bool> confirmStopTeaching(
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('Keep it'),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text('Stop teaching ${sport.name}'),
-        ),
+        HcDangerAnswer('Stop teaching ${sport.name}'),
       ],
     ),
   );
@@ -141,8 +140,9 @@ class _AddSportState extends ConsumerState<AddSport> {
         ],
         Text(
           choices.isEmpty
-              ? "Type it and it's added for everyone."
-              : "Not on the list? Type it and it's added for everyone.",
+              ? 'Type your sport. Every coach can pick it after that.'
+              : 'Not on the list? Type your sport. Every coach can pick it '
+                    'after that.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
         const SizedBox(height: HiCoachShape.space8),

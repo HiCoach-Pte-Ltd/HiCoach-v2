@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -187,6 +189,48 @@ void main() {
     expect(alarm, findsNothing);
   });
 
+  testPhone("a coach who is on the student side doesn't get the pop-up", (
+    t,
+  ) async {
+    final app = TestApp(
+      token: 'tok',
+      alarm: true,
+      clock: () => saturdayMorning,
+      lastSide: InMemoryTokenStore()..write('student'),
+      reply: (o) => switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {
+          'user': userJson(sides: ['coach', 'student']),
+        }),
+        '/api/v1/student/home' => jsonReply(200, example('student_home')),
+        '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+        '/api/v1/coach/requests' => jsonReply(200, waiting(4)),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    expect(alarm, findsNothing);
+    app.container.read(sessionControllerProvider.notifier).useSide(Side.coach);
+    await t.pumpAndSettle();
+    expect(alarm, findsOneWidget);
+  });
+
+  testPhone("a disagreement, which HiCoach decides, doesn't ring", (t) async {
+    final only = waiting(0)
+      ..['disagreements'] = [
+        {
+          'id': 'disagreement-1',
+          'lesson': example('coach_lesson')['lesson'],
+          'learner_photo_url': null,
+          'line': 'Lisa disagrees about this lesson.',
+          'text': 'We left after 30 minutes.',
+        },
+      ];
+    final app = alarmApp(requests: () => only);
+    await app.pump(t);
+    expect(app.container.read(requestsProvider).value, hasLength(1));
+    expect(alarm, findsNothing);
+  });
+
   testPhone('Snooze hides the alarm, and it is back once the 30 minutes are '
       'over', (t) async {
     var now = saturdayMorning;
@@ -224,8 +268,46 @@ void main() {
     await app.pump(t);
     await t.tap(find.byKey(const ValueKey('alarm-snooze')));
     await t.pumpAndSettle();
-    expect(find.text('test message for unavailable'), findsWidgets);
+    // The page under the alarm has the message too, but only one is drawn.
+    final messages = find.text('test message for unavailable');
+    Iterable<Element> drawn() => messages.evaluate().where(
+      (e) => DefaultTextStyle.of(e).style.color!.a > 0,
+    );
+    expect(messages, findsNWidgets(2));
+    expect(drawn(), hasLength(1));
     expect(alarm, findsOneWidget);
+    // Closed while the message is up, the page shows it.
+    await t.tap(find.byKey(const ValueKey('alarm-close')));
+    await t.pump();
+    expect(alarm, findsNothing);
+    expect(drawn(), hasLength(1));
+  });
+
+  testPhone('Snooze pressed twice at once is sent once', (t) async {
+    final app = alarmApp(
+      requests: () => waiting(4),
+      post: (o) => jsonReply(200, {'snoozed_until': until}),
+    );
+    await app.pump(t);
+    final snooze = find.byKey(const ValueKey('alarm-snooze'));
+    // No frame between the two: the button still looks ready.
+    await t.tap(snooze);
+    await t.tap(snooze);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', snoozePath), hasLength(1));
+  });
+
+  testPhone('Snooze once the sign-in has ended: the sign-in screen, with no '
+      'error over it', (t) async {
+    final app = alarmApp(
+      requests: () => waiting(4),
+      post: (o) => errorReply(401, 'unauthorized'),
+    );
+    await app.pump(t);
+    await t.tap(find.byKey(const ValueKey('alarm-snooze')));
+    await t.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testPhone('answering the last request closes the alarm and says what '
@@ -320,11 +402,19 @@ void main() {
     t,
   ) async {
     await alarmApp(requests: () => waiting(2)).pump(t);
-    final tab = find.bySemanticsLabel(RegExp('^Schedule'));
-    expect(tab, findsNothing);
+    // All that is read out, in order.
+    List<String> read() => [
+      for (final node in t.semantics.simulatedAccessibilityTraversal())
+        '${node.label} ${node.tooltip}'.trim(),
+    ];
+    final under = read();
+    expect(under.first, contains('2 requests are waiting for your answer'));
+    expect(under.where((said) => said.startsWith('Schedule')), isEmpty);
     await t.tap(inAlarm(find.byTooltip('Close for now')));
     await t.pumpAndSettle();
-    expect(tab, findsOneWidget);
+    final app = read();
+    expect(app.where((said) => said.startsWith('Schedule')), hasLength(1));
+    expect(app.toSet().intersection(under.toSet()), isEmpty);
   });
 
   testPhone('a tap beside the alarm, or Escape, closes it', (t) async {

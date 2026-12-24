@@ -14,6 +14,7 @@ module Emails
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
   #                          for without being asked again, or passed them over
   #   class_place_open       a place is free in a class whose waiting list they asked to be told by
+  #   class_every_week_open  a place is free every week in a weekly class they waited for one week of, and got none
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
@@ -131,7 +132,9 @@ module Emails
 
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
-        return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        about = notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        owed = Student::CardPage.owed_before_buying(notification.user)
+        return owed ? owed_first(about, owed, notification.data) : about
       end
 
       (UrgentClass::KINDS.include?(notification.kind) ? UrgentClass : self).new(notification).message
@@ -156,6 +159,13 @@ module Emails
                            "Open the package, pay, and approve it with your bank." ],
                   button: "Approve the payment", url: data.fetch("link_url"))
     end
+
+    # The package's page takes no payment while they owe something, so the email leads to what is owed.
+    def self.owed_first(message, owed, data)
+      Message.new(subject: "Your package with #{Copy.first_name(data.fetch('coach_name'))} didn't renew", lines: [ message.lines.first, owed ],
+                  button: Student::CardPage::OWED_BUTTON, url: WebAddress.url(Student::CardPage::WEB_PATH))
+    end
+    private_class_method :owed_first
 
     def initialize(notification)
       @notification = notification
@@ -184,7 +194,7 @@ module Emails
     def needs_approval
       by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
-                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
+                  lines: [ "Your bank wants you to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}.",
                            by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
@@ -192,6 +202,7 @@ module Emails
     def hold_failed
       return out_of_reach if @data["out_of_reach"]
       return not_approved if @data["not_approved"]
+      return still_checking if @data["checking"]
 
       # Not every failed hold is the card's fault. Or there is no card: someone moved from the old app never added one.
       why, again, button =
@@ -209,7 +220,12 @@ module Emails
     # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
     def out_of_reach
       not_the_card "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
-                   "Nothing was charged, and nothing is wrong with your card."
+                   "#{@data["checking"] ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with your card."}"
+    end
+
+    # Airwallex couldn't say whether the bank had approved the payment, so the money may have been taken.
+    def still_checking
+      not_the_card "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. #{CardPayment::STILL_CHECKING}"
     end
 
     # The bank asked them to approve the payment, and they hadn't by the deadline.

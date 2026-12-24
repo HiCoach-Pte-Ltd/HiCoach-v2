@@ -2,6 +2,7 @@
   "period": "2026-12",
   "ready": false,
   "line": "You can do this again from 1 January. The figures go when you close the app.",
+  "opens": null,
   "figures": {
     "hourly": {
       "with_travel": "S$58",

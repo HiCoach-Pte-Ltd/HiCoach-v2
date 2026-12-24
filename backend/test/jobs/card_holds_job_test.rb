@@ -275,6 +275,24 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "two servers, one's clock 30 seconds behind the other's: the student is told once, and at once about a new card" do
+    travel_to(now - 1.hour) { give_card(sarah) }
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now + 30.seconds) { Payments::PlaceHold.new(booked, now: Time.current).call }
+      3.times { run_job }
+      assert_equal 1, asked_to_approve(booked)
+
+      travel_to(now + 40.seconds) do
+        sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+        give_card(sarah)
+        2.times { CardHoldsJob.perform_now }
+      end
+      assert_equal 2, asked_to_approve(booked)
+    end
+  end
+
   test "a hold that was approved and is needed again, for more: the student is told again" do
     give_card(sarah)
     booked = lesson
@@ -293,6 +311,19 @@ class CardHoldsJobTest < ActiveJob::TestCase
       booked.update!(surcharge_cents: 1500)
       travel_to(now + 2.hours) { 2.times { CardHoldsJob.perform_now } }
       assert_equal [ 2, "needs_action" ], [ asked_to_approve(booked), booked.card_payments.open.sole.status ]
+    end
+  end
+
+  test "a hold needed again, asked for by a server whose clock is behind the one that held it: the student is told once" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      travel_to(now + 30.seconds) { Payments::PlaceHold.new(booked, now: Time.current).call }
+      assert_equal "held", booked.card_payments.sole.status
+      booked.update!(surcharge_cents: 1500)
+      fake.needs_action = true
+      3.times { run_job }
+      assert_equal [ 1, "needs_action" ], [ asked_to_approve(booked), booked.card_payments.open.order(:amount_cents).last.status ]
     end
   end
 
@@ -385,6 +416,24 @@ class CardHoldsJobTest < ActiveJob::TestCase
       # Neither is held again: one needs no card, the other keeps the hold it has.
       assert_equal 2, CardPayment.count
       assert_equal %w[confirmed confirmed], [ part, whole ].map { _1.reload.status }
+    end
+  end
+
+  test "an old hold that can't be renewed is reported to staff, and the next lesson's is renewed all the same" do
+    give_card(sarah)
+    booked = [ lesson, lesson(starts_at: t("2026-12-14 10:00")) ]
+    with_payments do |fake|
+      run_job
+      old = booked.map { _1.card_payments.reload.sole }
+      # Both lessons came to cost more than what is held.
+      booked.each { _1.update!(rate_cents: 9000) }
+      first = old.min_by(&:id)
+      let_go = Payments::ReleaseHold.method(:new)
+      failing = ->(payment, **with) { payment == first ? raise(KeyError) : let_go.call(payment, **with) }
+
+      reports = Payments::ReleaseHold.stub(:new, failing) { capture_error_reports(KeyError) { travel_to(now + 5.minutes) { CardHoldsJob.perform_now } } }
+      assert_equal [ "Payment #{first.id}" ], reports.filter_map { _1.context[:outdated_hold_not_released] }
+      assert_equal [ 8000, 9000 ], fake.held.map(&:last).sort
     end
   end
 

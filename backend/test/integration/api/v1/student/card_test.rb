@@ -85,6 +85,23 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Home asks somebody from the old app whose card didn't move for one, in the app and on hicoach.app" do
+    Lesson.where(payer: lisa).update_all(status: "completed")
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id)
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-06 10:00"), ends_at: t("2027-01-06 11:00"))
+    line = "Chloe's lesson with Daniel on Wed 6 Jan, 10:00 am is cancelled if there is no card by Tue 5 Jan, 10:00 am."
+    with_payments do
+      get "/api/v1/student/home", headers: auth(:lisa)
+      assert_equal({ "title" => "Add your card", "line" => line, "button" => "Add a card" }, body["expired_card"])
+
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+      get "/home"
+      assert_select ".web-ask h2", text: "Add your card"
+      assert_select ".web-ask p", text: line
+      assert_select ".web-ask a[href='/account/card']", text: "Add a card"
+    end
+  end
+
   test "signed out is 401 for the screen and for everything it can do" do
     with_payments do
       get CARD
@@ -305,6 +322,31 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Pay now with a card Airwallex itself refuses says to try a different one; when the card isn't what it refuses, to try again" do
+    give_card(lisa)
+    owed = owed_lesson
+    no = ->(status, code) { ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: code) } }
+    press = -> { post("#{CARD}/pay", headers: auth(:lisa)) && error }
+    with_payments do |fake|
+      again = [ "card_hold_unavailable", "Your card couldn't be checked right now. Try again in a minute." ]
+      fake.stub(:confirm_hold, no.(403, "forbidden")) { assert_equal again, press.call }
+      fake.stub(:intent, no.(404, "resource_not_found")) { assert_equal again, press.call }
+      fake.stub(:confirm_hold, no.(400, "invalid_status_for_operation")) { assert_equal again, press.call }
+
+      fake.stub(:confirm_hold, no.(404, "resource_not_found")) do
+        assert_equal [ "payment_not_taken", "That payment didn't go through. Try a different card." ], press.call
+        assert_response :conflict
+      end
+      assert_empty fake.captured
+      assert_nil owed.reload.paid_at
+
+      # It works again: paid, once.
+      2.times { post "#{CARD}/pay", headers: auth(:lisa) }
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert owed.reload.paid_at
+    end
+  end
+
   test "Pay now with a card that is declined again says so, and it stays owed; so it does when Airwallex can't be reached" do
     give_card(lisa)
     owed = owed_lesson
@@ -394,7 +436,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       get CARD, headers: headers
       # The example has a last payment that failed too, which is tested on its own.
       assert_matches_example "student_card.json", body.merge("last_failed" => LAST_FAILED)
-      assert_equal [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
+      assert_equal [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted you to approve the payment.",
                        "approve" => approve } ], body.dig("owed", "lines")
 
       fake.needs_action = true
@@ -421,7 +463,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
     with_payments do
       get CARD, headers: auth(:lisa)
-      assert_equal [ { "line" => "S$60 for Chloe's class on Thu 10 Dec, 8:00 am isn't paid: your bank wanted to approve the payment.",
+      assert_equal [ { "line" => "S$60 for Chloe's class on Thu 10 Dec, 8:00 am isn't paid: your bank wanted you to approve the payment.",
                        "approve" => { "kind" => "class_place", "id" => place.id, "label" => "Approve it with your bank",
                                       "api_path" => "/api/v1/student/payments/class_places/#{place.id}" } } ], body.dig("owed", "lines")
     end
@@ -517,6 +559,30 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
         post "#{CARD}/setup", headers: alexs
         assert_response :ok
       end
+    end
+  end
+
+  test "a card whose answer was lost: the screen shows it when opened, and it pays nothing by itself" do
+    owed_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      get CARD, headers: headers
+      assert_equal [ "Visa ending 4242", "Pay S$80 now" ], [ body.dig("card", "label"), body.dig("owed", "pay_button") ]
+      assert_equal 0, CardPayment.count
+      assert_empty fake.held
+    end
+  end
+
+  test "a card whose answer was lost: Add a card finds it, with the screen in place of a session" do
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      post "#{CARD}/setup", headers: headers
+      assert_response :ok
+      assert_nil body.fetch("session")
+      assert_equal "Visa ending 4242", body.dig("screen", "card", "label")
+      assert_equal 1, lisa.payment_cards.count
     end
   end
 end

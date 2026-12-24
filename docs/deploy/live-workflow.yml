@@ -5,7 +5,8 @@
 # that `bash live.sh check` has no red line (docs/deploy/live.md, step 3).
 #
 # Started by hand only: there is no "push" in it. Jobs "off" takes the jobs away first of all: for a wrong charge each
-# minute counts. Then it prepares the database once, and changes the web server and the jobs worker, in that order.
+# minute counts. Otherwise it takes the old jobs worker away, prepares the database once, and changes the web server and
+# the jobs worker, in that order.
 #
 # Who may release: three things at once. It runs from "main", the words RELEASE LIVE were typed, and the GitHub user who
 # pressed the button is the one named in the repository variable LIVE_RELEASER. Without that variable nobody can. A run
@@ -109,6 +110,9 @@ jobs:
               | jq -r '.spec.containers[0].image, .metadata.annotations["client.knative.dev/user-image"] // empty' | sed -nE 's/^.*:([0-9a-f]{40})$/\1/p' | head -1)
           fi
           [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No version to release. Type its 40 letters and numbers, from the last green run. (Empty: the live version couldn't be read. newest: the test site is in the middle of a release.)"; exit 1; }
+          # Before the old jobs stop: a typing mistake changes nothing.
+          gcloud artifacts docker tags list "$IMAGE" --format json > versions.json
+          grep -q "$version" versions.json || { echo "::error::There is no version $version. Nothing was changed, except that the jobs are off if you asked for off. Copy its 40 letters and numbers from the last green run."; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
 
@@ -139,10 +143,12 @@ jobs:
             *) echo "::error::GOOGLE_CLIENT_IDS doesn't hold the web client's ID, so nobody could sign in with Google."; exit 1 ;;
           esac
           address=$(gcloud compute addresses describe hicoach-live --global --project "$PROJECT" --format 'value(address)')
-          [ -n "$address" ] || { echo "::error::The front door has no address."; exit 1; }
+          # Google gives an IPv6 front door a whole /64, and names any address of it as its own.
+          address6=$(gcloud compute addresses describe hicoach-live-v6 --global --project "$PROJECT" --format 'value(address)')
+          { [ -n "$address" ] && [ -n "$address6" ]; } || { echo "::error::The front door hasn't both its addresses. Run: bash live.sh make"; exit 1; }
 
           settings="^|^DATABASE_HOST=/cloudsql/$CLOUD_SQL|WEB_BASE_URL=https://hicoach.app|ADMIN_HOST=admin.hicoach.app"
-          settings="$settings|CORS_ORIGINS=https://coach.hicoach.app,https://hicoach-coach.web.app|LOAD_BALANCER_IPS=$address"
+          settings="$settings|CORS_ORIGINS=https://coach.hicoach.app,https://hicoach-coach.web.app|LOAD_BALANCER_IPS=$address,$address6/64"
           settings="$settings|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
           settings="$settings|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID"
           settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT"
@@ -193,6 +199,18 @@ jobs:
           echo "SETTINGS=$settings" >> "$GITHUB_ENV"
           echo "SECRETS=${secrets#,}" >> "$GITHUB_ENV"
 
+      # The old jobs never work on the new database: tried on 23 Dec 2026, a week-old worker lost a package's renewal and
+      # charged a promo code's lesson in full (docs/deploy/releases.md). What waits stays in the database for the new worker.
+      - name: The old jobs stop
+        id: old_jobs
+        if: inputs.jobs != 'off'
+        run: |
+          gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
+          if grep -q "$WORKER" pools.json; then
+            echo "JOBS_WERE_ON=1" >> "$GITHUB_ENV"
+            gcloud run worker-pools delete "$WORKER" --project "$PROJECT" --region "$REGION" --quiet
+          fi
+
       # Once, before any server starts: two servers changing the database at the same moment stop each other.
       # The same job, with other words, is what "bash live.sh staff" and "bash live.sh reviewers" run.
       - name: Prepare the database
@@ -226,10 +244,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           JOBS: ${{ inputs.jobs }}
         run: |
-          there=0
-          gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
-          if grep -q "$WORKER" pools.json; then there=1; fi
-          if [ "$JOBS" != "on" ] && [ "$there" = 0 ]; then
+          if [ "$JOBS" != "on" ] && [ -z "${JOBS_WERE_ON:-}" ]; then
             echo "Jobs: still OFF." >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
           gcloud run worker-pools deploy "$WORKER" --project "$PROJECT" --region "$REGION" \
@@ -241,6 +256,14 @@ jobs:
             sleep 10
           done
           echo "::error::The jobs worker was released, but https://api.hicoach.app/up/jobs doesn't say it is running."; exit 1
+
+      # Pressed again with "as they are", there would be no jobs to keep, and they would stay off with a green run.
+      - name: Say that the jobs are off, when the run is red
+        if: (failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'
+        run: |
+          echo "**THE JOBS ARE OFF, or don't answer: no lesson is charged and no notice goes out.** Run this again with the jobs \`on\`, not \`as they are\`, within 20 hours and before the first class of the day. If the new version is what stopped it, type the version before. Don't press GitHub's Re-run: it asks for \`as they are\` again, and the jobs stay off." >> "$GITHUB_STEP_SUMMARY"
+          echo "Stopped at \"The old jobs stop\"? Then the old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::The jobs are off. Run this again with the jobs on (docs/deploy/releases.md)."
 
       - name: Say whether the jobs are off, when the run is red
         if: (failure() || cancelled()) && inputs.jobs == 'off'

@@ -4,7 +4,7 @@ module Web
   # the line saying it was sent. Signed out, the page asks for a sign-in first and comes back to the form. A coach who
   # isn't there, a review that doesn't show, and what is the person's own are "not found".
   class ReportsController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action :find_coach
     before_action -> { redirect_to(form_path, status: :see_other) unless current_user }, only: :create
@@ -32,7 +32,7 @@ module Web
 
     def find_coach
       @coach = ::Student::ReviewPage.coach(params[:slug])
-      return not_found unless @coach
+      return no_coach_here unless @coach
 
       @reports = ::Student::Reports.new(@coach, current_user)
       return (not_found if @reports.profile_state == :own) if params[:review].blank?
