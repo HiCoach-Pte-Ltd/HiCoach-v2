@@ -25,6 +25,9 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     end
   end
 
+  # The file's rows, without the headings.
+  def file = figures.to_csv.split("\r\n").drop(1).map { JSON.parse("[#{_1}]") }
+
   # Taught and charged S$80 at its end.
   def taught(starts_at = "2026-12-10 10:00")
     lesson = create_confirmed(learner: :sarah_koh, starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour)
@@ -92,6 +95,11 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     travel 1.minute
     assert_equal [ { fees: 388 }, {}, { coaches: 7612 } ], read
     assert_equal 8000, figures.outside_cents
+
+    # The file alone adds up: what came in, also outside Airwallex, is what HiCoach earned and what it holds.
+    earned, moved, held, outside = file.group_by { _1[1] }.values.map { |rows| rows.sum { (_1[3].to_d * 100).to_i } }
+    assert_equal [ figures.own_cents, figures.moved_cents, figures.held_cents, 8000 ], [ earned, moved, held, outside ]
+    assert_equal moved + outside, earned + held
   end
 
   test "a package paid per lesson: its fee at once, and the coach's part is unused credit until a lesson uses it" do
@@ -157,8 +165,8 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
   test "the file has one figure a row, and a figure taken off isn't in it" do
     taught
     travel_to t("2027-01-05 10:00")
-    rows = figures.to_csv.delete_prefix("\uFEFF").split("\r\n").map { JSON.parse("[#{_1}]") }
-    assert_equal [ "Month", "Part", "Figure", "S$", "Note" ], rows.first
+    assert figures.to_csv.start_with?("\uFEFF\"Month\",\"Part\",\"Figure\",\"S$\",\"Note\"\r\n")
+    rows = file
     assert_includes rows.map { _1.first(4) }, [ "2026-12", "What HiCoach earned", "Fees HiCoach earned", "3.88" ]
     assert_includes rows.map { _1.first(4) }, [ "2026-12", "Held for others at the month's end", "Coaches' money", "76.12" ]
     figures.then do |it|

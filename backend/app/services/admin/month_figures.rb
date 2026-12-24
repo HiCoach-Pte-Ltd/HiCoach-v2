@@ -86,7 +86,8 @@ module Admin
     # A file for Excel, Numbers or Google Sheets, one figure a row. It starts with a mark that tells Excel the text is UTF-8.
     def to_csv
       rows = [ [ "Month", "Part", "Figure", "S$", "Note" ] ]
-      parts.each { |part, list| list.select(&:shown).each { rows << [ @month.strftime("%Y-%m"), part, _1.label, format("%.2f", _1.cents / 100.0), _1.note ] } }
+      outside = Row.new(key: "outside", label: "Students paid HiCoach outside Airwallex", cents: outside_cents, note: "As staff marked it")
+      { **parts, "Paid outside Airwallex" => [ outside ] }.each { |part, list| list.select(&:shown).each { rows << [ @month.strftime("%Y-%m"), part, _1.label, format("%.2f", _1.cents / 100.0), _1.note ] } }
       "\uFEFF#{rows.map { |row| row.map { "\"#{_1.to_s.gsub('"', '""')}\"" }.join(",") }.join("\r\n")}\r\n"
     end
 
