@@ -252,7 +252,7 @@ void main() {
       },
     );
     expect(
-      find.text('Your students show here once they book or confirm a lesson.'),
+      find.text('Your students show here once they book or accept a lesson.'),
       findsOneWidget,
     );
     expect(find.byType(TextField), findsNothing);

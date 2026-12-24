@@ -605,7 +605,7 @@ void main() {
     expect(find.text('Fill your week'), findsOneWidget);
     expect(
       find.text(
-        'Send a lesson link on WhatsApp. Your student confirms and pays in '
+        'Send a lesson link on WhatsApp. Your student accepts and pays in '
         'HiCoach.',
       ),
       findsOneWidget,

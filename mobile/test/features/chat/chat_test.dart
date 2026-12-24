@@ -893,7 +893,7 @@ void main() {
       await tapText(t, 'Change');
       expect(find.text('Change'), findsNothing);
       expect(find.text('Someone new'), findsOneWidget);
-      expect(find.text('They add the name when they confirm.'), findsOneWidget);
+      expect(find.text('They add the name when they accept.'), findsOneWidget);
       await tapText(t, 'Chloe');
       expect(find.text('Change'), findsOneWidget);
       await typeIn(t, 'Place', 'Condo court, East Coast');

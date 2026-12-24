@@ -1249,7 +1249,7 @@ class _Today extends StatelessWidget {
           HcEmptyStateCard(
             title: 'Fill your week',
             text:
-                'Send a lesson link on WhatsApp. Your student confirms and '
+                'Send a lesson link on WhatsApp. Your student accepts and '
                 'pays in HiCoach.',
             actionLabel: 'Send a lesson link',
             onAction: () => context.go(Routes.lessonLinkFrom(0)),

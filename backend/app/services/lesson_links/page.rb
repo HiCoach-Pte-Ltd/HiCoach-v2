@@ -109,9 +109,9 @@ module LessonLinks
         yours: "This is what your student sees. They sign in and accept or decline it here.",
         other_account: other_account_line,
         booked: by_coach? ? "Your student accepted it. The lesson is in your coach app." : "Sign in with the account that booked it to see the details.",
-        taken: "This time was taken before it was confirmed. " +
+        taken: "This time was taken before it was accepted. " +
                (by_coach? ? SEND_ANOTHER : unless_off("Pick a new time on #{coach_first_name}'s booking page.")),
-        expired: "It wasn't confirmed before the lesson's end. #{by_coach? ? SEND_ANOTHER : unless_off("Ask #{coach_first_name} for a new link.")}",
+        expired: "It wasn't accepted before the lesson's end. #{by_coach? ? SEND_ANOTHER : unless_off("Ask #{coach_first_name} for a new link.")}",
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]

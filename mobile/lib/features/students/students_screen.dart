@@ -217,7 +217,7 @@ class _NoStudents extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Your students show here once they book or confirm a lesson.',
+            'Your students show here once they book or accept a lesson.',
             style: HiCoachText.bodyText.copyWith(color: c.emerald800),
           ),
           const SizedBox(height: HiCoachShape.space16),
