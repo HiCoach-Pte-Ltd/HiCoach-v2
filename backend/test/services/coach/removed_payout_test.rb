@@ -86,6 +86,35 @@ module Coach
       assert_equal 1, ready("2026-12-27 10:00").size
     end
 
+    { "" => false, ", also from a payout asked for before the removal" => true }.each do |also, asked_before|
+      test "a bank's enquiry that may never end holds back only the disputed S$80, until staff end it#{also}" do
+        travel_to(now) { Withdraw.new(daniel, now: now).call } if asked_before
+        remove
+        all = Wallet.available_cents(daniel, t("2026-12-26 09:00")) + asked_for.sum(:amount_cents)
+        payment = CardPayment.create!(lesson: lessons(:priya_done), payer: users(:priya), payment_card: give_card(users(:priya)), status: "charged",
+                                      amount_cents: 8000, charged_cents: 8000, intent_id: "int_1")
+        enquiry = CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "RFI", status: "EXPIRED", amount_cents: 8000, opened_at: now)
+        2.times { run_at "2026-12-26 09:00" }
+        assert_equal [ all - 8000 ], ready("2026-12-27 10:00")
+        assert_equal [ all - 8000 ], approve("2026-12-27 10:00").map(&:amount_cents)
+
+        # Staff ended it by hand.
+        enquiry.update!(ended_as: "RFI EXPIRED")
+        run_at "2026-12-28 09:00"
+        assert_equal 8000, asked_for.where(status: "requested").sole.amount_cents
+      end
+    end
+
+    test "with less than the disputed sum in the wallet, nothing is paid while the enquiry has no end" do
+      remove
+      payment = CardPayment.create!(lesson: lessons(:priya_done), payer: users(:priya), payment_card: give_card(users(:priya)), status: "charged",
+                                    amount_cents: 900_000, charged_cents: 900_000, intent_id: "int_1")
+      CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "RFI", status: "CHALLENGED", amount_cents: 900_000, opened_at: now)
+      run_at "2026-12-26 09:00"
+      assert_empty asked_for
+      assert_equal "Waits: S$9,000 stays in the wallet until a bank's enquiry is over (see Disputes)", RemovedPayout.new(daniel.reload, now: t("2026-12-26 09:00")).waits_for
+    end
+
     test "the Payouts page asks nothing more for each dispute with another coach's student" do
       remove
       run_at "2026-12-26 09:00"
@@ -95,7 +124,7 @@ module Coach
         ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { waits("2026-12-27 10:00") }
         count
       end
-      queries.call # the first one in a process also reads what the tables look like
+      queries.call # what is read once for the process, whichever test runs first
       before = queries.call
       3.times do |i|
         payment = CardPayment.create!(lesson: lessons(:mei_nina_completed), payer: users(:priya), payment_card: card, status: "charged", amount_cents: 8000,

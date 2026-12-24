@@ -528,6 +528,8 @@ Rails.application.routes.draw do
         get :refunds, on: :member
         post :record_refund, on: :member
         post :no_refund, on: :member
+        # An enquiry of the bank that Airwallex never says the end of.
+        post :end_enquiry, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
       resources :class_weather_answers, only: :create

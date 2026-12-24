@@ -83,7 +83,7 @@ module Payments
 
         now = "#{name} disputed this payment with the bank, so #{sum} can't be sent now: the bank could give it back too. "
         return "#{now}Airwallex may never say how this one ends, so ask them. Once they say the bank won't take the money, " \
-               "refund it in Airwallex's web app and mark it settled by hand." if open.all?(&:may_never_end?)
+               "end the enquiry on the Disputes page. Then you can send it here." if open.all?(&:may_never_end?)
 
         return "#{now}Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       end
@@ -126,6 +126,24 @@ module Payments
     # Once money taken before a lesson has become credit, the bank's disputes of it are the credit's (call).
     def self.disputes_of(paid)
       paid.is_a?(CardPayment) ? paid.card_disputes + PackagePurchase.where(card_payment: paid).flat_map(&:card_disputes) : paid.card_disputes
+    end
+
+    # Staff end an enquiry Airwallex never says the end of, once Airwallex has told them the bank won't take the money: the
+    # student can close their account, a removed coach's wallet is paid out and a refund can be sent. Moves no money.
+    # Airwallex is asked first where it stands. Raises Admin::Refused, or Unavailable when Airwallex can't be asked.
+    def self.end_enquiry!(dispute, note:, by:, now:)
+      raise Admin::Refused, "Only staff named to approve payouts can end an enquiry." unless StaffMember.approves_payouts?(by)
+      raise Admin::Refused, "Write what Airwallex told you." if note.blank?
+      raise Admin::Refused, "Keep it to #{SendRefund::NOTE_LENGTH} characters." if note.length > SendRefund::NOTE_LENGTH
+
+      new(dispute.airwallex_id, now: now).call
+      CoachLock.with(dispute.coach_profile) do
+        dispute.reload
+        raise Admin::Refused, "This one can't be ended by hand. Airwallex says: #{dispute.standing}." unless dispute.may_never_end?
+
+        dispute.update!(ended_by: by, ended_at: now, ended_note: note, ended_as: dispute.state)
+      end
+      dispute
     end
 
     # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.

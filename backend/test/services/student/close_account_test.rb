@@ -329,6 +329,12 @@ module Student
       assert_nil address("my_disputes")
       assert_equal %w[my_disputes], codes
       assert_not_closed
+      dispute.update!(stage: "RFI", status: "EXPIRED")
+      assert_equal %w[my_disputes], codes
+      # Staff ended it by hand.
+      dispute.update!(ended_as: "RFI EXPIRED")
+      assert_empty codes
+      dispute.update!(stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", ended_as: nil)
 
       dispute.update!(status: CardDispute::ENDED_STATUSES.first)
       assert_empty codes
