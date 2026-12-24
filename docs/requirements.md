@@ -430,6 +430,7 @@ Notifications (Decided): only at critical times.
     - What counts: the coach changes the place, court or meeting point of a booked lesson, also when that changes the distance charge; HiCoach's staff change its time, length or place; and the coach asks to move it. A change to all later lessons is one email.
     - It says what the notice in the app says, with "See the lesson". The coach's request adds what the lesson's page says: "If you don't answer by Mon 14 Dec, 7:00 pm, the lesson stays at Mon 14 Dec, 7:00 pm."
     - None once the lesson is over or cancelled, or the request is answered or taken back, before the email is due. None to the coach.
+    - An email that waited for the phone never sends old news. When the coach asked for another time since, or the lesson moved again, only the last is emailed. When part of what the first said is still so (all later lessons went to Kallang, then this one to Bishan), it goes too and ends with "This has changed again: your lesson is now on Mon 14 Dec, 7:00 pm, at Bishan."
     - "I no longer want to receive reminders" doesn't stop it either.
   - A change to HiCoach's fee, sent to every coach, since 22 Dec 2026 (see "Changing the fee, built 22 Dec 2026").
   - Package credit paid back when a coach is removed, since 22 Dec 2026 (see "A coach who leaves").

@@ -65,12 +65,13 @@ module Emails
     end
 
     # One email for what no phone was told of this cancellation; the notices a phone was told are marked as
-    # left out. So is one with nothing left to say: the holiday was taken away in the meantime. The email is
+    # left out. So is one with nothing left to say: the holiday was taken away in the meantime, or the lesson has
+    # moved again (Moved.old_news?). The email is
     # queued first and noted after, as Urgent.deliver does.
     def self.after_push(notification)
       return unless wanted?(notification)
 
-      told, untold = together(notification).partition { Push.reached?(_1, seen_since: PHONE_USED.ago) || Push::Words.for(_1).nil? }
+      told, untold = together(notification).partition { Push.reached?(_1, seen_since: PHONE_USED.ago) || Push::Words.for(_1).nil? || Moved.old_news?(_1) }
       mark(told, :email_skipped_at)
       return if untold.empty?
 

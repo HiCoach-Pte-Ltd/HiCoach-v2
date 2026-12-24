@@ -53,6 +53,7 @@ class EmailsMovedTest < ActiveSupport::TestCase
   end
 
   test "a new place that changes the distance charge says both" do
+    lesson.update!(location_name: "Kallang", location_detail: nil, surcharge_cents: 1000)
     mail = emails do
       Notify.record(user: ravi, kind: "distance_charge_changed", lesson: lesson, data: { starts_at: lesson.starts_at.iso8601, lessons: 1, old_cents: 0, new_cents: 1000,
                                                                                          coach_name: "Daniel Reyes", location_name: "Kallang" })
@@ -74,6 +75,70 @@ class EmailsMovedTest < ActiveSupport::TestCase
     stays = Student::RequestCard.for(lesson, ravi, now: Time.current).stays_line
     assert_match(/\AIf you don't answer by Mon 14 Dec, 7:00 pm, the lesson stays at Mon 14 Dec, 7:00 pm\.\z/, stays)
     assert_includes words(mail), "Daniel asked to move your lesson on Mon 14 Dec, 7:00 pm to Wed 16 Dec, 7:00 am. #{stays} #{button}"
+  end
+
+  # Does the block for someone whose phone takes no notice, and gives the emails that go 5 minutes later.
+  def later_emails
+    give_phone(ravi)
+    with_push do |fake|
+      fake.answer(*Array.new(40) { Push::Result.failed("400 INVALID_ARGUMENT") })
+      yield
+      return emails { after_the_pushes }.map { words(_1) }
+    end
+  end
+
+  def one_by_one(*steps) = steps.each { |step| step.call && travel(1.minute) }
+
+  test "a request taken back and asked again, and a place set twice: only the last of each is emailed" do
+    said = later_emails do
+      one_by_one(-> { ask.update!(status: "withdrawn") }, -> { ask(starts_at: t("2026-12-16 08:00")) }, -> { place("Kallang") }, -> { place("Bishan") })
+    end
+    assert_equal 2, said.size
+    assert_equal [ 1, 0 ], [ "to Wed 16 Dec, 8:00 am", "to Wed 16 Dec, 7:00 am" ].map { |time| said.count { _1.include?(time) } }
+    assert_equal [ 1, 0 ], [ "now at Bishan", "Kallang" ].map { |name| said.count { _1.include?(name) } }
+  end
+
+  test "a place set back to what it was is said once" do
+    said = later_emails { one_by_one(-> { place("Kallang") }, -> { place("Bishan") }, -> { place("Kallang") }) }
+    assert_match(/it is now at Kallang\./, said.sole)
+  end
+
+  test "all later lessons to Kallang, then this one to Bishan: the first is still news, and says where this one is now" do
+    said = later_emails { one_by_one(-> { place("Kallang", scope: "all_later") }, -> { place("Bishan") }) }
+    first, second = said.partition { _1.include?("Kallang") }.map(&:sole)
+    assert_match(/later lessons?: they are now at Kallang\. This has changed again: your lesson is now on Mon 14 Dec, 7:00 pm, at Bishan\./, first)
+    assert_includes second, "it is now at Bishan."
+
+    travel 1.hour
+    again = later_emails { one_by_one(-> { place("Yishun", scope: "all_later") }, -> { place("Pasir Ris", scope: "all_later") }) }
+    assert_match(/they are now at Pasir Ris\./, again.sole)
+  end
+
+  test "a new distance charge that stands is said, though the place changed again" do
+    said = later_emails do
+      told = { starts_at: lesson.starts_at.iso8601, lessons: 1, coach_name: "Daniel Reyes" }
+      Notify.record(user: ravi, kind: "distance_charge_changed", lesson: lesson, data: { **told, old_cents: 0, new_cents: 1000, location_name: "Kallang" })
+      travel 1.minute
+      # As far away as Kallang, so the charge stays.
+      Notify.record(user: ravi, kind: "lesson_place_changed", lesson: lesson, data: { **told, was_location_name: "Kallang", location_name: "Bishan", location_detail: "Court 3" })
+      lesson.update!(location_name: "Bishan", location_detail: "Court 3", surcharge_cents: 1000)
+    end
+    first = said.find { _1.include?("Kallang") }
+    assert_includes first, "so the distance charge is now S$10 a lesson. This has changed again: your lesson is now on Mon 14 Dec, 7:00 pm, " \
+                           "at Bishan · Court 3, with a distance charge of S$10."
+  end
+
+  test "staff move a lesson, then its place: both are said. Moved twice: only the last" do
+    single = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
+    move = ->(day) { -> { Admin::ChangeLesson.call(single.reload, by: users(:nina), now: Time.current, reason: "Both agreed", starts_at: t("#{day} 10:00")) } }
+    kallang = lambda do
+      Lessons::EditDetails.new(coach, single.reload, ActionController::Parameters.new(location_name: "Kallang", scope: "this_lesson"), now: Time.current).call
+    end
+    said = later_emails { one_by_one(move["2026-12-17"], move["2026-12-18"], kallang) }
+    assert_equal 2, said.size
+    assert(said.any? { _1.include?("it is now on Fri 18 Dec, 10:00 am.") })
+    assert(said.any? { _1.include?("it is now at Kallang.") })
+    assert(said.none? { _1.include?("now on Thu 17 Dec") || _1.include?("changed again") })
   end
 
   test "a phone that took the notice: no email. One that didn't: the email 5 minutes later, and none once it has no use" do

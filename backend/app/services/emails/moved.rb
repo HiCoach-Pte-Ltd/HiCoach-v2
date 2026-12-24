@@ -21,9 +21,69 @@ module Emails
     def self.message(notification)
       words = Push::Words.for(notification) or return
 
-      request = Student::RequestCard.for(notification.lesson, notification.user, now: Time.current) if notification.kind == "reschedule_proposed"
-      Message.new(subject: words.title, lines: [ words.body, request&.stays_line ].compact,
+      more = if notification.kind == "reschedule_proposed"
+        Student::RequestCard.for(notification.lesson, notification.user, now: Time.current)&.stays_line
+      else now_line(notification)
+      end
+      Message.new(subject: words.title, lines: [ words.body, more ].compact,
                   button: "See the lesson", url: WebAddress.url("home/lessons/#{notification.lesson_id}"))
     end
+
+    # Asked when the email goes, which can be 5 minutes after the notice: whether a later notice says all that this one
+    # does, or nothing it says is so any more. Read last, it would send someone to the wrong court.
+    def self.old_news?(notification)
+      return false unless KINDS.include?(notification.kind)
+
+      later = Notification.where(user_id: notification.user_id, lesson_id: notification.lesson_id).where("created_at > ?", notification.created_at)
+      return later.exists?(kind: "reschedule_proposed") if notification.kind == "reschedule_proposed"
+
+      told = told(notification)
+      return true if later.where(kind: KINDS - %w[reschedule_proposed]).any? { |one| (told - told(one)).empty? && one.data["lessons"].to_i >= notification.data["lessons"].to_i }
+
+      told.any? && [ notification.lesson, *later_lessons(notification) ].none? { |lesson| told.any? { so?(_1, notification, lesson) } }
+    end
+
+    # What the notice says is new: of :time, :place and :charge.
+    def self.told(notification)
+      data = notification.data
+      return [ :place, (:charge if notification.kind == "distance_charge_changed") ].compact unless notification.kind == "lesson_changed_by_hicoach"
+
+      [ (:time if data.values_at("starts_at", "ends_at") != data.values_at("was_starts_at", "was_ends_at")),
+        (:place if data.values_at("location_name", "location_detail") != data.values_at("was_location_name", "was_location_detail")),
+        (:charge if data.key?("surcharge_cents") && !data["surcharge_later_only"]) ].compact
+    end
+
+    # Whether what the notice said is new is still so for this lesson: the notice's own, or a later one of the weekly lesson.
+    def self.so?(what, notification, lesson)
+      data = notification.data
+      case what
+      when :place then Places.words(lesson.location_name, lesson.location_detail) == Places.words(data["location_name"], data["location_detail"])
+      when :charge then lesson.surcharge_cents == (data["new_cents"] || data["surcharge_cents"])
+      else
+        said = data.values_at("starts_at", "ends_at").map { Time.zone.parse(_1) }
+        now = [ lesson.starts_at.in_time_zone, lesson.ends_at.in_time_zone ]
+        said, now = [ said, now ].map { |times| times.map { _1.strftime("%a %H:%M") } } if lesson.id != notification.lesson_id
+        said == now
+      end
+    end
+
+    def self.later_lessons(notification)
+      lesson = notification.lesson
+      return [] unless notification.data["lessons"].to_i > 1 && lesson.recurring_series_id
+
+      Lesson.where(recurring_series_id: lesson.recurring_series_id, status: "confirmed").where("starts_at > ?", lesson.starts_at).to_a
+    end
+
+    # For a notice that is only partly so: "This has changed again: your lesson is now on Mon 14 Dec, 7:00 pm, at Bishan."
+    def self.now_line(notification)
+      lesson = notification.lesson
+      told = told(notification)
+      return if told.all? { so?(_1, notification, lesson) }
+
+      place = Places.words(lesson.location_name, (lesson.location_detail if Family.member?(notification.user, lesson)))
+      charge = "with #{lesson.surcharge_cents.positive? ? "a distance charge of #{Copy.money(lesson.surcharge_cents)}" : 'no distance charge'}" if told.include?(:charge)
+      "This has changed again: #{[ "#{Emails.whose(lesson.learner, notification.user)} lesson is now on #{Copy.day_time(lesson.starts_at)}", place ? "at #{place}" : 'with no place set', charge ].compact.join(', ')}."
+    end
+    private_class_method :told, :so?, :later_lessons, :now_line
   end
 end
