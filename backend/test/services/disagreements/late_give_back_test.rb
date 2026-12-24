@@ -364,6 +364,20 @@ module Disagreements
       end
     end
 
+    test "staff gave Sarah all of the S$80, and then the bank takes S$40: that covers the distance charge, which isn't sent too" do
+      with_payments do |fake|
+        with_distance_back(fake)
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        earned, distance = CardRefund.order(amount_cents: :desc).to_a
+        travel 1.hour
+        Payments::SendRefund.by_hand!(earned, note: "S$80 by PayNow", hicoach_paid_cents: 8000, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+        travel 1.hour
+        dispute(fake, 4000, "LOST")
+        assert_equal "The bank gave Sarah S$40 of this payment back, so the S$10 isn't sent any more.", Payments::Chargeback.why_no_refund(distance.reload)
+      end
+    end
+
     test "the bank had S$4 of the S$10 distance charge, staff gave the other S$6, and the dispute is won: the S$4 waits, and is no part of what was earned" do
       with_payments do |fake|
         with_distance_back(fake)
@@ -373,7 +387,9 @@ module Disagreements
         dispute(fake, 8400, "LOST")
         travel 1.hour
         staff = User.find_by!(email: "samtrue@hicoach.app")
-        CardRefund.order(:amount_cents).each { |refund| Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", hicoach_paid_cents: refund.left_over_payment ? 600 : 0, by: staff, now: Time.current) }
+        CardRefund.order(:amount_cents).zip([ 600, 0 ]).each do |refund, paid|
+          Payments::SendRefund.by_hand!(refund, note: "The rest by PayNow", hicoach_paid_cents: paid, by: staff, now: Time.current)
+        end
         travel 1.hour
         assert_equal 1, capture_error_reports(Payments::Chargeback::CameBack) { dispute(fake, 8400, "WON") }.size
         assert_equal [ 400, 8000 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
@@ -405,7 +421,7 @@ module Disagreements
           end
           assert_equal 0, bank.("LOST")
           travel 1.hour
-          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: 0, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
+          Payments::SendRefund.by_hand!(refund, note: "The bank gave it back", hicoach_paid_cents: (minutes * 8000 / 60) - had, by: User.find_by!(email: "samtrue@hicoach.app"), now: Time.current)
           assert_empty CardRefund.waiting_for_staff
 
           assert_equal [ 1, 0 ], [ bank.("WON"), bank.("WON") ]

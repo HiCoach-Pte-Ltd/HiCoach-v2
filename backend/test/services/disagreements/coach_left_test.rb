@@ -172,6 +172,10 @@ module Disagreements
       Payments::SendRefund.again!(refunds.sole, by: staff)
       CardRefundsJob.perform_now
       assert_equal [ 13_405 ], @fake.refunds.values.map { _1[:amount_cents] }
+      @fake.refund_becomes(refunds.sole.airwallex_id, "ACCEPTED")
+      CardRefundsJob.perform_now
+      sent = Notification.where(kind: "refund_sent").sole
+      assert_equal [ sarah, "Your lesson on Tue 15 Dec, 10:00 am: S$134.05 was sent back to your card after all. It can take a few days to show." ], [ sent.user, sent.body ]
     end
 
     # The bank's dispute of the whole S$419.26, or how it ended.
@@ -300,6 +304,20 @@ module Disagreements
       assert_equal 8_405, owed
     end
 
+    test "staff settle it because the bank's money covers it, and then HiCoach wins that money back: staff read to pay Sarah" do
+      refund_fails
+      bank_part("dst_1", 41_926)
+      travel 1.hour
+      note = -> { Packages::Chargeback.note(@purchase.reload.card_disputes.sole).to_s }
+      Payments::SendRefund.by_hand!(refunds.sole, note: "The bank's money covers it.", hicoach_paid_cents: 0, by: staff, now: Time.current)
+      said = "S$134.05 was settled because the bank's money covered it, and the bank gave that back: pay Sarah"
+      assert_not_includes note[], said
+      bank_part("dst_1", 41_926, "WON")
+      assert_includes note[], said
+      refunds.sole.update!(hicoach_paid_cents: 13_405)
+      assert_not_includes note[], "pay Sarah"
+    end
+
     test "staff see that the bank's first part covers it and pay nothing, and then the bank takes the rest: she owes nothing" do
       refund_fails
       bank_part("dst_1", 20_000)
@@ -379,6 +397,13 @@ module Disagreements
       @fake.refund_becomes(refunds.sole.airwallex_id, "FAILED")
       Payments::SendRefund.new(refunds.sole).call
       assert_includes note[], "the student paid S$134.05 for the credit used; S$134.05 given back for a lesson didn't go through, so that part wasn't owed: settle it by hand"
+      bank("LOST")
+      Payments::SendRefund.by_hand!(refunds.sole, note: "The bank's money covers it.", hicoach_paid_cents: 0, by: staff, now: Time.current)
+      assert_includes note[], "S$134.05 given back for a lesson didn't go through, so that part wasn't owed: settle it by hand"
+      refunds.sole.update!(hicoach_paid_cents: 5000)
+      assert_includes note[], "S$84.05 given back for a lesson didn't go through"
+      refunds.sole.update!(hicoach_paid_cents: 13_405)
+      assert_not_includes note[], "didn't go through"
     end
 
     test "paid upfront and asked to withdraw: the withdrawal gets smaller at once, so Daniel can't take out what went back" do
@@ -474,6 +499,27 @@ module Disagreements
         assert_equal off, @disagreement.reload.by_hand_coach_cents
         assert_equal before + 1756 - off, wallet
       end
+    end
+
+    # M140 with M175.
+    test "too much went back for the package's hour: HiCoach pays Daniel the half once the refund has gone, not while it failed or the bank asks" do
+      before = wallet
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+      make_up = -> { MakeUp.new(@disagreement.reload, by: staff, now: Time.current).call(amount: "67.02", reason: "Half was meant.") }
+      assert_includes assert_raises(Admin::Refused, &make_up).message, "That money didn't go back to the card."
+      @fake.refuse_refund = false
+      Payments::SendRefund.again!(refunds.sole, by: staff)
+      2.times { CardRefundsJob.perform_now }
+      dispute = @purchase.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 41_926, opened_at: Time.current, reason: "x")
+      assert_includes assert_raises(Admin::Refused, &make_up).message, "The student's bank is looking at this payment"
+      dispute.destroy!
+      make_up.call
+      assert_equal before + 6702, wallet
+      assert_equal 13_405, @fake.refunds.values.sum { _1[:amount_cents] }
     end
 
     test "a page opened before the coach was switched off, or before the bank asked about the package, is refused, and nothing is decided" do

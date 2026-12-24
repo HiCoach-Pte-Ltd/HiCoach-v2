@@ -157,8 +157,8 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     [ payment, refund, bank ]
   end
 
-  # paid: what of it staff say HiCoach paid.
-  def by_hand(refund, paid:)
+  # paid: how much of it staff say HiCoach paid.
+  def by_hand(refund, paid)
     travel 1.hour
     Payments::SendRefund.by_hand!(refund.reload, note: "Checked at Airwallex", hicoach_paid_cents: paid, by: users(:nina), now: Time.current)
   end
@@ -175,7 +175,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         CardRefundsJob.perform_now
         assert_equal "failed", refund.reload.status
         assert_empty bank.("LOST", takes)
-        by_hand(refund, paid: back - had)
+        by_hand(refund, back - had)
         assert_empty bank.("LOST", takes)
         assert_empty waiting
 
@@ -205,11 +205,25 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "EXPIRED", amount_cents: 8000)
       Payments::Chargeback.new("dst_1", now: Time.current).call
       CardRefundsJob.perform_now
-      by_hand(refund, paid: 4000)
+      by_hand(refund, 4000)
       assert_empty bank.("LOST")
       assert_empty bank.("WON")
       assert_empty waiting
       assert refund.reload.settled_by_hand?
+    end
+  end
+
+  test "staff said that HiCoach had paid the refund though the bank took the money too: it isn't listed again when the dispute is won" do
+    travel_to now
+    with_payments do |fake|
+      payment, refund, bank = refund_and_dispute(fake, back: 4000)
+      bank.("REQUIRES_RESPONSE")
+      CardRefundsJob.perform_now
+      bank.("LOST")
+      by_hand(refund, 4000)
+      assert_empty bank.("WON")
+      assert_empty waiting
+      assert_equal 4000, refund.reload.hicoach_paid_cents
     end
   end
 
@@ -221,7 +235,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       CardRefundsJob.perform_now
       bank.("LOST", 6000)
       bank.("LOST", 1000, id: "dst_2")
-      by_hand(refund, paid: 1000)
+      by_hand(refund, 1000)
       assert_equal 1, bank.("WON", 1000, id: "dst_2").size
       assert_equal [ 3000 ], waiting
       assert_match(/S\$10 of the S\$30 is still Sarah's/, Payments::Chargeback.why_no_refund(CardRefund.waiting_for_staff.sole))
@@ -239,7 +253,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         bank.("REQUIRES_RESPONSE")
         CardRefundsJob.perform_now
         bank.("LOST")
-        by_hand(refund, paid: paid)
+        by_hand(refund, paid)
         assert_equal listed.size, bank.("WON").size
         assert_equal [ listed, 4000, paid ], [ waiting, payment.card_refunds.sum(:amount_cents), refund.reload.hicoach_paid_cents ]
       end
@@ -258,7 +272,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         capture_error_reports(Payments::Chargeback::CameBack) { 2.times { Payments::Chargeback.new("dst_1", now: Time.current).call } }.size
       end
       assert_equal 0, bank.("LOST")
-      by_hand(refund, paid: 0)
+      by_hand(refund, 0)
       assert_equal 1, bank.("WON")
       assert_equal [ 95_500 ], waiting
     end

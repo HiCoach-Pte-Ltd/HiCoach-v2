@@ -77,8 +77,8 @@ module Admin
     # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
       disagreement = Disagreement.find(params[:id])
-      # Not a distance charge's (CardPayment#earned_refunds): that one has a row of its own.
       refunds = if params[:refund_id] then disagreement.card_refunds.where(id: params[:refund_id])
+      # Not a distance charge's (CardPayment#earned_refunds): that one has a row of its own.
       else CardRefund.where.missing(:left_over_payment).joins(:card_payment).where(card_payments: { lesson_id: disagreement.lesson_id })
       end
       refund = refunds.waiting_for_staff.first || refunds.failed.first || refunds.first!
@@ -97,11 +97,11 @@ module Admin
       redirect_to admin_disagreements_path, **refusal(e)
     end
 
-    # POST /disagreements/refunds/:refund_id/by_hand {note, seen, hicoach_paid: "yes" or "no", paid: "84.05"}: any of them, settled another way.
-    # Moves no money.
+    # POST /disagreements/refunds/:refund_id/by_hand {note, seen, hicoach_paid: "yes" or "no", paid: "84.05"}: any of them, settled
+    # another way. Moves no money.
     def by_hand
       refund = CardRefund.find(params[:refund_id])
-      Payments::SendRefund.by_hand!(refund, note: text_param(:note), seen: text_param(:seen), hicoach_paid_cents: hicoach_paid_cents,
+      Payments::SendRefund.by_hand!(refund, note: text_param(:note), hicoach_paid_cents: hicoach_paid_cents, seen: text_param(:seen),
                                               by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e

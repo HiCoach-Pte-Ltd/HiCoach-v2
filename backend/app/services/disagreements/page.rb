@@ -213,9 +213,11 @@ module Disagreements
     end
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
-    # (Push::Words::Money); nil for any other, and for the refund of a package. cents, refunds: as money_back has them.
+    # (Push::Words::Money); nil for any other. cents, refunds: as money_back has them.
     def bank_gave_it_back(cents, refunds)
-      payment = refunds.first&.card_payment or return
+      return unless refunds.all?(&:card_payment_id)
+
+      payment = @lesson.card_payments.find(&:charged_cents) or return
       bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       failed = refunds.select(&:failed?)
       return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents

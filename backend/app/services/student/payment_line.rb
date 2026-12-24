@@ -97,14 +97,14 @@ module Student
 
     # What the card paid and what went back to it or is on its way, or what is owed. One that isn't sent yet when the bank
     # has the money may never go, so it isn't said.
-    def short_card = charged ? [ *short_charged, *short_owed ] : [ *short_owed, *short_charged ]
-
-    def short_charged
-      going, gone = (charged&.card_refunds.to_a + credit_refunds).reject(&:failed?).partition(&:under_way?)
+    def short_card
+      refunds = charged&.card_refunds.to_a + credit_refunds
+      going, gone = refunds.reject(&:failed?).partition(&:under_way?)
       going = going.reject { _1.status == "starting" && _1.paid.card_disputes.any?(&:money_taken?) }
-      back = by_hand_cents + gone.sum(&:amount_cents) + charged&.card_disputes.to_a.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+      back = by_hand_cents + gone.sum(&:amount_cents) + charged&.card_disputes.to_a.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
       on_its_way = going.sum(&:amount_cents)
-      [ (Copy.money(charged.charged_cents) if charged), ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ].compact
+      went = [ ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ].compact
+      charged ? [ Copy.money(charged.charged_cents), *went, *short_owed ] : [ *short_owed, *went ]
     end
 
     def short_owed
@@ -118,8 +118,11 @@ module Student
     # Money for the credit the lesson used, because its coach has left (Disagreements::GiveBack).
     def credit_refunds = lesson? ? @subject.disagreement&.card_refunds.to_a : []
 
-    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided.
-    def by_hand_cents = lesson? ? @subject.disagreement&.by_hand_cents.to_i : 0
+    # What somebody at HiCoach had given back at Airwallex before a disagreement was decided, or for a bank's enquiry.
+    # shortcut: nobody keeps which refunds a decision was about, so one of each kind counts as the same money; add them up once that is kept (M177).
+    def by_hand_cents
+      [ (@subject.disagreement&.by_hand_cents.to_i if lesson?).to_i, charged&.card_disputes.to_a.sum(&:newly_refunded_cents) ].max
+    end
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
@@ -205,18 +208,18 @@ module Student
       instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: charged.card_disputes.sum(&:newly_refunded_cents), by_hand: by_hand_cents),
+        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: by_hand_cents),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 
-    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back.
-    # by_hand (by_hand_cents) is said by itself until the rest has arrived.
-    def went_back(all, instead: 0, more: 0, by_hand: 0)
+    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back. Said
+    # together once all of it has arrived.
+    def went_back(all, instead: 0, more: 0)
       failed, refunds = all.partition(&:failed?)
       arrived = refunds.all?(&:done?)
-      back = refunds.sum(&:amount_cents) + instead + more
-      back, by_hand = back + by_hand, 0 if arrived
-      [ ("#{Copy.money(by_hand)} went back" if by_hand.positive?),
+      back, gone = refunds.sum(&:amount_cents), instead + more
+      back, gone = back + gone, 0 if arrived
+      [ ("#{Copy.money(gone)} went back" if gone.positive?),
         ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead) ]
     end
 

@@ -368,7 +368,6 @@ module Coach
         name ? "#{said}, #{name}" : said
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       # It comes off with the decision, before the refund is sent, and also when that fails.
-      # A package of a coach who was removed has no lesson to name (Packages::PayBack).
       when "refund" then name ? "HiCoach's decision, #{name}" : buyer(earning, "HiCoach's decision")
       when "refund_made_up" then name ? "Paid by HiCoach, too much was given back, #{name}" : "Paid by HiCoach, too much was given back"
       when "promo_code" then [ "HiCoach paid for #{earning.promo_code&.code || 'a promo code'}", name ].compact.join(", ")

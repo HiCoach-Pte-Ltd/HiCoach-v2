@@ -192,7 +192,7 @@ module Packages
       end
       [ together, taken, *owed_notes(dispute, purchase.unpaid_charges), paid_twice_note(dispute, purchase), refunded_note(dispute, purchase),
         (Payments::Chargeback.not_sent_note(purchase.all_refunds.select { _1.status == "starting" }) if dispute.money_taken?),
-        (Payments::Chargeback.by_hand_note(purchase.all_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
+        (Payments::Chargeback.by_hand_note(purchase.all_refunds.select(&:settled_by_hand?)) if dispute.money_taken?), Payments::Chargeback.cover_gone_note(dispute) ].compact.join("; ").presence
     end
 
     def self.owed_notes(dispute, charges)
@@ -206,7 +206,9 @@ module Packages
     def self.paid_twice_note(dispute, purchase)
       return unless dispute.money_taken? && purchase.unpaid_charges.any?(&:paid?)
 
-      cents = purchase.card_refunds.select { _1.disagreement_id && _1.failed? && !_1.settled_by_hand? }.sum(&:amount_cents)
+      # Settled by hand, only what HiCoach didn't pay.
+      cents = purchase.card_refunds.select { _1.disagreement_id && _1.failed? }
+                      .sum { _1.amount_cents - (_1.hicoach_paid_cents || (_1.settled_by_hand? ? _1.amount_cents : 0)) }
       "#{Copy.money(cents)} given back for a lesson didn't go through, so that part wasn't owed: settle it by hand" if cents.positive?
     end
 
