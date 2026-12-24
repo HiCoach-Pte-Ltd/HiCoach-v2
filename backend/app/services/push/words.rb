@@ -38,6 +38,7 @@ module Push
     include Classes
     include Money
     include People
+    include OtherParents
 
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
@@ -144,6 +145,7 @@ module Push
     def named_time
       case @kind
       when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "child_lesson_changed" then (@lesson&.starts_at if %w[booked moved].include?(@data["change"]))
       when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
       end
     end

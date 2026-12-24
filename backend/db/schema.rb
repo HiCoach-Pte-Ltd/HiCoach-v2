@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -655,6 +655,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
     t.datetime "free_until"
     t.boolean "monthly", default: false, null: false
     t.boolean "one_week", default: false, null: false
+    t.boolean "free_from_notice", default: false, null: false
     t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_learner_in_class", unique: true, where: "((status)::text = 'confirmed'::text)"
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
@@ -692,6 +693,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_093000) do
     t.integer "surcharge_cents", default: 0, null: false
     t.integer "surcharge_km"
     t.boolean "surcharge_when_no_trip", default: false, null: false
+    t.date "next_on"
+    t.jsonb "next_rates"
+    t.string "next_location_name"
+    t.uuid "next_place_id"
+    t.string "next_location_detail"
     t.index ["coach_profile_id"], name: "index_group_class_series_on_coach_profile_id"
     t.index ["code"], name: "index_group_class_series_on_code", unique: true
     t.index ["sport_id"], name: "index_group_class_series_on_sport_id"
