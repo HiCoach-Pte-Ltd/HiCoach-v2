@@ -90,8 +90,8 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     with_payments do
       line = ->(at) { Admin::ChangeLesson.longer_line(one_off.reload, now: t(at)) }
       cant = "Lisa Moh has no card, so the card's part of a longer lesson can't be held: S$40 for 2 h, S$80 for 2 h 30 min and S$120 for 3 h. "
-      assert_equal "#{cant}It is then cancelled on Tue 15 Dec, 10:00 am, unless they add a card before. A new day or time changes when.", line.(NOW)
-      assert_equal "#{cant}It is then cancelled within 5 minutes, unless they add a card first. A new day or time changes when.", line.("2026-12-15 10:00")
+      assert_equal "#{cant}They are asked to add one, and without it the lesson is cancelled on Tue 15 Dec, 10:00 am. A new day or time changes when.", line.(NOW)
+      assert_equal "#{cant}The lesson goes ahead, and what isn't paid when it ends is owed. A new day or time can change that.", line.("2026-12-15 10:00")
       assert_equal [ t("2026-12-16 11:00"), 60 ], [ one_off.reload.ends_at, one_off.reserved_credit_minutes ], "asking changes nothing"
 
       change(one_off, minutes: 90)
@@ -108,13 +108,11 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     end
   end
 
-  test "with no card, no line where a longer lesson isn't cancelled for it" do
+  test "with no card, whoever pays gets the line, and none when credit pays for every length" do
     batch = give_credit(lisa, 60)
     line = -> { Admin::ChangeLesson.longer_line(one_off.reload, now: t(NOW)) }
     with_payments do
-      assert_nil line.call, "never set up to pay by card: CardHoldsJob leaves the lesson alone"
-      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id, created_at: t(NOW))
-      assert_match(/has no card, .* S\$80 for 2 h,/, line.call, "from the old app")
+      assert_match(/has no card, .* S\$80 for 2 h,/, line.call, "never set up to pay by card")
       batch.update!(minutes: 180)
       assert_nil line.call, "credit pays for 3 h too"
     end
