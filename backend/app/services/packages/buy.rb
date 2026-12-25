@@ -89,7 +89,7 @@ module Packages
     # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
     # page which says so differs from a press that says nothing.
     def self.latest_purchase(package, payer)
-      PackagePurchase.paid.where(package: package, payer: payer).order(:paid_at, :created_at).last&.id || "none"
+      PackagePurchase.paid.where(package: package, payer: payer).order(:paid_at, :created_at, :id).last&.id || "none"
     end
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
