@@ -12,6 +12,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
@@ -478,8 +479,7 @@ class ReviewBand extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      Semantics(
-                        header: true,
+                      HcPageName(
                         child: HcWholeWords(
                           title,
                           style: HiCoachText.title2.copyWith(color: c.paper),
