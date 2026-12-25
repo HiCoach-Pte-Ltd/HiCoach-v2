@@ -195,12 +195,20 @@ module Student
     def credit_expired
       CreditBatch.where(payer: @user, expires_on: ...Date.current).not_used_up
                  .includes(:sport, :credit_uses, coach_profile: :user, package_purchase: :sport).filter_map do |batch|
-        next unless batch.left_minutes.positive?
+        minutes = batch.left_minutes - came_back(batch)
+        next unless minutes.positive?
 
         at = batch.expires_on.end_of_day
         row(at, { title: "#{batch.sport.name} credit with #{coach(batch)}" },
-            [ "#{Credits::Said.expired(batch.left_minutes)}, #{from(batch, at)}" ], 0, nil)
+            [ "#{Credits::Said.expired(minutes)}, #{from(batch, at)}" ], 0, nil)
       end
+    end
+
+    # Of its minutes, those that were on a lesson on its last day and came back when the coach cancelled it: credit of
+    # their own, with a row and a last day of their own.
+    def came_back(batch)
+      @kept ||= CreditBatch.where(payer: @user, source: Credits::KEPT_SOURCE).to_h { [ _1.lesson_id, Credits.today(_1.added_at) ] }
+      batch.credit_uses.select { |use| use.returned? && @kept[use.lesson_id]&.after?(batch.expires_on) }.sum(&:minutes)
     end
 
     def subject(subject)
