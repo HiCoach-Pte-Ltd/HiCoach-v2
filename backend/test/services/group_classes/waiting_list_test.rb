@@ -278,8 +278,36 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     leave(group_class, :marcus, at: late)
     ids = GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).one_week_ids
     leave(group_class, :priya, at: late, scope: "every_week")
+    # Pressed twice too: she is in line no longer the second time.
+    2.times do
+      travel_to(late) { GroupClasses::Join.new(group_class.reload, users(:lisa), now: late, myself: true, one_week: ids, one_week_class: group_class.id).call }
+      assert_equal [ group_class.id ], GroupClassPlace.confirmed.where(learner: own(:lisa)).pluck(:group_class_id)
+    end
+    assert_not group_class.group_class_series.members.confirmed.exists?(learner: own(:lisa))
+  end
+
+  test "asked for one week in line and off the list before the form is sent: still one week" do
+    group_class = full_weekly
+    queue_up(group_class, :lisa, at: now + 1.minute)
+    late = t("2026-12-16 05:01")
+    leave(group_class, :marcus, at: late)
+    ids = GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).one_week_ids
+    GroupClassWait.where(group_class: group_class).finish!("left", now: late)
+    leave(group_class, :priya, at: late, scope: "every_week")
     travel_to(late) { GroupClasses::Join.new(group_class.reload, users(:lisa), now: late, myself: true, one_week: ids, one_week_class: group_class.id).call }
     assert_equal [ group_class.id ], GroupClassPlace.confirmed.where(learner: own(:lisa)).pluck(:group_class_id)
+  end
+
+  test "the form sent twice while no place is free every week: the second says they have joined" do
+    group_class = full_weekly
+    queue_up(group_class, :lisa, at: now + 1.minute)
+    late = t("2026-12-16 05:01")
+    leave(group_class, :marcus, at: late)
+    ids = GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).one_week_ids
+    2.times do
+      result = travel_to(late) { GroupClasses::Join.new(group_class.reload, users(:lisa), now: late, myself: true, one_week: ids, one_week_class: group_class.id).call }
+      assert_equal :joined, result.status
+    end
   end
 
   test "once automatic joining has stopped, choosing it says so" do
