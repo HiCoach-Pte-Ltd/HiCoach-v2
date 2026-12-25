@@ -2358,14 +2358,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   end
 
   # Called off because the coach didn't come, and charged after all: what the button says is what she then pays.
-  def charge_after_all(says:, then_run: true)
+  def charge_after_all(says:, then_run: true, then_card: "then the card")
     travel_to lesson.starts_at + 30.minutes
     NoShows::Report.new(sarah, lesson, now: Time.current).call
     NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
     jobs
     yield if block_given?
     travel_to lesson.ends_at + 1.day
-    assert_equal "Charge it after all: #{says}, from Sarah's credit first, then the card", Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).label
+    assert_equal "Charge it after all: #{says}, from Sarah's credit first, #{then_card}", Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).label
     CoachLock.with(daniel) { Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).call }
     jobs if then_run
     lesson.reload
@@ -2428,6 +2428,17 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     end
     assert_equal [ "completed", [ 1000 ], 60, false ],
                  [ lesson.status, @bank.captured.map(&:last), CreditUse.where(lesson: lesson, status: "used").sum(:minutes), UnpaidCharge.exists?(lesson: lesson) ]
+  end
+
+  test "her account is switched off and the distance charge went back: staff read before and after that S$10 can't be charged" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    charge = -> { Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current) }
+    charge_after_all(says: "S$90", then_card: "then the card once the account is on again") do
+      sarah.update!(switched_off_at: Time.current)
+      assert_equal 1000, charge.call.not_charged_cents
+    end
+    assert_equal [ 1000, [], 60 ], [ charge.call.not_charged_cents, @bank.captured, lesson.reserved_credit_minutes ]
   end
 
   # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.
