@@ -38,7 +38,8 @@ module Identity
                       "Finish anything the next page lists, such as a lesson still to come. A coach does that in the app.",
                       "Type #{WORD} and press \"Close my account\". It closes at once." ] },
       does: { title: "What closing does",
-              lines: [ "Your photo, showcase video, WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
+              lines: [ "A student's or parent's unused credit ends, and nothing is paid back. You see how much before you confirm.",
+                       "Your photo, showcase video, WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
                        "If HiCoach still has money to give back to you, your WhatsApp number stays until that is done.",
                        "Your saved card is removed. The records of your payments stay.",
                        *AFTER ] },
@@ -108,6 +109,8 @@ module Identity
     def call(sign_in: nil)
       items = outstanding
       credit = student_side.credit_lines if @ends_credit
+      # Said again at the button: on a phone the credit's own lines are far above it.
+      lost = student_side.lost if @ends_credit
       { title: "Close your account",
         does: { title: "What closing does", lines: does },
         own_events: own_events(sign_in),
@@ -120,7 +123,7 @@ module Identity
                       end),
         confirm: (if items.empty?
                     { word: WORD, label: "Type #{WORD} to confirm", button: "Close my account",
-                      line: "Closing can't be undone.", **(@ends_credit ? { credit: (seen(credit) if credit.any?) } : {}) }
+                      line: lost ? "Closing can't be undone, and you lose #{lost}." : "Closing can't be undone.", **(@ends_credit ? { credit: (seen(credit) if credit.any?) } : {}) }
                   end) }
     end
 

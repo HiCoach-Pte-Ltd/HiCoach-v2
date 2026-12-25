@@ -88,12 +88,14 @@ module Student
       give_credit(sarah, 60, coach_profile: mei, source: "waiver")
       assert_equal [ "30 min of padel credit with Daniel Reyes", "3 h of tennis credit with Daniel Reyes", "1 h of tennis credit with Mei Tan" ]
         .map { "You lose #{_1}. Nothing is paid back." }, lines
+      assert_equal "Closing can't be undone, and you lose 4 h 30 min of credit.", screen.dig(:confirm, :line)
     end
 
     test "with a coach whose account is off, the credit stays on record for staff, and its money with HiCoach" do
       purchase = buy
       daniel.user.update!(switched_off_at: Time.current)
       assert_equal [ "You have 3 h of tennis credit with Daniel Reyes, who can't be booked now. HiCoach's staff look at it and write to you at #{sarah.email}." ], lines
+      assert_equal "Closing can't be undone.", screen.dig(:confirm, :line)
       close
       assert_empty expired(purchase)
       assert_equal 180, purchase.credit_batch.reload.left_minutes

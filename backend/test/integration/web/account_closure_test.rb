@@ -26,6 +26,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Close your HiCoach account"
     assert_equal [ "How to close it", "Sign in", "What closing does", "What HiCoach keeps" ], css_select("h2").map { _1.text.strip }
     assert_includes response.body, "your lessons and money records for 7 years"
+    assert_select "section[aria-labelledby=close-does] p", "A student's or parent's unused credit ends, and nothing is paid back. You see how much before you confirm."
     assert_select "a[href='mailto:hello@hicoach.app']"
 
     # After a slip in the password too, signing in goes on to the page itself.
@@ -146,6 +147,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     get PATH
     assert_select "section[aria-labelledby=close-credit] p", "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back."
     assert_select "h2", text: "Finish these first", count: 0
+    assert_select "form[action='/account/close']", /Closing can't be undone, and you lose 3 h of credit\./
     seen = css_select("form[action='/account/close'] input[name=credit]").sole["value"]
 
     # A page opened before HiCoach showed it, and one read before more credit came.

@@ -581,6 +581,10 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        find.text("Closing can't be undone, and you lose 3 h of credit."),
+        findsOneWidget,
+      );
       await _typeAndClose(t, 'CLOSE');
 
       expect(app.requestsTo('POST', _studentPath).single.data, {

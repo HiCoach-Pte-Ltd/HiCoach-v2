@@ -111,9 +111,15 @@ module Student
     # What becomes of the person's unused credit, a line for each coach and sport. Credit with a coach whose account is
     # off can't be booked, and who gets its money isn't decided: it stays on record for staff to settle (credit_left).
     def credit_lines
-      for_staff, ended = credit_batches.reject { stops?(_1) }.partition { coach_off?(_1) }
-      by_coach(ended).map { |credit| "You lose #{credit}. Nothing is paid back." } +
+      for_staff = credit_batches.select { coach_off?(_1) && !stops?(_1) }
+      by_coach(ending).map { |credit| "You lose #{credit}. Nothing is paid back." } +
         by_coach(for_staff).map { |credit| "You have #{credit}, who can't be booked now. HiCoach's staff look at it and write to you at #{@user.email}." }
+    end
+
+    # "3 h of credit", what closing ends with every coach together. Nil with none.
+    def lost
+      minutes = ending.sum(&:left_minutes)
+      Copy.credits(minutes) if minutes.positive?
     end
 
     # What closing does to a student's or parent's things, for the screen.
@@ -188,6 +194,7 @@ module Student
     end
 
     def credit_batches = @credit_batches ||= self.class.unused(CreditBatch.where(payer_id: @user.id), @now)
+    def ending = credit_batches.reject { coach_off?(_1) }
     def coach_off?(batch) = Identity::Access.refused?(batch.coach_profile.user)
 
     # Staff couldn't write to them about it: there is no address, or Apple may stop passing on email to theirs once closing
@@ -204,8 +211,7 @@ module Student
     # The batches the person read about, inside the closing's locks. They are read again under their own lock: staff extend
     # credit without the coach's.
     def end_credit
-      ids = credit_batches.reject { coach_off?(_1) }.map(&:id)
-      CreditBatch.where(id: ids).order(:id).lock.each do |batch|
+      CreditBatch.where(id: ending.map(&:id)).order(:id).lock.each do |batch|
         batch.update!(given_up_from: batch.expires_on, expires_on: Credits.today(@now) - 1)
         Packages::Earn.expire(batch, now: @now) if batch.package_purchase&.then { _1.paid? && !_1.settled? }
       end

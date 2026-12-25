@@ -32,7 +32,7 @@
     "word": "CLOSE",
     "label": "Type CLOSE to confirm",
     "button": "Close my account",
-    "line": "Closing can't be undone.",
+    "line": "Closing can't be undone, and you lose 3 h of credit.",
     "credit": "3f2a9c0d1b7e4a65"
   }
 }
