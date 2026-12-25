@@ -5,7 +5,8 @@
 #
 # - Notices (the in-app list, push and email records) after 90 days, and every push record, a chat
 #   message's too.
-# - The security log after 1 year: sign-ins (SecurityEvent) and what staff did in the panel (StaffAction).
+# - The security log after 1 year: sign-ins (SecurityEvent) and what staff did in the panel (StaffAction,
+#   and an AccountJoin that moved nothing).
 # - Chat text after 2 years from each message.
 # - A chat's reports and blocks 2 years after the first of its two accounts closes (Joshua, 22 Dec 2026),
 #   never at the closing itself: a person who was reported could close their account to erase the report.
@@ -32,7 +33,7 @@ module Retention
                    .update_all(blocked_by_coach_at: nil, blocked_by_person_at: nil)
     others = in_batches(long_closed_review_reports(now)) + in_batches(long_closed_profile_reports(now))
     sign_ins = in_batches(SecurityEvent.where(created_at: ...now - SECURITY_LOG_FOR))
-    staff_actions = in_batches(StaffAction.where(created_at: ...now - SECURITY_LOG_FOR))
+    staff_actions = [ StaffAction, AccountJoin.where(moved_at: nil) ].sum { |kept| in_batches(kept.where(created_at: ...now - SECURITY_LOG_FOR)) }
     page_visits = in_batches(BookingPageView.where(viewed_at: ...now - PAGE_VISITS_FOR))
     Cleared.new(notices:, pushes:, messages:, chat_reports: reports, chat_blocks: blocks, other_reports: others, sign_ins:, staff_actions:,
                 page_visits:).tap do |cleared|

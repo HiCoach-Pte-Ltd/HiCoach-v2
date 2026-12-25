@@ -12,6 +12,10 @@
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
 
+  <% if AccountJoin.waiting_for(current_user) %>
+    <p class="web-notice"><a href="<%= old_account_page_path %>">Type the code from your earlier email</a> to get your lessons and credit here.</p>
+  <% end %>
+
   <%# The rows the app's Account tab has, with its lines (Student::App::AccountScreen). Each opens its page
       here ("Your card" first, as in the app, while payments are on; Joshua, 21 Dec 2026: a student couldn't
       find where to add a card). %>

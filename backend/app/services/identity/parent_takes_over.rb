@@ -86,7 +86,7 @@ module Identity
         # Closed, switched off or signed out everywhere in the same moment: whoever pressed may not have the account now.
         Access.check!(user)
         raise Access::Refused, SIGNED_OUT unless user.sign_ins_ended_at == signed_in
-        raise Requests::Refused.new("email_taken", TAKEN) if Access.found.where.not(id: user.id).exists?(email: email)
+        raise Requests::Refused.new("email_taken", TAKEN) if taken?(user, email)
 
         was = { email: user.email, name: user.name_needed ? LessonLinks::Create::NEW_STUDENT : user.name, sample: Emails.sample?(user) }
         user.assign_attributes(email: email, password: password, google_uid: nil, apple_uid: nil, v1_google_uid: nil, v1_apple_uid: nil,
@@ -102,6 +102,7 @@ module Identity
         nameless = user.name_needed
         user.update!(name: name, name_needed: false, parent_needed: false, roles: user.roles - [ "student" ] | [ "parent" ])
         Access.sign_out_everywhere!(user, now: Time.current)
+        AccountJoin.email_changed(user, by: user, now: Time.current)
         [ "This is #{name}'s account now, and everyone is signed out.",
           "Sign in with #{email} and the new password to go on.",
           ('Then give your child their name, under "Your children".' if nameless) ].compact.join(" ")
@@ -115,6 +116,11 @@ module Identity
 
       # Somebody signed up with it in the same moment.
       raise Requests::Refused.new("email_taken", TAKEN)
+    end
+
+    # Not by an account that was joined to this one (Admin::OldAccounts): its email was this family's own.
+    def self.taken?(user, email)
+      Access.found.where.not(id: [ user.id, *AccountJoin.moved.where(first: user).pluck(:second_id) ]).exists?(email: email)
     end
 
     # What the student still has outside the login. The login is the parent's by now, so one that fails is reported and stops nothing.
