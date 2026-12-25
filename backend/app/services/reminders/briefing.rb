@@ -57,14 +57,16 @@ module Reminders
       "#{Places::NONE_YET} for #{without.one? ? "the #{Copy.time(without.first.starts_at)} lesson" : count(without.size, 'lesson')}."
     end
 
+    # All the push says, which staff read before it goes (Admin::PhoneNotices).
+    def self.body(items, date, now:) = [ line(items, date, now: now), no_place(items) ].compact.join(". ")
+
     # The briefing's push for date, or nil when nothing is booked then. It says "Tomorrow", so it is useful only
     # until midnight.
     def self.message(coach_profile, date, now:)
       items = items(coach_profile, date)
       return if items.empty?
 
-      body = [ line(items, date, now: now), no_place(items) ].compact.join(". ")
-      Push::Message.new(kind: KIND, title: "Daily briefing", body: body, address: "#{ADDRESS}?date=#{date.iso8601}",
+      Push::Message.new(kind: KIND, title: "Daily briefing", body: body(items, date, now: now), address: "#{ADDRESS}?date=#{date.iso8601}",
                         alarm: true, channel: "reminders", expires_at: date.in_time_zone)
     end
 
