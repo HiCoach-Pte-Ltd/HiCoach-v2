@@ -182,6 +182,97 @@ class PausedTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Saves a card as the page does: the form's setup, Airwallex's form, then the answer.
+  def save_card(fake)
+    post "/account/card/setup", as: :json
+    assert_response :ok
+    intent = response.parsed_body.fetch("intent_id")
+    fake.complete_setup(intent)
+    post "/account/card", params: { intent_id: intent, shown_cents: 8000 }, as: :json
+    assert_response :ok
+  end
+
+  # A lesson of Sarah's on Tue 15 Dec at 10 am, and nothing to pay it with.
+  def booked_without_card
+    users(:sarah_koh).update!(password: "correct-horse")
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+  end
+
+  test "a lesson booked before still gets its card: it can be saved, in the app too, and is held by the next run" do
+    lesson = booked_without_card
+    travel_to t("2026-12-12 08:45")
+    with_payments do |fake|
+      web_sign_in(users(:sarah_koh))
+      headers = auth(:sarah_koh)
+      close
+      get "/home"
+      assert_select ".web-closed", Paused::CARD_BANNER
+      get "/account/card"
+      assert_select "#card-start", "Add a card"
+      post "/api/v1/student/card/setup", headers: headers, as: :json
+      assert_response :ok
+      save_card(fake)
+      assert_empty lesson.card_payments
+      CardHoldsJob.perform_now
+      assert_equal "held", lesson.card_payments.sole.status
+
+      # Nothing waits for a card any more.
+      get "/account/card"
+      assert_select "#card-start", 0
+      post "/account/card/setup", as: :json
+      assert_response :service_unavailable
+      get "/home"
+      assert_select ".web-closed", Paused::BANNER
+    end
+  end
+
+  test "a card for a place in a class can be saved too, and not for a lesson that is only asked for" do
+    sarah = users(:sarah_koh)
+    lesson = booked_without_card
+    lesson.update!(status: "waiting_for_coach")
+    travel_to t("2026-12-12 08:45")
+    with_payments do
+      web_sign_in(sarah)
+      close
+      post "/account/card/setup", as: :json
+      assert_response :service_unavailable
+
+      group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1,
+                                       starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), location_name: "Kallang")
+      group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+      post "/account/card/setup", as: :json
+      assert_response :ok
+    end
+  end
+
+  test "with the cards stopped a saved card holds and pays nothing, the lesson outlives its deadline, and is held once they go on" do
+    sarah = users(:sarah_koh)
+    lesson = booked_without_card
+    taught = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: taught, payer: sarah, amount_cents: 8000, reason: "no_card")
+    travel_to t("2026-12-14 09:00")
+    with_payments do |fake|
+      web_sign_in(sarah)
+      pause = close(cards_stopped: true)
+      get "/account/card"
+      assert_no_match "taken from the card you add", response.body
+      save_card(fake)
+      get "/account/card"
+      assert_select "#card-owed ~ .web-hint", "You can't book another lesson until this is paid. You can pay it once HiCoach is open again."
+      assert_select "form[action='/account/card/pay']", 0
+      travel_to t("2026-12-14 12:00")
+      [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+      assert_equal [ "confirmed", false, [], [] ], [ lesson.reload.status, owed.reload.paid?, fake.held, fake.captured ].map { _1.respond_to?(:to_a) ? _1.to_a : _1 }
+
+      pause.update!(ended_at: Time.current)
+      2.times { CardHoldsJob.perform_now }
+      assert_equal [ "confirmed", [ "held" ] ], [ lesson.reload.status, lesson.card_payments.pluck(:status) ]
+      assert_not owed.reload.paid?, "it is paid by Pay now, as always"
+      get "/account/card"
+      assert_select "form[action='/account/card/pay'] button", "Pay S$80 now"
+    end
+  end
+
   test "a bank's approval that was under way finishes, and what is booked can still be paid for unless cards are stopped" do
     sarah = users(:sarah_koh)
     sarah.update!(password: "correct-horse")
