@@ -111,6 +111,9 @@ module Places
   def self.line(record) = words(record.location_name, record.location_detail)
   def self.words(name, detail) = [ name.presence, detail.presence ].compact.join(" · ").presence
 
+  # Said of a lesson with no place, to the coach and the student.
+  NONE_YET = "No place agreed yet".freeze
+
   # Google's own link format (developers.google.com/maps/documentation/urls): the words to search
   # for and, so the right place opens, Google's id for it. It needs no key and costs nothing.
   def self.maps_url(record)
