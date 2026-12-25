@@ -26,6 +26,26 @@ void main() {
     return false;
   }
 
+  testPhone('the days of the weeks keep apart at 320 px and 2x text', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 700);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await openSchedule(t, scheduleApp());
+    for (final (left, right) in [('15', '16'), ('16', '17'), ('22', '23')]) {
+      expect(
+        t.getRect(find.text(right)).left - t.getRect(find.text(left)).right,
+        greaterThanOrEqualTo(6),
+        reason: '$left beside $right',
+      );
+      expect(
+        t.getRect(find.text(left)).height,
+        t.getRect(find.text(right)).height,
+      );
+    }
+  });
+
   testPhone('the keyboard switches to Day and opens a day from the grid', (
     t,
   ) async {

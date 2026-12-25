@@ -8,7 +8,8 @@ module Coach
     LENGTH = (3..30)
     # The message a coach sends, before the address. True for a coach new to coaching as for one with students.
     INVITE_WORDS = "you can now book lessons with me on HiCoach. Pick a time here:".freeze
-    # A new coach is in Find a coach from the moment they can be booked, which nothing in the set-up said.
+    # A new coach is in Find a coach from the moment they can be booked, which nothing in the set-up said. Only until the
+    # Invite step is done: after that the page is opened to add students.
     FIND_COACH_LINE = "Students who don't know you yet can find you in Find a coach too. You can turn that off in Settings.".freeze
     RESERVED = %w[
       l p explore admin api up coach coaches help about terms privacy login logout signin signup sign-in sign-up
@@ -27,10 +28,11 @@ module Coach
 
     def call
       url = @coach.booking_page_url
+      setup = SetupProgress.new(@coach)
       { slug: @coach.slug, url: url, shown: WebAddress.shown(url),
         message: "Hi, #{INVITE_WORDS} #{WebAddress.shown(url)}",
-        to_book: SetupProgress.new(@coach).to_book,
-        find_coach_line: (FIND_COACH_LINE if Explore::Listed.shown?(@coach, Time.current)) }
+        to_book: setup.to_book,
+        find_coach_line: (FIND_COACH_LINE if !setup.invited? && Explore::Listed.shown?(@coach, Time.current)) }
     end
 
     # Changes the address; the old one is kept. Returns call.

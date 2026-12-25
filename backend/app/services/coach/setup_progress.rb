@@ -50,6 +50,12 @@ module Coach
       call
     end
 
+    # Whether the Invite step is done: the coach shared their page, or has a student or a lesson.
+    def invited?
+      @coach.invite_step_done_at.present? || @coach.invited_students.where.not(sent_at: nil).exists? || @coach.lesson_links.exists? ||
+        @coach.coach_students.exists? || Lesson.where(coach_profile: @coach).exists?
+    end
+
     private
 
     def step(key)
@@ -112,8 +118,7 @@ module Coach
     # Done once the coach has shared their booking page, sent someone their invitation, sent a lesson link
     # or has a student or a lesson. A student only added to the Invite list has heard nothing yet.
     def invite
-      done = @coach.invite_step_done_at.present? || @coach.invited_students.where.not(sent_at: nil).exists? || @coach.lesson_links.exists? ||
-             @coach.coach_students.exists? || Lesson.where(coach_profile: @coach).exists?
+      done = invited?
       waiting = done ? 0 : @coach.invited_students.current(Time.current).count
       line = waiting.zero? ? "Share your booking page" : "#{waiting} #{'student'.pluralize(waiting)} added, not sent yet"
       [ "Invite your students", line, done ]

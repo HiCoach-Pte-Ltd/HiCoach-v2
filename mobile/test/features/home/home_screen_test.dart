@@ -682,8 +682,8 @@ void main() {
     const line = 'S\$228.36 couldn\'t be paid: check your bank account.';
     await appWith(
       home({
-        'money.wallet_cents': 0,
-        'money.can_withdraw': false,
+        // Other money could be withdrawn, but to the same account.
+        'money.can_withdraw': true,
         'money.failed_line': line,
       }),
     ).pump(t);
@@ -1426,8 +1426,8 @@ void main() {
       expect(find.text('Photo and showcase video'), findsOneWidget);
     });
 
-    testPhone('with hours but no rate, Today asks for the rate: students '
-        "can't book yet", (t) async {
+    testPhone('with hours but no rate, Home asks for the rate once: Today '
+        'asks only after Skip in the set-up', (t) async {
       final summary = dayOne();
       summary['setup'] = {
         ...summary['setup'] as Map<String, dynamic>,
@@ -1439,7 +1439,17 @@ void main() {
         },
       };
       await appWith(summary).pump(t);
+      expect(find.text('Rate and packages'), findsOneWidget);
+      expect(find.text('Set your rate so students can book'), findsNothing);
+      expect(find.text('Today'), findsNothing);
+      expect(find.text('Fill your week'), findsNothing);
+      await t.tap(find.text('Rate and packages'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Rate and packages'), findsNothing);
       expect(find.text('Set your rate so students can book'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       expect(find.text('Fill your week'), findsNothing);
       await t.tap(find.text('Set your rate'));
       await t.pumpAndSettle();
