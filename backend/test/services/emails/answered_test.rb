@@ -80,7 +80,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
       Reschedules::Answer.new(request, by: by == marcus ? users(:daniel) : marcus, accept: true, now: Time.current).call
     end
     mails = emails(to: marcus) { ask.(marcus, "2026-12-21") }
-    assert_equal [ "Lesson moved" ], mails.map(&:subject)
+    assert_equal [ "Lesson moved to Mon 21 Dec" ], mails.map(&:subject)
     assert_includes words(mails.first), "Daniel accepted the new time for your lesson: Mon 21 Dec, 10:00 am."
 
     assert_empty(emails(to: users(:daniel)) { ask.(users(:daniel), "2026-12-22") })
@@ -126,7 +126,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
   end
 
   test "an accepted move is emailed when nothing changed since, and a second one alone" do
-    assert_equal [ "Lesson moved" ], after_the_push(marcus, -> { }) { answer("2026-12-21") }.map(&:subject)
+    assert_equal [ "Lesson moved to Mon 21 Dec" ], after_the_push(marcus, -> { }) { answer("2026-12-21") }.map(&:subject)
     mails = after_the_push(marcus, -> { travel(1.minute); answer("2026-12-23") }) { answer("2026-12-22") }
     assert_equal 1, mails.size
     assert_includes words(mails.first), "Wed 23 Dec, 10:00 am"
