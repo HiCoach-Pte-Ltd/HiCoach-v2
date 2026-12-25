@@ -42,7 +42,7 @@ module Admin
       why ? "Not charged: #{why}" : "No money recorded yet"
     end
 
-    def lost?(place) = GroupClassPlace::LOST.include?(place.cancelled_reason)
+    def lost?(place) = place.status == "cancelled" && GroupClassPlace::LOST.include?(place.cancelled_reason)
 
     def standing(place)
       return "Gave the place up late" if place.late?
