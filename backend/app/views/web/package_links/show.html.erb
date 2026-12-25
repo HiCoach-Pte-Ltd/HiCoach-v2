@@ -50,7 +50,10 @@
       <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
       <%= render "web/shared/message_hicoach" %>
     <% elsif @page.paused? %>
-      <div class="web-box"><p role="status"><%= PackageLinks::Page::PAUSED_LINE %></p></div>
+      <%# Not after a press that was refused for it: the reason above says it. %>
+      <% unless flash[:buy_error] == Paused::LINE %>
+        <div class="web-box"><p role="status"><%= PackageLinks::Page::PAUSED_LINE %></p></div>
+      <% end %>
     <% elsif @page.owes? %>
       <div class="web-box">
         <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>

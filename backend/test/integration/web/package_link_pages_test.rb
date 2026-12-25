@@ -46,6 +46,35 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "while HiCoach is closed nothing is bought, and the page comes back with why" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        pause = Pause.create!(reason: "A fault", started_at: Time.current)
+        post "#{path}/buy", params: { auto_renew: "0", shown_cents: "95500" }
+        assert_redirected_to "#{path}?auto_renew=0"
+        follow_redirect!
+        assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+        assert_empty css_select("main [role=status]"), "said once"
+        assert_empty purchases
+
+        pause.update!(ended_at: Time.current)
+        get "#{path}?auto_renew=0"
+        assert_not css_select("input[type=checkbox][name=auto_renew]").sole.key?("checked")
+        post "#{path}/buy", params: { auto_renew: "0", shown_cents: "95500" }
+        assert_equal "paid", purchases.sole.status
+
+        # Pressed twice, the second time as HiCoach closed.
+        Pause.create!(reason: "A fault", started_at: Time.current)
+        post "#{path}/buy", params: { auto_renew: "0", shown_cents: "95500" }
+        follow_redirect!
+        assert_empty css_select("[role=alert]")
+        assert_equal 1, purchases.count
+      end
+    end
+  end
+
   # The sample data already keeps 3 h of Lisa's credit for lessons to come; each test books 2 h more.
   test "a package that pays for lessons already booked says how much of it went there" do
     at_sample_time do
