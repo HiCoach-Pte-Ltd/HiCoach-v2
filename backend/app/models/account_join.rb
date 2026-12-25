@@ -22,7 +22,8 @@ class AccountJoin < ApplicationRecord
   # changed since (email_changed).
   def self.into(user) = moved.where(second: user, stopped_at: nil).order(:moved_at).last&.first&.then { _1 unless Identity::Access.refused?(_1) }
 
-  # The account's email was changed by staff (Admin::EmailChanges). A code typed before moves nothing any more, and a finished join no longer tells the old sign-in how the account opens.
+  # The account's email was changed, by staff (Admin::EmailChanges) or by a parent (Identity::ParentTakesOver). A code
+  # typed before moves nothing any more, and a finished join no longer tells the old sign-in how the account opens.
   def self.email_changed(user, by:, now:)
     self.open.where(first: user).or(self.open.where(second: user)).update_all(stopped_at: now, ended_by_id: by.id)
     moved.where(first: user, stopped_at: nil).update_all(stopped_at: now)

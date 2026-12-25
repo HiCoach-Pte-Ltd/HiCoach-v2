@@ -23,6 +23,31 @@ class LandingTogetherTest < ActiveSupport::TestCase
   end
   def move(join) = perform_enqueued_jobs { Admin::OldAccounts.move!(join.reload, by: @sam, now: Time.current) }
 
+  def parent_takes(user, may)
+    user.reload.update!(parent_needed: true)
+    perform_enqueued_jobs { Identity::ParentTakesOver.ask(user, may) }
+    code = ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/]
+    Identity::ParentTakesOver.call(user, email: may, code: code, name: "May Moh", adult: true, password: "tennis-on-sunday", place: "web")
+  end
+
+  # P49 with Q87
+  test "once a parent took either account over, a code typed before moves nothing" do
+    [ @lisa, @new ].each_with_index do |user, n|
+      join = ready
+      parent_takes(user, "may#{n}@example.sg")
+      assert_raises(Admin::Refused) { Admin::OldAccounts.move!(join.reload, by: @sam, now: Time.current) }
+      assert_equal "may#{n}@example.sg", user.reload.email
+    end
+  end
+
+  test "after a join, the old sign-in reads which email opens the account only until a parent takes it over" do
+    move(ready)
+    said = -> { assert_raises(Identity::Access::Refused) { Identity::SocialLogin.google({ uid: "g-old", email: "lisa.old@example.sg", name: "Lisa", hd: "example.sg" }, adult: true) }.message }
+    assert_includes said.call, "l...@example.sg"
+    parent_takes(@lisa, "may@example.sg")
+    assert_equal Identity::Access::CLOSED, said.call
+  end
+
   # P49 with P54
   test "once staff changed either email, a code typed before moves nothing" do
     [ @lisa, @new ].each_with_index do |user, n|

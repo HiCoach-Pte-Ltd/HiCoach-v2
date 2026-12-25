@@ -102,6 +102,7 @@ module Identity
         nameless = user.name_needed
         user.update!(name: name, name_needed: false, parent_needed: false, roles: user.roles - [ "student" ] | [ "parent" ])
         Access.sign_out_everywhere!(user, now: Time.current)
+        AccountJoin.email_changed(user, by: user, now: Time.current)
         [ "This is #{name}'s account now, and everyone is signed out.",
           "Sign in with #{email} and the new password to go on.",
           ('Then give your child their name, under "Your children".' if nameless) ].compact.join(" ")
