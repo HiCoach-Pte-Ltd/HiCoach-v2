@@ -11,8 +11,8 @@ module AppVersion
          "Coaches can open coach.hicoach.app on a newer phone or a computer.".freeze
   # The store links are the live listings, the ones hicoach.app offers (Student::AppOffer).
   STORES = {
-    "ios" => { phones: "iPhones", button_label: "Update on the App Store", store_url: Student::AppOffer::APP_STORE_URL },
-    "android" => { phones: "Android phones", button_label: "Update on Google Play", store_url: Student::AppOffer::PLAY_URL }
+    "ios" => { phones: "iPhones", store: "the App Store", button_label: "Update on the App Store", store_url: Student::AppOffer::APP_STORE_URL },
+    "android" => { phones: "Android phones", store: "Google Play", button_label: "Update on Google Play", store_url: Student::AppOffer::PLAY_URL }
   }.freeze
   # A version name as the stores take it: numbers and dots ("2.1.0").
   NAME = /\A\d+(\.\d+)*\z/
