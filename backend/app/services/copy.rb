@@ -400,6 +400,12 @@ module Copy
 
   # Children (spec, "Parents and children", 9 Dec 2026).
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  # A weekly request for a time something else weekly of the coach's has in later weeks (book_weekly_taken).
+  def self.book_weekly_taken(starts_at)
+    "This coach already has a weekly lesson or class on #{starts_at.in_time_zone.strftime('%As')} at #{time(starts_at)}, so yours can't repeat every week. " \
+      "Turn off \"Repeat every week\" to book it once, or pick another time."
+  end
+
   # The other parent already asked for that time for the same child (book_asked_already).
   def self.other_parent_asked(parent, child)
     "#{first_name(parent)} already asked for that time for #{child}. It is on Home, under \"Waiting for your coach\"."

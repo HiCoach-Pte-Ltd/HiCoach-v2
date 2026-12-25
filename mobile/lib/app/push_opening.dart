@@ -26,7 +26,9 @@ import '../features/settings/coach_reviews.dart';
 import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/settings_controller.dart';
 import '../features/settings/promo_codes.dart';
-import '../features/setup/setup_controller.dart' show weeklyHoursProvider;
+import '../features/setup/media_controller.dart';
+import '../features/setup/setup_controller.dart'
+    show setupProvider, weeklyHoursProvider;
 import '../features/student_holiday/student_holiday_controller.dart';
 import '../features/student_side/follows_others.dart';
 import '../features/student_side/student_chat_controller.dart';
@@ -141,7 +143,9 @@ void readAfterLostAnswer(ProviderContainer app) {
       ..invalidate(coachHolidaysProvider)
       ..invalidate(studentHolidaysProvider)
       ..invalidate(promoCodesProvider)
-      ..invalidate(notificationSettingsProvider);
+      ..invalidate(notificationSettingsProvider)
+      ..invalidate(mediaProvider)
+      ..invalidate(setupProvider);
   }
 }
 
