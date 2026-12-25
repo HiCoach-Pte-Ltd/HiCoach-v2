@@ -94,7 +94,7 @@ module Emails
       return Emails.reminds?(notification.user) if notification.kind == Payments::CardStopped::KIND
       return MovedCredit.wanted?(notification) if notification.kind == MovedCredit::KIND
 
-      about = UrgentClass::KINDS.include?(notification.kind) ? UrgentClass.place(notification) : notification.lesson
+      about = notification.lesson || UrgentClass.place(notification)
       user = notification.user
       (KINDS + UrgentClass::KINDS).include?(notification.kind) && about.present? && user.id == about.payer_id &&
         Emails.reminds?(user)
@@ -113,7 +113,8 @@ module Emails
       case notification.kind
       when "lesson_needs_approval", "lesson_hold_lost" then !needs_money?(notification.lesson, now)
       when "lesson_card_missing"
-        Lesson.where(id: notification.data["lessons"]&.pluck("id") || notification.lesson_id).none? { needs_money?(_1, now) }
+        asks = notification.data["lessons"] || [ { "id" => notification.lesson_id, "place_id" => notification.data["place_id"] } ]
+        asks.none? { ask_open?(_1, now) }
       when "lesson_unpaid" then notification.lesson&.unpaid_charge&.paid? || false
       when Payments::CardStopped::KIND then UrgentCard.settled?(notification, now)
       when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
@@ -128,6 +129,9 @@ module Emails
       lesson&.status == "confirmed" && lesson.ends_at > now && !lesson.card_payments.exists?(status: %w[held charged]) &&
         Lessons::Payment.new(lesson, now: now).card_cents.positive?
     end
+
+    # Whether one lesson or place of a lesson_card_missing notice still needs its card.
+    def self.ask_open?(ask, now) = needs_money?(Lesson.find_by(id: ask["id"]), now) || UrgentClass.needs_money?(GroupClassPlace.find_by(id: ask["place_id"]), now)
 
     # The same package was bought after the notice, as Home asks before it offers it again (Student::Home).
     def self.bought_since?(notification)
@@ -291,6 +295,7 @@ module Emails
     # Payments::CardGrace: no card saved, one that didn't move from the old app, or one that moved and was declined.
     def card_missing
       return cards_missing if @data["lessons"]
+      return place_card_missing if @data["place_id"]
       return pay_now if @data["pay_now"]
 
       why, card, button = why_card
@@ -300,22 +305,44 @@ module Emails
                   button: button, url: WebAddress.url("account/card"))
     end
 
+    # The same for a place in a group class.
+    def place_card_missing
+      place = GroupClassPlace.find(@data["place_id"])
+      why, card, button = why_card
+      Message.new(subject: "Add #{card} to keep #{Emails.whose(place.learner, @notification.user)} place in the class on #{Copy.day(place.starts_at)}",
+                  lines: [ "#{why}, so the payment for #{place_name(place)} can't be held yet.",
+                           "Add #{card} #{passed?(@data) ? 'now' : "by #{Copy.day_time(add_by(@data))}"}, or the place is given up." ],
+                  button: button, url: WebAddress.url("account/card"))
+    end
+
+    # "your place in Beginners' clinic with Daniel on Tue 22 Dec, 8:00 am"
+    def place_name(place)
+      "#{Emails.whose(place.learner, @notification.user)} place in #{place.group_class.shown_title} " \
+        "with #{Copy.first_name(place.coach_profile.user.name)} on #{Copy.day_time(place.starts_at)}"
+    end
+
     # What is wrong with the card, what to add, and the button's words.
     def why_card
       @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
                           [ no_card, "your card", "Add your card" ]
     end
 
-    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it. One that
+    # The same for several lessons and places at once: each with the time it needs the card by, or what is taken for it. One that
     # has its money or was cancelled since is left out.
     def cards_missing
       lessons = Lesson.where(id: @data["lessons"].pluck("id")).includes(:learner, coach_profile: :user).index_by(&:id)
-      asks = @data["lessons"].select { self.class.needs_money?(lessons[_1["id"]], Time.current) }.presence || @data["lessons"]
+      places = GroupClassPlace.where(id: @data["lessons"].pluck("place_id")).includes(:learner, group_class: { coach_profile: :user }).index_by(&:id)
+      asks = @data["lessons"].select { self.class.ask_open?(_1, Time.current) }.presence || @data["lessons"]
       one = asks.one?
+      noun = asks.any? { _1["place_id"] } ? "booking" : "lesson"
       why, card, button = why_card
-      Message.new(subject: "Add #{card} for #{asks.size} #{one ? 'lesson' : 'lessons'}",
-                  lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
-                           *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
+      Message.new(subject: "Add #{card} for #{asks.size} #{noun.pluralize(asks.size)}",
+                  lines: [ "#{why}. #{one ? "This #{noun} needs" : "These #{noun}s need"} #{@data['declined'] ? 'another one' : 'one'}:",
+                           *asks.filter_map { |ask|
+                             if (lesson = lessons[ask["id"]]) then lesson_needs_card(lesson, ask)
+                             elsif (place = places[ask["place_id"]]) then "#{place_name(place).upcase_first} is given up #{unless_by(ask)}."
+                             end
+                           } ],
                   button: button, url: WebAddress.url("account/card"))
     end
 
@@ -338,9 +365,10 @@ module Emails
       name = "#{whose} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
       return "#{name} goes ahead, and #{Copy.money(ask.fetch('amount_cents'))} is taken when it ends." if ask["pay_now"]
 
-      by = passed?(ask) ? "unless you add a card now" : "if there is no card by #{Copy.day_time(add_by(ask))}"
-      "#{name} is cancelled #{by}."
+      "#{name} is cancelled #{unless_by(ask)}."
     end
+
+    def unless_by(ask) = passed?(ask) ? "unless you add a card now" : "if there is no card by #{Copy.day_time(add_by(ask))}"
 
     def add_by(ask) = Time.zone.parse(ask.fetch("add_by"))
     # An email can go hours late, and a lesson is cancelled some minutes after its time.

@@ -45,7 +45,8 @@
 # - Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals), so
 #   none that was approved is cancelled or let go because the message about it was lost.
 #
-# Places in group classes have their own job (ClassPaymentsJob).
+# Places in group classes have their own job (ClassPaymentsJob). Only a missing card is asked for here, so that one
+# notice names the lessons and the places.
 #
 # When Airwallex can't be reached, a release is left for the next run. A lesson or a hold that fails for another
 # reason is reported and left for the next run, and the rest go on. A run that finishes is
@@ -149,7 +150,8 @@ class CardHoldsJob < ApplicationJob
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
     end
-    needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
+    all = needs_card.compact.merge(Payments::CardGrace.places(now))
+    all.group_by { |booking, _| booking.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
   # When a lesson with nothing held is cancelled.
