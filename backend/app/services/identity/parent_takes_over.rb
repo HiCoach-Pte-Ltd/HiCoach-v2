@@ -77,7 +77,8 @@ module Identity
         # Not a code for a Google or Apple sign-in: SignInCode.finish locks the login first, and with nothing kept to link
         # that code opens nothing any more.
         EmailCode.where(email: EmailCodes.normal(user.email), purpose: PasswordReset::PURPOSE).delete_all
-        next unless user.lock!.parent_needed
+        # Closed or switched off in the same moment: it changes hands no more.
+        next if !user.lock!.parent_needed || Access.refused?(user)
         raise Requests::Refused.new("email_taken", TAKEN) if Access.found.where.not(id: user.id).exists?(email: email)
 
         was = { email: user.email, name: user.name_needed ? LessonLinks::Create::NEW_STUDENT : user.name, sample: Emails.sample?(user) }

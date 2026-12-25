@@ -93,6 +93,31 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
     end
   end
 
+  { closed_at: "closed", switched_off_at: "switched off" }.each do |column, how|
+    test "the account is #{how} in that moment: it stays as it was, and nobody is told that it is the parent's" do
+      shut = Queue.new
+      go = gate
+      shutting = on_its_own_connection do
+        user = User.find(@user.id)
+        user.with_lock("FOR NO KEY UPDATE") do
+          Identity::Access.shut!(user, column, now: Time.current)
+          shut << true
+          go.pop
+        end
+      end
+      assert shut.pop(timeout: 5), "the account was never #{how}"
+      notice = :none_yet
+      parent = on_its_own_connection { notice = take_over }
+      wait_until("the parent waits") { waiting.positive? }
+      go << true
+      assert_equal [ :done, :done ], [ shutting, parent ].map { _1.join(15)&.value }
+
+      assert_nil notice
+      assert_equal [ OLD, "Tom Lock", true, [ "student" ] ], @user.reload.slice(:email, :name, :parent_needed, :roles).values
+      assert_not SecurityEvent.exists?(user_id: @user.id, way: "parent")
+    end
+  end
+
   test "the parent presses twice: the second finds the code used, and the login is taken over once" do
     code_used = Queue.new
     go = gate
