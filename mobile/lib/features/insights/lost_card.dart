@@ -173,8 +173,9 @@ class _Bars extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final most = months.fold(1, (max, m) => math.max(max, m.cents));
-    // About six labels at most, always the last.
-    final step = math.max(1, (months.length / 6).ceil());
+    // About six labels at most, three with large text, always the last.
+    final labels = HcLayout.largeTextOf(context) ? 3 : 6;
+    final step = math.max(1, (months.length / labels).ceil());
     final labelHeight = 16 * HcLayout.textSizeOf(context);
 
     Widget bar(int cents, Color color) => FractionallySizedBox(

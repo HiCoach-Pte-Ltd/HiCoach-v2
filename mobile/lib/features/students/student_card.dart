@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart' show openChat;
 import 'student_page_controller.dart';
 import 'students_controller.dart';
@@ -103,7 +104,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              HcWholeWords(
                 s.name,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
