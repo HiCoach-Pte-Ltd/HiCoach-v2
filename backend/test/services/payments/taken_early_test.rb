@@ -859,8 +859,6 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     "the coach didn't come" => lambda { |t|
       t.travel_to t.lesson.starts_at + 12.minutes
       t.assert_includes Student::NoShowPage.new(Lesson.find(t.lesson.id), t.sarah).intro_lines, "HI80 paid part of that credit, so it still counts as used."
-      # Another parent, who doesn't pay, reads nothing about the code.
-      t.assert_no_match(/HI80/, Student::NoShowPage.new(Lesson.find(t.lesson.id), t.users(:lisa)).intro_lines.join(" "))
       NoShows::Report.new(t.sarah, Lesson.find(t.lesson.id), now: Time.current).call
       NoShows::Answer.new(Lesson.find(t.lesson.id), agree: true, now: Time.current, by: t.daniel.user).call
     },
@@ -889,6 +887,20 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
       assert_equal [ [ 60 ], true ], [ batches.map(&:second), code_used? ]
       assert_match(/came back as credit with Daniel\.\z/, refused(code))
       assert_includes page.intro, STAYS_USED
+    end
+  end
+
+  test "only the parent who pays reads about HiCoach's code before the lesson is cancelled or the coach reported" do
+    booked_with_code
+    GuardianLink.create!(parent: users(:lisa), learner: lesson.learner)
+    read = lambda do |user|
+      early = Lesson.find(lesson.id)
+      [ Student::CancelPage.new(early, scope: "this_lesson", now: Time.current, user: user), Student::NoShowPage.new(early, user) ].map { _1.intro_lines.join(" ") }
+    end
+    read.(sarah).each { assert_includes _1, "HI80 paid part of that credit, so it still counts as used." }
+    read.(users(:lisa)).each do |words|
+      assert_includes words, "comes back as 1 h of credit"
+      assert_no_match(/HI80/, words)
     end
   end
 
