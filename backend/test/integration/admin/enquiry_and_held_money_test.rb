@@ -53,6 +53,23 @@ class AdminEnquiryAndHeldMoneyTest < ActionDispatch::IntegrationTest
     assert_not_includes reads("/admin/disputes/#{dispute.id}/refunds"), "HiCoach still holds"
   end
 
+  test "S$10 that paid for nothing, given back at Airwallex and marked settled before HiCoach heard of the enquiry: staff read not to tick it" do
+    left = LeftOverPayment.create!(card_payment: @payment, amount_cents: 1000, why: LeftOverPayment::CHANGED)
+    made = @bank.refund_in_web_app("int_1", 1000)
+    travel 3.minutes
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    sign_in_approver
+    warning = "S$10 of this payment paid for nothing and was settled by hand. It was never on the wallet. Don't tick the refund that settled it, if it is here."
+    said = reads("/admin/disputes/#{dispute.id}/refunds")
+    assert_includes said, made
+    assert_not_includes said, "paid for nothing"
+    left.settle(by: users(:nina))
+    said = reads("/admin/disputes/#{dispute.id}/refunds")
+    assert_includes said, made
+    assert_includes said, warning
+    assert_equal @before, wallet
+  end
+
   test "the S$10 for the distance couldn't be sent back: S$5 refunded for the enquiry leaves the coach's money alone, and S$5 is still hers" do
     LeftOverPayment.create!(card_payment: @payment, amount_cents: 1000, why: LeftOverPayment::DISTANCE,
                             card_refund: @payment.card_refunds.create!(amount_cents: 1000, status: "failed", failure_reason: "Airwallex said no", airwallex_id: "rfd_1"))
