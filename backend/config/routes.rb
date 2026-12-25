@@ -535,6 +535,7 @@ Rails.application.routes.draw do
       resources :old_app_refunds, only: %i[create destroy]
       resources :left_over_payments, only: [] do
         post :settle, on: :member
+        delete :settle, on: :member, action: :unsettle
         post :refund_again, on: :member
       end
       resources :disputes, only: :index do

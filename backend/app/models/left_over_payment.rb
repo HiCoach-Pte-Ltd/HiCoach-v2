@@ -121,6 +121,32 @@ class LeftOverPayment < ApplicationRecord
   # had: what the bank had.
   def list_again(had, _because = nil) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
 
+  # Staff marked it settled by mistake, on the wrong line say: it is on the list again, and goes back to the card or pays
+  # what is owed as if it had never been marked. The payment is locked first, as a dispute and PlaceMoneyBack lock it,
+  # and then what is owed, as staff who mark it paid do (Payments::Unpaid.mark_paid).
+  def unsettle
+    card_payment.with_lock do
+      lock!
+      card_payment.subject.unpaid_charge&.lock!
+      raise Admin::Refused, "This isn't settled any more." unless settled?
+      if (why_not = why_not_take_back)
+        raise Admin::Refused, why_not
+      end
+
+      update!(settled_at: nil, settled_by: nil)
+    end
+  end
+
+  # Why "Settled" can't be taken back, for staff. What came off the coach for a dispute was worked out with this money as
+  # given back. And what is marked as paid to HiCoach can be this very money: it would go to the card as well.
+  def why_not_take_back
+    name = card_payment.payer.name
+    if card_payment.card_disputes.any? then "#{name}'s bank has asked about this payment, so \"Settled\" can't be taken back here. Tell Joshua."
+    elsif card_payment.subject.unpaid_charge&.paid_to == "hicoach"
+      "What #{name} owed for this #{card_payment.noun} is marked as paid to HiCoach, so \"Settled\" can't be taken back here. Tell Joshua."
+    end
+  end
+
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   # cents: what the page said is to settle. More or less than that by now is refused.
   def settle(by:, cents: nil)

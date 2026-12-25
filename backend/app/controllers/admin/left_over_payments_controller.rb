@@ -23,6 +23,23 @@ module Admin
       redirect_to admin_unpaid_lessons_path, alert: e.message
     end
 
+    # DELETE /left_over_payments/:id/settle: marked by mistake. It can go back to the card by itself after this (PlaceMoneyBack).
+    # Who did it is kept on the Staff page.
+    def unsettle
+      return redirect_to(admin_unpaid_lessons_path, alert: "Only staff named to approve payouts can mark this.") unless StaffMember.approves_payouts?(current_staff)
+
+      left = LeftOverPayment.find(params[:id])
+      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.still_cents)}"
+      LeftOverPayment.transaction do
+        by, at = left.settled_by&.name, left.settled_at
+        left.unsettle
+        keep_action("Took back \"Settled\" on #{money}, marked by #{by || 'someone'} on #{sg_time(at)}")
+      end
+      redirect_to admin_unpaid_lessons_path, notice: "#{money} is to settle again."
+    rescue Refused => e
+      redirect_to admin_unpaid_lessons_path, alert: e.message
+    end
+
     # POST /left_over_payments/:id/refund_again: a refund that didn't go through.
     def refund_again
       left = LeftOverPayment.where.not(card_refund_id: nil).find(params[:id])
