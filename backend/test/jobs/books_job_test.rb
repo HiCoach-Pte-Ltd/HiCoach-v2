@@ -281,6 +281,14 @@ class BooksJobTest < ActiveSupport::TestCase
     [ "a refund of S$5.00", "a payout of S$25.00", "a deposit of S$1000.00" ].each { assert_includes said, "Airwallex has #{_1} that HiCoach doesn't have" }
   end
 
+  test "of many differences the first 20 are written out, and every refund" do
+    airwallex_has line, *(1..22).map { line("dep_#{_1}", type: "DEPOSIT", cents: 100) }, *(1..25).map { line("rfd_9#{_1}", type: "REFUND", cents: -500) }
+    on 17
+    said = told
+    assert_equal 25, said.scan("a refund of S$5.00").size
+    assert_match(/\. and 2 more\z/, said)
+  end
+
   # Sarah's payment for a place in a class of Daniel's that ended at 11 am on Tue 15 Dec, S$50.
   def class_payment
     group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1,

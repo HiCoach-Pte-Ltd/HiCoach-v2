@@ -180,6 +180,29 @@ void main() {
     expect(brokenWords(t), isEmpty);
   });
 
+  testWidgets('its letters keep apart over the squares of "Busy and empty '
+      'hours" at 320 px and 2x text', (t) async {
+    await t.runAsync(loadAppFonts);
+    await t.pumpWidget(
+      wrap(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(width: 166, child: HcWeekdayHeads.letters()),
+          ),
+        ),
+      ),
+    );
+    for (final w in t.renderObjectList<RenderParagraph>(
+      find.byType(RichText),
+    )) {
+      expect(
+        w.size.width - w.getMaxIntrinsicWidth(double.infinity),
+        greaterThan(3),
+      );
+    }
+  });
+
   testWidgets('a tap picks a day; a day off cannot be picked', (t) async {
     final picked = <int>[];
     await t.pumpWidget(

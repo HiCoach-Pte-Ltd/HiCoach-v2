@@ -631,7 +631,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
                         charged_cents: 8000, intent_id: "int_1", settled_at: t("2026-12-12 12:05"))
     disagreement
     assert_includes page, "look in Airwallex's web app whether somebody already did it there"
-    made = Payments::RefundMade.new(refund: Payments::Refund.of(id: "rfd_web", state: "ACCEPTED"), request_id: "web", amount_cents: 4000, made_at: t("2026-12-12 13:00"))
+    made = Payments::RefundMade.new(refund: Payments::Refund.of(id: "rfd_web", state: "ACCEPTED"), request_id: "web", amount_cents: 4000, made_at: t("2026-12-12 13:00"), intent_id: "int_web")
     with_payments do |fake|
       fake.stub(:refunds_of, [ made ]) do
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows half.", by_hand_cents: "0" }

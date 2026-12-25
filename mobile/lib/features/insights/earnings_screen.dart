@@ -322,6 +322,8 @@ class _MonthsCard extends StatelessWidget {
   final EarningsTrend trend;
   final AverageMonth? average;
 
+  static const _averageTitle = 'Average of full months';
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -335,6 +337,8 @@ class _MonthsCard extends StatelessWidget {
       padding: EdgeInsets.only(top: HiCoachShape.space8, left: first ? 0 : gap),
       child: child,
     );
+    String spoken(({String label, List<String> values}) row, int i) =>
+        '${row.label}, ${a!.columns[i]}: ${SgFormat.spoken(row.values[i])}';
     return EarningsCard(
       title: 'Month by month',
       children: [
@@ -344,33 +348,35 @@ class _MonthsCard extends StatelessWidget {
           const SizedBox(height: HiCoachShape.space8),
           Divider(color: c.line),
           // With large text a table's figures leave the labels a column too
-          // narrow for a word: each row puts its figures under its label
-          // when both don't fit.
+          // narrow for a word: each figure gets a line of its own under the
+          // row's label, with the months it counts beside it.
           if (HcLayout.largeTextOf(context))
             Column(
               key: const ValueKey('average-month'),
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (label, style, values) in [
-                  (
-                    'Average month',
-                    grey,
-                    [for (final column in a.columns) Text(column, style: grey)],
-                  ),
-                  for (final row in a.rows)
-                    (
+                const SizedBox(height: HiCoachShape.space8),
+                Text(_averageTitle, style: grey),
+                for (final row in a.rows) ...[
+                  const SizedBox(height: HiCoachShape.space12),
+                  // Said with each of its figures instead.
+                  ExcludeSemantics(
+                    child: Text(
                       row.label,
-                      HiCoachText.label.copyWith(color: c.ink),
-                      [for (final value in row.values) EarningsNumber(value)],
-                    ),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(top: HiCoachShape.space8),
-                    child: HcLabelAndValue(
-                      label: Text(label, style: style),
-                      // Several figures wrap rather than run off the edge.
-                      value: Wrap(spacing: gap, children: values),
+                      style: HiCoachText.label.copyWith(color: c.ink),
                     ),
                   ),
+                  for (final (i, value) in row.values.indexed)
+                    Semantics(
+                      container: true,
+                      label: spoken(row, i),
+                      excludeSemantics: true,
+                      child: HcLabelAndValue(
+                        label: Text(a.columns[i], style: grey),
+                        value: EarningsNumber(value),
+                      ),
+                    ),
+                ],
               ],
             )
           else
@@ -382,7 +388,7 @@ class _MonthsCard extends StatelessWidget {
               children: [
                 TableRow(
                   children: [
-                    cell(Text('Average month', style: grey), first: true),
+                    cell(Text(_averageTitle, style: grey), first: true),
                     for (final column in a.columns)
                       cell(
                         Text(column, style: grey, textAlign: TextAlign.right),
@@ -406,9 +412,7 @@ class _MonthsCard extends StatelessWidget {
                         cell(
                           Semantics(
                             container: true,
-                            label:
-                                '${row.label}, ${a.columns[i]}: '
-                                '${SgFormat.spoken(value)}',
+                            label: spoken(row, i),
                             excludeSemantics: true,
                             child: EarningsNumber(value),
                           ),
