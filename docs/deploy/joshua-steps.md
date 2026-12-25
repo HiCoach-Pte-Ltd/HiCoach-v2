@@ -8,7 +8,7 @@
 2. Row 2: email 2 to Airwallex, the written yes (5 minutes). The other four emails can wait a day.
 3. Row 3: only V, steps 1 to 3, how much email Amazon lets HiCoach send (5 minutes).
 4. Row 5: is HiCoach registered on Android? (2 minutes)
-5. The message to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md) (5 minutes).
+5. The two messages to whoever runs the old app: Q76 in [decisions-to-check.md](../decisions-to-check.md), and "Number 1, to send" in S below (5 minutes).
 6. Row 4: Google's check of the name and logo (5 minutes).
 
 **What has to be right before anybody pays** is on one short page: [before-anybody-pays.md](before-anybody-pays.md). Read it before row 17.
@@ -27,7 +27,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody. Then [**V2**](#v2-does-amazon-tell-us-when-an-email-cant-be-delivered-5-minutes-on-a-computer), on a computer: hearing of a wrong address | Sign-in codes on the night | 25 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
 | 4 | [**E**](#e-google-calendar-20-minutes-then-googles-review), item 4: Google's check of the name and logo | Row 29 | 5 minutes | Google, 2 to 3 working days | Nothing | Live |
 | 5 | [**O**, "Before anything else"](#before-anything-else-is-hicoach-registered-on-android-2-minutes-any-day-best-this-week): is HiCoach registered on Android? | Installing HiCoach on Android phones, today's app too | 2 minutes | Nothing, if it says "Registered". If not: not known | Nothing | Live |
-| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "Put them all in" of 24 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, the email test (V2), and Q75 and Q76 for the night. **Q76 has a message to send to whoever runs the old app: send it now** | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
+| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "Put them all in" of 24 and 25 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, Q71, "First morning", the email test (V2), and Q75 and Q76 for the night. **Send whoever runs the old app two messages now:** the one under Q76, and "Number 1, to send" in [S](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18). **Then read the texts to approve** on the page "HiCoach decisions explained": none goes on hicoach.app before you have read its words, and rows 13 and 20 wait for them | Rows 12 to 15, 20 and 26 | 15 minutes, and the texts | Claude, who builds what you chose. Whoever runs the old app | Nothing | All three |
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Nothing | Website |
@@ -35,23 +35,23 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
 | 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
 | | **Once your answers are in** | | | | | |
-| 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | The sentence about crash reports on hicoach.app/privacy, for items 6 and 7. You said yes to its words on 24 Dec (Q23), and it isn't there yet. The live half of item 6 needs row 15 | Live |
+| 13 | [**N**](#n-crash-reports-set-up-sentry-20-minutes-once-before-launch): crash reports. Items 1 to 5 can go today | You hear when something breaks | 20 minutes | Nothing | The sentence about crash reports on hicoach.app/privacy, for items 6 and 7. You said yes to it on 24 Dec (Q23). It goes there once you have read the texts (row 6). The live half of item 6 needs row 15 | Live |
 | 14 | [**P**](#p-ending-sign-in-with-apple-when-an-account-closes-apples-key-15-minutes-before-the-store-release): Apple's key for closed accounts | One of Apple's demands, before row 20 | 15 minutes | Nothing | Claude's line in the list of what is kept (Q9, your yes of 24 Dec). The live half, at its end, needs row 15 | Live |
 | | **Once Airwallex has approved the account** | | | | | |
 | 15 | [**U**](#u-the-real-airwallex-key-which-boxes-to-tick-10-minutes-just-before-livemd-asks-for-it), then [live.md](live.md), steps 1 to 4: make the live server, jobs off. **Costs start here** | Everything below | 1 hour | About 1½ hours, and Claude's pull request | Airwallex's approval in row 1, not the cards. And row 6 | Live |
-| 16 | Rehearse the night on the empty live server, with Claude. **The old app isn't touched.** The list is in [cutover.md, "The rehearsal, in clicks"](cutover.md#the-rehearsal-in-clicks), and only that one. With it [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 2, 3 and 9. Try 1 does stop the old app, so it has an evening of its own. **Look first whether the key at Amazon still works: H, "The key has an end date"** | A date for the night | An evening | Copying, up to an hour | Row 15 | Move |
+| 16 | Rehearse the night on the empty live server, with Claude. **The old app isn't touched.** The list is in [cutover.md, "The rehearsal, in clicks"](cutover.md#the-rehearsal-in-clicks), and only that one. With it [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 2, 3 and 9. Try 1 does stop the old app, so it has an evening of its own, at the latest a week before the night. **Look first whether the key at Amazon still works: H, "The key has an end date"** | A date for the night | An evening | Copying, up to an hour | Row 15 | Move |
 | 17 | [live.md](live.md), steps 5 to 8: hicoach.app moves, jobs on. Then [**W**](#w-switch-paynow-on-for-hicoachapp-10-minutes-after-livemd-step-6), PayNow | Row 20 | 55 minutes | About 40 minutes in all | Rows 2 (Airwallex's answers to emails 1 to 3), 3, 10 and 16 (with its people emptied again), and the list of offensive words you approved (Q1). From here on a real card can be charged: [before-anybody-pays.md](before-anybody-pays.md) | Live |
 | 18 | [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 4 to 7: the jobs, going back a version, one real card, one real payout | Knowing that cards and payouts work before the night | 1 hour, over some days | The payout: the Sunday after a test lesson | Row 17 | Live |
 | 19 | [**R**](#r-coaches-photos-and-videos-a-read-only-key-to-v1s-storage-20-minutes-a-week-or-more-before-the-night): the coaches' photos and videos | Coaches don't add them again | 20 minutes | Nothing | Row 15, and a rehearsal copy with the import run on it | Move |
-| 20 | [**O**](#o-the-store-release-of-v2-about-1-hour-of-forms-then-the-stores-reviews): send the app to both stores, and hold the release | The night | 1 hour | **Apple: half within 24 hours, 9 out of 10 within 48. Google: up to 7 days, sometimes longer** | Rows 2, 5, 6 (P38), 7, 12, 14 and 17, and the words you agreed to on 24 Dec (Q23 and P39) on hicoach.app. They aren't there yet. Row 13 too, if crash reports go into this first version | Live |
+| 20 | [**O**](#o-the-store-release-of-v2-about-1-hour-of-forms-then-the-stores-reviews): send the app to both stores, and hold the release | The night | 1 hour | **Apple: half within 24 hours, 9 out of 10 within 48. Google: up to 7 days, sometimes longer** | Rows 2, 5, 6 (P38), 7, 12, 14 and 17, and the words you agreed to on 24 Dec (Q23 and P39) on hicoach.app. They aren't there yet: they wait until you have read them (row 6). Row 13 too, if crash reports go into this first version | Live |
 | 21 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), step 5: put Airwallex's list of cards in | Who gets which message in row 24 | 15 minutes | Nothing | Airwallex's list (row 1), and row 15. Do it after any `live remove`, which deletes the list | Move |
 | 22 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), step 6, **3 weeks before the night you have in mind**: ask for a second copy of the cards. When its list is back, row 21 again | Cards added since the first copy move too | 15 minutes | Stripe 10 days, then Airwallex's weekly batch | Row 1 | Move |
 | | **The week before the night** | | | | | |
 | 23 | [staging.md](staging.md), step 2, "An address of its own": the test app leaves coach.hicoach.app | The last step of the night | 10 minutes | Nothing | Nothing | Move |
 | 24 | [announcement.md](announcement.md): name the night, and tell everyone | The night | An evening | A week | Both stores' yes. Rows 8, 19 and 21 say which lines to keep: not done, keep the safe ones ("without", "not moved", "The card didn't move") | Move |
-| 25 | [cutover.md](cutover.md), "Before the night": what the old app still has open is settled there by hand. The same week, credit that can't move is paid back by hand, and those students are written to ("The credit that doesn't move") | The check on the night passes, and nobody finds credit missing | Depends on the counts | Nothing | Nothing: you said yes to both (Q31 and M139, 24 Dec) | Move |
+| 25 | [cutover.md](cutover.md), "Before the night": what the old app still has open is settled there by hand. The same week, credit that can't move is paid back by hand, and those students are written to | The check on the night passes, and nobody finds credit missing | Depends on the counts | Nothing | Nothing: you said yes to both (Q31 and M139, 24 Dec) | Move |
 | | **The night, and after** | | | | | |
-| 26 | [cutover.md](cutover.md), "Have beside you on the night": `bash live.sh ready` a week before, and again the evening before. Then "The night on one page" | HiCoach v2 is open | 1 am to 5 am | | Rows 15 to 25. Your staff have read [a day at the desk](../staff-day.md), because people write from the first morning. It can go ahead without the photos and the cards (rows 19, 21 and 22). Rows 2 (email 2) and 3 it can't do without | Move |
+| 26 | [cutover.md](cutover.md), "Have beside you on the night": `bash live.sh ready` a week before, and again the evening before. Then "The night on one page" | HiCoach v2 is open | 1 am to 5 am | | Rows 15 to 25. Your staff have read [a day at the desk](../staff-day.md), because people write from the first morning, and somebody reads hello@hicoach.app that day. The code on GitHub is private, with a way to pay ([live.md](live.md), step 3, item 2). It can go ahead without the photos and the cards (rows 19, 21 and 22). Rows 2 (email 2) and 3 it can't do without | Move |
 | 27 | [cutover.md](cutover.md), "The morning after": what the emptying took away, put in again. Then "The first two days". In the days after, each coach's statement of what they earned in the old app ("Before the night" there, steps 3 to 6), before `live remove` in I | | Half an hour, then a few minutes twice a day | | Row 26 | Move |
 | 28 | [staff-handbook.md](../staff-handbook.md), 2: approve the first Sunday's payouts. **By the Thursday before, look whether the money has arrived:** "Money for the first payouts", under this table | Coaches are paid | 10 minutes | The bank | Row 26, and Airwallex's written yes (row 2) | Live |
 | 29 | [google-calendar-approval.md](google-calendar-approval.md): ask Google to approve the calendars, with a video | No warning when somebody connects | 45 minutes | Google, up to 10 days | Rows 4 and 26, and the live key ([live.md](live.md), "Google Calendar") | Live |
@@ -367,13 +367,21 @@ has no sign-in to AWS and must not reach v1's files. So **none of these clicks w
 This needs the live Google project (`docs/deploy/live.md`, step 1), and a rehearsal copy of v1 with the import run on it, which
 gives the names of the files. Only coaches' photos and intro videos are copied: no chat photos and no certificates.
 
-1. Google's Cloud Shell, with the newest script ("Three things that come back in many steps", above). Get the names:
+1. Google's Cloud Shell, with the newest script ("Three things that come back in many steps", above). Switch the rehearsal's database on (about 11 minutes), give its site today's code, and get the names. One at a time:
+
+   ```bash
+   bash rehearsal.sh start
+   ```
+
+   ```bash
+   bash rehearsal.sh site
+   ```
 
    ```bash
    bash rehearsal.sh import files | tee ~/v1-files.txt
    ```
 
-   What you should see: "Files to copy from v1's storage: " and a number.
+   What you should see: "Files to copy from v1's storage: " and a number. The import of 22 Dec is still there, so it needs no new one. Afterwards `bash rehearsal.sh stop` switches the database off again.
 2. Paste this. It asks for the bucket's name and the two values of the key. The secret doesn't show while you paste it.
 
    ```bash
@@ -705,12 +713,13 @@ app uses any full-screen intent permissions":
 2. Tell Claude. It copies v1's database on AWS without changing anything there and gives you a block of
    download addresses. They work for about an hour, so do step 3 straight away.
 3. In Google Cloud's Cloud Shell, with the newest script ("Three things that come back in many steps", at the top), paste
-   `bash rehearsal.sh load`, then paste the block when it asks, and press Enter. Wait for "Loaded" (10 to 60 minutes) and send Claude the counts it prints
+   `bash rehearsal.sh start` before you say yes to step 2: it takes about 11 minutes, and `load` refuses while that database is off. Then paste
+   `bash rehearsal.sh load`, then the block when it asks, and press Enter. Wait for "Loaded" (10 to 60 minutes) and send Claude the counts it prints
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
 4. AWS console, the same page as step 1: **Actions → Deactivate**. What you should see: **Inactive** beside the key.
 
 **The key has an end date: 15 Jan 2027, 8:00 am** (Q75 in `docs/decisions-to-check.md`). From then on Amazon refuses everything it asks. You agreed to a login that ends by itself, but
-the cards need about 5 weeks, so the night comes later, and its last copy is made with this login. **Do nothing, and the night stops at its second step.** If your answer is yes, do this once the
+the cards need about 5 weeks, so the night comes later, and its last copy is made with this login, from the snapshot that is taken that night (`cutover.md`, step 2). **Do nothing, and the night stops at its second step.** If your answer is yes, do this once the
 night has a date. It takes 5 minutes. Amazon's help can't be opened from Claude's machine, so **these names were not checked on the screen**:
 
 1. AWS console → **IAM → Policies**. Type `hicoach-rehearsal-copy` in the search box and click its name.
@@ -730,8 +739,8 @@ send it to Claude, who puts it in `cutover.md`.
 
 | | What to try | Who | When | The clicks |
 |---|---|---|---|---|
-| 1 | **Stopping the old app and opening it again.** A no-go at 4 am rests on how long that takes, and nobody knows. Meanwhile nobody can book, cancel or chat | Whoever runs v1 | You said yes to it (Q35, 24 Dec). Late on an evening you name, with its users told the day before. **This one does stop the old app** | None yet. Whoever runs v1 knows them: don't name the evening before they are written down here |
-| 2 | **How long a copy of the old app's data takes.** A copy only: nothing in the old app is stopped | Joshua, with Claude | The rehearsal | H |
+| 1 | **Stopping the old app and opening it again.** A no-go at 4 am rests on how long that takes, and nobody knows. Meanwhile nobody can book, cancel or chat | Whoever runs v1 | You said yes to it (Q35, 24 Dec). Late on an evening you name, with its users told the day before. **This one does stop the old app** | None yet. Whoever runs v1 knows them: send them "Number 1", under this table, and don't name the evening before the answer is written down here |
+| 2 | **How long a copy of the old app's data takes.** A copy only: nothing in the old app is stopped | Joshua, with Claude | The rehearsal | H, steps 1, 2 and 4 |
 | 3 | **Every `live` command**, with its time | Joshua | The rehearsal | [cutover.md, "The rehearsal, in clicks"](cutover.md#the-rehearsal-in-clicks), and nothing else. **Never "The night on one page"**: its first row stops the old app |
 | 4 | **The jobs on, then off, then on again** | Joshua | Row 18, after the rehearsal is emptied, never while moved people are in it: they would get emails | The clicks are in `live.md`, step 6, item 2, with **The jobs**: `on`. Open <https://api.hicoach.app/up/jobs>: "Jobs are running." Then the same with `off`, and `on` again |
 | 5 | **Going back a version, and forward again** | Joshua | Row 18 | `live.md`, "Going back to the version before" |
@@ -751,6 +760,22 @@ emptying on the night names them and refuses until each is dealt with. So:
   staff list to get past the emptying: staff can read everybody's chats.
 
 The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
+
+**Number 1, to send to whoever runs v1.** Send it today: try 1 and the night both need the answer. The steps are those of the findings, section 5. Pass the answer on to Claude, without any key or password.
+
+> Hi, on the night HiCoach moves we have to stop the old app, and open it again if something goes wrong. Please don't change anything yet. Could you write down, for each step, what you press or type, and about how long it takes?
+>
+> 1. Stop the app for everybody, so that nobody can book, cancel or add a card. Sidekiq and the Stripe webhook stay on for now, because step 3 needs them.
+> 2. Switch off the timed jobs in config/schedule.yml. "Mark completed lessons" stays on until the last lesson has ended.
+> 3. See that every lesson that has started is charged. That is 30 minutes after it starts.
+> 4. Run the weekly payout to coaches once, by hand.
+> 5. Switch off Sidekiq, and delete nothing in it.
+> 6. Take a new snapshot of the database at Amazon, and then make the database read-only.
+> 7. Switch off the Stripe webhook.
+> 8. Only when I say "Go": list the holds in Stripe for lessons still to come, with the lesson, the student and the amount, and then release them.
+> 9. The morning after, only when I say so: delete the timed jobs in Sidekiq for lessons still to come. That can't be undone.
+>
+> And the way back, if I don't say "Go": how do you undo 7, 6, 5, 2 and 1, in that order? Who can do all this between 1 am and 5 am, on which phone number do I reach them, and is there one evening before when we can practise 1, 2, 5 and the way back? Not step 4 then: it pays the coaches for real.
 
 **Number 9, to send to whoever runs v1.** v2's own check reads the copy, so it can't see a booking the old app took after the copy: tried with one,
 it still said "Every number passes." Send them this:
@@ -794,6 +819,7 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
    (unused since 12 Dec 2026).
 6. **Not before 30 days after the night:** the old app's servers at Amazon are shut down. They cost money until then. Whoever runs v1 does it. Ask Claude first what has to be
    kept: a copy of the old records stays for some years (`docs/data-retention.md`). Keep the old Stripe account open (Q).
+7. **The old app's passwords and keys are changed**, as the plan says (`docs/requirements.md`, "Cutover plan", 4). Ask Claude for the list first: some of them are still in use.
 
 ### J. Airwallex: five emails (15 minutes)
 
@@ -1134,6 +1160,8 @@ Cover the address and phone number on a screenshot before you send it.
 10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version, which says "Pending
     Developer Release" → **Release This Version** → **Confirm**; Play Console → **Publishing overview →
     Publish changes**. A release can take some hours to reach every phone.
+    **Then Apple's privacy answers**, if they weren't published during the review: App Store Connect → HiCoach → **App Privacy** → look that the answers of item 4 are still there → **Publish**. Google's go out with
+    **Publish changes**.
     **Release to everyone at once, and never halt this first release.** The old app stops that night, so anyone kept waiting has no app that
     works, and by Google's help a halted release gives new phones the version before, which is the old app. If something is wrong,
     release a repair (`releases.md`, "A fault in the app"). Google's page itself couldn't be opened from here on 23 Dec, only an extract of it.
