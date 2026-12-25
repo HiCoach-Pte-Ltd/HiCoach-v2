@@ -59,7 +59,7 @@ module Coach
 
     # Why "Earnings" counts time the coach is paid for as lost (LostLessons); nil when it doesn't.
     def lost_line(stop)
-      return if stop[:unplayed_minutes].zero? || !worth_something?
+      return if free? || stop[:unplayed_minutes].zero? || !worth_something?
 
       "Earnings counts the #{Copy.duration(stop[:unplayed_minutes])} as lost to weather, because you teach it again for no new pay."
     end

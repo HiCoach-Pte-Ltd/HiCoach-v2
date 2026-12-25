@@ -70,6 +70,8 @@ module Coach
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"), rate_cents: 0)
       assert_equal [ "30 min played. The lesson is free, so no credit comes back.", "Marcus isn't charged.",
                      "Your earnings for this lesson don't change." ], weather_options(l)[:stop_times].last[:lines]
+      l.update!(surcharge_cents: 1500)
+      assert_no_match(/lost to weather/, weather_options(l)[:stop_times].last[:lines].join(" "), "with a distance charge")
     end
 
     test "a lesson that cannot be reported is refused" do
