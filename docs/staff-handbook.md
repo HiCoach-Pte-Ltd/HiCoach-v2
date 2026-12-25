@@ -417,6 +417,7 @@ those made for the enquiry, not one made for a report about the lesson: what you
 again: tell Joshua. A package or a month of a weekly class has no button: tell Joshua. If the money was taken before the
 lesson, record the refund after the lesson. Until you record the refund, or press **No refund was made** after you have
 looked in Airwallex, it counts in the number beside **Disputes**, and a removed coach isn't paid what is left.
+If the coach is removed after you pressed it, look in Airwallex and press it again.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
 give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An

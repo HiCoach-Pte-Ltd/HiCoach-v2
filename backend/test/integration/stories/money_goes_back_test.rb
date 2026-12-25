@@ -1144,6 +1144,30 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "no refund was made, say staff, and the coach is removed after that: they are asked again before the last payout" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED])
+      staff_read(t("2026-12-18 09:00"))
+      say_none = -> { post "/admin/disputes/#{CardDispute.sole.id}/no_refund" }
+      say_none.call
+      assert_equal 0, StaffWork.disputes_count
+      coach.update!(removed_at: t("2026-12-19 09:00"))
+      staff_read(t("2027-01-03 09:00"))
+      waits = -> { Coach::RemovedPayout.new(coach.reload, now: Time.current).waits_for }
+      assert_equal "Waits until the refund for a bank's enquiry is recorded on Disputes, or staff say there that none was made", waits.call
+      get "/admin/disputes"
+      assert_select "[aria-label='Open disputes'] form[action$='/no_refund'] button", text: "No refund was made"
+      assert_equal 1, StaffWork.disputes_count
+      last_payout = -> { Coach::RemovedPayout.sweep(now: Time.current) }
+      assert_no_difference("coach.withdrawals.count") { last_payout.call }
+      say_none.call
+      assert_nil waits.call
+      assert_difference("coach.withdrawals.count", 1) { last_payout.call }
+      assert_equal 0, StaffWork.disputes_count
+    end
+  end
+
   # The same S$40 made by hand can be told to HiCoach on two pages: Disagreements (who pays?) and Disputes (record it).
   { "coach" => 4000, "hicoach" => 0 }.each do |paid_by, off|
     test "S$40 made by hand, the #{paid_by} pays it by the decision: it can't be recorded for the bank's enquiry too" do
