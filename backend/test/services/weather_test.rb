@@ -19,8 +19,8 @@ class WeatherTest < ActiveSupport::TestCase
     assert_equal "If weather stops a lesson, time played rounds up to the next hour and the rest comes back as credit.", Weather.booking_line(60, "a lesson")
     assert_equal "If weather stops a class, you pay for the time played, rounded up to the next 30 minutes.", Weather.booking_line(30, "a class")
     whole = WeatherReport::WHOLE_LESSON
-    assert_equal "If weather stops the lesson, the whole lesson counts as played, so no credit comes back.", Weather.booking_line(whole, "the lesson")
-    assert_equal "If weather stops the class, the whole class counts as played, so the price stays the same.", Weather.booking_line(whole, "the class")
+    assert_equal "If weather stops the lesson once it has started, the whole lesson counts as played, so no credit comes back.", Weather.booking_line(whole, "the lesson")
+    assert_equal "If weather stops the class once it has started, the whole class counts as played, so the price stays the same.", Weather.booking_line(whole, "the class")
   end
 
   test "with the whole-lesson choice any stop counts the whole lesson, and every time can still be reported" do

@@ -42,10 +42,14 @@ module Weather
   # to the parent who doesn't.
   def self.booking_line(step_minutes, what, pays: "you pay")
     noun = what.split.last
+    # Stopped before it starts, none of it counts, also by the whole-lesson rule.
+    if step_minutes == WeatherReport::WHOLE_LESSON
+      outcome = noun == "class" ? "the price stays the same" : "no credit comes back"
+      return "If weather stops #{what} once it has started, the whole #{noun} counts as played, so #{outcome}."
+    end
+
     step = step_minutes == 60 ? "hour" : "#{step_minutes} minutes"
-    rule = if step_minutes == WeatherReport::WHOLE_LESSON
-      "the whole #{noun} counts as played, so #{noun == 'class' ? 'the price stays the same' : 'no credit comes back'}"
-    elsif noun == "class" then "#{pays} for the time played, rounded up to the next #{step}"
+    rule = if noun == "class" then "#{pays} for the time played, rounded up to the next #{step}"
     else "time played rounds up to the next #{step} and the rest comes back as credit"
     end
     "If weather stops #{what}, #{rule}."

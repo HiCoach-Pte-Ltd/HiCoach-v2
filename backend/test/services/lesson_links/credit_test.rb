@@ -181,7 +181,7 @@ module LessonLinks
       link = make_link
       coach.update!(weather_step_minutes: 30)
       with_payments do
-        assert page(link).payment_line.end_with?("If weather stops the lesson, the whole lesson counts as played, so no credit comes back.")
+        assert page(link).payment_line.end_with?("If weather stops the lesson once it has started, the whole lesson counts as played, so no credit comes back.")
         assert_includes page(make_link(starts_at: "2026-12-17T09:00:00+08:00")).payment_line, "time played rounds up to the next 30 minutes and the rest comes back as credit."
       end
     end
