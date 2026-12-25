@@ -1391,7 +1391,7 @@ module Disagreements
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
-        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card." ] ]
+        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card. HiCoach sorts that out." ] ]
         assert_equal once, told.call
 
         fake.refuse_refund = false
