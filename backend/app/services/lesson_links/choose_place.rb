@@ -30,6 +30,8 @@ module LessonLinks
         @link.reload
         check
         @link.waiting_records.each { _1.update!(location_name: pick.name, place: pick.place, **pick.quote.columns) }
+        # Whoever paid early sees this place's price too, as everybody does (Payments::TakenEarly.agreed).
+        CardPayment.where(lesson: @link.first_lesson).update_all(agreed_surcharge_cents: nil, agreed_surcharge_km: nil)
       end
       pick.quote
     end
