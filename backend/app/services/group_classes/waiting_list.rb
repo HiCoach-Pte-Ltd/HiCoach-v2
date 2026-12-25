@@ -39,7 +39,7 @@ module GroupClasses
     # booked, so nothing is said here (nil), or the payment couldn't be held and they are off the list.
     def self.way_notice(group_class, way, user, learner_id)
       child = Learner.where(id: Family.child_ids(user)).find_by(id: learner_id.to_s)
-      name = Copy.first_name(child.name) if child
+      name = Family.first_name(child.name, user) if child
       status = GroupClassWait.where(group_class: group_class, learner_id: learner_id.to_s).in_line.last&.status
       return if status == "given"
       return "A place was open, but the payment couldn't be held, so #{name || 'you'} didn't get it. Check your card, then join again." if status == "missed"

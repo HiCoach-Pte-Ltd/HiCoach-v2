@@ -140,7 +140,7 @@ module GroupClasses
     def paid_line
       lines = my_places.reject { owes_for?(_1) }.filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
-        "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
+        "#{"#{Family.first_name(place.learner.name, @user)}: " unless own?(place)}#{paid}." if paid
       end
       [ *lines, *counted_line ].join(" ").presence if lines.any? || my_places.any? { owes_for?(_1) }
     end
@@ -221,7 +221,7 @@ module GroupClasses
       return [ Payments::TakenEarly.class_line(taken.values.sum(&:charged_cents)) ] if mine.all? { taken[_1.id] }
 
       mine.select { taken[_1.id] }.map do |place|
-        Payments::TakenEarly.class_line(taken[place.id].charged_cents, "#{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place")
+        Payments::TakenEarly.class_line(taken[place.id].charged_cents, "#{own?(place) ? 'your' : "#{Family.first_name(place.learner.name, @user)}'s"} place")
       end
     end
 
@@ -238,7 +238,7 @@ module GroupClasses
         next missed_late_line(place) if @group_class.missed_by_coach?
 
         own = own?(place)
-        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
+        line = "#{own ? 'You' : Family.first_name(place.learner.name, @user)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
         paid = Student::PaymentLine.new(place, @user).call if @group_class.settled_at
         next [ "#{line}.", ("#{paid}." unless owes_for?(place)) ].compact.join(" ") if paid
 
@@ -297,7 +297,7 @@ module GroupClasses
 
       my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
-                        label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}")
+                        label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Family.first_name(place.learner.name, @user)}")
       end
     end
 
@@ -305,7 +305,7 @@ module GroupClasses
       my_places.select { _1.no_show_report&.answerable? }.map do |place|
         came = @group_class.ends_at > @now ? "#{coach_first_name} is here now" : "#{coach_first_name} did come"
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show/take_back",
-                        label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Copy.first_name(place.learner.name)}'s"} report")
+                        label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Family.first_name(place.learner.name, @user)}'s"} report")
       end
     end
 
@@ -321,7 +321,7 @@ module GroupClasses
     def disagreed
       @disagreed ||= my_places.map do |place|
         page = Disagreements::Page.for(place, side: "student", viewer: @user, now: @now)
-        whose = " for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}" unless my_places.one?
+        whose = " for #{own?(place) ? 'me' : Family.first_name(place.learner.name, @user)}" unless my_places.one?
         Disagreed.new(page: page, label: "#{page.open_label}#{whose}", path: "/home/classes/#{place.id}/disagree")
       end
     end
@@ -334,7 +334,7 @@ module GroupClasses
       closes_at = @group_class.cancellation_window_closes_at
       my_places.select { (_1.waits_for_notice? || (_1.free_until && _1.free_until >= @now)) && @now > closes_at }.map do |place|
         till = place.waits_for_notice? ? "for an hour after our message about it reaches you" : "until #{Copy.day_time(place.free_until)}"
-        "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
+        "#{own?(place) ? 'Your' : "#{Family.first_name(place.learner.name, @user)}'s"} place came from the waiting list, so you can " \
           "cancel it for free #{till}."
       end
     end
@@ -612,7 +612,7 @@ module GroupClasses
       end.first
       return unless place
 
-      whose = own?(place) ? "your" : "#{Copy.first_name(place.learner.name)}'s"
+      whose = own?(place) ? "your" : "#{Family.first_name(place.learner.name, @user)}'s"
       what = "#{whose} place on #{Copy.day(place.group_class.starts_at)}"
       line = if expired
         "Your card has expired. Change it by #{Copy.day_time(by)}, or #{what} is given up if your bank says no."
@@ -635,7 +635,7 @@ module GroupClasses
       [ *my_places, *late_places ].select { owes_for?(_1) }.map do |place|
         charge = place.unpaid_charge
         Waiting.new(path: "/#{Student::CardPage::WEB_PATH}", button: Student::CardPage::OWED_BUTTON,
-                    line: "#{Copy.money(charge.amount_cents)} for #{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place " \
+                    line: "#{Copy.money(charge.amount_cents)} for #{own?(place) ? 'your' : "#{Family.first_name(place.learner.name, @user)}'s"} place " \
                           "isn't paid yet: #{charge.why}. Pay it on Your card.")
       end
     end
@@ -651,7 +651,7 @@ module GroupClasses
         by = Payments::ClassApproval.new(place, @user, now: @now).approve_by
         next unless by
 
-        whose = place.learner.user_id == @user.id ? "your" : "#{Copy.first_name(place.learner.name)}'s"
+        whose = place.learner.user_id == @user.id ? "your" : "#{Family.first_name(place.learner.name, @user)}'s"
         Waiting.new(path: "/account/pay/class/#{place.id}", button: "Approve the payment",
                     line: "Your bank wants you to approve the payment for #{whose} place. Approve it by " \
                                               "#{Copy.day_time(by)}, or the place is given up.")

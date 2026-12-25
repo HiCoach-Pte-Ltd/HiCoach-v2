@@ -142,7 +142,7 @@ module Push
         reason = Student::SkippedWeekPage.reason(week || SkippedWeeks::Week.new(record: record, series: series, starts_at: nil,
                                                                                  ends_at: nil, pick_by: nil), user).upcase_first
         day = Copy.day(on("date"))
-        title = whose == "your" ? "No lesson on #{day}" : "No lesson for #{Copy.first_name(series.learner.name)} on #{day}"
+        title = whose == "your" ? "No lesson on #{day}" : "No lesson for #{Family.first_name(series.learner.name, user)} on #{day}"
         return [ title, reason, "/my/lessons" ] unless week
 
         [ title, "#{reason} Pick another time by #{Copy.day(week.pick_by)}.", "/my/weeks/#{week.id}" ]

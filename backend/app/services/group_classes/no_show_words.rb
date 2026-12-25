@@ -101,7 +101,7 @@ module GroupClasses
     def self.wrong_line = "If that's not right, write to #{Emails::HELP}."
 
     # "your", or "Chloe's".
-    def whose(user) = own?(user) ? "your" : "#{student}'s"
+    def whose(user) = own?(user) ? "your" : "#{Family.first_name(@place.learner.name, user)}'s"
 
     private
 

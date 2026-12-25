@@ -114,7 +114,7 @@ module Push
 
       def class_of_child
         names = Array(@data["learner_names"])
-        return class_title if names.all? { _1 == user.name }
+        return class_title if names.all? { Family.own_name?(_1, user) }
 
         "#{names.map { named(_1) }.to_sentence.upcase_first} class, #{class_title},"
       end
@@ -149,7 +149,7 @@ module Push
       # sentence is the class page's (GroupClasses::Page#payment_line).
       def class_month_ending
         name = @data.fetch("learner_name")
-        stays = name == user.name ? "You keep your place" : "#{Copy.first_name(name)} keeps the place"
+        stays = Family.own_name?(name, user) ? "You keep your place" : "#{Family.first_name(name, user)} keeps the place"
         held = @data["hold_on"] ? "on #{Copy.day(on('hold_on'))}" : "now"
         [ "You pay for each class from #{Copy.day(class_starts)}",
           "The month paid for doesn't cover #{class_title} on #{Copy.day_time(class_starts)}. #{stays}, and each class from then on is paid for " \
@@ -173,7 +173,7 @@ module Push
 
       # "You and Chloe didn't get a place in Clinic on Wed 16 Dec, 8:00 am." (GroupClasses::WaitedInVain).
       def class_wait_passed
-        whose = Array(@data["learner_names"]).map { _1 == user.name ? "You" : Copy.first_name(_1) }.to_sentence
+        whose = Array(@data["learner_names"]).map { Family.own_name?(_1, user) ? "You" : Family.first_name(_1, user) }.to_sentence
         later = " We'll tell you if a place for every week comes free." if @data["every_week"]
         [ "No place in the class", "#{whose} didn't get a place in #{class_title} on #{Copy.day_time(class_starts)}.#{later}", "/my/home" ]
       end
@@ -181,7 +181,7 @@ module Push
       def class_wait_ended
         dates = " on #{Copy.day_time(class_starts)}" unless @data["every_week"]
         names = Array(@data["learner_names"])
-        whose = " for #{names.map { _1 == user.name ? 'you' : Copy.first_name(_1) }.to_sentence}" unless names.all? { _1 == user.name }
+        whose = " for #{names.map { Family.own_name?(_1, user) ? 'you' : Family.first_name(_1, user) }.to_sentence}" unless names.all? { Family.own_name?(_1, user) }
         [ "Waiting list closed", "#{class_title}#{dates} is cancelled, so its waiting list has ended#{whose}.", "/my/home" ]
       end
     end
