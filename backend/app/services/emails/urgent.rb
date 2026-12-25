@@ -239,8 +239,12 @@ module Emails
       not_the_card "We couldn't hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. #{CardPayment::STILL_CHECKING}"
     end
 
-    # The bank asked them to approve the payment, and they hadn't by the deadline.
+    # The bank asked them to approve the payment, and they hadn't by the deadline, or couldn't: staff had stopped the cards then.
     def not_approved
+      if @data["approval_shut"]
+        return not_the_card "The payment couldn't be approved while HiCoach was closed, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged."
+      end
+
       not_the_card "You didn't approve the payment in time, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged."
     end
 

@@ -529,6 +529,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)))
     assert_equal "Beginners' clinic is cancelled from Wed 16 Dec on.",
                  words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00", "2026-12-23T08:00:00+08:00" ], every_week: true)).body
+    two = [ "2026-12-16T08:00:00+08:00", "2026-12-16T18:00:00+08:00" ]
+    on_days = ->(starts) { words(marcus, "class_cancelled", data: about.merge(starts_at: starts, every_week: false)).body }
+    assert_equal "Beginners' clinic is cancelled on Wed 16 Dec.", on_days.call(two), "two classes on one day: the day is said once"
+    assert_equal "Beginners' clinic is cancelled on Wed 16 Dec and Wed 23 Dec.", on_days.call(two + [ "2026-12-23T08:00:00+08:00" ])
     # A parent reads whose class it is.
     cancelled = about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)
     assert_equal "Chloe's class, Beginners' clinic, is cancelled on Wed 16 Dec, 8:00 am.",
@@ -602,6 +606,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/lessons/#{today.id}", false ], said(words(daniel, "lesson_charge_disputed", lesson: today, data: taken))
     assert_equal [ "Payment for Sat 12 Dec back", "Marcus disputed this payment and the bank gave it back. S$80 is back in your wallet.", "/wallet", false ],
                  said(words(daniel, "lesson_dispute_returned", data: taken))
+    assert_equal [ "Payment for Sat 12 Dec back in your wallet", "Marcus's bank took this payment back, but S$80 of it comes from HiCoach and not from you. That is back in your wallet.",
+                   "/wallet", false ], said(words(daniel, "lesson_dispute_returned", data: taken.merge(covered: true)))
     paid = { amount_cents: 123_450, bank_account: "DBS account ending 1234" }
     assert_equal [ "Withdrawal paid", "S$1,234.50 was paid to your DBS account ending 1234.", "/wallet", false ], said(words(daniel, "payout_paid", data: paid))
     assert_equal [ "Withdrawal not paid", "S$1,234.50 to your DBS account ending 1234 couldn't be paid: check your bank account, and HiCoach will send it again.",

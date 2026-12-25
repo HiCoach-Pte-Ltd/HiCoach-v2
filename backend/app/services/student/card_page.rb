@@ -35,6 +35,11 @@ module Student
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
     WEB_PATH = "account/card".freeze
     BLOCKED = "You can't book another lesson until this is paid.".freeze
+    # While HiCoach is closed for a short while (Paused), in place of a button it would refuse.
+    # Recommended: Claude's choice, 24 Dec 2026.
+    PAY_LATER = "You can pay it once HiCoach is open again.".freeze
+    ADD_LATER = "You can add a card once HiCoach is open again.".freeze
+    CHANGE_LATER = "You can use a different card once HiCoach is open again.".freeze
     # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
     OWED_BUTTON = "See what's owed".freeze
 
@@ -131,23 +136,38 @@ module Student
 
     # The same for someone who has no card here, moved from the old app or not, or a moved one that was declined, and a
     # lesson booked that is cancelled without one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else
-    # until the lesson was gone. Recommended: Claude's choice, 24 Dec 2026.
-    # shortcut: reads their booked lessons one by one until two need a card; a login has a few weeks of them.
+    # until the lesson was gone. Before it comes one that goes ahead and that nothing has paid for yet, in the first 2 days
+    # after the move (CardGrace.goes_ahead_unpaid). Recommended: Claude's choice, 24 Dec 2026.
+    # shortcut: reads their booked lessons one by one; a login has a few weeks of them.
     def self.missing_on_home(user, now:)
       return unless Payments.on? && (Payments::PlaceHold.card_for(user).nil? || CardPayment.exists?(payer: user, status: "failed"))
 
-      first, later = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
-                           .includes(:payer, :learner, coach_profile: :user).lazy
-                           .select { Payments::CardGrace.needs_card_by(_1, now) }.first(2)
-      return unless first
+      booked = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
+                     .includes(:payer, :learner, coach_profile: :user).to_a
+      unpaid = booked.lazy.filter_map { |lesson| Payments::CardGrace.goes_ahead_unpaid(lesson, now)&.merge(lesson: lesson) }.first
+      first, later = booked.lazy.select { Payments::CardGrace.needs_card_by(_1, now) }.first(2)
+      return unless unpaid || first
 
-      declined = Payments::CardGrace.declined?(first)
-      line = "#{Emails.whose(first.learner, user).upcase_first} lesson with #{Copy.first_name(first.coach_profile.user.name)} on " \
-             "#{Copy.day_time(first.starts_at)} is cancelled if there is no #{"working " if declined}card by " \
-             "#{Copy.day_time(Payments::CardGrace.needs_card_by(first, now))}."
-      { title: declined ? "Your card was declined" : "Add your card", line: [ line, ("Later lessons need it too." if later) ].compact.join(" "),
+      declined = unpaid ? unpaid[:declined] : Payments::CardGrace.declined?(first)
+      { title: declined ? "Your card was declined" : "Add your card",
+        line: [ (unpaid_line(user, unpaid) if unpaid), (cancelled_line(user, first, now) if first), ("Later lessons need it too." if later) ].compact.join(" "),
         button: declined ? "Change your card" : "Add a card" }
     end
+
+    def self.unpaid_line(user, ask)
+      "#{their_lesson(user, ask[:lesson])} isn't paid for yet. It goes ahead. Add #{ask[:declined] ? 'another' : 'your'} card, " \
+        "and #{Copy.money(ask[:amount_cents])} is taken when it ends."
+    end
+
+    def self.cancelled_line(user, lesson, now)
+      "#{their_lesson(user, lesson)} is cancelled if there is no #{"working " if Payments::CardGrace.declined?(lesson)}card by " \
+        "#{Copy.day_time(Payments::CardGrace.needs_card_by(lesson, now))}."
+    end
+
+    def self.their_lesson(user, lesson)
+      "#{Emails.whose(lesson.learner, user).upcase_first} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
+    end
+    private_class_method :unpaid_line, :cancelled_line, :their_lesson
 
     # The login's saved card, expired or not; nil with none.
     attr_reader :card
@@ -187,16 +207,28 @@ module Student
       end
     end
 
+    # For somebody from the old app who never saved a card here: the old one isn't on this page, and why. HiCoach doesn't
+    # keep whether they had one. Recommended: Claude's choice, 24 Dec 2026.
+    OLD_CARD = "If you had a card in the old HiCoach app, it didn't move over.".freeze
+
     # package: they came from a package they are buying. credit_with: the first name of the coach they are asking for
     # lessons, when they have credit with that coach, which pays first.
     def none_line(package: false, credit_with: nil)
       return if @card
+
+      [ (OLD_CARD if @user.moved_from_v1? && @user.payment_cards.none?), paid_by_line(package, credit_with) ].compact.join(" ")
+    end
+
+    def paid_by_line(package, credit_with)
       return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
       "Lessons are paid by card#{", after any credit you have with #{credit_with}" if credit_with}. Add yours once and it is used for every lesson you book."
     end
-    def add_button = @card ? "Use a different card" : "Add a card"
+    private :paid_by_line
+
+    # Nil while HiCoach is closed and saves no card (facts_line says until when).
+    def add_button = (@card ? "Use a different card" : "Add a card" unless saving_stopped?)
 
     # The amber box's heading, as the drawing has it: "S$80 to pay".
     def owed_title = "#{Copy.money(@owed.sum(&:amount_cents))} to pay"
@@ -204,11 +236,13 @@ module Student
     # What Pay now, or a card added here, takes, in cents: the page sends it back with either. 0 with nothing owed.
     def shown_cents = @by_card.sum(&:amount_cents)
 
-    # Only with a card to try, and something a card can pay.
-    def pay_button = ("Pay #{Copy.money(shown_cents)} now" if usable? && @by_card.any?)
+    # Only with a card to try, something a card can pay, and the cards not stopped (Paused).
+    def pay_button = ("Pay #{Copy.money(shown_cents)} now" if usable? && @by_card.any? && !paying_stopped?)
 
     def owed_hint
       return BLOCKED if @by_card.empty?
+      return "#{BLOCKED} #{PAY_LATER}" if paying_stopped? || (saving_stopped? && !usable?)
+      return "#{BLOCKED} Pay now with your card." if saving_stopped?
 
       "#{BLOCKED} " \
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
@@ -235,7 +269,7 @@ module Student
     def message_hicoach? = owed.any?(&:for_package?)
 
     # Whether the bank wants to approve this one's payment with the person (APPROVE).
-    def approve?(charge) = charge.reason == "needs_approval"
+    def approve?(charge) = charge.reason == "needs_approval" && !paying_stopped?
 
     # For how long a payment that didn't go through is said, as Home says a package that didn't renew.
     FAILED_FOR = 4.weeks
@@ -267,11 +301,16 @@ module Student
     # something is owed; HiCoach never sees the number; only Singapore cards. With a card, how it is taken off
     # (Recommended: Claude's choice, 23 Dec 2026): it can't be alone, so a booked lesson always has a card behind it.
     def facts_line
+      return @card ? CHANGE_LATER : ADD_LATER if saving_stopped?
+
       [ ("Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
         ("To take this card off, add another in its place or close your account." if @card) ].compact.join(" ")
     end
 
     private
+
+    def paying_stopped? = Paused.stops_paying?(@user)
+    def saving_stopped? = Paused.stops_saving?(@user)
 
     # Booked, still to come and with no hold yet.
     def lessons_to_hold? = Payments::CardStopped.lessons_to_hold(@user, @now).any?

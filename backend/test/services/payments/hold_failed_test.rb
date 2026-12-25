@@ -45,6 +45,14 @@ class PaymentsHoldFailedTest < ActiveSupport::TestCase
     assert_equal [ "cancelled", "series_cancelled" ], [ weeks[3].recurring_series.reload.status, weeks[4].reload.cancellation.reason ]
   end
 
+  test "a week nobody could approve while HiCoach was closed counts as one of the 3, as any other not approved" do
+    weeks = [ "2027-02-01", "2027-02-08", "2027-02-15" ].map { ravi_week(_1) }
+    2.times { |i| Payments::HoldFailed.new(weeks[i], now: now).call }
+    weeks[1].cancellation.update!(detail: "approval_shut")
+    Payments::HoldFailed.new(weeks[2], now: now).call
+    assert_equal "cancelled", weeks[2].recurring_series.reload.status
+  end
+
   test "a lesson that is no longer confirmed is left alone" do
     booked = lesson(status: "cancelled")
     assert_no_difference -> { Notification.count } do

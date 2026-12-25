@@ -225,7 +225,7 @@ There is no single button for "refund this person". What works depends on when t
 | Later than 48 hours, and a card paid | An approver opens the lesson and uses "Give money back": pick how much, type why, press "Give it back". HiCoach pays it, the coach keeps the pay, and both sides read what was typed. It can be done once for a lesson. **Can't be undone.** |
 | Later than 2 weeks, and credit paid | Nothing in the panel does it. |
 | Unused hours of a package | Nothing in the panel does it for one student. "Extend" on their page gives them longer to use it. |
-| A place in a group class | Only when they reported during the class that the coach didn't come. Up to 48 hours after the class they press "Report", and an approver can send that place's money back, or a part. See [the next section](#5-the-two-disagree-about-a-lesson). For anything else, nothing in the panel does it by hand. |
+| A place in a group class | Up to 48 hours after the class they press "Report" on it, and an approver can send that place's money back, or a part. See [the next section](#5-the-two-disagree-about-a-lesson). For anything else, nothing in the panel does it by hand. |
 
 **Don't promise money** for the last three. When HiCoach gives money back there **is Joshua's decision and not
 settled**. Write down who, which lesson or package, the amount and why, and ask him.
@@ -240,7 +240,9 @@ class to cancel it for the weather, and the coach never answered. Nobody in the 
 and ask. Then an approver presses "It was played" (everybody pays the full price, and the coach is paid) or "The weather
 stopped it" (nobody pays). **Can't be undone.** If the coach answers in the app first, it leaves the list by itself.
 
-**A place in a group class** can be here too, after a report that the coach didn't come. What you decide moves the money of that one place, and
+**A place in a group class** can be here too: a student can report their own place for 48 hours after the class. Did nobody press
+"My coach didn't show up" during the class? Then it says "nobody did during the class", and it is one side's word: read what both wrote, and ask
+other students of the class if you need to. What you decide moves the money of that one place, and
 nobody else in the class pays more or less.
 
 **How it starts.** Only the student or the coach can open one, with "Report" on the lesson, until 48 hours after it
@@ -265,6 +267,9 @@ still fail: wait until Airwallex shows it as accepted.
    Is it missing, with a line that says the card could pay twice? Then settle that money first, on the **Unpaid** page.
    For a lesson a package's credit paid for, with a coach whose account is switched off or closed, the choice says
    "S$134.05 to Lisa's card for the credit used": money, because she can't book that coach any more.
+   For a place in a class, what you pick is for that student only: the class and the other students' money don't change.
+   "This class's payment changed a moment ago" can mean that the student's bank took the money and HiCoach hasn't counted it yet:
+   wait 5 minutes, open the page again and pick from what it offers then.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
@@ -354,7 +359,7 @@ list. Then settle the rest. If you have sent all of it back, press "Settled": th
 **Ask the coach: was this class held?** This list is on the page only after HiCoach's jobs were off for a while. The class had
 fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the coach in WhatsApp, then an approver presses "It was held"
 (its students are charged, the coach is paid) or "It wasn't held" (nobody is charged, and HiCoach tells the students and the coach).
-Nothing is taken until then. It can't be undone.
+Nothing is taken until then. It can't be undone. A disagreement about the class can be decided only after it.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 the coach didn't come. The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
@@ -663,6 +668,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
+| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. If a lesson went ahead unpaid because the cards were stopped, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
 | **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 

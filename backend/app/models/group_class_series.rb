@@ -76,13 +76,14 @@ class GroupClassSeries < ApplicationRecord
 
   # Of weeks (coming_weeks), those whose price or place isn't the one of their day: money was held for them at another, and
   # a class keeps that one (GroupClasses::ChangeTerms). The price of a day is what the block says, or else terms_on's.
-  # A sentence for each. but: for after a sentence it is an exception to.
-  def held_lines(weeks, but:)
+  # A sentence for each. but: for after a sentence it is an exception to. court: false as in change_line.
+  def held_lines(weeks, but:, court: true)
     weeks.filter_map do |week|
       date = week.starts_at.in_time_zone.to_date
       price = price_words(week.rates)
       price = nil if price == price_words((yield(date) if block_given?) || terms_on(date)[:rates])
-      place = "the class is at #{week.location_name}" unless week.location_name == terms_on(date)[:location_name]
+      at = place_words(week.location_name, week.location_detail, court)
+      place = "the class is at #{at}" unless at == place_words(*terms_on(date).values_at(:location_name, :location_detail), court)
       next unless price || place
 
       kept = if price && place then "as when money was held for it" else "the #{price ? 'price' : 'place'} it had when money was held for it" end
@@ -91,14 +92,21 @@ class GroupClassSeries < ApplicationRecord
   end
 
   # "From Wed 13 Jan each student pays S$45. Until then each student pays S$40. From Wed 13 Jan the class is at ...": the
-  # change that hasn't started, or nil.
-  def change_line
+  # change that hasn't started, or nil. court: false leaves out the court or meeting point, for whoever has no place in the
+  # class (GroupClasses::Page#rows says why).
+  def change_line(court: true)
     return unless next_on
 
+    [ (price_line(first_class_from(next_on), next_rates, rates) if next_rates), place_line(court: court) ].compact.join(" ").presence
+  end
+
+  # The place's part of it, which says no price.
+  def place_line(court: true)
+    return unless next_location_name && (court || next_location_name != location_name)
+
     first = first_class_from(next_on)
-    [ (price_line(first, next_rates, rates) if next_rates),
-      ("From #{Copy.day(first)} the class is at #{next_location_name}." if next_location_name),
-      ("Until then it's at #{location_name}." if next_location_name && any_before?(first)) ].compact.join(" ")
+    [ "From #{Copy.day(first)} the class is at #{place_words(next_location_name, next_location_detail, court)}.",
+      ("Until then it's at #{place_words(location_name, location_detail, court)}." if any_before?(first)) ].compact.join(" ")
   end
 
   # A change that has started is the class's own price and place from now on.
@@ -151,6 +159,9 @@ class GroupClassSeries < ApplicationRecord
   end
 
   private
+
+  # "Kallang Tennis Centre · Court 3", or without the court.
+  def place_words(name, detail, court) = Places.words(name, (detail if court))
 
   def ends_after_it_starts
     errors.add(:ends_on, "can't be before the first class") if starts_on && ends_on && ends_on < starts_on

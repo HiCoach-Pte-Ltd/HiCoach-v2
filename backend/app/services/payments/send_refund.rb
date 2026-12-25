@@ -97,15 +97,9 @@ module Payments
 
     # The CardRefund.
     def call
-      @refund.with_lock do
-        case @refund.status
-        when "starting" then record(find || create)
-        when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
-        end
-        # One that waits because money went back by hand: the student has money on their card already, so this would only
-        # worry them. Staff look at it.
-        tell_payer if @refund.failed? && !@refund.back_by_hand?
-        tell_sent if @refund.done?
+      found = Payments.gateway.refund(@refund.airwallex_id) if @refund.status == "sent"
+      if found&.status == "failed" && @refund.card_payment then fail_with_disputes(found, @refund.card_payment)
+      else move_on(found)
       end
       follow_up
       @refund
@@ -121,20 +115,47 @@ module Payments
       follow_up
     end
 
-    # What the student owes a disputed package follows whether the money for a decided lesson reached them.
+    # What the student owes a disputed package follows whether the money for a decided lesson reached them, and what the
+    # bank took of a payment whether HiCoach still has this money.
     def follow_up
+      Chargeback.follow(@refund.card_payment, now: Time.current)
       ::Packages::PayBack.follow_up(@refund)
       ::Packages::Chargeback.follow([ @refund.package_purchase_id ], now: Time.current) if @refund.disagreement_id
     end
 
     private
 
+    # found: Airwallex's answer about one it has.
+    def move_on(found)
+      @refund.with_lock do
+        case @refund.status
+        when "starting" then record(find || create)
+        when "sent" then record(found) if found&.id == @refund.airwallex_id
+        end
+        # One that waits because money went back by hand: the student has money on their card already, so this would only
+        # worry them. Staff look at it.
+        tell_payer if @refund.failed? && !@refund.back_by_hand?
+        tell_sent if @refund.done?
+      end
+    end
+
+    # One Airwallex had is HiCoach's again, so the bank's money can cover less of another refund. Saved together with what
+    # the bank's disputes come to then, or not at all: after a stop in between, the next run finds it as sent and does both.
+    # Locked in the order Chargeback locks: the coach, the payment, the refund.
+    def fail_with_disputes(found, payment)
+      CoachLock.with(payment.occasion.coach_profile) do
+        had = Chargeback.bank_has(payment.lock!)
+        move_on(found)
+        Chargeback.follow(payment, now: Time.current, had: had)
+      end
+    end
+
     # Who paid is told when the money doesn't go back, whatever it was for, and a lesson's coach too: once, also when staff send it again and that
     # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say. A removed coach's
     # package that their bank stops has its own notice (Packages::PayBack.follow_up).
     def tell_payer
       return if @refund.card_payment && (@refund.over_class_cost? || !about&.disagreement&.decided?)
-      return if ::Packages::PayBack.says_why?(@refund)
+      return if ::Packages::PayBack.says_why?(@refund) || told_it_waits?
 
       tell_once((about || @refund.paid).payer, "refund_failed")
       # The bank has that payment: the coach reads of the dispute, and HiCoach doesn't send this.
@@ -142,6 +163,12 @@ module Payments
 
       coach = about&.coach_profile&.user
       tell_once(coach, "student_refund_failed", amount_cents: @refund.amount_cents) if coach && !Identity::Access.refused?(coach)
+    end
+
+    # The bank was asking already when staff decided, so the decision said that it waits (Disagreements::Page).
+    def told_it_waits?
+      decided = about&.disagreement&.decided_at
+      decided.present? && @refund.waits_for_bank? && @refund.paid.card_disputes.any? { !_1.over? && _1.created_at <= decided }
     end
 
     # Who read that it couldn't be sent hears that it went back after all, once it can't fail any more ("done").

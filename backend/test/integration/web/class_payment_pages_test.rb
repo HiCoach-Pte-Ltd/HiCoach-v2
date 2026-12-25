@@ -41,7 +41,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Who is joining?"
         assert_includes shown, "Visa ending 4242"
-        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price above for the " \
+        assert_includes shown, "We hold S$60 on your card for each student now. When the class ends you pay the price for the " \
                                "number of students in it, and the rest goes back to your card."
 
         post "#{path}/join", params: { myself: "1" }
@@ -145,15 +145,64 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
         assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
+        all = "You have the places once you have approved them all. They aren't kept for you until then. " \
+              "Approve them all by 9:00 am, or you don't get the places."
+        assert_select "[role=alert]", text: all
+
+        # Left without approving: the class's page says that it waits, and leads back to it.
+        get path
+        assert_includes shown, "Your bank wants you to approve the payment. #{all}"
+        assert_select ".web-ask a[href^=?]", page.path, text: "Approve the payment"
+        screen = Student::App::ClassScreen.new(@class.reload, lisa, now: now).call
+        assert_equal [ "Your bank wants you to approve the payment. #{all}" ], screen[:approvals].pluck(:line)
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
+        get URI(first.fetch("next")).path
+        assert_select "[role=alert]", text: all
         second = approve_on(fake, URI(first.fetch("next")).path)
         assert_equal({ "done" => true }, second)
         assert_equal 2, @class.joined
 
         get path
         assert_includes shown, "Your places are booked"
+        assert_not_includes shown, "Your bank wants you"
+      end
+    end
+  end
+
+  test "joining alone with a bank that asks: the page says when they have the place" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(now) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        kept = "You have the place once you approve it. It isn't kept for you until then."
+        assert_select "[role=alert]", text: "#{kept} Approve it by 9:00 am, or you don't get the place."
+
+        # Past the time, until the next run of the job lets them go, approving still joins the class.
+        travel 16.minutes
+        get request.path
+        assert_select "[role=alert]", text: kept
+        approve_on(fake, request.path)
+        assert_equal 1, @class.joined
+      end
+    end
+  end
+
+  test "joining minutes before the class: its start is the time to approve by, and the app says the same" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(@class.starts_at - 5.minutes) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        said = "You have the place once you approve it. It isn't kept for you until then. Approve it by 8:00 am, or you don't get the place."
+        assert_select "[role=alert]", text: said
+        assert_equal said, Student::App::PaymentScreen.find("class_places", request.path.split("/").last, lisa, now: Time.current).then { Student::App::PaymentScreen.new(_1).call[:deadline_line] }
       end
     end
   end

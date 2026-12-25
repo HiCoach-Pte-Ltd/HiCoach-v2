@@ -89,6 +89,14 @@ module Payments
         longer: MadeLonger.at(lesson) && true, card_ended: (true if !declined && lesson.payer.payment_cards.any?) }.compact
     end
 
+    # The same for a booked lesson of theirs, said on their own pages (Student::LessonPage, CardPage): what a card still
+    # has to pay for a lesson that goes ahead whatever the card does. Nil for any other.
+    def self.goes_ahead_unpaid(lesson, now)
+      return unless lesson.status == "confirmed" && PlaceHold.due?(lesson, now) && paid_at_once?(lesson)
+
+      pay_now(lesson, now) if lesson.card_payments.none?(&:held?)
+    end
+
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
     # asked for one. After a moved card was declined: by when it needs another. longer: staff made it longer than its
     # credit. card_ended: they had a card in v2, which Airwallex says can't be charged any more.
@@ -185,6 +193,7 @@ module Payments
     # The ids among these lessons the coach sees "card missing" on: confirmed and not started, a card pays something for
     # it (credit that came since can pay for all of it), and the payer still has no card and was told about the lesson,
     # or was told about another and will be about this one at the next 10 am.
+    # Not a lesson that lost its hold: it stays on unless the coach calls it off (LostHold).
     # One query for the reminders; the payers' cards are read per payer.
     def self.missing_ids(lessons, now:)
       upcoming = lessons.select { _1.status == "confirmed" && _1.starts_at > now && _1.payer_id }
@@ -195,7 +204,7 @@ module Payments
       upcoming.select do |lesson|
         notices = told[lesson.payer_id] or next
         no_card[lesson.payer] && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
-          (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now))
+          (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now)) && LostHold.payment_for(lesson).nil?
       end.to_set(&:id)
     end
   end

@@ -60,13 +60,16 @@ class CardRefund < ApplicationRecord
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
 
+  # What of it HiCoach hadn't given back at that time (Payments::Chargeback): nothing once Airwallex has it.
+  def held_at(time) = %w[starting failed].include?(status) && !(settled_at && settled_at < time) ? amount_cents : 0
+
   # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's,
-  # and waits for staff again. had: what the bank had.
+  # and waits for staff again. had: what the bank had. because: why it is the student's, when the bank didn't give it back.
   # shortcut: Airwallex's list has a first try that failed there with the whole amount, so the comparison (CompareBooks)
   # asks staff to look at that once; keep the first amount if that happens.
-  def list_again(had)
-    why = "#{Copy.money(had)} came back from the bank after staff had marked #{Copy.money(amount_cents)} as settled#{" (\"#{settled_note}\")" if settled_note}. " \
-          "It is the student's, unless they got it already"
+  def list_again(had, because = nil)
+    why = "#{because || "#{Copy.money(had)} came back from the bank"} after staff had marked #{Copy.money(amount_cents)} as settled#{" (\"#{settled_note}\")" if settled_note}. " \
+          "#{because ? "The bank's money covers less of it now. The rest" : 'It'} is the student's, unless they got it already"
     # shortcut: a distance charge's refund (LeftOverPayment) isn't split but gets smaller, because a second part would count as
     # what was earned. What staff had settled of it is then only in the reason; split it once more than one can be linked.
     return update!(amount_cents: had, settled_at: nil, settled_by: nil, settled_note: nil, hicoach_paid_cents: nil, failure_reason: why) if had == amount_cents || left_over_payment
@@ -75,8 +78,9 @@ class CardRefund < ApplicationRecord
     update!(amount_cents: amount_cents - had)
   end
 
-  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended. The
-  # coach never had it. Not what staff gave back since for the place (Disagreements::ClassGiveBack): that comes off the coach.
+  # What a class didn't cost of money taken early for a place in it (Payments::ClassCharge#leave), sent when the class ended, or
+  # of money taken only after it (Payments::Sync#leave). The coach never had it. Not what staff gave back
+  # since for the place (Disagreements::ClassGiveBack): that comes off the coach.
   def over_class_cost?
     place = card_payment&.group_class_place
     return false if place.nil? || left_over_payment
@@ -87,13 +91,28 @@ class CardRefund < ApplicationRecord
 
   def back_by_hand? = failed? && !settled_by_hand? && failure_reason.to_s.include?(BACK_BY_HAND)
 
+  # Held only because the bank asks about the payment of a lesson, a class place or a class's month
+  # (Payments::Chargeback.why_no_refund): it hasn't taken any money, and HiCoach hasn't refunded any for it.
+  def waits_for_bank?
+    return false if package_purchase_id || !(status == "starting" || failed?) || settled_by_hand? || back_by_hand?
+
+    disputes = paid.card_disputes
+    disputes.any? { !_1.over? } && disputes.none? { _1.money_taken? || _1.accepted_enquiry? || _1.refunded_cents.positive? }
+  end
+
+  # Held for the bank (Payments::SendRefund::DISPUTED), which has finished and left the money the student's: staff can send it now.
+  def due_after_bank?
+    failed? && !settled_by_hand? && failure_reason == Payments::SendRefund::DISPUTED && Payments::Chargeback.why_no_refund(self).nil?
+  end
+
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when
   # none failed. to: "your card".
   def self.not_sent(refunds, to: nil)
-    failed = refunds.select(&:failed?)
+    failed, held = refunds.select(&:failed?), refunds.select(&:waits_for_bank?)
     waiting = failed.reject(&:settled_by_hand?)
     to &&= " to #{to}"
-    if failed.empty? then nil
+    if held.any? && (failed - held).empty? then "goes back#{to} once the bank has finished looking into this payment"
+    elsif failed.empty? then nil
     elsif waiting.empty? then "was settled another way"
     elsif waiting.all?(&:back_by_hand?) then "isn't sent#{to} #{FOR_NOW}"
     else "couldn't be sent back#{to}"

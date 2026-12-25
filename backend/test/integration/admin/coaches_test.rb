@@ -304,7 +304,7 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "No WhatsApp number yet: write to them by email."
   end
 
-  # P45 (waits for Joshua): the shared-WhatsApp line is on a coach's page too.
+  # P45: the shared-WhatsApp line is on a coach's page too.
   test "a coach's page shows when the WhatsApp number is on another account" do
     users(:daniel).update!(whatsapp_number: "+6591238888")
     other = User.create!(name: "Someone Else", email: "else@example.sg", whatsapp_number: "+6591238888")

@@ -54,6 +54,25 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
     end
   end
 
+  # Marcus may report it while staff still ask the coach (M227): his 48 hours run meanwhile.
+  { false => [ "nobody pays, and staff read so", [ "released", nil ], "There is nothing left to give back for this class." ],
+    true => [ "he pays, and can get it back", [ "charged", 6000 ], nil ] }.each do |held, (what, paid, problem)|
+    test "reported while staff still ask, then #{"not " unless held}held: #{what}" do
+      short_class do |group_class|
+        place, later = group_class.places.sole, ended + 20.minutes
+        travel_to(ended) { Disagreements::Write.new(place, user: users(:marcus), side: "student", text: "Nobody came.", now: ended).call }
+        answer(group_class, held: held, at: ended + 10.minutes)
+        run_jobs(ended + 15.minutes)
+        place = GroupClassPlace.find(place.id)
+        assert_equal paid, CardPayment.where(group_class_place: place).pick(:status, :charged_cents)
+        given = Disagreements::GiveBack.for(place, now: later).problem
+        problem ? assert_equal(problem, given) : assert_nil(given)
+        picks = Disagreements::Decide.choices(place.disagreement, now: later).map(&:last)
+        assert_equal [ true, held ], [ picks.include?("unchanged"), picks.include?("refunded-60") ]
+      end
+    end
+  end
+
   test "held: the next run charges the student once and pays the coach" do
     short_class do |group_class, fake|
       answer(group_class, held: true)
@@ -169,6 +188,28 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
       assert_empty to_ask(late)
       run_jobs(late)
       assert_equal [ 3000, 6000, 6000, 6000 ], fake.captured.map(&:last).sort
+    end
+  end
+
+  # Left as it is before the answer, Marcus's S$60 would be taken after it, with nothing left to decide.
+  test "a disagreement about it isn't decided before the answer, whatever staff pick" do
+    short_class do |group_class, _|
+      place, later = group_class.places.sole, ended + 10.minutes
+      NoShowReport.create!(group_class_place: place, reported_by: users(:marcus), reported_at: ended - 30.minutes, status: "declined", answered_at: ended - 20.minutes)
+      disagreement = travel_to(ended) { Disagreements::Write.new(place.reload, user: users(:marcus), side: "student", text: "Nobody came.", now: ended).call }
+      decide = lambda do |choice|
+        travel_to(later) { Disagreements::Decide.new(disagreement.reload, choice: choice, decision: "Looked into it.", by: nina, now: later).call }
+      end
+      %w[unchanged refunded-60].each do |choice|
+        assert_equal "Nothing is decided yet. #{GroupClasses::WasHeld::ASK_FIRST}", assert_raises(Admin::Refused) { decide.(choice) }.message
+      end
+      assert_equal GroupClasses::WasHeld::ASK_FIRST, Disagreements::GiveBack.for(place.reload, now: later).problem
+      assert_nil disagreement.reload.decided_at
+
+      answer(group_class, held: true)
+      run_jobs(ended + 5.minutes)
+      decide.("refunded-60")
+      assert_equal [ 6000 ], CardRefund.pluck(:amount_cents)
     end
   end
 end

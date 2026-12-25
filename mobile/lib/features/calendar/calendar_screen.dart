@@ -142,9 +142,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Future<void> _disconnect({required bool accessLost}) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: const HcDialogWords('Disconnect Google Calendar?'),
         content: HcDialogWords(

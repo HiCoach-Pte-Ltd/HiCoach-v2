@@ -710,6 +710,34 @@ module Packages
       assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
     end
 
+    # What the notice of a lesson HiCoach cancelled says of its credit, as it was sent, and what the lesson's page says now.
+    def said_of_credit(lesson)
+      notice = Notification.where(user: sarah, kind: "lesson_cancelled_account_off", lesson: lesson).sole
+      [ Push::Words.new(notice).message.body, Student::LessonPage.new(lesson.reload, sarah, now: Time.current).intro ].map { _1[/Your 1 h of credit.*/] }
+    end
+
+    # Beside "S$134.05 goes back to your card" the lesson mustn't say that its credit is lost.
+    test "booked in time and paid back: neither the notice nor the lesson's page says that the hour doesn't come back" do
+      three_hours
+      lesson = book("2026-12-14 13:00")
+      remove
+      assert_equal [ nil, nil ], said_of_credit(lesson)
+      jobs
+      assert_equal [ nil, nil ], said_of_credit(lesson)
+      assert_equal 60, told(sarah).sole.data["minutes"]
+    end
+
+    test "only switched off, the hour is gone and both say so; removed later, the page no longer does" do
+      three_hours
+      lesson = book("2026-12-14 13:00")
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+      gone = "Your 1 h of credit for the lesson doesn't come back: it expired on 30 Nov."
+      assert_equal [ gone, gone ], said_of_credit(lesson)
+      remove(daniel.reload, at: now + 1.day)
+      assert_equal [ gone, nil ], said_of_credit(lesson)
+    end
+
     test "the same, Paid upfront: it comes off the wallet, and HiCoach pays what the wallet doesn't have" do
       purchase = three_hours(payout: "upfront")
       %w[2026-12-14 2026-12-15 2026-12-16].each { book("#{_1} 13:00") }

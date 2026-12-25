@@ -27,5 +27,4 @@ class EndedWebSignIn < ApplicationRecord
 
   # The session's id as a digest, so that nothing here opens a sign-in.
   def self.mark(session) = session.id.private_id
-  private_class_method :mark
 end

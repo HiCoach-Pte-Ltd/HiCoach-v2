@@ -232,6 +232,9 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     open_page(group_class)
     assert_equal [ "Lost the place: the payment wasn't approved with the bank in time" ], rows("places").map { _1[2] }
+    group_class.places.sole.update!(cancelled_reason: "approval_shut")
+    open_page(group_class)
+    assert_equal [ "Lost the place: the payment couldn't be approved while HiCoach was closed" ], rows("places").map { _1[2] }
   end
 
   test "a card that said no, and money given back" do
