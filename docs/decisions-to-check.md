@@ -3765,6 +3765,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   failed. The place can be that family's home. When a child has a place from each parent, it says nothing of what a place costs or of a card.
 - **S620. When "Sign out on every phone" sends no email** (#1954). You decided that the person is emailed (Q74). None goes when nobody has signed in or used HiCoach since the last time they were signed out
   everywhere, so a second press doesn't send a second email. HiCoach can't see whether a browser is still signed in, so somebody who has signed out by themself since can still get one. The words are mine too.
+- **S621. When staff settle a refund by hand and write more than was left of it** (#1960). Part of it may have gone back already, when HiCoach accepted the bank's enquiry. The higher sum is accepted, and the student reads
+  the sum that staff wrote. The box asks staff to leave out what was already refunded.
 
 ### Seen on 24 Dec, and left for now
 

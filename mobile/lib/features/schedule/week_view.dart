@@ -965,7 +965,7 @@ class ScheduleHolidayRow extends StatelessWidget {
                     ),
                     HcWholeWords(
                       'Lessons on these days are cancelled. '
-                      'Your series resume after it.',
+                      'Your weekly lessons resume after it.',
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                   ],

@@ -35,7 +35,7 @@ class CoachAnswersApiTest < ActionDispatch::IntegrationTest
     answer "/api/v1/coach/bookings/#{l.id}/accept"
     assert_response :conflict
     assert_equal({ "code" => "held_by_series",
-                   "message" => "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first." },
+                   "message" => "Ravi Nair's weekly lesson on Mondays holds this time. Move or cancel that week's lesson first." },
                  response.parsed_body["error"])
   end
 

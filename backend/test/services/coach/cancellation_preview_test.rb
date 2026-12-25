@@ -57,7 +57,7 @@ module Coach
       early = assert_raises(::Requests::Refused) { preview(:priya_next_sunday, "weather") }
       assert_equal [ "invalid_reason", "A lesson can be cancelled for weather from 2 hours before it starts." ], [ early.code, early.message ]
       series = assert_raises(::Requests::Refused) { preview(:chloe_today, "weather", scope: "all_later", now: t("2026-12-12 10:00")) }
-      assert_equal [ "invalid_reason", "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only." ],
+      assert_equal [ "invalid_reason", "Weather cancels one lesson, not all future lessons. Pick another reason, or cancel this lesson only." ],
                    [ series.code, series.message ]
     end
 

@@ -266,11 +266,11 @@ module Disagreements
       why = CardRefund.not_sent(refunds, to: "#{whose} #{refunds.first&.goes_to}", for_payer: @side == "coach" || for_payer?) or return
 
       # What HiCoach refunded at Airwallex instead of one that failed went back too, all of it or a part.
-      waiting = refunds.select { _1.failed? && !_1.settled_by_hand? }
-      stuck = waiting.sum(&:amount_cents)
-      left = stuck - waiting.reject(&:package_purchase_id).flat_map { _1.paid.card_disputes }.uniq.sum(&:stands_in_cents)
-      return if waiting.any? && !left.positive?
-      return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < stuck
+      settled, waiting = refunds.select(&:failed?).partition(&:settled_by_hand?)
+      waiting = settled if waiting.empty?
+      left = waiting.sum(&:without_enquiry_cents)
+      return if waiting.any? && left.zero?
+      return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < waiting.sum(&:amount_cents)
 
       off = " It is off your wallet already." if @side == "coach" && !@disagreement.hicoach_pays? && refunds.any?(&:waits_for_bank?)
       "#{why}.#{off}#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"

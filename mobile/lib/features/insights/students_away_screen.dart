@@ -289,10 +289,11 @@ class _Band extends StatelessWidget {
                   ),
                 ),
               Flexible(
-                // The amount stays whole; "Nothing lost" wraps.
+                // The amount stays whole; "Nothing lost" wraps between
+                // its words.
                 child: page.lost
                     ? HcWholeText(page.line, style: lineStyle)
-                    : Text(page.line, style: lineStyle),
+                    : HcWholeWords(page.line, style: lineStyle),
               ),
             ],
           ),
