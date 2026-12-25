@@ -72,6 +72,11 @@ module Paused
   # Or they were after this time: what waited may not have been held and charged yet.
   def self.cards_stopped_since?(time) = Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", time).exists?
 
+  # Whether this person couldn't pay or approve anything at that time, because staff had stopped the cards.
+  def self.stopped_paying_at?(time, user)
+    Pause.where(cards_stopped: true, started_at: ..time).where("ended_at IS NULL OR ended_at > ?", time).any? { !lets_in?(_1, user&.email) }
+  end
+
   # Whether this request is refused. The block gives who is signed in, and is asked only when it matters.
   def self.refuses?(controller, action)
     starts = STARTS[controller]&.include?(action)
@@ -82,6 +87,12 @@ module Paused
 
     !lets_in?(pause, yield&.email)
   end
+
+  # What this person would be refused now, so that no page or screen offers it: paying or approving something booked or
+  # owed, saving a card, and buying a package.
+  def self.stops_paying?(user) = refuses?("web/cards", "pay") { user }
+  def self.stops_saving?(user) = refuses?("web/cards", "setup") { user }
+  def self.stops_buying?(user) = refuses?("web/package_links", "buy") { user }
 
   # Before anybody is signed in.
   def self.check_sign_in!(user)

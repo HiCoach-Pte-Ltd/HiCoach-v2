@@ -60,6 +60,19 @@ module Payments
     # Whether this login pays for the lesson, or may confirm its lesson link.
     def allowed? = !@user.nil? && (mine? || !link.nil?)
 
+    # For someone who was paying to accept a lesson link when it closed, most often because somebody else accepted it while
+    # they were at their bank: trying again can't help. With what became of money their bank took instead of holding it.
+    # nil for anyone else: the payment isn't there for them.
+    def link_closed_line
+      return if @user.nil? || allowed? || !(@lesson.lesson_link || @lesson.recurring_series&.lesson_link)
+
+      theirs = @lesson.card_payments.where(payer: @user).order(:created_at).to_a
+      return if theirs.empty?
+
+      credited = theirs.reverse.find { _1.status == "credited" }
+      [ Copy.refusal("link_closed"), (TakenEarly.came_back_line(credited) if credited) ].compact.join(" ")
+    end
+
     def reason
       return @reason if defined?(@reason)
 
@@ -184,7 +197,13 @@ module Payments
       payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: cents, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: cents,
                                              order_id: "#{noun}-#{payment.id}")
-      payment.update!(intent_id: setup.intent_id)
+      # Let go while Airwallex made it, when it had nothing there to cancel (somebody else accepted the same lesson link, or
+      # the button was pressed again). Its screen never opens: money taken for it would pay for nothing.
+      open = payment.with_lock { payment.update!(intent_id: setup.intent_id) && payment.status == "needs_action" }
+      unless open
+        Payments.gateway.release(setup.intent_id)
+        refuse("card_hold_unavailable")
+      end
       { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: CURRENCY, env: Payments.gateway.env,
         customer_id: @user.airwallex_customer_id }
     rescue ActiveRecord::RecordNotUnique

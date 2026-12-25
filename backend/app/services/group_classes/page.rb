@@ -444,7 +444,8 @@ module GroupClasses
     end
 
     # A change of this weekly class's price or place that is still to come, for whoever joins or comes already, or nil.
-    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now)) }
+    # With the court or meeting point only for those rows says it to.
+    def change_line = @group_class.group_class_series&.then { @group_class.change_line(_1.coming_weeks(@now), court: state == :joined) }
 
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
@@ -596,7 +597,7 @@ module GroupClasses
     # it isn't paid. line: whose it is, and by when. path: the page where they approve or pay it.
     Waiting = Data.define(:path, :line, :button)
 
-    def payments_waiting = Payments.on? ? [ *places_to_approve, *places_owed, *card_ask ] : []
+    def payments_waiting = Payments.on? ? [ *joining_to_approve, *places_to_approve, *places_owed, *card_ask ] : []
 
     # No card can pay for the account's next place whose money isn't held yet: what is lost, and when. An expired card
     # is still tried when the hold is due, and a bank that says no then gives up the place (PlaceLost); with no card
@@ -642,7 +643,10 @@ module GroupClasses
     def owes_for?(place) = Payments.on? && place.payer_id == @user.id && !place.unpaid_charge.nil? && !place.unpaid_charge.paid?
     private :owes_for?
 
+    # None while staff have stopped the cards (Paused).
     def places_to_approve
+      return [] if Paused.stops_paying?(@user)
+
       my_places.filter_map do |place|
         by = Payments::ClassApproval.new(place, @user, now: @now).approve_by
         next unless by
@@ -652,6 +656,18 @@ module GroupClasses
                     line: "Your bank wants you to approve the payment for #{whose} place. Approve it by " \
                                               "#{Copy.day_time(by)}, or the place is given up.")
       end
+    end
+
+    # Joining, and the bank wants to approve the payment first: they left that page, and may think that they have the place.
+    # Only while the class can still be joined, and until they are let go (ClassApproval#deadline_line).
+    def joining_to_approve
+      return [] if @user.nil? || Paused.stops_paying?(@user) || !can_join?
+
+      places = @group_class.places.paying.where(payer: @user, id: CardPayment.where(status: "needs_action").select(:group_class_place_id))
+      return [] unless (place = places.order(:created_at, :id).first)
+
+      Waiting.new(path: "/account/pay/class/#{place.id}", button: "Approve the payment",
+                  line: "Your bank wants you to approve the payment. #{Payments::ClassApproval.new(place, @user, now: @now).deadline_line}")
     end
 
     # The coach opening their own class's link: students join it, so it offers them no form (Join refuses them).

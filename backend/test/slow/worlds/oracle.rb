@@ -190,7 +190,7 @@ module Oracle
     # Rounded down three times: the price of an hour, what the coach got for this lesson, and the part that goes back (seed 4102).
     cents = uses.sum { 2 + Rational(_1.minutes, 60) }
     # A package's last credit has the cents that rounding each hour of it down left over (seed 9005).
-    cents += uses.filter_map { _1.credit_batch.package_purchase }.select { |pack| pack.settled_at && uses.any? { _1.updated_at >= pack.settled_at - 1.minute } }.sum(&:hours)
+    cents += uses.filter_map { _1.credit_batch.package_purchase }.select { |pack| pack.settled_at && uses.any? { _1.updated_at >= pack.settled_at - 1.minute } }.sum { Rational(_1.minutes, 60) }
     wrong!("#{who}: credit worth #{due.uniq.map(&:to_f)} was given back with a coach who is switched off, and #{got} went back as money") if due.none? { (got - _1).abs <= cents }
     @credit_as_money << d.id if got.positive?
     rows = CoachEarning.where(source: "refund", package_purchase_id: back.map(&:package_purchase_id), earned_at: d.decided_at).sum(:amount_cents)
@@ -376,6 +376,8 @@ module Oracle
       if p.payout == "upfront"
         wrong!("#{who}: paid upfront #{paid}, not #{total}") if paid != total
       else
+        # Expired credit the coach had been paid for goes back too when HiCoach removes the coach (M158).
+        paid += by["package_paid_back"].to_i
         gone = b.expires_on < now.to_date - 1
         expected = Rational(total * used, b.minutes)
         wrong!("#{who}: #{used} of #{b.minutes} min used, worth #{expected.to_f.round}, and the coach got #{paid}") if !gone && b.paid_back_minutes.zero? && p.expired_minutes.zero? && @outage_ends < now - 2.hours && (paid - expected).abs > b.credit_uses.size + p.hours.to_i + 1
@@ -452,7 +454,22 @@ module Oracle
     end
   end
 
+  # An hour of a package can go from lesson to lesson, and come back for 4 weeks when the coach cancels after its last day
+  # (M158). However it went, no more is taught, booked or left to book with than was paid for.
+  def check_paid_minutes
+    back = CreditBatch.where.not(kept_from_id: nil).includes(:credit_uses).group_by(&:kept_from_id)
+    CreditBatch.where(source: "package").where.not(package_purchase_id: nil).includes(:credit_uses).find_each do |b|
+      parts = [ b, *back[b.package_purchase_id] ].map do |x|
+        free = x.expires_on >= now.to_date ? x.left_minutes : 0
+        [ x.source, x.credit_uses.reject(&:returned?).map { [ _1.status, _1.minutes, _1.lesson_id ] }, x.paid_back_minutes, free ]
+      end
+      there = parts.sum { |_, uses, paid_back, free| uses.sum { _1[1] } + paid_back + free }
+      wrong!("package #{b.package_purchase_id} (#{@by_id[b.payer_id]&.name}): #{b.minutes} min were paid for, and #{there} are taught, booked, paid back or left: #{parts}") if there > b.minutes && (@paid_minutes_told ||= Set.new).add?(b.id)
+    end
+  end
+
   def check_credit
+    check_paid_minutes
     check_on_again
     check_weather_credit
     check_credit_with_the_bank
@@ -623,7 +640,12 @@ module Oracle
 
   # What the bank took of a payment, less what went back or is on its way: a class nobody was to pay for is paid again once
   # staff decide that the coach was there (seed 4103). What the bank turned down is staff's, to "Send it again".
-  def still_taken(payment) = @bank.book[payment.intent_id]&.taken.to_i - payment.card_refunds.sum(:amount_cents)
+  # Nor what became credit: it is with the student's hours. S$120 taken early, S$30 of it for distance, and the coach agrees
+  # that they didn't come: S$90 is an hour of credit and S$30 goes back. Charged after all, the hour pays the S$90, so the
+  # card is asked for the S$30 again (seed 7301).
+  def still_taken(payment)
+    @bank.book[payment.intent_id]&.taken.to_i - payment.card_refunds.sum(:amount_cents) - PackagePurchase.where(card_payment_id: payment.id).sum(:charged_cents)
+  end
 
   def stuck
     return if @outage_ends > now - 3.hours
@@ -650,7 +672,11 @@ module Oracle
     CardRefund.where(status: "sent", created_at: ..now - 45.days).each { wrong!("a refund of #{_1.amount_cents} is still sent since #{_1.created_at}") }
     Payout.where(status: %w[starting sent], created_at: ..now - 10.days).each { wrong!("a payout of #{_1.amount_cents} is #{_1.status} since #{_1.created_at}") }
     CreditUse.where(status: "reserved").joins(:lesson).where.not(lessons: { status: Lesson::OPEN_STATUSES }).includes(:lesson).each { |x| wrong!("#{name_of(x.lesson)} still reserves #{x.minutes} min of credit") if x.lesson.updated_at < now - 1.day && !@gone[x.lesson.payer_id] }
-    Lesson.where(status: "confirmed", ends_at: ..now - 2.days).each { |l| wrong!("#{name_of(l)} ended two days ago and is still confirmed") unless @gone[l.payer_id] }
+    # One that staff put back on after a disagreement is due from the moment they decided (seed 9142).
+    Lesson.where(status: "confirmed", ends_at: ..now - 2.days).includes(:disagreement).each do |l|
+      next if @gone[l.payer_id] || (l.disagreement&.charged? && l.disagreement.decided_at > now - 2.days)
+      wrong!("#{name_of(l)} ended two days ago and is still confirmed")
+    end
     booked = Lesson.where(status: "confirmed", starts_at: now..).pluck(:coach_profile_id, :starts_at, :ends_at, :id)
     booked.group_by(&:first).each_value { |x| x.sort_by { _1[1] }.each_cons(2) { |a, b| wrong!("two lessons of one coach at #{b[1].in_time_zone}: #{a[3]} and #{b[3]}") if a[2] > b[1] } }
   end

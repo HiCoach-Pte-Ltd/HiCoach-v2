@@ -73,6 +73,7 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     assert_equal "Lisa's payment couldn't be held", said.call("failed_hold")
     assert_equal "Lisa's payment couldn't be held", said.call("series_cancelled")
     assert_equal "Payment not approved in time", said.call("failed_hold", detail: "not_approved")
+    assert_equal "Payment couldn't be approved while HiCoach was closed", said.call("failed_hold", detail: "approval_shut")
     assert_equal "HiCoach couldn't reach the bank", said.call("failed_hold", detail: "out_of_reach")
     assert_equal "You skipped this week", said.call("week_skipped", by: users(:daniel))
     assert_equal "You didn't answer in time", said.call("no_answer_from_coach")

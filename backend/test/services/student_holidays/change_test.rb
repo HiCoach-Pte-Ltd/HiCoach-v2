@@ -127,7 +127,8 @@ module StudentHolidays
       assert_equal holiday, dec_19.cancellation.student_holiday
       assert_equal "cancelled", lessons(:chloe_today).reload.status
       assert_empty told
-      assert_equal "holiday_over", refusal(holiday, at: friday_noon).code
+      assert_raises(ActiveRecord::RecordNotFound) { change(holiday, at: friday_noon).call }
+      assert_equal "holiday_over", refusal(holiday, to: %w[2026-12-12 2026-12-19], at: friday_noon).code
     end
 
     test "a late cancellation stays cancelled" do
@@ -277,6 +278,8 @@ module StudentHolidays
                    [ error.code, error.message ]
       assert_equal [ day("2026-12-19"), day("2027-01-09") ], [ holiday.reload.starts_on, holiday.ends_on ]
       assert_equal "cancelled", jan_2.reload.status
+      # Written when it was set, not on the day this test runs.
+      holiday.update_columns(updated_at: set_at)
       assert_equal "holiday_over", refusal(holiday, at: t("2027-01-10 09:00")).code
     end
 

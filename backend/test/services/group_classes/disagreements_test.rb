@@ -1,11 +1,14 @@
 require "test_helper"
 require "support/paid_pages"
+require "support/no_fee_below_zero"
 
 # Lisa and Daniel disagree about whether he came to a group class, by a lesson's steps, times and words (Joshua,
 # 9 Dec 2026: "everything else should just follow the same rules as a normal lesson"). What HiCoach decides moves the
 # money of that place alone. Three places in Daniel's 1-hour class on Wed 16 Dec, 8:00 am: Marcus, Priya and Lisa's
 # Chloe, at S$50 each with 3 in it; Daniel gets S$47.20 of each.
 class GroupClasses::DisagreementsTest < ActiveJob::TestCase
+  include NoFeeBelowZero
+
   def now = t("2026-12-12 08:45")
   def coach = coach_profiles(:daniel)
   def daniel = users(:daniel)
@@ -780,6 +783,42 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # The three students' S$50 each, whatever has become of the S$10: students paid S$150, HiCoach's fee is S$8.40, Daniel received S$141.60.
+  test "S$60 was taken before a S$50 class: the yearly statement has S$50, wherever the S$10 is, and less only what staff gave back" do
+    year = ->(number) { Coach::IncomeStatement.new(CoachProfile.find(coach.id), year: number, now: t("2027-01-05 10:00")) }
+    sums = ->(number = 2026) { year.(number).then { [ _1.paid, _1.fee, _1.received ] } }
+    with_payments do |airwallex|
+      before = sums.call
+      more = -> { sums.call.zip(before).map { _1 - _2 } }
+      right = [ 15_000, 840, 14_160 ]
+      taken_early(airwallex)
+      rest = CardRefund.sole
+      assert_equal [ right, false ], [ more.call, rest.done? ], "on its way"
+      airwallex.refuse_refund = true
+      travel_to(at("09:05")) { CardRefundsJob.perform_now }
+      assert_equal [ right, "failed" ], [ more.call, rest.reload.status ], "refused, and waiting for staff"
+
+      # The spreadsheet and the PDF say the same.
+      amounts = sums.call.map { format("%.2f", _1 / 100.0) }
+      assert_equal "Total,#{amounts.join(',')}", year.(2026).to_csv.lines.last.strip
+      pdf = Coach::IncomeStatementPdf.new(year.(2026)).render
+      sums.call.each { assert_includes pdf, Copy.signed_money(_1).delete_prefix("S$") }
+
+      travel_to(at("10:00")) { Payments::SendRefund.by_hand!(rest, note: "By PayNow", hicoach_paid_cents: 1000, by: staff, now: Time.current) }
+      assert_equal [ right, true ], [ more.call, rest.reload.settled_by_hand? ], "settled by hand"
+      rest.update_columns(created_at: t("2027-01-02 09:00"))
+      assert_equal [ right, 0 ], [ more.call, year.(2027).paid ], "sent in the next year"
+      rest.update_columns(created_at: at("09:01"))
+
+      airwallex.refuse_refund = false
+      write("student")
+      decide("refunded-30")
+      given = place.disagreement.refunds.sole.amount_cents
+      assert_operator given, :<, 5000
+      assert_equal [ 15_000 - given, 840, 14_160 - given ], more.call, "staff gave back a part of it"
+    end
+  end
+
   test "S$60 was taken before the class, the no-show was agreed to and it went back, then Daniel was right after all: Lisa pays S$50 once, and he is paid once" do
     with_payments do |airwallex|
       before = wallet_cents
@@ -1004,6 +1043,37 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal [ [ 2500, 2500 ] ], staff_settle_what_they_read("17:00")
       ten_fails(airwallex, "18:00")
       assert_equal [ 1000 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+    end
+  end
+
+  test "the server stops between the S$10 that failed and the bank's disputes: the next run does both" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 5000)
+      staff_settle_what_they_read("17:00")
+      travel_to(at("18:00"))
+      airwallex.refund_becomes(CardRefund.where(status: "sent").sole.airwallex_id, "FAILED", failure_reason: "The card is closed")
+      stops = ->(*, **) { raise "the server stopped" }
+      Payments::Chargeback.stub(:follow, stops) { capture_error_reports(RuntimeError) { CardRefundsJob.perform_now } }
+      assert_empty Notification.where(kind: "refund_failed").where("created_at >= ?", at("18:00"))
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ 1000, 2500 ], CardRefund.waiting_for_staff.pluck(:amount_cents).sort
+      assert_equal 5000, off_daniel
+    end
+  end
+
+  test "the bank gives its S$30 back while HiCoach asks Airwallex about the S$10: what is Lisa's of the S$25 is listed once" do
+    with_payments do |airwallex|
+      ten_sent_when_bank_takes(airwallex, 3000)
+      assert_equal [ [ 2500, 2000 ] ], staff_settle_what_they_read("17:00")
+      travel_to(at("18:00"))
+      ask = airwallex.method(:refund)
+      meanwhile = lambda do |id|
+        capture_error_reports(Payments::Chargeback::CameBack) { bank_answers(airwallex, "WON", 3000, "18:00", stage: "PRE_ARBITRATION") }
+        ask.call(id)
+      end
+      airwallex.stub(:refund, meanwhile) { CardRefundsJob.perform_now }
+      assert_equal [ 500 ], CardRefund.waiting_for_staff.pluck(:amount_cents)
+      assert_equal 3500, CardRefund.sum(:amount_cents)
     end
   end
 
@@ -1548,13 +1618,17 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   test "reported after the class, not paid, and HiCoach had paid Daniel for it: his S$47.20 comes off again" do
     with_payments do |fake|
       before = wallet_cents
+      sums = -> { Coach::IncomeStatement.new(CoachProfile.find(coach.id), year: 2026).then { [ _1.paid, _1.fee, _1.received ] } }
+      year = sums.call
       unpaid_and_unreported
       travel_to(at("09:30")) { Payments::Unpaid.cover(place.unpaid_charge, by: staff, now: Time.current) }
       assert_equal before + (3 * 4720), wallet_cents
+      assert_equal [ 15_000, 840, 14_160 ], sums.call.zip(year).map { _1 - _2 }
       write("student")
       assert_equal before + (2 * 4720), wallet_cents, "it waits while HiCoach decides"
       decide("refunded-60")
       assert_equal [ UnpaidCharge::NOBODY, before + (2 * 4720) ], [ place.unpaid_charge.paid_to, wallet_cents ]
+      assert_equal [ 10_000, 560, 9440 ], sums.call.zip(year).map { _1 - _2 }, "the yearly statement has the two others' places only"
       assert_empty fake.refunds
       assert_equal "HiCoach looked into it. Lisa no longer owes S$50 for Chloe's place in this class, so you aren't paid that. " \
                    "The S$47.20 HiCoach paid you comes off your wallet.", page("coach").line
