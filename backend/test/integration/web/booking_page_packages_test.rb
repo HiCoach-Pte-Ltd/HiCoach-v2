@@ -234,6 +234,19 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
     assert_equal [ sent, cancelled ].map(&:id).sort, links.pluck(:id).sort
   end
 
+  test "while HiCoach is closed no package is picked, and the list says why" do
+    at_sample_time do
+      sign_in
+      Pause.create!(reason: "A fault", started_at: Time.current)
+      post "#{LIST}/#{@package.id}"
+      assert_redirected_to LIST
+      follow_redirect!
+      assert_empty css_select("[role=alert]")
+      assert_equal "HiCoach is closed for a short while. You can buy a package once it is open again.", css_select("main [role=status]").sole.text.strip
+    end
+    assert_empty links
+  end
+
   test "what can't be picked is refused in words and makes no link" do
     other = Package.create!(coach_profile: coach_profiles(:mei), sport: tennis, hours: 10, price_cents: 90_000)
 

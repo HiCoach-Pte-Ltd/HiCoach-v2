@@ -1,3 +1,4 @@
+import '../../core/models/get_checked.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/price_advice.dart';
 import '../links/link_models.dart' show LinkShare;
@@ -13,6 +14,7 @@ class CoachPackages {
     required this.expiryWeeks,
     required this.upfrontAllowed,
     required this.upfrontLine,
+    this.getChecked,
   });
 
   final List<CoachPackage> packages;
@@ -36,6 +38,9 @@ class CoachPackages {
   /// Why not, when they can't.
   final String? upfrontLine;
 
+  /// The way to open it by being checked; null when it is open.
+  final GetChecked? getChecked;
+
   CoachPackage? find(String id) =>
       packages.where((p) => p.id == id).firstOrNull;
 
@@ -47,6 +52,7 @@ class CoachPackages {
     expiryWeeks: jsonInt(json, 'expiry_weeks'),
     upfrontAllowed: jsonBool(json, 'upfront_allowed'),
     upfrontLine: jsonOptString(json, 'upfront_line'),
+    getChecked: GetChecked.maybe(json),
   );
 }
 

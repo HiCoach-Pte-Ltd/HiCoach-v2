@@ -39,7 +39,7 @@ module Student
 
     # The sentences under the title.
     def lines
-      [ change_line, *week_lines, stays_line, "Moving a lesson is free.", late_line ].compact
+      [ change_line, *week_lines, stays_line, "Moving a lesson is free.", late_line, card_first_line ].compact
     end
 
     # The times to pick from, earliest first.
@@ -77,6 +77,13 @@ module Student
     # Also in the email about the request (Emails::Moved).
     def stays_line
       "If you don't answer by #{Copy.day_time(@request.answer_by)}, the lesson stays at #{Copy.day_time(@lesson.starts_at)}."
+    end
+
+    # Also asked by the lesson's page, whose own line about the card is then of the time it has now.
+    def card_first_line
+      return @card_first_line if defined?(@card_first_line)
+
+      @card_first_line = CardFirst.line(@lesson, @user, @request.times, accepts: "you accept", now: @now)
     end
 
     private

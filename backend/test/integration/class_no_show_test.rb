@@ -149,7 +149,7 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     report
     post "/api/v1/coach/group_classes/#{@class.id}/no_show_reports/#{place.id}/decline", headers: auth(:daniel), as: :json
     get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:lisa)
-    assert_includes body["lines"], "Daniel says the class went ahead, so Chloe's place is charged in full. If you disagree, you can report it for 48 hours after the class."
+    assert_includes body["lines"], "Daniel says the class went ahead, so Chloe's place is charged in full, unless another report is still open. If you disagree, you can report it for 48 hours after the class."
   end
 
   test "another coach can't answer it, and the coach is reminded while it waits" do

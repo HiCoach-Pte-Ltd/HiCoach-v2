@@ -58,7 +58,7 @@ module Admin
 
     def coach_sections
       taught = Lesson.where(coach_profile: @coach).includes(:sport, :cancellation).map { [ _1.starts_at, _1.ends_at, _1.sport.name, state(_1) ] } +
-               GroupClass.where(coach_profile: @coach).includes(:sport).map { [ _1.starts_at, _1.ends_at, "#{_1.sport.name}, group class", Reasons.state(_1) ] }
+               GroupClass.where(coach_profile: @coach).includes(:sport).map { [ _1.starts_at, _1.ends_at, "#{_1.sport.name}, group class", Reasons.class_state(_1, now) ] }
       [ coach_page,
         Section.new("Lessons you taught", [ "When", "Sport", "What became of it" ], timed(taught), "No lessons."),
         Section.new("Your earnings", [ "When", "What", "Amount" ],

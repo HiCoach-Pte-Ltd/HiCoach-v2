@@ -12,8 +12,8 @@
       **(listed ? { line: @offered.line } : {}) %>
 
 <div class="web-detail">
-  <%# A refused pick says why; a stopped login has the same sentence below, once. %>
-  <% if flash[:package_error] && state != :stopped %>
+  <%# A refused pick says why; a stopped login, and a closed HiCoach, have it below, once. %>
+  <% if flash[:package_error] && !%i[stopped closed].include?(state) %>
     <p class="web-error" role="alert"><%= flash[:package_error] %></p>
   <% end %>
 

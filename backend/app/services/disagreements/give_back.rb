@@ -14,16 +14,17 @@ module Disagreements
   # - Credit given back for the lesson before (by the coach, or the rules for weather) is taken back:
   #   the minutes picked are the total. What the student has already used or booked with comes off
   #   what goes back instead. With all of the lesson used that way, the distance charge can still go back (M231).
-  # - A lesson still unpaid isn't owed any more; only all of it can be let go.
+  # - A lesson still unpaid isn't owed any more; only all of it can be let go. What the student has used of the credit
+  #   given back stays owed: they had that much of the lesson (M232).
   # - HiCoach paid the coach for all that was owed and the card then paid only a part (Payments::Unpaid.cover): with the
   #   whole lesson, the rest of what HiCoach paid comes off the wallet too, so the coach keeps nothing of it (M255).
   class GiveBack
-    # card_cents: back to the card. owed_cents: not owed any more. credit_minutes: new credit.
+    # card_cents: back to the card. owed_cents: not owed any more. still_owed_cents: what stays owed. credit_minutes: new credit.
     # coach_cents: off the coach's wallet. by_hand_cents: what went back at Airwallex already and is part of it.
     # bought: [[ PackagePurchase, cents ]], credit that goes back as money. cover_cents: of coach_cents, what HiCoach had paid
     # the coach above what the card paid since.
-    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents, :bought, :cover_cents) do
-      def initialize(by_hand_cents: 0, bought: [], cover_cents: 0, **rest) = super(by_hand_cents: by_hand_cents, bought: bought, cover_cents: cover_cents, **rest)
+    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents, :still_owed_cents, :bought, :cover_cents) do
+      def initialize(by_hand_cents: 0, still_owed_cents: 0, bought: [], cover_cents: 0, **rest) = super
       def bought_cents = bought.sum(&:last)
       def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero? && by_hand_cents.zero? && bought.empty?
     end
@@ -109,13 +110,14 @@ module Disagreements
     def cover_note
       return if problem || !unpaid&.covered?
 
-      coach = Copy.first_name(@lesson.coach_profile.user.name)
       back = amounts(length)
+      coach = Copy.first_name(@lesson.coach_profile.user.name)
       return part_cover_note(coach, back.cover_cents) unless owing
 
-      # Without what a package's credit pays back: HiCoach covered only what was owed.
-      "HiCoach paid #{coach} #{Copy.money(back.coach_cents - back.bought.sum(&:last))} for this #{noun}, because #{payer_name} hadn't paid. " \
-        "If #{payer_name} no longer owes it, that comes off #{coach}'s wallet again."
+      paid = owing.fee.coach_receives_cents(owing.amount_cents)
+      off = back.coach_cents - back.bought.sum(&:last)
+      "HiCoach paid #{coach} #{Copy.money(paid)} for this #{noun}, because #{payer_name} hadn't paid. " \
+        "If #{payer_name} no longer owes it, #{off == paid ? 'that' : "#{Copy.money(off)} of it"} comes off #{coach}'s wallet again."
     end
 
     # What happens to credit given back for the lesson before, for staff; nil with none.
@@ -234,7 +236,7 @@ module Disagreements
     def send_to_card(cents) = charged.card_refunds.create!(amount_cents: cents, by_hand_cents: @by_hand_cents)
     # A lesson being booked takes credit under the same lock.
     def lock_credit = CreditBatch.where(lesson_id: @lesson.id).lock.load
-    def settle_credit = Credits::Settle.new(@lesson, now: @now).call
+    def settle_credit = Credits::Settle.new(@lesson, now: @now, deciding: true).call
     # What the card paid for it, without what nobody earned: staff settle that by hand (LeftOverPayment).
     def paid_by_card_cents = charged&.earned_from_cents
 
@@ -268,9 +270,13 @@ module Disagreements
       back = [ minutes - already_used, 0 ].max
       from_card = [ back, by_card ].min
       credit = [ back - from_card, credit_paid_minutes ].min
-      return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if (back.zero? && !distance_only?(minutes)) || (owing && already_used.positive?)
+      return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? && !distance_only?(minutes)
       if owing
-        return as_money(Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered_cents))
+        off = already_used.zero? ? owing.amount_cents : card_cents(from_card, whole: true)
+        # A card can't pay less than the lowest payment, so no less than that stays owed.
+        left = owing.fee.charge_cents(owing.amount_cents - off).clamp(0, owing.amount_cents)
+        covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) - owing.fee.coach_receives_cents(left) : 0
+        return as_money(Amounts.new(card_cents: 0, owed_cents: owing.amount_cents - left, credit_minutes: credit, coach_cents: covered, still_owed_cents: left))
       end
 
       cents = paid_by_card_cents ? card_cents(from_card, whole: minutes == all_minutes) : 0
@@ -325,6 +331,9 @@ module Disagreements
     # The student has had all of the lesson back as credit and used it, so only the distance charge is left.
     def distance_only?(minutes) = minutes == length && already_used >= length
 
+    # What the card paid for the lesson, or is still to pay for it.
+    def paid_or_owed_cents = owing ? owing.amount_cents : charged.earned_from_cents
+
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge. Never what nobody earned of it, which staff settle (LeftOverPayment).
     def card_cents(minutes, whole:)
@@ -332,10 +341,10 @@ module Disagreements
       off = @payment.promo_off_cents
       price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }
       cents = price[minutes]
-      on_top = charged.earned_from_cents - price[by_card]
+      on_top = paid_or_owed_cents - price[by_card]
       on_top = [ on_top, @payment.surcharge_cents ].min if distance_only?(length)
       cents += on_top if whole
-      cents.clamp(0, charged.earned_from_cents)
+      cents.clamp(0, paid_or_owed_cents)
     end
 
     # "S$40 to Lisa's card and 30 min of credit"
@@ -344,7 +353,7 @@ module Disagreements
 
       [ ("#{Copy.money(back.card_cents)} to #{payer_name}'s card" if back.card_cents.positive?),
         *back.bought.map { |purchase, cents| "#{Copy.money(cents)} to #{payer_name}'s #{purchase.paynow? ? 'bank account' : 'card'} for the credit used" },
-        ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}" if back.owed_cents.positive?),
+        ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}#{" and still owes #{Copy.money(back.still_owed_cents)}" if back.still_owed_cents.positive?}" if back.owed_cents.positive?),
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")
     end
 
@@ -359,7 +368,11 @@ module Disagreements
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
         raise Admin::Refused, CHANGED.sub("lesson", noun) unless still && !Payments::Unpaid.card_paying?(unpaid)
 
-        unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
+        next unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by) if back.still_owed_cents.zero?
+
+        unpaid.update!(amount_cents: back.still_owed_cents)
+        # Whatever takes the money reads it from the lesson (Lessons::Payment#card_cents).
+        @lesson.update_columns(let_go_cents: back.owed_cents)
       end
     end
   end

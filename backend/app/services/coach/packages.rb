@@ -28,7 +28,8 @@ module Coach
         hours_choices: Package::HOURS_CHOICES,
         expiry_weeks: Package::DEFAULT_EXPIRY_WEEKS,
         upfront_allowed: upfront_allowed?,
-        upfront_line: (Copy.refusal("package_upfront") unless upfront_allowed?) }
+        upfront_line: (Copy.refusal("package_upfront") unless upfront_allowed?),
+        get_checked: (GetChecked.for(@coach) unless upfront_allowed?) }
     end
 
     # What a package would say before it is saved. With id: one of the coach's packages with these
