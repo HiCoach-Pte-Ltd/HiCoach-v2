@@ -503,6 +503,19 @@ void main() {
     Finder link(String first) =>
         find.widgetWithText(OutlinedButton, 'Send $first a lesson link');
 
+    testPhone('the review before it lists them, one to a row', (t) async {
+      final app = changeApp(
+        previewReply: (_) => jsonReply(200, removedWithStaying()),
+      );
+      await openHoliday(t, app);
+      await t.tap(removeOnList());
+      await t.pumpAndSettle();
+      expect(find.text('Stays cancelled'), findsOneWidget);
+      expect(find.text('Marcus Tan'), findsOneWidget);
+      expect(find.text('Sat 19 Dec, 9:00 am'), findsOneWidget);
+      expect(find.textContaining('lessons stay cancelled'), findsNothing);
+    });
+
     testPhone('is under each lesson that stays cancelled, and nowhere else', (
       t,
     ) async {

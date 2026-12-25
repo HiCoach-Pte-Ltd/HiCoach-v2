@@ -155,6 +155,16 @@ class WebPageScriptsTest < BrowserTest
     assert_equal "", find("#chat-text").value
   end
 
+  test "a chat message that went is said, and the box has the focus for the next one" do
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    assert_equal "", page.evaluate_script("document.getElementById('chat-arrived').textContent")
+    find("#chat-text").fill_in with: "See you at 5"
+    next_page { find(".web-chat-send").click }
+    wait_until("Sent") { page.evaluate_script("document.getElementById('chat-arrived').textContent") == "Sent" }
+    assert_equal "chat-text", page.evaluate_script("document.activeElement.id")
+  end
+
   test "the price went up while the page was open: the PayNow button takes nothing, and the page opens again with the new price" do
     lisa_with_a_card
     with_paynow do |fake|
@@ -401,5 +411,17 @@ class WebPageScriptsTest < BrowserTest
     first("[name='child_names[]']").send_keys("Ben", :enter)
     next_page { click_button GroupClasses::Page::WAIT_BUTTON }
     assert_equal 1, times_sent("POST #{page}/wait")
+  end
+
+  test "the booking page and a lesson's page say whose time it is, once, and only away from Singapore's time" do
+    signed_in(lisa)
+    [ BOOKING, "/home/lessons/#{lessons(:chloe_today).id}" ].each do |path|
+      { "Europe/London" => 1, "Australia/Sydney" => 1, "Asia/Singapore" => 0, "Australia/Perth" => 0 }.each do |zone, times|
+        page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+        open_page(path)
+        assert_text "Daniel"
+        assert_selector "main p", text: "Times are Singapore time.", exact_text: true, count: times
+      end
+    end
   end
 end

@@ -196,9 +196,13 @@ class PeriodPicker extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Flexible(
-                        child: HcWholeWords(
-                          head.title,
-                          style: HiCoachText.labelStrong.copyWith(color: ink),
+                        // Said when the arrows change it.
+                        child: Semantics(
+                          liveRegion: true,
+                          child: HcWholeWords(
+                            head.title,
+                            style: HiCoachText.labelStrong.copyWith(color: ink),
+                          ),
                         ),
                       ),
                       const SizedBox(width: HiCoachShape.space4),

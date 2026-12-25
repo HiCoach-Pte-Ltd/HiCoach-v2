@@ -122,9 +122,13 @@ class LeftOverPayment < ApplicationRecord
   def list_again(had, _because = nil) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
 
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
-  def settle(by:)
+  # cents: what the page said is to settle. More or less than that by now is refused.
+  def settle(by:, cents: nil)
     with_lock do
       next false if card_refund_id
+      if cents && cents != still_cents && !settled?
+        raise Admin::Refused, "Nothing was done: this money changed after you opened the page. #{Copy.money(still_cents)} is to settle now, not #{Copy.money(cents)}."
+      end
 
       update!(settled_at: Time.current, settled_by: by) unless settled?
       true

@@ -130,6 +130,8 @@ void main() {
     await openRequests(t, app);
     // Home read the requests too, then Schedule read them once.
     final reads = app.requestsTo('GET', '/api/v1/coach/requests').length;
+    const bell = '/api/v1/notifications/unread';
+    final bellAsked = app.requestsTo('GET', bell).length;
     expect(semantic('Schedule, 4 requests waiting'), findsOneWidget);
     await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
     await confirmAccept(t);
@@ -148,6 +150,8 @@ void main() {
     expect(app.requestsTo('GET', '/api/v1/coach/requests'), hasLength(reads));
     // The Upcoming tab is read again so it shows the new lesson.
     expect(scheduleLoads, 2);
+    // The answer read the request's notice: the bell asks for its number.
+    expect(app.requestsTo('GET', bell), hasLength(bellAsked + 1));
     handle.dispose();
   });
 

@@ -39,6 +39,7 @@ module Web
     # POST /chat/:slug/messages {text, press}
     def create
       ::Chat::StudentChat.send!(@coach, current_user, text_param(:text), id: text_param(:press))
+      flash[:chat_sent] = true
       redirect_to page_path
     rescue Requests::Refused => e
       # Nothing was made. The page comes back with what was typed.

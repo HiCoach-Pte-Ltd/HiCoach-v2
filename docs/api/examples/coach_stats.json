@@ -266,11 +266,11 @@
         "line": "2"
       },
       {
-        "label": "Cancelled by you",
+        "label": "You cancelled or were away",
         "line": "0"
       },
       {
-        "label": "Stopped by weather",
+        "label": "Cancelled or stopped by weather",
         "line": "2"
       },
       {

@@ -23,13 +23,15 @@ module Coach
 
     # This calendar month's earnings (Singapore, after HiCoach's fee) for each student, as
     # StudentEarnings counts them: the highest first, the same amount by name.
+    # Two of the same name also say when their last lesson was (note).
     def top_students
       month_start = @now.beginning_of_month
       totals = StudentEarnings.new(@coach).by_learner(range: month_start...(month_start + 1.month))
       names = Learner.where(id: totals.keys).pluck(:id, :name).to_h
-      totals.select { |_id, cents| cents.positive? }
-            .sort_by { |id, cents| [ -cents, names[id], id ] }.first(TOP)
-            .map { |id, cents| { name: names[id], earned_cents: cents } }
+      rows = totals.select { |_id, cents| cents.positive? }
+                   .sort_by { |id, cents| [ -cents, names[id], id ] }.first(TOP)
+                   .map { |id, cents| { learner_id: id, name: names[id], earned_cents: cents } }
+      SameName.in_ranking(rows, @coach, now: @now)
     end
 
     def finishing_line
