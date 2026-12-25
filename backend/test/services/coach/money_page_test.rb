@@ -40,7 +40,7 @@ module Coach
       assert_equal [ [ "0", "hours taught" ], [ "0", "lessons given" ] ], page[:figures].map(&:values)
       assert_empty page[:trend][:points]
       assert_nil page[:average]
-      assert_equal [ "Nothing lost this month", [], [] ], page[:lost].values_at(:title, :reasons, :lessons)
+      assert_equal [ "Nothing lost this month", nil, [], [] ], page[:lost].values_at(:title, :classes_line, :reasons, :lessons)
       assert_equal [ [], [], [] ], page[:top_students].values.map { _1[:rows] }
       assert_nil page[:next_month]
     end
@@ -57,6 +57,8 @@ module Coach
 
       group_class.("2026-12-01 09:00", %i[chloe priya], weather_stopped_at: t("2026-12-01 09:20"), weather_played_minutes: 30)
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
+      # The half hour weather took isn't in "Nothing lost", which says so.
+      assert_equal [ "Nothing lost this month", "Group classes aren't counted here." ], money[:lost].values_at(:title, :classes_line)
 
       missed.(group_class.("2026-12-02 09:00", %i[chloe priya]).first)
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
@@ -236,6 +238,16 @@ module Coach
       assert_equal({ cents: 5_000, line: "S$50", percent: 11 }, earnings[:everyone_else])
     end
 
+    test "two top students of one name say when their last lesson was, and nobody else does" do
+      learners(:priya).update!(name: "Chloe")
+      taught("2026-12-01 17:00", learner: :chloe, cents: 9_000, payer: users(:lisa))
+      taught("2026-12-02 17:00", learner: :priya, cents: 8_000)
+      taught("2026-12-03 17:00", learner: :marcus, cents: 7_000)
+      rows = money[:top_students][:earnings][:rows]
+      assert_equal [ [ "Chloe", "Last lesson Tue 1 Dec" ], [ "Chloe", "Last lesson Wed 2 Dec" ], [ "Marcus Tan", nil ] ], rows.map { _1.values_at(:name, :note) }
+      assert_equal %i[name cents line percent], rows.last.keys
+    end
+
     test "the students who cancel most need 5 booked lessons, and weather isn't held against them" do
       (1..4).each { taught("2026-12-0#{_1} 17:00") }
       cancelled("2026-12-05 17:00", "weather")
@@ -270,6 +282,12 @@ module Coach
       packages = money[:top_students][:packages]
       assert_equal [ { name: "Marcus Tan", line: "14 days", days: 14 } ], packages[:rows]
       assert_equal [ "Priya: 1 of 2 hours in 4 weeks" ], packages[:lines]
+
+      # Two students of one name keep a row each: 14 days and 27, not one row of 21.
+      lesson("2026-12-17 17:00", learner: :priya, status: "confirmed").update!(status: "completed")
+      learners(:priya).update!(name: "Marcus Tan")
+      assert_equal [ [ "Marcus Tan", "14 days", "Last lesson Fri 4 Dec" ], [ "Marcus Tan", "27 days", "Last lesson Thu 17 Dec" ] ],
+                   money(at: t("2026-12-18 09:00"))[:top_students][:packages][:rows].map { _1.values_at(:name, :line, :note) }
     end
 
     test "next month: weekly lessons whose weeks aren't made yet, other lessons, less students' holidays" do

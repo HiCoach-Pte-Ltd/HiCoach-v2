@@ -264,6 +264,29 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_not lisa.reload.parent_needed
   end
 
+  test "the old password typed with the right code is one of the code's five tries" do
+    phone = auth(:lisa)
+    code = code_to(phone: phone)
+    said = Array.new(6) do
+      answer_in_the_app(code, phone, password: "correct-horse")
+      response.parsed_body.dig("error", "code")
+    end
+    assert_equal [ "invalid_password" ] * 5 + [ "invalid_code" ], said
+    assert lisa.reload.parent_needed
+  end
+
+  test "a login with nothing to take over uses up none of an address's five codes a day" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      other = auth(:daniel)
+      6.times do
+        post "/api/v1/me/parent/code", params: { email: MAY }, headers: other, as: :json
+        assert_response :accepted
+      end
+      assert code_to(phone: auth(:lisa))
+    end
+  end
+
   test "a Google Calendar of the child's is let go, and one under the parent's email stays" do
     child, parent = [ "lisa.moh@example.sg", MAY.upcase ].map do |account|
       CalendarConnection.create!(user: lisa, provider: "google", google_account: account, access_token: "t", refresh_token: "r-#{account}",
@@ -285,7 +308,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_equal WhatsappNumber.hicoach_url, question.dig("help", "url")
 
     { { adult: "yes", password: "tennis-on-sunday" } => "parent_tick", { adult: true } => "invalid_password",
-      { adult: true, password: "correct-horse" } => "invalid_password" }.each do |sent, code|
+      { adult: true, password: "correct-horse" } => "invalid_code" }.each do |sent, code|
       post "/api/v1/me/parent", params: { email: MAY, code: "12345678", name: "May Moh", **sent }, headers: phone, as: :json
       assert_equal code, response.parsed_body.dig("error", "code")
       assert_equal lisa.id, child.reload.user_id

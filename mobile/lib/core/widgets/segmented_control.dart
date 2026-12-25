@@ -29,10 +29,15 @@ class HcSegmentedControl extends StatelessWidget {
     required this.onChanged,
     this.onDark = false,
   }) : assert(segments.length >= 2 && segments.length <= 4),
-       assert(selectedIndex >= 0 && selectedIndex < segments.length);
+       assert(
+         selectedIndex == null ||
+             (selectedIndex >= 0 && selectedIndex < segments.length),
+       );
 
   final List<HcSegment> segments;
-  final int selectedIndex;
+
+  /// Null while nothing is picked: a question nobody has answered yet.
+  final int? selectedIndex;
   final ValueChanged<int> onChanged;
 
   /// Drawn on Ink: an Ink 2 track, the picked segment in Paper.

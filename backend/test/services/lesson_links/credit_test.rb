@@ -210,6 +210,19 @@ module LessonLinks
       end
     end
 
+    test "where the whole lesson counts, the link says what weather does, by the rule the lesson was sent with; else nothing" do
+      quarter = make_link
+      coach.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+      whole = make_link(starts_at: "2026-12-17T09:00:00+08:00")
+      weekly = make_link(starts_at: "2026-12-18T09:00:00+08:00", repeats: true)
+      coach.update!(weather_step_minutes: 30)
+      with_payments do
+        assert_not_includes page(quarter).payment_line, "weather"
+        assert page(whole).payment_line.end_with?(" #{FREE} If weather stops the lesson once it has started, the whole lesson counts as played, so no credit comes back.")
+        assert_includes page(weekly).payment_line, "If weather stops a lesson once it has started, the whole lesson counts as played"
+      end
+    end
+
     test "a weekly lesson whose first one is near says so, and that later ones are free to cancel" do
       link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
       with_payments do

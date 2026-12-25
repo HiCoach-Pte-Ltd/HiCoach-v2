@@ -185,7 +185,7 @@ module Holidays
       assert_equal({ title: "2 lessons cancelled",
                      lines: [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa has the credit back." ],
                      told: "Sarah Chen and Lisa Moh have been told",
-                     resume: "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan." }, result[:done])
+                     resume: "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.", long: nil }, result[:done])
       assert_equal [ "cancelled", "cancelled" ], Lesson.where(starts_at: [ t("2026-12-24 18:00"), t("2026-12-26 11:00") ]).pluck(:status)
       assert_equal [ users(:lisa).id, users(:sarah_chen).id ].sort, Notification.where(kind: "coach_holiday").pluck(:user_id).sort
     end

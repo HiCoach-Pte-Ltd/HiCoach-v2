@@ -35,7 +35,7 @@ module Coach
                    page[:hours])
       assert_nil page[:rest]
       assert_nil page[:busy_hours]
-      assert_equal [ [ "Cancelled by students", "0" ], [ "Cancelled by you", "0" ], [ "Stopped by weather", "0" ] ], page[:lessons][:rows].map(&:values)
+      assert_equal [ [ "Cancelled by students", "0" ], [ "You cancelled or were away", "0" ], [ "Cancelled or stopped by weather", "0" ] ], page[:lessons][:rows].map(&:values)
       assert_nil page[:lessons][:note]
       assert_empty page[:contacts]
 
@@ -138,7 +138,7 @@ module Coach
       cancelled("2026-12-07 17:00", "no_answer_from_student")
       WeatherReport.create!(lesson: lesson("2026-12-08 17:00"), reported_by: coach.user, stopped_at: t("2026-12-08 17:45"), step_minutes: 15,
                             played_minutes: 45, unplayed_minutes: 15, reported_at: t("2026-12-08 17:50"))
-      assert_equal [ [ "Cancelled by students", "3" ], [ "Cancelled by you", "1" ], [ "Stopped by weather", "2" ] ], stats[:lessons][:rows].map(&:values)
+      assert_equal [ [ "Cancelled by students", "3" ], [ "You cancelled or were away", "1" ], [ "Cancelled or stopped by weather", "2" ] ], stats[:lessons][:rows].map(&:values)
       assert_equal %w[0 0 0], stats("2026-11")[:lessons][:rows].map { _1[:line] }
     end
 
@@ -147,7 +147,7 @@ module Coach
         V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now + 1.hour)
       end
       cancelled("2026-12-06 17:00", "coach", by: coach.user)
-      assert_equal [ [ "Cancelled by students", "0" ], [ "Cancelled by you", "1" ], [ "Stopped by weather", "0" ] ], stats[:lessons][:rows].map(&:values)
+      assert_equal [ [ "Cancelled by students", "0" ], [ "You cancelled or were away", "1" ], [ "Cancelled or stopped by weather", "0" ] ], stats[:lessons][:rows].map(&:values)
     end
 
     test "the lessons a student missed, in the month they were booked for" do
@@ -158,7 +158,7 @@ module Coach
       lessons(:marcus_today).update!(student_no_show_at: t("2026-12-12 09:10")) # Daniel's
       assert_equal [ "Student didn't show up", "2" ], stats[:lessons][:rows].last.values
       assert_equal [ "Student didn't show up", "1" ], stats("2026-11")[:lessons][:rows].last.values
-      assert_equal [ "Stopped by weather", "0" ], stats("2026-10")[:lessons][:rows].last.values, "no row for a month with none recorded"
+      assert_equal [ "Cancelled or stopped by weather", "0" ], stats("2026-10")[:lessons][:rows].last.values, "no row for a month with none recorded"
     end
 
     test "a coach with a group class in the period reads where classes count" do

@@ -13,6 +13,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
@@ -318,8 +319,7 @@ class _Band extends StatelessWidget {
             ),
           ),
           if (title != null)
-            Semantics(
-              header: true,
+            HcPageName(
               child: HcWholeWords(
                 title,
                 style: HiCoachText.title1.copyWith(color: c.paper),

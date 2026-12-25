@@ -23,7 +23,10 @@ class ApiCors
 
     status, headers, body = @app.call(env)
     vary(headers)
-    headers["access-control-allow-origin"] = origin if allowed
+    if allowed
+      headers["access-control-allow-origin"] = origin
+      headers["access-control-expose-headers"] = "Date" # For a computer whose own clock is wrong (clockProvider).
+    end
     [ status, headers, body ]
   end
 

@@ -12,6 +12,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../schedule/week_view.dart' show dayRange;
 import 'holiday_controller.dart';
+import 'long_list_row.dart';
 
 /// Leaves the holiday screens, back to Schedule exactly as it was left (its
 /// Week view and sub-tab stay). An address typed or kept as a bookmark has no
@@ -47,6 +48,8 @@ void leaveOnceSent(BuildContext context, {required bool sent}) {
     if (context.mounted) backToSchedule(context);
   });
 }
+
+const _toldSub = 'With your dates and when their lessons resume.';
 
 /// "Holiday set": what was cancelled, who was told, when series resume
 /// (design/canvas/project/Holiday-done). The words come from the API's `done`.
@@ -134,22 +137,40 @@ class HolidayDoneScreen extends ConsumerWidget {
                       if (done != null && range != null)
                         HcList(
                           children: [
-                            HcListRow(
-                              icon: Symbols.event_busy_rounded,
-                              title: done.title,
-                              sub: done.lines.isEmpty
-                                  ? null
-                                  : done.lines.join(' '),
-                            ),
-                            if (done.told != null)
+                            if (done.longLessons case final list?)
+                              LongListRow(
+                                icon: Symbols.event_busy_rounded,
+                                title: done.title,
+                                list: list,
+                              )
+                            else
+                              HcListRow(
+                                icon: Symbols.event_busy_rounded,
+                                title: done.title,
+                                sub: done.lines.isEmpty
+                                    ? null
+                                    : done.lines.join(' '),
+                              ),
+                            if (done.longTold case final list?)
+                              LongListRow(
+                                icon: Symbols.notifications_rounded,
+                                sub: _toldSub,
+                                list: list,
+                              )
+                            else if (done.told != null)
                               HcListRow(
                                 icon: Symbols.notifications_rounded,
                                 title: done.told!,
-                                sub:
-                                    'With your dates and when their lessons '
-                                    'resume.',
+                                sub: _toldSub,
                               ),
-                            if (done.resume != null)
+                            if (done.longResume case final list?)
+                              LongListRow(
+                                icon: Symbols.repeat_rounded,
+                                title:
+                                    'Weekly lessons resume after your holiday',
+                                list: list,
+                              )
+                            else if (done.resume != null)
                               HcListRow(
                                 icon: Symbols.repeat_rounded,
                                 title:

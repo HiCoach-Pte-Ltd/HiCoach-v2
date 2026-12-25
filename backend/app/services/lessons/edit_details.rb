@@ -217,7 +217,8 @@ module Lessons
       return {} if record.is_a?(Lesson) && !Payments::TakenEarly.open_to_all?(record) && Payments::TakenEarly.waiting(record)
 
       @new_place ||= changes[:place_id] && Place.find(changes[:place_id])
-      (@quotes ||= {})[record.surcharge_tiers] ||= Surcharges.quote(@coach, @new_place, tiers: record.surcharge_tiers, strict: true)
+      (@quotes ||= {})[record.surcharge_tiers] ||= Surcharges.quote(@coach, @new_place, tiers: record.surcharge_tiers, strict: true,
+                                                                                  by: (@coach.user unless @by_hicoach))
       @quotes[record.surcharge_tiers].columns
     rescue Trips::Unavailable
       refuse("distance_unmeasured")

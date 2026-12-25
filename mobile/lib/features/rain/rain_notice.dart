@@ -31,7 +31,7 @@ class RainNotice {
   /// "Rain near Farrer Park Tennis Centre in the last hour".
   final String title;
 
-  /// "Before your 9:00 am lesson with Marcus Tan."
+  /// "Before your 9:00 am lesson with Marcus."
   final String line;
 
   /// Null for a group class.

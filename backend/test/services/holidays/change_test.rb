@@ -31,7 +31,7 @@ module Holidays
       assert_equal 1, Notification.where(user: users(:sarah_chen), kind: "coach_holiday_removed").count
       assert_equal({ "title" => "Holiday removed",
                      "lines" => [ "2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec." ],
-                     "told" => "Sarah Chen and Lisa Moh have been told" }, result[:done].deep_stringify_keys)
+                     "told" => "Sarah Chen and Lisa Moh have been told", "long" => nil }, result[:done].deep_stringify_keys)
     end
 
     test "the review changes nothing and says what comes back" do

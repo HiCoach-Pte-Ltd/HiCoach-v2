@@ -37,6 +37,7 @@ module Requests
       CoachLock.with(@coach) do
         @lesson.reload
         Answering.refuse_unless_waiting_booking!(@coach, @lesson, @now)
+        NoticeList.answered(@coach, "booking_requested", @lesson, now: @now)
         # Nor a request from someone whose account has since been switched off (declining still works).
         Identity::Access.check_people!(@lesson.payer, @lesson.learner&.user)
         pick_time! if @lesson.several_times?

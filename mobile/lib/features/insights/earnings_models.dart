@@ -181,9 +181,13 @@ class LostEarnings {
     required this.months,
     required this.reasons,
     required this.lessons,
+    this.classesLine,
   });
 
   final String title;
+
+  /// For a coach with group classes in these months: that they aren't in here.
+  final String? classesLine;
 
   /// Oldest first.
   final List<LostMonth> months;
@@ -196,6 +200,7 @@ class LostEarnings {
 
   factory LostEarnings.fromJson(Map<String, dynamic> json) => LostEarnings(
     title: json['title']! as String,
+    classesLine: json['classes_line'] as String?,
     months: [
       for (final m in _list(json['months']))
         LostMonth(
@@ -295,7 +300,8 @@ class StudentRow {
   /// The share of what all students brought the coach; null for packages.
   final int? percent;
 
-  /// "2 lessons, about 17 km each"; only for travel.
+  /// "2 lessons, about 17 km each" for travel, and "Last lesson Sat 5 Dec"
+  /// when another row has the same name.
   final String? note;
 
   factory StudentRow.of(Map<String, dynamic> json, String size) => StudentRow(

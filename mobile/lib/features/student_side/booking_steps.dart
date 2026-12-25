@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import 'booking_models.dart';
 
 /// How far a booking has got (Joshua, 23 Dec 2026: "theres no stages of
@@ -136,7 +137,7 @@ class BookingSentCard extends StatelessWidget {
               header: true,
               liveRegion: true,
               child: Text(
-                sent.title,
+                SgFormat.wholeTimes(sent.title),
                 textAlign: TextAlign.center,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
@@ -144,7 +145,7 @@ class BookingSentCard extends StatelessWidget {
             Semantics(
               liveRegion: true,
               child: Text(
-                sent.line,
+                SgFormat.wholeTimes(sent.line),
                 textAlign: TextAlign.center,
                 style: HiCoachText.bodyText.copyWith(color: c.ink),
               ),

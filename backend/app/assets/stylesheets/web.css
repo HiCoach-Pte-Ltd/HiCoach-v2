@@ -21,7 +21,8 @@
 * { box-sizing: border-box; }
 /* A name, title or note with no space to break at goes on to the next line, so nothing typed widens the page. */
 body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); overflow-wrap: break-word; }
-.web-band-title, .web-button, .web-check, .web-toggle, .web-switch-item, .web-head-back { overflow-wrap: anywhere; }
+.web-band-title, .web-button, .web-check, .web-toggle, .web-switch-item, .web-head-back, .web-chip, .web-change-link,
+.web-custom-said { overflow-wrap: anywhere; }
 /* Every control shows it can be pressed; a switched-off one shows it can't. */
 .web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]),
 .web input[type=checkbox], .web input[type=radio] { cursor: pointer; }
@@ -292,7 +293,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-item-state { font-size: 14px; font-weight: 600; color: var(--ink); }
 /* Lesson history (web/home/history): a heading for each month, and the links to older and newer. */
 .web-history-month { margin-top: var(--space-5); }
-.web-history-pages { display: flex; justify-content: space-between; gap: var(--space-4); margin: var(--space-4) 0 0; }
+.web-history-pages { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: var(--space-4) 0 0; }
 .web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
 /* A package's auto-renew line, with its switch underneath, lined up with the text. */
@@ -888,7 +889,17 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-chat-book:focus-visible { outline-offset: 0; }
 .web-chat-head .web-avatar { width: 44px; height: 44px; }
 .web-chat-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.web-chat-name { margin: 0; font: 600 16px/24px var(--font-body); overflow-wrap: anywhere; }
+/* A very long name ends in "…" after two lines, as in the app; a screen reader reads it whole. */
+.web-chat-name {
+  margin: 0; font: 600 16px/24px var(--font-body); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* On the smallest phones the name gets the room around it: "Coach Daniel" was cut there. */
+@media (max-width: 359px) {
+  .web-chat-head { gap: var(--space-1); padding-left: 0; padding-right: 0; }
+  .web-chat-head .web-avatar { width: 36px; height: 36px; }
+  .web-chat-book { padding: 0 var(--space-2); }
+}
 .web-chat-reply { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
 
 .web-chat-messages { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; padding: var(--space-3) 0; }
@@ -1237,8 +1248,9 @@ a.web-time { text-decoration: none; }
 .web-kid summary:active { background: var(--emerald-50); }
 .web-kid summary:focus-visible { outline-offset: -2px; }
 .web-kid-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.web-kid-name { font-weight: 600; overflow-wrap: anywhere; }
-.web-kid-name .web-child-age { display: inline-block; margin-left: var(--space-1); }
+/* A gap and not a margin before the age: it starts the line when a long name puts it on one of its own. */
+.web-kid-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); font-weight: 600; overflow-wrap: anywhere; }
+.web-kid-name .web-child-age { margin-left: 0; }
 /* A holiday's dates lead its row, in Sora as the app's times are (brand, "Numbers lead"). */
 .web-holiday-dates { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
 .web-kid-line { color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere; }
@@ -1532,6 +1544,33 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 /* Large text: the logo and the tabs wrap on a tablet; a phone's is web_large_text.css. */
 @media (min-width: 720px) and (max-width: 40em) {
   .web-bar, .web-tabs { flex-wrap: wrap; }
+}
+
+/* =============================================================================
+   A computer's own contrast colours (Windows contrast themes, Firefox's own colours) take every fill away, so a
+   state or a button that is only a fill says it another way: what is picked wears the computer's own "selected"
+   colours, and a button has an edge. Nobody else sees any of this.
+   ============================================================================= */
+@media (forced-colors: active) {
+  .web-switch-item[aria-current], .web-day-pick[aria-pressed="true"], .web-tab[aria-current], .web-toggle input:checked {
+    forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText;
+  }
+  /* A browser that doesn't know :has() drops the whole rule it stands in, so these are kept apart. */
+  .web-who-choices .web-switch-item:has(input:checked), .web-time:has(input:checked), .web-slot:has(input:checked) {
+    forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText;
+  }
+  .web-time:has(input:checked) .web-time-note { color: HighlightText; }
+  .web-day-pick[aria-pressed="true"] .web-day-pick-name, .web-lengths .web-switch-item[aria-current] { color: HighlightText; }
+  .web-tab[aria-current]::before { background: Highlight; }
+  .web-switch-item:not([aria-current]):not(:has(input:checked)) { border-color: Canvas; }
+  .web-toggle input:checked::before { background: HighlightText; border-color: HighlightText; }
+  .web-step[aria-current] { border-color: Highlight; }
+  .web-step:not([aria-current]):not(.web-step-done) { border-top-style: dotted; }
+  .web-button, .web-apple { border: 1px solid; }
+  .web-button:disabled, .web-button[aria-busy] { border-color: GrayText; color: GrayText; }
+  .web-time:has(input:disabled) { border-color: GrayText; color: GrayText; }
+  .web-unread, .web-tab-badge { border: 1px solid; }
+  .web-icon, .web-pick-chevron { forced-color-adjust: auto; }
 }
 
 /* =============================================================================

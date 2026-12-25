@@ -28,6 +28,7 @@ module Admin
           raise Refused, "This credit expired on #{long(was)}, so it can't be extended: " \
                          "the coach may already have been paid for it."
         end
+        raise Refused, "It was given up when the account was closed, so it can't be extended." if @batch.given_up_at
         raise Refused.new("Pick a day after #{long(was)}.", field: :expires_on) unless @to > was
         raise Refused.new("Pick a day no later than #{long(today + LONGEST)}.", field: :expires_on) if @to > today + LONGEST
 

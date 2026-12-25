@@ -195,7 +195,7 @@ module Lessons
       first = weeks(false, true).first
       CancelByCoach.new(daniel, first, reason: "other", scope: "all_later", now: Time.current).call
       assert_includes told(first, lisa, "lesson_cancelled_by_coach"),
-                      "Nothing is charged. The 1 later lesson is cancelled too. Chloe's lesson on Fri 25 Dec was paid for in the old app, so HiCoach gives the money back."
+                      "Nothing is charged. The later lesson is cancelled too. Chloe's lesson on Fri 25 Dec was paid for in the old app, so HiCoach gives the money back."
     end
 
     test "whatever the reason, exactly the cancellations that aren't charged are on the list" do

@@ -47,7 +47,15 @@ void main() {
     (
       'two children: each one by one',
       Routes.studentChildren,
-      ['Chloe\n', 'Name', 'Birth year\n2017', 'Parents: ', 'Ethan\n', 'Name'],
+      [
+        'Chloe\n',
+        'Name',
+        'Birth year, Chloe\n2017',
+        'Parents: ',
+        'Ethan\n',
+        'Name',
+        'Birth year, Ethan\n',
+      ],
     ),
     (
       'a coach: the name, the rating, the heart',

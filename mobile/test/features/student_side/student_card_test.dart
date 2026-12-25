@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 
 // "Your card" and "Approve your payment" in the app (piece A5), on the API's
 // example answers (docs/api/examples/student_card*.json and
@@ -310,7 +311,7 @@ void main() {
       final app = _app(card: {..._saved, 'last_failed': failed});
       await _open(t, app);
       expect(find.text(failed['title'] as String), findsOneWidget);
-      expect(find.text(failed['line'] as String), findsOneWidget);
+      expect(find.words(failed['line'] as String), findsOneWidget);
       expect(t.takeException(), isNull);
       await _tap(t, find.text('See the lesson'));
       expect(
@@ -438,7 +439,7 @@ void main() {
       final owed = _owed['owed'] as Map<String, dynamic>;
       expect(find.text('S\$80 to pay'), findsOneWidget);
       expect(
-        find.text((owed['lines'] as List).first['line'] as String),
+        find.words((owed['lines'] as List).first['line'] as String),
         findsOneWidget,
       );
       expect(find.text(owed['hint'] as String), findsOneWidget);
@@ -864,9 +865,9 @@ void main() {
       await _tap(t, _outlined(_approveLine));
       final page = _example('payment');
       expect(find.text('Approve your payment'), findsOneWidget);
-      expect(find.text(page['deadline_line'] as String), findsOneWidget);
+      expect(find.words(page['deadline_line'] as String), findsOneWidget);
       expect(find.text('When'), findsOneWidget);
-      expect(find.text('Tue 15 Dec, 10:00 am'), findsOneWidget);
+      expect(find.words('Tue 15 Dec, 10:00 am'), findsOneWidget);
       expect(find.text('S\$80'), findsOneWidget);
       expect(find.text(page['money_line'] as String), findsOneWidget);
       expect(_filled('Approve with your bank'), findsOneWidget);
@@ -1084,6 +1085,13 @@ void main() {
       ),
       (
         409,
+        'payment_let_go',
+        'That payment may or may not have gone through. Look at Your card in a '
+            'minute before you try again.',
+        _approval,
+      ),
+      (
+        409,
         'card_not_singapore',
         'HiCoach only takes cards issued in Singapore. Use a card from a '
             'Singapore bank.',
@@ -1143,6 +1151,7 @@ void main() {
         // Nothing (more) to approve: the screen is read again.
         final gone = const {
           'nothing_to_approve',
+          'payment_let_go',
           'class_full',
           'class_closed',
           'money_taken',

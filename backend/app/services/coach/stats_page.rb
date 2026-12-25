@@ -82,8 +82,8 @@ module Coach
       missed = StudentNoShows.recorded.where(coach_profile: @coach, starts_at: @period.range).count
       rows = [ ([ "You usually answer requests in", Admin::ResponseClock.words(answers.typical) ] if answers.typical),
                ([ "Requests not answered in time", answers.missed.to_s ] if answers.missed.positive?),
-               [ "Cancelled by students", counts["student"].to_s ], [ "Cancelled by you", counts["coach"].to_s ],
-               [ "Stopped by weather", counts["weather"].to_s ],
+               [ "Cancelled by students", counts["student"].to_s ], [ "You cancelled or were away", counts["coach"].to_s ],
+               [ "Cancelled or stopped by weather", counts["weather"].to_s ],
                ([ "Student didn't show up", missed.to_s ] if missed.positive?) ]
       notes = [ ("Group classes count in your open hours and in busy and empty hours, but not in the other numbers on this page." if GroupClass.exists?(coach_profile: @coach, starts_at: @period.range)),
                 ("10 pm to 10 am doesn't count in your answer time, unless you answer at night." if answers.typical) ]

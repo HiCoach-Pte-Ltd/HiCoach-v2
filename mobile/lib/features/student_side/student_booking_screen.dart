@@ -12,6 +12,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/layout/wide_layout.dart';
@@ -25,7 +26,9 @@ import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/typed_text.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -869,6 +872,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                   ? _steps(screen).length - 1
                                   : 1,
                             ),
+                          if (screen != null && screen.open)
+                            ?singaporeTimeLine(ref),
                           ...screen == null
                               ? [
                                   StudentNotLoaded(
@@ -927,6 +932,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                       costBefore: _costBefore,
                                     ),
                                   ),
+                                  if (_details?.weatherLine ??
+                                          screen.weatherLine
+                                      case final line?)
+                                    Text(
+                                      line,
+                                      style: HiCoachText.label.copyWith(
+                                        color: context.colors.grey,
+                                      ),
+                                    ),
                                   if (_cardLine(screen) case final line?
                                       when !_cardAdded)
                                     Text(
@@ -1009,7 +1023,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   List<Widget> _shut(BookingScreen screen) => [
     if (screen.stateLine case final line?)
       Text(
-        line,
+        SgFormat.wholeTimes(line),
         style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
       ),
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))
@@ -1147,9 +1161,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
-          Text(
-            screen.lengthLabel,
-            style: HiCoachText.label.copyWith(color: c.ink),
+          Semantics(
+            header: true,
+            child: Text(
+              screen.lengthLabel,
+              style: HiCoachText.label.copyWith(color: c.ink),
+            ),
           ),
           HcSegmentedControl(
             segments: [for (final l in screen.lengths) HcSegment(l.label)],
@@ -1399,16 +1416,18 @@ class _Band extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Semantics(
-                  header: true,
-                  child: HcWholeWords(
-                    title,
-                    style: HiCoachText.title1.copyWith(color: c.paper),
+                // Said as Next opens the step: no new page opens.
+                HcTold(
+                  child: HcPageName(
+                    child: HcWholeWords(
+                      SgFormat.wholeTimes(title),
+                      style: HiCoachText.title1.copyWith(color: c.paper),
+                    ),
                   ),
                 ),
                 if (line case final line?)
                   Text(
-                    line,
+                    SgFormat.wholeTimes(line),
                     style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
                   ),
               ],
@@ -1435,8 +1454,7 @@ class _Band extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 2,
                       children: [
-                        Semantics(
-                          header: true,
+                        HcPageName(
                           child: HcWholeWords(
                             'Book ${screen.coachName}',
                             style: HiCoachText.title2.copyWith(color: c.paper),
@@ -1594,7 +1612,7 @@ class _NextFooter extends StatelessWidget {
               children: [
                 for (final span in spans)
                   Text(
-                    span,
+                    SgFormat.wholeTimes(span),
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
               ],

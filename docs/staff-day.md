@@ -3,7 +3,7 @@
 For whoever answers WhatsApp on 9737 5966. Keep this page open. It has three parts: [the morning](#1-the-morning),
 [what people ask](#2-what-people-ask) and [what you never do](#3-what-you-never-do).
 
-Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 30 questions.
+Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 35 questions.
 [The staff handbook](staff-handbook.md) has every job in the panel, step by step. When a page in the panel says something else than
 this one, the panel is right: tell Joshua.
 
@@ -18,7 +18,7 @@ button is missing, the page in the panel says whom to ask.
 Sign in to the admin panel with your @hicoach.app Google account. The links at the top carry a number when something waits, for example
 "Disputes (1)". On a phone they are behind "Menu", which carries all of them added up. Take them in this order.
 
-**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else. You can't fix it.
+**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else, with the words of the line. You can't fix it.
 
 **A line at the top about lessons cancelled "because Airwallex couldn't be reached"?** Press **See which**. Those students and coaches have been told, and nothing was charged. Help anyone who writes to book again.
 
@@ -87,6 +87,11 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [I get no notifications](#i-get-no-notifications) | You |
 | [Delete my account](#delete-my-account) | You |
 | [Somebody behaved badly](#somebody-behaved-badly) | You, or Joshua at once |
+| [My bank account in the app is wrong (a coach)](support/answers.md#31-my-bank-account-in-the-app-is-wrong) | You, Joshua if money went to it |
+| [Can you verify me? (a coach)](support/answers.md#32-can-you-verify-me) | You |
+| [My lesson is at the wrong time](support/answers.md#33-my-lesson-is-at-the-wrong-time) | You, Joshua if the old app had another time |
+| [I get no emails](support/answers.md#34-i-get-no-emails-from-hicoach) | You, Joshua if several people say so |
+| [I asked my bank for my money back](support/answers.md#35-i-asked-my-bank-for-my-money-back) | You, and Joshua the same day |
 
 ### I didn't get my code
 
@@ -376,6 +381,8 @@ page, and HiCoach pays it. **To Joshua:** the last row, and anybody who doesn't 
 **Look:** **Payments** on their page: "renewed by itself" stands beside the package. **Credit and cards** shows the new hours.
 **First reply:** [answer 22](support/answers.md#22-my-package-renewed-and-i-didnt-want-it).
 
+No "renewed by itself" there? Then it didn't renew. Until somebody turns **Renewals** on, no package does: look what the payment was for.
+
 **To Joshua:** they want the money for it back. Send him the day it renewed and how many of the hours are used.
 
 ### My credit is about to end
@@ -399,7 +406,9 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | Only "Pending" | "This money becomes available 48 hours after each lesson ends." |
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
-| "Couldn't be paid: check your bank account" | "Your bank didn't take the payout. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
+| "On its way to your [bank] account ending [digits]" | "This one was sent before you changed your bank account, so it goes to the old one. The next one goes to the new account." |
+| "Couldn't be paid. It isn't sent again: the S$76.12 covers [what it says there]" | "This withdrawal couldn't be paid, and it isn't sent again, because the money covers [what it says there]. Please check that your bank account in Settings is right before your next one." |
+| "Couldn't be paid: check your bank account" | "Your bank didn't take the withdrawal. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
 | "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." With a day behind it: "... to the new one, on Sunday, [day]." |
 | "Waiting for HiCoach's approval", or "On hold while HiCoach checks it" | "Thank you. I'm asking about it and will write to you again." |
 
@@ -472,8 +481,8 @@ Does **Reports** say that the student reported the coach? Then see [The coach di
 
 **First reply:** [answer 30](support/answers.md#30-please-delete-my-account). You can send it at once. Staff have no button for it, and it can't be undone.
 
-**Look:** what may be in the way: credit, upcoming lessons, or something owed. **To Joshua:** they can't sign in to do it, or they insist
-although credit is left. Do they want a copy of their data? That is [section 17](staff-handbook.md#17-someone-asks-for-a-copy-of-their-data).
+**Look:** what may be in the way: upcoming lessons, or something owed. Unused credit isn't: it ends when they close, and the screen says how much they lose.
+**To Joshua:** they can't sign in to do it, or they want money for the credit. Do they want a copy of their data? That is [section 17](staff-handbook.md#17-someone-asks-for-a-copy-of-their-data).
 
 ### Somebody behaved badly
 

@@ -34,6 +34,15 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [ "Alex Tan", "Marcus Tan", "Priya Lim", "Chloe", "James Wong" ], students[:top].map { _1[:name] }
   end
 
+  test "two of one name say when their last lesson was" do
+    learners(:priya).update!(name: "Alex Tan")
+    first, second, third = students[:top]
+    assert_equal [ "Alex Tan", "Alex Tan" ], [ first, second ].map { _1[:name] }
+    assert_equal [ true, true ], [ first, second ].map { _1[:note].match?(/\ALast lesson \w{3} \d+ Dec\z/) }
+    assert_not_equal first[:note], second[:note]
+    assert_not third.key?(:note)
+  end
+
   test "a late cancellation that was charged counts for its student" do
     2.times { earn(lessons(:james_wong_cancelled)) }
     assert_equal({ name: "James Wong", earned_cents: 5 * LESSON }, students[:top].first)

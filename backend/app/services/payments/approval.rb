@@ -216,21 +216,36 @@ module Payments
     end
 
     # The form says the bank approved: Airwallex is asked, and the hold recorded. An unpaid lesson is
-    # paid from it at once. Returns the CardPayment. Raises Requests::Refused (payment_not_approved,
-    # or card_not_singapore when the card used wasn't issued in Singapore) or Unavailable.
+    # paid from it at once. Returns the CardPayment, another one when that paid meanwhile. Raises Requests::Refused
+    # (payment_not_approved, payment_let_go, or card_not_singapore when the card used wasn't issued in Singapore) or Unavailable.
     def finish(intent_id)
       payment = @lesson.card_payments.find_by(intent_id: intent_id.to_s, payer: @user) if intent_id.present?
       refuse("payment_not_approved") unless payment
 
       Sync.new(payment, now: @now).call
       refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
-      not_waiting("payment_not_approved") unless %w[held charged credited].include?(payment.status)
+      approved = %w[held charged credited].include?(payment.status)
       owed = @lesson.unpaid_charge
-      Unpaid.settle(owed, now: @now) if owed && !owed.paid?
+      Unpaid.settle(owed, now: @now) if approved && owed && !owed.paid?
+      return paid_elsewhere(payment) if owed && payment.reload.status == "released"
+
+      not_waiting("payment_not_approved") unless approved
       payment
     end
 
     private
+
+    # Pay now, pressed on another screen meanwhile, let this payment go and started its own (Unpaid.settle): that one when
+    # it has paid what is owed. Until it has its answer, or for the moment before it is on record, nobody can say.
+    def paid_elsewhere(payment)
+      others = @lesson.card_payments.where(payer: @user).where.not(id: payment.id)
+      paid = others.find_by(status: "charged") if @lesson.unpaid_charge.reload.paid?
+      return paid if paid && taken_line.nil?
+
+      since = others.where(created_at: payment.settled_at..).order(:created_at).last
+      unsure = since ? %w[starting held charged].include?(since.status) : payment.settled_at > @now - 1.minute
+      not_waiting(unsure ? "payment_let_go" : "payment_not_approved")
+    end
 
     # Let go, an approved payment would leave nothing held once the student closed the new form. One whose money pays for
     # only part of the lesson leaves the rest to approve. A hold for less than the lesson costs by now can't pay for it,

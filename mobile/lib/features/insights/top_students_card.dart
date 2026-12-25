@@ -241,10 +241,24 @@ class _Pie extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: HcWholeWords(
-                              row.name,
-                              maxLines: large ? null : 2,
-                              style: HiCoachText.label.copyWith(color: c.ink),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                HcWholeWords(
+                                  row.name,
+                                  maxLines: large ? null : 2,
+                                  style: HiCoachText.label.copyWith(
+                                    color: c.ink,
+                                  ),
+                                ),
+                                if (row.note != null)
+                                  Text(
+                                    row.note!,
+                                    style: HiCoachText.caption.copyWith(
+                                      color: c.grey,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 6),

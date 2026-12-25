@@ -32,6 +32,7 @@ ruby test/slow/worlds/run.rb usual 1
 | `jobs_off` | `usual`, with the server's jobs off for about a day, every 3 days, more classes with too few students, and cards that stop working | 10 min |
 | `first_month` | The 30 days after the move. A made-up old app goes through the real import, fill forward, card list and check. One moved card in four is refused at first, and coaches ask for their money every week | 13 min |
 | `year_end` | 38 days over New Year with a second parent for many children, a fee change, a coach removed and taken back, and the yearly statements | 45 min |
+| `whole_year` | 60 weeks in one go, from January 2027, with few people: 52-week credit that ends and its notices, credit that staff give more time, packages that renew by themselves, a price change, cards that expire, a coach away for six weeks, children who turn 18, the bank taking money back up to 180 days later, and two years' statements | 3 to 4 hours |
 | `holidays` | `usual`, with credit that runs out within a week. Coaches set a holiday over a weekly lesson and take it off after the credit's last day; meanwhile its credit pays for other lessons, comes back for 4 weeks (M158) and is booked again. For a change to credit, holidays or "Charge it after all" | 12 min |
 | `failing_database` | `usual`, while the database fails in the jobs | 10 min |
 | `landing` | `usual`, with people and faults the other worlds hardly ever bring together: staff stop the cards for a day and a half while students without a card have lessons (M239), a charge whose answer is lost as the coach is reported missing (M240), lesson links anyone can open and a coach who moves the lesson (M242), a second card in the middle of a payment (M243), disputes of money HiCoach still holds (M250), and "Buy another?" answered twice or late (M257, M258) | 28 min, 4 at once |
@@ -44,6 +45,8 @@ in front of the line, for example `DAYS=183 COACHES=10 STUDENTS=100 STORM=0` for
 refunds, and more students dispute a payment that HiCoach still holds a part of. Run both with `classes` for a change to disputes or refunds.
 `REFUND_LATE=1` beside `REFUND_FAILS` lets refunds fail days later, gives some payments a second dispute, and has staff settle by hand what didn't
 go back. `CARDS_STOPPED=1` closes HiCoach from 10 am to 10 pm halfway (or for `STOP_HOURS`) and stops every card. `meeting` has the most lessons waiting then.
+
+`CLOSERS=1` has many more students close their account, some with unused credit, which they give up (`GIVEN UP` at the end).
 
 ## What it compares
 

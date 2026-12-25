@@ -38,6 +38,14 @@ class NoticeList
     notification
   end
 
+  # The coach has answered a request: its own notice is read, so the bell doesn't count what is done. record: the
+  # lesson or weekly lesson asked for. since: when a request to move was sent, as a lesson can have had earlier ones.
+  def self.answered(coach_profile, kind, record, now:, since: nil)
+    Notification.where(user_id: coach_profile.user_id, kind: kind, read_at: nil, created_at: since..,
+                       (record.is_a?(Lesson) ? :lesson_id : :recurring_series_id) => record.id)
+                .update_all(read_at: now, updated_at: now)
+  end
+
   # 90 days at 30 a page is far less than this; a larger page, or one that isn't a whole number
   # ("abc", page[]=1), reads as the nearest page there is, never a fault.
   MAX_PAGE = 1000

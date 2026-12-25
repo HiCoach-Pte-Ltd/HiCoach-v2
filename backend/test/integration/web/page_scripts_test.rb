@@ -155,6 +155,16 @@ class WebPageScriptsTest < BrowserTest
     assert_equal "", find("#chat-text").value
   end
 
+  test "a chat message that went is said, and the box has the focus for the next one" do
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    assert_equal "", page.evaluate_script("document.getElementById('chat-arrived').textContent")
+    find("#chat-text").fill_in with: "See you at 5"
+    next_page { find(".web-chat-send").click }
+    wait_until("Sent") { page.evaluate_script("document.getElementById('chat-arrived').textContent") == "Sent" }
+    assert_equal "chat-text", page.evaluate_script("document.activeElement.id")
+  end
+
   test "the price went up while the page was open: the PayNow button takes nothing, and the page opens again with the new price" do
     lisa_with_a_card
     with_paynow do |fake|
@@ -401,5 +411,53 @@ class WebPageScriptsTest < BrowserTest
     first("[name='child_names[]']").send_keys("Ben", :enter)
     next_page { click_button GroupClasses::Page::WAIT_BUTTON }
     assert_equal 1, times_sent("POST #{page}/wait")
+  end
+
+  test "a time keeps its am or pm on the same line, and a length its h, also in what is put on the page later" do
+    open_page(BOOKING)
+    apart = "document.body.innerText.match(/\\d ([ap]m|h|min)\\b/g)"
+    assert_nil page.evaluate_script(apart)
+    assert_includes page.evaluate_script("document.body.innerText"), "9:00\u00a0am"
+    page.execute_script("document.querySelector('main').insertAdjacentHTML('beforeend', '<p>Moved to <b>5:30 pm</b>, 1 h</p>')")
+    wait_until("the new time to be joined") { page.evaluate_script(apart).nil? }
+    assert_includes page.evaluate_script("document.querySelector('main').innerText"), "5:30\u00a0pm, 1\u00a0h"
+  end
+
+  test "the booking page and a lesson's page say whose time it is, once, and only away from Singapore's time" do
+    signed_in(lisa)
+    [ BOOKING, "/home/lessons/#{lessons(:chloe_today).id}" ].each do |path|
+      { "Europe/London" => 1, "Australia/Sydney" => 1, "Asia/Singapore" => 0, "Australia/Perth" => 0 }.each do |zone, times|
+        page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+        open_page(path)
+        assert_text "Daniel"
+        assert_selector "main p", text: "Times are Singapore time.", exact_text: true, count: times
+      end
+    end
+  end
+
+  test "a lesson link says beside When whose time it is, only away from Singapore's time" do
+    params = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false,
+                                              place_chosen_by: "coach", location_name: "Condo court", court_booker: "student")
+    link = "/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}"
+    { "Europe/London" => "When, Singapore time", "Asia/Singapore" => "When" }.each do |zone, words|
+      page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+      open_page(link)
+      assert_selector "dt", text: words, exact_text: true, count: 1
+      assert_no_text "Times are Singapore time."
+    end
+  end
+
+  test "the weather rule beside the money is only a coach's who counts the whole lesson, and a class's once one is picked" do
+    CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000 })
+    signed_in(lisa)
+    open_page(BOOKING)
+    assert_no_selector "[data-weather-for]", visible: :all
+    daniel.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    open_page(BOOKING)
+    assert_text "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
+    assert_no_text "If weather stops a class"
+    find("#book-class-size", visible: :all).select("A group class of up to 2")
+    assert_text "If weather stops a class once it has started, the whole class counts as played, so the price stays the same."
+    assert_no_text "If weather stops a lesson"
   end
 end

@@ -37,7 +37,7 @@ module GroupClasses
     # What changing the way tells the student, on hicoach.app and in the app.
     # For a child it names them. "automatic" with a place open gives it at once: then the page says it is
     # booked, so nothing is said here (nil), or the payment couldn't be held and they are off the list.
-    def self.way_notice(group_class, way, user, learner_id)
+    def self.way_notice(group_class, way, user, learner_id, now:)
       child = Learner.where(id: Family.child_ids(user)).find_by(id: learner_id.to_s)
       name = Family.first_name(child.name, user) if child
       status = GroupClassWait.where(group_class: group_class, learner_id: learner_id.to_s).in_line.last&.status
@@ -45,6 +45,8 @@ module GroupClasses
       return "A place was open, but the payment couldn't be held, so #{name || 'you'} didn't get it. Check your card, then join again." if status == "missed"
 
       if way == "automatic"
+        return "Automatic joining has stopped. We'll tell you when there's a place#{" for #{name}" if name}." unless gives?(group_class, now)
+
         return name ? "#{name} joins automatically when a place opens and it's their turn." : "You'll join automatically when a place opens and you're first in line."
       end
 
@@ -103,6 +105,15 @@ module GroupClasses
 
     # Whether someone in line goes before a student who joins now.
     def self.ahead?(group_class, now, line = line(group_class)) = gives?(group_class, now) && next_for(group_class, line).present?
+
+    # Those in line for this week of a weekly class that has no place every week, once the list gives nobody a place
+    # any more: a place that is free then is theirs to join, for this week only (Page, Join).
+    def self.join_this_week(group_class, now, line = line(group_class))
+      series = group_class.group_class_series
+      return [] if series.nil? || gives?(group_class, now) || spaces_every_week(series).positive?
+
+      takers(group_class, line)
+    end
 
     # The places left in this class; for a weekly class, in this week.
     def self.spaces(group_class) = group_class.capacity - group_class.joined

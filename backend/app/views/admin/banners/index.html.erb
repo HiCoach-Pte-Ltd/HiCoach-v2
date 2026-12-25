@@ -54,7 +54,7 @@
             <td class="admin-actions">
               <% past = banner.ends_on < @today %>
               <%= button_to past ? "Delete" : "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
-                            form: { data: { ask: past ? "Delete this past banner and its image?" : "Take this banner down and delete its image?" } } %>
+                            form: { data: { ask: "#{past ? "Delete this past banner and its image?" : "Take this banner down and delete its image?"}\n\n#{banner.alt_text}\n\nIt can't be undone." } } %>
             </td>
           </tr>
         <% end %>

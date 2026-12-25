@@ -4,6 +4,7 @@
 # send to) isn't tried again. Either way the last failure is written to the log as an "Error report:"
 # (config/initializers/error_log.rb).
 class SendEmailJob < ActionMailer::MailDeliveryJob
+  self.log_arguments = false # some emails are given an address and a name
   queue_with_priority ApplicationJob::AFTER_THE_OTHERS
   limits_concurrency(**ApplicationJob::MAIL)
   # The random part keeps emails that were refused together, for being too many at once, from coming back together.

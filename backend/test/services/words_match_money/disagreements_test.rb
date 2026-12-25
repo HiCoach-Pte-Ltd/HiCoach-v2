@@ -85,7 +85,7 @@ class DisagreementsWordsMatchMoneyTest < ActiveSupport::TestCase
 
   # The sums a sentence names. Credit given back before and now taken back is not part of what goes back.
   def figures(line)
-    said = line.sub(/The [^.]*is taken back\./, "").sub(/Give back [^:]*:/, "")
+    said = line.sub(/HiCoach takes back .*? for this lesson earlier\./, "").sub(/Give back [^:]*:/, "")
     { cents: said[/S\$([\d.,]*\d)/, 1].to_r.*(100).to_i,
       minutes: [ minutes(said[/((?:\d+ h )?(?:\d+ min )?)of credit/, 1].to_s), refunded_minutes(said) ].max }
   end

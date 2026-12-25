@@ -15,6 +15,7 @@ class CoachPackages {
     required this.upfrontAllowed,
     required this.upfrontLine,
     this.getChecked,
+    this.renewalsOn = true,
   });
 
   final List<CoachPackage> packages;
@@ -41,6 +42,10 @@ class CoachPackages {
   /// The way to open it by being checked; null when it is open.
   final GetChecked? getChecked;
 
+  /// Whether packages can renew by themselves: false while HiCoach's staff
+  /// have that off. True when the server is from before it was sent.
+  final bool renewalsOn;
+
   CoachPackage? find(String id) =>
       packages.where((p) => p.id == id).firstOrNull;
 
@@ -50,6 +55,7 @@ class CoachPackages {
     sports: jsonList(json, 'sports', PackageSport.fromJson),
     hoursChoices: _ints(json, 'hours_choices'),
     expiryWeeks: jsonInt(json, 'expiry_weeks'),
+    renewalsOn: json['renewals_on'] != false,
     upfrontAllowed: jsonBool(json, 'upfront_allowed'),
     upfrontLine: jsonOptString(json, 'upfront_line'),
     getChecked: GetChecked.maybe(json),

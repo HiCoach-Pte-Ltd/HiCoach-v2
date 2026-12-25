@@ -150,6 +150,12 @@ void main() {
     );
     expect(price, isNonNegative, reason: '$heard');
     expect(heard[price + 1], 'Next, button');
+    expect(heard, contains('Length, heading'));
+
+    // Next changes the page under the button: its new title is told, here the
+    // sample answer's.
+    await _tap(t, 'Next');
+    expect(readAloud(t), contains('(told) Wed 16 Dec, 7:00\u00A0am, heading'));
   });
 
   _hear('cancelling: another reason tells who is charged', (t) async {
@@ -165,6 +171,20 @@ void main() {
       readAloud(t),
       contains(startsWith('(told) Priya is charged S\$80 and gets 1 h')),
     );
+  });
+
+  _hear('a lesson cancelled by the coach: that it is, is told', (t) async {
+    await openCancelSheet(t);
+    await _tap(t, 'Cancel lesson');
+    expect(
+      readAloud(t),
+      contains(startsWith('(told) Cancelled / You cancelled at 8:45 am today')),
+    );
+  });
+
+  _hear('a review: "Your rating" is a heading over the stars', (t) async {
+    await openStudent(t, studentApp(), Routes.studentReview('daniel-reyes'));
+    expect(readAloud(t), contains('Your rating, heading'));
   });
 
   _hear('New lesson: the price and what is odd about it are told', (t) async {
@@ -183,6 +203,54 @@ void main() {
     await openCoach(t, coachApp(), Routes.reschedule('l1'));
     expect(readAloud(t), contains('(told) Sun 13 to Sat 19 Dec'));
   });
+
+  _hear('a holiday, Day view, Earnings: the arrows tell where they went', (
+    t,
+  ) async {
+    Future<void> press(String arrow, String told) async {
+      expect(readAloud(t).where((l) => l.startsWith(told)), isEmpty);
+      await t.tap(find.byTooltip(arrow));
+      await t.pumpAndSettle();
+      expect(readAloud(t), contains(startsWith(told)));
+    }
+
+    await openCoach(t, coachApp(), Routes.holiday);
+    await press('Next month', '(told) January 2027, heading');
+    await openCoach(t, coachApp(), Routes.schedule);
+    await _tap(t, 'Day');
+    await press('Next week', '(told) Mon 14 – Sun 20 Dec');
+    await openCoach(t, coachApp(), Routes.earnings);
+    expect(readAloud(t), contains(startsWith('(told) December 2026')));
+  });
+
+  _hear('weekly hours: each cross says which hours go', (t) async {
+    await openCoach(t, coachApp(), Routes.fromSettings(Routes.setupHours));
+    await t.tap(find.textContaining('Mon').first);
+    await t.pumpAndSettle();
+    final crosses = readAloud(t)
+        .where((l) => l.contains('Remove these hours'))
+        .toList();
+    expect(crosses, hasLength(greaterThan(1)));
+    expect(crosses.toSet(), hasLength(crosses.length));
+  });
+
+  // TalkBack says it as the page opens, if it is there before the server
+  // answers (not tested here); the iPhone starts at the page's top instead.
+  for (final (route, name) in [
+    (Routes.studentCard, 'Your card'),
+    (Routes.studentFind, 'Find a coach'),
+    (Routes.studentBook('daniel-reyes'), 'Book Daniel Reyes'),
+    (Routes.studentWeather('l1'), 'When did weather stop play?'),
+  ]) {
+    _hear('"$name" is given to Android as the page\'s name', (t) async {
+      List<String> names() => [
+        for (final d in readingOrder(t))
+          if (d.flagsCollection.namesRoute) d.label,
+      ];
+      await openStudent(t, studentApp(), route);
+      expect(names(), [name]);
+    });
+  }
 
   _hear('Invite: what is missing is told', (t) async {
     await openCoach(t, coachApp(), Routes.invite);

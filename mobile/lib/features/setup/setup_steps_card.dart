@@ -122,6 +122,8 @@ class SetupStepsCard extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 key: const ValueKey('setup-all-steps'),
+                // In line with the step above it.
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 onPressed: () => context.push(Routes.setup),
                 child: const Text('See all steps'),
               ),

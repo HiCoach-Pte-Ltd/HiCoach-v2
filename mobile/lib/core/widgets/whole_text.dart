@@ -89,8 +89,11 @@ class HcWholeText extends StatelessWidget {
 /// space: with very large text on a small phone, "Your WhatsApp number" keeps
 /// "WhatsApp" whole. Below 130% text it is plain text.
 ///
-/// An address (an email, a link) still breaks: shrunk to one line, it would be
-/// too small to read.
+/// An address (an email, a link) still breaks, and so do more than [longest]
+/// letters in a row ("hahahaha…" in a chat): shrunk to one line, it would be too
+/// small to read, and so would the words around it. A sentence in Chinese or
+/// Japanese has no spaces, so over eight of its letters break too (Korean
+/// as well); a name in them stays whole.
 class HcWholeWords extends StatelessWidget {
   const HcWholeWords(
     this.text, {
@@ -101,6 +104,23 @@ class HcWholeWords extends StatelessWidget {
     this.maxLines,
     this.semanticsLabel,
   });
+
+  /// Longer than any word or name.
+  static const longest = 40;
+
+  /// A letter of a language written without spaces, or with letters a line may
+  /// end after.
+  static final _unspaced = RegExp(
+    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]',
+    unicode: true,
+  );
+
+  /// Where a line may break: at a space, or after a hyphen inside a name. "11:00 am"
+  /// may not (SgFormat.wholeTimes).
+  static final _breaks = RegExp(
+    r'[^\S\u00A0]+|(?<=[\p{L}\p{M}\p{N}]-)(?=\p{L})',
+    unicode: true,
+  );
 
   final String text;
 
@@ -128,10 +148,15 @@ class HcWholeWords extends StatelessWidget {
   Widget _fitted(BuildContext context, double width) {
     // As it will be drawn: a list tile's title adds letter spacing.
     final style = DefaultTextStyle.of(context).style.merge(this.style);
-    // An address breaks where it must, so it has no say in the size.
+    // What may break has no say in the size.
     final words = text
-        .split(RegExp(r'\s+'))
-        .where((word) => !word.contains(RegExp('[@/]')));
+        .split(_breaks)
+        .where(
+          (word) =>
+              word.length <= longest &&
+              !word.contains(RegExp('[@/]')) &&
+              _unspaced.allMatches(word).length <= 8,
+        );
     return _words(
       style,
       scalerToFit(context, words, drawnStyle(context, style), width),

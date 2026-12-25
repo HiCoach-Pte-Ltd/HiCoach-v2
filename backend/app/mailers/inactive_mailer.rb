@@ -5,8 +5,8 @@ class InactiveMailer < ApplicationMailer
     day = Copy.day_year(closes_at.in_time_zone("Asia/Singapore").to_date)
     @hi = Copy.hi(user.name)
     @lines = [ "Nobody has signed in to your HiCoach account for 3 years, so it will be closed on #{day}.",
-               "To keep it, sign in before then, in the HiCoach app or at the address below. There is nothing else to do.",
-               "If you don't sign in, the account closes and can't be opened again.",
+               "To keep it, sign in before then, in the HiCoach app or at the address below. There is nothing else to do." ]
+    @after = [ "If you don't sign in, the account closes and can't be opened again.",
                *Identity::CloseAccount::KEPT ]
     @url = WebAddress.site("sign-in")
     mail(to: user.email, subject: "Your HiCoach account closes on #{day} unless you sign in")

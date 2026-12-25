@@ -300,6 +300,7 @@ above; gradients, glows and stock photos stay out.
 6. **Fewer lines.** Space and colour separate things inside a card; hairlines are for card
    edges and lists.
 7. **Small motion.** When motion is added it stays small and follows the reduce-motion setting.
+   In the app that is an iPhone's "Reduce Motion" and Android's "Remove animations".
 8. **The welcome screen is all Ink**, with a tennis ball in a rally (about 5 seconds, then it
    rests; Joshua, 9 Dec 2026, replacing the looping rally) over diagonal Ink 2
    bands, behind "Your lessons. Your business. Full control." (docs/requirements.md, "Coach
@@ -343,6 +344,10 @@ and what it reaches is scrolled into view (Recommended: Claude's choice, 23 Dec 
 Emerald text on light uses Emerald 700, never 500. Grey2 only for disabled and placeholder
 text. Gold on light is decoration only; gold text works on Ink (8.26:1). Never signal state
 by colour alone.
+
+With a computer's own contrast colours (Windows contrast themes) every fill is gone. On hicoach.app and
+in the admin panel what is picked and the page that is open then wear the computer's "selected" colours,
+and buttons have an edge (Recommended: Claude's choice, 26 Dec 2026).
 
 A chart colour under 3:1 on its card gets a 1px Emerald 700 edge, in the chart and in its key. What a
 choice will do is at least 14px. The repeat mark ("Every Sat") is Grey, as Emerald words read as a

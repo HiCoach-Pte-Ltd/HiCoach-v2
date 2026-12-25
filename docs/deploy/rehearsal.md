@@ -1,14 +1,11 @@
 # The rehearsal copy's home on Google Cloud
 
-Written 12 Dec 2026. **Not run.** The script on this page was written without access to HiCoach's
-Google Cloud project. It passes two checks of its wording (`bash -n` and `shellcheck`), and its steps
-were tried on a developer machine against a stand-in for Google Cloud and a made-up database. No
-`gcloud` command in it has been run for real. Running it is Joshua's step, because it creates things
-that are billed.
+Written 12 Dec 2026, brought up to date 25 Dec 2026. **Joshua has run most of it for real:** `setup` on 12 Dec, `load` on 12 and
+17 Dec, `counts` on 18 Dec, and the import with its check on 21 and 22 Dec, when every number passed. No page says that `link`, `destroy` or
+`import empty` has been run, and some steps below say "not run". Running it is Joshua's step, because it creates things that are billed.
 
-Added 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
-("The import replaces every contact", below). That was tried on a developer machine with made-up
-people. It has not run on Google Cloud, and the one setting it adds to the site has not been set there.
+The import replaces every email address and phone number on the rehearsal site ("The import replaces every contact", below). It did so
+on Google Cloud on 22 Dec 2026.
 
 The plan is `docs/migration/rehearsal-copy-plan.md`. The AWS side is
 `docs/migration/rehearsal-aws-steps.md`. The script is `deploy/rehearsal/setup.sh`.
@@ -147,8 +144,7 @@ that file and get a new line. Anything else keeps the file, and no line is made.
 
 ## The import replaces every contact
 
-Built 12 Dec 2026. Tried by the tests and on a developer machine, with a made-up v1 and made-up
-people. **Not run on Google Cloud.**
+Built 12 Dec 2026. Run on Google Cloud on 22 Dec 2026: all 768 email addresses were replaced and all 658 phone numbers blanked.
 
 A rehearsal's import leaves no real email address and no real phone number in the rehearsal v2. If a
 key were ever added to the site by mistake, there would still be nobody real to reach. The code is
@@ -163,7 +159,7 @@ was. A dry run counts what would be changed and changes nothing.
 **How the import knows it is on the rehearsal site.** The site has one setting for it,
 `HICOACH_REHEARSAL_DATABASE`, which holds the name of the site's own database (`v2_rehearsal`).
 `bash rehearsal.sh site` sets it. Run that once before the first import, because the site was made
-before this setting existed. Whatever runs the import (the GitHub button, not built yet) must carry the
+before this setting existed. `bash rehearsal.sh import` runs the site's own code with the
 same setting. Nothing on the command line turns the replacing on or off.
 
 **The keep list.** `V1_KEEP_EMAILS` holds the addresses to leave as they are, separated by commas:
@@ -428,7 +424,7 @@ What you should see: a plain green page.
 
 Signing in to the site through this door has not been tried and may be refused. The site compares the
 address in the browser with its own before it accepts a form, and through this door the two differ. That
-is for the next pull request, with the import button.
+isn't built ("Not built yet", below).
 
 Anyone else who finds the site's address gets "Forbidden" from Google before the site is reached.
 
@@ -447,8 +443,7 @@ While the machine is off, the rehearsal site can't start and `load` refuses to r
 
 ## The counts Claude asks for
 
-Added 17 Dec 2026. **Not run.** Its queries were checked with psql 16 on a developer machine against
-an empty database and one made-up table: that checks their wording, not their answers.
+Added 17 Dec 2026, run on 18 Dec 2026. The answers are in `docs/migration/v1-findings.md`.
 
 ```sh
 bash rehearsal.sh counts
@@ -492,7 +487,7 @@ What `destroy` leaves behind:
 ## What the rehearsal site is given, and what it is not
 
 This is the list that keeps the site from reaching a real person. v2 talks to an outside service only
-when it has that service's setting. Checked against v2's code on 12 Dec 2026; the file and line are for
+when it has that service's setting. Checked against v2's code on 12 Dec 2026; the file is for
 whoever reviews this.
 
 Given, and nothing else:
@@ -500,7 +495,7 @@ Given, and nothing else:
 | Setting | What it is |
 | --- | --- |
 | `DATABASE_URL`, `CACHE_DATABASE_URL`, `QUEUE_DATABASE_URL`, `CABLE_DATABASE_URL` | Where the site's four databases are, on the private network. No password is in them. |
-| `HICOACH_DATABASE_PASSWORD` | The site login's password, from Secret Manager (`backend/config/database.yml:92`). |
+| `HICOACH_DATABASE_PASSWORD` | The site login's password, from Secret Manager (`backend/config/database.yml`). |
 | `SECRET_KEY_BASE`, `DEVISE_JWT_SECRET_KEY`, and the three `ACTIVE_RECORD_ENCRYPTION_` keys | The site's own keys, made new for the rehearsal. They are not the test site's and not v1's. |
 | `HICOACH_REHEARSAL_DATABASE` | The name of the site's own database, `v2_rehearsal`. It is how the import knows to replace every contact here, and it reaches no outside service (`backend/app/services/import/v1/contact_scrub.rb`). Added to the script on 12 Dec 2026; the site has it once `bash rehearsal.sh site` has run. |
 
@@ -508,18 +503,18 @@ Not given:
 
 | What could reach someone | Setting left out | What follows | Where in the code |
 | --- | --- | --- | --- |
-| Email | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | No mail server is known, so nothing is sent. | `backend/app/services/emails.rb:11`, `backend/config/environments/production.rb:65` |
-| Card holds, charges, payouts | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY`, `AIRWALLEX_LIVE`, `AIRWALLEX_WEBHOOK_SECRET` | Payments are off. | `backend/app/services/payments.rb:122` to `129` |
-| Google Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Calendars are off. | `backend/app/services/google_calendar.rb:83` to `90` |
-| Maps | `GOOGLE_MAPS_API_KEY` | Place search and distances are off. | `backend/app/services/places.rb:67`, `backend/app/services/trips.rb:37` |
-| Weather | `DATA_GOV_SG_API_KEY` | NEA's forecast and rain check need no key, so the code would still try them; the network stops that, see below. | `backend/app/services/rain.rb:55` |
-| Photos and videos | `MEDIA_BUCKET`, `MEDIA_SIGNER` | No file storage. | `backend/app/services/media_store.rb:27` |
-| Push notifications | `FCM_PROJECT` | No push leaves the server. | `backend/app/services/push.rb:64` |
-| Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb:39` |
-| The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake:12` |
-| Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Staff can't sign in to the admin panel on the rehearsal site yet. | `backend/app/controllers/web/base_controller.rb:85`, `backend/app/controllers/admin/base_controller.rb:59` |
-| Links to the site | `WEB_BASE_URL`, `CORS_ORIGINS`, `ADMIN_HOST` | A link the site builds points at hicoach.app. Nothing is sent, so no such link leaves the site. | `backend/app/services/web_address.rb:8` |
-| The v1 copy | `V1_DATABASE_URL` | The site doesn't know where the v1 copy is. Only the import will be told. | `backend/lib/tasks/v1_import.rake:10` |
+| Email | `SMTP_ADDRESS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | No mail server is known, so nothing is sent. | `backend/app/services/emails.rb`, `backend/config/environments/production.rb` |
+| Card holds, charges, payouts | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY`, `AIRWALLEX_LIVE`, `AIRWALLEX_WEBHOOK_SECRET` | Payments are off. | `backend/app/services/payments.rb` |
+| Google Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Calendars are off. | `backend/app/services/google_calendar.rb` |
+| Maps | `GOOGLE_MAPS_API_KEY` | Place search and distances are off. | `backend/app/services/places.rb`, `backend/app/services/trips.rb` |
+| Weather | `DATA_GOV_SG_API_KEY` | NEA's forecast and rain check need no key, so the code would still try them; the network stops that, see below. | `backend/app/services/rain.rb` |
+| Photos and videos | `MEDIA_BUCKET`, `MEDIA_SIGNER` | No file storage. | `backend/app/services/media_store.rb` |
+| Push notifications | `FCM_PROJECT` | No push leaves the server. | `backend/app/services/push.rb` |
+| Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb` |
+| The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake` |
+| Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Staff can't sign in to the admin panel on the rehearsal site yet. | `backend/app/controllers/web/base_controller.rb`, `backend/app/controllers/admin/base_controller.rb` |
+| Links to the site | `WEB_BASE_URL`, `CORS_ORIGINS`, `ADMIN_HOST` | A link the site builds points at hicoach.app. Nothing is sent, so no such link leaves the site. | `backend/app/services/web_address.rb` |
+| The v1 copy | `V1_DATABASE_URL` | The site doesn't know where the v1 copy is. Only the import will be told. | `backend/lib/tasks/v1_import.rake` |
 
 Two more locks:
 
@@ -527,10 +522,10 @@ Two more locks:
 - **Google sign-in at the door.** The site is deployed with `--no-allow-unauthenticated`. The Google account that runs set-up is given the right to open it. The project's owners have it too.
 
 What the import's own lock needs: nothing. `Import::V1::Quiet` is switched on by the import itself for
-its whole run (`backend/app/services/import/v1/run.rb:37`, `quiet.rb:23`). While it is on, queueing a
+its whole run (`backend/app/services/import/v1/run.rb`, `quiet.rb`). While it is on, queueing a
 job, sending an email, any web request and any live message stop the run
-(`backend/config/initializers/v1_import_quiet.rb`, lines 12 to 58). The import opens the v1 copy
-read-only and checks that before every read (`backend/app/services/import/v1/source.rb:14` and `27`). On
+(`backend/config/initializers/v1_import_quiet.rb`). The import opens the v1 copy
+read-only and checks that before every read (`backend/app/services/import/v1/source.rb`). On
 top of that, the login it will use, `v1_reader`, has no right in the database itself to change a row.
 
 One thing to know: `v2_rehearsal` is an ordinary Cloud SQL login. The site is given no address for

@@ -26,7 +26,7 @@
   },
   "scope": "until",
   "scope_line": "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am.",
-  "pending_line": "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am.",
+  "pending_line": "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays on Sat 12 Dec, 11:00 am.",
   "length_line": "1-hour lessons",
   "days": [
     {

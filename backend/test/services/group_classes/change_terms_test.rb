@@ -119,6 +119,13 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_nil GroupClasses::Page.new(third, users(:lisa), now: t("2026-12-31 09:00")).change_line&.then { _1[HELD] }
   end
 
+  test "a change called off with nothing left of it doesn't ask whether it suits them" do
+    change(location_name: "Bishan Sports Hall", starts_on: "2026-12-30")
+    assert_match(/doesn't suit you/, Emails::Urgent.message(told.last).lines.join(" "))
+    change(location_name: "Kallang Tennis Centre")
+    assert_equal "Nothing changes: the price and the place stay as they are.", Emails::Urgent.message(told.last).lines.last
+  end
+
   test "another court called off after money was held: that class keeps the court, and everyone reads so" do
     change(location_name: "Kallang Tennis Centre", location_detail: "Court 3", starts_on: "2026-12-30")
     third = @series.group_classes.order(:starts_at).third
@@ -140,6 +147,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal [ kallang, kallang, bishan, kallang ], places
     assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are.", "But #{kept}" ], lines
     assert_equal "Clinic with Daniel: the change is off", Emails::Urgent.message(told.last).subject
+    assert_match(/doesn't suit you/, Emails::Urgent.message(told.last).lines.join(" "), "one week isn't as they knew it")
     page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
     assert_equal "This place is for Wed 30 Dec only: it is the one it had when money was held for it. On other Wednesdays the class is at #{kallang}.", page.(third)
     assert_equal kept.upcase_first, page.(@series.group_classes.order(:starts_at).last)

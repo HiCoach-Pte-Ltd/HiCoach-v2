@@ -112,9 +112,9 @@
         Coach: <%= person_link coach %>. Asked by <%= person_link report.reported_by %>, <%= sg_time(report.reported_at) %>.</p>
       <% if @approver %>
         <%= button_to "It was played", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "no" }, class: "admin-button",
-                      form: { data: { ask: "#{coach.name} says the class was played? Its students are charged the full price, and #{coach.name} is paid as usual." } } %>
+                      form: { data: { ask: "#{coach.name} says the class on #{sg_time(group_class.starts_at)} was played? Its students are charged the full price, and #{coach.name} is paid as usual. It can't be undone." } } %>
         <%= button_to "The weather stopped it", admin_class_weather_answers_path, params: { place_id: report.group_class_place_id, rained: "yes" }, class: "admin-button admin-button-secondary",
-                      form: { data: { ask: "#{coach.name} says the weather stopped it before it began? Nobody is charged, and #{coach.name} isn't paid for it." } } %>
+                      form: { data: { ask: "#{coach.name} says the weather stopped the class on #{sg_time(group_class.starts_at)} before it began? Nobody is charged, and #{coach.name} isn't paid for it. It can't be undone." } } %>
       <% end %>
     </section>
   <% end %>
@@ -132,7 +132,8 @@
   <% place = disagreement.group_class_place %>
   <% coach = lesson.coach_profile.user.name %>
   <section class="admin-card" id="disagreement-<%= disagreement.id %>">
-    <h2 class="admin-subtitle"><%= lesson.learner.name %> with <%= coach %><%= ", a place in a group class" if place %>, <%= sg_time(lesson.starts_at) %></h2>
+    <% about = "#{lesson.learner.name} with #{coach}#{", a place in a group class" if place}, #{sg_time(lesson.starts_at)}" %>
+    <h2 class="admin-subtitle"><%= about %></h2>
     <p class="admin-muted">
       <% if place %>
         Reported that the coach didn't show up: <%= Admin::LessonReports.answer(place.no_show_report).downcase_first %> ·
@@ -168,7 +169,7 @@
 
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                    data: { ask: "{choice}? This is final. #{told_words(lesson)}" } do %>
+                    data: { ask: "#{about}\n\n{choice}? This is final. #{told_words(lesson)}" } do %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
         <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
         <% back = Disagreements::GiveBack.for(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
@@ -218,12 +219,12 @@
               <p>HiCoach paid <%= Copy.money(disagreement.made_up_cents) %> to the coach, because too much went back:
                 <span class="admin-text"><%= disagreement.made_up_reason %></span>
                 <span class="admin-muted"><%= sg_time(disagreement.made_up_at) %>, <%= disagreement.made_up_by.name %></span></p>
-            <% elsif @approver && (off = @came_off[disagreement.lesson_id].to_i).positive? %>
+            <% elsif @approver && (off = @came_off[lesson.id].to_i).positive? %>
               <% typed = params[:id] == disagreement.id ? params : {} %>
               <details<%= " open" if typed.present? %>>
                 <summary>Too much went back?</summary>
                 <%= form_with url: make_up_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? This is final. The student keeps what went back." } do %>
+                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? #{'They are told. ' unless Identity::Access.refused?(lesson.coach_profile.user)}This is final. The student keeps what went back." } do %>
                   <label class="admin-field">
                     <span class="admin-label">How much too much, in S$? <%= Copy.money(off) %> came off the coach's wallet.</span>
                     <input name="amount" value="<%= typed[:amount] %>" inputmode="decimal" required>

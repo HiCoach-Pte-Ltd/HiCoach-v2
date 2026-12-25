@@ -19,6 +19,15 @@ module Push
         end
       end
 
+      # A locked phone shows little more than the title, so it says which day is off: "Class on Wed 16 Dec is cancelled".
+      def class_off_title
+        starts = Array(@data.fetch("starts_at")).map { Time.zone.parse(_1) }
+        if @data["every_week"] then "Class cancelled from #{Copy.day(starts.first)}"
+        elsif starts.one? then "Class on #{Copy.day(starts.first)} is cancelled"
+        else "Classes cancelled"
+        end
+      end
+
       # The coach's: "Chloe joined Saturday beginners on Sat 19 Dec, 9:00 am. 3 of 4 places taken.", or for a
       # weekly class "Chloe joined Saturday beginners every week from Sat 19 Dec, 9:00 am. ..."
       def class_joined
@@ -81,7 +90,7 @@ module Push
         elsif @data["late_charge_cents"] then left_late("#{name}, who started it,", name)
         else "#{name}, who started it, cancelled. Nobody is charged."
         end
-        [ "Class cancelled", "#{class_title} #{what}. #{why}",
+        [ class_off_title, "#{class_title} #{what}. #{why}",
           "/classes/#{@data.fetch('group_class_id')}" ]
       end
 
@@ -97,7 +106,7 @@ module Push
         return unless group_class
 
         why = GroupClasses::Details.too_few(@data.fetch("min_students"), window: @data["check"] == "window")
-        [ "Class cancelled", "#{class_title} on #{Copy.day_time(class_starts)} is cancelled: #{why}. Nobody was charged.",
+        [ class_off_title, "#{class_title} on #{Copy.day_time(class_starts)} is cancelled: #{why}. Nobody was charged.",
           "/classes/#{group_class.id}" ]
       end
 
@@ -108,7 +117,7 @@ module Push
 
         page = GroupClasses::Page.new(group_class, user, now: Time.current)
         why = @data["every_week"] ? page.cancelled_intro(all_over: nil) : page.intro if page.state == :cancelled
-        [ "Class cancelled", [ "#{class_of_child} is cancelled #{class_dates}.", why ].compact.join(" "),
+        [ class_off_title, [ "#{class_of_child} is cancelled #{class_dates}.", why ].compact.join(" "),
           "/my/classes/#{group_class.id}" ]
       end
 

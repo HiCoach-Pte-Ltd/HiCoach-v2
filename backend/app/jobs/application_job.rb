@@ -14,6 +14,13 @@ class ApplicationJob < ActiveJob::Base
   # of 0.3 s); give it a second place, and the worker more threads, when several hundred have connected theirs.
   ONE_AT_A_TIME = { to: 1, key: "one at a time", group: "helpers", duration: 10.minutes }.freeze
 
+  # A job that asks Airwallex about everything that is due, every 5 minutes. While Airwallex says nothing a run can take an
+  # hour, and the runs that piled up took all the threads: no code, notice or reminder went out. A new run is dropped while one
+  # is going. duration: one that takes longer keeps the others off for this long, and up to 10 minutes more, until the queue next
+  # clears old locks: the next starts at most 30 minutes after it. One cut short by a release goes on with the new worker, and
+  # one whose worker was killed makes room after about 5 minutes, when that worker is found gone.
+  ONE_RUN = { to: 1, duration: 15.minutes, on_conflict: :discard }.freeze
+
   # Automatically retry jobs that encountered a deadlock
   # retry_on ActiveRecord::Deadlocked
 

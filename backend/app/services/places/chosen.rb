@@ -8,15 +8,16 @@ module Places
 
     NAME_MAX = 120
 
+    # by: the login that picked it, whose share of the month's distances it counts in; nil for HiCoach's staff.
     # tiers: the distances to charge by, the coach's own unless a lesson keeps its own copy.
     # Raises Requests::Refused: place_pick (a wrong or old ticket), place_not_found,
     # places_unavailable, link_distance_unmeasured.
-    def self.read(coach_profile, ticket, now:, session: nil, tiers: coach_profile.surcharge_tiers)
+    def self.read(coach_profile, ticket, by:, now:, session: nil, tiers: coach_profile.surcharge_tiers)
       picked = Ticket.read(ticket)
       refuse("place_pick") if picked.nil?
       place = Places.pick(picked.google_place_id, session: session, now: now)
       Pick.new(name: picked.name.first(NAME_MAX), place: place,
-               quote: Surcharges.quote(coach_profile, place, tiers: tiers, strict: true))
+               quote: Surcharges.quote(coach_profile, place, tiers: tiers, strict: true, by: by))
     rescue NotFound
       refuse("place_not_found")
     rescue Unavailable

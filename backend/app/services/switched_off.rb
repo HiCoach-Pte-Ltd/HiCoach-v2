@@ -54,6 +54,9 @@ module SwitchedOff
     WAITING = %w[waiting_for_coach waiting_for_student].freeze
     OPEN_SERIES = [ "active", *WAITING ].freeze
     OPEN_PLACES = %w[confirmed paying giving].freeze
+    DOES = [ "cancels", "ends", "closes", "gives up" ].freeze
+    DID = [ "cancelled", "ended", "closed", "gave up" ].freeze
+    private_constant :DOES, :DID
 
     def initialize(users, now:)
       @users = users
@@ -89,12 +92,34 @@ module SwitchedOff
     # How many of each switching off closes. waiting: bookings and weekly requests the coach hasn't
     # answered, and lesson links nobody has confirmed (a weekly one counts once).
     def counts
-      waiting = lessons.where(status: WAITING, recurring_series_id: nil).count + series.where(status: WAITING).count
-      { lessons: lessons.where(status: "confirmed").count, weekly: series.where(status: "active").count, waiting: waiting,
-        places: places.count, classes: classes.count }
+      @counts ||= begin
+        waiting = lessons.where(status: WAITING, recurring_series_id: nil).count + series.where(status: WAITING).count
+        { lessons: lessons.where(status: "confirmed").count, weekly: series.where(status: "active").count, waiting: waiting,
+          places: places.count, classes: classes.count }
+      end
     end
 
     def none? = parts.empty?
+
+    # What a page showed, to send along with its form: "3,1,0,2,0".
+    def shown = counts.values.join(",")
+
+    # Refuses a press on an older page when more of anything is booked now than it said (shown). Less is no reason to
+    # wait: a lesson that started since isn't cancelled.
+    def refuse_more_than!(shown)
+      more = counts.values.zip(shown.to_s.split(",")).any? { |now, was| now > was.to_i }
+      return if shown.nil? || !more
+
+      raise Admin::Refused, "Nothing was done: more is booked than when you opened this page. #{line} Check it below, then press again."
+    end
+
+    # For staff, afterwards: "This cancelled 3 upcoming lessons and ended 1 weekly lesson." What is still open is left out.
+    # Nil when nothing was.
+    def done_line
+      left = Booked.new(@users, now: @now).counts
+      did = parts(counts.to_h { |kind, count| [ kind, [ count - left[kind], 0 ].max ] }, DID)
+      "This #{did.map { _1.join(' ') }.to_sentence}." if did.any?
+    end
 
     # For staff, before they confirm: "This cancels 3 upcoming lessons and ends 1 weekly lesson.
     # Nothing is charged."
@@ -115,13 +140,12 @@ module SwitchedOff
     private
 
     # What switching off does to each kind there is some of, and how many: [ "cancels", "3 upcoming lessons" ].
-    def parts
-      @parts ||= counts.then do |n|
-        waiting = "#{n[:waiting]} #{n[:waiting] == 1 ? 'request or lesson link' : 'requests or lesson links'} still waiting for an answer"
-        [ [ "cancels", some(n[:lessons], "upcoming lesson"), n[:lessons] ], [ "ends", some(n[:weekly], "weekly lesson"), n[:weekly] ],
-          [ "closes", waiting, n[:waiting] ], [ "gives up", some(n[:places], "class place"), n[:places] ],
-          [ "cancels", some(n[:classes], "group class"), n[:classes] ] ].select { _1.last.positive? }.map { _1.first(2) }
-      end
+    def parts(n = counts, verbs = DOES)
+      waiting = "#{n[:waiting]} #{n[:waiting] == 1 ? 'request or lesson link' : 'requests or lesson links'} still waiting for an answer"
+      cancels, ends, closes, gives_up = verbs
+      [ [ cancels, some(n[:lessons], "upcoming lesson"), n[:lessons] ], [ ends, some(n[:weekly], "weekly lesson"), n[:weekly] ],
+        [ closes, waiting, n[:waiting] ], [ gives_up, some(n[:places], "class place"), n[:places] ],
+        [ cancels, some(n[:classes], "group class"), n[:classes] ] ].select { _1.last.positive? }.map { _1.first(2) }
     end
 
     # What switching off also ends, but line doesn't list before staff confirm: with nothing else left it
@@ -508,7 +532,7 @@ module SwitchedOff
     Payments::Unpaid.approver!(by)
     place = subject.is_a?(GroupClassPlace)
     what = place ? "class place" : "lesson"
-    CoachLock.with(place ? subject.group_class.coach_profile : subject.coach_profile) do
+    charge = CoachLock.with(place ? subject.group_class.coach_profile : subject.coach_profile) do
       subject.lock!
       raise Admin::Refused, "HiCoach has paid the coach for that #{what} already." if subject.unpaid_charge&.covered?
 
@@ -545,5 +569,8 @@ module SwitchedOff
 
       Payments::Unpaid.cover(charge, by: by, now: now)
     end
+    # What is owed is made and covered in one go here, which its own after_update_commit doesn't see.
+    Payments::Unpaid.tell_coach_paid(charge)
+    charge
   end
 end

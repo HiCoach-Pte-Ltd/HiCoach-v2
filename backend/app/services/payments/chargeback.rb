@@ -249,7 +249,7 @@ module Payments
     end
 
     # What of that HiCoach made up to the coach. What a package gave back (Disagreements::GiveBack) isn't this payment's.
-    def self.made_up(payment) = [ payment.lesson&.disagreement&.made_up_cents.to_i, coach_gave_back(payment) ].min
+    def self.made_up(payment) = [ payment.subject&.disagreement&.made_up_cents.to_i, coach_gave_back(payment) ].min
 
     # What of a payment nobody earned, and HiCoach holds until it has gone back: what a lesson didn't cost (LeftOverPayment,
     # or its refund once it goes back to the card), or what a class didn't cost (CardRefund#over_class_cost?).
@@ -323,13 +323,31 @@ module Payments
         from_held[[ dispute, what ]] += part
       end
       left -= from_held.values.sum
+      again = made_up_before(payment)
       disputes.to_h do |dispute|
         bank, refund = %i[bank refund].map { from_held[[ dispute, _1 ]] }
         coach = [ (dispute.money_taken? ? dispute.amount_cents : 0) + dispute.newly_refunded_cents - bank - refund, left ].min
         left -= coach
-        [ dispute, Part.new(bank_held: bank, refund_held: refund, coach: coach) ]
+        [ dispute, Part.new(bank_held: bank, refund_held: refund, coach: coach + again.fetch(dispute, 0)) ]
       end
     end
+
+    # What was refunded for the bank's enquiries in place of a refund that failed is off the coach already, but not what HiCoach
+    # had made up of that refund (made_up): { CardDispute => cents }, which comes off as any refund for an enquiry does. It
+    # changes nothing for the student, who has all of it in place of the refund (stands_in_cents).
+    def self.made_up_before(payment)
+      return {} unless (made_up = made_up(payment)).positive?
+
+      failed = payment.earned_refunds.select { _1.failed? && !_1.over_class_cost? }.sum(&:amount_cents)
+      still_off = [ failed - made_up, 0 ].max
+      payment.card_disputes.sort_by { [ _1.refund_recorded_at || _1.opened_at, _1.id ] }.to_h do |dispute|
+        stood_in = dispute.stands_in_cents - stood_in_for_held_by(dispute)
+        off = [ stood_in, still_off ].min
+        still_off -= off
+        [ dispute, stood_in - off ]
+      end
+    end
+    private_class_method :made_up_before
 
     # Of what the bank took.
     def self.from_held_cents(dispute) = dispute.card_payment ? parts(dispute.card_payment).fetch(dispute).bank_held : 0

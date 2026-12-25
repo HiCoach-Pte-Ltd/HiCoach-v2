@@ -217,7 +217,7 @@ workflows:
           echo "BUILD_NUMBER=$NEXT" >> "$CM_ENV"
 
       # --- 4. Build ------------------------------------------------------------
-      # The version name (e.g. 2.0.0) comes from pubspec.yaml; only the build
+      # The version name (e.g. 2.0.1) comes from pubspec.yaml; only the build
       # number is set here. --obfuscate makes the app harder to reverse-engineer;
       # the symbols needed to read crash reports are kept as artifacts.
       - name: Build Android App Bundle

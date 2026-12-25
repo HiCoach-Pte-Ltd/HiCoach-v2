@@ -11,6 +11,7 @@ WORLDS = {
   "first_month" => { MOVE: 1, DAYS: 30, START: "2027-03-01 09:30", COACHES: 3, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "year_end" => { YEAR2: 1, DAYS: 38, START: "2027-12-06 00:00", COACHES: 3, STUDENTS: 180, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01 },
   "real_size" => { REAL: 1, DAYS: 7, START: "2027-01-18 00:00", COACHES: 58, STUDENTS: 1500, EDGE: 1, FR: 0.0005 },
+  "whole_year" => { WHOLE_YEAR: 1, YEAR2: 1, DAYS: 420, START: "2027-01-04 00:00", COACHES: 3, STUDENTS: 18, EDGE: 1, FR: 0.005, RARE: 0.05, DISPUTED_FOR: 180 },
   "holidays" => { LATE_HOLIDAYS: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "landing" => { LANDING: 1, LATE_HOLIDAYS: 1, CARDS_STOPPED: 1, STOP_HOURS: 36, REFUND_FAILS: 0.4, DAYS: 21, START: "2027-01-18 00:00", COACHES: 4, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "landing_classes" => { LANDING: 1, CLASSES: 1, EARLY: 1, CARDS_STOPPED: 1, STOP_HOURS: 36, REFUND_FAILS: 0.6, DAYS: 21, START: "2027-01-18 00:00", COACHES: 4, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
@@ -44,6 +45,7 @@ class Sim
     @log = File.open("#{out}/seed-#{SEED}#{ENV['TAG']}.log", "w")
     travel_to @start
     fresh_database
+    RenewalSwitch.create!(reason: "As on a server where staff turned it on", started_at: Time.utc(2026)) # packages renew by themselves
     build_world(coaches: coaches, students: students)
     @by_id = (@coaches.map(&:user) + @students + [ @staff ]).index_by(&:id)
     @coach_by_id = @coaches.index_by(&:id)
@@ -170,6 +172,7 @@ require_relative "real_size" if ENV["REAL"]
 require_relative "holidays" if ENV["LATE_HOLIDAYS"]
 require_relative "landing" if ENV["LANDING"]
 require_relative "asks"
+require_relative "whole_year" if ENV["WHOLE_YEAR"]
 
 module AdminSignIn
   def self.call(s, staff)

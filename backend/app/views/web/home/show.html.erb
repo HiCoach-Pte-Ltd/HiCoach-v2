@@ -1,4 +1,4 @@
-<% content_for :title, "Your lessons · HiCoach" %>
+<% content_for :title, "#{@home ? "Home" : "Your lessons"} · HiCoach" %>
 
 <% if @home.nil? %>
   <%# Signed out, as design/student draws a person's first screen (Welcome): a tall Ink band with the heading

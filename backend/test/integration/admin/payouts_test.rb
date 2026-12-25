@@ -15,6 +15,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   def asked(coach = daniel, at: SATURDAY) = Coach::Withdraw.new(coach, now: t(at)).call
   def wallet(coach = daniel) = Coach::Wallet.new(coach, now: Time.current).call
 
+  def home_failed_line = Coach::HomeSummary.new(daniel, now: Time.current).call.dig(:money, :failed_line)
+
   # Mei has S$50 in her wallet.
   def mei_earns
     CoachEarning.create!(coach_profile: mei, amount_cents: 5000, source: "package_upfront", earned_at: t("2026-12-11 09:00"))
@@ -78,6 +80,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     page
     assert_select ".admin-nav a", "Payouts (1)"
     assert_select "#sent-twice li", text: /S\$1,319\.56 is off the wallet, and the coach is told\./
+    assert_equal "Mark Daniel Reyes's S$1,319.56 sent twice as dealt with? It leaves this list, and can't be put back. This moves no money.",
+                 css_select("#sent-twice form").sole["data-ask"]
 
     2.times { post dealt_with_admin_payout_path(withdrawal) }
     assert_equal "Daniel Reyes's withdrawal that was sent twice is dealt with.", flash[:notice]
@@ -319,10 +323,23 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal 0, shown[:available_cents]
         assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again", shown[:withdrawals].first[:line]
         assert_equal [ 139_956, "S$1,399.56 couldn't be paid: check your bank account." ], shown[:on_the_way].values_at(:amount_cents, :line)
+        assert_equal "S$1,399.56 couldn't be paid: check your bank account.", home_failed_line
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
-          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since" ].each { assert_includes body, _1.sub("&#39;", "'") }
+          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since",
+          "Ask Daniel to change the bank account in Wallet, in the app." ].each { assert_includes body, _1.sub("&#39;", "'") }
+        number = daniel.user.whatsapp_number
+        daniel.user.update!(whatsapp_number: nil)
+        page
+        assert_select "a[href^='https://wa.me/']", 0
+        daniel.user.update!(whatsapp_number: "+12025550143")
+        page
+        assert_select "a[href='https://wa.me/12025550143']", "Open WhatsApp"
+        # Somebody who can't sign in can't change it.
+        daniel.user.update!(switched_off_at: t(SUNDAY))
+        assert_not_includes page, "Ask Daniel to change"
+        daniel.user.update!(switched_off_at: nil, whatsapp_number: number)
       end
 
       # The coach puts their bank account right. It waits for the first Sunday of the new one, and then staff send it again.
@@ -330,6 +347,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         put "/api/v1/coach/bank_account", params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" },
                                           headers: auth(:daniel), as: :json
         assert_response :ok
+        assert_nil home_failed_line
         body = page
         assert_includes body, "Waits: new bank account, since Sun 13 Dec. It can be sent from Sun 20 Dec"
         assert_not_includes body, "Send again now"
@@ -528,6 +546,37 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       # The link leads to the card that pays her back.
       get admin_coach_path(ben)
       assert_select "section#removal h2", "Remove this coach"
+    end
+  end
+
+  test "a closed coach with one student who waits and one who gave up their credit: the amount is the one removing sends" do
+    with_payments do |fake|
+      sign_in_approver
+      travel_to t(SATURDAY)
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+      %i[sarah_koh lisa].each do |who|
+        link = PackageLink.create!(coach_profile: ben, package: package)
+        fake.intent_becomes(Packages::Buy.new(link, users(who), now: Time.current).start[:intent_id], "SUCCEEDED")
+        link.update!(cancelled_at: Time.current)
+      end
+      close_ben
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      sarahs, lisas = %i[sarah_koh lisa].map { CreditBatch.find_by!(payer: users(_1), coach_profile: ben) }
+      sarahs.update!(given_up_at: Time.current)
+
+      page
+      both = "S$1,830.24"
+      assert_select "ul#closed-credit li", "Ben Ong: Lisa Moh has unused credit. Removing the coach pays back #{both}, " \
+                                           "S$915.12 of it for credit that students gave up by closing their account."
+      get admin_coach_path(ben)
+      assert_includes css_select("section#removal").text.squish, "#{both} goes back to 2 students."
+
+      # Lisa's credit has no payment behind it: hers is settled by hand, and Sarah's still goes back.
+      lisas.update!(package_purchase: nil)
+      page
+      assert_select "ul#closed-credit li", "Ben Ong: Lisa Moh has unused credit. It has no payment behind it, so nothing goes back for it: settle it by hand. " \
+                                           "Removing the coach pays back S$915.12 for credit that students gave up by closing their account."
     end
   end
 

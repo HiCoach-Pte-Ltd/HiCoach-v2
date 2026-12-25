@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -307,11 +308,20 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     }
     return [
       for (final line in sheet.introLines)
-        Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(line),
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+        ),
       if (sheet.noneLine case final none?)
-        Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(none),
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
       if (sheet.busyLine case final line?)
-        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+        Text(
+          SgFormat.wholeTimes(line),
+          style: HiCoachText.label.copyWith(color: c.grey),
+        ),
       if (sheet.suggested case final suggested?)
         MoveTimesDay(
           day: suggested,
@@ -371,10 +381,9 @@ class _Band extends StatelessWidget {
             ),
           ),
           if (title case final title?)
-            Semantics(
-              header: true,
+            HcPageName(
               child: HcWholeWords(
-                title,
+                SgFormat.wholeTimes(title),
                 style: HiCoachText.title2.copyWith(color: c.paper),
               ),
             ),
@@ -554,7 +563,7 @@ class MoveTimesDay extends StatelessWidget {
                   SizedBox(
                     width: width,
                     child: HcSlotChip(
-                      time: slot.label,
+                      time: SgFormat.wholeTimes(slot.label),
                       state: picked.contains(slot.value)
                           ? SlotChipState.chosen
                           : full
@@ -624,12 +633,15 @@ class MoveFooter extends StatelessWidget {
             Semantics(
               liveRegion: true,
               child: Text(
-                line,
+                SgFormat.wholeTimes(line),
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
             ),
           if (chosen case final chosen?)
-            Text(chosen, style: HiCoachText.labelStrong.copyWith(color: c.ink)),
+            Text(
+              SgFormat.wholeTimes(chosen),
+              style: HiCoachText.labelStrong.copyWith(color: c.ink),
+            ),
         ],
       ),
     );

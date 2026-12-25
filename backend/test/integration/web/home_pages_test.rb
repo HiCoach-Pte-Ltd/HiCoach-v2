@@ -15,6 +15,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_response :ok
     assert_includes response.body, "Sign in to see your lessons"
+    assert_select "title", "Your lessons · HiCoach"
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
   end
 
@@ -25,6 +26,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_includes response.body, ">Hi Lisa</h1>"
+    assert_select "title", "Home · HiCoach"
     assert_includes response.body, "Next lesson"
     # The next lesson's time block: today, at 11, for an hour.
     assert_includes response.body, %(<span class="web-agenda-day">Today</span>)

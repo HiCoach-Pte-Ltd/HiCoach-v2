@@ -1,7 +1,7 @@
 module Coach
   # A student's finished lessons and group classes on their page (docs/superpowers/specs/2026-12-10-student-page-design.md),
   # newest first, 20 at a time, each with what happened in the words the app shows: "S$76.28 earned",
-  # "Taught", "S$76.28 late cancel", "Rained off", "Cancelled by Lisa", "Cancelled by you",
+  # "Taught", "S$76.28 late cancel", "Cancelled for weather", "Cancelled by Lisa", "Cancelled by you",
   # "Cancelled by HiCoach", "You didn't show up", "Lisa's payment couldn't be held", "You skipped this week", what ended a
   # booking nobody had agreed to (LessonDetailLines::NEVER_AGREED) or "Declined". A lesson's money is its CoachEarnings after HiCoach's fee, a chargeback
   # taking its amount off. A group class has its name (class_title) and the same words for the student's own place,
@@ -60,7 +60,7 @@ module Coach
 
     def class_cancelled(group_class)
       case group_class.cancelled_reason
-      when "weather" then "Rained off"
+      when "weather" then "Cancelled for weather"
       when "coach", "holiday" then "Cancelled by you"
       when "too_few" then "Too few students"
       when "starter" then "Cancelled by #{Copy.first_name(group_class.started_by&.name)}"
@@ -86,7 +86,7 @@ module Coach
       return "#{Copy.money(earned)} late cancel" if cancellation.late? && earned.positive?
 
       case cancellation.reason
-      when "weather" then "Rained off"
+      when "weather" then "Cancelled for weather"
       when "student", "student_holiday" then "Cancelled by #{Copy.first_name(asked_by(cancellation, lesson)&.name)}"
       when "coach", "coach_holiday" then "Cancelled by you"
       when "coach_no_show" then "You didn't show up"

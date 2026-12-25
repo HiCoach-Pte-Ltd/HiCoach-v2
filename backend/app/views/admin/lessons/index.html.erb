@@ -1,7 +1,10 @@
 <% content_for :title, "Lessons" %>
 <h1 class="admin-title">Lessons</h1>
 <p class="admin-hint">Find a coach's or a student's lessons and classes, then open one to see each step with its time.
-  <%= link_to "Response times", admin_response_times_path %> shows how long people take to answer.</p>
+  <%= link_to "Response times", admin_response_times_path %> shows how long people take to answer.
+  <% if Lesson.not_paid_in_old_app.exists? %>
+    <%= link_to "Not paid in the old app", admin_lessons_path(view: "not_paid_in_old_app") %> lists the lessons that finished there without a payment.
+  <% end %></p>
 
 <%= form_with url: admin_lessons_path, class: "admin-inline-form" do %>
   <label class="admin-field">

@@ -2,6 +2,9 @@ module Api
   module V1
     module Coach
       class LessonsController < CoachController
+        limit_sends only: :update
+        limit_distances only: %i[create update place_charge]
+
         def index
           render json: ::Coach::LessonList.new(coach_profile, list: params.fetch(:list, "upcoming").to_s, page: params[:page]).call
         rescue ::Coach::LessonList::InvalidList

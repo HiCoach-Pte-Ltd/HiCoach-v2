@@ -353,7 +353,8 @@ module Holidays
     def done
       { title: removing? ? "Holiday removed" : "Holiday dates changed",
         lines: [ @review[:back_line], @review[:staying_line], Coach::HolidayLines.classes_staying(staying_classes), *cancelled_done[:lines] ].compact,
-        told: (names = told_rows.map { _1[:payer].name }.uniq).empty? ? nil : "#{names.to_sentence} #{names.size == 1 ? 'has' : 'have'} been told" }
+        told: (names = told_rows.map { _1[:payer].name }.uniq).empty? ? nil : "#{names.to_sentence} #{names.size == 1 ? 'has' : 'have'} been told",
+        long: { told: Coach::HolidayLines.long_told(names) }.compact.presence }
     end
 
     def cancelled_done

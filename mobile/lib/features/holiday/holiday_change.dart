@@ -2,6 +2,7 @@ import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../schedule/schedule_models.dart';
 import 'holiday_preview.dart';
+import 'long_list_row.dart';
 
 /// What removing a holiday, or changing its dates, did: the API's `done`.
 /// [told] is null when nobody is told.
@@ -10,17 +11,22 @@ class HolidayChangeDone {
     required this.title,
     required this.lines,
     required this.told,
+    this.longTold,
   });
 
   final String title;
   final List<String> lines;
   final String? told;
 
+  /// [told] when it names many.
+  final LongList? longTold;
+
   factory HolidayChangeDone.fromJson(Map<String, dynamic> json) =>
       HolidayChangeDone(
         title: jsonString(json, 'title'),
         lines: jsonStrings(json, 'lines'),
         told: jsonOptString(json, 'told'),
+        longTold: LongList.of(json, 'told'),
       );
 }
 
@@ -60,7 +66,6 @@ class HolidayChange {
     required this.warning,
     required this.back,
     required this.staying,
-    required this.stayingLine,
     required this.cancelled,
     this.classes = const [],
     required this.requests,
@@ -85,7 +90,6 @@ class HolidayChange {
 
   /// The lessons in the freed days that stay cancelled.
   final List<StayingLesson> staying;
-  final String? stayingLine;
 
   /// For days added: what they cancel, as a new holiday's review shows it.
   final List<HolidayLesson> cancelled;
@@ -109,7 +113,6 @@ class HolidayChange {
       warning: jsonOptString(json, 'warning'),
       back: jsonList(json, 'back', _card),
       staying: jsonList(json, 'staying', StayingLesson.fromJson),
-      stayingLine: jsonOptString(json, 'staying_line'),
       cancelled: jsonList(json, 'cancelled', HolidayLesson.fromJson),
       classes: HolidayClass.listFromJson(json),
       requests: HolidayRequests.fromJson(jsonMap(json, 'requests')),
@@ -129,7 +132,6 @@ class HolidayChange {
     warning: null,
     back: const [],
     staying: const [],
-    stayingLine: null,
     cancelled: const [],
     requests: const HolidayRequests(count: 0, line: null),
     students: const [],

@@ -31,7 +31,7 @@ module Student
     def take_back_label = "Take back request"
 
     def lines
-      waiting = "#{coach_first_name} hasn't answered yet. Until then the lesson stays at #{Copy.day_time(@lesson.starts_at)}."
+      waiting = "#{coach_first_name} hasn't answered yet. Until then the lesson stays on #{Copy.day_time(@lesson.starts_at)}."
       return [ ChangeLines.change(@request), *ChangeLines.weeks(@request), waiting, card_first_line ].compact if series_change?
 
       times = @request.times.map { Copy.day_time(_1.starts_at) }
@@ -49,7 +49,7 @@ module Student
     def series_change? = @request.scope != "this_lesson"
 
     def self.taken_back_notice(lesson, own: true)
-      "#{own ? 'Your' : 'The'} request is taken back. The lesson stays at #{Copy.day_time(lesson.starts_at)}."
+      "#{own ? 'Your' : 'The'} request is taken back. The lesson stays on #{Copy.day_time(lesson.starts_at)}."
     end
   end
 end

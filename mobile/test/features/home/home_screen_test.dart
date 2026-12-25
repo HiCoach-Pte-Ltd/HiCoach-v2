@@ -676,6 +676,36 @@ void main() {
     expect(find.text('S\$76.12 pending'), findsOneWidget);
   });
 
+  testPhone('a withdrawal the bank turned away is on Home, and opens Wallet', (
+    t,
+  ) async {
+    const line = 'S\$228.36 couldn\'t be paid: check your bank account.';
+    await appWith(
+      home({
+        // Other money could be withdrawn, but to the same account.
+        'money.can_withdraw': true,
+        'money.failed_line': line,
+      }),
+    ).pump(t);
+    expect(find.text(line), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Withdraw'), findsNothing);
+    final check = find.widgetWithText(TextButton, 'Check');
+    expect(t.getSize(check).height, greaterThanOrEqualTo(44));
+    await t.tap(check);
+    await t.pumpAndSettle();
+    expect(find.text('Balance'), findsOneWidget); // the Wallet tab
+  });
+
+  testPhone('with large text, Withdraw starts where its line does', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await appWith(home()).pump(t);
+    expect(
+      t.getTopLeft(find.text('Withdraw')).dx,
+      t.getTopLeft(find.textContaining('Withdraw by')).dx,
+    );
+  });
+
   testPhone('the Invite pill has a 44px tap target', (t) async {
     await appWith(home()).pump(t);
     final size = t.getSize(find.bySemanticsLabel('Invite').first);
@@ -885,6 +915,34 @@ void main() {
       ).pump(t);
       double height(String name) => t.getSize(find.text(name).last).height;
       expect(height(long), height('Alex Tan') * 2);
+    });
+
+    testPhone('two of one name say when their last lesson was', (t) async {
+      final handle = t.ensureSemantics();
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {
+                'name': 'Chloe',
+                'earned_cents': 30448,
+                'note': 'Last lesson Sat 5 Dec',
+              },
+              {
+                'name': 'Chloe',
+                'earned_cents': 22836,
+                'note': 'Last lesson Wed 9 Dec',
+              },
+            ],
+          ),
+        }),
+      ).pump(t);
+      expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2nd, Chloe, Last lesson Wed 9 Dec, S\$228.36'),
+        findsOneWidget,
+      );
+      handle.dispose();
     });
 
     testPhone('the top five are a leaderboard; a tie shares its place', (
@@ -1310,6 +1368,14 @@ void main() {
       expect(find.text('Skip'), findsOneWidget);
     });
 
+    testPhone('See all steps stands in line with the card\'s title', (t) async {
+      await appWith(dayOne()).pump(t);
+      expect(
+        t.getTopLeft(find.text('See all steps')).dx,
+        t.getTopLeft(find.text('Get set up')).dx,
+      );
+    });
+
     testPhone('a skipped step is not offered again; See all steps has it', (
       t,
     ) async {
@@ -1360,8 +1426,8 @@ void main() {
       expect(find.text('Photo and showcase video'), findsOneWidget);
     });
 
-    testPhone('with hours but no rate, Today asks for the rate: students '
-        "can't book yet", (t) async {
+    testPhone('with hours but no rate, Home asks for the rate once: Today '
+        'asks only after Skip in the set-up', (t) async {
       final summary = dayOne();
       summary['setup'] = {
         ...summary['setup'] as Map<String, dynamic>,
@@ -1373,7 +1439,17 @@ void main() {
         },
       };
       await appWith(summary).pump(t);
+      expect(find.text('Rate and packages'), findsOneWidget);
+      expect(find.text('Set your rate so students can book'), findsNothing);
+      expect(find.text('Today'), findsNothing);
+      expect(find.text('Fill your week'), findsNothing);
+      await t.tap(find.text('Rate and packages'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Rate and packages'), findsNothing);
       expect(find.text('Set your rate so students can book'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       expect(find.text('Fill your week'), findsNothing);
       await t.tap(find.text('Set your rate'));
       await t.pumpAndSettle();

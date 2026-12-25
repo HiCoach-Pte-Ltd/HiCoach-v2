@@ -558,6 +558,80 @@ void main() {
     expect(app.requestsTo('POST', '/api/v1/coach/holidays'), hasLength(1));
   });
 
+  /// 20 students: five are named, and a tap on the row names them all.
+  Map<String, dynamic> many() {
+    final names = [for (var i = 1; i <= 20; i++) 'Student $i'];
+    Map<String, dynamic> long(String each, [String end = '']) => {
+      'short':
+          '${[for (final n in names.take(5)) '$n$each'].join(', ')} '
+          'and 15 more$end',
+      'all': [for (final n in names) '$n$each'],
+    };
+    final body = doneBody();
+    (body['done'] as Map<String, dynamic>)
+      ..['title'] = '20 lessons cancelled'
+      ..['long'] = {
+        'lessons': {
+          ...long(' on Thu 24 Dec'),
+          'short':
+              'Student 1, Student 2, Student 3, Student 4, Student 5 and '
+              '15 more. Nobody is charged.',
+        },
+        'told': long('', ' have been told'),
+        'resume': long(' on Thu 31 Dec', '.'),
+      };
+    return body;
+  }
+
+  testPhone('a holiday that touches 20 students names five, and a tap on the '
+      'row names them all', (t) async {
+    await openReview(t, setReply: (_) => jsonReply(201, many()));
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('Student 5 and 15 more. Nobody is charged.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Student 20'), findsNothing);
+    expect(find.textContaining('Sarah Chen'), findsNothing);
+    for (final (row, last) in [
+      ('20 lessons cancelled', 'Student 20 on Thu 24 Dec'),
+      (
+        'Student 1, Student 2, Student 3, Student 4, Student 5 and 15 more '
+            'have been told',
+        'Student 20',
+      ),
+      ('Weekly lessons resume after your holiday', 'Student 20 on Thu 31 Dec'),
+    ]) {
+      await t.ensureVisible(find.text(row));
+      await t.tap(find.text(row));
+      await t.pumpAndSettle();
+      expect(find.text(last), findsOneWidget, reason: '$row opens');
+      expect(
+        t.getSemantics(find.text(row)),
+        isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
+      );
+      await t.tap(find.text(row));
+      await t.pumpAndSettle();
+      expect(find.text(last), findsNothing, reason: '$row shuts');
+    }
+  });
+
+  testPhone('when few of them have weekly lessons, those stay a sentence', (
+    t,
+  ) async {
+    final body = many();
+    ((body['done'] as Map)['long'] as Map).remove('resume');
+    await openReview(t, setReply: (_) => jsonReply(201, body));
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.text('20 lessons cancelled'), findsOneWidget);
+    expect(
+      find.text('Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.'),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a holiday that cancels nothing says so', (t) async {
     final body = doneBody()
       ..['lessons'] = []

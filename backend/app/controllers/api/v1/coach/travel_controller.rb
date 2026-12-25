@@ -7,6 +7,7 @@ module Api
       class TravelController < CoachController
         rescue_from(::Coach::TravelOnce::Used) { refuse(:conflict, "travel_used") }
         rescue_from(::Trips::NoneLeft) { refuse(:conflict, "travel_none_left") }
+        rescue_from(::Trips::ShareUsed) { refuse(:conflict, "travel_share_used") }
         rescue_from ::Trips::Unavailable do |e|
           Rails.error.report(e, handled: true)
           refuse(:service_unavailable, "travel_unavailable")

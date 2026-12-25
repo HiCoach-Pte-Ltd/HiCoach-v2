@@ -17,7 +17,7 @@ module Coach
     # run up Google's bill.
     MOST_PAIRS = 40
     # Google measures 10,000 trips a month for free. Travel stops here, for all coaches together, and
-    # leaves the rest to the distance charges.
+    # leaves the rest to the distance charges. What a login asks for past its own share isn't in it.
     FREE_REQUESTS = 8_000
 
     Measured = Data.define(:stop, :metres, :seconds, :cents, :taught_seconds)
@@ -32,7 +32,7 @@ module Coach
 
     # {hourly, distance, note, credit}; hourly and distance are nil when no trip can be measured.
     # Raises Trips::Unavailable when Google can't be asked, and Trips::NoneLeft when its free requests
-    # for the month are used.
+    # for the month, or the coach's share of them, are used.
     def call
       { hourly: (hourly if measured.any?), distance: (distance if measured.any?), note: note, credit: CREDIT }
     end
@@ -54,14 +54,15 @@ module Coach
     # {with_travel: "S$58", teaching: "S$76", students: rows, places: rows}, the best hour first.
     def hourly
       { with_travel: an_hour(measured), teaching: an_hour(measured, travel: false),
-        students: hour_rows(by_student) { _1.stop.learner.name },
+        students: SameName.in_ranking(hour_rows(by_student, id: :learner_id) { _1.stop.learner.name }, @coach, now: @now),
         places: hour_rows(measured.group_by { _1.stop.place_id }) { _1.stop.location_name || _1.stop.place.address } }
     end
 
-    # [{name, cents, line: "S$69 an hour", note: "5 h taught, 30 min travel"}]; the name is the newest one's.
-    def hour_rows(groups)
-      rows = groups.values.map do |list|
-        { name: yield(list.max_by { _1.stop.starts_at }), cents: hour_cents(list), line: "#{an_hour(list)} an hour",
+    # [{name, cents, line: "S$69 an hour", note: "5 h taught, 30 min travel"}]; the name is the newest one's. id: the
+    # key for what they are grouped by, when the rows need it.
+    def hour_rows(groups, id: nil)
+      rows = groups.map do |key, list|
+        { **(id ? { id => key } : {}), name: yield(list.max_by { _1.stop.starts_at }), cents: hour_cents(list), line: "#{an_hour(list)} an hour",
           note: "#{Copy.duration(list.sum(&:taught_seconds) / 60)} taught, #{Copy.duration(minutes(list.sum(&:seconds)))} travel" }
       end
       rows.sort_by { [ -_1[:cents], _1[:name] ] }
@@ -79,13 +80,13 @@ module Coach
     # {line: "115 km", to: "to 18 lessons and 2 group classes this month", rows: [{name, metres, line: "34 km", note: "2
     # lessons, about 17 km each"}]}, the farthest first.
     def distance
-      rows = by_student.values.map do |list|
+      rows = by_student.map do |id, list|
         metres = list.sum(&:metres)
-        { name: list.first.stop.learner.name, metres: metres, line: km(metres),
+        { learner_id: id, name: list.first.stop.learner.name, metres: metres, line: km(metres),
           note: list.one? ? "1 lesson" : "#{list.size} lessons, about #{km(metres / list.size)} each" }
       end
       { line: km(measured.sum(&:metres)), to: "to #{words(measured.map(&:stop))} #{@period.words}",
-        rows: rows.sort_by { [ -_1[:metres], _1[:name] ] }.first(TOP) }
+        rows: SameName.in_ranking(rows.sort_by { [ -_1[:metres], _1[:name] ] }.first(TOP), @coach, now: @now) }
     end
 
     # Why some lessons or classes aren't in the figures, or nil when they all are.
@@ -106,7 +107,7 @@ module Coach
 
     # { [from, to] => Trips::Route, or nil when there is no route } for the trips made most often.
     def routes
-      @routes ||= trips.empty? ? {} : Trips.routes(trips.map(&:last).tally.sort_by { |_, times| -times }.first(MOST_PAIRS).map(&:first), free_only: FREE_REQUESTS)
+      @routes ||= trips.empty? ? {} : Trips.routes(trips.map(&:last).tally.sort_by { |_, times| -times }.first(MOST_PAIRS).map(&:first), by: @coach.user, free_only: FREE_REQUESTS)
     end
 
     def measured

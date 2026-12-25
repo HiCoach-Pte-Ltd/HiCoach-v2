@@ -79,6 +79,7 @@
       <%= render "web/shared/booking_steps", steps: Student::BookingPage.steps(card: @page.no_card?), at: @custom ? (unseen ? 2 : 1) : 0,
                                              hidden: !form_shown, unseen: unseen %>
     <% end %>
+    <%= render "web/shared/singapore_time" %>
     <% unless @custom %>
       <%= render "length", page: @page %>
       <%= render "length_none", page: @page, pick: state == :open %>
@@ -250,6 +251,11 @@
             </details>
           <% end %>
         </div>
+        <%# Not in the part below, which stays on the screen: it would cover more of it. %>
+        <% if @page.weather_line %>
+          <p class="web-hint" data-weather-for="lesson"><%= @page.weather_line %></p>
+          <% if @page.class_choices.any? %><p class="web-hint" data-weather-for="class" hidden><%= @page.weather_line("class") %></p><% end %>
+        <% end %>
         <%# Once a start is picked, or with a custom time, this part stays at the foot of the screen, so asking takes
             no scrolling: the starts, who the lesson is for, what it costs and the button (Joshua, 23 Dec 2026). %>
         <div class="web-book-ask">
@@ -277,6 +283,9 @@
               if (place.required) place.closest("details").open = true;
               document.querySelectorAll("[data-place-for]").forEach(function (hint) {
                 hint.hidden = (hint.dataset.placeFor === "class") !== place.required;
+              });
+              document.querySelectorAll("[data-weather-for]").forEach(function (line) {
+                line.hidden = (line.dataset.weatherFor === "class") !== place.required;
               });
             }
             size.addEventListener("change", need);

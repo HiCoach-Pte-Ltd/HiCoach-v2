@@ -12,6 +12,8 @@ module Admin
 
     include SearchedList
 
+    helper_method :moves_with
+
     # GET /coaches?view=all|hidden|verified
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "all"
@@ -37,13 +39,23 @@ module Admin
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
       @all_withdrawals = params[:withdrawals] == "all"
       @wallet = Coach::Wallet.new(@coach, now: @now).call(every_withdrawal: @all_withdrawals)
-      @withdrawals_count = @coach.withdrawals.where.not(status: "used_up").count
+      @withdrawals_count = @coach.withdrawals.count
       @earnings_count = @coach.coach_earnings.count
       @other_sports = Sport.order(Arel.sql("lower(name)"))
       reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, { reports: { reporter: :coach_profile } }, moderations: :staff).order(updated_at: :desc, id: :desc)
       @reviews_count = @coach.reviews.count
       @all_reviews = params[:reviews] == "all"
       @reviews = @all_reviews ? reviews : reviews.limit(REVIEWS_SHOWN)
+    end
+
+    private
+
+    # What is booked on a listing and goes to the other sport with it, for the question before "Move".
+    def moves_with(listing)
+      side = ListingComparison.new(@coach, now: @now).side(listing.sport)
+      booked = { "lesson to come" => side.lessons_to_come, "weekly lesson" => side.weekly_lessons, "class to come" => side.classes_to_come }
+      moves = booked.filter_map { |word, count| count == 1 ? "1 #{word}" : "#{count} #{word.sub(/lesson|class/) { _1.pluralize }}" if count.positive? }
+      "#{moves.any? ? "#{moves.to_sentence} #{booked.values.sum == 1 ? 'moves' : 'move'} with it." : 'Nothing is booked on it.'} Packages and unused credit for it move too. You can move it back."
     end
   end
 end

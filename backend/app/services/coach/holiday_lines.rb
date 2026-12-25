@@ -149,14 +149,44 @@ module Coach
     # told: the payers' names. resumes: [[learner_name, date]].
     # classes: the group classes cancelled, [[title, starts_at, how many students were in it]]; they
     # add to the title ("2 lessons and 1 class cancelled") and get a line of their own.
+    # long: the same of a holiday that touches many, for a page that opens one row at a time (long_list); each of its
+    # parts, and long itself, is nil when there are few enough to read as a sentence.
     def self.done(lessons:, told:, resumes:, classes: [])
       counts = [ ("#{lessons.size == 1 ? '1 lesson' : "#{lessons.size} lessons"}" if lessons.any?),
                  ("#{classes.size == 1 ? '1 class' : "#{classes.size} classes"}" if classes.any?) ].compact
       { title: counts.empty? ? "No lessons cancelled" : "#{counts.to_sentence} cancelled",
         lines: [ ("#{who(lessons)}. #{payers(lessons)}." if lessons.any?), classes_done(classes) ].compact,
         told: (told.empty? ? nil : "#{told.to_sentence} #{told.size == 1 ? 'has' : 'have'} been told"),
-        resume: (resumes.empty? ? nil : resumes.map { |name, date| "#{name} on #{Copy.day(date)}." }.join(" ")) }
+        resume: (resumes.empty? ? nil : resumes.map { |name, date| "#{name} on #{Copy.day(date)}." }.join(" ")),
+        long: { lessons: long_lessons(lessons, classes), told: long_told(told),
+                resume: long_list(resumes.map { |name, date| "#{name} on #{Copy.day(date)}" }) { "#{_1}." } }.compact.presence }
     end
+
+    # Names past this many are told as the first NAMED "and 15 more".
+    MANY = 6
+    NAMED = 5
+
+    # { short: "Sarah Chen, Chloe, Marcus Tan, Priya Lim, Alex Tan and 15 more have been told", all: every name }; nil for few.
+    def self.long_told(names) = long_list(names) { "#{_1} have been told" }
+
+    # The block makes a sentence of "Sarah Chen, Chloe, Marcus Tan, Priya Lim, Alex Tan and 15 more".
+    def self.long_list(items)
+      return if items.size <= MANY
+
+      { short: yield("#{items.first(NAMED).join(', ')} and #{items.size - NAMED} more"), all: items }
+    end
+    private_class_method :long_list
+
+    # Who lost which lesson, one to a line, then whose credit is back. A holiday charges nobody.
+    def self.long_lessons(lessons, classes)
+      long = long_list(lessons.map(&:first).uniq) { "#{_1}. Nobody is charged." }
+      return unless long
+
+      also = classes_done(classes)
+      { short: [ long[:short], also ].compact.join(" "),
+        all: [ *who_each(lessons), "Nobody is charged.", *payers_with_credit(lessons).map { "#{_1} has the credit back." }, *also ] }
+    end
+    private_class_method :long_lessons
 
     # "Beginners' clinic on Wed 30 Dec is cancelled. Its students have been told, and nobody is
     # charged."; nil for none.
@@ -171,16 +201,22 @@ module Coach
     private_class_method :classes_done
 
     # "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec"
-    def self.who(lessons)
-      lessons.group_by(&:first).map { |name, group| "#{name} on #{group.map { Copy.day(_1[2]) }.to_sentence}" }.to_sentence
-    end
+    def self.who(lessons) = who_each(lessons).to_sentence
     private_class_method :who
+
+    def self.who_each(lessons)
+      lessons.group_by(&:first).map { |name, group| "#{name} on #{group.map { Copy.day(_1[2]) }.uniq.to_sentence}" }
+    end
+    private_class_method :who_each
+
+    def self.payers_with_credit(lessons) = lessons.select { _1.last.back_minutes.positive? }.map { _1[1] }.uniq
+    private_class_method :payers_with_credit
 
     # "Sarah isn't charged; Lisa has the credit back"; payers who aren't charged share one
     # clause: "Sarah Koh and Sarah Chen aren't charged".
     def self.payers(lessons)
       by_payer = lessons.group_by { _1[1] }.transform_values { |group| group.map(&:last) }
-      with_credit = by_payer.select { |_, payments| payments.any? { _1.back_minutes.positive? } }.keys
+      with_credit = payers_with_credit(lessons)
       credit_only = with_credit.select { |payer| by_payer[payer].all? { _1.card_cents.zero? && _1.expired_minutes.zero? } }
       not_charged = by_payer.keys - credit_only
       [ ("#{not_charged.to_sentence} #{not_charged.size == 1 ? "isn't" : "aren't"} charged" if not_charged.any?),

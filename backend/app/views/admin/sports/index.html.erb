@@ -1,7 +1,8 @@
 <% content_for :title, "Sports" %>
 <h1 class="admin-title">Sports</h1>
 <p class="admin-hint">Coaches add sports themselves, so the list can hold a misspelling, for example "Paddle" for "Padel".
-  Rename a sport, or merge it into the right one: its coaches, lessons, series, classes and price changes all move.</p>
+  Rename a sport, or merge it into the right one: its coaches, lessons, weekly lessons, classes,
+  packages, unused credit and price changes all move.</p>
 
 <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Sports">
 <table class="admin-table">
@@ -21,7 +22,7 @@
           <% others = @sports.reject { _1.id == sport.id } %>
           <% if others.any? %>
             <%= form_with url: merge_admin_sport_path(sport), method: :post, class: "admin-row-form",
-                          data: { ask: "Merge #{sport.name} into {into_id}? #{sport.name} will be gone." } do %>
+                          data: { ask: "Merge #{sport.name} into {into_id}? #{sport.name} will be gone. It can't be undone." } do %>
               <select name="into_id" aria-label="Merge <%= sport.name %> into">
                 <% others.each do |other| %><option value="<%= other.id %>"><%= other.name %></option><% end %>
               </select>

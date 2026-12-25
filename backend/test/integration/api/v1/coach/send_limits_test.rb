@@ -49,6 +49,47 @@ class Api::V1::Coach::SendLimitsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the 31st save of a lesson's details in a minute waits" do
+    saved = 0
+    with_counting do
+      assert_slowed(:ok, auth(:daniel)) do |to|
+        patch "/api/v1/coach/lessons/#{lessons(:chloe_dec_19).id}", params: { title: "Serve #{saved += 1}" }, headers: to, as: :json
+      end
+    end
+  end
+
+  # New lesson as the app asks about it, with a place picked or typed.
+  def check(headers, **place)
+    get "/api/v1/coach/lesson_links/check", headers: headers,
+        params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false, sport_id: sports(:tennis).id, place_chosen_by: "coach", **place }
+  end
+
+  test "lessons with a picked place: 100 requests a minute and 1,500 a day, counted together; a typed place isn't counted" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    headers = auth(:daniel)
+    picked = { place_id: Place.create!(google_place_id: "ChIJkallang", latitude: 1.3, longitude: 103.8, position_fetched_at: Time.current).id }
+    charge = -> { post "/api/v1/coach/lessons/#{lessons(:chloe_dec_19).id}/place_charge", params: picked, headers: headers, as: :json }
+    with_counting do
+      99.times { check(headers, **picked) }
+      charge.call
+      assert_not_equal 429, response.status
+      charge.call
+      assert_equal [ 429, "slow_down" ], [ response.status, response.parsed_body.dig("error", "code") ]
+      check(headers)
+      assert_response :ok
+
+      # The rest of the day, a minute at a time.
+      14.times do
+        travel 1.minute
+        100.times { check(headers, **picked) }
+      end
+      assert_response :ok
+      travel 1.minute
+      check(headers, **picked)
+      assert_equal [ 429, Copy.refusal("slow_down_today") ], [ response.status, response.parsed_body.dig("error", "message") ]
+    end
+  end
+
   test "the 31st upload started in a minute waits" do
     with_counting do
       assert_slowed(:unprocessable_entity, auth(:daniel)) do |to|

@@ -14,6 +14,7 @@ module Requests
       CoachLock.with(@coach) do
         @lesson.reload
         Answering.refuse_unless_waiting_booking!(@coach, @lesson, @now)
+        NoticeList.answered(@coach, "booking_requested", @lesson, now: @now)
 
         self.class.close(@lesson)
       end

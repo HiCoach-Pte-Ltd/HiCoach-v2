@@ -55,7 +55,7 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "title" => "2 lessons cancelled",
                    "lines" => [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa has the credit back." ],
                    "told" => "Sarah Chen and Lisa Moh have been told",
-                   "resume" => "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan." }, body["done"])
+                   "resume" => "Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.", "long" => nil }, body["done"])
     assert CoachHoliday.exists?(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-24", ends_on: "2026-12-27")
 
     # Sent again it is set, with nothing more to cancel or tell.

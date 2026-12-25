@@ -25,6 +25,7 @@ import 'holiday_change_controller.dart';
 import 'holiday_dates_screen.dart' show HolidayRangePill, holidayBand;
 import 'holiday_done_screen.dart'
     show backToSchedule, leaveOnceSent, seeYourHolidays;
+import 'long_list_row.dart';
 
 /// New dates for a holiday: the month with its days picked; tap a new first
 /// day, then a last. A holiday that has started keeps its first day.
@@ -289,11 +290,17 @@ class _ChangeReview extends StatelessWidget {
             ],
           ),
         ],
-        if (change.stayingLine != null) ...[
+        if (change.staying.isNotEmpty) ...[
           const HcSectionLabel('Stays cancelled'),
-          Text(
-            change.stayingLine!,
-            style: HiCoachText.label.copyWith(color: c.ink),
+          HcList(
+            children: [
+              for (final l in change.staying)
+                HcListRow(
+                  icon: Symbols.event_busy_rounded,
+                  title: l.card.learnerName,
+                  sub: _when(l.card),
+                ),
+            ],
           ),
         ],
         if (change.cancelled.isNotEmpty) ...[
@@ -516,7 +523,13 @@ List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
           for (final line in lines) _DoneRow(kind: _Kind.note, title: line),
         ],
       ),
-    if (done.told != null)
+    if (done.longTold case final list?)
+      HcList(
+        children: [
+          LongListRow(icon: Symbols.notifications_rounded, list: list),
+        ],
+      )
+    else if (done.told != null)
       HcList(
         children: [_DoneRow(kind: _Kind.told, title: done.told!)],
       ),

@@ -108,7 +108,8 @@ module Emails
       else not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space."
       end
       lines << again if again && !taken
-      button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
+      # Nothing is wrong with a card that money was taken from.
+      button, path = not_the_card || taken ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
 
@@ -170,9 +171,9 @@ module Emails
 
     # A weekly class has another price or place from a date (GroupClasses::ChangeTerms).
     def terms_changed
-      leave = "If that doesn't suit you, you can cancel the entire series on the class's page. Only a class you cancel after free cancellation has ended is still paid for."
+      leave = [ "If that doesn't suit you, you can cancel the entire series on the class's page. Only a class you cancel after free cancellation has ended is still paid for." ] unless @data.fetch("lines").last.start_with?("Nothing changes")
       new = @data["called_off"] ? ": the change is off" : @data["next_on"] ? " changes" : " has changed"
-      Message.new(subject: "#{title}#{new}", lines: [ *@data.fetch("lines"), leave ],
+      Message.new(subject: "#{title}#{new}", lines: [ *@data.fetch("lines"), *leave ],
                   button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
     end
 
@@ -195,8 +196,9 @@ module Emails
       else "Your card was declined, so #{money} for #{month} isn't paid"
       end
       Message.new(subject: "Pay for #{month} to keep #{whose} place in the class",
-                  lines: [ "#{why}. It's for #{whose} place in #{title}, every #{@class.group_class_series.weekday_name}.",
-                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or the place is given up." ],
+                  lines: [ "#{why}.",
+                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or #{whose} place in #{title}, every " \
+                           "#{@class.group_class_series.weekday_name}, is given up." ],
                   button: "Pay for #{month}", url: WebAddress.url("account/pay/month/#{@place.id}"))
     end
 

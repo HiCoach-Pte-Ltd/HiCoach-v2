@@ -1028,6 +1028,33 @@ void main() {
       expect(find.text('7:00 am – 10:00 am'), findsNWidgets(2));
     });
 
+    // A new coach's first day, 25 Dec 2026.
+    testPhone('with every day off, only hours are offered to other days', (
+      t,
+    ) async {
+      final week = readExample('coach_weekly_hours')! as Map<String, dynamic>;
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/weekly_hours'): (_) => jsonReply(200, {
+            ...week,
+            'days': [
+              for (final day in week['days'] as List<Object?>)
+                {...day! as Map<String, dynamic>, 'blocks': <Object?>[]},
+            ],
+          }),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Mon'));
+      await t.pumpAndSettle();
+      expect(find.text('Also a day off on'), findsNothing);
+      expect(find.text('Every day'), findsNothing);
+      await t.tap(find.text('Add hours'));
+      await t.pumpAndSettle();
+      expect(find.text('Same hours on'), findsOneWidget);
+      expect(find.text('Every day'), findsOneWidget);
+    });
+
     testPhone('a refused week shows the API message and stays', (t) async {
       final app = setupApp(
         replies: {

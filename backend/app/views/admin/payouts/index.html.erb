@@ -54,7 +54,8 @@
           <%= withdrawal.payouts.reject(&:failed?).sort_by(&:created_at).map { |payout| "#{Copy.money(payout.amount_cents)} approved #{sg_time(payout.created_at)} (#{payout.standing.downcase_first})" }.to_sentence %>.
           <% if withdrawal.extra_cents.positive? %>
             <%= Copy.money(withdrawal.extra_cents) %> is off the wallet, and the coach is told.
-            <%= button_to "Dealt with", dealt_with_admin_payout_path(withdrawal), method: :post, class: "admin-link-button" %>
+            <%= button_to "Dealt with", dealt_with_admin_payout_path(withdrawal), method: :post, class: "admin-link-button",
+                          form: { data: { ask: "Mark #{withdrawal.coach_profile.user.name}'s #{Copy.money(withdrawal.extra_cents)} sent twice as dealt with? It leaves this list, and can't be put back. This moves no money." } } %>
           <% else %>
             Nothing is off the wallet yet, because both haven't arrived.
           <% end %></li>
@@ -116,6 +117,10 @@
                 <%= sg_time(last.failed_at) %>, to the <%= last.bank_line %>: <span class="admin-text"><%= last.failure_reason %></span>
                 <% if row.bank_account && row.bank_account.recipient_id == last.recipient_id %>
                   <br><strong>The coach hasn't changed their bank account since, so it may fail again.</strong>
+                  <% unless Identity::Access.refused?(coach = withdrawal.coach_profile.user) %>
+                    <br>Ask <%= Copy.first_name(coach.name) %> to change the bank account in Wallet, in the app.
+                    <% if coach.whatsapp_number.present? %><%= link_to "Open WhatsApp", WhatsappNumber.chat_url(coach.whatsapp_number), target: "_blank", rel: "noopener noreferrer" %><% end %>
+                  <% end %>
                 <% end %>
               <% elsif row.problem == "No bank account" %>
                 Waiting for the coach to add a bank account

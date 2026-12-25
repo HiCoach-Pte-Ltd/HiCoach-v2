@@ -9,6 +9,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/ink_band.dart';
@@ -198,7 +199,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
                               children: [
                                 for (final line in screen.introLines)
                                   Text(
-                                    line,
+                                    SgFormat.wholeTimes(line),
                                     style: HiCoachText.bodyText.copyWith(
                                       color: c.ink,
                                     ),
@@ -258,15 +259,14 @@ class _Band extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Semantics(
-                  header: true,
+                HcPageName(
                   child: HcWholeWords(
                     screen.title,
                     style: HiCoachText.title2.copyWith(color: c.paper),
                   ),
                 ),
                 Text(
-                  screen.when,
+                  SgFormat.wholeTimes(screen.when),
                   style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
                 ),
               ],
@@ -294,7 +294,7 @@ class _Band extends StatelessWidget {
                         ),
                         for (final line in [screen.about, screen.who])
                           Text(
-                            line,
+                            SgFormat.wholeTimes(line),
                             style: HiCoachText.label.copyWith(
                               color: c.greyOnDark,
                             ),

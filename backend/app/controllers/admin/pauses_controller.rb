@@ -18,18 +18,20 @@ module Admin
                  cards_stopped: typed ? params[:cards_stopped] == "1" : @pause&.cards_stopped }
     end
 
-    # POST /pauses {reason, sign_in_shut, cards_stopped, let_in}
+    # POST /pauses {reason, sign_in_shut, cards_stopped, let_in, seen}
     def create
       Pauses.close!(staff: current_staff, reason: text_param(:reason), sign_in_shut: params[:sign_in_shut] == "1",
-                    cards_stopped: params[:cards_stopped] == "1", let_in: text_param(:let_in), now: Time.current)
+                    cards_stopped: params[:cards_stopped] == "1", let_in: text_param(:let_in), now: Time.current, seen: text_param(:seen))
       redirect_to admin_pauses_path, notice: "HiCoach is closed. Open it again on this page."
+    rescue Pauses::Unseen => e
+      redirect_to admin_pauses_path, alert: e.message
     rescue Refused => e
       show_again(e.message)
     end
 
-    # DELETE /pauses/standing
+    # DELETE /pauses/standing {seen}
     def destroy
-      Pauses.open!(staff: current_staff, now: Time.current)
+      Pauses.open!(staff: current_staff, now: Time.current, seen: text_param(:seen))
       redirect_to admin_pauses_path, notice: "HiCoach is open."
     rescue Refused => e
       redirect_to admin_pauses_path, alert: e.message
@@ -38,8 +40,6 @@ module Admin
     private
 
     # What is shut: "Anything new, signing in, card holds and charges"
-    def what(pause)
-      [ "Anything new", ("signing in" if pause.sign_in_shut), ("card holds and charges" if pause.cards_stopped) ].compact.join(", ")
-    end
+    def what(pause) = Pauses.what(pause)
   end
 end

@@ -11,7 +11,7 @@
       <% then_what = if dispute.coach_profile.removed_at then "#{dispute.coach_profile.user.name}'s last payout then no longer waits, and a refund made later can't come off it."
          else "Then this doesn't count as waiting any more. A refund made later can still be recorded. If the coach is removed, HiCoach asks again before the last payout." end %>
       <%= button_to none, no_refund_admin_dispute_path(dispute), method: :post, class: "admin-link-button",
-                    form: { data: { ask: "Did you look in Airwallex's web app? #{then_what}" } } %>
+                    form: { data: { ask: "#{none} to #{dispute.payer.name} for the enquiry about #{Copy.money(dispute.amount_cents)}? Look in Airwallex's web app first. #{then_what}" } } %>
     <% end %>
   <% end %>
 <% end %>

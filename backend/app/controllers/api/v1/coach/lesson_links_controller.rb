@@ -3,6 +3,8 @@ module Api
     module Coach
       # The coach sends a lesson or a series as a link (spec, "Payment links").
       class LessonLinksController < CoachController
+        limit_distances only: %i[check create]
+
         # GET /api/v1/coach/lesson_links/check?starts_at=...&duration_minutes=60&repeats=false&sport_id=...
         # The coach's Google Calendar is read again first (at most once a minute), so the clash
         # warning goes by the calendar as it is now (GoogleCalendar::BusyNow).

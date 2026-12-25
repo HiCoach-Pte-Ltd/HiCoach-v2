@@ -440,6 +440,21 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_nil missing.call
   end
 
+  test "the booking page says strangers find the coach in Find a coach, only while they do and until the Invite step is done" do
+    line = lambda do
+      get "/api/v1/coach/booking_page", headers: auth(:new_coach)
+      body["find_coach_line"]
+    end
+    assert_nil line.call, "nobody can book yet"
+    CoachSport.create!(coach_profile: coach_profiles(:new_coach), sport: sports(:tennis), hourly_rate_cents: 8000)
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
+    assert_equal "Students who don't know you yet can find you in Find a coach too. You can turn that off in Settings.", line.call
+    coach_profiles(:new_coach).update!(in_find_a_coach: false)
+    assert_nil line.call
+    coach_profiles(:new_coach).update!(in_find_a_coach: true, invite_step_done_at: Time.current)
+    assert_nil line.call, "the set-up step is done"
+  end
+
   test "the set-up path counts what the coach has saved, and the Invite step when they share their page" do
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_response :ok
@@ -470,6 +485,23 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     coach_profiles(:new_coach).update!(photo_url: nil, video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_equal [ "5 of 6 done", "photo_video", "Add your photo" ], [ *body.values_at("label", "next_step"), body["steps"][4]["line"] ]
+  end
+
+  test "a student only added to the Invite list doesn't finish the Invite step; sending does" do
+    ben = coach_profiles(:new_coach)
+    invite = lambda do
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      body["steps"][5].values_at("line", "done")
+    end
+    assert_equal [ "Share your booking page", false ], invite.call
+    rachel = ben.invited_students.create!(name: "Rachel Lee", mobile: "81239876")
+    assert_equal [ "1 student added, not sent yet", false ], invite.call
+    ben.invited_students.create!(name: "Ann Lee", mobile: "81239877")
+    assert_equal [ "2 students added, not sent yet", false ], invite.call
+
+    post "/api/v1/coach/invited_students/#{rachel.id}/sent", headers: auth(:new_coach)
+    assert_response :ok
+    assert_equal [ "Share your booking page", true ], invite.call
   end
 
   test "a coach who moved from the old app is told what is still to do, their bank account too, and isn't welcomed as new" do

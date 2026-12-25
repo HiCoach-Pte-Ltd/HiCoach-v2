@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
@@ -34,6 +35,7 @@ import 'student_providers.dart';
 /// there is nothing (more) to approve, or another amount.
 const _approvalGone = {
   'nothing_to_approve',
+  'payment_let_go',
   'class_full',
   'class_closed',
   'amount_changed',
@@ -360,7 +362,7 @@ class _OwedBox extends StatelessWidget {
             ),
             for (final line in owed.lines) ...[
               Text(
-                line.line,
+                SgFormat.wholeTimes(line.line),
                 style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
               ),
               if (line.approve case final approve?)
@@ -422,7 +424,7 @@ class _LastFailed extends StatelessWidget {
                 ),
               ),
               Text(
-                failed.line,
+                SgFormat.wholeTimes(failed.line),
                 style: HiCoachText.bodyText.copyWith(color: c.ink),
               ),
               OutlinedButton(
@@ -452,7 +454,10 @@ class _Asking extends StatelessWidget {
       spacing: HiCoachShape.space12,
       children: [
         BookingSteps(steps: asking.steps, at: 1),
-        Text(asking.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(asking.line),
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+        ),
         HcList(
           children: [
             Padding(
@@ -726,7 +731,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
           : [
               if (screen.deadlineLine case final line?)
                 Text(
-                  line,
+                  SgFormat.wholeTimes(line),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
               if (screen.rows.isNotEmpty)
@@ -734,9 +739,15 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
                   children: [for (final row in screen.rows) StudentFact(row)],
                 ),
               if (screen.nothingLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (screen.moneyLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (_refusal case final refusal?) StudentRefusal(refusal),
               // The browser build can't open Airwallex's screen: the payment
               // is approved on hicoach.app.

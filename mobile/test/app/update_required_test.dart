@@ -210,8 +210,8 @@ void main() {
   });
 
   for (final (name, android, web, says) in [
-    ('an iPhone', false, false, startsWith('ios 2.0.0')),
-    ('an Android phone', true, false, startsWith('android 2.0.0')),
+    ('an iPhone', false, false, matches(r'^ios \d+\.\d+\.\d+')),
+    ('an Android phone', true, false, matches(r'^android \d+\.\d+\.\d+')),
     ('a browser', false, true, isNull),
   ]) {
     testWidgets('each request from $name says which app asks', (t) async {

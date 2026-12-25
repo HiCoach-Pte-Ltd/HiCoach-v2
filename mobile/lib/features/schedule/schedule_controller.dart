@@ -165,7 +165,10 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       if (ref.mounted) {
         state = AsyncData(result.requests);
         ref.read(requestsWaitingProvider.notifier).set(result.requestsWaiting);
+        // The answer read the request's own notice.
+        unawaited(ref.read(unreadNoticesProvider.notifier).refresh());
         ref
+          ..invalidate(noticesProvider)
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider)
           // Answered on its lesson's page, or over it in the alarm.

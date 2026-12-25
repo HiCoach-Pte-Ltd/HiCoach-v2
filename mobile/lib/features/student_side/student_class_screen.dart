@@ -8,11 +8,13 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -227,8 +229,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                     child: Text(fixButtonFor(url, code: refusal.code)),
                   ),
               ],
+              ?singaporeTimeLine(ref),
               for (final line in page.lines)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               for (final report in page.takeBackNoShow)
                 OutlinedButton(
                   onPressed: _busy
@@ -436,7 +442,10 @@ class _ApprovalBox extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
-            Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            Text(
+              SgFormat.wholeTimes(line),
+              style: HiCoachText.label.copyWith(color: c.amberDeep),
+            ),
             FilledButton(
               onPressed: onTap,
               child: HcWholeWords(button, textAlign: TextAlign.center),
@@ -532,7 +541,7 @@ class _WaitBox extends StatelessWidget {
           spacing: HiCoachShape.space12,
           children: [
             Text(
-              wait.line,
+              SgFormat.wholeTimes(wait.line),
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
             if (wait.otherWay case final other?)
@@ -646,16 +655,19 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
               ),
             ),
             if (learner.note case final note?)
-              Text(note, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              Text(
+                SgFormat.wholeTimes(note),
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             // A charge is said in the words; the colour only repeats it.
             if (learner.cost case final cost?)
               Text(
-                cost,
+                SgFormat.wholeTimes(cost),
                 style: HiCoachText.bodyStrong.copyWith(color: c.danger),
               ),
             // Read before choosing, as the decline sheet's line is.
             Text(
-              learner.line,
+              SgFormat.wholeTimes(learner.line),
               style: HiCoachText.bodyText.copyWith(color: c.ink),
             ),
             if (_refusal case final refusal?) StudentRefusal(refusal),
@@ -862,7 +874,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               ),
             if (blocked != null) ...[
               Text(
-                blocked.line,
+                SgFormat.wholeTimes(blocked.line),
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
               FilledButton(

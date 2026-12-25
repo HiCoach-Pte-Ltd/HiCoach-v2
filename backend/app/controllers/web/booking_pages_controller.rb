@@ -137,7 +137,7 @@ module Web
         return render(json: { error: { code: "places_sign_in", message: Copy.refusal("places_sign_in") } }, status: :unauthorized)
       end
 
-      pick = ::Places::Chosen.read(@coach, params[:ticket], now: Time.current, session: params[:session])
+      pick = ::Places::Chosen.read(@coach, params[:ticket], by: current_user, now: Time.current, session: params[:session])
       render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents,
                      charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
     rescue Requests::Refused => e

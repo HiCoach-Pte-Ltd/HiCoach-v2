@@ -56,6 +56,20 @@ class BrandAssetsTest < ActiveSupport::TestCase
     assert_equal [ "[tabindex=\"-1\"]:focus-visible", ".web-explore-link:focus-visible" ], without
   end
 
+  # Windows' contrast colours take every fill away: a picked day that is only a green tile then looks like the others.
+  test "what is picked still shows in a computer's own contrast colours" do
+    { "web.css" => /aria-current\]|aria-pressed="true"|input:checked\)?\z/, "admin.css" => /is-current/ }.each do |sheet, picked|
+      css = Rails.root.join("app/assets/stylesheets", sheet).read
+      contrast = css[/^@media \(forced-colors: active\) \{\n(.*?)^\}/m, 1].to_s
+      rules = css.sub(contrast, "").scan(/([^{}]*)\{([^{}]*)\}/).select { |_, body| body.include?("background:") }
+      filled = rules.flat_map { |selectors, _| selectors.sub(%r{.*\*/}m, "").split(",").map(&:strip) }.grep(picked).uniq
+      refute_empty filled, sheet
+      assert_empty filled.reject { |selector| contrast.include?(selector) }, sheet
+      mixed = contrast.scan(/([^{}]*)\{/).flatten.select { |list| list.split(",").partition { |one| one.include?(":has(") }.none?(&:empty?) }
+      assert_empty mixed, "a browser without :has() would drop the other selectors too"
+    end
+  end
+
   # The booking page's sign-in pop-up stuck to the top edge: the page's column takes its parts' margins away.
   test "a pop-up opens in the middle of the screen, whatever column it stands in" do
     rules = Rails.root.join("app/assets/stylesheets/web.css").read.scan(/([^{}]*)\{([^{}]*)\}/)

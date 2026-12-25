@@ -73,12 +73,17 @@ class LinkDropdown<T> extends StatelessWidget {
   const LinkDropdown({
     super.key,
     required this.label,
+    this.saidLabel,
     required this.value,
     required this.items,
     required this.onChanged,
   });
 
   final String label;
+
+  /// What a screen reader says for [label] where a page has several alike:
+  /// "Birth year, Chloe".
+  final String? saidLabel;
   final T value;
   final Map<T, String> items;
   final ValueChanged<T> onChanged;
@@ -96,7 +101,7 @@ class LinkDropdown<T> extends StatelessWidget {
         ),
         MergeSemantics(
           child: Semantics(
-            label: label,
+            label: saidLabel ?? label,
             child: DropdownButtonFormField<T>(
               initialValue: value,
               isExpanded: true,

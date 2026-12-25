@@ -432,6 +432,37 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Pay now on another screen as the bank approves: this one says that it is paid, or that it may be, never that it wasn't approved" do
+    give_card(lisa)
+    lesson = chloes_lesson(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      fake.approve(intent)
+      # The other press has let this payment go, and its own isn't on record yet; then it is, without an answer.
+      Payments::ReleaseHold.new(CardPayment.find_by!(intent_id: intent), now: Time.current, set_aside: true).call
+      finish(path(lesson), headers, intent)
+      assert_equal "payment_let_go", error.first
+      other = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: lisa.payment_cards.first, amount_cents: 8000, status: "starting")
+      finish(path(lesson), headers, intent)
+      assert_response :conflict
+      assert_equal [ "payment_let_go", "That payment may or may not have gone through. Look at Your card in a minute before you try again." ], error
+
+      # It is declined: this one wasn't used, and trying again is right.
+      other.update!(status: "failed")
+      finish(path(lesson), headers, intent)
+      assert_equal "payment_not_approved", error.first
+
+      assert_equal "S$80 paid. Thank you.", Student::CardPage.pay(lisa, now: Time.current).notice
+      finish(path(lesson), headers, intent)
+      assert_response :ok
+      assert_equal "S$80 paid. Thank you.", body["notice"]
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert owed.reload.paid?
+    end
+  end
+
   # Airwallex's screen holds the money only because the app tells it to (auto_capture false). If an app
   # ever doesn't, Airwallex takes the money as the bank approves, and no hold is ever seen.
   test "an unpaid lesson whose money Airwallex's screen took, not held, is paid once and never asked for again" do

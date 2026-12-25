@@ -31,6 +31,8 @@ class AdminBannersTest < ActionDispatch::IntegrationTest
     assert_select "tr", text: /20% off your first package.*hicoach\.app\/explore.*Showing now/m
     assert_select "tr", text: /Later.*From Thu 24 Dec 2026/m
     assert_select "nav a.is-current", "Banners"
+    assert_equal "Take this banner down and delete its image?\n\n20% off your first package\n\nIt can't be undone.",
+                 css_select("form[action='/admin/banners/#{banner.id}']").sole["data-ask"]
 
     delete "/admin/banners/#{banner.id}"
     assert_equal "The banner is taken down.", flash[:notice]

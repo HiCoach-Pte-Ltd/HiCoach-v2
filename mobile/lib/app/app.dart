@@ -25,7 +25,16 @@ class HiCoachApp extends ConsumerWidget {
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: darkStatusBar,
-        child: UpdateRequiredGate(child: AppFrame(child: child!)),
+        // An iPhone says "Reduce Motion" apart from Android's "Remove
+        // animations"; the app's motions look only at the second.
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations:
+                MediaQuery.disableAnimationsOf(context) ||
+                MediaQuery.reduceMotionOf(context),
+          ),
+          child: UpdateRequiredGate(child: AppFrame(child: child!)),
+        ),
       ),
     );
   }

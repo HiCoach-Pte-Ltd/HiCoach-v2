@@ -54,6 +54,7 @@ Map<String, dynamic> earnings([String? period]) {
   };
   json['lost'] = {
     'title': r'Lost this month: S$279',
+    'classes_line': "Group classes aren't counted here.",
     'months': [
       for (var i = 0; i < 12; i++)
         {
@@ -142,6 +143,7 @@ Map<String, dynamic> nothingYet() {
     ..['next_month'] = null
     ..['lost'] = {
       'title': 'Nothing lost this month',
+      'classes_line': "Group classes aren't counted here.",
       'months': <Object?>[],
       'reasons': <Object?>[],
       'lessons': <Object?>[],
@@ -308,6 +310,10 @@ void main() {
   ) async {
     await open(t, earningsApp());
     expect(find.text(r'Lost this month: S$279'), findsOneWidget);
+    expect(
+      find.textContaining("month by month. Group classes aren't counted here."),
+      findsOneWidget,
+    );
     expect(find.text('All 12 months'), findsOneWidget);
     expect(find.text(r'Weather: S$1,257'), findsOneWidget);
     expect(find.text(r'All reasons: S$2,003'), findsOneWidget);
@@ -398,6 +404,17 @@ void main() {
     takesTwoLines();
   });
 
+  testPhone('two of one name say when their last lesson was, in the bars and '
+      'in the pie', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List).first as Map)['note'] = 'Last lesson Sat 5 Dec';
+    await open(t, earningsApp(page: page));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+    await tap(t, find.text('Pie'));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+  });
+
   testPhone('the pie draws for a name that starts with an emoji', (t) async {
     final page = earnings();
     final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
@@ -412,6 +429,10 @@ void main() {
     await open(t, earningsApp(page: nothingYet()));
     expect(find.text('No earnings yet'), findsOneWidget);
     expect(find.text('Nothing lost this month'), findsOneWidget);
+    expect(
+      find.textContaining("in time. Group classes aren't counted here."),
+      findsOneWidget,
+    );
     expect(find.text('Your top students'), findsNothing);
     expect(find.byKey(const ValueKey('lost-bars')), findsNothing);
   });

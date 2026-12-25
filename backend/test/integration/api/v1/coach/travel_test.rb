@@ -47,6 +47,19 @@ class CoachTravelApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "past the coach's own share of the month it says so" do
+    measured_lesson
+    with_trips do |google|
+      travel_to(t("2026-12-12 08:45")) { RouteRequestCount.add(RouteRequestShare::COACH, by: coach.user) }
+      ask :post
+      assert_response :conflict
+      assert_equal "travel_share_used", code
+      assert_equal "You've used your share of HiCoach's look-ups on Google Maps for this month. Try again next month.", response.parsed_body.dig("error", "message")
+      assert_empty google.asked
+      assert_empty coach.travel_looks
+    end
+  end
+
   test "it is for coaches only" do
     get PATH
     assert_response :unauthorized

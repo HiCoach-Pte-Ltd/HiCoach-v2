@@ -8,7 +8,8 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
               "whatsapp_number" => "+65 8000 0000", "mobile" => "+65 8000 0000", "location_name" => "1 Example Road",
               "location_detail" => "Unit 01-01", "trips_start_from" => "1 Example Road", "text" => "See you at the court.",
               "title" => "Chloe's backhand",
-              "note" => "Sore elbow", "reason" => "Not well", "detail" => "Not well", "words" => "A kind coach.", "query" => "Chloe" }.freeze
+              "note" => "Sore elbow", "reason" => "Not well", "detail" => "Not well", "words" => "A kind coach.", "query" => "Chloe",
+              "decision" => "Chloe was there.", "let_in" => "may@example.com" }.freeze
   # What says which request went wrong stays readable.
   KEPT = { "id" => "7", "lesson_id" => "7", "scope" => "this_lesson", "starts_at" => "2026-12-19T11:00:00+08:00", "platform" => "ios",
            "allows_notifications" => true, "place_id" => "7", "rate_cents" => 8000 }.freeze
@@ -92,6 +93,12 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
     sent = log.lines.grep(/Parameters:/).last
     assert_includes sent, '"name" => "[FILTERED]", "birth_year" => "[FILTERED]"'
     assert_not_includes log, "Zephyrine"
+  end
+
+  test "an email's job is logged without what the email is given" do
+    log = logged { CodeMailer.parent_took_over("may@example.com", "May Lim").deliver_later }
+    assert_includes log, "Enqueued SendEmailJob"
+    assert_no_match(/may@example\.com|May Lim/, log)
   end
 
   private

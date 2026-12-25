@@ -328,7 +328,7 @@ class _CoachPackages extends StatelessWidget {
                         ),
                       ),
                       for (final line in coach.creditLines)
-                        Text(
+                        HcWholeWords(
                           line,
                           style: HiCoachText.label.copyWith(color: c.grey),
                         ),

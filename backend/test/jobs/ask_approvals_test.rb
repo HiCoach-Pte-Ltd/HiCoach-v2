@@ -140,7 +140,7 @@ class AskApprovalsTest < ActiveJob::TestCase
       assert_equal [ "cancelled", "not_approved" ], [ place.reload.status, place.cancelled_reason ]
       said = ->(kind) { Notification.where(kind: kind).index_by(&:user).values_at(sarah, users(:daniel)).map(&:body) }
       assert_equal [ "You didn't approve the payment in time, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. You can book it again.",
-                     "Sarah's payment wasn't approved in time, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged." ],
+                     "Sarah's payment wasn't approved in time, so the lesson with Sarah on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged." ],
                    said.call("lesson_hold_failed")
       student, coach = said.call("class_place_lost")
       assert_match(/\AYou didn't approve the payment for your place in .+ in time, so it's given up\. Nothing was charged\. You can join again if there is still space\.\z/, student)
@@ -172,7 +172,7 @@ class AskApprovalsTest < ActiveJob::TestCase
 
       assert_equal [ "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
                      "HiCoach is still checking the payment. You can book it again.",
-                     "HiCoach couldn't reach the bank to hold Sarah's payment, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. " \
+                     "HiCoach couldn't reach the bank to hold Sarah's payment, so the lesson with Sarah on Tue 15 Dec, 10:00 am is cancelled. " \
                      "HiCoach is still checking the payment." ], said("lesson_hold_failed")
       student, coach = said("class_place_lost")
       assert_match(/\AHiCoach couldn't reach the bank to hold the payment for your place in .+, so it's given up\. HiCoach is still checking the payment\. You can join again if there is still space\.\z/, student)
@@ -233,7 +233,7 @@ class AskApprovalsTest < ActiveJob::TestCase
       student, coach = said("lesson_hold_failed")
       assert_equal "We couldn't hold the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am, so it's cancelled. " \
                    "HiCoach is still checking the payment. You can book it again.", student
-      assert_equal "Sarah's payment couldn't be held, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. HiCoach is still checking the payment.", coach
+      assert_equal "Sarah's payment couldn't be held, so the lesson with Sarah on Tue 15 Dec, 10:00 am is cancelled. HiCoach is still checking the payment.", coach
     end
   end
 

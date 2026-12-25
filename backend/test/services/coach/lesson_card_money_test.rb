@@ -78,10 +78,15 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
   test "a student who never saved a card: HiCoach won't take the payment" do
     booked = lesson
     with_payments do
-      assert_equal [ "S$80 on Sarah's card", "Sarah hasn't saved a card with HiCoach, so HiCoach won't take this payment." ], money(booked)
+      assert_equal [ "S$80 to pay", "Sarah hasn't saved a card with HiCoach, so HiCoach won't take this payment." ], money(booked)
       booked.update!(status: "completed")
       assert_equal [ "Nothing charged to Sarah's card", nil ], money(booked, at: ended_at)
     end
+  end
+
+  test "no saved card, with credit for half of the lesson: the credit, and the rest to pay" do
+    part = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), reserved_credit_minutes: 30)
+    with_payments { assert_equal "30 min of credit reserved, S$40 to pay", money(part).first }
   end
 
   test "after the lesson: held until it is charged, then charged" do

@@ -168,6 +168,13 @@
 
     // A page of older ones opens at its last too: reading goes on upwards from there.
     toEnd();
+    <% if flash[:chat_sent] %>
+    // The message went: says so, as the app does, with the focus back in the box for the next one.
+    if (form) {
+      text.focus({ preventScroll: true });
+      window.addEventListener("load", function () { document.getElementById("chat-arrived").textContent = "Sent"; });
+    }
+    <% end %>
     // A page of earlier messages isn't refreshed.
     <% if @chat.earlier_page? %>
     return;

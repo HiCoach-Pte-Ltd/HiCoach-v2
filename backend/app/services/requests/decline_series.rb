@@ -16,6 +16,7 @@ module Requests
         @series.reload
         Answering.refuse("not_waiting") unless Coach::Requests.waiting_series(@coach).exists?(id: @series.id)
         Answering.refuse_if_late!(@series.answer_by, @now)
+        NoticeList.answered(@coach, "series_requested", @series, now: @now)
 
         @series.update!(status: "declined")
         @series.lessons.waiting_for_coach.each { _1.update!(status: "declined") }

@@ -32,7 +32,7 @@ module Api
         # POST /api/v1/student/coaches/:slug/booking/place {ticket, session}: the place picked, with the
         # coach's distance charge for it, before asking. Nothing is saved.
         def place
-          pick = ::Places::Chosen.read(@coach, params[:ticket], now: Time.current, session: params[:session])
+          pick = ::Places::Chosen.read(@coach, params[:ticket], by: current_user, now: Time.current, session: params[:session])
           render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents,
                          charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
         end

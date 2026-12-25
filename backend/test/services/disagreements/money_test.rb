@@ -62,6 +62,18 @@ module Disagreements
         assert_equal 8000, lesson.card_payments.sole.card_refunds.sole.amount_cents
         assert_equal "S$40 was paid to Daniel for this already.", refused { make_up("40") }
         assert_equal before + 3612, wallet_cents
+        assert_equal [ [ daniel.user, "HiCoach has paid you", "Too much was given back for the lesson on Tue 15 Dec, 10:00 am. HiCoach has paid you S$40 for it." ] ],
+                     Notification.where(kind: "lesson_paid_later").map { [ _1.user, _1.title, _1.body ] }
+      end
+    end
+
+    test "a notice about it that fails doesn't undo what HiCoach made up" do
+      with_payments do
+        teach
+        disagree
+        decide("refunded-60")
+        Notify.stub(:record, ->(**) { raise "no notices today" }) { make_up("40") }
+        assert_equal 4000, @disagreement.reload.made_up_cents
       end
     end
 
@@ -113,6 +125,70 @@ module Disagreements
           end
         end
       end
+    end
+
+    test "made up, then the refund fails and is made at Airwallex for the bank's enquiry instead: S$80 is off the coach, as if S$40 had been sent back" do
+      with_payments do |fake|
+        before = wallet_cents
+        refund_failed_after(fake, "refunded-60", "40")
+        assert_equal before + 7612 - 4000, wallet_cents
+        dispute = refunded_for_enquiry(fake, 8000)
+        # S$76.12 for the lesson, less the S$80 that Sarah has.
+        assert_equal before - 388, wallet_cents
+        assert_equal 8000, dispute.stands_in_cents, "none of it is still Sarah's"
+        assert_match(/check that Sarah got it|Sarah already got all of this payment back/i, Payments::Chargeback.why_no_refund(CardRefund.find(refund.id)))
+        assert_match(/\AHiCoach looked into it. S\$80 went back to your card./, line("student"))
+      end
+    end
+
+    test "the same with parts of it, and when the bank goes on: the coach has what the right refund would have left" do
+      with_payments do |fake|
+        staff
+        # What was sent, what HiCoach made up of it, and what should have been sent.
+        [ [ "refunded-60", "40", "refunded-30" ], [ "refunded-45", "20", "refunded-30" ] ].each do |sent, made_up, right|
+          [ [ 8000 ], [ 2000 ], [ 2000, 6000 ] ].each do |enquiry|
+            left = [ [ sent, made_up ], [ right, nil ] ].map do |choice, up|
+              after = nil
+              ActiveRecord::Base.transaction do
+                before = wallet_cents
+                refund_failed_after(fake, choice, up)
+                enquiry.each { refunded_for_enquiry(fake, _1) }
+                after = [ wallet_cents - before ]
+                %w[LOST WON].each do |status|
+                  fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "DISPUTE", status: status, amount_cents: 8000)
+                  2.times { Payments::Chargeback.new("dst_1", now: Time.current).call }
+                  after << wallet_cents - before
+                end
+                raise ActiveRecord::Rollback
+              end
+              after
+            end
+            assert_equal left.last, left.first, "#{sent}, S$#{made_up} made up, #{enquiry} for the enquiry"
+          end
+        end
+      end
+    end
+
+    # Staff gave it back, HiCoach made up a part (up), and only then did the card's side turn the refund down.
+    def refund_failed_after(fake, choice, up)
+      teach
+      disagree
+      decide(choice)
+      CardRefundsJob.perform_now
+      make_up(up) if up
+      fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "closed")
+      CardRefundsJob.perform_now
+      assert_equal "failed", refund.status
+    end
+
+    # The bank asks about the S$80, HiCoach accepts, and staff refund cents of it in Airwallex's web app and record that.
+    def refunded_for_enquiry(fake, cents)
+      intent = lesson.card_payments.sole.intent_id
+      fake.dispute_becomes("dst_1", intent_id: intent, stage: "RFI", status: "ACCEPTED", amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      travel 1.minute
+      made = fake.refund_in_web_app(intent, cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff)
     end
 
     test "a distance charge that couldn't be sent back is no part of what came off the coach, before or after HiCoach makes some up" do
@@ -391,7 +467,7 @@ module Disagreements
         disagree
         decide("refunded-60")
         assert_equal [ 8000, 0 ], [ refund.amount_cents, credit_left ]
-        assert_includes line("student"), "The 30 min of credit given back for this lesson earlier is taken back."
+        %w[student coach].each { assert_includes line(_1), "HiCoach takes back the 0.5 credits refunded for this lesson earlier." }
         # Daniel can't give it again.
         assert_nil CreditRefund.for(lesson.reload, now: Time.current)
       end
@@ -1315,7 +1391,7 @@ module Disagreements
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
-        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card." ] ]
+        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card. HiCoach sorts that out." ] ]
         assert_equal once, told.call
 
         fake.refuse_refund = false
@@ -1366,7 +1442,7 @@ module Disagreements
         Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         notice = Notification.where(kind: "student_refund_failed").sole
-        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah Koh on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
+        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
                                                                 "HiCoach sorts that out. Nothing more comes off your wallet for it." ],
                      [ notice.user, notice.title, notice.body ]
         assert_equal before, wallet.call

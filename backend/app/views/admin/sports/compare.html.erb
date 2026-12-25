@@ -5,14 +5,14 @@
 <% if @rows.empty? %>
   <p class="admin-empty">Nobody teaches both <%= @from.name %> and <%= @into.name %> now.</p>
   <%= form_with url: merge_admin_sport_path(@from), method: :post, class: "admin-inline-form",
-                data: { ask: "Merge #{@from.name} into #{@into.name}? #{@from.name} will be gone." } do %>
+                data: { ask: "Merge #{@from.name} into #{@into.name}? #{@from.name} will be gone. It can't be undone." } do %>
     <%= hidden_field_tag :into_id, @into.id %>
     <button type="submit" class="admin-button">Merge <%= @from.name %> into <%= @into.name %></button>
   <% end %>
 <% else %>
   <p class="admin-hint">Each of these coaches has two listings, with a rate for each, so the two sports can't be merged yet.
-    For each coach, compare the two and keep one. The other listing is removed, and its lessons, weekly lessons, classes and
-    price changes move to the one you keep. Lessons already booked keep the price they were booked at.</p>
+    For each coach, compare the two and keep one. The other listing is removed, and its lessons, weekly lessons, classes, packages,
+    unused credit and price changes move to the one you keep. Lessons already booked keep the price they were booked at.</p>
 
   <% @rows.each do |coach, sides| %>
     <% totals = sides.map { _1.lessons_to_come + _1.lessons_done } %>
@@ -43,7 +43,7 @@
               <% other = sides[1 - i] %>
               <td>
                 <%= form_with url: keep_admin_sport_path(side.sport), method: :post,
-                              data: { ask: "Keep #{side.sport.name} for #{coach.user.name} and remove their #{other.sport.name} listing?" } do %>
+                              data: { ask: "Keep #{side.sport.name} for #{coach.user.name} and remove their #{other.sport.name} listing? It can't be undone." } do %>
                   <%= hidden_field_tag :coach_id, coach.id %>
                   <%= hidden_field_tag :drop_id, other.sport.id %>
                   <%= hidden_field_tag :from_id, @from.id %>

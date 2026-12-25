@@ -156,6 +156,28 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "On its way to your bank", "S$1,399.56 is on its way to your bank." ], lines.("2026-12-14 09:00")
   end
 
+  test "a withdrawal approved before the bank account was changed says that it goes to the old one, beside the new one's line" do
+    travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
+    old = daniel.bank_accounts.current.first
+    withdrawal = daniel.withdrawals.order(:requested_at).last
+    withdrawal.update!(status: "sending")
+    sent = { staff: users(:nina), amount_cents: withdrawal.amount_cents, recipient_id: old.recipient_id, bank: old.bank, last4: old.last4 }
+    withdrawal.payouts.create!(**sent, request_id: "ask_1", status: "sent")
+    # A later one, to an account they had in between, failed: the first was made after all.
+    withdrawal.payouts.create!(**sent, recipient_id: "ben_2", last4: "2222", request_id: "ask_2", status: "failed", created_at: 1.minute.from_now)
+    with_payments do
+      travel_to(t("2026-12-13 09:00")) do
+        headers = auth(:daniel)
+        put "/api/v1/coach/bank_account", params: { bank: "ocbc", account_number: "5012345678", account_name: "Daniel Reyes" }, headers: headers, as: :json
+        assert_response :ok
+        get "/api/v1/coach/wallet", headers: headers
+      end
+    end
+    assert_equal [ "On its way to your #{old.line}", "S$1,399.56 is on its way to your #{old.line}." ],
+                 [ response.parsed_body["withdrawals"].first["line"], response.parsed_body.dig("on_the_way", "line") ]
+    assert_match(/\AWithdrawals go to your OCBC account ending 5678\. .* The first withdrawal there can be paid on Sun 20 Dec\./, response.parsed_body.dig("bank_account", "line"))
+  end
+
   test "there is nothing to withdraw twice, and Home's wallet goes down" do
     travel_to t("2026-12-12 08:45") do
       headers = auth(:daniel)
@@ -292,11 +314,23 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "one that failed and was used up stays in the list, with what took it, and counts for nothing" do
+    before = wallet_at("2026-12-12 08:45")
+    CoachEarning.create!(coach_profile: daniel, amount_cents: -4000, source: "refund", earned_at: t("2026-12-06 13:00"))
+    owed = wallet_at("2026-12-12 08:45")
+    daniel.withdrawals.create!(amount_cents: 0, reduced_cents: 4000, status: "used_up", requested_at: t("2026-12-04 10:00"), paid_on: Date.new(2026, 12, 6))
+    after = wallet_at("2026-12-12 08:45")
+
+    row = after["withdrawals"].find { _1["status"] == "used_up" }
+    assert_equal [ 0, "Couldn't be paid. It isn't sent again: the S$40 covers a payment a student gets back" ], row.values_at("amount_cents", "line")
+    assert_equal before["withdrawals"].size + 1, after["withdrawals"].size
+    assert_equal owed.except("withdrawals"), after.except("withdrawals")
+  end
+
   test "older withdrawals come 20 a page, newest first, each once, and never another coach's" do
     45.times do |i|
       daniel.withdrawals.create!(amount_cents: 1_000 + i, status: "paid", requested_at: t("2026-11-01 10:00") - i.weeks, paid_on: Date.new(2026, 11, 1) - i.weeks)
     end
-    used_up = daniel.withdrawals.create!(amount_cents: 0, status: "used_up", requested_at: t("2026-11-02 10:00"), paid_on: Date.new(2026, 11, 8))
     first = wallet_at("2026-12-12 08:45").values_at("withdrawals", "withdrawals_next_page")
     pages = [ first ]
     while (page = pages.last.last)
@@ -306,7 +340,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
     assert_equal [ 20, 20, 6 ], pages.map { _1.first.size }
     rows = pages.flat_map(&:first)
-    assert_equal daniel.withdrawals.where.not(id: used_up.id).order(requested_at: :desc).pluck(:id), rows.pluck("id")
+    assert_equal daniel.withdrawals.order(requested_at: :desc).pluck(:id), rows.pluck("id")
     assert_equal first.first.first.keys, rows.last.keys
     assert_equal "Paid on Sun 28 Dec 2025", rows.last["line"], "a day of an earlier year says its year"
 

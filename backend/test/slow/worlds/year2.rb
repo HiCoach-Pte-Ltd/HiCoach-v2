@@ -112,6 +112,15 @@ module Year2
             end
             add[at, "packages", total.zero? ? 0 : Rational(e.amount_cents * cents, total)]; loose[at.in_time_zone.year] += 1
           end
+          # While the bank has the whole payment, HiCoach keeps no fee on what the coach had of it, nor on a lesson taught with
+          # its credit since. All of that comes back when it is won (M237).
+          whole = @bank.transactions(from: Time.at(0)).select { |x| x.amount_cents.abs == taken[p.intent_id]&.taken && p.card_disputes.any? { _1.airwallex_id == x.source_id } }
+          whole.select { _1.type == "DISPUTE" }.each do |x|
+            won = whole.find { _1.type == "DISPUTE_REVERSAL" && _1.source_id == x.source_id && _1.at >= x.at }
+            fees = p.coach_earnings.select { CoachEarning::PACKAGE_SOURCES.include?(_1.source) && (won.nil? || _1.earned_at < won.at) }
+                    .map { |e| [ [ e.earned_at, x.at ].max, total.zero? ? 0 : Rational(e.amount_cents * cents, total) - e.amount_cents ] }
+            [ *fees.map { |at, fee| [ at, -fee ] }, ([ won.at, fees.sum(&:last) ] if won) ].compact.each { |at, fee| add[at, "HiCoach's fee, with the bank", fee]; loose[at.in_time_zone.year] += 1 }
+          end
         elsif p.payout == "upfront" then add[p.paid_at, "packages", p.coach_cents.zero? ? 0 : cents]
         elsif p.coach_cents.positive?
           used = b.credit_uses.select { _1.status == "used" }

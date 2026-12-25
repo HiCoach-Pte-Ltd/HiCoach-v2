@@ -8,7 +8,7 @@ what a machine needs to work on them.
 - `mobile/`: Flutter 3.50.1, `flutter create --org com.app --project-name hi_coach
   --platforms android,ios .`, then the Android `applicationId` changed to
   `com.app.hiCoach` to match the live store listing (the iOS bundle ID was already
-  `com.app.hiCoach`). App version 2.0.0; the build number is set on Codemagic.
+  `com.app.hiCoach`). App version 2.0.1; the build number is set on Codemagic.
 - `backend/`: Rails 8.1.4.1, `rails new backend --database=postgresql --skip-git
   --skip-kamal`, then: app renamed `Hicoach` (databases `hicoach_*`), time zone set to
   Asia/Singapore, Ruby set to 3.4.13 (`.ruby-version` and `Dockerfile`; the generated

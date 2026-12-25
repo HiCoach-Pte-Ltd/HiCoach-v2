@@ -412,6 +412,13 @@ class _DaySheetState extends State<_DaySheet> {
       if (i != widget.index) i,
   ];
 
+  /// Whether the other days are offered: a day off isn't, while every other
+  /// day is off already (a new coach's first day).
+  bool get _canCopy =>
+      _blocks.isNotEmpty ||
+      _also.isNotEmpty ||
+      _others.any((i) => widget.days[i].blocks.isNotEmpty);
+
   bool get _everyDay => _also.length == widget.days.length - 1;
 
   String get _doneLabel {
@@ -493,7 +500,13 @@ class _DaySheetState extends State<_DaySheet> {
                     IconButton(
                       tooltip: 'Remove these hours',
                       onPressed: () => setState(() => _blocks.remove(b)),
-                      icon: Icon(Symbols.close_rounded, color: c.grey),
+                      icon: Icon(
+                        Symbols.close_rounded,
+                        color: c.grey,
+                        // Which, where a day has two.
+                        semanticLabel:
+                            '${hoursLabel(b.start)} – ${hoursLabel(b.end)}',
+                      ),
                     ),
                   ],
                 ),
@@ -514,64 +527,69 @@ class _DaySheetState extends State<_DaySheet> {
                   ),
               ],
             ),
-            const SizedBox(height: HiCoachShape.space12),
-            HcLabelAndValue(
-              oneStop: false,
-              gap: 0,
-              label: Semantics(
-                header: true,
-                child: Text(
-                  _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
-                  style: HiCoachText.label.copyWith(
-                    color: c.grey,
-                    fontWeight: FontWeight.w600,
+            if (_canCopy) ...[
+              const SizedBox(height: HiCoachShape.space12),
+              HcLabelAndValue(
+                oneStop: false,
+                gap: 0,
+                label: Semantics(
+                  header: true,
+                  child: Text(
+                    _blocks.isEmpty ? 'Also a day off on' : 'Same hours on',
+                    style: HiCoachText.label.copyWith(
+                      color: c.grey,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
+                value: TextButton(
+                  key: const ValueKey('hours-also-all'),
+                  onPressed: () => setState(() {
+                    final all = _everyDay;
+                    _also.clear();
+                    if (!all) _also.addAll(_others);
+                  }),
+                  child: Text(_everyDay ? 'Clear' : 'Every day'),
+                ),
               ),
-              value: TextButton(
-                key: const ValueKey('hours-also-all'),
-                onPressed: () => setState(() {
-                  final all = _everyDay;
-                  _also.clear();
-                  if (!all) _also.addAll(_others);
-                }),
-                child: Text(_everyDay ? 'Clear' : 'Every day'),
-              ),
-            ),
-            LayoutBuilder(
-              builder: (context, box) {
-                final others = _others.toList();
-                // One size for every day, as wide as a picked "Wed" needs.
-                final scaler = scalerToFit(
-                  context,
-                  others.map((i) => widget.days[i].name),
-                  drawnStyle(
+              LayoutBuilder(
+                builder: (context, box) {
+                  final others = _others.toList();
+                  // One size for every day, as wide as a picked "Wed" needs.
+                  final scaler = scalerToFit(
                     context,
-                    DefaultTextStyle.of(context).style
-                        .merge(HiCoachText.label)
-                        .copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  (box.maxWidth - 6 * (others.length - 1)) / others.length - 2,
-                );
-                return Row(
-                  spacing: 6,
-                  children: [
-                    for (final i in others)
-                      Expanded(
-                        child: _DayPick(
-                          key: ValueKey('hours-also-${widget.days[i].weekday}'),
-                          name: widget.days[i].name,
-                          scaler: scaler,
-                          picked: _also.contains(i),
-                          onTap: () => setState(() {
-                            if (!_also.remove(i)) _also.add(i);
-                          }),
+                    others.map((i) => widget.days[i].name),
+                    drawnStyle(
+                      context,
+                      DefaultTextStyle.of(context).style
+                          .merge(HiCoachText.label)
+                          .copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    (box.maxWidth - 6 * (others.length - 1)) / others.length -
+                        2,
+                  );
+                  return Row(
+                    spacing: 6,
+                    children: [
+                      for (final i in others)
+                        Expanded(
+                          child: _DayPick(
+                            key: ValueKey(
+                              'hours-also-${widget.days[i].weekday}',
+                            ),
+                            name: widget.days[i].name,
+                            scaler: scaler,
+                            picked: _also.contains(i),
+                            onTap: () => setState(() {
+                              if (!_also.remove(i)) _also.add(i);
+                            }),
+                          ),
                         ),
-                      ),
-                  ],
-                );
-              },
-            ),
+                    ],
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: HiCoachShape.space16),
             FilledButton(
               onPressed: () => Navigator.of(context).pop<_DayChange>((

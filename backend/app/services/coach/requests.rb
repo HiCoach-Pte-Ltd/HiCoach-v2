@@ -288,7 +288,7 @@ module Coach
       when "coach" then "You book the court"
       when "student" then "#{Copy.first_name(asked.payer.name).upcase_first} books the court"
       end
-      [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
+      [ (Places::NONE_YET unless asked.location_name), court ].compact.join(". ").presence
     end
 
     # What the coach should know about the time before they accept, none of which stops it: "Outside your weekly hours. Your

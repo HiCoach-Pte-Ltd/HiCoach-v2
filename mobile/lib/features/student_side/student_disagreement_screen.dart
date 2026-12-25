@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/page_band.dart';
 import '../lesson/disagreement.dart' show DisagreementBox;
@@ -278,7 +279,7 @@ class _StudentDisagreementScreenState
       if (form != null) ...[
         for (final line in form.lines)
           Text(
-            line,
+            SgFormat.wholeTimes(line),
             style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
           ),
         KeyedSubtree(

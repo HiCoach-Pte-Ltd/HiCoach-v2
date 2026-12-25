@@ -200,8 +200,10 @@
               <% if to.empty? %>
                 HiCoach has no other sport yet.
               <% else %>
-                <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form" do %>
-                  <select name="to_sport_id" aria-label="Move <%= listing.sport.name %> to">
+                <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form",
+                              data: { ask: "Move #{user.name}'s #{listing.sport.name} listing to {to_sport_id}? #{moves_with(listing)}" } do %>
+                  <select name="to_sport_id" required aria-label="Move <%= listing.sport.name %> to">
+                    <option value="">Pick a sport</option>
                     <% to.each do |sport| %>
                       <option value="<%= sport.id %>"><%= sport.name %></option>
                     <% end %>
@@ -215,7 +217,7 @@
       </tbody>
     </table>
     </div>
-    <p class="admin-hint">Moving takes the coach's lessons, series, classes and price changes for that sport with it.</p>
+    <p class="admin-hint">Moving takes the coach's lessons, weekly lessons, classes, packages, unused credit and price changes for that sport with it.</p>
   <% end %>
 </section>
 
@@ -282,7 +284,7 @@
         <img src="<%= photo %>" alt="<%= user.name %>'s photo" class="admin-photo">
         <% if @coach.photo_key %>
           <%= button_to "Remove photo", admin_coach_media_path(@coach, kind: "photo"), method: :delete, params: { seen: @coach.photo_key }, class: "admin-link-button admin-danger",
-                        form: { data: { ask: "Remove this photo? The coach can upload another." } } %>
+                        form: { data: { ask: "Remove #{user.name}'s photo? It can't be undone. The coach can upload another." } } %>
         <% end %>
       <% else %>
         <p class="admin-muted">No photo.</p>
@@ -292,7 +294,7 @@
       <% if (video = @coach.video_link) %>
         <video src="<%= video %>" controls preload="metadata" class="admin-video"></video>
         <%= button_to "Remove video", admin_coach_media_path(@coach, kind: "video"), method: :delete, params: { seen: @coach.video_key }, class: "admin-link-button admin-danger",
-                      form: { data: { ask: "Remove this video? The coach can upload another." } } %>
+                      form: { data: { ask: "Remove #{user.name}'s video? It can't be undone. The coach can upload another." } } %>
       <% else %>
         <p class="admin-muted">No showcase video.</p>
       <% end %>

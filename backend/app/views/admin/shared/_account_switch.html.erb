@@ -25,8 +25,8 @@
         They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
     <% end %>
     <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>
-      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no unused credit, no
-        lessons to come and nothing owed. Requests and links still waiting were cancelled free, and packages don't renew by
+      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no lessons to
+        come and nothing owed. What became of unused credit is under "Credit and cards". Requests and links still waiting were cancelled free, and packages don't renew by
         themselves. Their coaches can still read their chats and nobody can write in them. Reviews they wrote <%= off ? "stay hidden." : "stay, without their name." %>
         Children's profiles stay with the records of their lessons. The Google or Apple sign-in, password and calendar connection were
         deleted, and the payment records stay.
@@ -65,8 +65,6 @@
                   form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
-  <% elsif !Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
-    <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
   <% else %>
     <%# For a lost phone. What to advise follows how they sign in: whoever holds the phone may still be able to. %>
     <p class="admin-hint" id="sign-out-does">Lost a phone? "Sign out on every phone" signs <%= user.name %> out of the app and hicoach.app everywhere,
@@ -87,21 +85,27 @@
        end %>
     <%= button_to "Sign out on every phone", sign_out_admin_account_switch_path(user), class: "admin-button admin-button-secondary",
                   form_class: "admin-inline-form", form: { data: { ask: "Sign #{user.name} out on every phone and browser? They sign in again themself. Nothing is cancelled. #{told}" } } %>
-    <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
-    <% will = booked.line %>
-    <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can
-      book them, and a coach can't send them a new lesson or package. No card of the account is held or charged while it
-      is off. Credit and payouts aren't changed.</p>
-    <p class="admin-note" id="switch-off-does"><%= will %></p>
-    <p class="admin-hint"><% unless booked.none? %>Anyone on the other side of a cancelled lesson is told in the app.<% end %> <%= user.name %> isn't told:
-      <%= tell_them(user) %>. Switching on again brings nothing back.</p>
-    <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
-                  data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}" } do %>
-      <label class="admin-field">
-        <span class="admin-label">Why switch it off?</span>
-        <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">
-      </label>
-      <button type="submit" class="admin-button admin-button-secondary">Switch off the account</button>
+    <%# Someone who approves payouts is switched off only by another who does; signing them out is anybody's. %>
+    <% if Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
+      <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
+      <% will = booked.line %>
+      <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can
+        book them, and a coach can't send them a new lesson or package. No card of the account is held or charged while it
+        is off. Credit and payouts aren't changed.</p>
+      <p class="admin-note" id="switch-off-does"><%= will %></p>
+      <p class="admin-hint"><% unless booked.none? %>Anyone on the other side of a cancelled lesson is told in the app.<% end %> <%= user.name %> isn't told:
+        <%= tell_them(user) %>. Switching on again brings nothing back.</p>
+      <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
+                    data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}#{" What is cancelled doesn't come back." unless booked.none?}" } do %>
+        <input type="hidden" name="booked" value="<%= booked.shown %>">
+        <label class="admin-field">
+          <span class="admin-label">Why switch it off?</span>
+          <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">
+        </label>
+        <button type="submit" class="admin-button admin-button-secondary">Switch off the account</button>
+      <% end %>
+    <% else %>
+      <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
     <% end %>
   <% end %>
   <% if switches.any? %>

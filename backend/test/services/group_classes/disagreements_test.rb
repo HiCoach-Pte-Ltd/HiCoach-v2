@@ -827,6 +827,120 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # --- Too much went back (M265, as M140 for a lesson) -------------------------------------------------
+
+  def make_up(amount, on: place, time: at("15:10"), by: staff)
+    travel_to(time) { Disagreements::MakeUp.new(on.reload.disagreement, by: by, now: time).call(amount: amount, reason: "Half was meant.") }
+  end
+
+  test "S$50 went back for a place where S$25 was meant: HiCoach makes up the S$25, once, and nobody else's money moves" do
+    with_payments do
+      held(agree: false)
+      before = wallet_cents
+      write("student")
+      assert_equal "Nothing came off Daniel's wallet for this class, so there is nothing to make up.", refused { make_up("25") }
+      decide("refunded-60")
+      assert_equal before - 5000, wallet_cents
+      assert_equal "S$50 came off Daniel's wallet for this class. Type that much or less.", refused { make_up("50.01") }
+      assert_match(/Only staff named to approve payouts/, refused { make_up("25", by: users(:priya)) })
+
+      make_up("25")
+      assert_equal before - 2500, wallet_cents
+      entry = coach.coach_earnings.find_by!(source: "refund_made_up")
+      assert_equal [ 2500, place, nil, "Paid by HiCoach, too much was given back, Chloe" ],
+                   [ entry.amount_cents, entry.group_class_place, entry.lesson, Coach::Wallet.new(coach, now: now).title(entry) ]
+      assert_equal [ 5000 ], CardRefund.pluck(:amount_cents)
+      assert_equal "S$25 was paid to Daniel for this already.", refused { make_up("25") }
+      notice = Notification.where(kind: "lesson_paid_later").sole
+      assert_equal [ coach.user, "HiCoach has paid you" ], [ notice.user, notice.title ]
+      assert_match(/\AToo much was given back for Chloe's place in .+ on .+\. HiCoach has paid you S\$25 for it\.\z/, notice.body)
+    end
+  end
+
+  test "nothing is made up for a place while its refund failed or the bank has the payment, nor for one a paid month covered" do
+    with_payments do
+      held(agree: false)
+      write("student")
+      decide("refunded-60")
+      refund = CardRefund.sole
+      refund.update!(status: "failed")
+      assert_match(/Settle the refund first/, refused { make_up("25") })
+      refund.update!(status: "done")
+      opened = dispute(refund.card_payment, 5000)
+      assert_match(/See Disputes/, refused { make_up("25") })
+      opened.destroy!
+
+      monthly = month_reported(agree: false)
+      run_job(t("2026-12-17 09:01"))
+      write("student", on: monthly, by: users(:marcus), time: t("2026-12-17 10:00"))
+      decide("refunded-60", on: monthly, time: t("2026-12-17 15:00"))
+      assert_match(/Nothing came off/, refused { make_up("10", on: monthly, time: t("2026-12-17 15:10")) })
+      assert_equal 0, CoachEarning.where(source: "refund_made_up").count
+    end
+  end
+
+  [ false, true ].each do |early|
+    test "made up for a place#{' paid early' if early}, then the bank takes money: the coach ends as if the right amount had gone back" do
+      with_payments do |airwallex|
+        before = wallet_cents
+        early ? taken_early(airwallex) : held(agree: false)
+        write("student")
+        staff
+        paid = CardPayment.find_by!(group_class_place: place, status: "charged")
+        [ %w[CHARGEBACK REQUIRES_RESPONSE], %w[CHARGEBACK LOST], %w[CHARGEBACK WON] ].product([ paid.charged_cents, 3000, 1000 ]).each do |says, cents|
+          left = [ [ "refunded-30", nil ], [ "refunded-60", "25" ] ].map do |choice, made_up|
+            ActiveRecord::Base.transaction do
+              decide(choice)
+              make_up(made_up) if made_up
+              bank_says(airwallex, CardPayment.find(paid.id), says, cents, at("16:00"))
+              @change = wallet_cents - before
+              raise ActiveRecord::Rollback
+            end
+            @change
+          end
+          assert_equal left.first, left.last, [ says, cents ].inspect
+          # S$47.20 for each of the three, less the S$50 Lisa paid.
+          assert_equal(9160, left.last) if says.last == "LOST" && cents == paid.charged_cents
+        end
+      end
+    end
+  end
+
+  # M266, as for a lesson.
+  [ false, true ].each do |early|
+    test "made up for a place#{' paid early' if early}, then the refund fails and is made at Airwallex for the bank's enquiry: the coach has what S$25 back would have left" do
+      with_payments do |airwallex|
+        before = wallet_cents
+        early ? taken_early(airwallex) : held(agree: false)
+        write("student")
+        staff
+        paid = CardPayment.find_by!(group_class_place: place, status: "charged")
+        # Not S$50 of the S$60 taken early: the S$10 that the class didn't cost is then still Lisa's in one case and not in the other.
+        [ paid.charged_cents, 2000 ].each do |enquiry|
+          left = [ [ "refunded-30", nil ], [ "refunded-60", "25" ] ].map do |choice, made_up|
+            ActiveRecord::Base.transaction do
+              decide(choice)
+              travel_to(at("15:05")) { CardRefundsJob.perform_now }
+              make_up(made_up) if made_up
+              CardRefund.where.not(airwallex_id: nil).each { airwallex.refund_becomes(_1.airwallex_id, "FAILED", failure_reason: "closed") }
+              travel_to(at("15:20")) { CardRefundsJob.perform_now }
+              bank_says(airwallex, CardPayment.find(paid.id), %w[RFI ACCEPTED], paid.charged_cents, at("16:00"))
+              made = travel_to(at("16:30")) { airwallex.refund_in_web_app(paid.intent_id, enquiry) }
+              travel_to(at("17:00")) { Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff) }
+              @change = wallet_cents - before
+              airwallex.refund_becomes(made, "FAILED") # the stand-in for Airwallex isn't rolled back
+              raise ActiveRecord::Rollback
+            end
+            @change
+          end
+          assert_equal left.first, left.last, "S$#{enquiry / 100} for the enquiry"
+          # S$47.20 for each of the three, less the S$50 that Lisa has.
+          assert_equal 9160, left.last if enquiry == paid.charged_cents
+        end
+      end
+    end
+  end
+
   def dispute(payment, cents)
     payment.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: cents, opened_at: at("12:00"))
   end
@@ -1430,7 +1544,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       place.paid_month_share.class_month.card_refunds.create!(amount_cents: 3600)
       airwallex.refuse_refund = true
       travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
-      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card." ] ] ],
+      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card. HiCoach sorts that out." ] ] ],
                    [ CardRefund.pluck(:status), told("refund_failed") ]
     end
   end
@@ -1535,6 +1649,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
         SwitchedOff.cover(place, by: staff, now: Time.current)
         assert_equal before + 4720, wallet_cents
         assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
+        assert_match(/\ALisa hasn't paid for Chloe's place in .+ yet\. HiCoach has paid you for it\.\z/,
+                     Notification.where(user: coach.user, kind: "lesson_paid_later").sole.body)
         assert_equal "HiCoach looked into it and decided the class went ahead. HiCoach has paid you for it.", page("coach").line
       end
     end

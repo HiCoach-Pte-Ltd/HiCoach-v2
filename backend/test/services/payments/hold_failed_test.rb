@@ -32,6 +32,34 @@ class PaymentsHoldFailedTest < ActiveSupport::TestCase
     assert_equal [ "Sarah Koh", false ], told.first.data.values_at("learner_name", "series_ended")
   end
 
+  test "one week of a weekly lesson: whoever pays reads that the other weeks stay booked, and whether they need the card" do
+    weeks = %w[2027-02-01 2027-02-08 2027-02-15 2027-02-22].map { ravi_week(_1) }
+    said = lambda do |week, **data|
+      Payments::HoldFailed.new(week, now: now).call
+      told = Notification.find_by!(kind: "lesson_hold_failed", lesson: week, user: week.payer)
+      # Worded again from its data, as the email is.
+      told.update!(data: told.data.merge(data.stringify_keys), title: nil, body: nil)
+      Push::Words.new(told).message.body
+    end
+
+    assert_match(/Add a card, then book again\. The other Mondays stay booked, and need a card too\.\z/, said.call(weeks[0]))
+    assert_match(/You can book it again with a new card\. The other Mondays stay booked\. Add a new card so they can go ahead\.\z/, said.call(weeks[0], card_failed: true))
+    [ { not_approved: true }, { out_of_reach: true }, { checking: true } ].each do |why|
+      assert_match(/You can book it again\. The other Mondays stay booked\.\z/, said.call(weeks[0], card_failed: false, **why))
+    end
+    weeks.last(2).each { _1.update!(reserved_credit_minutes: 60) }
+    assert_match(/The other Mondays stay booked\.\z/, said.call(weeks[1], card_failed: true))
+    # The third ends the weekly lesson.
+    assert_no_match "stay booked", said.call(weeks[2], card_failed: true)
+  end
+
+  test "the last week of a weekly lesson, and a lesson by itself, say nothing of other weeks" do
+    [ ravi_week("2027-02-01"), lesson ].each do |booked|
+      Payments::HoldFailed.new(booked, now: now).call
+      assert_no_match "stay booked", Notification.find_by!(kind: "lesson_hold_failed", lesson: booked, user: booked.payer).body
+    end
+  end
+
   test "Airwallex out of reach never counts as one of the 3 that end a series" do
     weeks = [ "2027-02-01", "2027-02-08", "2027-02-15", "2027-02-22", "2027-03-01" ].map { ravi_week(_1) }
     2.times { |i| Payments::HoldFailed.new(weeks[i], now: now).call }

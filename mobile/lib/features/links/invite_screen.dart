@@ -16,6 +16,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/refusal.dart' show bringIntoView;
 import '../../core/widgets/typed_text.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/label_and_value.dart';
@@ -41,7 +42,7 @@ class InviteController extends AsyncNotifier<InviteList> {
   /// Adds a student; the API answers the whole list. Throws an [ApiError]
   /// with the API's sentence when the name or number isn't right.
   Future<void> add(String name, String mobile) async {
-    final first = state.value?.students.isEmpty ?? true;
+    final noneSent = _noneSent;
     final api = ref.read(apiClientProvider);
     Future<Set<String>> show(Future<Map<String, dynamic>> answer) async {
       final list = InviteList.fromJson(await answer);
@@ -59,16 +60,22 @@ class InviteController extends AsyncNotifier<InviteList> {
       now: () => show(api.get(path)),
       send: () => show(api.post(path, body: {'name': name, 'mobile': mobile})),
     );
-    // The first student added finishes the set-up path's Invite step.
-    if (first && ref.mounted) setupChanged(ref);
+    // The set-up path's Invite step counts those not sent yet.
+    if (noneSent && ref.mounted) setupChanged(ref);
   }
+
+  bool get _noneSent => (state.value?.sentCount ?? 0) == 0;
 
   /// The coach sent the WhatsApp message.
   Future<void> sent(String id) async {
+    final noneSent = _noneSent;
     final json = await ref
         .read(apiClientProvider)
         .post('/api/v1/coach/invited_students/$id/sent');
+    if (!ref.mounted) return;
     state = AsyncData(InviteList.fromJson(json));
+    // The first one sent finishes the set-up path's Invite step.
+    if (noneSent) setupChanged(ref);
   }
 
   Future<void> remove(String id) async {
@@ -92,6 +99,7 @@ class InviteController extends AsyncNotifier<InviteList> {
         sentCount: list.students.where((s) => s.id != id && s.sent).length,
       ),
     );
+    if (_noneSent) setupChanged(ref);
   }
 
   /// Changes the booking page address; answers the new page. Throws an
@@ -123,6 +131,7 @@ class InviteScreen extends ConsumerStatefulWidget {
 class _InviteScreenState extends ConsumerState<InviteScreen> {
   final _name = TextEditingController();
   final _mobile = TextEditingController();
+  final _firstRow = GlobalKey();
   bool _adding = false;
   String? _addError;
 
@@ -142,6 +151,16 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     if (_addError != null) setState(() => _addError = null);
   }
 
+  bool get _noneYet =>
+      ref.read(inviteListProvider).value?.students.isEmpty ?? true;
+
+  /// Adding sends nothing, and "Send on WhatsApp" is far below the boxes on
+  /// a phone: the first time, the page goes to it.
+  void _showFirstRow() {
+    FocusScope.of(context).unfocus();
+    bringIntoView(() => _firstRow.currentContext);
+  }
+
   Future<void> _add() async {
     final name = _name.text.trim();
     final mobile = _mobile.text.trim();
@@ -155,6 +174,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final list = ref.read(inviteListProvider.notifier);
+    final first = _noneYet;
     try {
       await keepUntilDone(
         context,
@@ -164,6 +184,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       if (!mounted) return;
       _name.clear();
       _mobile.clear();
+      if (first) _showFirstRow();
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _addError = refusalMessage(e));
@@ -177,6 +198,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final list = ref.read(inviteListProvider.notifier);
     final contacts = ref.read(contactsPickerProvider);
+    final first = _noneYet;
     await keepUntilDone(context, inviteListProvider, () async {
       for (final contact in await contacts.pick()) {
         try {
@@ -191,6 +213,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
         }
       }
     });
+    if (first && mounted && !_noneYet) _showFirstRow();
   }
 
   Future<void> _sendOnWhatsApp(InvitedStudent student) =>
@@ -365,8 +388,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
               style: HiCoachText.label.copyWith(color: c.grey),
             ),
           ),
-          for (final s in students)
+          for (final (i, s) in students.indexed)
             _InviteRow(
+              key: i == 0 ? _firstRow : null,
               student: s,
               onSend: () => _sendOnWhatsApp(s),
               onRemove: () => _change((list, _) => list.remove(s.id)),
@@ -412,6 +436,8 @@ class _BookingPageCard extends ConsumerWidget {
               'Students see your free times here and ask you for a lesson.',
               style: HiCoachText.label.copyWith(color: c.grey),
             ),
+          if (page.findCoachLine case final line?)
+            Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
           // Before the coach shares a page nobody can book on.
           if (page.toBook case final toBook?) ...[
             Text(
@@ -578,6 +604,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
 
 class _InviteRow extends StatelessWidget {
   const _InviteRow({
+    super.key,
     required this.student,
     required this.onSend,
     required this.onRemove,

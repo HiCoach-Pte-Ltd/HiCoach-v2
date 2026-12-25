@@ -55,6 +55,7 @@ module Places
   end
 
   def self.answers?
+    PlaceRequestCount.add("suggestions")
     finder.suggest(PROBE, session: nil)
     true
   rescue Unavailable
@@ -73,6 +74,7 @@ module Places
     typed = text.to_s.squish.first(MAX_LETTERS)
     return [] if typed.length < MIN_LETTERS
 
+    PlaceRequestCount.add("suggestions")
     finder.suggest(typed, session: clean_session(session))
   rescue Unavailable
     down!
@@ -109,6 +111,9 @@ module Places
   def self.line(record) = words(record.location_name, record.location_detail)
   def self.words(name, detail) = [ name.presence, detail.presence ].compact.join(" · ").presence
 
+  # Said of a lesson with no place, to the coach and the student.
+  NONE_YET = "No place agreed yet".freeze
+
   # Google's own link format (developers.google.com/maps/documentation/urls): the words to search
   # for and, so the right place opens, Google's id for it. It needs no key and costs nothing.
   def self.maps_url(record)
@@ -121,6 +126,7 @@ module Places
 
   # Google sometimes answers with a newer id for the same place; the row keeps the id it was found by.
   def self.fetch!(place, google_place_id, session:, now:)
+    PlaceRequestCount.add("look_ups")
     details = finder.details(google_place_id, session: session)
     place ||= Place.find_or_initialize_by(google_place_id: google_place_id)
     place.update!(address: details.address, latitude: details.latitude, longitude: details.longitude,

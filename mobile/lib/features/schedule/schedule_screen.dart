@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/last_updated_strip.dart';
@@ -122,6 +123,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   savedAt: since,
                   now: ref.watch(clockProvider)(),
                 ),
+            if (singaporeTimeLine(ref) case final line?)
+              _underTitle(context, line),
           ],
         ),
         page: RefreshIndicator(
@@ -195,6 +198,21 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       onMore: () => ref.read(lessonListProvider(kind).notifier).loadMore(),
     ),
   );
+}
+
+/// [line] on the page under the dark area, where that has its title.
+Widget _underTitle(BuildContext context, Widget line) {
+  final row = Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(
+      HiCoachShape.space20,
+      HiCoachShape.space12,
+      HiCoachShape.space20,
+      0,
+    ),
+    child: line,
+  );
+  return HcLayout.wideOf(context) ? row : _column(row);
 }
 
 /// Holds [child] to 720 wide, centred, on a screen wider than that.

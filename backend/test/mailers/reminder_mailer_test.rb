@@ -221,7 +221,7 @@ class ReminderMailerTest < ActionMailer::TestCase
 
     GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_place_lost", weekly_ended: false, taken_cents: 6000)
-    assert_includes words(mail), "so the place is given up. But S$60 was taken from your card for it. HiCoach is sorting it out."
+    assert_includes words(mail), "so the place is given up. But S$60 was taken from your card for it. HiCoach is sorting it out. See the class: https://hicoach.app/g/"
     assert_not_includes words(mail), "Nothing was charged"
     assert_not_includes words(mail), "join again"
 
@@ -256,8 +256,8 @@ class ReminderMailerTest < ActionMailer::TestCase
       end
       words(ActionMailer::Base.deliveries.last)
     end
-    assert_includes written.first, "Your card was declined, so S$180 for January isn't paid. It's for Chloe's place in Beginners' clinic with Daniel, every Wednesday."
-    assert_includes written.first, "Pay it by Tue 5 Jan, 8:00 am, or the place is given up."
+    assert_includes written.first, "Your card was declined, so S$180 for January isn't paid. " \
+                                   "Pay it by Tue 5 Jan, 8:00 am, or Chloe's place in Beginners' clinic with Daniel, every Wednesday, is given up."
     assert_includes written.first, "https://hicoach.app/account/pay/month/#{month.id}"
     assert_includes written.last, "January wasn't paid for in time, so Chloe's place in Beginners' clinic with Daniel is given up."
   end

@@ -28,6 +28,17 @@ module Coach
                        location_name: place&.address || "The usual court", **attributes)
     end
 
+    test "two students of one name say when their last lesson was, by how far and by the hour" do
+      learners(:priya).update!(name: "Alex Tan")
+      lesson("2026-12-07 15:00", @kallang, learner: :alex)
+      lesson("2026-12-08 15:00", @kallang, learner: :priya)
+      page = travel(distances: { [ @home, @kallang ] => 9_000 })
+      assert_equal [ "1 lesson · last lesson Mon 7 Dec", "1 lesson · last lesson Tue 8 Dec" ], page[:distance][:rows].map { _1[:note] }.sort
+      hours = page[:hourly][:students]
+      assert_equal [ "1 h taught, 15 min travel · last lesson Mon 7 Dec", "1 h taught, 15 min travel · last lesson Tue 8 Dec" ], hours.map { _1[:note] }.sort
+      assert_not hours.first.key?(:learner_id)
+    end
+
     test "each trip is from the lesson before, or from the start when that ended over an hour earlier" do
       lesson("2026-12-07 09:00", @kallang, learner: :priya)
       lesson("2026-12-07 10:30", @east)

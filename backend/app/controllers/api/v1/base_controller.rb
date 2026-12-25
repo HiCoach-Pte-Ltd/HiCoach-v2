@@ -12,9 +12,9 @@ module Api
       # What somebody whose sign-in has run out reads on the app's sign-in screen: after 30 days without use, or at
       # the end of the token itself. Recommended: Claude's choice, 23 Dec 2026.
       NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and " \
-                 "to get notices on your phone.".freeze
+                 "to get notifications on your phone.".freeze
       RAN_OUT = "You were signed out, because it has been a long time since you signed in. Sign in again to carry on and " \
-                "to get notices on your phone.".freeze
+                "to get notifications on your phone.".freeze
       # The other phones after a new password: often two parents share one login. Recommended: Claude's choice, 24 Dec 2026.
       NEW_PASSWORD = "Your password was changed, so you were signed out here. Sign in again with the new password.".freeze
 

@@ -5,7 +5,7 @@ module Coach
   #
   # call gives nil while payments are off or nothing is paid by card (the screen then keeps its
   # projection), else:
-  # - state: a LessonDetailLines.payment state (:waiting, :open, :held, :taken, :taken_waiting,
+  # - state: a LessonDetailLines.payment state (:waiting, :open, :to_pay, :held, :taken, :taken_waiting,
   #   :charging, :charged, :unpaid, :paid_to_hicoach, :paid_to_you, :not_charged, :checking).
   # - cents: the amount the line names; nil for a line that names the lesson's price or no amount.
   # - note: a LessonDetailLines.payment_note kind, with at for the ones that name a time and
@@ -135,12 +135,15 @@ module Coach
         return Money.new(state: :held, cents: held.amount_cents, note: (:held_more if more), note_cents: @payment.card_cents)
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
-      return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
+      if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
+        note = at_once_note
+        return Money.new(state: note == :goes_ahead_no_card ? :to_pay : :open, note: note)
+      end
       if waits_for_card?
-        return Money.new(state: :open, note: :no_card_yet, at: Payments::PlaceHold.deadline(@lesson))
+        return Money.new(state: :to_pay, note: :no_card_yet, at: Payments::PlaceHold.deadline(@lesson))
       end
       # Booked before payments were on, by someone who has never saved a card: left as it is.
-      return Money.new(state: :open, note: :no_card) if Payments::PlaceHold.left_alone?(@lesson)
+      return Money.new(state: :to_pay, note: :no_card) if Payments::PlaceHold.left_alone?(@lesson)
 
       deadline = Payments::PlaceHold.deadline(@lesson)
       if @lesson.lost_hold

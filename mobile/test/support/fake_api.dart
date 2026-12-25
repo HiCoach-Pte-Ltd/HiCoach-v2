@@ -275,6 +275,10 @@ class TestApp {
   /// The app clock, for a test that moves it.
   final DateTime Function()? clock;
 
+  /// How far the phone's own time zone is from UTC. Singapore's, wherever the
+  /// tests run.
+  Duration phoneOffset = const Duration(hours: 8);
+
   /// Runs the app as the browser build.
   final bool web;
 
@@ -315,6 +319,7 @@ class TestApp {
       phoneClockProvider.overrideWithValue(
         clock ?? (now == null ? _afterAQuarter() : () => now!),
       ),
+      phoneOffsetProvider.overrideWithValue(() => phoneOffset),
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
       isAndroidProvider.overrideWithValue(android),

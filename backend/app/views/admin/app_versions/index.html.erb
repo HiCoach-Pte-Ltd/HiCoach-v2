@@ -3,6 +3,7 @@
 <p class="admin-hint">A phone whose HiCoach is older than the oldest version allowed sees "Update HiCoach" with a
   button to the store, and can't use the app until it updates. Raise it only after the newer version is in the store.
   Leave it empty to allow every version.</p>
+<p class="admin-hint">To undo it, empty the box and press Save. Each phone can use HiCoach again the next time it is opened.</p>
 <p class="admin-hint">The line on top of the app is for telling people that something isn't working and what to do instead. It shows on
   every screen, before signing in too. People can close it; it is back the next time the app starts. Nothing is switched off by it.</p>
 
@@ -10,7 +11,10 @@
   <section class="admin-card" aria-labelledby="versions-<%= row[:platform] %>">
     <h2 class="admin-subtitle" id="versions-<%= row[:platform] %>"><%= row[:phones] %></h2>
     <%= form_with url: admin_app_version_path(row[:platform]), method: :patch, class: "admin-inline-form",
-                  data: { ask: "Change the oldest version allowed for #{row[:phones]} to {version}? Older phones must update before they can use HiCoach.",
+                  data: { ask: "Change the oldest version allowed for #{row[:phones]} to {version}?\n\n#{row[:phones]} signed in now: #{row[:in_use].sum(&:last)}\n" \
+                               "With {version} or newer: [newer]\nStopped until they update: [older]\n\n" \
+                               "Press OK only if {version} is in #{row[:store]} for everyone.",
+                          phones: row[:in_use].to_h { |version, phones| [ version.to_s, phones ] }.to_json,
                           ask_empty: "Let #{row[:phones]} on every version use HiCoach?" } do %>
       <%= hidden_field_tag :seen, seen(row[:oldest]), id: nil %>
       <label class="admin-field">

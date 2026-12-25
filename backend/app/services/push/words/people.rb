@@ -38,7 +38,8 @@ module Push
         lines += holiday_classes
         return if lines.empty? || holiday_coach.nil?
 
-        [ lines.one? && weeks.size < 2 ? "A lesson with #{holiday_coach} is cancelled" : "Lessons with #{holiday_coach} are cancelled", lines.join(" "), "/my/lessons" ]
+        what = lessons.empty? && weeks.empty? ? "class" : "lesson"
+        [ lines.one? && weeks.size < 2 ? "A #{what} with #{holiday_coach} is cancelled" : "#{what.pluralize.capitalize} with #{holiday_coach} are cancelled", lines.join(" "), "/my/lessons" ]
       end
 
       def still_skipped(weeks)
@@ -65,10 +66,14 @@ module Push
               .select { days.nil? || days.include?(_1.starts_at.in_time_zone.to_date) }
       end
 
-      # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
+      # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both. The email says
+      # nothing once every lesson that was back on is cancelled again.
       def coach_holiday_removed
         coach = holiday_coach or return
-        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line, back_paid_line ].compact_blank.join(" "),
+        days = holiday_dates_line
+        return if @hours && days.blank?
+
+        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", days, back_paid_line ].compact_blank.join(" "),
           "/my/lessons" ]
       end
 
@@ -82,9 +87,9 @@ module Push
           "/my/lessons" ]
       end
 
-      # How the lessons that are back on are paid, for the one who pays.
+      # How the lessons that are back on are paid, for the one who pays. Not one that is cancelled again since.
       def back_paid_line
-        lessons = Lesson.where(id: Array(@data["back_lessons"]), payer: user).order(:starts_at).to_a unless coach?
+        lessons = Lesson.where(id: Array(@data["back_lessons"]), payer: user, status: "confirmed").order(:starts_at).to_a unless coach?
         ::Lessons::Payment.paid_with_line(lessons, now: Time.current) if lessons.present?
       end
 

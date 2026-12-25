@@ -36,12 +36,12 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
 
   test "declined, and no answer in time" do
     mails = emails { Requests::DeclineBooking.new(coach, lessons(:james_wu_request), now: Time.current).call }
-    assert_equal [ "Lesson not booked" ], mails.map(&:subject)
+    assert_equal [ "Lesson on Tue 15 Dec not booked" ], mails.map(&:subject)
     assert_includes words(mails.first), "Daniel couldn't take your lesson on Tue 15 Dec, 6:00 pm. Nothing is charged."
 
     travel_to t("2026-12-15 17:59")
     mails = emails(to: users(:priya)) { Requests::Lapse.new(now: Time.current).call }
-    assert_equal [ "Lesson not booked" ], mails.map(&:subject)
+    assert_equal [ "Lesson on Tue 15 Dec not booked" ], mails.map(&:subject)
     assert_includes words(mails.first), "Daniel didn't answer in time"
   end
 
@@ -80,7 +80,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
       Reschedules::Answer.new(request, by: by == marcus ? users(:daniel) : marcus, accept: true, now: Time.current).call
     end
     mails = emails(to: marcus) { ask.(marcus, "2026-12-21") }
-    assert_equal [ "Lesson moved" ], mails.map(&:subject)
+    assert_equal [ "Lesson moved to Mon 21 Dec" ], mails.map(&:subject)
     assert_includes words(mails.first), "Daniel accepted the new time for your lesson: Mon 21 Dec, 10:00 am."
 
     assert_empty(emails(to: users(:daniel)) { ask.(users(:daniel), "2026-12-22") })
@@ -115,7 +115,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
 
   # Staff's change has an email of its own (Emails::Moved): the others.
   def besides_the_change(mails)
-    change, others = mails.partition { _1.subject == "Lesson changed by HiCoach" }
+    change, others = mails.partition { _1.subject.match?(/\ALesson on .* changed\z/) }
     assert_equal 1, change.size
     others
   end
@@ -126,7 +126,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
   end
 
   test "an accepted move is emailed when nothing changed since, and a second one alone" do
-    assert_equal [ "Lesson moved" ], after_the_push(marcus, -> { }) { answer("2026-12-21") }.map(&:subject)
+    assert_equal [ "Lesson moved to Mon 21 Dec" ], after_the_push(marcus, -> { }) { answer("2026-12-21") }.map(&:subject)
     mails = after_the_push(marcus, -> { travel(1.minute); answer("2026-12-23") }) { answer("2026-12-22") }
     assert_equal 1, mails.size
     assert_includes words(mails.first), "Wed 23 Dec, 10:00 am"

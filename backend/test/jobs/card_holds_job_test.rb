@@ -242,12 +242,12 @@ class CardHoldsJobTest < ActiveJob::TestCase
       about = "Tue 15 Dec, 10:00 am is cancelled. Nothing was charged."
       said = ->(user) { Notification.find_by!(lesson: booked, user: user, kind: "lesson_hold_failed").body }
       assert_includes said.(sarah), "The payment couldn't be approved while HiCoach was closed, so your lesson with Daniel on #{about}"
-      assert_includes said.(users(:daniel)), "Sarah's payment couldn't be approved while HiCoach was closed, so the lesson with Sarah Koh on #{about}"
+      assert_includes said.(users(:daniel)), "Sarah's payment couldn't be approved while HiCoach was closed, so the lesson with Sarah on #{about}"
       assert_equal "This lesson was cancelled because the payment couldn't be approved while HiCoach was closed. Nothing is charged.",
                    Student::LessonPage.new(booked, sarah, now: day_before + 13.hours).intro
       assert_equal "The lesson was cancelled because the payment couldn't be approved while HiCoach was closed.",
                    Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before + 13.hours).call.dig(:payment, :note)
-      assert_equal "The payment couldn't be approved while HiCoach was closed", Student::PaymentLine.new(booked, sarah).short
+      assert_equal "Cancelled. The payment couldn't be approved while HiCoach was closed", Student::PaymentLine.new(booked, sarah).short
       assert_equal "the money couldn't be held on the card: the payment couldn't be approved while HiCoach was closed",
                    Admin::Reasons.cancelled("failed_hold", booked.cancellation.detail)
     end

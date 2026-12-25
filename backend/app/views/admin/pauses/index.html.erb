@@ -18,7 +18,7 @@
       <p class="admin-note">No account has <%= unknown.to_sentence(two_words_connector: " or ", last_word_connector: " or ") %>. Check the spelling, unless they are about to join with it.</p>
     <% end %>
     <% if @approver %>
-      <%= button_to "Open HiCoach", admin_pause_path("standing"), method: :delete, class: "admin-button",
+      <%= button_to "Open HiCoach", admin_pause_path("standing"), method: :delete, params: { seen: Admin::Pauses.seen(@pause) }, class: "admin-button",
                     form: { onsubmit: "return confirm('Open HiCoach to everybody now?')" } %>
     <% end %>
   <% else %>
@@ -29,7 +29,8 @@
 <% if @approver %>
   <section class="admin-card" aria-labelledby="pause-form">
     <h2 class="admin-subtitle" id="pause-form"><%= @pause ? "Change how it is closed" : "Close it" %></h2>
-    <%= form_with url: admin_pauses_path, class: "admin-stack-form",
+    <%# seen is in the address: what was typed on an older page is then not put back into this form (admin/shared/_keep_typed). %>
+    <%= form_with url: admin_pauses_path(seen: Admin::Pauses.seen(@pause)), class: "admin-stack-form",
                   html: { onsubmit: "return #{'!this.cards_stopped.checked || ' if @pause}confirm(#{"'Close HiCoach now? Nobody can book, buy or save a card until you open it again.' + " unless @pause}(this.cards_stopped.checked ? '#{"\\n\\n" unless @pause}Hold and charge no card? #{j @waiting}' : ''))" } do %>
       <label class="admin-field">
         <span class="admin-label">Why (only staff see this)</span>

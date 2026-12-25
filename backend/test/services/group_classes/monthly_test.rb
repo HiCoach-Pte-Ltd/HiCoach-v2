@@ -608,7 +608,7 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       end
       notice = Notification.where(kind: "refund_failed").sole
       assert_equal [ users(:marcus), "Refund didn't go through",
-                     "S$36 of what you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.",
+                     "S$36 of what you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card. HiCoach sorts that out.",
                      "/my/classes/#{week("2026-12-23").id}" ],
                    [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
       by_hand = CardRefund.sole.tap { _1.update!(status: "failed", failure_reason: "S$20 #{CardRefund::BACK_BY_HAND}, so this wasn't sent") }
@@ -635,7 +635,7 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       fake.refuse_refund = true
       CardRefundsJob.perform_now
       notice = Notification.where(kind: "refund_failed").sole
-      assert_equal [ users(:marcus), "The S$108 you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.", "/my/home" ],
+      assert_equal [ users(:marcus), "The S$108 you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card. HiCoach sorts that out.", "/my/home" ],
                    [ notice.user, notice.body, Push::Words.for(notice).address ]
     end
   end

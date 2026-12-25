@@ -103,6 +103,7 @@
         window.addEventListener("storage", function (e) { if (e.key === "signed-out") forget(); });
       })();
     </script>
+    <%= render "web/shared/times_script" %>
     <%= render "web/shared/busy_script" %>
     <%= render "web/shared/answer_script" if flash.any? || response.status == 422 || content_for?(:answer) %>
   </body>

@@ -7,13 +7,16 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
@@ -206,6 +209,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               if (lesson.notice case final notice?) StudentNotice(notice),
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
+              ?singaporeTimeLine(ref),
               // The button opens the app's approval screen, under the last
               // alert, as hicoach.app has one under each. It is the Emerald
               // button only while the screen has no other: the calendar
@@ -223,7 +227,10 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   onTap: _approve,
                 ),
               for (final line in lesson.lines)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (lesson.otherTimes case (:final label, :final address)?)
                 FilledButton(
                   onPressed: () => context.push(address),
@@ -607,10 +614,15 @@ class StudentPageBand extends StatelessWidget {
     this.when,
     this.about,
     this.back = Routes.studentLessons,
+    this.told = false,
   });
 
   final Widget? status;
   final String? when;
+
+  /// A screen reader says [when] by itself as it changes, where it is the
+  /// answer to a button lower down: "Your package is bought".
+  final bool told;
   final String? about;
 
   /// Where Back goes when there is nothing to pop to.
@@ -653,17 +665,19 @@ class StudentPageBand extends StatelessWidget {
           if (when case final heading?) ...[
             const SizedBox(height: HiCoachShape.space8),
             Semantics(
-              header: true,
-              child: HcWholeWords(
-                heading,
-                style: HiCoachText.title1.copyWith(color: c.paper),
+              liveRegion: told,
+              child: HcPageName(
+                child: HcWholeWords(
+                  SgFormat.wholeTimes(heading),
+                  style: HiCoachText.title1.copyWith(color: c.paper),
+                ),
               ),
             ),
           ],
           if (about case final about?) ...[
             const SizedBox(height: HiCoachShape.space4),
             Text(
-              about,
+              SgFormat.wholeTimes(about),
               style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
             ),
           ],
@@ -712,7 +726,10 @@ class _Alert extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
-            Text(text, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            Text(
+              SgFormat.wholeTimes(text),
+              style: HiCoachText.label.copyWith(color: c.amberDeep),
+            ),
             if (button != null)
               primary
                   ? FilledButton(onPressed: () => onTap(button), child: label)
@@ -777,7 +794,12 @@ class StudentFact extends ConsumerWidget {
                     Row(
                       children: [
                         if (url != null) pin,
-                        Expanded(child: Text(fact.value, style: words)),
+                        Expanded(
+                          child: Text(
+                            SgFormat.wholeTimes(fact.value),
+                            style: words,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -799,7 +821,7 @@ class StudentFact extends ConsumerWidget {
                                 alignment: PlaceholderAlignment.middle,
                                 child: pin,
                               ),
-                            TextSpan(text: fact.value),
+                            TextSpan(text: SgFormat.wholeTimes(fact.value)),
                           ],
                         ),
                         textAlign: TextAlign.end,

@@ -94,15 +94,16 @@ module Student
       assert_equal PackageLink.where(payer: @user).sort_by { _1.coach_profile.user.name }.map { "/p/#{_1.display_code}" }, paths
     end
 
-    # What a renewal is decided by is asked for each package, as before a card is charged (Packages::Renew): 8 queries,
+    # What a renewal is decided by is asked for each package, as before a card is charged (Packages::Renew): 10 queries,
     # and one more in its last hour, for the weekly lessons that could book it.
-    # A request answers all but one from memory: the fee in force (3 times), a stop on booking and the card (twice each).
+    # A request answers all but one from memory: the fee in force (3 times), a stop on booking, the card and
+    # whether renewals are on (RenewalSwitch; twice each).
     # The one is whether the account is shut, read from the database every time on purpose
-    # (Identity::Access.refused_now?). Home's link to the page needs only the fee.
+    # (Identity::Access.refused_now?). Home's link to the page needs only the fee and the switch.
     test "more packages that renew ask only what each renewal is decided by" do
       with_payments do
         grown = growth({ app: app_home, packages: packages }) { |n| package(coach(n), auto_renew: true) }
-        assert_equal({ app: 3, packages: 3 * 9 }, grown)
+        assert_equal({ app: 3 * 2, packages: 3 * 11 }, grown)
       end
       lines = App::PackagesScreen.new(@user, now: now).call[:coaches].flat_map { _1[:packages] }.map { _1[:line] }
       assert_equal [ "Your 10 hours of tennis renews automatically." ] * 5, lines

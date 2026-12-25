@@ -103,11 +103,13 @@
     <% if user == current_staff %>
       <p class="admin-hint">This is your own account. Another staff member can remove it, not you.</p>
     <% elsif approver %>
+      <% booked = SwitchedOff::Booked.new(user, now: now) unless Identity::Access.refused?(user) %>
       <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?), plan.left_line,
-                  (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
+                  booked&.line ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
-                    data: { ask: [ "Remove #{user.name}?", will.presence, ("Money sent back can't be taken back." if plan.cents.positive?) ].compact.join(" ") } do %>
+                    data: { ask: [ "Remove #{user.name}?", will.presence, ("What is cancelled doesn't come back." if booked && !booked.none?), ("Money sent back can't be taken back." if plan.cents.positive?) ].compact.join(" ") } do %>
         <input type="hidden" name="cents" value="<%= plan.cents %>">
+        <% if booked %><input type="hidden" name="booked" value="<%= booked.shown %>"><% end %>
         <label class="admin-field">
           <span class="admin-label">Why remove this coach?</span>
           <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">

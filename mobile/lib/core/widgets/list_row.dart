@@ -20,6 +20,7 @@ class HcListRow extends StatelessWidget {
     required this.title,
     this.sub,
     this.onTap,
+    this.expanded,
     this.action,
     this.trailing,
   }) : assert(icon != null || lead != null);
@@ -33,6 +34,9 @@ class HcListRow extends StatelessWidget {
   final String title;
   final String? sub;
   final VoidCallback? onTap;
+
+  /// For a row that a tap opens and shuts: whether it is open.
+  final bool? expanded;
 
   /// A button at the end of the row ("Change"). With large text it goes under
   /// the words when both don't fit, so the words stay large.
@@ -64,6 +68,7 @@ class HcListRow extends StatelessWidget {
         inBuilder: true,
         container: true,
         button: onTap != null,
+        expanded: expanded,
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),

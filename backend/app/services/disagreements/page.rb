@@ -197,8 +197,11 @@ module Disagreements
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for #{about_from(payer)} any more." if let_go?),
         (part_let_go(yours ? "You" : payer_name) if part_let_go?),
         ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
-        ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+        (taken_back(taken) if taken.positive?) ].compact
     end
+
+    # "HiCoach takes back the 0.5 credits refunded for this lesson earlier."
+    def taken_back(minutes) = "HiCoach takes back the #{Credits::Said.to_come(minutes)} refunded for this lesson earlier."
 
     # Nobody books a coach whose account is switched off or closed (Identity::Access.bookable?), or with the credit of a
     # payer whose own is: the other parent reads this then.
@@ -222,7 +225,7 @@ module Disagreements
         cover_for_coach,
         (let_go_for_coach if let_go? || part_let_go?),
         (credit_for_coach(credit) if credit.positive?),
-        ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+        (taken_back(taken) if taken.positive?) ].compact
     end
 
     # It doesn't say why no new lesson comes when the payer's account is switched off or closed.

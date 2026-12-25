@@ -67,7 +67,8 @@ module EmailCodes
 
   # True when this is the live code for the address and purpose. A code that is redeemed is gone;
   # a wrong try counts against it. Whatever was copied along with the digits doesn't count. Inside a caller's
-  # transaction, a rollback undoes both.
+  # transaction, a rollback undoes both. With a block, a right code is redeemed only when the block says so: otherwise it
+  # stays good, and the try counts like a wrong one.
   def self.redeem(email, code, purpose:, now: Time.current)
     email = normal(email)
     code = code.gsub(/\D/, "")
@@ -75,7 +76,7 @@ module EmailCodes
       row = EmailCode.lock.find_by(purpose: purpose, email: email)
       next false unless row && row.expires_at > now && row.wrong_tries < WRONG_TRIES
 
-      if ActiveSupport::SecurityUtils.secure_compare(row.code_digest, digest(purpose, email, code))
+      if ActiveSupport::SecurityUtils.secure_compare(row.code_digest, digest(purpose, email, code)) && (!block_given? || yield)
         row.destroy!
         true
       else

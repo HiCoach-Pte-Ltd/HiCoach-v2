@@ -40,7 +40,9 @@ module Coach
     # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
     # earlier: Payments::TakenEarly.earlier_line, said last.
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
-    # six more states, and card_cents is the amount really held, charged or owed:
+    # seven more states, and card_cents is the amount really held, charged or owed:
+    # - to_pay:      "S$80 to pay", "1 h of credit reserved, S$40 to pay": there is no saved card to name, and the note says
+    #                what happens without one
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
     #                (the hold's own amount: more than the card's part when credit came after it,
     #                and the note then says what is taken: payment_note, :held_more)
@@ -65,6 +67,7 @@ module Coach
       case state
       when :waiting then [ ("#{credits} once #{payer} accepts" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
+      when :to_pay then reserved_line(credits, "#{card} to pay", card, payer, payment.credit_minutes)
       when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
       when :taken then paid_line(reserved_line(credits, "#{card} charged to #{payer}'s card", card, payer, payment.credit_minutes), nil, given, earlier)
       when :taken_waiting then paid_line(("#{credits} once #{payer} accepts" if credits), "#{card} charged to #{payer}'s card", given, earlier)
@@ -310,6 +313,14 @@ module Coach
       Copy.sentences("#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less.")
     end
 
+    # Before the coach gives anything: the payer's account is shut. Nil while it is open.
+    def self.waiver_to_shut(user, payer:)
+      return unless Identity::Access.refused?(user)
+
+      then_what = " until the account is on again" unless Identity::Access.closed?(user)
+      "#{payer}'s account is #{Identity::Access.shut_how(user)}, so credit you give back here can't be booked with#{then_what}."
+    end
+
     def self.waiver_with_the_bank(payer:, refunded: false)
       return "HiCoach refunded #{payer}'s payment for this lesson, so you can't change the credit you gave back." if refunded
 
@@ -340,8 +351,8 @@ module Coach
 
     # A student's weather report waiting for the coach (spec, 10 Dec 2026): what agreeing does, and
     # until when the coach can answer. "Lisa reported that weather stopped play at 10:20 am: 30 min
-    # played. If you agree, Lisa gets 30 min of credit back." Before the start: "Lisa asks you to
-    # cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit
+    # played. If you agree, Lisa gets 30 min of credit back. Your earnings for this lesson don't change."
+    # Before the start: "Lisa asks you to cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit
     # back, as when you cancel for weather." Agreed to once it has started, the lesson isn't cancelled: none of it
     # counts as played (Weather::AnswerStudentReport).
     def self.student_weather(report, payer:, now:)
@@ -349,8 +360,8 @@ module Coach
       who = Copy.first_name(report.reported_by.name)
       free = Cancellations::Rules.free?(lesson)
       if report.before_start? && now >= lesson.starts_at
-        back = free ? "" : ", and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back"
-        "#{who} asked before the lesson to cancel it for the weather. If you agree, none of it counts as played#{back}."
+        line = "#{who} asked before the lesson to cancel it for the weather. If you agree, none of it counts as played"
+        free ? "#{line}." : "#{line}, and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back. #{EARNINGS_UNCHANGED}"
       elsif report.before_start?
         back = free ? "" : " and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back, as when you cancel for weather"
         "#{who} asks you to cancel for the weather. If you agree, the lesson is cancelled#{back}."
@@ -359,7 +370,7 @@ module Coach
         back = free ? 0 : lesson.duration_minutes - played
         line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}" \
                "#{Weather.played_words(played, lesson.duration_minutes - played)}"
-        back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back." : line
+        back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back. #{EARNINGS_UNCHANGED}" : line
       end
     end
 
@@ -426,11 +437,11 @@ module Coach
     # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
     # amount that gives back the whole lesson with the weather credit says so.
     # Once an amount is given the stepper changes it: that amount has no button, the others "Change to".
-    def self.waiver_option(minutes, payer:, current_minutes: nil, floor: nil, whole_late_cancellation: false, whole_weather: false)
+    def self.waiver_option(minutes, payer:, current_minutes: nil, floor: nil, shut: nil, whole_late_cancellation: false, whole_weather: false)
       label = Copy.duration(minutes)
       change = current_minutes ? { button: (minutes == current_minutes ? nil : "Change to #{label}") } : {}
       option = waiver_option_lines(minutes, label, payer: payer, whole_late_cancellation: whole_late_cancellation, whole_weather: whole_weather)
-      option.merge(change).merge(lines: option[:lines] + [ floor ].compact)
+      option.merge(change).merge(lines: option[:lines] + [ shut, floor ].compact)
     end
 
     def self.waiver_option_lines(minutes, label, payer:, whole_late_cancellation:, whole_weather:)

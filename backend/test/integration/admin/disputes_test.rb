@@ -22,6 +22,16 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     dispute
   end
 
+  # The end of a table this wide is out of sight on a computer.
+  test "where a dispute stands is beside the day to answer it by" do
+    disputed
+    sign_in_staff
+    travel_to(t("2026-12-12 09:00")) { get admin_disputes_path }
+    table = css_select("[aria-label='Open disputes'] table").first
+    assert_equal [ "What was paid for", "Answer by", "Where it stands" ], table.css("thead th").first(3).map(&:text)
+    assert_includes table.css("tbody tr").first.css("td")[2].text, "Needs HiCoach's answer"
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_disputes_path
     assert_redirected_to admin_sign_in_path
@@ -132,6 +142,9 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
     get admin_disputes_path
     assert_select "form[action=?] button", no_refund_admin_dispute_path(dispute), text: "No refund was made"
+    assert_equal "No refund was made to Sarah Koh for the enquiry about S$80? Look in Airwallex's web app first. Then this doesn't count as waiting any more. " \
+                 "A refund made later can still be recorded. If the coach is removed, HiCoach asks again before the last payout.",
+                 css_select("form[action='#{no_refund_admin_dispute_path(dispute)}']").sole["data-ask"]
     post no_refund_admin_dispute_path(dispute)
     assert_equal "Noted. This doesn't count as waiting any more.", flash[:notice]
     get admin_disputes_path

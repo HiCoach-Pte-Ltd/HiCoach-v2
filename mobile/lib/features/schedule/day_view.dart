@@ -214,10 +214,15 @@ class _WeekStepper extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Text(
-            dayRange(monday, addDays(monday, 6)),
-            textAlign: TextAlign.center,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          // Said when the arrows change it.
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              dayRange(monday, addDays(monday, 6)),
+              textAlign: TextAlign.center,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
           ),
         ),
         IconButton(

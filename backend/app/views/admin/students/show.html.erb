@@ -22,7 +22,7 @@
     <p>At the next sign-in HiCoach asks for a parent, who takes this account over. <%= user.name %> then becomes a student under it.</p>
     <p class="admin-hint">If the birth date in the old app is wrong and they are 18 or over, stop the question here.</p>
     <%= button_to "They are 18 or over", parent_question_admin_student_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form: { data: { ask: "Is #{user.name} 18 or over? HiCoach stops asking for a parent, and they keep their own sign-in." } } %>
+                  form: { data: { ask: "Is #{user.name} 18 or over? HiCoach stops asking for a parent, and they keep their own sign-in. It can't be undone." } } %>
   </section>
 <% end %>
 

@@ -91,7 +91,7 @@ class HistoryPage {
   );
 }
 
-/// One finished lesson or group class and what happened: "S$76.28 earned", "Rained off"...
+/// One finished lesson or group class and what happened: "S$76.28 earned", "Cancelled for weather"...
 class HistoryRow {
   const HistoryRow({
     required this.id,

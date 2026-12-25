@@ -24,6 +24,12 @@ class CoachBriefingApiTest < ActionDispatch::IntegrationTest
                  body["items"].map { _1.values_at("kind", "id", "time") }
   end
 
+  test "a lesson with no place says that none is agreed yet" do
+    lessons(:alex_next_sunday).update_columns(location_name: nil, location_detail: nil)
+    get_briefing
+    assert_equal [ false, true ], response.parsed_body["items"].map { _1["place"] == "No place agreed yet" }
+  end
+
   test "a group class names its title, and a cancelled lesson isn't listed" do
     group_class = travel_to(t("2026-12-10 10:00")) do
       made = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-13 12:00"),

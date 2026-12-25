@@ -189,7 +189,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
 
     travel_to(t("2026-12-12 10:00")) { post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" } }
     assert_redirected_to admin_student_path(lisa, anchor: "account")
-    assert_equal "Lisa Moh's account is switched off.", flash[:notice]
+    assert_equal "Lisa Moh's account is switched off. This cancelled 3 upcoming lessons and ended 1 weekly lesson.", flash[:notice]
     assert_nil flash[:alert]
     assert off?(lisa)
     assert_empty Notification.where(user: lisa)
@@ -231,7 +231,10 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_coach_path(coach_profiles(:daniel))
     assert_select "section#account p", line
-    assert_select "section#account form", 0
+    assert_select "section#account button", "Sign out on every phone"
+    assert_select "section#account button", { text: "Switch off the account", count: 0 }
+    post sign_out_admin_account_switch_path(daniel)
+    assert_equal "Daniel Reyes is signed out on every phone. Nothing was cancelled.", flash[:notice]
     post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
     assert_equal line, flash[:alert]
     assert_not off?(daniel)
@@ -276,7 +279,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
 
     post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
     assert_redirected_to admin_student_path(lisa, anchor: "account")
-    assert_equal "Lisa Moh's account is switched off. Some of its bookings couldn't be cancelled just now. " \
+    assert_equal "Lisa Moh's account is switched off. This cancelled 3 upcoming lessons and ended 1 weekly lesson. Some of its bookings couldn't be cancelled just now. " \
                  "HiCoach keeps trying; look again in a few minutes.", flash[:alert]
     assert_nil flash[:notice]
     assert off?(lisa)
@@ -382,13 +385,30 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_equal [ 401, "unauthorized" ], [ response.status, response.parsed_body.dig("error", "code") ]
   end
 
+  test "an older page that said fewer lessons switches nothing off, and says what is booked now; one that said more does" do
+    travel_to t("2026-12-12 08:45")
+    sign_in_staff
+    booked = -> { get(admin_student_path(lisa)) && css_select("section#account input[name=booked]").sole["value"] }
+    older = booked.call
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 16:00"), ends_at: t("2026-12-15 17:00"))
+    post admin_account_switch_path(lisa), params: { reason: "Fraud", booked: older }
+    assert_equal "Nothing was done: more is booked than when you opened this page. This cancels 4 upcoming lessons and ends 1 weekly lesson. " \
+                 "Nothing is charged. Check it below, then press again.", flash[:alert]
+    assert_not off?(lisa)
+
+    now = booked.call
+    Lesson.where(payer: lisa).where("starts_at > ?", Time.current).order(:starts_at).last.update_columns(status: "cancelled")
+    post admin_account_switch_path(lisa), params: { reason: "Fraud", booked: now }
+    assert_equal "Lisa Moh's account is switched off. This cancelled 3 upcoming lessons and ended 1 weekly lesson.", flash[:notice]
+  end
+
   test "before staff confirm, the card says in counts what switching off cancels, and afterwards that nothing comes back" do
     # Sat 12 Dec 2026, 8:45 am: Lisa pays for Chloe's Saturday lessons, 3 of them still to come.
     travel_to t("2026-12-12 08:45")
     sign_in_staff
     get admin_student_path(lisa)
     assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
-    assert_select "section#account form[data-ask*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
+    assert_select "section#account form[data-ask*=?]", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged. What is cancelled doesn't come back.", count: 1
     assert_not_includes page, "charged as usual"
     assert_includes page, "Anyone on the other side of a cancelled lesson is told in the app."
     get admin_student_path(users(:james_wong))
@@ -396,6 +416,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_not_includes page, "Anyone on the other side"
 
     post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    assert_equal "Lisa Moh's account is switched off. This cancelled 3 upcoming lessons and ended 1 weekly lesson.", flash[:notice]
     assert_equal [ "cancelled" ], Lesson.where(payer: lisa).where("starts_at > ?", Time.current).pluck(:status).uniq
     assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
 
@@ -481,7 +502,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       assert_select "table#not-charged form[action='#{cover_admin_account_switch_path(lisa)}'] input[name=lesson_id][value='#{taught.id}']", count: 1
       assert_select "table#not-charged button", "HiCoach pays Daniel"
       confirm = css_select("table#not-charged form").sole["data-ask"]
-      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80."
+      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80. Daniel Reyes is told. It can't be undone."
 
       post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
       assert_redirected_to admin_student_path(lisa, anchor: "account")

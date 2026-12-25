@@ -8,15 +8,18 @@ module Acts
     coach_holiday: (ENV["BACK"] ? 0.6 : 0.12), student_holiday: 0.6, change_holiday: (ENV["BACK"] ? 1.5 : 0.25), skip_week: 0.4, make_up: 0.5, withdraw: 2.0, staff_length: 1.2, staff_move: 0.6, edit_place: 0.6, lower_price: 1.5,
     price_change: 0.12, auto_renew: 0.8, card_trouble: 1.0, card_fine: 2.0, card_asks: 0.8, hold_lapses: 1.5, dispute: 0.5, dispute_moves: 1.2, record_refund: 1.5, decide: 3,
     unpaid_buttons: 0.6, left_over: 0.4, refund_again: 0.8, switch_off: 0.06, switch_on: 0.08, close_student: 0.05, take_back: 1.0, report_back: 0.3,
-    hold_payout: 0.15, change_fee: 0.01, twice: 5, extend_credit: 0.1, bank_moves: 0.1
+    hold_payout: 0.15, change_fee: 0.01, twice: 5, extend_credit: 0.3, bank_moves: 0.1
   }.freeze
+
+  # How long after a payment its bank can still ask about it.
+  DISPUTED_FOR = ENV.fetch("DISPUTED_FOR", 60).to_i.days
 
   # A storm: the same people, with what goes wrong far more often.
   STORM = ENV["STORM"].to_f
   # Not cancelling: with 4 times as much of it hardly a lesson was taught, and none was charged.
   STORMY = %i[move propose staff_length staff_move edit_place lower_price lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves record_refund decide disagree coach_disagree
               student_weather coach_weather no_show student_no_show waive twice refund_again unpaid_buttons pay_owed take_back confirmed_by_credit package_with_code buy_package class_weather class_rain class_no_show leave_class join_class join_line auto_renew make_class report_back].freeze
-  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, class_disagree: 40, decide: 9, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["JOBS_OFF"] ? { make_class: 24, join_class: 40, leave_class: 12, card_stops: 16 } : {}).merge(ENV["CLASSES"] ? { make_class: 30, join_class: 70, class_no_show: 90, class_disagree: 60, decide: 25, dispute: ENV["REFUND_FAILS"] ? 10 : 3, dispute_moves: 6 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).merge(ENV["REFUND_LATE"] ? { dispute: 14, dispute_moves: 10, settle_refund: 12, decide: 12, disagree: 10, refund_again: 0.3, left_over: 0.1 } : {}).freeze
+  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, class_disagree: 40, decide: 9, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["JOBS_OFF"] ? { make_class: 24, join_class: 40, leave_class: 12, card_stops: 16 } : {}).merge(ENV["CLASSES"] ? { make_class: 30, join_class: 70, class_no_show: 90, class_disagree: 60, decide: 25, dispute: ENV["REFUND_FAILS"] ? 10 : 3, dispute_moves: 6 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["CLOSERS"] ? { close_student: 2 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).merge(ENV["REFUND_LATE"] ? { dispute: 14, dispute_moves: 10, settle_refund: 12, decide: 12, disagree: 10, refund_again: 0.3, left_over: 0.1 } : {}).freeze
 
   def do_lapse_soon
     p = someone(CardPayment.where(status: "held").where(lesson_id: Lesson.where(status: "confirmed", starts_at: now..(now + 26.hours)).select(:id)).order(:created_at, :id)) or return
@@ -543,7 +546,7 @@ module Acts
   end
 
   def open_classes = GroupClass.where(status: "open").where("starts_at > ?", now).order(:starts_at, :id)
-  def group_params(s) = s.roles.include?("parent") ? { child_names: [ learner(s).name ], child_birth_years: [ 2015 ] } : { myself: true }
+  def group_params(s) = s.roles.include?("parent") ? { child_names: [ learner(s).name ], child_birth_years: [ learner(s).birth_year ] } : { myself: true }
 
   def do_join_class
     c = someone(open_classes) or return
@@ -732,8 +735,8 @@ module Acts
   end
 
   def do_dispute
-    p = someone(CardPayment.where(status: "charged").where("settled_at > ?", now - 60.days).order(:created_at, :id)) unless chance(0.3)
-    p ||= someone(PackagePurchase.paid.where.not(intent_id: nil).where.not(package_id: nil).where("paid_at > ?", now - 60.days).order(:created_at, :id)) or return
+    p = someone(CardPayment.where(status: "charged").where("settled_at > ?", now - DISPUTED_FOR).order(:created_at, :id)) unless chance(0.3)
+    p ||= someone(PackagePurchase.paid.where.not(intent_id: nil).where.not(package_id: nil).where("paid_at > ?", now - DISPUTED_FOR).order(:created_at, :id)) or return
     # Money that HiCoach still holds of a payment, because its refund failed, pays the bank first (M148).
     held = CardPayment.where(status: "charged").order(:created_at, :id).select { |x| still_held(x, now).positive? || (ENV["REFUND_LATE"] && x.card_refunds.any? { _1.under_way? || _1.failed? }) } if ENV["REFUND_FAILS"]
     p = pick(held) if held&.any? && chance(0.7)
@@ -837,9 +840,17 @@ module Acts
     staff("switch on") { Admin::AccountSwitches.on(User.find(id), by: @staff, now: now); @gone.delete(id) }
   end
   def do_close_student
-    s = pick(live_students)
-    a = call(:post, s, "student/account_closure", { confirm: Identity::CloseAccount::WORD })
-    @gone[s.id] = :closed if a.ok?
+    # Most have something outstanding, so a few are asked. Unused credit doesn't stop it: it ends (M60).
+    closers = live_students
+    closers = closers.select { |s| CreditBatch.where(payer_id: s.id).bookable(now.to_date).any? { _1.left_minutes.positive? } } if ENV["CLOSERS"]
+    5.times do
+      s = pick(closers) or return
+      screen = call(:get, s, "student/account_closure", { ends_credit: 1 })
+      next unless screen.ok? && screen.body["confirm"]
+
+      a = call(:post, s, "student/account_closure", { confirm: Identity::CloseAccount::WORD, credit: screen.body.dig("confirm", "credit") }.compact)
+      break @gone[s.id] = :closed if a.ok?
+    end
   end
   def do_change_fee
     return if @fee_changed
@@ -847,7 +858,12 @@ module Acts
     Fee.create!(percent_hundredths: 400, flat_cents: 120, package_flat_cents: 60, package_hour_cents: 45, starts_at: now + 1.day, entered_by: @staff)
     note("the fee changes tomorrow")
   end
-  def do_extend_credit = nil
+  # Mostly credit about to end, up to its last evening: from the day after, the coach has been paid for it.
+  def do_extend_credit
+    ending = CreditBatch.where(payer_id: live_students.map(&:id), expires_on: now.to_date..now.to_date + (chance(0.5) ? 1 : 14)).order(:id).select { _1.left_minutes.positive? }
+    b = pick(ending) or return
+    staff("extend credit") { Admin::ExtendCredit.call(b, to: b.expires_on + 1 + @r.rand(90), reason: "Injured", by: @staff, now: now) }
+  end
   def do_bank_moves
     c = pick(live_coaches) or return
     b = CoachBankAccount.where(coach_profile: c).order(:created_at).last

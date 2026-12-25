@@ -27,6 +27,7 @@
   <% [ flash[:card_paid], flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
+  <%= render "web/shared/singapore_time" %>
 
   <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines, *@page.taken_early_lines, @page.money_back_line ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>
@@ -80,7 +81,7 @@
       <div class="web-notes">
         <div class="web-notes-item web-class-note">
           <p class="web-notes-label">What each student pays</p>
-          <% [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
+          <% [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line, @page.weather_rule_line ].compact.each do |line| %>
             <p><%= line %></p>
           <% end %>
         </div>

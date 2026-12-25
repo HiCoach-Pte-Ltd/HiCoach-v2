@@ -1,6 +1,6 @@
 # Answers to paste: the first days after launch
 
-For whoever answers WhatsApp on 9737 5966. The 30 questions students, parents and coaches are most likely to send, each with an answer to
+For whoever answers WhatsApp on 9737 5966. The 35 questions students, parents and coaches are most likely to send, each with an answer to
 paste, where the person taps, and what you look at first. What to do in the admin panel is in [the staff handbook](../staff-handbook.md);
 this page only links to it. What to reply once you have looked in the panel is in [a day at the desk](../staff-day.md).
 
@@ -44,7 +44,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 4. Where is my credit from the old app?
 
-> Your credit moves to the new app by itself, with the coach you had it with. Open Home: under your coach's name you see the hours left and their last day. Hours for lessons you've already booked are kept for those lessons, so the number can look smaller than before. If something is missing, tell us your coach's name and how many hours you had, and we'll look.
+> Your credit, with the hours left of your package, moves to the new app by itself, with the coach you had it with. Open Home: under your coach's name you see the hours left and their last day. Hours for lessons you've already booked are kept for those lessons, so the number can look smaller than before. If something is missing, tell us your coach's name and how many hours you had, and we'll look.
 
 - **They tap:** Home, the coach's card.
 - **You look first:** "Credit and cards" on their page ("Moved from the old app"), then "Upcoming lessons", where "1 h of credit" is an hour already used for a booking.
@@ -91,7 +91,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 10. Can I book for my child? Can my husband or wife see it too?
 
-> Yes. Open Account, then "Your children", and add your child's name and birth year. When you book, pick your child under "Who is it for?". To share it, open your child there and tap "Add another parent", then send them the link. They sign in with their own account, and can then book for your child and see and change your child's lessons.
+> Yes. Open Account, then "Your children", and add your child's name and birth year. Do the same for each child. When you book, pick your child under "Who is it for?". To share it, open your child there and tap "Add another parent", then send them the link. They sign in with their own account, and can then book for your child and see and change your child's lessons.
 
 - **They tap:** Account, Your children, the child, Add another parent.
 - **Lessons from the old app stay in the parent's name**, weekly ones too, also after the child is added. Nobody can change that on the lesson. If they
@@ -190,6 +190,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Home, Your packages, Turn off.
 - **You look first:** "Payments" and "Credit and cards" on their page: when it renewed, and whether the new hours are used.
+- **Take care:** paste this only when "renewed by itself" stands beside the package in "Payments". No package renews until somebody turns **Renewals** on in the panel, and it starts off.
+- **They ask why it didn't renew?** "Packages don't renew automatically at the moment, and nothing was charged. You can buy the same package again on your coach's page."
 - **Waits for Joshua:** giving money back for a renewed package. Don't promise it.
 
 ### 23. My credit is about to end. Can I have more time, or my money back?
@@ -227,7 +229,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 27. It's after Sunday and my payout isn't there.
 
-> Please open Wallet and look at Withdrawals: it says where your payout is. If it couldn't be paid, please check your bank account in Settings, "Bank account", and correct it. If it says it is on its way, your bank can take some days. If it says paid and you don't see it, tell us and we'll look into it.
+> Please open Wallet and look at Withdrawals: it says where your money is. If it couldn't be paid, please check your bank account in Settings, "Bank account", and correct it. If it says it is on its way, your bank can take some days. If it says paid and you don't see it, tell us and we'll look into it.
 
 - **They tap:** Wallet, Withdrawals. Settings, Bank account.
 - **You look first:** "Withdrawals" on their page, then **Payouts** and [section 3](../staff-handbook.md#3-a-payout-failed). A failed payout is safe on that list. It doesn't go back into the wallet.
@@ -250,11 +252,60 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 30. Please delete my account.
 
-> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson or unused credit, the screen tells you what. Closing can't be undone, so please read the screen before you confirm.
+> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson, the screen tells you what. Unused credit ends when you close, and nothing is paid back for it. Closing can't be undone, so please read the screen before you confirm.
 
 - **They tap:** Account, Close your account. A coach: Settings, Close your account.
 - **You look first:** [section 10](../staff-handbook.md#10-someone-asks-us-to-delete-their-account). There is no button for staff.
-- **Waits for Joshua:** somebody who insists although credit is left, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
+- **They have credit left:** it doesn't stop them, and the screen says how much they lose with each coach. If a coach can't be booked now, the screen tells them to write to us before they close. Answer that first.
+- **Waits for Joshua:** somebody who wants money for credit they still have, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
+
+## More questions
+
+### 31. My bank account in the app is wrong.
+
+> Please open Settings, then "Bank account", and save the right one now. Withdrawals we haven't sent yet go to the new account. To keep your money safe, the first withdrawal to a changed account waits a few days, and your Wallet says which Sunday it is. If we've already sent a withdrawal to the wrong account, tell us which day it was for. Please don't send us your account number.
+
+- **They tap:** Settings, Bank account, Save, Replace. The app asks for the bank, the account number and the name on the account.
+- **You look first:** their page on **Coaches**. "Payouts go to" names the bank, the last 4 digits and when it was added, and "Withdrawals" says what was sent and to which account.
+- **Good to know:** an account changed by Wednesday is paid that Sunday, and one changed from Thursday on is paid the Sunday after. **Payouts** then says "Waits: new bank account" and the day. There is nothing to press.
+- **The coach didn't change it?** Somebody else may be in the account. Press "Hold back" on **Payouts**, write why, and tell Joshua at once: [section 2](../staff-handbook.md#2-it-is-sunday-the-payouts).
+- **Waits for Joshua:** a payout that was paid to an account that isn't theirs. Send him the "Airwallex's id" from **Payouts**. Don't say that the money comes back.
+
+### 32. Can you verify me?
+
+> Yes. We look at your ID and your coaching certificate on a short video call, so please have both ready. Please don't send us pictures of your ID. Which days and times suit you? Once we've seen both, your page shows "Verified Coach".
+
+- **They tap:** Settings, Get the Verified Coach mark. It opens WhatsApp with the first message written.
+- **You look first:** "Badge" on their page on **Coaches**. If it says "ID checked", you only need to see the certificate. Then [section 11](../staff-handbook.md#11-a-coach-wants-to-be-verified).
+- **Take care:** a certificate without an ID gives no mark. HiCoach doesn't tell the coach when you save it, so write to them. If somebody sends a picture of an ID anyway, ask Joshua.
+
+### 33. My lesson is at the wrong time.
+
+> Times in HiCoach are always Singapore time. A calendar on a phone that is abroad can show another time, so please go by the time in HiCoach. If that one is wrong too, tell us the coach, the day, the time you see and the time it should be. Please message each other as well, so that nobody comes at the wrong time.
+
+- **They tap:** Lessons, the lesson, Move lesson. A coach opens the lesson and taps Reschedule. The other side has to accept, as in [answer 11](#11-how-do-i-move-a-lesson). No "Move lesson" there? Some coaches take no requests to move, so the student messages the coach.
+- **You look first:** the lesson on **Lessons**, "History". "Moved from" gives the old and the new time, with who did it.
+- **Both agree on the right time and can't use the app?** Any staff can change it: [section 13](../staff-handbook.md#13-a-lesson-must-be-moved-for-them).
+- **Waits for Joshua:** a lesson from the old app that came over at another time than it had there. Send him the coach, the day and both times the same day, because other lessons can have the same fault.
+
+### 34. I get no emails from HiCoach.
+
+> Please look in your spam folder first. HiCoach sends few emails. Many of our notifications come only in the app, and some are emailed only when they didn't reach your phone. Everything is under the bell on Home. If you once stopped our reminder emails, open the newest one and use the link at the bottom to turn them back on. If you're waiting for a code, tap to send a new one and use only the newest.
+
+- **They tap:** Home, the bell.
+- **You look first:** the email at the top of their page: is it one they still read? Then "Last pushes". "Email not sent: the push reached their phone" is why there was no email. The panel doesn't show whether somebody stopped reminder emails.
+- **Waiting for a code?** Use [answer 1](#1-i-cant-sign-in-i-forgot-my-password) or [answer 2](#2-i-pressed-google-or-apple-and-it-wants-a-code-no-code-came).
+- **Waits for Joshua:** several people say it on one day, because emails may have stopped. Also somebody who wants another email address on their account.
+
+### 35. I asked my bank for my money back.
+
+> Thank you for telling us. Please send us the day and the amount on your statement, and we'll tell you which lesson or package it was for. If you then recognise it, you can ask your bank to drop your request. While your bank looks at a payment, we can't send that money back to your card.
+
+- **You look first:** **Disputes**, "Answer by". After that day the bank decides without HiCoach. Then "Payments" on their page, which says "disputed with their bank" under the payment.
+- **Tell Joshua the same day,** and call him if "Answer by" is today or tomorrow. The steps are in [section 7](../staff-handbook.md#7-the-bank-took-a-payment-back).
+- **Not on Disputes, and paid in the new app?** It may not have reached HiCoach yet. Tell Joshua all the same, and look again each morning.
+- **From before the move?** It is never on **Disputes**. Joshua looks in Stripe, where it has a last day too.
+- **Never** argue about who is right, give the money back another way, or say how the bank will decide.
 
 ## Not on this page
 
@@ -263,6 +314,10 @@ this page only links to it. What to reply once you have looked in the panel is i
 - A report about a person or a chat: [section 8](../staff-handbook.md#8-someone-reports-a-chat-a-profile-or-a-review). It comes before every other message. How fast staff act on one **waits for Joshua**, so don't name a time.
 
 ## How this was checked
+
+Added on 25 Dec 2026: answers 31 to 35. The panel's words in them were read on its pages, filled with made-up people: a coach with a changed bank account
+and no mark, a payout that waits, and a payment disputed with the bank. "Moved from" is checked by the panel's tests. The app's buttons were read in the code. Not
+checked: a real video call, a real bank, and a phone's calendar abroad.
 
 Read again on 25 Dec 2026 against the code of that day: the reminder about a missing card, the email about moved credit, and the question for a parent were added, and when "Report" is on a class was corrected.
 

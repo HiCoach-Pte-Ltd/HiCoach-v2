@@ -21,6 +21,8 @@ module Trips
   class Unavailable < StandardError; end
   # Asking would use more of this month's free requests than `free_only` allows.
   class NoneLeft < StandardError; end
+  # The same for the login's own share of the month (RouteRequestShare).
+  class ShareUsed < NoneLeft; end
 
   KEPT_FOR = 10.minutes
   # After Google couldn't be reached it isn't asked again for this long.
@@ -45,28 +47,27 @@ module Trips
   def self.on? = !meter.nil?
 
   # The metres from one Place to another, or nil when Google finds no route between them. Raises
-  # Unavailable when there is no key or Google can't be reached.
-  def self.metres(from:, to:) = routes([ [ from, to ] ]).values.first&.metres
+  # Unavailable when there is no key or Google can't be reached. by: as for routes.
+  def self.metres(from:, to:, by: nil) = routes([ [ from, to ] ], by: by).values.first&.metres
 
   # { [from, to] => Route or nil } for pairs of Places, each pair asked for once. Raises Unavailable
-  # like metres, also when only one of them can't be measured. free_only: the most requests Google may
-  # have had this month, these included; NoneLeft is raised, and nothing asked, when it would be more.
-  def self.routes(pairs, free_only: nil)
+  # like metres, also when only one of them can't be measured. by: the login they are measured for, whose
+  # share of the month they count in. free_only: the most requests Google may have had this month, these
+  # included; NoneLeft is raised, and nothing asked, when it would be more or past that login's share.
+  def self.routes(pairs, by: nil, free_only: nil)
     raise Unavailable, "no Google Maps key" unless on?
 
     known = pairs.uniq.index_with { |from, to| remembered(from, to) }
     missing = known.select { |_, route| route.nil? }.keys
-    raise NoneLeft if free_only && missing.any? && RouteRequestCount.this_month + missing.size > free_only
-
-    ask(missing).each { |pair, route| known[pair] = remember(*pair, route || NO_ROUTE) } if missing.any?
+    ask(missing, by: by, free_only: free_only).each { |pair, route| known[pair] = remember(*pair, route || NO_ROUTE) } if missing.any?
     known.transform_values { _1 == NO_ROUTE ? nil : _1 }
   end
 
   # The requests run side by side; only the meter is used in the threads, never the database.
-  def self.ask(pairs)
+  def self.ask(pairs, by:, free_only:)
     raise Unavailable, "Google couldn't be reached a moment ago" if Rails.cache.read(DOWN_KEY)
 
-    RouteRequestCount.add(pairs.size)
+    RouteRequestCount.add(pairs.size, by: by, free_only: free_only)
     meter = self.meter
     pairs.each_slice(AT_ONCE).flat_map do |slice|
       slice.map do |pair|

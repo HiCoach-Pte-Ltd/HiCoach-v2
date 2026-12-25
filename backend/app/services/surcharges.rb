@@ -23,14 +23,15 @@ module Surcharges
 
   # The charge for a trip to the place, with the coach's own tiers or the ones a lesson was booked
   # with. strict: raise Trips::Unavailable when Google can't measure, instead of answering no charge.
-  def self.quote(coach_profile, place, tiers: coach_profile.surcharge_tiers, strict: false)
+  # by: the login it is measured for (RouteRequestShare), the coach unless told otherwise; nil for HiCoach's staff.
+  def self.quote(coach_profile, place, tiers: coach_profile.surcharge_tiers, strict: false, by: coach_profile.user)
     return none(:no_tiers) if tiers.blank?
 
     start = coach_profile.trips_start_place
     return none(:no_start) if start.nil?
     return none(:no_place) if place.nil?
 
-    metres = Trips.metres(from: start, to: place)
+    metres = Trips.metres(from: start, to: place, by: by)
     metres.nil? ? none(:no_route) : for_metres(tiers, metres)
   rescue Trips::Unavailable
     raise if strict

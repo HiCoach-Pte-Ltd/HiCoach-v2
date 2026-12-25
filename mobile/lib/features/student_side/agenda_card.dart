@@ -140,7 +140,7 @@ class AgendaCardView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        HcWholeWords(
                           card.title,
                           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                         ),

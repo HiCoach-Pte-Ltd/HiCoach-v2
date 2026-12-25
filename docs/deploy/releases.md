@@ -29,8 +29,9 @@ These rules keep that safe. They come from trying it on 23 Dec 2026: the apps an
    more, it fails again. The other way round, an old worker must be able to read what the new server queues, or fail so that `LostJobs`
    runs it on the new one. No test stops this.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
-7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
-   after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
+7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 (28), and the
+   first store build is 2.0.1, so that "Oldest version allowed" can move the test phones to it. If another test build is made first,
+   that one is 2.0.1 and the store's is 2.0.2. (Recommended: Claude's choice, 25 Dec 2026)
 
 ### Why the old jobs stop first
 
@@ -65,9 +66,9 @@ The first live release can't meet this: there is no older v2 server there.
 
 ## Each store release
 
-1. Raise the version name in `mobile/pubspec.yaml`, the part before the `+` (2.0.0, then 2.0.1 or 2.1.0). Codemagic raises only the
+1. Raise the version name in `mobile/pubspec.yaml`, the part before the `+` (2.0.1, then 2.0.2 or 2.1.0). Codemagic raises only the
    build number. "App versions" in the admin panel compares names, so it can't tell two builds of one name apart. The
-   first v2 release is 2.0.0, above v1's 1.1.3 (`joshua-steps.md`, O).
+   first v2 release is 2.0.1, above v1's 1.1.3 (`joshua-steps.md`, O).
 2. Write down the version the build was made from (the 40 letters and numbers of its commit). Going back needs it.
 3. Write the record of what this app reads again, on that commit, once older apps are no longer let in:
    `REMEMBER_RELEASED_APP=1 bin/rails test test/lib/released_app_test.rb`, in `backend/`.
@@ -186,16 +187,16 @@ The times come from where the last column says. Those marked "not checked" are n
 | When | Who | What | Where the time comes from |
 |---|---|---|---|
 | 0 min | A person writes in, or an "Error report:" email comes | Send Claude the words, the phone and the version (its student or coach page in the admin panel shows the version) | |
-| 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.0: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
+| 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.1: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
 | At once | Claude | Is it the server's answer that the app trips over? Then the server can be repaired alone, and no phone needs an update | |
 | 1 to 2 hours | Claude, then Joshua | A repair on the server: the change and its checks (25 to 35 min), then **Actions → Live** (9 to 30 min on the test site, GitHub's queue included) | Measured on 23 Dec |
-| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
+| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.2), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
 | The same day | Joshua | Send it to Apple and to Google. **Apple:** also ask for an expedited review, with the steps that show the fault. **Google:** no such request is known (not checked) | |
 | 1 to 2 days | Apple | Half of all apps are reviewed in under 24 hours, 9 in 10 in under 48 | Apple's review page, 23 Dec |
 | Up to 7 days, sometimes longer | Google | Its review | An extract of Google's help, 23 Dec |
 | Then | Joshua | Release to everyone at once, not in steps. On Apple that means no **Phased Release**, which takes 7 days | Apple's help |
 | When it is in the store | Any staff member | Change the line: "Chat works again. Update HiCoach." Phones that update by themselves follow over days; how many was not measured | |
-| Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.1 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |
+| Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.2 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |
 
 **A store can't put the version before back on a phone.** Google can stop a release that is on its way: who has it keeps it, and new
 phones get the one before. **Never do that with the first v2 release:** the one before is the old app, which no longer works after the move.

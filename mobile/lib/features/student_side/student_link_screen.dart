@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -22,6 +23,7 @@ import 'student_lesson_screen.dart'
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 
 /// A lesson, or a weekly lesson, the coach sent (design/student, Lesson-offer
@@ -252,6 +254,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                     ),
                   ),
               ],
+              ?singaporeTimeLine(ref),
               if (link.question case final question?)
                 _askBox(link, question)
               else
@@ -261,7 +264,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                     container: true,
                     liveRegion: true,
                     child: Text(
-                      line,
+                      SgFormat.wholeTimes(line),
                       style: HiCoachText.bodyText.copyWith(color: c.ink),
                     ),
                   ),
@@ -271,7 +274,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                 ),
               // Above Accept in the box while it can be pressed.
               if (link.paymentLine case final line? when !_canAccept(link))
-                Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
               if (link.notes.isNotEmpty)
                 HcList(
                   children: [
@@ -386,7 +392,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
           Text(p.typeHint, style: hint),
         ],
         if (p.hint case final line? when p.picked == null)
-          Text(line, style: hint),
+          Text(SgFormat.wholeTimes(line), style: hint),
         HcTextField(
           label: p.detailLabel,
           controller: place.detail,
@@ -505,10 +511,16 @@ class _AskBox extends StatelessWidget {
               ),
             ),
             for (final line in lines)
-              Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+              Text(
+                SgFormat.wholeTimes(line),
+                style: HiCoachText.label.copyWith(color: c.amberDeep),
+              ),
             ...inputs,
             if (paymentLine case final line?)
-              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              Text(
+                SgFormat.wholeTimes(line),
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
             LayoutBuilder(
               builder: (context, box) {
                 final buttons = [
@@ -649,7 +661,7 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
               ),
             ),
             Text(
-              decline.line,
+              SgFormat.wholeTimes(decline.line),
               style: HiCoachText.bodyText.copyWith(color: c.ink),
             ),
             if (_refusal case final refusal?) StudentRefusal(refusal),

@@ -123,6 +123,9 @@ module Lessons
     # What the card pays for the lesson itself, after the code.
     def card_lesson_cents = lesson_part_cents - promo_off_cents
 
+    # The minutes of the lesson that the card pays: none when a promo code takes off all that credit leaves.
+    def card_minutes = card_lesson_cents.positive? ? lesson.duration_minutes - credit_minutes : 0
+
     # What HiCoach pays the coach for a lesson with one of HiCoach's own codes (rules 8, 10 and 17): what
     # the card's part before the code would bring the coach after the fee, less what it brings after the
     # code. 0 with no code, or with one of the coach's own. no_trip: for a cancellation that is charged.
