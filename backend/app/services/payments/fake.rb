@@ -94,9 +94,11 @@ module Payments
     end
 
     # A dispute at Airwallex: opened by the student's bank, then moved on by it or by HiCoach.
-    def dispute_becomes(id, intent_id:, stage:, status:, amount_cents:, currency: CURRENCY, reason: "FRAUDULENT", respond_by: nil)
+    # made_at: when it came, by itself the moment it is first set here.
+    def dispute_becomes(id, intent_id:, stage:, status:, amount_cents:, currency: CURRENCY, reason: "FRAUDULENT", respond_by: nil,
+                        made_at: @disputes.key?(id) ? @disputes[id].made_at : Time.current)
       @disputes[id] = Dispute.new(id: id, intent_id: intent_id, stage: stage, status: status, amount_cents: amount_cents,
-                                  currency: currency, reason: reason, respond_by: respond_by)
+                                  currency: currency, reason: reason, respond_by: respond_by, made_at: made_at)
     end
 
     # No dispute here has a time: all of them count as changed since.
