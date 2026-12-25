@@ -12,6 +12,8 @@ WORLDS = {
   "year_end" => { YEAR2: 1, DAYS: 38, START: "2027-12-06 00:00", COACHES: 3, STUDENTS: 180, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01 },
   "real_size" => { REAL: 1, DAYS: 7, START: "2027-01-18 00:00", COACHES: 58, STUDENTS: 1500, EDGE: 1, FR: 0.0005 },
   "holidays" => { LATE_HOLIDAYS: 1, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "landing" => { LANDING: 1, LATE_HOLIDAYS: 1, CARDS_STOPPED: 1, STOP_HOURS: 36, REFUND_FAILS: 0.4, DAYS: 21, START: "2027-01-18 00:00", COACHES: 4, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
+  "landing_classes" => { LANDING: 1, CLASSES: 1, EARLY: 1, CARDS_STOPPED: 1, STOP_HOURS: 36, REFUND_FAILS: 0.6, DAYS: 21, START: "2027-01-18 00:00", COACHES: 4, STUDENTS: 40, STORM: 2, BACK: 1, EDGE: 1, FR: 0.01, RARE: 0.1 },
   "failing_database" => { DBF: 300, DAYS: 21, START: "2027-01-18 00:00", COACHES: 3, STUDENTS: 30, STORM: 4, BACK: 1, EDGE: 1, FR: 0.01 }
 }.freeze
 settings = WORLDS[ARGV[0]] or abort "Which world? #{WORLDS.keys.join(', ')}. Then a seed number."
@@ -107,18 +109,20 @@ class Sim
     @jobs_off = !off.nil?
   end
 
-  # CARDS_STOPPED=1: halfway, from 10 am to 10 pm, staff close HiCoach and stop every card (Q29), then open it again. Nobody
+  # CARDS_STOPPED=1: halfway, from 10 am to 10 pm (or for STOP_HOURS), staff close HiCoach and stop every card (Q29), then open it again. Nobody
   # is held or charged meanwhile, and what waited is taken up after. The evening's checks look again once that hour is over.
   def cards_stopped(at)
     return unless ENV["CARDS_STOPPED"]
-    from = @start + (@days / 2).days + 10.hours
+    from, stop = @start + (@days / 2).days + 10.hours, ENV.fetch("STOP_HOURS", 12).to_i.hours
     if at >= from && @cards_off.nil?
       staff("close HiCoach and stop the cards") { Admin::Pauses.close!(staff: @staff, reason: "Sums are wrong", sign_in_shut: false, cards_stopped: true, let_in: "", now: now) }
-      @cards_off = now..(from + 12.hours)
-      @outage_ends = [ @outage_ends, from + 13.hours ].max
+      @cards_off = now..(from + stop)
+      @outage_ends = [ @outage_ends, from + stop + 1.hour ].max
     elsif @cards_off && at >= @cards_off.end && Paused.on?
       made = CardPayment.where("created_at > ?", @cards_off.begin)
-      wrong!("#{made.count} card payments and #{PackagePurchase.where("created_at > ?", @cards_off.begin).count} packages were begun while HiCoach was closed") if made.exists? || PackagePurchase.where("created_at > ?", @cards_off.begin).exists?
+      # Not money taken before, which became credit meanwhile: no card is asked for that.
+      packs = PackagePurchase.where("created_at > ?", @cards_off.begin).where(card_payment_id: nil)
+      wrong!("#{made.count} card payments and #{packs.count} packages were begun while HiCoach was closed") if made.exists? || packs.exists?
       took = CardPayment.where(status: "charged", taken_early_at: nil).where("settled_at > ?", @cards_off.begin)
       waits = Lesson.where(status: "confirmed", ends_at: @cards_off.begin..now).count
       puts "CARDS stopped #{@cards_off.begin.in_time_zone} to #{now.in_time_zone}: #{waits} lessons that ended wait, #{took.count} charged meanwhile, #{Pause.count} on record"
@@ -164,6 +168,7 @@ require_relative "meet" if ENV["MEET"]
 require_relative "move" if ENV["MOVE"]
 require_relative "real_size" if ENV["REAL"]
 require_relative "holidays" if ENV["LATE_HOLIDAYS"]
+require_relative "landing" if ENV["LANDING"]
 require_relative "asks"
 
 module AdminSignIn

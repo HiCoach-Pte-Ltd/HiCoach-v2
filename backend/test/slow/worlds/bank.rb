@@ -1,6 +1,6 @@
 # Airwallex, keeping its own books: what was held, taken, given back, taken by a cardholder's bank, and sent to coaches.
 class SimBank < Payments::Fake
-  Book = Struct.new(:id, :customer, :order, :amount, :held_at, :taken, :taken_at, :let_go, :disputed)
+  Book = Struct.new(:id, :customer, :order, :amount, :held_at, :taken, :taken_at, :let_go, :disputed, :dispute_moved_at)
   attr_reader :book, :declines, :asks, :messages, :captures_at_once, :faults
   attr_accessor :fault_rate, :account_closed, :now
 
@@ -95,6 +95,7 @@ class SimBank < Payments::Fake
     was = @disputes[id]
     took = ->(d) { d && !%w[WON REVERSED].include?(d.status) && (%w[CHARGEBACK PRE_ARBITRATION ARBITRATION].include?(d.stage) || (d.stage == "PRE_CHARGEBACK" && %w[ACCEPTED LOST].include?(d.status))) }
     dispute_becomes(id, intent_id: intent_id, stage: stage, status: status, amount_cents: amount_cents)
+    @book[intent_id].dispute_moved_at = Time.current
     a, b = took[was] || false, took[@disputes[id]] || false
     if b && !a then @book[intent_id].disputed += amount_cents; @balance -= amount_cents; line(id, "DISPUTE", -amount_cents) end
     if a && !b then @book[intent_id].disputed -= amount_cents; @balance += amount_cents; line(id, "DISPUTE_REVERSAL", amount_cents) end
