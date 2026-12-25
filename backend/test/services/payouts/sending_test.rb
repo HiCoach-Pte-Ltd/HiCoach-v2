@@ -708,6 +708,9 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       assert_empty CoachEarning.where(withdrawal: withdrawal), "its earnings can be withdrawn again later"
       assert_not_includes Withdrawal.to_send.or(Withdrawal.unpaid), withdrawal
 
+      assert_equal [ 0, "Couldn't be paid. It isn't sent again: the S$1,399.56 covers a payment a student gets back" ],
+                   Coach::Wallet.new(daniel, now: sunday + 2.hours).withdrawals_page(1)[:withdrawals].first.values_at(:amount_cents, :line)
+
       # Airwallex says it again: nothing comes back to life, and nobody is told twice.
       Payouts::Sync.new(payout, now: sunday + 3.hours).call
       assert_equal "used_up", withdrawal.reload.status
