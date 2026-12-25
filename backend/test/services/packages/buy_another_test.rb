@@ -250,5 +250,37 @@ module Packages
         assert_equal 3, fake.captured.size
       end
     end
+
+    # What a page opened now says of it, on hicoach.app and in the app: nothing is asked there.
+    def says = PackageLinks::Page.new(link, sarah, now: Time.current).bought_lately_line
+
+    test "a page opened since says for a day that she bought it, while lessons use all of it" do
+      with_payments do
+        assert_nil says
+        press(auto_renew: false).call
+        assert_nil says, "she has credit left, which the page says"
+        book(20, 2)
+        line = "You bought this package at 8:45 am, and lessons you have booked use all of its credit."
+        assert_equal line, says
+        assert_equal "#{line} S$190 is taken from your card now for 2 hours of tennis with Daniel.",
+                     Student::App::PackageLinkScreen.new(PackageLinks::Page.new(link, sarah, now: Time.current)).call[:buy][:payment_line]
+        travel 24.hours - 1.minute
+        assert_equal line.sub("at 8", "on Sat 12 Dec at 8"), says
+        travel 1.minute
+        assert_nil says
+      end
+    end
+
+    test "the page says that it renewed, and nothing of a purchase whose money went back" do
+      with_payments do
+        bought = press(auto_renew: true).call
+        book(20, 2)
+        Renew.new(bought, now: Time.current).call
+        book(21, 2)
+        assert_equal "This package renewed by itself at 8:45 am, and lessons you have booked use all of its credit.", says
+        PackagePurchase.where(payer: sarah).find_each { |paid| CardRefund.create!(package_purchase: paid, amount_cents: 19_000, status: "sent", request_id: SecureRandom.uuid) }
+        assert_nil says
+      end
+    end
   end
 end

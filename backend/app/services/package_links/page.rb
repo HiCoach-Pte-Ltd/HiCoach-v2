@@ -203,6 +203,14 @@ module PackageLinks
     # What Pay asks about: that, or all of it booked since the page was opened (Packages::Buy#refuse_all_booked).
     def ask_another? = have_some? || (state == :open && pays? && !all_booked.nil?)
     def have_line = left.minutes.positive? ? Copy.package_have_some(left, now: @now) : Copy.package_all_booked(all_booked, now: @now)
+    # On a page opened after they bought it or it renewed, for a day: Pay asks nothing there, and lessons use all of it, so
+    # nothing else says that they have it. Information only. asking: the question above says it.
+    BOUGHT_LATELY = 24.hours
+    def bought_lately_line(asking: false)
+      return if asking || state != :open || !pays? || left.minutes.positive? || all_booked.nil?
+
+      Copy.package_booked_up(all_booked, now: @now) if all_booked.paid_at > @now - BOUGHT_LATELY
+    end
     def have_minutes = left.minutes
     # Sent back with every press (Packages::Buy.latest_purchase); nil when nobody is signed in.
     def latest_purchase = @user && (@latest_purchase ||= Packages::Buy.latest_purchase(@package, @user))

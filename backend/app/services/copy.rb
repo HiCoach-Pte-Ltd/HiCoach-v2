@@ -699,10 +699,13 @@ module Copy
   def self.package_have_some(left, now:) = "#{package_left(left, now: now)} Nothing has been taken."
 
   # The same question from a page opened before they paid, when lessons use all of that credit. paid: the newest purchase.
-  def self.package_all_booked(paid, now:)
+  def self.package_all_booked(paid, now:) = "#{package_booked_up(paid, now: now)} Nothing has been taken."
+
+  # That, as the package's page says it.
+  def self.package_booked_up(paid, now:)
     how = paid.renewed_from_id ? "This package renewed by itself" : "You bought this package"
     at = paid.paid_at.in_time_zone
-    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and lessons you have booked use all of its credit. Nothing has been taken."
+    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and lessons you have booked use all of its credit."
   end
 
   # "9:20 am", Singapore time.
