@@ -667,7 +667,7 @@ class StudentPageBand extends StatelessWidget {
           if (about case final about?) ...[
             const SizedBox(height: HiCoachShape.space4),
             Text(
-              about,
+              SgFormat.wholeTimes(about),
               style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
             ),
           ],
@@ -716,7 +716,10 @@ class _Alert extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
-            Text(text, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            Text(
+              SgFormat.wholeTimes(text),
+              style: HiCoachText.label.copyWith(color: c.amberDeep),
+            ),
             if (button != null)
               primary
                   ? FilledButton(onPressed: () => onTap(button), child: label)

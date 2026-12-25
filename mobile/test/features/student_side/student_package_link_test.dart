@@ -19,6 +19,7 @@ import '../links/links_test.dart' show FakeSharing, field, typeIn;
 import '../places/place_field_test.dart' show pause;
 import '../students/students_screen_test.dart' show loadAppFonts;
 import 'student_card_test.dart' show FakeCardForm;
+import '../../support/find_words.dart';
 
 // A package the coach sent (piece A7), on the API's example answer
 // (docs/api/examples/student_package_link.json): Daniel sent Lisa 10 hours of
@@ -284,7 +285,7 @@ void main() {
         'shown_cents': 95500,
         'latest_purchase': 'none',
       });
-      expect(find.text(_notice), findsOneWidget);
+      expect(find.words(_notice), findsOneWidget);
       expect(find.text('Your package is bought'), findsOneWidget);
       expect(_pay, findsNothing);
       expect(_at(app), Routes.studentPackageLink(_code));
@@ -1265,8 +1266,8 @@ void main() {
       expect(app.requestsTo('POST', '$_path/pay').single.data, {
         'intent_id': intentId,
       });
-      expect(find.text('Your package is bought'), findsOneWidget);
-      expect(find.text(_notice), findsOneWidget);
+      expect(find.words('Your package is bought'), findsOneWidget);
+      expect(find.words(_notice), findsOneWidget);
       expect(find.text(line), findsNothing);
       expect(sharing.opened, isEmpty);
       await _tap(t, find.byTooltip('Back'));

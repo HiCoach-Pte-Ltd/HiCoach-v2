@@ -311,7 +311,7 @@ void main() {
       final app = _app(card: {..._saved, 'last_failed': failed});
       await _open(t, app);
       expect(find.text(failed['title'] as String), findsOneWidget);
-      expect(find.text(failed['line'] as String), findsOneWidget);
+      expect(find.words(failed['line'] as String), findsOneWidget);
       expect(t.takeException(), isNull);
       await _tap(t, find.text('See the lesson'));
       expect(
@@ -439,7 +439,7 @@ void main() {
       final owed = _owed['owed'] as Map<String, dynamic>;
       expect(find.text('S\$80 to pay'), findsOneWidget);
       expect(
-        find.text((owed['lines'] as List).first['line'] as String),
+        find.words((owed['lines'] as List).first['line'] as String),
         findsOneWidget,
       );
       expect(find.text(owed['hint'] as String), findsOneWidget);

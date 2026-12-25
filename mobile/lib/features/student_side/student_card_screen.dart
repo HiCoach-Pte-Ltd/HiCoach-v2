@@ -356,7 +356,7 @@ class _OwedBox extends StatelessWidget {
             ),
             for (final line in owed.lines) ...[
               Text(
-                line.line,
+                SgFormat.wholeTimes(line.line),
                 style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
               ),
               if (line.approve case final approve?)
@@ -418,7 +418,7 @@ class _LastFailed extends StatelessWidget {
                 ),
               ),
               Text(
-                failed.line,
+                SgFormat.wholeTimes(failed.line),
                 style: HiCoachText.bodyText.copyWith(color: c.ink),
               ),
               OutlinedButton(
@@ -448,7 +448,10 @@ class _Asking extends StatelessWidget {
       spacing: HiCoachShape.space12,
       children: [
         BookingSteps(steps: asking.steps, at: 1),
-        Text(asking.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(asking.line),
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+        ),
         HcList(
           children: [
             Padding(
@@ -730,9 +733,15 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
                   children: [for (final row in screen.rows) StudentFact(row)],
                 ),
               if (screen.nothingLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (screen.moneyLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (_refusal case final refusal?) StudentRefusal(refusal),
               // The browser build can't open Airwallex's screen: the payment
               // is approved on hicoach.app.

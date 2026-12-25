@@ -652,7 +652,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Booked'), findsOneWidget);
       expect(
-        find.text("Chloe's backhand with Daniel\nChloe, 1 h"),
+        find.words("Chloe's backhand with Daniel\nChloe, 1 h"),
         findsOneWidget,
       );
       for (final text in [
@@ -664,7 +664,7 @@ void main() {
         'Move lesson',
         'Cancel lesson',
       ]) {
-        expect(find.text(text), findsOneWidget);
+        expect(find.words(text), findsOneWidget);
       }
       await t.tap(
         find.textContaining('Condo court, East Coast', findRichText: true),

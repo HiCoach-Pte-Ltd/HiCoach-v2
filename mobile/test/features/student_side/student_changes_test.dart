@@ -440,7 +440,7 @@ void main() {
         isEmpty,
       );
       final question = find.words('Cancel Sat 19 Dec, 11:00 am?');
-      final cost = find.text(
+      final cost = find.words(
         'Nothing is charged. Your 1 h of credit comes back.',
       );
       expect(question, findsOneWidget);
@@ -490,7 +490,7 @@ void main() {
       );
       await _tap(t, find.text('Cancel lesson'));
       expect(
-        find.text('Nothing is charged. Your 1 h of credit comes back.'),
+        find.words('Nothing is charged. Your 1 h of credit comes back.'),
         findsOneWidget,
       );
       await t.enterText(find.byType(TextField), 'Unwell');

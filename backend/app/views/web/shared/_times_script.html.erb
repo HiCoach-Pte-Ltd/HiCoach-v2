@@ -1,8 +1,8 @@
-<%# On every page, at its end (layouts/web): a time never leaves its "am" or "pm" on the next line. "11:00 am" gets a space
-    that doesn't break, also in what a script puts on the page later. Without JavaScript a line can still break there. %>
+<%# On every page, at its end (layouts/web): a time never leaves its "am" or "pm" on the next line, nor a length its "h" or
+    "min". "11:00 am" gets a space that doesn't break, also in what a script puts on the page later. Without JavaScript a line can still break there. %>
 <script>
   (function () {
-    var time = /(\d) ([ap]m)\b/g;
+    var time = /(\d) ([ap]m|h|min)\b/g;
 
     function join(from) {
       var texts = document.createTreeWalker(from, NodeFilter.SHOW_TEXT);

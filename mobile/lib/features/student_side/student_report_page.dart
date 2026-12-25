@@ -267,7 +267,7 @@ class _Band extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  screen.when,
+                  SgFormat.wholeTimes(screen.when),
                   style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
                 ),
               ],
@@ -295,7 +295,7 @@ class _Band extends StatelessWidget {
                         ),
                         for (final line in [screen.about, screen.who])
                           Text(
-                            line,
+                            SgFormat.wholeTimes(line),
                             style: HiCoachText.label.copyWith(
                               color: c.greyOnDark,
                             ),

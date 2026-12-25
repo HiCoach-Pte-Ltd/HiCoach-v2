@@ -1010,7 +1010,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   List<Widget> _shut(BookingScreen screen) => [
     if (screen.stateLine case final line?)
       Text(
-        line,
+        SgFormat.wholeTimes(line),
         style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
       ),
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))

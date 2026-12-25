@@ -788,7 +788,7 @@ void main() {
       ]);
       expect(asked.queryParameters['length'], '60');
       expect(find.words('Wed 16 Dec, 7:00 am'), findsOneWidget);
-      expect(find.text('1 h of tennis with Daniel, S\$80'), findsOneWidget);
+      expect(find.words('1 h of tennis with Daniel, S\$80'), findsOneWidget);
       expect(find.text(_held), findsOneWidget);
       for (final word in [
         'Who is it for?',
@@ -2092,7 +2092,7 @@ void main() {
           ),
         );
         await _toDetails(t);
-        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.words(_details()['line'] as String), findsOneWidget);
         expect(find.text(next), findsOneWidget);
         expect(_steps(t), [
           'Pick a time, done',

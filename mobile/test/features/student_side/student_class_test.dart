@@ -887,7 +887,7 @@ void main() {
         'child_birth_years': [null, 2025],
       });
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text(joined), findsOneWidget);
+      expect(find.words(joined), findsOneWidget);
       expect(find.text('Add to the class'), findsNothing);
       // No notice came, so none is shown.
       expect(find.byType(SnackBar), findsNothing);

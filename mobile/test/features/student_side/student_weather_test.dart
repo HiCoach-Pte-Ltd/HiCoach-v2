@@ -4,6 +4,7 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -311,7 +312,7 @@ void main() {
     // The times stay, with the one picked, and it can be sent again.
     expect(
       find.semantics
-          .byLabel('11:20 am · 30 min back')
+          .byLabel(SgFormat.wholeTimes('11:20 am · 30 min back'))
           .evaluate()
           .single
           .flagsCollection
@@ -448,14 +449,14 @@ void main() {
     final semantics = t.ensureSemantics();
     await _open(t, _app());
     SemanticsNode node(String label) =>
-        find.semantics.byLabel(label).evaluate().single;
+        find.semantics.byLabel(SgFormat.wholeTimes(label)).evaluate().single;
     const time = '11:20 am · 30 min back';
     expect(node(time).flagsCollection.isButton, isTrue);
     expect(node(time).flagsCollection.isInMutuallyExclusiveGroup, isTrue);
     expect(node(time).flagsCollection.isChecked, CheckedState.isFalse);
     expect(node('Report weather').flagsCollection.isButton, isTrue);
     expect(node('Report weather').flagsCollection.isEnabled, Tristate.isFalse);
-    await _tap(t, find.text(time));
+    await _tap(t, find.words(time));
     expect(node(time).flagsCollection.isChecked, CheckedState.isTrue);
     expect(
       node('11:00 am · 1 h back').flagsCollection.isChecked,
