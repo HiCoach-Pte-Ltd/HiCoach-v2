@@ -153,7 +153,9 @@ module Payments
         return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
       end
       return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson)}" if payment.taken_early_at && payment.held?
-      return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
+      if payment.status == "credited"
+        return [ "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}", (PromoCodes::Uses.kept_line(@lesson) if called_off?) ].compact.join(" ")
+      end
 
       money = Copy.money(payment.amount_cents)
       return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
@@ -253,7 +255,7 @@ module Payments
 
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @user).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link
