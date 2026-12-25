@@ -434,7 +434,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
     cancelled = page(small, :marcus)
     assert_equal "This class isn't going ahead", cancelled.title
-    assert_includes cancelled.intro, "Fewer than 2 students had joined by 8 pm the night before, so it was cancelled. Nobody is charged."
+    assert_includes cancelled.intro, "Fewer than 2 students had joined by 8 pm the night before. Nobody is charged."
 
     travel_to(t("2026-12-17 20:00")) { CancelSmallClassesJob.perform_now }
     assert_equal [ "cancelled", "too_few" ], later.reload.then { [ _1.status, _1.cancelled_reason ] }
@@ -515,7 +515,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal "too_few", Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data["reason"]
     assert_equal "Cancelled: fewer than 2 students were in it when your cancellation window closed. Nobody was charged.",
                  details(small)[:cancelled_line]
-    assert_includes page(small, :marcus).intro, "Fewer than 2 students were in the class when free cancellation closed, so it was cancelled."
+    assert_includes page(small, :marcus).intro, "Fewer than 2 students were in the class when free cancellation closed. Nobody is charged."
 
     # The other class has enough at its window, so it runs, even when a student leaves after it.
     assert_empty GroupClasses::MinimumCheck.at_window(now: t("2026-12-16 08:00"))

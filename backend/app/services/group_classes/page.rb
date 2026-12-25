@@ -1148,7 +1148,7 @@ module GroupClasses
       ask = "#{month_back_line}#{next_week_line || "#{all_over}Ask #{coach_first_name} if another class is coming up."}"
       case @group_class.cancelled_reason
       when "too_few"
-        "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
+        "#{too_few_intro}. Nobody is charged. #{ask}"
       when "holiday" then "#{coach_first_name} #{coach_away_still? ? 'is away then' : 'had planned to be away'}. Nobody is charged. #{ask}"
       when "starter_card" then "#{starter_card_intro} Nobody is charged."
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
