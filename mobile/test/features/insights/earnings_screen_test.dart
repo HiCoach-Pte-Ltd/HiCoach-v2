@@ -249,7 +249,7 @@ void main() {
     expect(find.text(r'S$1,598.52'), findsOneWidget);
     expect(find.text(r'S$380.60 more expected'), findsOneWidget);
     expect(find.text('of open hours taken'), findsOneWidget);
-    expect(find.text('Average month'), findsOneWidget);
+    expect(find.text('Average of full months'), findsOneWidget);
     expect(find.text('23.5'), findsOneWidget);
     expect(find.text(r'January looks like S$1,944'), findsOneWidget);
     expect(find.text('Marcus is away for part of January.'), findsOneWidget);
@@ -405,6 +405,35 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 1.5;
     await t.pumpAndSettle();
     await tap(t, find.text('Pie'));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('with large text each average keeps the months it counts beside '
+      'it', (t) async {
+    t.view.physicalSize = const Size(320, 6000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(t, earningsApp());
+    final last3 = find.text('Last 3');
+    final all11 = find.text('All 11');
+    // Once for "Earned" and once for "Hours taught".
+    expect(last3, findsNWidgets(2));
+    expect(all11, findsNWidgets(2));
+    // Beside its months, or right under them, and before the next.
+    final tops = [
+      for (final text in [
+        last3.first,
+        find.text(r'S$1,667'),
+        all11.first,
+        find.text(r'S$1,377'),
+      ])
+        t.getTopLeft(text).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(tops[2], greaterThan(tops[1]));
+    expect(find.bySemanticsLabel(RegExp(r'^Earned, All 11: ')), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
