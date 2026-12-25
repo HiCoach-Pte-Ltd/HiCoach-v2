@@ -54,6 +54,21 @@ class CoachStudentTest < ActiveSupport::TestCase
     assert_equal [ "Chloe", lisa.name ], listed.map(&:first).sort
   end
 
+  test "a child with a note already keeps it, and the buyer's comes after it" do
+    buy
+    own = Learner.find_by!(user: lisa)
+    { own => "Wants Saturdays", learners(:chloe) => "Left-handed" }.each { |who, body| coach.student_notes.create!(learner: who, body: body) }
+    CoachStudent.join!(coach, payer: lisa, learner: learners(:chloe), on: now.to_date)
+    assert_equal [ "Left-handed\n\nWants Saturdays", learners(:chloe) ], coach.student_notes.sole.then { [ _1.body, _1.learner ] }
+  end
+
+  test "a buyer who can't be listed still has the credit they paid for" do
+    lisa.update_columns(name: "")
+    assert_error_reported { buy }
+    assert_equal 600, CreditBatch.where(payer: lisa, coach_profile: coach).sole.minutes
+    assert_empty CoachStudent.where(coach_profile: coach)
+  end
+
   test "somebody who is the coach's student already isn't added again by buying" do
     CoachStudent.join!(coach, payer: lisa, learner: learners(:chloe), on: now.to_date)
     buy
