@@ -3,7 +3,7 @@ require "test_helper"
 # The page behind "I no longer want to receive reminders", hicoach.app/emails/stop/CODE.
 class WebEmailPagesTest < ActionDispatch::IntegrationTest
   def marcus = users(:marcus)
-  def path = "/emails/stop/#{marcus.signed_id(purpose: Emails::STOP_PURPOSE)}"
+  def path = "/emails/stop/#{marcus.generate_token_for(Emails::STOP_PURPOSE)}"
 
   test "opening the link changes nothing: it asks first, with no sign-in, and is kept private" do
     get path
@@ -45,6 +45,23 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     end
     assert_nil marcus.reload.reminder_emails_stopped_at
   end
+
+  test "the link works while the account keeps the address it was sent to, and then says to open the newest" do
+    sent = path
+    marcus.update!(email: "Marcus.Tan@example.org")
+    get sent
+    assert_response :not_found
+    assert_select "h1", "This link doesn't work"
+    assert_includes response.body, "open the link at the foot of the newest one"
+    [ sent, "#{sent}/undo" ].each do |button|
+      post button
+      assert_response :not_found
+    end
+    assert_nil marcus.reload.reminder_emails_stopped_at
+    post path
+    assert marcus.reload.reminder_emails_stopped_at
+  end
+
   test "opened by someone signed in to another account, it says whose emails it is not, and names nobody" do
     other = /not the one you're signed in with/
     get path
@@ -59,6 +76,6 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_match other, CGI.unescapeHTML(response.body)
 
     get "/emails/stop/nonsense"
-    assert_includes response.body, "Open it from the email again."
+    assert_includes response.body, "open the link at the foot of the newest one"
   end
 end

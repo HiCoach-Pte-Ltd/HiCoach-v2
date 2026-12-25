@@ -231,7 +231,10 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_coach_path(coach_profiles(:daniel))
     assert_select "section#account p", line
-    assert_select "section#account form", 0
+    assert_select "section#account button", "Sign out on every phone"
+    assert_select "section#account button", { text: "Switch off the account", count: 0 }
+    post sign_out_admin_account_switch_path(daniel)
+    assert_equal "Daniel Reyes is signed out on every phone. Nothing was cancelled.", flash[:notice]
     post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
     assert_equal line, flash[:alert]
     assert_not off?(daniel)

@@ -68,9 +68,10 @@ module Emails
   def self.from = ENV["EMAIL_FROM"].presence || FROM
 
   # The address at the foot of every reminder email: the page where the person stops them. The code
-  # in it is signed for that one person and never runs out, so the link in an old email still works.
-  def self.stop_url(user) = WebAddress.url("emails/stop/#{user.signed_id(purpose: STOP_PURPOSE)}")
+  # in it is signed for that one person at that one email address and never runs out, so the link in an
+  # old email works for as long as the account keeps the address (User.generates_token_for).
+  def self.stop_url(user) = WebAddress.url("emails/stop/#{user.generate_token_for(STOP_PURPOSE)}")
 
-  # The person a stop link was made for, or nil for a code that isn't one of ours.
-  def self.user_for(token) = User.find_signed(token.to_s, purpose: STOP_PURPOSE)
+  # The person a stop link was made for, or nil for a code that isn't one of ours or whose account has another address now.
+  def self.user_for(token) = User.find_by_token_for(STOP_PURPOSE, token.to_s)
 end
