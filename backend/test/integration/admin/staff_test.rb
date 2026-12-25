@@ -74,10 +74,10 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
 
     # Sam isn't named: the page says so and offers no button, and asking anyway is refused.
     get "/admin/staff"
-    assert_includes response.body, "you aren't one of them"
-    rule = Nokogiri::HTML(response.body).css(".admin-hint").map { _1.text.squish }.find { _1.start_with?("Only the people marked") }
-    [ "pay a coach from HiCoach's money", "mark whether a class was held", "record the refund for a bank's enquiry or end the enquiry",
-      "make a copy of somebody's data", "close and open HiCoach", "switch off another approver's account." ].each { assert_includes rule, _1 }
+    assert_includes response.body, "You aren't one of them."
+    rules = css_select("#approvers + ul").text.squish
+    [ "pay a coach from HiCoach's money", "Mark whether a class was held", "Record the refund for a bank's enquiry, or end the enquiry",
+      "Make a copy of somebody's data", "Close and open HiCoach", "switch off another approver's account" ].each { assert_includes rules, _1 }
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
     assert_redirected_to "/admin/staff"
@@ -91,7 +91,7 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     get "/admin/staff"
     assert_includes response.body, "Let them approve"
     assert_includes response.body, "Let lee@hicoach.app approve payouts? They can then do all that the top of this page lists."
-    assert_not_includes response.body, "you aren't one of them"
+    assert_not_includes response.body, "You aren't one of them"
     post "/admin/staff/#{lee.id}/approver"
     assert_equal "lee@hicoach.app can now approve payouts.", flash[:notice]
     assert lee.reload.approves_payouts
