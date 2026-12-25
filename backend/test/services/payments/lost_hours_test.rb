@@ -82,6 +82,73 @@ class LostHoursTest < ActiveSupport::TestCase
     assert_match(/\AThe payments are right. Hold back every payout/, last)
   end
 
+  # Kim's lesson from before, as if paid with Ben's card, which holds.
+  def charged_here = CardPayment.find_by!(payer: @kim).tap { _1.update_columns(intent_id: taken(@ben), status: "charged", charged_cents: 8000) }
+
+  def back_to_card(paid, cents, by: nil)
+    @bank.create_refund(paid.intent_id, amount_cents: cents, request_id: by || SecureRandom.uuid).id.tap { @bank.refund_becomes(_1, "ACCEPTED") }
+  end
+
+  test "money that went back to a card for a payment HiCoach still has is named, until HiCoach knows it" do
+    payment = charged_here
+    before = back_to_card(payment, 500)
+    travel 1.hour
+    @back_to = Time.current
+    known = payment.card_refunds.create!(amount_cents: 700)
+    back_to_card(payment, 700, by: known.request_id) # HiCoach asked for it before, and it went in the lost hours
+    lost = back_to_card(payment, 3000)
+    by_hand = @bank.refund_in_web_app(payment.intent_id, 1000)
+    @bank.refund_becomes(back_to_card(payment, 100), "FAILED")
+    gone = taken(@ann)
+    @bank.refund_in_web_app(gone, 8000) # GIVE BACK, done
+    travel 11.minutes
+
+    said = list
+    assert_equal 3, said.size, said.join("\n")
+    assert_equal "MAKE KNOWN: S$30.00 went back to the student, and HiCoach doesn't know it. Refund #{lost}, 5 Jan 11:00, sent by HiCoach. " \
+                 "Payment #{payment.intent_id}, for a lesson. Lesson: admin.hicoach.app/lessons/#{payment.lesson_id}. Student: admin.hicoach.app/students/#{@kim.id}", said[0]
+    assert_match(/\AMAKE KNOWN: S\$10.00 .*#{by_hand}, 5 Jan 11:00, made in Airwallex's web app\./, said[1])
+    assert_equal "The payments are right. Make the 2 refunds known in HiCoach before the jobs are on. 2 named.", said[2]
+    assert_no_match(/#{before}/, said.join)
+
+    # Done again, HiCoach's own refund is the same money: it isn't sent, and waits for staff.
+    again = payment.card_refunds.create!(amount_cents: 3000)
+    assert_match(/\AMAKE KNOWN: S\$10.00 /, list.first)
+    assert_match(/Make the refund known .* 1 named\.\z/, list.last)
+    CardRefundsJob.perform_now
+    assert_equal "failed", again.reload.status
+    assert_equal 6, @bank.refunds.size # nothing new was sent
+
+    Disagreement.create!(lesson: payment.lesson, side: "student", opened_by: @kim, opened_at: Time.current, reason: "It ended early.", by_hand_refund_ids: [ by_hand ])
+    assert_equal "Nothing is left to put right at Airwallex. 0 named.", list.sole
+  end
+
+  test "a payment HiCoach only holds here says to decide nothing about it before the jobs have charged it" do
+    payment = charged_here
+    back_to_card(payment, 4000)
+    payment.update_columns(status: "held", charged_cents: nil)
+    travel 11.minutes
+    assert_match(/\AMAKE KNOWN: S\$40.00 .*students\/#{@kim.id}\. HiCoach hasn't charged it here yet: decide nothing about it before the jobs have\z/, list.first)
+  end
+
+  test "a refund settled by hand before the lost hours doesn't hide another one of the same amount" do
+    payment = charged_here
+    payment.card_refunds.create!(amount_cents: 3000, status: "failed", settled_at: 1.minute.ago, settled_by: @kim, settled_note: "Paid", hicoach_paid_cents: 3000, created_at: 1.hour.ago)
+    back_to_card(payment, 3000)
+    travel 11.minutes
+    assert_match(/\AMAKE KNOWN: S\$30.00 /, list.first)
+  end
+
+  test "package credit paid back in the lost hours names the coach, whose removal is to be done again" do
+    intent = taken(@ann, 40_000)
+    package = Package.create!(coach_profile: @mia, sport: sports(:tennis), hours: 5, price_cents: 40_000, payout: "per_lesson", expiry_weeks: 26)
+    package = PackagePurchase.create!(package: package, coach_profile: @mia, payer: @ann, sport: sports(:tennis), hours: 5, price_cents: 40_000, charged_cents: 40_000,
+                                      payout: "per_lesson", expiry_weeks: 26, status: "paid", intent_id: intent)
+    back_to_card(package, 37_000)
+    travel 11.minutes
+    assert_match(/\AMAKE KNOWN: S\$370.00 .*for a package\. Coach: admin.hicoach.app\/coaches\/#{@mia.id}\./, list.first)
+  end
+
   test "a payout of another amount that waits for the same coach is held back too" do
     @bank.send_payout(recipient_id: @mia.bank_accounts.current.first.recipient_id, amount_cents: 7612, request_id: "lost", reference: "HiCoach payout")
     @mia.withdrawals.create!(amount_cents: 12_612, requested_at: Time.current, paid_on: Date.current)

@@ -18,6 +18,8 @@ module Coach
     def call
       points = buckets.map { |start| point(start) }
       full = points.reject { _1[:so_far] }
+      # Beside the table of average months the line names its own months, and one month alone is no average.
+      full = [] if @months && full.one?
       total = points.sum { _1[:cents] }
       # To the whole dollar: it is a guide, not an amount paid.
       average = full.empty? ? nil : (full.sum { _1[:cents] }.to_f / full.size / 100).round * 100
@@ -29,7 +31,7 @@ module Coach
         total_cents: total,
         total_line: points.empty? ? nil : "#{money(total)} #{period_words}",
         average_cents: average,
-        average_line: average && "#{money(average)} a #{unit} on average"
+        average_line: average && "#{money(average)} a #{unit} on average#{", #{months_of(full)}" if @months}"
       }
     end
 
@@ -134,6 +136,12 @@ module Coach
     def long_label(start)
       return start.strftime("%B %Y") unless unit == "week"
       start.year == today.year ? "Week of #{start.strftime('%-d %b')}" : "Week of #{start.strftime('%-d %b %Y')}"
+    end
+
+    # "Feb to Dec", or "Nov 2026 to Mar 2027" when the years differ.
+    def months_of(full)
+      first, last = full.values_at(0, -1).map { Date.iso8601(_1[:starts_on]) }
+      [ first, last ].map { _1.strftime(first.year == last.year ? "%b" : "%b %Y") }.join(" to ")
     end
 
     # "S$4,820", and "-S$80" when a chargeback took a period below zero.

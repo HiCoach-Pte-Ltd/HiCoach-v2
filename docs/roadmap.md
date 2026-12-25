@@ -524,7 +524,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
-  150. D101 to D113: thirteen more small things, seen on 25 Dec.
+  150. D101 to D114: fourteen more small things, seen on 25 Dec.
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
@@ -547,7 +547,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   7. A promo code with PayNow. Reply "allow", with the code given back when the PayNow code isn't paid within 30
      minutes, or "card only" (built). Recommended: allow.
   8. A coach is removed more than 90 days after a PayNow purchase, when Airwallex can't send the money back. Reply "by
-     hand" for HiCoach to pay by bank transfer and mark it done, or tell me another way. Recommended: by hand.
+     hand" for HiCoach to pay by bank transfer and mark it done, or tell me another way. Recommended: by hand. It is M262
+     in `docs/decisions-to-check.md`.
   9. A coach is removed while a PayNow code is open, and the student then pays. Reply "send it back" or "credit"
      (built). Recommended: send it back. For a paused package or a cancelled link the credit stays.
   10. A saved card that has expired, with lessons booked. Home on hicoach.app says so. Reply "tell them" to also send a

@@ -12,7 +12,8 @@ class BooksJob < ApplicationJob
   UNREAD_AFTER = 3.days
   # A comparison never goes back further than this, after a long stop.
   AT_MOST = 31.days
-  # The differences written out; the rest are counted.
+  # The differences written out; the rest are counted, but every refund is written out: after the database went back, only
+  # its line says that a student may have both the money and the credit (docs/deploy/bad-days.md).
   SHOWN = 20
 
   # Until when each was compared, by name (JobRun).
@@ -64,8 +65,9 @@ class BooksJob < ApplicationJob
   def tell(sentences, from, to)
     return if sentences.empty?
 
-    more = sentences.size - SHOWN
-    listed = sentences.first(SHOWN) + (more.positive? ? [ "and #{more} more" ] : [])
+    listed = sentences.select.with_index { |sentence, i| i < SHOWN || sentence.start_with?("Airwallex has a refund") }
+    more = sentences.size - listed.size
+    listed << "and #{more} more" if more.positive?
     days = [ from, to - 1.day ].map { _1.to_date.iso8601 }.uniq.join(" to ")
     Rails.error.report(Differ.new("Airwallex and HiCoach differ, #{days}: #{listed.join('. ')}"), handled: true,
                        context: { what_it_means: "No money was moved. Look up each id in Airwallex, and send this line to Claude" })

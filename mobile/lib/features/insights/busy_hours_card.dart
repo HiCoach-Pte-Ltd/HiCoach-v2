@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/day_strip.dart' show HcWeekdayHeads;
 import 'earnings_screen.dart';
 import 'figure_bar.dart';
 import 'stats_models.dart';
@@ -21,8 +22,6 @@ class BusyHoursCard extends StatefulWidget {
 
 class _BusyHoursCardState extends State<BusyHoursCard> {
   BusyHour? _picked;
-
-  static const _days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   @override
   Widget build(BuildContext context) {
@@ -52,16 +51,11 @@ class _BusyHoursCardState extends State<BusyHoursCard> {
           ),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        ExcludeSemantics(
-          child: Row(
-            children: [
-              SizedBox(width: labelWidth),
-              for (final day in _days)
-                Expanded(
-                  child: Text(day, textAlign: TextAlign.center, style: caption),
-                ),
-            ],
-          ),
+        Row(
+          children: [
+            SizedBox(width: labelWidth),
+            const Expanded(child: HcWeekdayHeads.letters()),
+          ],
         ),
         const SizedBox(height: HiCoachShape.space4),
         for (final (i, row) in busy.rows.indexed)
