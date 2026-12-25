@@ -8,7 +8,7 @@ module Acts
     coach_holiday: (ENV["BACK"] ? 0.6 : 0.12), student_holiday: 0.6, change_holiday: (ENV["BACK"] ? 1.5 : 0.25), skip_week: 0.4, make_up: 0.5, withdraw: 2.0, staff_length: 1.2, staff_move: 0.6, edit_place: 0.6, lower_price: 1.5,
     price_change: 0.12, auto_renew: 0.8, card_trouble: 1.0, card_fine: 2.0, card_asks: 0.8, hold_lapses: 1.5, dispute: 0.5, dispute_moves: 1.2, record_refund: 1.5, decide: 3,
     unpaid_buttons: 0.6, left_over: 0.4, refund_again: 0.8, switch_off: 0.06, switch_on: 0.08, close_student: 0.05, take_back: 1.0, report_back: 0.3,
-    hold_payout: 0.15, change_fee: 0.01, twice: 5, extend_credit: 0.1, bank_moves: 0.1
+    hold_payout: 0.15, change_fee: 0.01, twice: 5, extend_credit: 0.3, bank_moves: 0.1
   }.freeze
 
   # How long after a payment its bank can still ask about it.
@@ -850,7 +850,12 @@ module Acts
     Fee.create!(percent_hundredths: 400, flat_cents: 120, package_flat_cents: 60, package_hour_cents: 45, starts_at: now + 1.day, entered_by: @staff)
     note("the fee changes tomorrow")
   end
-  def do_extend_credit = nil
+  # Mostly credit about to end, up to its last evening: from the day after, the coach has been paid for it.
+  def do_extend_credit
+    ending = CreditBatch.where(payer_id: live_students.map(&:id), expires_on: now.to_date..now.to_date + (chance(0.5) ? 1 : 14)).order(:id).select { _1.left_minutes.positive? }
+    b = pick(ending) or return
+    staff("extend credit") { Admin::ExtendCredit.call(b, to: b.expires_on + 1 + @r.rand(90), reason: "Injured", by: @staff, now: now) }
+  end
   def do_bank_moves
     c = pick(live_coaches) or return
     b = CoachBankAccount.where(coach_profile: c).order(:created_at).last
