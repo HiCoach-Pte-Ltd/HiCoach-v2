@@ -642,8 +642,9 @@ void main() {
     await t.pumpAndSettle();
     expect(path(app), startsWith('/lessons/'));
     for (final row in history['lessons'] as List) {
-      if ((row as Map)['outcome'] == 'Cancelled for weather')
+      if ((row as Map)['outcome'] == 'Cancelled for weather') {
         row['outcome'] = 'Waived';
+      }
     }
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
