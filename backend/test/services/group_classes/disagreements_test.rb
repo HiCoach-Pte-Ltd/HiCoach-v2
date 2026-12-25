@@ -1535,6 +1535,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
         SwitchedOff.cover(place, by: staff, now: Time.current)
         assert_equal before + 4720, wallet_cents
         assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
+        assert_match(/\ALisa hasn't paid for Chloe's place in .+ yet\. HiCoach has paid you for it\.\z/,
+                     Notification.where(user: coach.user, kind: "lesson_paid_later").sole.body)
         assert_equal "HiCoach looked into it and decided the class went ahead. HiCoach has paid you for it.", page("coach").line
       end
     end
