@@ -3828,8 +3828,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S629. A top student's long name** (#1986, #1993). It takes two lines before "…", on Home and in Earnings.
 - **S630. Sharing, with large text** (#1991). WhatsApp, Messages, Mail and More stand two by two.
 - **S631. A name with a comma** (#1999, not in yet). The short name of "Tan, Wei Ming" is "Tan", without the comma.
-- **S632. A lesson link opens the card form by itself** (#2011). On hicoach.app a student without a card pressed "Add a card to accept" and then "Add a card" once more. The second press is gone. "Accept" stays a press of its own, after the
-  card is saved. In the app nothing changes, because the card form would cover the whole screen.
+- **S632. A link opens the card form by itself** (#2011, #2016). On hicoach.app a student without a card pressed "Add a card to accept" on a lesson link and then "Add a card" once more. The second press is gone, on a class's page and a package
+  link too. "Accept", "Join" and "Buy" stay a press of their own, after the card is saved. In the app nothing changes, because the card form would cover the whole screen.
 
 ### Seen on 24 Dec, and left for now
 
