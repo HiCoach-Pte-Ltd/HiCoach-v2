@@ -1930,9 +1930,9 @@ All of these are merged, except where it says "not merged yet".
   she has booked.
   - Yes: "Sign out on every phone", a button on the person's page. It cancels nothing, and Lisa signs in again on her new phone.
   - No, as today: she locks or erases the phone herself. By itself, the app signs out 30 days after she last signed in on it.
-  Recommended: yes. Staff first make sure that it is really her. It is built and waits for your yes (#1624).
+  Recommended: yes. Staff first make sure that it is really her. You said yes, and it is in (#1624).
   One question beside it: shall HiCoach also email her "You were signed out of HiCoach on every phone"? Recommended: yes, because the real owner should hear it when
-  somebody else asked. The email isn't written yet.
+  somebody else asked. You said yes ("Put them all in"), and the email is written: one each time staff press the button, unless nobody has signed in since the last time.
   For a coach there is one more thing: the busy times from his Apple Calendar stop until he signs in again, so students can book over them. He is told that.
 - **Q82. An email when an account is closed.** Lisa closes her account. The screen says so, and nothing else reaches her.
   - Yes: one email says that the account is closed, and where to write if it wasn't her.

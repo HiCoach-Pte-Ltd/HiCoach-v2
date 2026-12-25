@@ -81,13 +81,81 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_match(/\ANobody is told: tell them/, lisas.call)
     assert_match(/\ANobody is told: tell them/, daniels.call)
 
-    [ lisa, daniel ].each do |user|
-      user.calendar_connections.destroy_all
-      PhoneCalendars.turn_on(user.allowlisted_jwts.create!(jti: SecureRandom.uuid, exp: 30.days.from_now), phone_id: "phone-of-#{user.id}", replace: false)
-    end
+    [ lisa, daniel ].each { apple_calendar_on(_1) }
+    assert_equal "HiCoach emails them that they are signed out.", lisas.call
+    assert_equal "Their Apple Calendar stops until they turn it on again, so students can book over their busy times. HiCoach emails them that they are signed out.", daniels.call
+
+    # No email can go to these addresses.
+    { lisa => "lisa", daniel => "daniel" }.each { |user, name| user.update!(email: "#{name}#{Emails::REVIEWERS}") }
     assert_match(/\AHiCoach tells them only that Apple Calendar is off: tell them/, lisas.call)
     assert_match(/\ATheir Apple Calendar stops until they turn it on again, so students can book over their busy times\. HiCoach tells them only that: tell them/, daniels.call)
     assert_difference(-> { Notification.where(user: daniel, kind: "calendar_access_lost").count }, 1) { post sign_out_admin_account_switch_path(daniel) }
+  end
+
+  def apple_calendar_on(user)
+    user.calendar_connections.destroy_all
+    PhoneCalendars.turn_on(user.allowlisted_jwts.create!(jti: SecureRandom.uuid, exp: 30.days.from_now), phone_id: "phone-of-#{user.id}", replace: false)
+  end
+
+  def press_sign_out(user) = post(sign_out_admin_account_switch_path(user))
+  def signed_out_emails(&) = capture_emails { perform_enqueued_jobs(only: SendEmailJob, &) }
+  def words_of(mail) = [ mail.text_part, mail.html_part ].map { CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(_1.body.to_s)).squish }
+
+  test "Lisa is emailed once that she was signed out, and not again until she has signed in again, on a phone or in a browser" do
+    sign_in_staff
+    travel_to t("2026-12-12 10:00")
+    lisa.allowlisted_jwts.create!(jti: SecureRandom.uuid, exp: 30.days.from_now)
+    mail = signed_out_emails { press_sign_out(lisa) }.sole
+    assert_equal [ [ lisa.email ], "You were signed out of HiCoach on every phone" ], [ mail.to, mail.subject ]
+    words_of(mail).each do |words|
+      assert_includes words, "Hi Lisa, You were signed out of HiCoach on every phone and in every browser on Sat 12 Dec, 10:00 am, Singapore time. " \
+                             "Nothing was cancelled. Sign in again to use HiCoach. If you asked for this, there is nothing else to do. " \
+                             "If it wasn't you, tell us at once: write to hello@hicoach.app, or message HiCoach on WhatsApp at +65 9737 5966."
+      assert_no_match(/staff|Sam/i, words)
+    end
+
+    travel 1.minute
+    assert_empty signed_out_emails { press_sign_out(lisa) }
+    assert_equal 2, AccountSwitch.where(user: lisa, action: "signed_out").count
+    travel 1.minute
+    open_session { _1.post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account" } }
+    travel 1.minute
+    assert_equal 1, signed_out_emails { press_sign_out(lisa) }.size
+  end
+
+  test "a coach whose Apple Calendar was on reads in the email that students can book over the busy times" do
+    sign_in_staff
+    stopped = "Your Apple Calendar is off too. Until you sign in and turn it on again on your iPhone, students can book over your busy times."
+    [ [ daniel, true ], [ lisa, false ] ].each do |user, said|
+      apple_calendar_on(user)
+      words_of(signed_out_emails { press_sign_out(user) }.sole).each { |words| assert_equal said, words.include?(stopped), user.name }
+    end
+  end
+
+  test "nobody is emailed at a made-up address, with emails off, or once the account is shut" do
+    sign_in_staff
+    signed_in = -> { lisa.allowlisted_jwts.create!(jti: SecureRandom.uuid, exp: 30.days.from_now) }
+    signed_in.call
+    Emails.stub(:on?, false) { assert_empty signed_out_emails { press_sign_out(lisa) } }
+    %i[closed_at switched_off_at].each do |shut|
+      signed_in.call
+      assert_enqueued_jobs(1, only: SendEmailJob) { press_sign_out(lisa) }
+      lisa.update_columns(shut => Time.current)
+      assert_empty capture_emails { perform_enqueued_jobs(only: SendEmailJob) }
+      assert_empty signed_out_emails { press_sign_out(lisa) }
+      lisa.update_columns(shut => nil)
+    end
+    signed_in.call
+    lisa.update!(email: "lisa#{Emails::REVIEWERS}")
+    assert_empty signed_out_emails { press_sign_out(lisa) }
+  end
+
+  test "a queue that can't take the email signs Lisa out all the same" do
+    sign_in_staff
+    lisa.allowlisted_jwts.create!(jti: SecureRandom.uuid, exp: 30.days.from_now)
+    SignedOutMailer.stub(:signed_out, ->(*, **) { raise "no queue" }) { assert_error_reported(RuntimeError) { press_sign_out(lisa) } }
+    assert_equal "Lisa Moh is signed out on every phone. Nothing was cancelled.", flash[:notice]
+    assert_empty lisa.allowlisted_jwts.reload
   end
 
   test "the page says who could still sign in on a lost phone, by how the person signs in" do
