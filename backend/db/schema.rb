@@ -219,6 +219,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
     t.string "ended_note"
     t.string "ended_as"
     t.datetime "taken_at"
+    t.jsonb "recorded_refunds", default: [], null: false
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
