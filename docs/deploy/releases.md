@@ -23,11 +23,11 @@ These rules keep that safe. They come from trying it on 23 Dec 2026: the apps an
 5. **A job's name and arguments keep working for one release,** and a new argument has a default. A job the old server asked for
    may run on the new worker. On the test site the jobs run inside the old server too, for some minutes. A job it doesn't know
    fails, and `LostJobs` runs it once more on the new one.
-   The same goes for an email's arguments. The new worker must run what the old server queued without the new argument, and until the
-   old worker is gone it must be able to read what the new server queues. `LostJobs` doesn't help with the first: it fails again.
-   No test stops this one.
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
+   An email's arguments count too. The old server may have queued one without the new argument, and then only a default helps: run once
+   more, it fails again. The other way round, an old worker must be able to read what the new server queues, or fail so that `LostJobs`
+   runs it on the new one. No test stops this.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
 7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
    after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
