@@ -7,6 +7,8 @@ require "test_helper"
 # test/services/student/close_account_test.rb. It is Sat 12 Dec 2026, 8:45 am.
 module Identity
   class CloseAccountTest < ActiveJob::TestCase
+    include ActionMailer::TestHelper
+
     def now = t("2026-12-12 08:45")
     def user = users(:new_coach)
     def ben = coach_profiles(:new_coach)
@@ -83,6 +85,51 @@ module Identity
 
       assert_equal [ "Schedule. Teach or cancel each one first." ], items.pluck(:where)
       assert_equal 6, closing.call.dig(:does, :lines).size
+    end
+
+    # Q82: one email, so that the person can tell HiCoach if it wasn't them.
+    test "a person who closes their account gets one email that says so, and nothing after it" do
+      booked = lesson(ben, learners(:sarah_koh), users(:sarah_koh), "2026-12-14 10:00")
+      assert_no_enqueued_emails do
+        [ "close it", "CLOSE" ].each { |typed| assert_raises(::Requests::Refused) { closing.close!(typed) } }
+      end
+      booked.update_columns(status: "cancelled")
+
+      closing.close!("CLOSE")
+      travel_to now + 3.hours # the mail server was away
+      sent = capture_emails { perform_enqueued_jobs }
+      assert_equal [ [ [ user.email ], "Your HiCoach account was closed" ] ], sent.map { [ _1.to, _1.subject ] }
+      [ sent.sole.text_part, sent.sole.html_part ].each do |part|
+        assert_includes CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(part.body.to_s)).squish,
+                        "Hi Ben, Your HiCoach account was closed on Sat 12 Dec, 8:45 am, Singapore time. If you closed it, there is nothing to do. " \
+                        "If it wasn't you, tell us at once: write to hello@hicoach.app."
+      end
+
+      assert_no_emails do
+        perform_enqueued_jobs do
+          assert_raises(Access::Refused) { closing.close!("CLOSE") }
+          CloseAccount.sweep(now: Time.current)
+          CodeMailer.password_changed(user).deliver_later
+        end
+      end
+    end
+
+    test "nobody is emailed when closing fails halfway, nor at an address that can't be reached" do
+      Access.stub(:shut!, ->(*, **) { raise "the database went away" }) do
+        assert_no_enqueued_emails { assert_raises(RuntimeError) { closing.close!("CLOSE") } }
+      end
+      assert_nil user.reload.closed_at
+
+      user.update!(email: "coach#{Emails::REVIEWERS}")
+      assert_no_enqueued_emails { closing.close!("CLOSE") }
+      assert user.reload.closed_at
+    end
+
+    test "a queue that can't take the email closes the account all the same" do
+      AccountClosedMailer.stub(:closed, ->(*) { raise "no queue" }) do
+        assert_error_reported(RuntimeError) { assert_equal CloseAccount::NOTICE, closing.close!("CLOSE")[:notice] }
+      end
+      assert user.reload.closed_at
     end
 
     test "closing a login with both sides removes the saved card too, and the hourly run tries again what Airwallex didn't answer" do
