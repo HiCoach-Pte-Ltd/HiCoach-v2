@@ -109,17 +109,17 @@ module Admin
       Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
     end
 
-    # The last try on the card for a lesson that is still on, when it was refused, and by when it needs another card when it
-    # is cancelled without one. Not among the payer's lines: a bank reads those.
+    # For a lesson that is still on: the last try on the card that got an answer, when that was no, and by when the lesson
+    # needs another card if it is cancelled without one. Not among the payer's lines: a bank reads those.
     def declined
-      payment = @lesson.card_payments.max_by(&:created_at)
+      payment = @lesson.card_payments.reject { _1.status == "starting" }.max_by(&:created_at)
       return unless payment&.status == "failed" && @lesson.status == "confirmed" && @lesson.unpaid_charge.nil? && payment.left_over_payment.nil?
 
       now = Time.current
       return unless Lessons::Payment.new(@lesson, now: now).card_cents.positive?
 
       by = Payments::CardGrace.needs_card_by(@lesson, now)
-      [ Line.new("The card was declined", "#{Copy.money(payment.amount_cents)}#{Reasons.airwallex_says(payment.failure_code)}", payment.settled_at),
+      [ Line.new("The card didn't go through", "#{Copy.money(payment.amount_cents)}#{Reasons.airwallex_says(payment.failure_code)}", payment.settled_at),
         (Line.new("Another card is needed", "by #{Copy.day_time(by)}, or the lesson is cancelled") if by) ].compact
     end
 

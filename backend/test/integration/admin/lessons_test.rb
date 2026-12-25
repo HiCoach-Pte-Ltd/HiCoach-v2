@@ -222,11 +222,28 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     refused(lesson, card, at: t("2026-12-13 08:45"))
     sign_in_staff
     with_payments { get admin_lesson_path(lesson) }
-    assert_match(/The card was declined\s*S\$80, Airwallex says: insufficient funds\s*· Sun 13 Dec 2026, 8:45 am\s*Another card is needed\s*by Thu 17 Dec, 10:00 am, or the lesson is cancelled/, money_section)
+    assert_match(/The card didn't go through\s*S\$80, Airwallex says: insufficient funds\s*· Sun 13 Dec 2026, 8:45 am\s*Another card is needed\s*by Thu 17 Dec, 10:00 am, or the lesson is cancelled/, money_section)
     assert_not_includes money_section, "No money is recorded"
     assert_select "#money a[href=?]", admin_student_path(users(:lisa), anchor: "payments"), "Every try on the card: #{users(:lisa).name}'s payments"
     get admin_student_path(users(:lisa))
     assert_select "#payments"
+
+    # The next day's try got no answer yet: the lines stay.
+    refused(lesson, card, at: t("2026-12-14 08:45"), status: "starting", failure_code: nil, settled_at: nil)
+    with_payments { get admin_lesson_path(lesson) }
+    assert_includes money_section, "Another card is needed"
+  end
+
+  test "a foreign card is HiCoach's own no, not the bank's" do
+    travel_to t("2026-12-14 09:00")
+    lesson = money_lesson(status: "confirmed", starts_at: t("2026-12-18 10:00"), ends_at: t("2026-12-18 11:00"))
+    refused(lesson, give_card(users(:lisa)), at: t("2026-12-13 08:45"), failure_code: Payments::Sync::NOT_SINGAPORE)
+    sign_in_staff
+    get admin_lesson_path(lesson)
+    assert_match(/The card didn't go through\s*S\$80, not issued in Singapore, so HiCoach doesn't take it/, money_section)
+    get admin_student_path(users(:lisa))
+    assert_includes CGI.unescapeHTML(response.body), "Didn't go through: not taken, not issued in Singapore, so HiCoach doesn't take it"
+    assert_not_includes response.body, "Airwallex says"
   end
 
   test "a declined card has no line once another try holds the money, or once the lesson is off" do
@@ -238,13 +255,13 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     held = refused(lesson, card, at: t("2026-12-13 09:45"), status: "held", failure_code: nil, settled_at: nil, held_at: t("2026-12-13 09:45"), intent_id: "int_second")
     get admin_lesson_path(lesson)
     assert_match(/Held on the card\s*S\$80\b/, money_section)
-    assert_not_includes money_section, "The card was declined"
+    assert_not_includes money_section, "The card didn't go through"
 
     held.destroy!
     lesson.update!(status: "cancelled")
     Cancellation.create!(lesson: lesson, reason: "failed_hold", inside_window: false)
     get admin_lesson_path(lesson)
-    assert_not_includes money_section, "The card was declined"
+    assert_not_includes money_section, "The card didn't go through"
     assert_includes money_section, "Every try on the card"
   end
 
