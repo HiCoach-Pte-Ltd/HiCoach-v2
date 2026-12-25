@@ -3,7 +3,7 @@
 For whoever answers WhatsApp on 9737 5966. Keep this page open. It has three parts: [the morning](#1-the-morning),
 [what people ask](#2-what-people-ask) and [what you never do](#3-what-you-never-do).
 
-Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 30 questions.
+Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 35 questions.
 [The staff handbook](staff-handbook.md) has every job in the panel, step by step. When a page in the panel says something else than
 this one, the panel is right: tell Joshua.
 
@@ -87,6 +87,11 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [I get no notifications](#i-get-no-notifications) | You |
 | [Delete my account](#delete-my-account) | You |
 | [Somebody behaved badly](#somebody-behaved-badly) | You, or Joshua at once |
+| [My bank account in the app is wrong (a coach)](support/answers.md#31-my-bank-account-in-the-app-is-wrong) | You, Joshua if money went to it |
+| [Can you verify me? (a coach)](support/answers.md#32-can-you-verify-me) | You |
+| [My lesson is at the wrong time](support/answers.md#33-my-lesson-is-at-the-wrong-time) | You, Joshua if the old app had another time |
+| [I get no emails](support/answers.md#34-i-get-no-emails-from-hicoach) | You, Joshua if several people say so |
+| [I asked my bank for my money back](support/answers.md#35-i-asked-my-bank-for-my-money-back) | You, and Joshua the same day |
 
 ### I didn't get my code
 
