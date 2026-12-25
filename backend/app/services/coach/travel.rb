@@ -79,13 +79,13 @@ module Coach
     # {line: "115 km", to: "to 18 lessons and 2 group classes this month", rows: [{name, metres, line: "34 km", note: "2
     # lessons, about 17 km each"}]}, the farthest first.
     def distance
-      rows = by_student.values.map do |list|
+      rows = by_student.map do |id, list|
         metres = list.sum(&:metres)
-        { name: list.first.stop.learner.name, metres: metres, line: km(metres),
+        { learner_id: id, name: list.first.stop.learner.name, metres: metres, line: km(metres),
           note: list.one? ? "1 lesson" : "#{list.size} lessons, about #{km(metres / list.size)} each" }
       end
       { line: km(measured.sum(&:metres)), to: "to #{words(measured.map(&:stop))} #{@period.words}",
-        rows: rows.sort_by { [ -_1[:metres], _1[:name] ] }.first(TOP) }
+        rows: SameName.in_ranking(rows.sort_by { [ -_1[:metres], _1[:name] ] }.first(TOP), @coach, now: @now) }
     end
 
     # Why some lessons or classes aren't in the figures, or nil when they all are.
