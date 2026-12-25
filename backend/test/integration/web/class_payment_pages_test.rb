@@ -62,6 +62,34 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "while HiCoach is closed nobody joins, and the page comes back with why and who was picked" do
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        pause = Pause.create!(reason: "A fault", started_at: Time.current)
+        picked = { children: [ "Chloe" ], child_names: [ "Ben" ], child_birth_years: [ "2016" ] }
+        assert_no_difference "GroupClassPlace.count" do
+          %w[join wait].each do |press|
+            post "#{path}/#{press}", params: { **picked, way: "tell" }
+            assert_redirected_to path
+            follow_redirect!
+            assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+            assert css_select("input[name='children[]'][value=Chloe]").sole.key?("checked")
+            assert_not css_select("input[name=myself]").sole.key?("checked")
+            assert_equal "Ben", css_select("input[name='child_names[]']").first["value"]
+          end
+        end
+        assert_empty fake.held
+
+        pause.update!(ended_at: Time.current)
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        follow_redirect!
+        assert_includes shown, "Your place is booked"
+      end
+    end
+  end
+
   test "a class more than 6 days away says when the money is held" do
     @class = make_class("2026-12-23T08:00:00+08:00")
     give_card(lisa)
@@ -145,8 +173,16 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
         assert_includes shown, "Once you have, S$60 is held on your card, not taken. It is the most this place can cost."
-        all = "You have the places once you have approved them all. They aren't kept for you until then."
+        all = "You have the places once you have approved them all. They aren't kept for you until then. " \
+              "Approve them all by 9:00 am, or you don't get the places."
         assert_select "[role=alert]", text: all
+
+        # Left without approving: the class's page says that it waits, and leads back to it.
+        get path
+        assert_includes shown, "Your bank wants you to approve the payment. #{all}"
+        assert_select ".web-ask a[href^=?]", page.path, text: "Approve the payment"
+        screen = Student::App::ClassScreen.new(@class.reload, lisa, now: now).call
+        assert_equal [ "Your bank wants you to approve the payment. #{all}" ], screen[:approvals].pluck(:line)
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
@@ -158,6 +194,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         get path
         assert_includes shown, "Your places are booked"
+        assert_not_includes shown, "Your bank wants you"
       end
     end
   end
@@ -170,9 +207,30 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         post "#{path}/join", params: { myself: "1" }
         follow_redirect!
-        assert_select "[role=alert]", text: "You have the place once you approve it. It isn't kept for you until then."
+        kept = "You have the place once you approve it. It isn't kept for you until then."
+        assert_select "[role=alert]", text: "#{kept} Approve it by 9:00 am, or you don't get the place."
+
+        # Past the time, until the next run of the job lets them go, approving still joins the class.
+        travel 16.minutes
+        get request.path
+        assert_select "[role=alert]", text: kept
         approve_on(fake, request.path)
         assert_equal 1, @class.joined
+      end
+    end
+  end
+
+  test "joining minutes before the class: its start is the time to approve by, and the app says the same" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      travel_to(@class.starts_at - 5.minutes) do
+        sign_in_lisa
+        post "#{path}/join", params: { myself: "1" }
+        follow_redirect!
+        said = "You have the place once you approve it. It isn't kept for you until then. Approve it by 8:00 am, or you don't get the place."
+        assert_select "[role=alert]", text: said
+        assert_equal said, Student::App::PaymentScreen.find("class_places", request.path.split("/").last, lisa, now: Time.current).then { Student::App::PaymentScreen.new(_1).call[:deadline_line] }
       end
     end
   end

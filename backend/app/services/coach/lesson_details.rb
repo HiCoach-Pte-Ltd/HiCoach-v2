@@ -98,11 +98,12 @@ module Coach
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
-                (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
-                                                    given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: @lesson.credit_left_minutes,
+                (LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes, bank_minutes: bank_minutes,
+                                                    given_minutes: (@lesson.credit_batches - earlier - kept).sum(&:minutes), left: left_then,
                                                     earlier: Payments::TakenEarly.earlier_line(@lesson)) unless money_in_old_app?),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents, hicoach_pays: @lesson.disagreement&.hicoach_pays? || false),
+                                 (LessonDetailLines.payment_note(:taken_over, payer: @payment.payer_first_name, cents: money.over_cents) if money&.over_cents),
                                  LessonDetailLines.promo_note(@payment), earned_note(money), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
@@ -126,7 +127,16 @@ module Coach
       Wallet::MOVED_CREDIT
     end
 
-    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
+    def left_said?(state) = left_then && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
+
+    def left_then = Credits.left_then(@lesson, back_minutes.to_i)
+
+    # Of the credit that came free, what the payer's bank took with the package's payment.
+    def bank_minutes
+      return 0 unless back_minutes && @cancellation
+
+      Credits.uses_with_bank(@lesson, on: Credits.today(@cancellation.cancelled_at)).sum(&:minutes)
+    end
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
@@ -441,6 +451,7 @@ module Coach
     def charge_words(cancellation)
       payer = @payment.payer_first_name
       return "Counts as #{payer}'s late cancellation." if cancellation.charged?
+      return Copy.old_app_money_back_to(payer) if @lesson.old_app_money_back?
 
       "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
     end
@@ -499,9 +510,9 @@ module Coach
       first = @lesson.payer ? Copy.first_name(@lesson.payer.name) : "the new student"
       ends_at = link.first_lesson.ends_at
       LessonLinks::Share.call(link).merge(
-        waiting_line: "Waiting for #{who} to confirm",
-        lines: [ "Other students can still book this time until #{first} confirms.",
-                 "If #{first} hasn't confirmed by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
+        waiting_line: "Waiting for #{who} to accept",
+        lines: [ "Other students can still book this time until #{first} accepts.",
+                 "If #{first} hasn't accepted by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
                  "the link closes." ]
       )
     end

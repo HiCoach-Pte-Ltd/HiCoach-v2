@@ -4,7 +4,25 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
 import 'focus_ring.dart';
+import 'tap_shield.dart';
 import 'whole_text.dart';
+
+/// A window in the middle of the screen, such as an `AlertDialog`. The second
+/// tap of a double tap on what opens it does nothing to it.
+Future<T?> showHcDialog<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  RouteSettings? routeSettings,
+}) {
+  final overlay = Navigator.of(context, rootNavigator: true).overlay!;
+  final answer = showDialog<T>(
+    context: context,
+    routeSettings: routeSettings,
+    builder: builder,
+  );
+  shieldFromDoubleTap(overlay);
+  return answer;
+}
 
 /// The words of an `AlertDialog`, its question and what stands under it, each
 /// word whole with very large text: "Disconnect Google Calendar?" broke inside
@@ -65,7 +83,8 @@ Future<DateTime?> pickDay(
   required DateTime last,
   String? helpText,
 }) async {
-  final picked = await showDatePicker(
+  final overlay = Navigator.of(context, rootNavigator: true).overlay!;
+  final answer = showDatePicker(
     context: context,
     dayBuilder: hcCalendarDay,
     currentDate: SgFormat.toSingapore(now),
@@ -75,6 +94,8 @@ Future<DateTime?> pickDay(
     helpText: helpText,
     builder: _calendarThatFits,
   );
+  shieldFromDoubleTap(overlay);
+  final picked = await answer;
   return picked == null
       ? null
       : DateTime.utc(picked.year, picked.month, picked.day);

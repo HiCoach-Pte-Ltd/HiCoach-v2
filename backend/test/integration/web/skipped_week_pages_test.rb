@@ -41,6 +41,24 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Ask Daniel"
   end
 
+  test "while HiCoach is closed nothing is asked for, and the page comes back with why, the times and the note" do
+    page_path = path
+    at_sample_time do
+      sign_in(lisa)
+      get page_path
+      time = css_select("input[name='times[]']").first["value"]
+      Pause.create!(reason: "A fault", started_at: Time.current)
+      assert_no_difference "Lesson.count" do
+        post page_path, params: { times: [ time ], note: "Any court" }
+      end
+      assert_redirected_to page_path
+      follow_redirect!
+      assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+      assert css_select("input[name='times[]'][value='#{time}']").first.key?("checked")
+      assert_includes response.body, "Any court"
+    end
+  end
+
   test "nothing is suggested on a day the student is away, and those days can still be picked" do
     travel_to(t("2026-12-12 08:45"))
     on_the_day = ->(slots) { slots.count { _1.value.start_with?("2026-12-19") } }

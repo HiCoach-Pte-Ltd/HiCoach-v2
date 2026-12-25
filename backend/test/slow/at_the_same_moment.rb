@@ -7,9 +7,7 @@ require "support/books"
 # and the sums are checked (Books): money moved once, one earning, no credit lost, no time booked twice, nothing left
 # waiting for ever.
 #
-# Three of them fail until what is right is decided: "Ben confirms | the coach changes the place" (an old distance charge for
-# whoever takes a link that somebody else had paid for), and a package that renews, by its job or the hourly one, beside
-# "a new card".
+# Two of them fail until what is right is built: a package that renews, by its job or the hourly one, beside "a new card".
 #
 # With 15 tries of each, the pairs of either_order take about 12 hours and the rest about 6, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
 #
@@ -27,7 +25,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   TRIES = ENV.fetch("TRIES", "15").to_i
   # What the app says no with. Any other error is a fault, a deadlock too.
-  REFUSALS = [ Requests::Refused, Admin::Refused, Identity::Access::Refused, Payments::Unavailable ].freeze
+  REFUSALS = [ Requests::Refused, Admin::Refused, Identity::Access::Refused, Payments::Unavailable, Family::NotTheirs ].freeze
 
   # Airwallex, a little way off: each question takes a moment to get there and its answer a moment to come back.
   class FarBank < Bank
@@ -290,7 +288,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
   # The coach books one hour for a student.
   def class_at(start, capacity: 4)
     params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: false, location_name: "Kallang Tennis Centre", capacity: capacity, min_students: 2,
-               rates: (2..capacity).map { { students: _1, hourly_rate_cents: 6000 } } }
+               rates: (2..capacity).map { { students: _1, hourly_rate_cents: _1 == 3 && @three_pay || 6000 } } }
     GroupClasses::Create.new(mia, ActionController::Parameters.new(params), now: now).call
   end
 
@@ -462,8 +460,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
       "she cancels a lesson" => -> { Lessons::CancelByStudent.new(ann, friday.call, scope: "this_lesson", now: now).call },
       "the hourly job" => -> { PackageCreditsJob.perform_now },
       "the package renews" => -> { RenewPackageJob.perform_now(bought.id) },
-      "she buys the package by hand" => -> { Packages::Buy.new(PackageLink.find(links.first), ann, now: now).call },
-      "she buys it on another link" => -> { Packages::Buy.new(PackageLink.find(links.last), ann, now: now).call },
+      "she buys the package by hand" => -> { Packages::Buy.new(PackageLink.find(links.first), ann, now: now, **yes_another(hours, @ann)).call },
+      "she buys it on another link" => -> { Packages::Buy.new(PackageLink.find(links.last), ann, now: now, **yes_another(hours, @ann)).call },
       "she turns renewing off" => -> { Packages::AutoRenew.off(PackagePurchase.find(bought.id)) },
       "her bank takes the package back" => -> { Payments::Chargeback.new("dst_ann", now: now).call },
       "the charging job" => -> { CardChargesJob.perform_now },
@@ -681,7 +679,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
            "the holds job", "a new card", "Ann closes her account", "Ann's account is switched off", "Mia's account is switched off" ].freeze
 
   # A new student's link for Thu 7 Jan at 10 am, which leaves the place to whoever takes it: S$80, and S$10 or S$30 more for the
-  # trip. Cat has asked for the same time. bank: Ann's bank has approved her payment for it (:held), or took the money (:taken).
+  # trip. Cat has asked for the same time. bank: Ann's bank has approved her payment for it (:held), or took the money (:taken),
+  # which HiCoach has heard (:heard).
   def a_link(bank: nil)
     @ann, @ben, @cat = %w[Ann Ben Cat].map { student(_1) }
     ask(@cat, "2027-01-07 10:00")
@@ -701,10 +700,11 @@ class AtTheSameMoment < ActiveSupport::TestCase
     if bank
       intent = Payments::Approval.new(Lesson.find(theirs), @ann, now: now).start.fetch(:intent_id)
       @bank.approve(intent)
-      if bank == :taken
+      if bank != :held
         @bank.intent_becomes(intent, "SUCCEEDED")
         @bank.captured << [ intent, 9000 ]
       end
+      Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call if bank == :heard
     end
     # Ann's page asks what her bank said before she can confirm.
     confirms = ->(user) { lambda do
@@ -721,6 +721,13 @@ class AtTheSameMoment < ActiveSupport::TestCase
         there = ActionController::Parameters.new(location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson")
         Lessons::EditDetails.new(mia, Lesson.find(theirs), there, now: now).call
       end,
+      "the coach changes the place, not charging it" => lambda do
+        there = { location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson" }
+        edit = ->(**more) { Lessons::EditDetails.new(mia, Lesson.find(theirs), ActionController::Parameters.new(**there, **more), now: now) }
+        seen = edit.().place_charge[:seen]
+        self.class.pause(0.1)
+        edit.(charge_distance: false, shown: { place_charge: seen }).call
+      end,
       "Mia accepts Cat's request" => -> { Requests::AcceptBooking.new(mia, Lesson.find_by!(payer: @cat), now: now).call },
       "Mia goes on holiday" => -> { Holidays::Set.new(mia, starts_on: Date.new(2027, 1, 7), ends_on: Date.new(2027, 1, 7), now: now).call },
       "the holds job" => -> { CardHoldsJob.perform_now },
@@ -731,11 +738,19 @@ class AtTheSameMoment < ActiveSupport::TestCase
   end
 
   CONFIRMS = [ "Ann confirms", "Ben confirms" ].freeze
+  MOVED = [ "the coach changes the place", "the coach changes the place, not charging it" ].freeze
+  ONLY_THE_REASON = "Ann's S$10 for the trip goes back to her card either way; only the reason staff read differs".freeze
   either_order("a link", happens: LINK, with: CONFIRMS, at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link }
   either_order("a link, and Ann's bank has approved", happens: LINK + [ "Airwallex's message" ], with: CONFIRMS + [ "Airwallex's message" ],
                                                       at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link(bank: :held) }
   either_order("a link, and Ann's bank took the money", happens: LINK + [ "Airwallex's message" ], with: CONFIRMS + [ "Airwallex's message" ],
-                                                        at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link(bank: :taken) }
+                                                        at: "2027-01-05 09:00", ends: "2027-01-07 13:00",
+                                                        but: { [ "Ben confirms", "Ann picks another place" ] => ONLY_THE_REASON,
+                                                               [ "Ben confirms", "the coach changes the place" ] => ONLY_THE_REASON }) { a_link(bank: :taken) }
+  # Only then does the coach choose whether anyone else pays the new place's distance charge (M242).
+  either_order("a link, and HiCoach knows that Ann's bank took the money", happens: MOVED + CONFIRMS, with: MOVED,
+                                                        at: "2027-01-05 09:00", ends: "2027-01-07 13:00",
+                                                        but: { [ "the coach changes the place", "Ben confirms" ] => ONLY_THE_REASON }) { a_link(bank: :heard) }
 
   # --- a package link two people have open ---------------------------------------------------------------------------
 
@@ -984,6 +999,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   # Dan's bank took the S$60 for a place in class_with_a_place that was only to be held. left: Dan has given the place up since.
   def a_place_paid_early(left: false)
+    @asks_again = true
     acts = class_with_a_place
     place = GroupClassPlace.find_by!(payer: @dan)
     place.card_payments.each { Payments::ReleaseHold.new(_1, now: now).call }
@@ -1000,6 +1016,28 @@ class AtTheSameMoment < ActiveSupport::TestCase
   either_order("a place paid early", happens: PLACE_BACK, at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_place_paid_early }
   either_order("a place paid early, given up", happens: PLACE_BACK - [ "Dan leaves" ], with: [ "the class job", "the refunds job", "staff press Settled", "his bank takes it back" ],
                                                at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_place_paid_early(left: true) }
+
+  # Ann joined too, which made that class cheaper: it is over and cost Dan S$30, so S$30 of his S$60 goes back (M141), and his bank takes part of the S$60: what HiCoach
+  # still holds pays first (M148). ended: the class job has run.
+  def a_place_partly_taken(cents, ended:)
+    @three_pay = 3000
+    acts = a_place_paid_early
+    acts.fetch("Ann joins").call
+    travel_to t("2027-01-07 11:05")
+    workers = ActiveJob::Base.queue_adapter
+    ActiveJob::Base.queue_adapter = :test
+    ClassPaymentsJob.perform_now if ended
+    ActiveJob::Base.queue_adapter = workers
+    @bank.dispute_becomes("dst_dan", intent_id: CardPayment.where.not(taken_early_at: nil).sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: cents)
+    acts
+  end
+
+  [ 2000, 3000 ].each do |cents|
+    either_order("part of a place's money, S$#{cents / 100}", happens: [ "the class job", "the refunds job", "Airwallex's message", "his bank takes it back" ], with: [ "his bank takes it back" ],
+                 at: "2027-01-05 09:00", now: "2027-01-07 11:06", ends: "2027-01-07 13:00") { a_place_partly_taken(cents, ended: false) }
+    either_order("part of a place's money, S$#{cents / 100}, the class charged", happens: [ "the class job", "the refunds job", "Airwallex's message", "his bank takes it back" ], with: [ "his bank takes it back" ],
+                 at: "2027-01-05 09:00", now: "2027-01-07 11:06", ends: "2027-01-07 13:00") { a_place_partly_taken(cents, ended: true) }
+  end
 
   # --- an hour that had run out, as its lesson is called off -------------------------------------------------------------------
 
@@ -1146,7 +1184,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
     @bank.refund_in_web_app(intent, 4000)
     @bank.dispute_becomes("dst_took", intent_id: intent, stage: "CHARGEBACK", status: "LOST", amount_cents: 4000)
     @after = lambda do
-      off = -CoachEarning.where(lesson_id: the_lesson.id, source: "chargeback").sum(:amount_cents)
+      off = -CoachEarning.where(lesson_id: the_lesson.id, source: %w[chargeback chargeback_returned]).sum(:amount_cents)
       dealt = CardDispute.sum(:refunded_cents).positive? || CardDispute.any?(&:money_taken?)
       off == (dealt ? 4000 : 0) || CardRefund.exists? ? [] : [ "S$40 went back to Ann for her bank, and S$#{off / 100} is off the coach" ]
     end
@@ -1204,7 +1242,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
     empty_the_database(but: [ Sport, Fee ])
     travel_to t(at)
     @sides = []
-    @after = nil
+    @after = @three_pay = @asks_again = nil
     @wrong_was = @wrong.size
     @errors.all.clear
     ActiveJob::Base.queue_adapter = Workers.new(self)
@@ -1253,6 +1291,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
     travel_to clock
     @bank.settle_transfers
     [ LapseRequestsJob, ExtendSeriesJob, ClassPaymentsJob, CardChargesJob, CardHoldsJob, PayoutsJob, CardRefundsJob, GiveClassPlacesJob, PackageCreditsJob ].each(&:perform_now)
+    # As DisputesJob does each hour: what the bank took before a class was charged comes off once it is.
+    CardDispute.pluck(:airwallex_id).each { Payments::Chargeback.new(_1, now: Time.current).call } if @asks_again
     finish
   end
 

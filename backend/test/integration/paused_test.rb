@@ -52,7 +52,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/devices" => %w[create destroy],
     "api/v1/google_calendars" => %w[finish],
     "api/v1/live_tickets" => %w[create],
-    "api/v1/me" => %w[parent update],
+    "api/v1/me" => %w[update],
     "api/v1/notification_settings" => %w[update],
     "api/v1/notifications" => %w[read],
     "api/v1/password_resets" => %w[create finish],
@@ -60,6 +60,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/places" => %w[create index],
     "api/v1/sessions" => %w[apple create destroy destroy_all google],
     "api/v1/sign_in_codes" => %w[create finish],
+    "api/v1/parent_takeovers" => %w[create finish],
     "api/v1/student/account_closures" => %w[create],
     "api/v1/student/bookings" => %w[place],
     "api/v1/student/calendars" => %w[connect destroy],
@@ -84,7 +85,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/student/weather_reports" => %w[create],
     "api/v1/student/weekly_requests" => %w[take_back],
     "web/account_closures" => %w[create],
-    "web/accounts" => %w[name parent update_whatsapp whatsapp_number],
+    "web/accounts" => %w[name update_whatsapp whatsapp_number],
     "web/booking_pages" => %w[keep place],
     "web/calendars" => %w[connect disconnect turn_off],
     "web/cards" => %w[create],
@@ -103,6 +104,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/lesson_moves" => %w[create take_back],
     "web/lesson_requests" => %w[accept decline],
     "web/no_shows" => %w[create take_back],
+    "web/old_accounts" => %w[create finish],
     "web/package_links" => %w[card pay promo],
     "web/package_renewals" => %w[off],
     "web/parent_links" => %w[join],
@@ -114,6 +116,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/reviews" => %w[destroy save],
     "web/sessions" => %w[apple create destroy google],
     "web/sign_in_codes" => %w[create destroy finish],
+    "web/parent_takeovers" => %w[create destroy finish],
     "web/sign_outs" => %w[create],
     "web/weather_reports" => %w[create]
   }.freeze
@@ -152,18 +155,16 @@ class PausedTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/student/home", headers: headers
     assert_response :ok
+
+    Pause.standing.sole.update!(cards_stopped: true)
+    post "/api/v1/student/card/pay", headers: headers, as: :json
+    assert_equal({ "code" => "hicoach_closed", "message" => Paused::PAY_LINE }, response.parsed_body["error"])
   end
 
-  test "on hicoach.app a booking is refused on a page, a card in the form's own answer, and every page says it is closed" do
+  test "on hicoach.app a card is refused in the form's own answer, and every page says it is closed" do
     with_payments do |fake|
       web_sign_in
       close
-      assert_no_difference "Lesson.count" do
-        post "/#{coach_profiles(:daniel).slug}/book", params: { starts: [ "2026-12-15T10:00:00+08:00" ] }
-      end
-      assert_response :service_unavailable
-      assert_select "h1", "HiCoach is closed for a short while"
-
       post "/account/card/setup", as: :json
       assert_response :service_unavailable
       assert_equal Paused::LINE, response.parsed_body["error"]
@@ -197,6 +198,12 @@ class PausedTest < ActionDispatch::IntegrationTest
         pause.update!(cards_stopped: true)
         post "/account/pay/#{lesson.id}/setup", as: :json
         assert_response :service_unavailable
+        assert_equal Paused::PAY_LINE, response.parsed_body["error"]
+
+        post "/account/card/pay"
+        assert_response :service_unavailable
+        assert_select "h1", "HiCoach is closed for a short while"
+        assert_select ".web-head-line", "Nothing was paid. Try again later."
 
         fake.approve(intent)
         post "/account/pay/#{lesson.id}", params: { intent_id: intent }, as: :json

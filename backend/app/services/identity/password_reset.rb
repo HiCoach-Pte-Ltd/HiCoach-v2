@@ -58,6 +58,9 @@ module Identity
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
         user = Access.by_email(email) or next
+        found_by = user.email
+        # A parent took the login over in the same moment (ParentTakesOver): it isn't this address's any more.
+        next unless user.lock!.email == found_by
         next user if Access.refused?(user)
 
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.

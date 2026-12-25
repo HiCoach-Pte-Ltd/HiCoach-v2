@@ -214,7 +214,7 @@ module Packages
         fake.captured.clear
         travel 11.minutes
         mended = wont_take(fake)
-        assert_equal "card_hold_unavailable", refused { buy.call }
+        assert_equal "card_hold_unavailable", refused { buy(**yes_another(@package, nina)).call }
         by_hand = tries.last
         create_confirmed(learner: :nina, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 12:00"))
         hourly(24)

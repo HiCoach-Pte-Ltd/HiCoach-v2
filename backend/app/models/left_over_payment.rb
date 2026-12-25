@@ -94,6 +94,18 @@ class LeftOverPayment < ApplicationRecord
   # What the student's bank took back of it (Payments::Chargeback).
   def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
 
+  # What of it was refunded for the bank's enquiry (M250).
+  def enquiry_took_cents = @enquiry_took_cents ||= [ Payments::Chargeback.enquiries_from_held(card_payment), amount_cents ].min
+
+  def gone_cents = bank_took_cents + enquiry_took_cents
+
+  # Why staff don't give all of it to the student; nil when they do.
+  def gone_note
+    went = [ ("The bank took #{Copy.money(bank_took_cents)} of it back" if bank_took_cents.positive?),
+             ("HiCoach refunded #{Copy.money(enquiry_took_cents)} of it for the bank's enquiry" if enquiry_took_cents.positive?) ].compact
+    "#{went.join(", and ")}: don't give that to the student again" if went.any?
+  end
+
   # What is still the student's, and staff's to settle.
   def still_cents = amount_cents - by_hand_cents
 
@@ -106,7 +118,7 @@ class LeftOverPayment < ApplicationRecord
 
   # Settled while the bank had some of it, so staff gave the student only the rest. That came back: it is the student's.
   # had: what the bank had.
-  def list_again(had) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
+  def list_again(had, _because = nil) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
 
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   def settle(by:)
