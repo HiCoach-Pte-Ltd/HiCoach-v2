@@ -219,6 +219,7 @@ module Disagreements
           "#{Copy.money(cents)} #{not_sent(refunds, "#{payer_name}'s") || "#{goes} back to #{payer_name}'s #{to}#{from}"}"
         },
         already_back,
+        cover_for_coach,
         (let_go_for_coach if let_go? || part_let_go?),
         (credit_for_coach(credit) if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
@@ -293,6 +294,15 @@ module Disagreements
       return owed unless off.positive?
 
       "#{owed} #{part_let_go? ? "#{Copy.money(off)} of what" : "The #{Copy.money(off)}"} HiCoach paid you comes off your wallet."
+    end
+
+    # What HiCoach had paid the coach above what the card paid, once it came off with the whole lesson (GiveBack).
+    def cover_for_coach
+      return if let_go? || part_let_go? || !@lesson.unpaid_charge&.covered?
+
+      off = -CoachEarning.about(@lesson).where(source: "refund", package_purchase_id: nil).sum(:amount_cents)
+      cents = off - @disagreement.refunded_cents + @disagreement.card_refunds.sum(&:amount_cents) - @disagreement.by_hand_coach_cents.to_i
+      "The other #{Copy.money(cents)} HiCoach paid you for it comes off your wallet too." if cents.positive?
     end
 
     def payer = @lesson.payer
