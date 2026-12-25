@@ -1453,10 +1453,10 @@ class _MoneyBand extends StatelessWidget {
                 ),
               ),
             ),
-          // Only with something to withdraw; the Wallet tab says when
-          // pending money becomes available.
           if (summary.failedLine case final line?)
             _WalletPrompt(line, button: 'Check'),
+          // Only with something to withdraw; the Wallet tab says when
+          // pending money becomes available.
           if (summary.canWithdraw)
             _WalletPrompt(_withdrawLine, button: 'Withdraw'),
         ],
