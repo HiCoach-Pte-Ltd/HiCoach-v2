@@ -293,7 +293,7 @@ is, and what both sides said. Write to the student and the coach that HiCoach is
 **The wrong amount went back?** The panel can't take back money that was sent, and a decision can't be changed. Don't
 try to even it out with another button. The student keeps it. HiCoach makes it up to the coach: under the decision, further
 down the page, an approver opens "Too much went back?", types how much too much and what went wrong, and presses "Pay the
-coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, and only for what came off the
+coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, or student's place in a class, and only for what came off the
 coach's wallet. **Can't be undone.** Tell Joshua the same day.
 
 **The coach pays for what goes back.** The whole amount comes off their wallet, the card fee included.

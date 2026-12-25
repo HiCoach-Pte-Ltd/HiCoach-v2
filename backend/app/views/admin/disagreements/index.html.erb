@@ -218,7 +218,7 @@
               <p>HiCoach paid <%= Copy.money(disagreement.made_up_cents) %> to the coach, because too much went back:
                 <span class="admin-text"><%= disagreement.made_up_reason %></span>
                 <span class="admin-muted"><%= sg_time(disagreement.made_up_at) %>, <%= disagreement.made_up_by.name %></span></p>
-            <% elsif @approver && (off = @came_off[disagreement.lesson_id].to_i).positive? %>
+            <% elsif @approver && (off = @came_off[lesson.id].to_i).positive? %>
               <% typed = params[:id] == disagreement.id ? params : {} %>
               <details<%= " open" if typed.present? %>>
                 <summary>Too much went back?</summary>
