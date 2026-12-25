@@ -54,6 +54,9 @@ module Close
     cash = sums["taken"][0] - sums["given back"][0] - @bank.web_refunds.values.sum { _1[:amount_cents] } - sums["paid out"][0] - taken_back
     wrong!("CLOSE Airwallex's balance #{@bank.balance} isn't taken - given back - paid out - disputed = #{cash}") if cash != @bank.balance
     check_all(full: true)
+    given_up = CreditBatch.where.not(given_up_at: nil).includes(:package_purchase).to_a
+    given_up.each { |b| wrong!("CLOSE #{b.payer.name} gave up credit and didn't close") if b.payer.closed_at.nil? }
+    puts "GIVEN UP #{given_up.size} batches by closing an account, #{given_up.sum(&:left_minutes)} min, #{given_up.map { _1.package_purchase&.payout || _1.source }.tally}"
     puts "RAIN #{(@rain || {}).keys.map(&:last).tally}"
     # How often each rule was at work: a check that met nothing proves nothing.
     many = @classes.values.select { _1.last > 1 }

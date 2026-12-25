@@ -176,6 +176,9 @@ module GroupClasses
       "#{"You aren't charged for cancelling. " unless learner.cost || learner.monthly}#{coach_first_name} is told."
     end
 
+    # Under that: that a class weather stops is paid in full, for a coach who counts it so.
+    def weather_rule_line = (Weather.booking_line(@group_class.weather_step_minutes, @series ? "a class" : "the class") if cancel_line)
+
     # Under the prices while the class can be joined or left: until when cancelling is free, or that
     # it no longer is. Nil while payments are off, and once it is late in a full class for someone not in it:
     # a place from the waiting list is free to cancel for an hour even then (wait_lines).
@@ -532,7 +535,7 @@ module GroupClasses
 
     # The learners that line says this week only for. The join form sends them (Join's one_week), so the line
     # still holds if the other parent ends the weekly class before the form is sent.
-    def one_week_ids = one_week_members.map(&:learner_id)
+    def one_week_ids = (one_week_members + waits_this_week).map(&:learner_id)
 
     def description = @group_class.description.presence
     def prerequisite = @group_class.prerequisite.presence
@@ -545,7 +548,7 @@ module GroupClasses
       most = Copy.money(Price.most_for(@group_class, nil))
       due = Payments::ClassHold.due?(@group_class, @now)
       # Not for someone added back for this week only (weekly_line).
-      later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
+      later = " For each week after this one, we hold it 6 days before the class." if due && @series && !back_for_this_week?
       held = due ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
       free = covered_line
       "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price for the number of students in it, and the rest goes back to your card.#{later}#{credit_line}"
@@ -686,7 +689,7 @@ module GroupClasses
                   !WaitingList.ahead?(@group_class, @now, @reads.line(@group_class))
     end
 
-    # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
+    # In this class; for a weekly class in every week too, unless one of theirs only wants this week.
     def spaces_left = back_for_this_week? ? spaces_here : spaces_for_new
 
     def spaces_here = @group_class.capacity - @joined
@@ -856,15 +859,24 @@ module GroupClasses
       "Change to \"#{WAY_LABELS.fetch(way)}\"#{" for #{Family.first_name(wait.learner.name, @user)}" unless own?(wait)}"
     end
 
-    # A weekly class: one of theirs comes every week, but not to this one.
-    def back_for_this_week? = members_away.any?
+    # A weekly class: one of theirs comes every week, but not to this one, or is in line for this one.
+    def back_for_this_week? = members_away.any? || waits_this_week.any?
 
-    # The form can show when nobody new fits every week: one of theirs gave up this class and can have it back.
+    # Theirs in line who can join this week only (WaitingList.join_this_week).
+    def waits_this_week
+      return [] if my_waits.empty?
+
+      @waits_this_week ||= WaitingList.join_this_week(@group_class, @now, @reads.line(@group_class)) &
+                            my_waits.reject { |wait| members_away.any? { _1.learner_id == wait.learner_id } }
+    end
+
+    # The form can show when nobody new fits every week: one of theirs gave up this class and can have it back, or
+    # is in line for it.
     def every_week_line
       return "#{Copy.day(@group_class.starts_at)} is the last class." if last_class?
-      return "Joining gives you a place in the class every week." if members_away.empty? || WaitingList.spaces_every_week(@series).positive?
+      return "Joining gives you a place in the class every week." if !back_for_this_week? || WaitingList.spaces_every_week(@series).positive?
 
-      names = members_away.map { own?(_1) ? "you" : Family.first_name(_1.learner.name, @user) }
+      names = (members_away + waits_this_week).map { own?(_1) ? "you" : Family.first_name(_1.learner.name, @user) }
       "There's no place every week just now. Only #{names.to_sentence} can be added, for #{Copy.day(@group_class.starts_at)}."
     end
 
@@ -890,7 +902,7 @@ module GroupClasses
 
       days = @series.group_classes.where(status: "open").where("starts_at > ?", @group_class.starts_at).order(:starts_at)
                     .map { _1.starts_at.in_time_zone.to_date }
-      (StudentHolidays.people(@user) - my_members.map(&:learner)).filter_map do |learner|
+      (StudentHolidays.people(@user) - (my_members + waits_this_week).map(&:learner)).filter_map do |learner|
         away = days.select { StudentHolidays.away_ids([ learner.id ], @coach, _1).any? }
         next if away.empty?
 
@@ -1136,7 +1148,7 @@ module GroupClasses
       ask = "#{month_back_line}#{next_week_line || "#{all_over}Ask #{coach_first_name} if another class is coming up."}"
       case @group_class.cancelled_reason
       when "too_few"
-        "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
+        "#{too_few_intro}. Nobody is charged. #{ask}"
       when "holiday" then "#{coach_first_name} #{coach_away_still? ? 'is away then' : 'had planned to be away'}. Nobody is charged. #{ask}"
       when "starter_card" then "#{starter_card_intro} Nobody is charged."
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"

@@ -187,7 +187,10 @@ module Push
       end
 
       # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.
+      # While staff have renewals off (RenewalSwitch), what credit is left and where to buy it again.
       def package_renews_soon
+        return package_runs_out if @data["reason"] == ::Packages::Renew::OFF
+
         stops = case @data["reason"]
         when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
         when "shorter_credit" then "Bought again, its credit would last #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}, so you are asked before anything is bought."
@@ -197,6 +200,16 @@ module Push
 
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
                                       "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
+      end
+
+      def package_runs_out
+        left = @data.fetch("minutes_left")
+        what = "#{package_title} with #{package_coach}"
+        said = left.positive? ? "You have #{Copy.duration(left)} of credit left to book from your #{what}." : "All the credit of your #{what} is booked or used."
+        return [ "Your package is nearly used up", "#{said} It doesn't renew automatically.", "/my/packages" ] unless @data["coach_slug"]
+
+        [ "Your package is nearly used up", "#{said} It doesn't renew automatically. #{owed_first || "You can buy it again in #{package_coach}'s packages."}",
+          owed_first ? WebAddress.url(Student::CardPage::WEB_PATH) : "/my/coaches/#{@data['coach_slug']}/packages" ]
       end
 
       def package_renewed

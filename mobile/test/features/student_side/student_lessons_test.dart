@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../students/students_screen_test.dart' show loadAppFonts;
+import '../../support/find_words.dart';
 
 // Home, Lessons and a lesson's page for a student or parent, on the API's
 // example answers (docs/api/examples/student_*.json).
@@ -130,7 +131,7 @@ void main() {
         home: Align(alignment: Alignment.topLeft, child: AgendaCardView(card)),
       ),
     );
-    final time = t.getBottomLeft(find.text('6:00 pm'));
+    final time = t.getBottomLeft(find.words('6:00 pm'));
     final length = t.getTopLeft(find.text('1 h'));
     expect(length.dx, time.dx);
     expect(length.dy, greaterThanOrEqualTo(time.dy));
@@ -457,7 +458,7 @@ void main() {
         ),
         hasLength(1),
       );
-      expect(find.text('Today, 11:00 am'), findsOneWidget);
+      expect(find.words('Today, 11:00 am'), findsOneWidget);
     });
   });
 
@@ -484,9 +485,9 @@ void main() {
         expect(find.text(cost), findsOneWidget);
       }
       expect(find.text('Show more'), findsNothing);
-      await t.tap(find.text('Wed 2 Dec, 8:00 pm'));
+      await t.tap(find.words('Wed 2 Dec, 8:00 pm'));
       await t.pumpAndSettle();
-      expect(find.text('Today, 11:00 am'), findsOneWidget);
+      expect(find.words('Today, 11:00 am'), findsOneWidget);
       // Back to the history, not to Coming up.
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
@@ -523,7 +524,7 @@ void main() {
                 'next_page': null,
               }),
       );
-      final when = t.getRect(find.text('Wed 25 Nov, 8:00 am').last);
+      final when = t.getRect(find.words('Wed 25 Nov, 8:00 am').last);
       final cost = t.getRect(find.text(back));
       expect(cost.left, when.left);
       expect(t.getRect(find.text('1 credit used, 9 left')).left, when.left);
@@ -627,8 +628,8 @@ void main() {
       await t.tap(find.text('Show more'));
       await t.pumpAndSettle();
       expect(find.text('November'), findsOneWidget);
-      expect(find.text('Sat 28 Nov, 11:00 am'), findsOneWidget);
-      expect(find.text('Sat 21 Nov, 11:00 am'), findsOneWidget);
+      expect(find.words('Sat 28 Nov, 11:00 am'), findsOneWidget);
+      expect(find.words('Sat 21 Nov, 11:00 am'), findsOneWidget);
       expect(find.text('October'), findsOneWidget);
       expect(find.text('Show more'), findsNothing);
     });
@@ -651,7 +652,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Booked'), findsOneWidget);
       expect(
-        find.text("Chloe's backhand with Daniel\nChloe, 1 h"),
+        find.words("Chloe's backhand with Daniel\nChloe, 1 h"),
         findsOneWidget,
       );
       for (final text in [
@@ -663,7 +664,7 @@ void main() {
         'Move lesson',
         'Cancel lesson',
       ]) {
-        expect(find.text(text), findsOneWidget);
+        expect(find.words(text), findsOneWidget);
       }
       await t.tap(
         find.textContaining('Condo court, East Coast', findRichText: true),

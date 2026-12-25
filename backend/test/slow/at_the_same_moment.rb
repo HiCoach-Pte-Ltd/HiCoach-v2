@@ -1239,7 +1239,7 @@ class AtTheSameMoment < ActiveSupport::TestCase
 
   # together: false does one after the other, in the order given. late: how many seconds either can start after the other.
   def try(at, happens_at, ends, pair, together: true, late: 0, &world)
-    empty_the_database(but: [ Sport, Fee ])
+    empty_the_database(but: [ Sport, Fee, RenewalSwitch ])
     travel_to t(at)
     @sides = []
     @after = @three_pay = @asks_again = nil

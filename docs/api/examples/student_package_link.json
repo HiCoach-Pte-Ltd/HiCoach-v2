@@ -24,7 +24,8 @@
     "auto_renew": {
       "label": "Renew automatically",
       "hint": "When your last hour is booked, we buy this package again, if Daniel's price is the same or lower. If it has gone up, or the credit then lasts shorter, we ask you first. We tell you when you have 1 hour left. You can turn this off in Your packages.",
-      "checked": true
+      "checked": true,
+      "offered": true
     },
     "promo": {
       "row": "Promo code",

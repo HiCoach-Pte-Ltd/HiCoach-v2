@@ -11,6 +11,8 @@
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
+# - given_up_at: when its payer gave it up by closing their account (Student::CloseAccount). Nobody can book with it from
+#   then on, and it runs out on its own last day like any other. Nil for all other credit.
 #
 # What lessons take from it are its uses (CreditUse). Credits::Settle is the one place that
 # reserves, returns and adds credit. paid_back_minutes of it were unused when its coach was removed
@@ -43,7 +45,9 @@ class CreditBatch < ApplicationRecord
   scope :of, ->(payer_id:, coach_profile_id:, sport_id:) { where(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id) }
   # Credit that can still be booked with on that day, the batch that expires soonest first (spec,
   # "Charging and credits", 10).
-  scope :bookable, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
+  scope :bookable, ->(today) { not_run_out(today).where(given_up_at: nil) }
+  # The same with credit given up, which has no more use but isn't its coach's money yet.
+  scope :not_run_out, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
 
   # Lessons haven't used all of it: some can still be booked with, or is held by a lesson. A coach's old packages
   # are most of what there is, so a screen that needs neither leaves them in the database.

@@ -25,8 +25,8 @@
         They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
     <% end %>
     <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>
-      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no unused credit, no
-        lessons to come and nothing owed. Requests and links still waiting were cancelled free, and packages don't renew by
+      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no lessons to
+        come and nothing owed. What became of unused credit is under "Credit and cards". Requests and links still waiting were cancelled free, and packages don't renew by
         themselves. Their coaches can still read their chats and nobody can write in them. Reviews they wrote <%= off ? "stay hidden." : "stay, without their name." %>
         Children's profiles stay with the records of their lessons. The Google or Apple sign-in, password and calendar connection were
         deleted, and the payment records stay.

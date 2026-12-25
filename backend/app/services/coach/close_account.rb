@@ -193,7 +193,8 @@ module Coach
     def available = @available ||= Wallet.available_cents(@coach, @now)
 
     # What removing the coach would pay back to students for their unused package credit.
-    def owed_back = @owed_back ||= ::Packages::PayBack.preview(@coach, now: @now)
+    # Not credit given up by closing an account: it waits for nobody, and is the coach's on its last day.
+    def owed_back = @owed_back ||= ::Packages::PayBack.preview(@coach, now: @now).reject { _1.batch.given_up_at && !@coach.removed_at }
 
     # What is in the wallet now, paid on the Sunday a withdrawal made now is (Coach::Wallet.paid_on), and
     # what was asked for before and isn't paid yet, in the wallet's words. nil while the only money is still

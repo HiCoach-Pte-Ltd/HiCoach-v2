@@ -40,7 +40,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_select "h1 .admin-pill-danger", "Closed"
     assert_select "p#account-closed", /\AClosed by Sarah Koh on 12 Dec 2026\./
-    assert_select "p#closed-student-side", /no unused credit.*and the payment records stay\.\s*\z/m
+    assert_select "p#closed-student-side", /no lessons to\s+come and nothing owed\..*and the payment records stay\.\s*\z/m
     assert_not_includes page, "saved card"
     assert_not_includes page, "Closed by the coach"
     assert_not_includes page, "Switched off"

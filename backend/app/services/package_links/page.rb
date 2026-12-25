@@ -10,6 +10,7 @@ module PackageLinks
   # Every sentence is written here; the view shows it as given.
   class Page
     AUTO_RENEW_LABEL = "Renew automatically".freeze
+    RENEWAL_OFF_LINE = "Packages don't renew automatically at the moment. This one won't, ticked or not.".freeze
     OWES_LINE = "#{Copy::OWES} Pay it before you buy a package.".freeze
     CARD_LINE = "Packages are paid by card. Nothing is taken when you add your card.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
@@ -200,12 +201,15 @@ module PackageLinks
 
     # "Renew automatically" starts ticked (Joshua, 11 Dec 2026), but not when their booked lessons use all of the package:
     # it would renew in the same minute, for money the button doesn't name (M241).
-    def auto_renew_starts_on? = renews_again.nil?
+    def auto_renew_starts_on? = offers_renewal? && renews_again.nil?
+
+    # Whether the box is there: not while staff have renewals off (RenewalSwitch).
+    def offers_renewal? = @offers_renewal ||= RenewalSwitch.on?
 
     private def renews_again
       return @renews_again if defined?(@renews_again)
 
-      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open)
+      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open && offers_renewal?)
     end
 
     # Credit of this package they haven't booked or asked for: they are asked before they pay for another
@@ -344,7 +348,7 @@ module PackageLinks
 
     # A renewal is charged to the saved card, however this purchase is paid.
     def paynow_renewal_line
-      return unless paynow?
+      return unless paynow? && offers_renewal?
 
       card ? "A renewal is charged to #{card.label}." : "Paid by PayNow, this package won't renew by itself: that needs a saved card."
     end

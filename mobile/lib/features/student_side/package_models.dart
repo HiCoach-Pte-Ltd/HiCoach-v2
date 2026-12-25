@@ -246,6 +246,9 @@ class PackageBuy {
       autoRenewLabel = jsonString(jsonMap(j, 'auto_renew'), 'label'),
       autoRenewHint = jsonString(jsonMap(j, 'auto_renew'), 'hint'),
       autoRenewChecked = jsonBool(jsonMap(j, 'auto_renew'), 'checked'),
+      autoRenewOffered =
+          jsonMap(j, 'auto_renew')['offered'] == null ||
+          jsonBool(jsonMap(j, 'auto_renew'), 'offered'),
       promo = switch (jsonOptMap(j, 'promo')) {
         final p? => (
           row: PromoRow.fromJson(p),
@@ -279,6 +282,10 @@ class PackageBuy {
   final String autoRenewLabel;
   final String autoRenewHint;
   final bool autoRenewChecked;
+
+  /// Whether the box is shown: not while HiCoach has automatic renewal off.
+  /// True from a server from before it was sent.
+  final bool autoRenewOffered;
 
   /// The "Promo code" row, while the coach has a code for packages running
   /// or one was typed; null otherwise and while [blocked]. With a code

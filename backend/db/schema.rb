@@ -518,6 +518,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
     t.uuid "kept_from_id"
     t.date "ends_soon_told_for"
     t.integer "money_back_minutes", default: 0, null: false
+    t.datetime "given_up_at"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
     t.index ["kept_from_id"], name: "index_credit_batches_on_kept_from_id"
     t.index ["lesson_id", "kept_from_id"], name: "index_credit_batches_on_lesson_id_and_kept_from_id", unique: true, where: "(kept_from_id IS NOT NULL)"
@@ -1479,6 +1480,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
     t.index ["user_id"], name: "index_reminders_on_user_id"
   end
 
+  create_table "renewal_switches", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "reason", null: false
+    t.uuid "started_by_id"
+    t.uuid "ended_by_id"
+    t.datetime "started_at", null: false
+    t.datetime "ended_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "((ended_at IS NULL))", name: "index_renewal_switches_one_standing", unique: true, where: "(ended_at IS NULL)"
+    t.index ["ended_by_id"], name: "index_renewal_switches_on_ended_by_id"
+    t.index ["started_by_id"], name: "index_renewal_switches_on_started_by_id"
+  end
+
   create_table "reschedule_request_times", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "reschedule_request_id", null: false
     t.datetime "starts_at", null: false
@@ -2065,6 +2079,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
   add_foreign_key "recurring_series", "users", column: "payer_id"
   add_foreign_key "recurring_series", "group_class_series"
   add_foreign_key "reminders", "users", on_delete: :cascade
+  add_foreign_key "renewal_switches", "users", column: "ended_by_id"
+  add_foreign_key "renewal_switches", "users", column: "started_by_id"
   add_foreign_key "reschedule_request_times", "reschedule_requests"
   add_foreign_key "reschedule_request_weeks", "reschedule_requests"
   add_foreign_key "reschedule_requests", "lessons"

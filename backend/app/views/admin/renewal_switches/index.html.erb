@@ -1,0 +1,60 @@
+<% content_for :title, "Renewals" %>
+<h1 class="admin-title">Renewals</h1>
+<p class="admin-hint">Whether a package renews by itself: once its last hour is booked, the same package is bought again on the
+  student's card. Airwallex's written agreement is needed first.</p>
+
+<section class="admin-card" aria-labelledby="renewals-now">
+  <h2 class="admin-subtitle" id="renewals-now"><%= @standing ? "On now" : "Off now" %></h2>
+  <% chosen = @chosen.positive? && "#{pluralize(@chosen, 'package')} #{@chosen == 1 ? 'was' : 'were'} bought with \"Renew automatically\" ticked and #{@chosen == 1 ? 'has' : 'have'} more than an hour of credit left." %>
+  <% if @standing %>
+    <dl class="admin-facts">
+      <dt>Since</dt><dd><%= sg_time(@standing.started_at) %></dd>
+      <dt>By</dt><dd><%= @standing.started_by&.email || "Not known: that login was deleted" %></dd>
+      <dt>What Airwallex agreed to</dt><dd><%= @standing.reason %></dd>
+    </dl>
+    <p class="admin-hint">Students see "Renew automatically" before they buy.<%= " #{chosen}" if chosen %></p>
+    <% if @approver %>
+      <p class="admin-hint">Turned off, nothing renews, and a package that then reaches its last hour stops renewing for good.</p>
+      <%= button_to "Turn it off", admin_renewal_switch_path("standing"), method: :delete, class: "admin-button",
+                    form: { onsubmit: "return confirm('Turn automatic renewal off? No package renews until you turn it on again.')" } %>
+    <% end %>
+  <% else %>
+    <p class="admin-hint">Nothing renews, and students don't see "Renew automatically". With an hour of credit left
+      they get a notice in the app that says where to buy the package again. If it was to renew, their Home on hicoach.app says so too.</p>
+    <p class="admin-hint"><%= "#{chosen} Turned on, #{@chosen == 1 ? 'it renews' : 'they renew'} after that hour, but not one whose price went up or whose buyer has no saved card." if chosen %> Packages bought while it is off don't renew unless the student turns that on later.</p>
+    <% if @approver %>
+      <%= form_with url: admin_renewal_switches_path, class: "admin-stack-form",
+                    html: { onsubmit: "return confirm('Turn automatic renewal on? Students\\' cards are then charged when a package renews.')" } do %>
+        <label class="admin-field">
+          <span class="admin-label">What Airwallex agreed to, and when (only staff see this)</span>
+          <textarea name="reason" rows="2" maxlength="<%= RenewalSwitch::REASON_MAX %>" required><%= @reason %></textarea>
+        </label>
+        <button type="submit" class="admin-button admin-button-secondary">Turn it on</button>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>
+
+<% unless @approver %>
+  <p class="admin-hint">Only staff who approve payouts can turn it on or off.</p>
+<% end %>
+
+<% if @past.any? %>
+  <h2 class="admin-subtitle" id="renewals-past">On before</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-labelledby="renewals-past">
+    <table class="admin-table">
+      <thead><tr><th>From</th><th>Until</th><th>What Airwallex agreed to</th><th>Turned on by</th><th>Turned off by</th></tr></thead>
+      <tbody>
+        <% @past.each do |time| %>
+          <tr>
+            <td><%= sg_time(time.started_at) %></td>
+            <td><%= sg_time(time.ended_at) %></td>
+            <td><%= time.reason %></td>
+            <td><%= time.started_by&.email %></td>
+            <td><%= time.ended_by&.email %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

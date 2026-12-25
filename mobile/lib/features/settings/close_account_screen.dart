@@ -71,7 +71,8 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     });
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(_provider.notifier).close(_word.text);
+      final credit = ref.read(_provider).value?.confirm?.credit;
+      await ref.read(_provider.notifier).close(_word.text, credit: credit);
       // Signed out: the router leaves for the sign-in screen.
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -83,10 +84,15 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
           bringIntoView(() => _box.currentContext);
         } else {
           _error = refusalMessage(e);
+          // The sentence asks for the word again, once they have read.
+          if (code == 'close_credit_changed') _word.clear();
         }
       });
-      // Something became outstanding: the screen now lists it.
-      if (code == 'close_outstanding') ref.invalidate(_provider);
+      // Something became outstanding, or the unused credit is not what was
+      // read: the screen now says so.
+      if (code == 'close_outstanding' || code == 'close_credit_changed') {
+        ref.invalidate(_provider);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -192,6 +198,10 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
                 ),
             ],
           ),
+          const SizedBox(height: HiCoachShape.space24),
+        ],
+        if (page.credit case final credit?) ...[
+          _Lines(credit),
           const SizedBox(height: HiCoachShape.space24),
         ],
         _Lines(page.does, more: page.ownEventsLine),

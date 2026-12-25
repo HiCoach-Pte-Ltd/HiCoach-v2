@@ -12,7 +12,7 @@ module AtOnce
     self.use_transactional_tests = false
 
     setup do
-      empty_the_database(but: [ Sport, Fee ])
+      empty_the_database(but: [ Sport, Fee, RenewalSwitch ])
       travel_to t("2027-01-05 09:00")
       Payments.gateway = @bank = Bank.new
       @tennis = Sport.find_by!(name: "Tennis")

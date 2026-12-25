@@ -71,10 +71,12 @@ module Student
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now)
 
     # "The lesson is still charged", or what is true when credit pays all of it, or nobody pays.
+    # Before the start the lesson is cancelled, so a distance charge for a trip that then doesn't happen isn't taken.
     def still_paid(lesson)
-      return "Nothing is charged" if payment.nothing_to_pay?
+      card = before_start? ? payment.no_trip_card_cents : payment.card_cents
+      return "Nothing is charged" if payment.credit_minutes.zero? && card.zero?
 
-      payment.credit_minutes.positive? && payment.card_cents.zero? ? "The lesson's credit is still used" : "#{lesson} is still charged"
+      card.zero? ? "The lesson's credit is still used" : "#{lesson} is still charged"
     end
 
     def whole_lesson? = Weather.step_minutes_for(@lesson) == WeatherReport::WHOLE_LESSON

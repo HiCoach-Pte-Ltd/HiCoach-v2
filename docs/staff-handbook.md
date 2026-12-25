@@ -99,6 +99,7 @@ the people to ask.
 | Mark whether a class was held, and what a coach told HiCoach about the weather | |
 | Record the refund for a bank's enquiry, or end the enquiry | Read disputes and their evidence |
 | Close HiCoach, and open it again | |
+| Let packages renew by themselves, or stop it | |
 | Switch off another approver's account | |
 | Name another approver, or take it away | Add or remove staff, write in a chat as HiCoach |
 | Make a copy of somebody's data | |
@@ -541,7 +542,7 @@ They do it themselves, signed in. There is no button for staff.
 
 1. In the app, a student or parent opens Account, and a coach opens Settings. "Close your account" is at the bottom.
    A student can also do it at hicoach.app, on Account.
-2. If something is in the way, the screen names it: unused credit, a booked lesson, money owed, a lesson from the
+2. If something is in the way, the screen names it: a booked lesson, money owed, a lesson from the
    last 48 hours, or a report that isn't decided. Help them finish that, then they try again.
 3. They type the word it asks for and confirm.
 
@@ -552,8 +553,12 @@ closed, and to write to hello@hicoach.app if it wasn't them. If somebody writes 
 **Can't be undone.** A closed account can't be opened again, by them or by you. They can sign in with Google or Apple and
 the same email: that starts a new account with nothing in it. You then find two with that email, and the old one says "Closed".
 
-**Not settled:** unused credit stops an account closing, and you can't take credit away or pay it back for one
-student (M60). If somebody insists, ask Joshua. If they can't sign in to do it, start with
+**Unused credit** doesn't stop them. The screen says for each coach what they lose, and nothing is paid back. Nobody can
+book with it any more, and you have nothing to settle: it runs out on its own last day, and the coach gets then what they get for any
+credit that ran out. The student's page says "given up when they closed their account". You can't extend it. With a coach whose account is
+off, the screen tells them to write to hello@hicoach.app before they close if they want to ask about the credit. Answer before they close: you can then
+still switch the coach on again, extend the credit, or remove the coach, which pays the unused hours of a paid package back. If you remove the coach
+before that day, the unused hours of a paid package go back to the person's card, as for every student. An app from before this still says that unused credit stops them: they update it, or close on hicoach.app. If they can't sign in to do it, start with
 [section 9](#9-someone-cant-sign-in).
 
 ## 11. A coach wants to be verified
@@ -725,6 +730,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
 | **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. The form has two boxes. "Nobody can sign in either" is for the night of the move. "Hold and charge no card for what is booked" is only for when the amounts themselves are wrong. Leave both empty unless Joshua names one. While HiCoach is closed, a line on every page says so, with "Open it again". A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
+| **Renewals** | Whether a package renews by itself once its last hour is booked. It starts off. While it is off, nobody is offered it and nothing renews: with an hour of credit left a student gets a notice in the app that says so, and where to buy the package again. For a package that was to renew, Home on hicoach.app and "Your packages" in the app say it too. No email goes out. "Turn it on" asks what Airwallex agreed to, and when. | Airwallex's written agreement is needed first, and turn it on only when Joshua asks for it: students' cards are charged from then on. People who approve payouts can press it. The page says how many packages would renew. Packages bought or used up while it was off don't. |
 | **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 

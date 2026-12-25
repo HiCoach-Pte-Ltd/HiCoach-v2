@@ -33,12 +33,13 @@
     </section>
   <% end %>
 
-  <% [ [ :does, "close-does" ], [ :kept, "close-kept" ] ].each do |part, id| %>
+  <% [ [ :credit, "close-credit" ], [ :does, "close-does" ], [ :kept, "close-kept" ] ].each do |part, id| %>
+    <% next unless @screen[part] %>
     <section class="web-section" aria-labelledby="<%= id %>">
       <h2 class="web-section-label" id="<%= id %>"><%= @screen[part][:title] %></h2>
       <div class="web-lines">
         <% @screen[part][:lines].each do |line| %>
-          <p><%= line %></p>
+          <p><%= break_addresses(line) %></p>
         <% end %>
         <%# A browser can't look into the iPhone's calendar, so with Apple Calendar on it always says so. %>
         <% if part == :does && (own = @screen[:own_events]) %>
@@ -60,6 +61,7 @@
           <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
         <% end %>
       </div>
+      <%= hidden_field_tag :credit, confirm[:credit], id: nil if confirm[:credit] %>
       <button type="submit" class="web-button web-button-danger"><%= confirm[:button] %></button>
     <% end %>
   <% end %>

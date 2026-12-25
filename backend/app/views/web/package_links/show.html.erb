@@ -71,7 +71,9 @@
           <% if (bought_lately = @page.bought_lately_line(asking: @asking)) %>
             <p class="web-money"><%= bought_lately %></p>
           <% end %>
-          <p class="web-money"><%= @page.paynow_renewal_line %></p>
+          <% if (renewal_line = @page.paynow_renewal_line) %>
+            <p class="web-money"><%= renewal_line %></p>
+          <% end %>
           <%= render "paynow", page: @page %>
         <% end %>
         <p class="web-money"><%= @page.card_line %></p>
@@ -95,12 +97,15 @@
           <%= hidden_field_tag :have_minutes, @page.have_minutes, id: nil %>
           <%= render "another" %>
         <% end %>
-        <label class="web-toggle">
-          <span><%= PackageLinks::Page::AUTO_RENEW_LABEL %></span>
-          <%= hidden_field_tag :auto_renew, "0", id: nil %>
-          <input type="checkbox" name="auto_renew" value="1"<%= " checked" if @auto_renew %> aria-describedby="auto-renew-hint">
-        </label>
-        <p class="web-money" id="auto-renew-hint"><%= [ @page.auto_renew_hint, @page.paynow_renewal_line ].compact.join(" ") %></p>
+        <%# Sent without the box too, while staff have renewals off: a purchase from this page never renews. %>
+        <%= hidden_field_tag :auto_renew, "0", id: nil %>
+        <% if @page.offers_renewal? %>
+          <label class="web-toggle">
+            <span><%= PackageLinks::Page::AUTO_RENEW_LABEL %></span>
+            <input type="checkbox" name="auto_renew" value="1"<%= " checked" if @auto_renew %> aria-describedby="auto-renew-hint">
+          </label>
+          <p class="web-money" id="auto-renew-hint"><%= [ @page.auto_renew_hint, @page.paynow_renewal_line ].compact.join(" ") %></p>
+        <% end %>
         <% if @page.promo_row? %>
           <%# The booking page's "Promo code" row. "Apply" sends the form to /promo, which opens this page again with
               what the code takes off, or why it can't be used, so it is read before paying and without JavaScript.
