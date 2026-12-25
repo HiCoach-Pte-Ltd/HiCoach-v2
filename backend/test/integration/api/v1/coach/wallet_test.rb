@@ -156,6 +156,26 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "On its way to your bank", "S$1,399.56 is on its way to your bank." ], lines.("2026-12-14 09:00")
   end
 
+  test "a withdrawal approved before the bank account was changed says that it goes to the old one, beside the new one's line" do
+    travel_to(t("2026-12-12 08:45")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
+    old = daniel.bank_accounts.current.first
+    withdrawal = daniel.withdrawals.order(:requested_at).last
+    withdrawal.update!(status: "sending")
+    withdrawal.payouts.create!(staff: users(:nina), amount_cents: withdrawal.amount_cents, recipient_id: old.recipient_id, bank: old.bank, last4: old.last4,
+                               request_id: "ask_1", status: "sent")
+    with_payments do
+      travel_to(t("2026-12-13 09:00")) do
+        headers = auth(:daniel)
+        put "/api/v1/coach/bank_account", params: { bank: "ocbc", account_number: "5012345678", account_name: "Daniel Reyes" }, headers: headers, as: :json
+        assert_response :ok
+        get "/api/v1/coach/wallet", headers: headers
+      end
+    end
+    assert_equal [ "On its way to your #{old.line}", "S$1,399.56 is on its way to your #{old.line}." ],
+                 [ response.parsed_body["withdrawals"].first["line"], response.parsed_body.dig("on_the_way", "line") ]
+    assert_match(/\AWithdrawals go to your OCBC account ending 5678\. .* The first withdrawal there can be paid on Sun 20 Dec\./, response.parsed_body.dig("bank_account", "line"))
+  end
+
   test "there is nothing to withdraw twice, and Home's wallet goes down" do
     travel_to t("2026-12-12 08:45") do
       headers = auth(:daniel)
