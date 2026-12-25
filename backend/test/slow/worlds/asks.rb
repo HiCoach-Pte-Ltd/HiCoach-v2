@@ -96,7 +96,7 @@ module Asks
 
       # A hold that the bank let go is told in a notice of its own.
       l.status == "cancelled" ? l.card_payments.none? { _1.status == "released" } : (l.reserved_credit_minutes < l.duration_minutes && l.rate_cents.positive? && !Payments::PlaceHold.left_alone?(l) && !Series::WeekAsLink.for?(l) &&
-        l.card_payments.none? { %w[held starting needs_action].include?(_1.status) })
+        l.card_payments.none? { %w[held starting needs_action].include?(_1.status) || _1.settled_at&.after?(day_ago) })
     end
   end
 
@@ -104,25 +104,33 @@ module Asks
   def check_owed_was_asked
     return if @bank.down || Paused.cards_stopped?
 
-    UnpaidCharge.owing.where.not(lesson_id: nil).where(created_at: @told_until..).where.not(payer_id: @gone.keys).includes(lesson: :card_payments).find_each do |u|
-      next unless PaymentCard.active.exists?(user_id: u.payer_id, created_at: ...u.created_at)
+    # A day later, by when a run that Airwallex's answers held up has asked too.
+    UnpaidCharge.where.not(lesson_id: nil).where(created_at: @told_until - 1.day..@told_until).where.not(payer_id: @gone.keys).includes(lesson: :card_payments).find_each do |u|
+      next unless PaymentCard.where(user_id: u.payer_id, created_at: ...u.created_at - 1.hour).exists?([ "status = 'active' OR updated_at > ?", u.created_at + 1.hour ])
 
-      asked = u.lesson.card_payments.map(&:status)
-      next if asked.intersect?(%w[failed needs_action starting released])
+      asked = u.lesson.card_payments
+      over = [ u.lesson.ends_at - 2.hours, u.lesson.cancellation&.cancelled_at ].compact.min
+      # Before the lesson was over the card was only held, or paid a part of it.
+      next if asked.any? { %w[failed needs_action starting].include?(_1.status) || (_1.status == "released" && _1.settled_at >= over) }
 
-      wrong!("#{name_of(u.lesson)}: #{u.amount_cents} is owed (#{u.reason}), and the card was never asked for it. Its payments: #{asked}")
+      wrong!("#{name_of(u.lesson)}: #{u.amount_cents} is owed (#{u.reason}), and the card was never asked for it. Its payments: #{asked.map(&:status)}")
     end
   end
 
   # --- a trip paid early, for a lesson the coach missed and staff charge after all ----------------------------------
 
+  # Three students who book nothing else, as the hour the money becomes goes at once to the next lesson that is booked.
+  def only_trips = @only_trips ||= @students.last(3)
+  def live_students = super - only_trips
+
   # A lesson link whose bank asked first, so the price and the distance charge are taken before the lesson.
   def do_trip_paid_early
     coach = pick(live_coaches.select { _1.surcharge_tiers.present? }) or return
-    s = pick(live_students) or return
-    return if UnpaidCharge.owing.where(payer: s).exists?
+    s = pick(chance(0.6) ? only_trips : live_students) or return
+    return if @gone[s.id] || UnpaidCharge.owing.where(payer: s).exists?
 
     at = free_time(coach, 60, from: 26.hours, days: 3) or return
+    CoachStudent.join!(coach, payer: s, learner: learner(s), on: now.to_date)
     add_card(s) unless card?(s)
     @bank.asks[customer(s)] = true
     a = call(:post, coach_user(coach), "coach/lesson_links", { student: { learner_id: learner(s).id, payer_id: s.id }, starts_at: iso(at), duration_minutes: 60, repeats: false, court_booker: "coach",
@@ -147,18 +155,21 @@ module Asks
   def place(id) = Place.find_by!(google_place_id: id).then { { place_id: _1.id, location_name: _1.address.split(",").first } }
   def accept(s, code) = call(:post, s, "student/lesson_links/#{code}/accept", { learner_name: s.name }).tap { drain }
 
-  # The coach misses half of them. The student says so while the lesson runs, the coach agrees, and then says they were there.
+  # The coach misses most of them. The student says so while the lesson runs, the coach agrees, and then says they were there.
   def run_jobs(from, to)
     early = CardPayment.where(status: "held").where.not(taken_early_at: nil).select(:lesson_id)
-    l = lessons.where(status: "confirmed", id: early, starts_at: from..to - 11.minutes).find_by("surcharge_cents > 0") unless @closing || @bank.down || @jobs_off
+    l = lessons.where(status: "confirmed", id: early).where("starts_at < ? AND ends_at > ? AND surcharge_cents > 0", to - 17.minutes, from + 10.minutes).first unless @closing || @bank.down || @jobs_off
     return super unless l && !@gone[l.payer_id] && !@gone[l.coach_profile.user_id] && chance(0.6)
 
-    super(from, l.starts_at + 10.minutes)
+    super(from, [ from + 1.minute, l.starts_at + 10.minutes ].max)
     if call(:post, payer_of(l), "student/lessons/#{l.id}/no_show").ok?
       coach = coach_user(coach_of(l))
       call(:post, coach, "coach/lessons/#{l.id}/no_show_report/agree")
       call(:post, coach, "coach/lessons/#{l.id}/disagreement", { text: "I was there." })
       @met["a trip paid early that the coach missed"] += 1
+      # Before the hour that the money became is booked for something else.
+      super(now, [ now + 6.minutes, to ].min)
+      try(:trip_after_all) if chance(0.8)
     end
     super(now, to)
   end
