@@ -294,6 +294,22 @@ class WebPageScriptsTest < BrowserTest
     assert_not focus_in?("#sign-in"), "closed, it keeps nothing"
   end
 
+  test "on a computer, a click on the box behind an open pop-up closes it, and what is typed next goes in that box" do
+    was = current_window.size
+    current_window.resize_to(1280, 900)
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    find("#chat-text").set("See you at 5")
+    next_page { find(".web-chat-send").click } # The menu is there once there is a chat.
+    find(".web-chat-menu").click
+    find("#chat-menu .web-popover-close").send_keys(:tab)
+    page.driver.browser.action.move_to(find("#chat-text").native, -270, 0).click.send_keys("hello").perform # its end, beside the pop-up
+    assert_no_selector "#chat-menu"
+    assert_equal "hello", find("#chat-text").value
+  ensure
+    current_window.resize_to(*was)
+  end
+
   test "Buy by card that the bank wants to approve: the focus is on the line that says so, with its button next" do
     lisa_with_a_card
     with_payments do |fake|
