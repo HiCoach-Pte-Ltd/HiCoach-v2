@@ -79,7 +79,11 @@ module Payments
     end
 
     # Whether the lesson goes ahead so: one of those, or one that staff made longer too late to ask for a card first.
-    def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id) || MadeLonger.late?(lesson)
+    # Asked too of a lesson as it would be at another time, never saved (Student::CardFirst), so its start is read from it.
+    def self.paid_at_once?(lesson)
+      V1Import.where(v2_table: "lessons", v2_id: lesson.id, created_at: (lesson.starts_at - PAID_AT_ONCE_HOURS.hours)..)
+              .where("booked_for BETWEEN created_at AND created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours'").exists? || MadeLonger.late?(lesson)
+    end
 
     # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
     # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob). card_ended as in add_by.
