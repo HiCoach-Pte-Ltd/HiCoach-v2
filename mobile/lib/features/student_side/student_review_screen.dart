@@ -200,9 +200,12 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: HiCoachShape.space4,
                 children: [
-                  Text(
-                    screen.starsLegend,
-                    style: HiCoachText.label.copyWith(color: c.ink),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      screen.starsLegend,
+                      style: HiCoachText.label.copyWith(color: c.ink),
+                    ),
                   ),
                   // Out by the buttons' padding, so the first star lines up
                   // with the words under it.
