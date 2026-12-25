@@ -489,7 +489,7 @@ class PromoRow {
   final String unset;
   final String label;
 
-  /// "What it takes off shows above the button once you pick a time."
+  /// "What it takes off shows above the button."
   final String hint;
   final int max;
 }
@@ -603,7 +603,7 @@ class BookingDetails {
   /// SUMMER10)."), or why it can't be used; null with no code typed.
   final String? promoLine;
 
-  /// That sentence when the code can't be used, said under its box too; null
+  /// That sentence when the code can't be used, said under its box; null
   /// otherwise, and from an older server.
   final String? promoRefusal;
 
