@@ -43,8 +43,6 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
     Identity::SignInCode::Pending.new(provider, "#{provider}-tom-lock", User.find(@user.id))
   end
 
-  def waiting = ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')")
-
   test "the student's code is typed first: the parent waits for it, and the login is the parent's, with the parent's password" do
     code_used = Queue.new
     go = gate
@@ -55,7 +53,7 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
       student = on_its_own_connection { reset }
       assert code_used.pop(timeout: 5), "the code was never used"
       parent = on_its_own_connection { take_over }
-      wait_until("the parent waits for the student") { waiting.positive? }
+      wait_until("the parent waits for the student") { waiting_for_a_row.positive? }
       go << true
       assert_equal [ :done, :done ], [ student, parent ].map { _1.join(15)&.value }
     end
@@ -77,7 +75,7 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
         student = on_its_own_connection { Identity::SignInCode.finish(pending, code: "33333333") }
         assert locked.pop(timeout: 5), "the login was never locked"
         parent = on_its_own_connection { take_over }
-        wait_until("the parent waits for the student") { waiting.positive? }
+        wait_until("the parent waits for the student") { waiting_for_a_row.positive? }
         go << true
         assert_equal [ :done, :done ], [ student, parent ].map { _1.join(15)&.value }
       end
@@ -111,7 +109,7 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
       assert done.pop(timeout: 5), "the account was never #{how}"
       refused = nil
       parent = on_its_own_connection { refused = (take_over; nil) rescue refused = $! }
-      wait_until("the parent waits") { waiting.positive? }
+      wait_until("the parent waits") { waiting_for_a_row.positive? }
       go << true
       assert_equal [ :done, :done ], [ other, parent ].map { _1.join(15)&.value }
 
