@@ -299,6 +299,7 @@ try to even it out with another button. The student keeps it. HiCoach makes it u
 down the page, an approver opens "Too much went back?", types how much too much and what went wrong, and presses "Pay the
 coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, and only for what came off the
 coach's wallet. **Can't be undone.** Tell Joshua the same day.
+For a place in a group class there is no such line: write to Joshua how much too much went back and why.
 
 **The coach pays for what goes back.** The whole amount comes off their wallet, the card fee included.
 
