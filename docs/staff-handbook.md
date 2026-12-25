@@ -92,6 +92,10 @@ the people to ask.
 | Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
+| Pay a coach from HiCoach's money | |
+| Mark whether a class was held | |
+| Record the refund for a bank's enquiry, or end the enquiry | Read disputes and their evidence |
+| Close HiCoach, and open it again | |
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | Make a copy of somebody's data | |

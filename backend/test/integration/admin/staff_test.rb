@@ -75,7 +75,9 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     # Sam isn't named: the page says so and offers no button, and asking anyway is refused.
     get "/admin/staff"
     assert_includes response.body, "you aren't one of them"
-    assert_match(/end a bank's enquiry, make a copy of somebody's data and switch off another approver's account\./, CGI.unescapeHTML(response.body))
+    rule = Nokogiri::HTML(response.body).css(".admin-hint").map { _1.text.squish }.find { _1.start_with?("Only the people marked") }
+    [ "pay a coach from HiCoach's money", "mark whether a class was held", "record the refund for a bank's enquiry or end the enquiry",
+      "make a copy of somebody's data", "close and open HiCoach", "switch off another approver's account." ].each { assert_includes rule, _1 }
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
     assert_redirected_to "/admin/staff"
