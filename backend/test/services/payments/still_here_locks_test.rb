@@ -74,4 +74,56 @@ class PaymentsStillHereLocksTest < ActiveSupport::TestCase
     assert_equal [ "That refund isn't waiting to be sent again.", "dropped", "held" ], [ said, refund.reload.status, @payment.reload.status ]
     assert_equal [ "FAILED" ], @bank.refunds.values.map { _1[:state] }
   end
+
+  # Mia was there after all, Ann's card said no, and then the refund of her first S$80 failed: she owes S$80, and HiCoach
+  # has S$80 of hers.
+  def owed_with_a_failed_refund
+    lesson = Lesson.create!(coach_profile: @mia, sport: @tennis, learner: own(ann), payer: ann, starts_at: t("2027-01-07 10:00"), ends_at: t("2027-01-07 11:00"),
+                            status: "completed", created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24)
+    UnpaidCharge.create!(lesson: lesson, payer: ann, amount_cents: 8000, reason: "insufficient_funds")
+    payment = CardPayment.create!(lesson: lesson, payer: ann, payment_card: ann.payment_cards.first, intent_id: "int_first", amount_cents: 8000,
+                                  charged_cents: 8000, status: "returned", held_at: t("2027-01-06 10:00"), settled_at: t("2027-01-08 00:10"))
+    refund = payment.card_refunds.create!(amount_cents: 8000, status: "failed", airwallex_id: "rfd_first", airwallex_status: "FAILED", failed_at: now)
+    LeftOverPayment.create!(card_payment: payment, amount_cents: 8000, why: LeftOverPayment::ASKED_FOR, taken_at: t("2027-01-07 11:00"), card_refund: refund)
+    [ lesson, payment ]
+  end
+
+  # Pay now has read that S$80 is left over, and not yet that its refund failed, when somebody else makes it pay.
+  def as_pay_now_reads(other)
+    @answers = Queue.new
+    arrived, go = Queue.new, gate
+    stop = lambda do |*, event|
+      next unless Thread.current[:held_up] && event[:sql].include?('FROM "card_disputes"')
+
+      Thread.current[:held_up] = false
+      arrived << true
+      go.pop
+    end
+    ActiveSupport::Notifications.subscribed(stop, "sql.active_record") do
+      paying = side do
+        Thread.current[:held_up] = true
+        Payments::Unpaid.pay(ann, now: now)
+      end
+      assert arrived.pop(timeout: 5), "Pay now never looked at what is left over"
+      second = side(&other)
+      wait_until("the other is done") { !second.alive? }
+      go << true
+      answers(paying, second)
+    end
+  end
+
+  test "she presses Pay now as the 5-minute job, or staff's Mark as paid, makes the money pay: it pays what she owes, once" do
+    going_through = "A card payment for that lesson is going through right now. Look again in a minute."
+    { -> { Payments::StillHere.call(now: now) } => :done,
+      -> { Payments::Unpaid.mark_paid(UnpaidCharge.sole, to: "hicoach", by: staff, now: now) } => going_through }.each do |other, answer|
+      lesson, payment = owed_with_a_failed_refund
+      assert_equal [ answer, :done ].map(&:to_s).sort, as_pay_now_reads(other).map(&:to_s).sort
+      assert_equal [ "charged", 8000, true ], [ payment.reload.status, payment.charged_cents, UnpaidCharge.sole.paid? ]
+      assert_equal [ 7612 ], CoachEarning.where(lesson: lesson).pluck(:amount_cents)
+      assert_equal [ [ 6000 ], 0, 0 ], [ @bank.captured.map(&:last), CreditBatch.count, LeftOverPayment.where(card_payment: payment).count ]
+      [ CoachEarning, UnpaidCharge, CardRefund, Notification ].each(&:delete_all)
+      payment.destroy!
+      lesson.destroy!
+    end
+  end
 end

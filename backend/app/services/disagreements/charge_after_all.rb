@@ -29,6 +29,10 @@ module Disagreements
       end
       return unless payment
       if (left = payment.left_over_payment)
+        if payment.card_disputes.all?(&:over?)
+          return "#{payer_name}'s bank has decided about the #{Copy.money(left.amount_cents)} already taken from the card for this lesson (see Disputes), but that money is " \
+                 "still on the Unpaid page, so it can't be charged after all yet: the card could pay twice. Mark it settled there first."
+        end
         return "#{payer_name}'s bank is dealing with the #{Copy.money(left.amount_cents)} already taken from the card for this lesson (see Disputes), so it can't be " \
                "charged after all yet: the card could pay twice. Decide once the dispute is over."
       end
@@ -99,8 +103,9 @@ module Disagreements
       raise Admin::Refused, money_waiting if money_waiting
 
       @lesson.cancellation.destroy!
+      # The money first: booking it again reserves credit for whatever isn't paid by then (Credits::Settle).
+      Payments::StillHere.use(@lesson.reload, now: @now)
       @lesson.reload.update!(status: "confirmed")
-      Payments::StillHere.use(@lesson, now: @now)
       Payments::TakenEarly.cover(@lesson, now: @now)
     end
 

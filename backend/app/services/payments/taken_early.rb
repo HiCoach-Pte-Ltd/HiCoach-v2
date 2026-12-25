@@ -140,7 +140,9 @@ module Payments
     # Whether the lesson costs the card more than was taken, beside the credit it uses. What has gone back of it doesn't pay
     # for the lesson if it is booked again.
     def self.too_little?(payment, lesson, now:)
-      gone = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+      # Read afresh: money that was to go back can have come to pay since this side read it (StillHere).
+      left = LeftOverPayment.uncached { payment.reload_left_over_payment }
+      gone = left&.card_refund_id ? left.amount_cents : 0
       beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone
     end
 

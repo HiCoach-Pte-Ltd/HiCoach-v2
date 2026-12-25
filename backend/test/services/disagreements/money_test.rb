@@ -654,6 +654,18 @@ module Disagreements
       end
     end
 
+    test "her bank took the S$80 back for good: staff read to mark it settled first, and then the card can be charged" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        fake.dispute_becomes("dst_1", intent_id: hold.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        note = -> { ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note }
+        assert_match(/bank has decided about the S\$80 .+ Mark it settled there first\.\z/, note.call)
+        LeftOverPayment.sole.settle(by: staff)
+        assert_nil note.call
+      end
+    end
+
     # Who took it => what goes back.
     { "Airwallex took all S$160 before HiCoach asked" => 16_000, "HiCoach's own try took S$80" => 8000 }.each do |what, cents|
       test "the lesson was made shorter after S$160 was held, and #{what}: #{Copy.money(cents)} goes back" do
@@ -712,6 +724,23 @@ module Disagreements
         assert_equal [ "completed", "charged", 8000, 7612 ], [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning ]
         assert_equal [ 1, 0, 0 ], [ fake.captured.size, CardRefund.count, LeftOverPayment.count ]
         assert_equal "S$80 charged to your card", students_words.last
+      end
+    end
+
+    # Credit that is free by then is left for her other lessons: the S$80 is already taken.
+    { 60 => "an hour", 30 => "half an hour" }.each do |free, what|
+      test "Daniel was there and she has #{what} of credit too: the S$80 not yet sent back pays all of it, and she keeps the credit" do
+        with_payments do |fake|
+          hold = miss_and_find_out(fake)
+          batch = give_credit(sarah, free)
+          disagree(side: "coach", at: "2026-12-16 00:11")
+          assert_equal "Charge it after all: S$80, from the S$80 already taken from Sarah's card", choices["charged"]
+          decide("charged", at: "2026-12-16 00:12")
+          2.times { |n| run_jobs(t("2026-12-16 00:15") + n.minutes) }
+          class_runs("2026-12-16 00:20")
+          assert_equal [ "completed", "charged", 8000, 7612 ], [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning ]
+          assert_equal [ free, 0, 0, 0 ], [ batch.reload.left_minutes, UnpaidCharge.count, CardRefund.count, LeftOverPayment.count ]
+        end
       end
     end
 
