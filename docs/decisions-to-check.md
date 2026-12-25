@@ -3829,7 +3829,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S628. The averages in Earnings** (#1982). They are named by the months they count: "Last 3" and "Last 12". There is no average line while there is only one full month.
 - **S629. A top student's long name** (#1986, #1993). It takes two lines before "…", on Home and in Earnings.
 - **S630. Sharing, with large text** (#1991). WhatsApp, Messages, Mail and More stand two by two.
-- **S631. A name with a comma** (#1999, not in yet). The short name of "Tan, Wei Ming" is "Tan", without the comma.
+- **S631. A name with a comma** (#1999). The short name of "Tan, Wei Ming" is "Tan", without the comma.
 - **S632. A link opens the card form by itself** (#2011, #2016). On hicoach.app a student without a card pressed "Add a card to accept" on a lesson link and then "Add a card" once more. The second press is gone, on a class's page and a package
   link too. "Accept", "Join" and "Buy" stay a press of their own, after the card is saved. In the app nothing changes, because the card form would cover the whole screen.
 - **S633. Raising the oldest app version that may be used** (#2014). Before it is saved, staff read how many phones have that version and how many stop until they update, and that they press OK only when the version is in the store for everyone.
