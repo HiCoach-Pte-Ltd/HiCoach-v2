@@ -31,7 +31,7 @@ module Emails
       all.select do |booking|
         next Urgent.needs_money?(booking.lesson, now) if booking.lesson
 
-        UrgentClass.in_class?(booking.place, now) && !booking.place.card_payments.exists?(status: %w[held charged])
+        UrgentClass.needs_money?(booking.place, now)
       end
     end
 

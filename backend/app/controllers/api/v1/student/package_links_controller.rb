@@ -43,7 +43,7 @@ module Api
           buying { purchase.call }
         end
 
-        # With credit of the package left it is refused first (package_have_some), with the question to ask in another;
+        # With credit of the package left, or just bought, it is refused first (package_have_some), with the question to ask in another;
         # sent again with another's have_minutes and latest_purchase, it buys. Any other press sends latest_purchase as the
         # screen's buy has it.
         #

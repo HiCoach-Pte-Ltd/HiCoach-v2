@@ -137,12 +137,61 @@ module Packages
       end
     end
 
-    test "Buy another never skips the 10 minutes after a payment" do
-      with_payments do |fake|
+    # Joshua, 25 Dec 2026: instead of a wait, "you just bought a package, and are you sure you want to buy another?"
+    JUST_BOUGHT = "You just bought this package, at 8:45 am, and".freeze
+    SURE = "Are you sure you want to buy another? Nothing has been taken.".freeze
+
+    test "she bought it minutes ago: she is asked, on a page just opened too, by card, bank and PayNow, and a yes buys at once" do
+      with_paynow do |fake|
         press.call
         travel 1.minute
-        assert_equal "package_just_bought", refused { press(120).call }.first
-        assert_equal 1, fake.captured.size
+        assert_equal [ [ "package_have_some", "#{JUST_BOUGHT} you have 2 h of it left. #{SURE}" ] ] * 3,
+                     [ -> { press.call }, -> { press.start }, -> { press(service: PayNow).start } ].map { refused(&_1) }
+        assert_equal [ 1, [] ], [ fake.captured.size, fake.held ]
+        press(120).call
+        assert_equal 2, fake.captured.size, "no wait, and only one question"
+      end
+    end
+
+    test "it is just bought for 10 minutes; then the question is about what she has, and with all of it booked there is none" do
+      with_payments do |fake|
+        press.call
+        travel 10.minutes
+        assert_match JUST_BOUGHT, refused { press.call }.last
+        travel 1.second
+        assert_equal HAS_2, refused { press.call }
+        travel_to t("2026-12-12 08:50")
+        PackagePurchase.where(payer: sarah).update_all(auto_renew: false)
+        book(20, 2)
+        assert_equal "#{JUST_BOUGHT} lessons you have booked use all of its credit. #{SURE}", refused { press.call }.last
+        assert_match JUST_BOUGHT, refused { press(latest_purchase: nil).call }.last, "a build that doesn't say which was her newest"
+        travel 6.minutes
+        press.call
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    test "all of it booked and a yes: it buys. The same yes in another tab asks again, about the newer one" do
+      with_payments do |fake|
+        press(auto_renew: false).call
+        book(20, 2)
+        old = newest
+        travel 1.minute
+        press(0).call
+        travel 1.minute
+        assert_equal "You just bought this package, at 8:46 am, and you have 2 h of it left. #{SURE}", refused { press(0, latest_purchase: old).call }.last
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    test "just bought by the other parent, or another package: nothing is asked" do
+      with_payments do |fake|
+        press.call
+        give_card(users(:marcus))
+        press(user: users(:marcus), latest_purchase: Buy.latest_purchase(@package, users(:marcus))).call
+        @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 45_000, expiry_weeks: 4)
+        press.call
+        assert_equal 3, fake.captured.size
       end
     end
 
@@ -278,6 +327,7 @@ module Packages
         press(auto_renew: false).call
         book(20, 1)
         book(21, 1, status: "waiting_for_coach")
+        assert_equal "#{JUST_BOUGHT} lessons you have booked or asked for use all of its credit. #{SURE}", refused { press.call }.last
         travel 1.hour
         line = "You bought this package at 8:45 am, and lessons you have booked or asked for use all of its credit."
         assert_equal line, says
