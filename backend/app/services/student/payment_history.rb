@@ -125,10 +125,14 @@ module Student
     # What went back for one payment: sent by HiCoach, or taken by the login's bank. updated_at is when a refund last
     # moved on. One that failed hasn't gone back, and is here as no money.
     def back(paid, about, way)
-      refunds = paid.card_refunds.map do |refund|
-        said = if refund.settled_by_hand? then "#{Copy.money(refund.amount_cents)} was settled another way"
-        elsif refund.failed? && refund.waits_for_bank? then "#{Copy.money(refund.amount_cents)} #{CardRefund.not_sent([ refund ])}"
-        elsif refund.failed? then "#{Copy.money(refund.amount_cents)} couldn't be sent back"
+      refunds = paid.card_refunds.filter_map do |refund|
+        # What HiCoach refunded instead for the bank's enquiry has its own row.
+        cents = refund.without_enquiry_cents
+        next if cents.zero?
+
+        said = if refund.settled_by_hand? then "#{Copy.money(cents)} was settled another way"
+        elsif refund.failed? && refund.waits_for_bank? then "#{Copy.money(cents)} #{CardRefund.not_sent([ refund ])}"
+        elsif refund.failed? then "#{Copy.money(cents)} couldn't be sent back"
         elsif refund.under_way? then "On its way back"
         else "Sent back"
         end

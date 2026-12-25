@@ -362,10 +362,10 @@ module Coach
     def payout
       waiting = @coach.withdrawals.unpaid.to_a
       if (held = waiting.find(&:held?))
-        Item.new("payout", "A payout of #{Copy.money(held.amount_cents)} is on hold while HiCoach checks it.", "You can close once HiCoach has released it.")
+        Item.new("payout", "A withdrawal of #{Copy.money(held.amount_cents)} is on hold while HiCoach checks it.", "You can close once HiCoach has released it.")
       elsif (failed = waiting.find { _1.status == "failed" })
-        Item.new("payout", "A payout of #{Copy.money(failed.amount_cents)} couldn't be paid.",
-                 "Settings, Bank account. Check the account, and close once the payout has been sent again.", BANK_ACCOUNT)
+        Item.new("payout", "A withdrawal of #{Copy.money(failed.amount_cents)} couldn't be paid.",
+                 "Settings, Bank account. Check the account, and close once the withdrawal has been sent again.", BANK_ACCOUNT)
       end
     end
 

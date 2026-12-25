@@ -528,7 +528,7 @@ void main() {
       "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; "
           "Lisa has the credit back.",
       'Sarah Chen and Lisa Moh have been told',
-      'Series resume after your holiday',
+      'Weekly lessons resume after your holiday',
       'Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.',
       'Your hours are blocked',
       'No one can book Thu 24 – Sun 27 Dec.',
@@ -577,7 +577,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Holiday set'), findsOneWidget);
     expect(find.text('No lessons cancelled'), findsOneWidget);
-    expect(find.text('Series resume after your holiday'), findsNothing);
+    expect(find.text('Weekly lessons resume after your holiday'), findsNothing);
     expect(find.text('Your hours are blocked'), findsOneWidget);
   });
 

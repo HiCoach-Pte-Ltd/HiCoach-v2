@@ -236,7 +236,7 @@ module Coach
                      "This one is #{Copy.day(lesson.starts_at)}.")
     end
 
-    # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
+    # What a reschedule request covers: one series lesson ("This lesson only.", "The weekly lesson stays on
     # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
     # weeks: Sat 12 Dec – Sat 2 Jan.", the days of the pattern, which moving one lesson doesn't change) or
     # this and all future lessons, then the weeks it skips. Last, while it waits for the
@@ -249,7 +249,7 @@ module Coach
         case request.scope
         when "until" then [ "These weeks: #{Copy.day(pattern)} – #{Copy.day(RescheduleLines.week_start(lesson, request.until_on))}." ]
         when "all_later" then [ RescheduleLines::ALL_LATER ]
-        else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
+        else pattern ? [ "This lesson only.", "The weekly lesson stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end
       lines = [ *lines, skipped(request), note(request) ].compact
       lines << offered_line(request, payment) if waiting_for_student && request.several_times?

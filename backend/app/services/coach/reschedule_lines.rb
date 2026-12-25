@@ -4,13 +4,13 @@ module Coach
   module RescheduleLines
     ALL_LATER = "This and all future lessons.".freeze
 
-    # What moving one lesson of a series leaves alone: "The series stays on Saturdays at 11:00 am."
+    # What moving one lesson of a series leaves alone: "The weekly lesson stays on Saturdays at 11:00 am."
     # During a period, the period's day and time ("…on Sundays at 9:00 am."). nil for a one-off lesson.
     def self.scope_line(lesson)
       pattern = pattern_start(lesson)
       return unless pattern
 
-      "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)} at #{Copy.time(pattern)}."
+      "The weekly lesson stays on #{Copy.weekday_plural(pattern.to_date.cwday)} at #{Copy.time(pattern)}."
     end
 
     # Where the lesson's week sits in its series' weekly pattern (its usual time, shifted by any period
@@ -95,11 +95,11 @@ module Coach
     end
 
     # What takes a slot, under its time: the learner of a lesson ("Priya Lim", as drawn) or of a
-    # series holding it ("Ravi Nair's series"); nil otherwise.
+    # series holding it ("Ravi Nair's weekly lesson"); nil otherwise.
     def self.slot(state, learner_name)
       case state
       when "lesson" then learner_name
-      when "series" then "#{learner_name}'s series"
+      when "series" then "#{learner_name}'s weekly lesson"
       end
     end
 

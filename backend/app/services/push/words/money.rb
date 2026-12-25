@@ -120,7 +120,7 @@ module Push
       # The first payout to it waits until that Sunday (CoachBankAccount.pays_from).
       def bank_account_changed
         [ "Your bank account was changed",
-          "The first payout to your #{@data.fetch('bank_account')} can go on #{Copy.day(Date.iso8601(@data.fetch('pays_from')))}. " \
+          "The first withdrawal to your #{@data.fetch('bank_account')} can be paid on #{Copy.day(Date.iso8601(@data.fetch('pays_from')))}. " \
           "Wasn't you? Write to #{Emails::HELP}.", "/wallet" ]
       end
 

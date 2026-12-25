@@ -57,7 +57,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 29 | [google-calendar-approval.md](google-calendar-approval.md): ask Google to approve the calendars, with a video | No warning when somebody connects | 45 minutes | Google, up to 10 days | Rows 4 and 26, and the live key ([live.md](live.md), "Google Calendar") | Live |
 | 30 | [**I**](#i-after-the-move-to-v2-is-checked-15-minutes-once), then section 7: take both copies and the keys at Amazon down, and two answers on Google Play | US$15 to US$25 a month less | 30 minutes | Nothing | A week after the night, when Claude says that the check is finished | Move |
 
-**Only if it is needed:** [G](#g-google-play-the-full-screen-notice-form-5-minutes-only-if-play-asks) (Google Play asks about full-screen notices), [K](#k-making-old-versions-of-the-app-update-2-minutes-only-when-an-old-version-must-stop-working) (make old versions of the app update), [L](#l-reading-what-went-wrong-on-the-server-3-minutes-only-when-something-looks-wrong) (something
+**Only if it is needed:** [B](#b-let-somebody-outside-try-the-test-site-20-minutes-when-somebody-asks) (somebody outside, such as Airwallex, wants to try HiCoach), [G](#g-google-play-the-full-screen-notice-form-5-minutes-only-if-play-asks) (Google Play asks about full-screen notices), [K](#k-making-old-versions-of-the-app-update-2-minutes-only-when-an-old-version-must-stop-working) (make old versions of the app update), [L](#l-reading-what-went-wrong-on-the-server-3-minutes-only-when-something-looks-wrong) (something
 looks wrong on the server), [M](#m-changing-hicoachs-fee-5-minutes-only-when-the-fee-must-change) (the fee changes), 1b (a build asks for a new signing profile). What is done is at the end of the page.
 
 **At the latest:** the cards (row 1) 5 weeks before the night, the rehearsal and the photos (rows 16 and 19) a week before. Name the night to people only once
@@ -109,6 +109,7 @@ another page:
 | 29 | Your sign-in at Google, and your voice in the video |
 
 **Never paste a password, a key or a card number into a chat, an email or GitHub.** Anyone can read the repository and what its runs print.
+There is one exception: the test site's password, in the email of B.
 A step that needs one asks for it in Cloud Shell or on the company's own page. Where a value isn't secret, the step says so.
 
 **A screen that doesn't look like its step?** This goes for every step. Press nothing. Send Claude a picture of it with the letter and number of
@@ -435,7 +436,7 @@ Codemagic's and Google's were compared with extracts of their help pages.
 - **The test app talks to the test site**, with made-up people and no real money. Your own HiCoach sign-in doesn't work
   there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
   <https://console.cloud.google.com> → project `hicoach-app` → search for **Secret Manager** →
-  `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
+  `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone, except as B says.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
 
 **The steps**
@@ -559,6 +560,96 @@ Two more things can happen after a green build:
 Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. After build 28 about 6 are left for December,
 so there is no second build before 1 January without paying Codemagic. Claude can also start the build, and read what went wrong, in a
 session that runs in the Default environment: the Codemagic token is only there.
+
+### B. Let somebody outside try the test site (20 minutes, when somebody asks)
+
+For example Airwallex, which wants a coach's and a student's sign-in while it looks at your application. **Why you:** the password is in your Google
+account, and the email comes from you.
+
+**Only ever the test site.** The people HiCoach put there are made up, no real card is charged there, and nothing on it touches today's HiCoach. Never give anybody the rehearsal
+copy: it holds the real names of your coaches and students.
+
+**Before you send anything**
+
+1. **Is the test site's password one you use anywhere else?** Then change it first: "Afterwards" below, items 1 and 2. They also do the next item.
+2. **Load the sample week again.** Any day will do. Open <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml>, press **Run workflow**, leave the branch
+   on `main`, tick **Reload the sample week** and press the green **Run workflow**. Wait for the green tick. **It wipes everything that was tried as Daniel or Lisa,**
+   yours too.
+3. **Read the password:** <https://console.cloud.google.com> → project `hicoach-app` → search for **Secret Manager** → `staging-sample-coach-password` → the three
+   dots beside the newest version → **View secret value**.
+4. **Try both sign-ins,** in a private window, with the two addresses in the email below. What you should see, both times: a page that asks for a WhatsApp
+   number. That is enough. Don't fill in yours, because the people who try it next would see it. Press **Sign out**.
+5. **Look who is there.** Open <https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/explore>. You should see Daniel Reyes and three other made-up coaches: Ethan Goh, Nadia
+   Rahim and Siti Aminah. Raymond Teo is made up as well, and is hidden most of the time. Anybody can join the test site, and the reload leaves them there. If you see a real person, don't send the email yet, and tell Claude.
+6. **Is row 23 done?** Then the test app has left coach.hicoach.app. Put its new address in the email instead. It stands in the summary of the run from item 2.
+
+**The email.** Copy it, fill in what stands in `[SQUARE BRACKETS]`, and send it only to the person who asked, at the address you know.
+
+```text
+Subject: HiCoach: sign-ins to try the test site
+
+Hi [NAME],
+
+Here is HiCoach's test site. The coaches and students we put there are made up, and payments go to
+your sandbox, so no real money moves.
+Please never use a real card or a real bank account on it.
+
+Please use these links in a browser. The HiCoach app in the App Store and on Google Play is our earlier
+version, and these sign-ins don't work there. The first page can be slow, because the site sleeps when
+nobody uses it.
+
+The password for both sign-ins: [PASSWORD]
+
+THE STUDENT (a parent, Lisa)
+https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account
+Press "Sign in with email and password" if the boxes don't show. Fill in the email
+lisa.moh@example.sg and the password, and press "Sign in". Please don't use Google or Apple here.
+
+THE COACH (Daniel)
+https://coach.hicoach.app
+Press "Sign in with email". The email is daniel@example.sg.
+Please open it in another browser or on another device, so that you can see both sides at once.
+
+Each asks for a WhatsApp number first. Please use your own, with the country code, for example +65.
+Others who try the test site can see it. We wipe it when you are finished.
+
+WHAT TO TRY, IN THIS ORDER
+1. As Lisa: Account, "Find a coach", Daniel Reyes. Please choose Daniel: nobody can sign in as the
+   other coaches, so they never answer.
+2. Pick a free time in the next 6 days and press "Book now". It asks for a card:
+   4035 5010 0000 0008 works at once.
+   4012 0003 0000 0088 asks for the bank's code first. The code is 1234.
+   Use any later expiry date and any 3 digits. The page says that only cards issued in Singapore are
+   taken. That is so on the real site. The test site takes these two cards as well.
+   The price is now held on the card, not taken.
+3. As Daniel: Schedule, Requests, and accept the lesson for Chloe, Lisa's daughter.
+4. When the lesson is over, the price is taken from the card. Lisa sees it under Account, Payments, and
+   Daniel sees his share in Wallet. He can withdraw it 2 days later.
+5. To see a payment at once: as Lisa, open Daniel's page, "Buy a package", and pay by card or PayNow.
+   Your sandbox pays the PayNow code by itself after some seconds, so nobody has to scan it.
+   Do this last: from then on Lisa's lessons use the package and not the card, also those already booked.
+
+A withdrawal waits for our staff to approve it, so on the test site it stays "To be paid".
+
+Please tell me when you are finished, or if anything doesn't work.
+
+[YOUR NAME]
+```
+
+**If they say that something is broken,** send Claude their words. If they changed the password, closed an account or used up the free times, item 2 above puts
+everything back. Ask them first, because it wipes what they did.
+
+**Afterwards, when they are finished: change the password**
+
+1. In Secret Manager (item 3 above), click the name `staging-sample-coach-password` → **New version**. Type a new password that you use nowhere else, at least 12 letters
+   or numbers, without a space or a new line at the end, and press **Add new version**. (The buttons' names were not checked on the screen.)
+2. **Load the sample week again** (item 2 above). The new version alone changes nothing: the site gives Daniel and Lisa their password only when it makes them new. This
+   also signs out whoever was signed in as them, and wipes the phone numbers they typed.
+3. **Try both sign-ins** with the new password (item 4 above). The old one has to be refused.
+4. On GitHub, <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/settings/secrets/actions> → the pencil beside `SAMPLE_COACH_PASSWORD` → the new password → **Update secret**.
+   Nothing on GitHub reads it today, so this only keeps an old password from being used by mistake.
+5. **Claude's own sign-in to the test site** has the password saved too. Where you gave it to Claude (the Claude environment's settings, under **Network secrets**), put the
+   new one in. Then tell Claude "the test site's password has changed", without the password. It tries to sign in and says whether its checks still work.
 
 ### T. Put the website's repairs on hicoach.app (2 minutes)
 
@@ -835,7 +926,8 @@ what each answer unlocks. **Why you:** they ask about your account, in your name
 4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
 5. What the card form in the Android app sends. Google's Data safety form waits for the answer (O, step 5).
 
-When an answer comes, paste it to Claude without the account ID.
+When an answer comes, paste it to Claude without the account ID. If Airwallex asks to try HiCoach with a coach's and a student's sign-in, that is
+[B](#b-let-somebody-outside-try-the-test-site-20-minutes-when-somebody-asks).
 
 ### U. The real Airwallex key: which boxes to tick (10 minutes, just before `live.md` asks for it)
 

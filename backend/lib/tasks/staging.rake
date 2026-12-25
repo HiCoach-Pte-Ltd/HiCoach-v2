@@ -27,6 +27,7 @@ namespace :staging do
 
     today = Time.use_zone("Asia/Singapore") { Time.zone.today }
     SampleWorld.load!(anchor_saturday: today.beginning_of_week + 5, coach_password: password)
+    SampleWorld.nothing_ahead!
     SampleWorld.add_explore_coaches!
     puts "Sample week loaded: sign in as #{SampleWorld::COACH_EMAIL}."
   end
