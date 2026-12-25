@@ -766,6 +766,10 @@ module Oracle
     end
     # A refund made at Airwallex that nobody has recorded yet is told to staff every morning.
     @errors.all.reject! { |e| e.inspect.include?("BooksJob::Differ") && @bank.refunds.any? { |id, r| r[:request_id].nil? && e.inspect.include?(id) } }
+    # Staff are told every hour of a closed student's credit with a coach who was already off: it waits for them.
+    waits = CreditBatch.joins(:payer, coach_profile: :user).bookable(now.to_date).where("coalesce(users_coach_profiles.switched_off_at, users_coach_profiles.closed_at) < users.closed_at")
+                       .select { _1.left_minutes.positive? }.map { "User #{_1.payer_id}" }
+    @errors.all.reject! { |e| e[2].start_with?("Student::CloseAccount::CreditLeft") && waits.any? { |id| e[4].include?(id) } }
     @errors.all.each { |e| wrong!("an error was reported: #{e.inspect[0, 900].sub(/\A\["[^"]+", /, '[')}") }
     @errors.all.clear
   end

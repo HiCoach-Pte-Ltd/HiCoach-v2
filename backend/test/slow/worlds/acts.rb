@@ -838,8 +838,10 @@ module Acts
   end
   def do_close_student
     # Most have something outstanding, so a few are asked. Unused credit doesn't stop it: it ends (M60).
+    closers = live_students
+    closers = closers.select { |s| CreditBatch.where(payer_id: s.id).bookable(now.to_date).any? { _1.left_minutes.positive? } } if ENV["CLOSERS"]
     5.times do
-      s = pick(live_students) or return
+      s = pick(closers) or return
       screen = call(:get, s, "student/account_closure", { ends_credit: 1 })
       next unless screen.ok? && screen.body["confirm"]
 

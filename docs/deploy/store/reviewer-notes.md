@@ -35,7 +35,7 @@ Before you paste:
 | Contact: first name, last name, phone, email | Yours. Apple calls or writes there if something is unclear |
 | Attachment | None |
 
-**Notes** (3,899 characters; the most is 4,000 from memory, not checked)
+**Notes** (3,970 characters; the most is 4,000 from memory, not checked)
 
 ```text
 HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.0 is a full rebuild of the app.
