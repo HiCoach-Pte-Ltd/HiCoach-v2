@@ -344,6 +344,10 @@ Emerald text on light uses Emerald 700, never 500. Grey2 only for disabled and p
 text. Gold on light is decoration only; gold text works on Ink (8.26:1). Never signal state
 by colour alone.
 
+With a computer's own contrast colours (Windows contrast themes) every fill is gone. On hicoach.app and
+in the admin panel what is picked and the page that is open then wear the computer's "selected" colours,
+and buttons have an edge (Recommended: Claude's choice, 26 Dec 2026).
+
 A chart colour under 3:1 on its card gets a 1px Emerald 700 edge, in the chart and in its key. What a
 choice will do is at least 14px. The repeat mark ("Every Sat") is Grey, as Emerald words read as a
 link. The bar for the open tab sits under the tab's own name. (Recommended: Claude's choice, 23 Dec 2026.)
