@@ -22,6 +22,13 @@ class RenewalsOffPagesTest < ActionDispatch::IntegrationTest
   def said = css_select("main").sole.then { |main| main.css("script").each(&:remove) && main.text.squish }
   def open_page = post("/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: path })
 
+  test "the coach's packages say whether renewals are on" do
+    asked = -> { get("/api/v1/coach/packages", headers: auth(:daniel)) && response.parsed_body.fetch("renewals_on") }
+    assert_equal false, asked.call
+    RenewalSwitch.create!(reason: "Agreed", started_at: Time.current)
+    assert_equal true, asked.call
+  end
+
   test "the web page has no box and no word of renewing, whatever its address says, and what it sends never renews" do
     give_card(lisa)
     with_paynow do
