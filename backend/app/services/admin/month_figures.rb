@@ -146,7 +146,7 @@ module Admin
     # HiCoach pays the coach for a student who hasn't paid (Payments::Unpaid.cover), and has it back when the student pays,
     # or when the lesson is decided for the student and comes off the coach (Disagreements::GiveBack).
     def covered_cents
-      paid = UnpaidCharge.where(covered_at: @range).includes(*WHAT_FOR).sum { coach_got_cents(_1) }
+      paid = UnpaidCharge.where(covered_at: @range).includes(*WHAT_FOR).sum { coach_got_cents(_1) + part_let_go_cents(_1) }
       by_card = charged.select { covered?(_1) }.sum { _1.occasion.fee.coach_receives_cents(earned_cents(_1)) }
       outside = paid_outside.select { _1.covered? && !_1.for_package? }.sum { coach_got_cents(_1) }
       paid - by_card - outside - let_go_cents
@@ -154,12 +154,23 @@ module Admin
 
     # What came off the coaches again for lessons and classes HiCoach had covered.
     def let_go_cents
-      @let_go_cents ||= UnpaidCharge.where(paid_at: @range, paid_to: UnpaidCharge::NOBODY).where.not(covered_at: nil).includes(*WHAT_FOR).sum { coach_got_cents(_1) }
+      @let_go_cents ||= UnpaidCharge.where(paid_at: @range, paid_to: UnpaidCharge::NOBODY).where.not(covered_at: nil).includes(*WHAT_FOR).sum { coach_got_cents(_1) } +
+                        UnpaidCharge.where.not(covered_at: nil).where(lesson: Lesson.where("let_go_cents > 0").joins(:disagreement).where(disagreements: { decided_at: @range }))
+                                    .includes(*WHAT_FOR).sum { part_let_go_cents(_1) }
+    end
+
+    # What came off the coach when staff let only a part of it go (M232): the charge itself is smaller since. Covered only
+    # after that, the coach never got it.
+    def part_let_go_cents(charge)
+      let_go = charge.lesson&.let_go_cents.to_i
+      return 0 if let_go.zero? || charge.covered_at >= charge.lesson.disagreement.decided_at
+
+      charge.fee.coach_receives_cents(charge.amount_cents + let_go) - coach_got_cents(charge)
     end
 
     def coach_got_cents(charge) = charge.fee.coach_receives_cents(charge.amount_cents)
 
-    WHAT_FOR = [ { lesson: [], group_class_place: :group_class } ].freeze
+    WHAT_FOR = [ { lesson: :disagreement, group_class_place: :group_class } ].freeze
     private_constant :WHAT_FOR
 
     # The lessons' and classes' payments that were earned this month.

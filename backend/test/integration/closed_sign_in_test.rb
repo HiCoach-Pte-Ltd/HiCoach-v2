@@ -34,7 +34,7 @@ class ClosedSignInTest < ActionDispatch::IntegrationTest
     [ method(:in_the_app), method(:on_the_page) ].each do |way|
       seen = addresses.map do |email|
         asked = []
-        counted = ->(*, payload) { asked << payload[:name] unless payload[:cached] }
+        counted = ->(*, payload) { asked << payload[:name] unless payload[:cached] || payload[:name] == "SCHEMA" }
         answer = ActiveSupport::Notifications.subscribed(counted, "sql.active_record") do
           assert_enqueued_jobs(1, only: ClosedSignInJob) { assert_enqueued_jobs(1) { way.call(email) } } && nil
         end

@@ -77,7 +77,8 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "you aren't one of them"
     rule = Nokogiri::HTML(response.body).css(".admin-hint").map { _1.text.squish }.find { _1.start_with?("Only the people marked") }
     [ "pay a coach from HiCoach's money", "mark whether a class was held", "record the refund for a bank's enquiry or end the enquiry",
-      "make a copy of somebody's data", "close and open HiCoach", "switch off another approver's account." ].each { assert_includes rule, _1 }
+      "make a copy of somebody's data", "change a sign-in email", "move a student's old account to the email they use now", "mark money of the old app as given back",
+      "read Month", "close and open HiCoach", "switch off another approver's account." ].each { assert_includes rule, _1 }
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
     assert_redirected_to "/admin/staff"

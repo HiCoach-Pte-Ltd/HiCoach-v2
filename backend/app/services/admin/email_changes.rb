@@ -50,7 +50,8 @@ module Admin
         raise Refused.new("That is already the account's email.", field: :email) if to.casecmp?(from)
         # The email of an account its own person closed is free, as for someone who starts again with it (Q54). Not one
         # that staff had switched off before it closed: nobody starts again with that (Access.found).
-        taken = Identity::Access.found.where.not(id: user.id)
+        # Nor that of an account joined to this one, which was this person's own (OldAccounts).
+        taken = Identity::Access.found.where.not(id: [ user.id, *AccountJoin.moved.where(first: user).pluck(:second_id) ])
         raise Refused.new("Another account already uses that email.", field: :email) if taken.exists?([ "lower(email) = lower(?)", to ])
 
         sample = Emails.sample?(user)
@@ -62,6 +63,7 @@ module Admin
         user.save!(validate: false)
         Identity::Access.sign_out_everywhere!(user, now: now)
 
+        AccountJoin.email_changed(user, by: by, now: now)
         EmailChange.create!(user: user, staff: by, from_email: from, to_email: user.email, note: reason, created_at: now)
         AccountMailer.email_changed(from, user.name).deliver_later unless sample
       end
