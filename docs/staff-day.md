@@ -109,6 +109,9 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 
 | The panel shows | Paste |
 |---|---|
+| A red line at the top, "HiCoach has been closed since", and **Close HiCoach** says "signing in" beside "What is shut" | "HiCoach is closed for a short while. You can sign in again once it is open." |
+| "Under 18 in the old app" on their page, and HiCoach asks them for a parent | "The old app says that you are under 18, so a parent takes this account over. Please open HiCoach together with your parent. They type their own email and the code we send to it, and choose a new password." Are they 18 or over? See [section 9](staff-handbook.md#9-someone-cant-sign-in) of the handbook. |
+| "A parent took the account over" under **Sign-ins** | "A parent has taken this account over, so only the parent signs in now. Please ask them." Don't write which email it is. |
 | "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
@@ -187,6 +190,7 @@ it can't be extended any more. Don't promise it.
 |---|---|
 | A card "In use" | "Your card ending [last 4 digits] is saved. You don't have to do anything." |
 | "No card saved" | Answer 5. |
+| The same, and they never used the old app | "No card is saved yet. Please open Account, then 'Your card', and tap 'Add a card'. Nothing is taken when you add it. A lesson that is paid by card can be cancelled when there is no card for it." |
 
 ### I can't book
 
@@ -194,6 +198,7 @@ it can't be extended any more. Don't promise it.
 
 | The panel shows | Paste |
 |---|---|
+| A red line at the top, "HiCoach has been closed since" | "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card. Please try again later." |
 | **Owed**, with an amount | "There is still a lesson to pay for. Please open Home and tap 'See what's owed'. Once it is paid you can book again." |
 | "Booking stopped" | Read who stopped it and why. Ask that person before you write. |
 | None of these | "What does the screen say when you try? A screenshot helps. Please cover your card number." |
@@ -222,7 +227,7 @@ You may write in their chat as HiCoach, from **Chats**, "Not answering". Never a
 | A group class: "The coach hasn't answered yet" | "Your report is with your coach. If they agree, or don't answer by midnight, you pay nothing for your place." |
 | A group class: "The coach agreed", or "Nobody answered in time, so it stood", for any student in it | "Nobody pays for this class, so you pay nothing for your place." The class isn't cancelled, so its page still shows it. For somebody who pays by the month, what the month paid for this class goes back to the card. |
 | A group class: "The coach said no" to their report, and nobody else's stood | "Your coach says the class went ahead. If that isn't right, open the class after it ends and tap 'Report', within 48 hours. HiCoach then decides about your place." |
-| A group class that is over, and they sent no report during it | "Thank you. I'm asking about it and will write to you again." Ask Joshua: "Report" is only there for a place that was reported during the class. |
+| A group class that ended less than 48 hours ago, and no report from them | "Please open the class and tap 'Report' by [48 hours after it ended]. Say what happened. You can send it once. HiCoach then decides about your place." The button isn't there while another student's report, or one of rain, still waits for the coach. |
 
 A class's page has the same **Reports**. Each student reports only their own place, so look for their name. One report that stood is enough for everybody.
 
@@ -240,6 +245,7 @@ A class's page has the same **Reports**. Each student reports only their own pla
 | "the money couldn't be held on the card" | "Your card couldn't be used for this lesson, so it was cancelled and nothing was charged. Please check your card under Account, 'Your card', and book again." |
 | The same, with "Airwallex couldn't be reached" | "We couldn't reach the bank in time. Nothing is wrong with your card, and nothing was charged. We're sorry. Please book again." |
 | The same, with "the payment wasn't approved with the bank in time" | "Your bank wanted you to approve this payment, and that didn't happen in time. The lesson was cancelled and nothing was charged. Please book again." |
+| The same, with "the payment couldn't be approved while HiCoach was closed" | "HiCoach was closed for a short while, so you couldn't approve this payment. The lesson was cancelled and nothing was charged. We're sorry. Please book again." |
 | "for weather" | "Your coach cancelled for the weather. The lesson is charged, and its full time is back with you as credit with that coach." Look first that **Money** says "Given back as credit". |
 
 ### I cancelled and was still charged
@@ -485,6 +491,9 @@ To the person: "Thank you. I'm asking about this and will write to you again." G
 - **Never change Fee, App versions, Banners, Sports or Staff** unless Joshua asked for it.
 
 ## How this was checked
+
+Read again on 25 Dec 2026 against the code, not on a screen. Corrected then: a group class nobody reported while it was on. Added: HiCoach closed for a
+short while, a parent who takes an account over, and no card saved.
 
 Read again later on 24 Dec 2026 against the code, not on a screen. Corrected then: credit past its last day, and group classes under "The coach
 didn't come" and "It's raining".

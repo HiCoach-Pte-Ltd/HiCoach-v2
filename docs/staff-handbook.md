@@ -407,7 +407,7 @@ package, the unused hours are taken from the student, and they owe HiCoach for t
 was paid in one payment, nothing is taken and the coach is still paid: wait until the dispute is over, then tell Joshua. The page
 follows Airwallex by itself.
 
-**"Isn't sent yet: look here again in 10 minutes."** HiCoach gave money back just before the bank took the payment. Settle nothing
+**"… that HiCoach gave back isn't sent yet: look here again in 10 minutes"** HiCoach gave money back just before the bank took the payment. Settle nothing
 yet: the page says soon whether that money left.
 
 **You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
@@ -478,6 +478,9 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
 | "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow." | Five codes were asked for. You can't lift this. |
 | The code isn't accepted | Only the newest code works, for 15 minutes, and 5 wrong tries end it. Ask for a new one. |
+| "HiCoach is closed for a short while. You can sign in again once it is open." | Staff closed HiCoach: see **Close HiCoach** in [section 18](#18-the-other-pages). They try again once it is open. |
+| "This becomes a parent's account" | The old app says that they are under 18, so a parent takes the account over at the first sign-in: with the parent's own email, the code sent to it, their name and a new password. The parent signs in with that from then on, and nothing of the child's opens the account any more. An email that already has a HiCoach account is refused: the parent uses another one. Is the birth date in the old app wrong, and are they 18 or over? Press "They are 18 or over" on their page. The Staff page keeps who pressed it. |
+| It worked before, and now neither their password nor Google or Apple does | "A parent took the account over" under **Sign-ins** says why, and the page then has the parent's name and email. The parent signs in. |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.
@@ -582,7 +585,7 @@ the code and its limit with Joshua first.
    them there is no limit to how many lessons.
 3. Save it, then try it on a coach's page before you share it.
 
-It works on lessons booked from a coach's page, once for each login. It doesn't work on packages, lesson links or
+It works on lessons booked from a coach's page, once for each login. It counts as used also when the lesson was cancelled and its money came back as credit. It doesn't work on packages, lesson links or
 group classes.
 
 **To end it,** press "Stop". Nobody new can use it. Lessons already booked with it keep the discount.
@@ -680,7 +683,7 @@ on **Students** first, with the email they used in the old app.
 
 Without a card, a lesson to pay by card is cancelled 24 hours before it starts, or earlier with a coach whose free
 cancelling ends earlier, and nothing is charged. A lesson that starts within 48 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
-They get an email about it, and another each day.
+They get an email about it from 6 days before, and another each day. So does anybody else without a card, also for a place in a class: that is given up at the same times, or at 7 pm the evening before if that is earlier.
 
 **"Where is my credit?"**
 
