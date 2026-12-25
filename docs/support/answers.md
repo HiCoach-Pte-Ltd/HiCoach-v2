@@ -250,11 +250,12 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 30. Please delete my account.
 
-> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson or unused credit, the screen tells you what. Closing can't be undone, so please read the screen before you confirm.
+> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson, the screen tells you what. Unused credit ends when you close, and nothing is paid back for it. Closing can't be undone, so please read the screen before you confirm.
 
 - **They tap:** Account, Close your account. A coach: Settings, Close your account.
 - **You look first:** [section 10](../staff-handbook.md#10-someone-asks-us-to-delete-their-account). There is no button for staff.
-- **Waits for Joshua:** somebody who insists although credit is left, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
+- **They have credit left:** it doesn't stop them, and the screen says how much they lose with each coach. If a coach can't be booked now, the screen tells them to write to us before they close. Answer that first.
+- **Waits for Joshua:** somebody who wants money for credit they still have, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
 
 ## More questions
 

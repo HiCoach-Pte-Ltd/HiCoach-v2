@@ -56,7 +56,10 @@ module Admin
         LessonMoney::Line.new(label: "Last day to book with it", value: Copy.day_year(batch.expires_on)),
         minutes_line("Used by lessons", used),
         minutes_line("Held by booked lessons", held),
-        minutes_line(batch.expires_on < Credits.today(@now) ? "Unused, past its last day" : "Unused, free to book", batch.left_minutes),
+        minutes_line(if batch.given_up_at then "Unused, given up by closing the account"
+                     elsif batch.expires_on < Credits.today(@now) then "Unused, past its last day"
+                     else "Unused, free to book"
+                     end, batch.left_minutes),
         (minutes_line("Unused, taken while the bank has the payment", taken) if taken.positive?),
         (minutes_line("Unused, paid back to the card", paid_back) if paid_back.positive?) ].compact
     end

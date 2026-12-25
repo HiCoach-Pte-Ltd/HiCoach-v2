@@ -46,6 +46,8 @@ refunds, and more students dispute a payment that HiCoach still holds a part of.
 `REFUND_LATE=1` beside `REFUND_FAILS` lets refunds fail days later, gives some payments a second dispute, and has staff settle by hand what didn't
 go back. `CARDS_STOPPED=1` closes HiCoach from 10 am to 10 pm halfway (or for `STOP_HOURS`) and stops every card. `meeting` has the most lessons waiting then.
 
+`CLOSERS=1` has many more students close their account, some with unused credit, which they give up (`GIVEN UP` at the end).
+
 ## What it compares
 
 Each evening, and at the end after 10 quiet days with every Airwallex answer arriving:

@@ -1,0 +1,38 @@
+{
+  "title": "Close your account",
+  "does": {
+    "title": "What closing does",
+    "lines": [
+      "You can no longer book lessons or buy packages, and coaches can no longer send you any.",
+      "Your coaches can still read their chats with you. Nobody can send new messages.",
+      "Reviews you wrote stay, without your name.",
+      "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
+      "Your WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
+      "You are signed out on every phone and browser. This account can't be opened again.",
+      "To come back later, sign in with Google or Apple and the same email: you start a new account with nothing in it."
+    ]
+  },
+  "own_events": null,
+  "credit": {
+    "title": "Your unused credit if you close",
+    "lines": [
+      "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back.",
+      "You lose 1 h of tennis credit with Mei Tan. Nothing is paid back. Mei can't be booked now. To ask about this credit, write to hello@hicoach.app before you close."
+    ]
+  },
+  "kept": {
+    "title": "What HiCoach keeps",
+    "lines": [
+      "Your name and email stay on your lessons and money records for 7 years, because the law requires it. The people you had lessons or chats with still see your name there.",
+      "Chat messages are deleted 2 years after they were sent."
+    ]
+  },
+  "outstanding": null,
+  "confirm": {
+    "word": "CLOSE",
+    "label": "Type CLOSE to confirm",
+    "button": "Close my account",
+    "line": "Closing can't be undone, and you lose 4 h of credit.",
+    "credit": "3f2a9c0d1b7e4a65"
+  }
+}

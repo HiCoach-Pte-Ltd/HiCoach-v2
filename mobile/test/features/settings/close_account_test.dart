@@ -562,6 +562,55 @@ void main() {
       expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
     });
 
+    testPhone('unused credit: the screen says what becomes of it, and closing '
+        'says which credit was read', (t) async {
+      final app = _studentApp(
+        screen: () =>
+            jsonReply(200, _example('student_account_closure_credit')),
+        post: (_) => jsonReply(200, {'notice': _notice}),
+      );
+      await _openAsStudent(t, app);
+      expect(app.requestsTo('GET', _studentPath).single.queryParameters, {
+        'ends_credit': '1',
+      });
+      expect(find.text('Finish these first'), findsNothing);
+      expect(
+        find.text(
+          'You lose 3 h of tennis credit with Daniel Reyes. '
+          'Nothing is paid back.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text("Closing can't be undone, and you lose 4 h of credit."),
+        findsOneWidget,
+      );
+      await _typeAndClose(t, 'CLOSE');
+
+      expect(app.requestsTo('POST', _studentPath).single.data, {
+        'confirm': 'CLOSE',
+        'credit': '3f2a9c0d1b7e4a65',
+      });
+      expect(find.text(_notice), findsOneWidget);
+    });
+
+    testPhone('credit that changed meanwhile: the refusal is said and the '
+        'screen is read again', (t) async {
+      const changed = 'Your unused credit has changed.';
+      final app = _studentApp(
+        screen: () =>
+            jsonReply(200, _example('student_account_closure_credit')),
+        post: (_) => _refused(409, 'close_credit_changed', changed),
+      );
+      await _openAsStudent(t, app);
+      await _typeAndClose(t, 'CLOSE');
+
+      expect(find.text(changed), findsOneWidget);
+      expect(t.widget<TextField>(_word).controller!.text, isEmpty);
+      expect(app.requestsTo('GET', _studentPath), hasLength(2));
+      expect(app.container.read(sessionControllerProvider), isA<SignedIn>());
+    });
+
     testPhone('the row is there while the account failed to load, and the '
         'screen opened by its address goes back to Account', (t) async {
       final app = _studentApp(

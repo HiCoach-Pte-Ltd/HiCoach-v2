@@ -540,7 +540,7 @@ They do it themselves, signed in. There is no button for staff.
 
 1. In the app, a student or parent opens Account, and a coach opens Settings. "Close your account" is at the bottom.
    A student can also do it at hicoach.app, on Account.
-2. If something is in the way, the screen names it: unused credit, a booked lesson, money owed, a lesson from the
+2. If something is in the way, the screen names it: a booked lesson, money owed, a lesson from the
    last 48 hours, or a report that isn't decided. Help them finish that, then they try again.
 3. They type the word it asks for and confirm.
 
@@ -551,8 +551,12 @@ closed, and to write to hello@hicoach.app if it wasn't them. If somebody writes 
 **Can't be undone.** A closed account can't be opened again, by them or by you. They can sign in with Google or Apple and
 the same email: that starts a new account with nothing in it. You then find two with that email, and the old one says "Closed".
 
-**Not settled:** unused credit stops an account closing, and you can't take credit away or pay it back for one
-student (M60). If somebody insists, ask Joshua. If they can't sign in to do it, start with
+**Unused credit** doesn't stop them. The screen says for each coach what they lose, and nothing is paid back. Nobody can
+book with it any more, and you have nothing to settle: it runs out on its own last day, and the coach gets then what they get for any
+credit that ran out. The student's page says "given up when they closed their account". You can't extend it. With a coach whose account is
+off, the screen tells them to write to hello@hicoach.app before they close if they want to ask about the credit. Answer before they close: you can then
+still switch the coach on again, extend the credit, or remove the coach, which pays the unused hours of a paid package back. If you remove the coach
+before that day, the unused hours of a paid package go back to the person's card, as for every student. An app from before this still says that unused credit stops them: they update it, or close on hicoach.app. If they can't sign in to do it, start with
 [section 9](#9-someone-cant-sign-in).
 
 ## 11. A coach wants to be verified
