@@ -11,5 +11,5 @@ class AccountMailer < ApplicationMailer
 
   # It goes to an address that no account has any more, or only an older one its person closed: it is about the one
   # that moved away from it, so that one says nothing.
-  def to_a_shut_account? = false
+  def to_shut_account? = false
 end
