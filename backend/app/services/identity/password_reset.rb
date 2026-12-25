@@ -59,7 +59,8 @@ module Identity
 
         user = Access.by_email(email) or next
         found_by = user.email
-        # Staff moved the account to another email in the same moment (Admin::EmailChanges).
+        # Staff moved the account to another email (Admin::EmailChanges), or a parent took the login over (ParentTakesOver), in
+        # the same moment: it isn't this address's any more.
         next unless user.lock!.email == found_by
         next user if Access.refused?(user)
 

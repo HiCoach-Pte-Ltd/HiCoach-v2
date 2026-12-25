@@ -97,7 +97,8 @@ module Identity
         yield user if block_given? && user[kept_column] != uid
         found_by = user.email
         user.with_lock do
-          # Staff moved the account to another email in the same moment (Admin::EmailChanges): it isn't this sign-in's any more.
+          # Staff moved the account to another email (Admin::EmailChanges), or a parent took the login over (ParentTakesOver), in
+          # the same moment: it isn't this sign-in's any more.
           raise InvalidToken, "the account's email was changed in the same moment" unless user.email == found_by
           Access.check!(user)
           user.update!(uid_column => uid)
