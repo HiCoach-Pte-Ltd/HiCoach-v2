@@ -44,6 +44,10 @@ module Packages
       renewing.size < 2 || each_cents.size < 2 || (@at_once && each_cents.size <= renewing.size)
     end
 
+    # The minutes the credit there is now doesn't reach, which the first renewed package's credit then pays for
+    # (Credits::TopUp). Only for lessons that take their credit as they are asked for (no taken_until).
+    def beyond_minutes = [ @minutes - @batches.sum(&:left), 0 ].max
+
     # Whether more than one package renews.
     def several? = renewing.many? && each_cents.many?
 
