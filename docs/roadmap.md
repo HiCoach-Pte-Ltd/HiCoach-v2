@@ -543,7 +543,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
-  150. D101 to D127: twenty-seven more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
+  150. D101 to D128: twenty-eight more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
   153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. **Answered on 25 Dec 2026: Yes, #2000, and it is in.**
@@ -554,6 +554,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   158. M267 (money): may somebody who approves payouts take "Settled" back when it was the wrong line? Recommended: yes. Built, waits for his yes: #2046.
   159. M268 (money): staff mark the wrong person as paid, or the wrong class as held: what do they do? Recommended: tell him the same day; the handbook says so (#2046).
   160. M269 (money): does "Approve and send" send a failed payout again to a bank account that the coach hasn't changed? Recommended: no, it waits; "Send again now" stays. Not built.
+  161. M270 (money): the student reports rain, the coach says no, and staff believe the student: what goes back? Recommended: money to the card for the time not played, off the coach, as the button does today. Not decided.
+  162. M271 (money): a student gave up credit by closing, and staff remove the coach later: does the money for those hours go back too? Recommended: yes, as today. Nothing to build.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
