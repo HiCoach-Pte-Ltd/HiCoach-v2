@@ -15,6 +15,8 @@ module Lessons
   # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
   # asked for it, and the coach would be shown money that never comes. A lesson whose money Airwallex has taken already
   # keeps the charge it was paid with (Payments::TakenEarly); on a link anybody can accept, only for the one who paid.
+  # When the new place costs more there, the coach says whether anyone else pays it (charge_distance, M242): true, or
+  # left out by an older app, and they do; false, and the lesson keeps the charge it has for everybody.
   #
   # Whoever pays for a booked lesson is told where it is now when its place, or its court or meeting point, changes
   # (lesson_place_changed, once for all the lessons changed). For a lesson whose charge changes, the notice above says it.
@@ -45,8 +47,8 @@ module Lessons
       end
     end
 
-    # params[:shown] ({ note_for_student:, private_note: }): the notes sent, as the screen showed them. An older app
-    # doesn't send it, and its notes are saved as before.
+    # params[:shown] ({ note_for_student:, private_note:, place_charge: }): the notes sent, as the screen showed them, and
+    # the `seen` of what it showed for the place (place_charge). An older app doesn't send it, and all is saved as before.
     # by_hicoach: staff change it (Admin::ChangeLesson), who tell of the new place and its charge themselves.
     def initialize(coach_profile, lesson, params, now:, by_hicoach: false)
       @coach = coach_profile
@@ -58,6 +60,7 @@ module Lessons
 
     # The lessons changed.
     def call
+      charge_distance = read_charge_distance
       CoachLock.with(@coach) do
         @lesson.reload
         series = series_changed
@@ -68,6 +71,8 @@ module Lessons
         series_charge = surcharge_changes(series, changes) if series
         repriced = repriced(lessons, charges)
         check_card!(repriced)
+        check_charge!(lessons, repriced) if changes.key?(:place_id)
+        charges, repriced = [ {} ], [] if !charge_distance && charge_choice(lessons, repriced)
         @new_charge = repriced.first&.then do |lesson, charge|
           { was_surcharge_cents: lesson.surcharge_cents, surcharge_cents: charge[:surcharge_cents], surcharge_later_only: lesson != @lesson }
         end
@@ -87,20 +92,54 @@ module Lessons
       end
     end
 
-    # What changing the place would do to the distance charge, for the coach to read before saving; nil when there is
-    # no charge before or after. Changes nothing. Raises what `call` would.
-    def charge_line
+    # What changing the place would do to the distance charge, for the coach to read before saving: { line:, choice:, seen: }.
+    # line is nil when there is no charge before or after, choice when there is nothing to choose (charge_choice). seen
+    # comes back with the save (params[:shown]). Changes nothing. Raises what `call` would.
+    def place_charge
       series = series_changed
       lessons = [ @lesson, *(later(series) if series) ]
       charges = lessons.map { surcharge_changes(_1, read_changes) }
       repriced = repriced(lessons, charges)
       check_card!(repriced)
+      told_of_charge(lessons, repriced)
+    end
+
+    private
+
+    def told_of_charge(lessons, repriced)
+      said = { line: charge_line(lessons, repriced), choice: charge_choice(lessons, repriced) }
+      { **said, seen: Digest::SHA256.hexdigest(said.to_json).first(16) }
+    end
+
+    def charge_line(lessons, repriced)
       return Copy.distance_charge_change(repriced.first[0], repriced.first[1][:surcharge_cents], each: lessons.many?) if repriced.any?
 
       "The distance charge stays #{Copy.money(@lesson.surcharge_cents)}#{' a lesson' if lessons.many?}." if @lesson.surcharge_cents.positive?
     end
 
-    private
+    # Whether anyone else pays the new place's charge (M242), in words, or nil: only on a link anybody can accept that
+    # somebody's card was charged for already, and only when the charge goes up.
+    def charge_choice(lessons, repriced)
+      return unless lessons.one? && Payments::TakenEarly.open_to_all?(@lesson)
+
+      cents = repriced.first&.last&.fetch(:surcharge_cents)
+      return unless cents && cents > @lesson.surcharge_cents
+
+      paid = Payments::TakenEarly.waiting(@lesson) or return
+      Copy.distance_charge_choice(@lesson, cents, keeps_cents: @lesson.price_cents + (paid.agreed_surcharge_cents || @lesson.surcharge_cents))
+    end
+
+    def read_charge_distance
+      @params.fetch(:charge_distance, true).tap { refuse("charge_distance") unless [ true, false ].include?(_1) }
+    end
+
+    # Between the look and the save somebody can accept the link, or their money come or go, and the coach would get
+    # another price than the one they read. Nothing is saved then.
+    def check_charge!(lessons, repriced)
+      shown = @params[:shown]
+      seen = shown[:place_charge] if shown.respond_to?(:key?)
+      refuse("place_charge_changed") if seen.is_a?(String) && seen != told_of_charge(lessons, repriced)[:seen]
+    end
 
     # The weekly lesson that changes too, or nil for this lesson only.
     def series_changed

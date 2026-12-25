@@ -63,9 +63,10 @@ module Payments
     end
 
     # What was agreed when the money was taken stays for the one who paid (spec, "Money taken early"). A lesson link nobody has
-    # accepted is open to others too, and they pay for the place there is now (waits for Joshua, M242). So when the coach moves
-    # it, the lesson gets the new charge, and the money that waits for it keeps the one its payer had: the first time it is
-    # moved, as another move changes nothing for them. Called before the new charge is saved.
+    # accepted is open to others too, and they pay for the place there is now, unless the coach says not to charge the
+    # distance (Joshua, M242: then the lesson keeps the charge it has, and this isn't called). So when the coach moves it, the
+    # lesson gets the new charge, and the money that waits for it keeps the one its payer had: the first time it is moved, as
+    # another move changes nothing for them. Called before the new charge is saved.
     def self.keep_agreed(lesson)
       CardPayment.where.not(taken_early_at: nil).where(lesson: lesson, status: "held", agreed_surcharge_cents: nil)
                  .update_all(agreed_surcharge_cents: lesson.surcharge_cents, agreed_surcharge_km: lesson.surcharge_km)
