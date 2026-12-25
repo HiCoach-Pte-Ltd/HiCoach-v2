@@ -231,7 +231,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 14:00"))
     assert_includes page, "S$80 came off the coach's wallet."
     path = make_up_admin_disagreement_path(disagreement)
-    assert_asks path, "Pay S${amount} of HiCoach's money into Daniel Reyes's wallet? This is final. The student keeps what went back."
+    assert_asks path, "Pay S${amount} of HiCoach's money into Daniel Reyes's wallet? They are told. This is final. The student keeps what went back."
 
     post path, params: { amount: "90", reason: "Half was meant." }
     assert_response :unprocessable_entity

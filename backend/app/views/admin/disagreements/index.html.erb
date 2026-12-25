@@ -224,7 +224,7 @@
               <details<%= " open" if typed.present? %>>
                 <summary>Too much went back?</summary>
                 <%= form_with url: make_up_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? This is final. The student keeps what went back." } do %>
+                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? #{'They are told. ' unless Identity::Access.refused?(lesson.coach_profile.user)}This is final. The student keeps what went back." } do %>
                   <label class="admin-field">
                     <span class="admin-label">How much too much, in S$? <%= Copy.money(off) %> came off the coach's wallet.</span>
                     <input name="amount" value="<%= typed[:amount] %>" inputmode="decimal" required>

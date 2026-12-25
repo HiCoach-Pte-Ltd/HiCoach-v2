@@ -221,7 +221,8 @@ module Payments
     end
     private_class_method :tell_payer
 
-    # The coach's pay waits for the money. Not when HiCoach pays them at once (SwitchedOff.cover). In a savepoint of its
+    # The coach's pay waits for the money. Not when HiCoach pays them at once (SwitchedOff.cover): they read only that
+    # HiCoach has paid them (tell_coach_paid). In a savepoint of its
     # own: this runs where the lesson ends and what is owed is recorded, and a fault here undoes neither.
     def self.tell_coach(charge)
       return if charge.reason == SwitchedOff::REASON
@@ -233,7 +234,8 @@ module Payments
     private_class_method :tell_coach
 
     # A coach who read that it isn't paid reads once that they are paid for it after all: the payer paid, by card, with
-    # credit or to HiCoach, or HiCoach covered it. Not when they got it in cash, or HiCoach decided that it isn't owed.
+    # credit or to HiCoach, or HiCoach covered it. So does one HiCoach paid at once
+    # (SwitchedOff.cover), who read nothing before. Not when they got it in cash, or HiCoach decided that it isn't owed.
     # Called after each change to what is owed (UnpaidCharge), whoever made it; a fault here never undoes a payment.
     def self.tell_coach_paid(charge)
       return if charge.for_package? || !(charge.paid? || charge.covered?) || [ "coach", UnpaidCharge::NOBODY ].include?(charge.paid_to)
@@ -241,7 +243,8 @@ module Payments
       # Under the charge's lock, so that of two presses of Pay now in the same moment only one tells the coach.
       charge.with_lock do
         told = Notification.where(user: charge.coach_profile.user).where("data->>'charge_id' = ?", charge.id).pluck(:kind)
-        record_for_coach(charge, "lesson_paid_later", covered: !charge.paid?) if told == %w[lesson_not_paid_yet]
+        at_once = charge.reason == SwitchedOff::REASON && !charge.paid?
+        record_for_coach(charge, "lesson_paid_later", covered: !charge.paid?) if told == (at_once ? [] : %w[lesson_not_paid_yet])
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { coach_not_told_paid: "UnpaidCharge #{charge.id}" })
