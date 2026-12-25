@@ -98,6 +98,8 @@ the people to ask.
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | Make a copy of somebody's data | |
+| Move a student's old account to the email they use now | |
+| Mark money of the old app as given back | |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. A child has no page:
@@ -380,6 +382,8 @@ there: send him the name, the lesson's day and the amount. Then he types what he
 presses "Given back". HiCoach can't see Stripe, and the button moves no money. The lesson leaves the list, and "Given back by hand" at the end of the page keeps
 who marked it and when. Pressed by mistake? "Not given back after all" puts the lesson back on the list.
 Such a lesson stays cancelled, also when the coach or the student takes their holiday away. If they want it after all, the coach sends a new lesson link, and it is paid like any other.
+"This lesson is on, so it isn't marked" means that staff decided meanwhile that it went ahead after all: before the refund, leave the
+money where it is. After it, tell Joshua, as nobody pays for the lesson now.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex
