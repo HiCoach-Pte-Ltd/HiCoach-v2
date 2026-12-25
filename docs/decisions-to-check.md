@@ -28,33 +28,35 @@ also covers the two repairs of the website (#1362 and #1354, both live) and the 
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
-**In already (103):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
+**In already (107):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
 (#1257), M129 (#979), M130 (#1118), M133 (#1198), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
 (#1546), M149 (#1108), M150 (#1109, #1277), M153 (#1536), M155 (#1442), M156 (#1180), M157 part 1 (#1129), M157 part 2 (#1832), M158 part 1 (#1217),
 M158 part 2 (#1237), M159 (#1292, #1824), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M169 (#1592), M170 (#1429), M171 (#1430), M172 (#1319),
 M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#1560), M212 (#1566), M213 (#1646), M214 (#1584), M216 (#1539), M219
-(#1553), M221 (#1534), M222 (#1672), M225 (#1609), M226 (#1657), M227 (#1818), M231 (#1777), M243 (#1887), P1 with M211 (#1337), P2 (#1803), P20 (#993), P21
+(#1553), M221 (#1534), M222 (#1672), M225 (#1609), M226 (#1657), M227 (#1818), M231 (#1777), M242 (#1781), M243 (#1887), M256 (#1914), M257 (#1916), M258 (#1918), P1 with M211 (#1337), P2 (#1803), P20 (#993), P21
 (#1036), P22 (#1027), P23 (#1151), P24 (#1041), P25 (#1045), P29 (#1053), P30 (#1216), P31 (#1588), P33 (#1815), P34 (#1173), P37 (#1270), P40
 (#1336), P44 with P55 (#1827), P45 (#1544), P47 (#1540), P48 (#1392), P51 (#1391), P56 (#1823), P57 (#1903), Q13 (#1529), Q14 (#1583), Q16 (#964), Q17 (#1707), Q18
 (#1063), Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148), Q37 (#1201), Q40 (#1559), Q44 (#1731),
 Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
-(#1623). Every change that was written after your answers is in.
+(#1623). Every change that was written after your answers is in, apart from the four in the next line.
+
+**Answered on 25 Dec, and going in now:** M133 for everybody without a card (#1895) and for a class (#1908), Q87 (#1896), Q88 (#1894).
 
 **Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
-(#1658), Q81 (#1681), M241 (#1735), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679), M133 (second part) (#1895), M133 (third part) (#1908),
-M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893), M256 (#1914), M257 (#1916),
-Q82 (#1907), Q87 (#1896), Q88 (#1894), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
+(#1658), Q81 (#1681), M241 (#1735), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679),
+M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893),
+Q82 (#1907), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
 
 An answered question that isn't in the first list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
 
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 79 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 72 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M244, M246 with a second part, M247, M250, M251, M255 to M258, M133 (third part), Q87 to Q92, D91 to D99, the second question about M114 and Q38, and "First morning".
+- New since the last list: M244, M246 with a second part, M247, M250, M251, M255, Q89 to Q92, D91 to D99, the second question about M114 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -117,9 +119,6 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Q79 | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
 | M236 | A lesson booked with credit comes back after a holiday, and half of that hour is spent. Does the other half still pay? | Yes, for half of the lesson |
 | M232 | The credit for the rain is used, and the lesson itself was never paid. May staff let go of the rest? | Yes, staff decide |
-| M256 | A package has just renewed by itself, and the student presses "Buy" on a page that was still open. Refuse that for 10 minutes? | Answered: no wait, a pop-up asks first |
-| M257 | A student presses "Buy" and still has unused credit of the same package. Ask first? | Yes, ask first |
-| M258 | She presses "Pay" on a page from before her last purchase of that package, and all of that credit is booked. Ask first? | Yes, ask first |
 | Q85 | HiCoach is closed for a short while. May a student save a card for a lesson that is already booked? | Yes, but only for something already booked |
 | M237 | A bank takes a whole payment back, and one hour is paid again afterwards. What does the coach's yearly statement say? | Show what was really kept |
 | Q20 | A page with each month's figures, and a file for your bookkeeper? | Yes, after asking my bookkeeper |
@@ -135,7 +134,6 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
 | Q81 | A coach replaces the bank account. May the first payout to it wait at least 3 days? | Yes, at least 3 days |
-| Q87 | A parent takes over the sign-in of a student under 18. Shall it move to an email of the parent's own? | Yes, to the parent's email |
 | Q74 | Somebody signs in only with Google or Apple and loses the phone. May staff sign it out? | Yes, a button on the person's page |
 | S107 | Someone who closed their account tries to sign in | Email them that it is closed |
 | Q82 | An account is closed. Send one email to say so? | Yes, one email |
@@ -149,9 +147,6 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Number | The question | Recommended |
 |---|---|---|
 | Q89 | Your message before the move: one sentence for parents of students under 18? | Yes, add it |
-| Q88 | Moved credit is about to end. Also send one email? | Yes, one email, only for moved credit |
-| M133 (second part) | Somebody joins the new app and has a booked lesson but no card. Ask for one 6 days before, too? | Yes, ask him too |
-| M133 (third part) | And for a place in a group class? | Yes, the same reminder |
 | Q91 | A parent's lessons from the old app stay under the parent's own name. Fine for the opening? | Yes, fine for the opening |
 | Q58 | An all-day event in a coach's own calendar: does it block lessons? | Yes, on both, when marked Busy |
 | Q27 (second part) | Also email somebody who accepts a lesson link? | Yes, one email |
@@ -206,8 +201,12 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M242, the distance charge for somebody else on a lesson link | 25 Dec | "the coach should be able to decide this", and then "Yes I meant M242, the coach decides" | The coach decides. A switch in "Edit details", on to begin with (#1781) |
 | M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
 | M142's side question: HiCoach's code paid part of a lesson, and the hour comes back as credit | 25 Dec | "Yes, the code stays used" | The code stays used (#1897). It also does when the coach didn't come, and when the hour runs out unused |
-| Buying a package twice | 25 Dec | "I want to prevent people from double buying credits as much as possible" | M256 and M257 are written for this, and M258 is being written. All three wait for his yes by name. More than 700 other ways of pressing twice were tried: one payment each time |
+| Buying a package twice (M256, M257, M258) | 25 Dec | "I want to prevent people from double buying credits as much as possible", and then "Yes, put M256, M257 and M258 in" | HiCoach asks before a package is bought again while credit of it is left, and on a page from before the last purchase (#1914, #1916, #1918) |
 | Pay again for a package just bought, or just renewed (M219, M256) | 25 Dec | "Actually, maybe instead of making a timeout for one minute, we can just have a pop-up that says you just bought a package, and are you sure you want to buy another?", and then "put it in once the checks pass" | No wait any more. For 10 minutes Pay asks: "You just bought this package, at 9:00 am, and you have 10 h of it left. Are you sure you want to buy another? Nothing has been taken." The sentence and the 10 minutes are Claude's choice |
+| Q87, a parent takes over the sign-in of a student under 18 | 25 Dec | "I'll take your recommendation for all these parts" | It moves to an email of the parent's own (#1896) |
+| Q88, one email about moved credit that ends soon | 25 Dec | The same message | One email, only for moved credit (#1894) |
+| M133, a reminder for everybody without a card, 6 days before a lesson or a class | 25 Dec | The same message | Everybody is asked, also for a place in a group class (#1895, #1908) |
+| P54 and Q20 | 25 Dec | The same message | Yes to both, and each still needs something. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: his bookkeeper looks at the figures first |
 | P57, what a child's other parent reads about the payer's bank | 25 Dec | "For P57 take the recommended." | Only that the payer's card was charged (#1903) |
 | "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 | "Put them all in": every question that still stood with a recommendation, the two website repairs and the finished changes | 24 Dec, 12:04 pm | "Put them all in" | The recommended answer stands, and each finished change goes in once it was read again and is green. Not answered by this: the questions under "Still yours to answer" near the top. The answers one by one are below |
@@ -966,9 +965,9 @@ use 10 hours of tennis at S$955.
   the lesson is 6 days away. Someone whose first lesson is more than 20 days after the move gets no notice and no email. Only Home and
   the lesson's page say it (#1532), and the lesson is cancelled 24 hours before it starts. `v1:check` counts them. The choices: ask everyone who came across, once the
   lesson is 6 days away, however late it is; or your staff write to them. Recommended: ask them all.
-  Second part: somebody who joined in the new app and has no card reads only "Booked", and next that the lesson was cancelled, 24 hours before. The same reminder for them? Recommended: yes. Written (#1895).
+  Second part: somebody who joined in the new app and has no card reads only "Booked", and next that the lesson was cancelled, 24 hours before. The same reminder for them? Recommended: yes. **Answered on 25 Dec: yes (#1895).**
   Third part: Marcus asks for a S$60 place in a class, his bank stops his card, and then Daniel says yes. He reads only "Your class is booked", and the place is given up 24 hours before, or at 7 pm the
-  evening before if that is earlier. If the class needs two, the other place goes too, and Daniel misses S$113.68. The same reminder for a place? Recommended: yes, with a yes to the second part. Written (#1908).
+  evening before if that is earlier. If the class needs two, the other place goes too, and Daniel misses S$113.68. The same reminder for a place? Recommended: yes, with a yes to the second part. **Answered on 25 Dec: yes (#1908).**
   Second part, still yours: somebody joins the new app and has a booked lesson but no card. Ask for one 6 days before too? Recommended: yes, because without a card the lesson is cancelled at the deadline. Nobody has looked yet at what that person reads today.
 - **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
@@ -1552,19 +1551,19 @@ All of these are merged, except where it says "not merged yet".
   package renews and S$190 is taken. A minute later she presses "Buy" on that page, and S$190 is taken again. She has the credit of both.
   - Refuse it for 10 minutes: nothing is taken, and she reads that the package has just renewed and from when she can buy it a second time.
   - As today.
-  Recommended: refuse it, as after a purchase (M219). Written (#1914). A page that stayed open for longer than 10 minutes still buys.
+  Recommended: refuse it, as after a purchase (M219). **Answered on 25 Dec: yes (#1914).** A page that stayed open for longer than 10 minutes still buys.
   **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
 - **M257. "Buy", with unused credit of the same package left.** Joshua wrote on 25 Dec: "I want to prevent people from double buying credits as much as possible". Ann has 6 hours left with Daniel, opens the
   package's page again and presses "Buy". Today S$190 is taken at once.
   - Ask first: nothing is taken. She reads that she still has 6 hours and until when, and a second press buys another. There is no time limit, so it also covers a page that was left open for an hour.
   - As today.
-  Recommended: ask first. When all her credit is booked, nothing is asked. A parent and a child may still each buy (M220). Written (#1916).
+  Recommended: ask first. When all her credit is booked, nothing is asked. A parent and a child may still each buy (M220). **Answered on 25 Dec: yes (#1916).**
   An old "Buy another" asks again once there is a newer purchase or renewal of that package. An older test build can't ask. There she reads that she still has credit, and can buy another only on hicoach.app.
 - **M258. "Pay" on an old page, when all of that credit is booked.** Ann opens the page of a 2-hour package (S$150) on her laptop, and buys it on her phone. Two booked lessons use both hours. Half an hour later she
   presses "Pay" on the laptop, where the page is still open from before.
   - Ask first: she reads "You bought this package at 9:00 am, and your lessons use all of it. Buy another?" Nothing is taken until she says yes. A page that she has just opened asks nothing.
   - As today: S$150 is taken again, S$300 in all, and she has 2 more hours.
-  Recommended: ask first. Being written, on top of M257.
+  Recommended: ask first. **Answered on 25 Dec: yes (#1918).**
 - **M247. The cards were stopped over a lesson's deadline (Q29), and afterwards the bank wants an approval.** Lisa's S$80 lesson is on Thursday at 7 pm. You stop the cards on Tuesday, before HiCoach has tried
   hers, and let them go on Wednesday at 8 pm, an hour after the deadline. Her bank wants her to approve the payment.
   - She gets until 12 hours before the lesson, here Thursday, 7 am, as when Airwallex can't be reached (M155).
@@ -1942,10 +1941,10 @@ All of these are merged, except where it says "not merged yet".
   stays linked. Shall the login move to an email of the parent's own?
   - Yes: the parent types an email and the code sent to it, and from then on the login is that one.
   - No, as built. Staff can change the email, with a yes to P54.
-  Recommended: yes, because you decided that the login becomes the parent's. A yes should be in before the move, because the question comes at the first sign-in. Written (#1896). It comes with four things: an email that already has a HiCoach account can't be used, so a parent with an
+  Recommended: yes, because you decided that the login becomes the parent's. A yes should be in before the move, because the question comes at the first sign-in. **Answered on 25 Dec: yes (#1896).** When the login was closed or signed out in between, nothing changes, and the parent reads "You've been signed out, so nothing was changed. Sign in again." (Claude's choice). It comes with four things: an email that already has a HiCoach account can't be used, so a parent with an
   account of their own, or with two children who each have a sign-in, needs another email or staff's help; the old address is told once (a new email); a new password is chosen; and while HiCoach can't send emails, no parent can take over.
 - **Q88. Moved credit that ends soon: one email?** Your yes to Q26 said one notice in the app and no email. Ann has 2 hours from the old app that end 16 days after the move. She hasn't opened the new app, so she
-  doesn't see the notice. Recommended: yes, one email, only for moved credit. Written (#1894): nobody gets it whose phone got the notice.
+  doesn't see the notice. Recommended: yes, one email, only for moved credit. **Answered on 25 Dec: yes (#1894):** nobody gets it whose phone got the notice.
 - **Q89. A sentence for parents in the message before the move.** `docs/deploy/announcement.md`, which you send yourself, doesn't say that the new app asks for a parent when a student is under 18 (Q16). Suggested, in the
   two emails and the two WhatsApp messages to students and parents: "If your child is under 18 and has their own sign-in, please be with them the first time. HiCoach asks for a parent, and the account
   becomes yours. Lessons and credit stay as they are." Recommended: yes.
