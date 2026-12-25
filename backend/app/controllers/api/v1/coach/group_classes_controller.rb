@@ -99,15 +99,16 @@ module Api
                          points: result.points, said: result.said }
         end
 
-        # POST /api/v1/coach/group_classes/:id/late_cancels/:place_id {counts}: whether a student who
-        # cancelled late still counts towards the class size. counts is true or false. Answers the
-        # class as it is now.
+        # POST /api/v1/coach/group_classes/:id/late_cancels/:place_id {counts, shown}: whether a student who
+        # cancelled late still counts towards the class size. counts is true or false. shown is the
+        # question's own. Answers the class as it is now.
         def late_cancel
           counts = params[:counts]
           raise ActionController::ParameterMissing.new(:counts) unless [ true, false ].include?(counts)
 
           once(done: -> { sent_again.late_cancel?(group_class, params[:place_id], counts: counts) }) do
-            ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current).call
+            ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current,
+                                                                                   shown: text_param(:shown)).call
           end
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end

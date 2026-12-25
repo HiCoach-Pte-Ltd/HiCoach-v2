@@ -594,6 +594,34 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "somebody joined since the question about a late cancel: nothing is saved, and one more press answers what it says now" do
+    with_payments do
+      group_class = class_of_three
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(group_class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
+        ask = -> { get("/api/v1/coach/requests", headers: auth(:daniel)); response.parsed_body["late_class_cancels"].sole }
+        old = ask.call
+        answer = "/api/v1/coach/group_classes/#{group_class.id}/late_cancels/#{old['id']}"
+        send_choice = ->(asked) { post(answer, params: { counts: false, shown: asked["shown"] }, headers: auth(:daniel), as: :json) }
+        give_card(users(:lisa))
+        GroupClasses::Join.new(group_class.reload, users(:lisa), now: Time.current, myself: true).call
+
+        send_choice.call(old)
+        assert_response :conflict
+        assert_equal [ "shown_changed", "What the other students pay has changed, so nothing is saved yet. Check it and choose again." ],
+                     response.parsed_body["error"].values_at("code", "message")
+        assert_nil group_class.places.find(old["id"]).still_counts
+
+        now = ask.call
+        assert_not_equal old["choices"], now["choices"]
+        send_choice.call(now)
+        assert_response :ok
+        assert_same_when_sent_again
+        assert_equal false, group_class.places.find(old["id"]).still_counts
+      end
+    end
+  end
+
   test "a student who cancelled late waits in the requests, and the answer comes back on the class" do
     with_payments do
       group_class = class_of_three

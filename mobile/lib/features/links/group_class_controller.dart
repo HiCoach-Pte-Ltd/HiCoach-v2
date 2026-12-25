@@ -50,11 +50,14 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
 
   /// Says whether a student who cancelled late still counts towards the class
   /// size, which sets what the others pay.
-  Future<void> answerLateCancel(String placeId, {required bool counts}) async {
+  Future<void> answerLateCancel(
+    LateCancel cancel, {
+    required bool counts,
+  }) async {
     final json = await sendLateCancelChoice(
       ref.read(apiClientProvider),
       classId: id,
-      placeId: placeId,
+      cancel: cancel,
       counts: counts,
     );
     show(json);

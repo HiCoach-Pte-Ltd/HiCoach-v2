@@ -85,7 +85,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   /// The choice about a student who cancelled late.
   Future<void> _answerLateCancel(LateCancel cancel, bool counts) =>
       _answer(cancel.id, counts, (it) async {
-        await it.answerLateCancel(cancel.id, counts: counts);
+        await it.answerLateCancel(cancel, counts: counts);
         return 'Saved.';
       });
 
