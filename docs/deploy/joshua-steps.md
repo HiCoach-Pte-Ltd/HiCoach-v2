@@ -572,8 +572,7 @@ copy: it holds the real names of your coaches and students.
 **Before you send anything**
 
 1. **Is the test site's password one you use anywhere else?** Then change it first: "Afterwards" below, items 1 and 2. They also do the next item.
-2. **Load the sample week again.** Best on a Saturday from 10 am, or on a Sunday. On other days it works too, but one chat and one payment in the coach's wallet carry
-   Saturday's date, which is still to come. Open <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml>, press **Run workflow**, leave the branch
+2. **Load the sample week again.** Any day will do. Open <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml>, press **Run workflow**, leave the branch
    on `main`, tick **Reload the sample week** and press the green **Run workflow**. Wait for the green tick. **It wipes everything that was tried as Daniel or Lisa,**
    yours too.
 3. **Read the password:** <https://console.cloud.google.com> → project `hicoach-app` → search for **Secret Manager** → `staging-sample-coach-password` → the three
@@ -581,7 +580,7 @@ copy: it holds the real names of your coaches and students.
 4. **Try both sign-ins,** in a private window, with the two addresses in the email below. What you should see, both times: a page that asks for a WhatsApp
    number. That is enough. Don't fill in yours, because the people who try it next would see it. Press **Sign out**.
 5. **Look who is there.** Open <https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/explore>. You should see Daniel Reyes and three other made-up coaches: Ethan Goh, Nadia
-   Rahim and Siti Aminah. Anybody can join the test site, and the reload leaves them there. If you see a real person, don't send the email yet, and tell Claude.
+   Rahim and Siti Aminah. Raymond Teo is made up as well, and is hidden most of the time. Anybody can join the test site, and the reload leaves them there. If you see a real person, don't send the email yet, and tell Claude.
 6. **Is row 23 done?** Then the test app has left coach.hicoach.app. Put its new address in the email instead. It stands in the summary of the run from item 2.
 
 **The email.** Copy it, fill in what stands in `[SQUARE BRACKETS]`, and send it only to the person who asked, at the address you know.
