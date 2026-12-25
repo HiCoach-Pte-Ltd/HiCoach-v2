@@ -82,6 +82,24 @@ class _HcTextFieldState extends State<HcTextField>
   void didUpdateWidget(HcTextField old) {
     super.didUpdateWidget(old);
     follow(old.controller);
+    if (widget.enabled && !old.enabled) _keepAfterEnter();
+  }
+
+  /// Enter sent what is in the box, and Flutter took the focus out of it.
+  bool _entered = false;
+
+  /// Back in the box once Enter is answered (refused, or something to put
+  /// right): without this Tab began again at the top of the page. While it is
+  /// being sent the box is off, and waits.
+  void _keepAfterEnter() {
+    if (!_entered) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.enabled) return;
+      _entered = false;
+      if (keyboardIsNowhere && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        focus.requestFocus();
+      }
+    });
   }
 
   @override
@@ -127,7 +145,11 @@ class _HcTextFieldState extends State<HcTextField>
               style: HiCoachText.bodyText.copyWith(color: c.ink),
               cursorColor: c.emerald700,
               onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
+              onSubmitted: (text) {
+                widget.onSubmitted?.call(text);
+                _entered = true;
+                _keepAfterEnter();
+              },
               decoration: InputDecoration(
                 isDense: false,
                 errorText: widget.errorText,
@@ -145,6 +167,15 @@ class _HcTextFieldState extends State<HcTextField>
       ],
     );
   }
+}
+
+/// The person uses a keyboard, and nothing on the page has its focus. After a
+/// tap it is false: on a phone a box that got the focus would open the keyboard.
+bool get keyboardIsNowhere {
+  final manager = FocusManager.instance;
+  final focused = manager.primaryFocus;
+  return manager.highlightMode == FocusHighlightMode.traditional &&
+      (focused == null || focused is FocusScopeNode);
 }
 
 /// Reads out the error under a box as it appears, where Flutter doesn't. An

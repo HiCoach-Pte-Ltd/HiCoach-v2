@@ -52,6 +52,64 @@ void main() {
     expect(said(t), ['Type a Singapore number.']);
   });
 
+  group('Enter in a box that is off while it is sent', () {
+    final sending = ValueNotifier(false);
+
+    Future<bool> hasFocusAfterEnter(
+      WidgetTester t,
+      FocusHighlightStrategy by,
+    ) async {
+      FocusManager.instance.highlightStrategy = by;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      final password = TextEditingController(text: 'wrong');
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildHiCoachTheme(),
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: sending,
+              builder: (_, off, _) => HcTextField(
+                label: 'Password',
+                controller: password,
+                enabled: !off,
+                onSubmitted: (_) => sending.value = true,
+              ),
+            ),
+          ),
+        ),
+      );
+      bool inBox() =>
+          t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+      await t.tap(find.byType(TextField));
+      await t.pump();
+      expect(inBox(), isTrue);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      expect(inBox(), isFalse, reason: 'while it is sent');
+      sending.value = false; // refused
+      await t.pump();
+      await t.pump();
+      return inBox();
+    }
+
+    testWidgets('on a keyboard the box has the focus again', (t) async {
+      expect(
+        await hasFocusAfterEnter(t, FocusHighlightStrategy.alwaysTraditional),
+        isTrue,
+      );
+    });
+
+    testWidgets('on a phone it does not open the keyboard again', (t) async {
+      expect(
+        await hasFocusAfterEnter(t, FocusHighlightStrategy.alwaysTouch),
+        isFalse,
+      );
+    });
+  });
+
   testWidgets('on an iPhone it waits for the button to be read, and an error '
       'put right meanwhile is not said', (t) async {
     await pump(t, errorText: 'Type 8 digits.');
