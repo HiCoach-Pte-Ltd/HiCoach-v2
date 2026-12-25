@@ -185,7 +185,8 @@ module Oracle
     left = [ d.refunded_minutes - CreditBatch.where(lesson_id: l.id).where.not(source: "decision").sum(:minutes) - (l.duration_minutes - uses.sum(&:minutes)), 0 ].max
     got = back.sum(&:amount_cents)
     # A package that the bank asks about, or has the money of, is passed over: its minutes come back as credit (seed 3303).
-    asked = uses.select { _1.credit_batch.package_purchase&.card_disputes&.any? }
+    # Not one whose dispute came after the decision (seed 7501).
+    asked = uses.select { |use| use.credit_batch.package_purchase&.card_disputes&.any? { _1.created_at <= d.decided_at } }
     due = [ uses, uses - asked ].map { worth_to_coach(_1, left, d) }
     # Rounded down three times: the price of an hour, what the coach got for this lesson, and the part that goes back (seed 4102).
     cents = uses.sum { 2 + Rational(_1.minutes, 60) }
@@ -672,7 +673,11 @@ module Oracle
     CardRefund.where(status: "sent", created_at: ..now - 45.days).each { wrong!("a refund of #{_1.amount_cents} is still sent since #{_1.created_at}") }
     Payout.where(status: %w[starting sent], created_at: ..now - 10.days).each { wrong!("a payout of #{_1.amount_cents} is #{_1.status} since #{_1.created_at}") }
     CreditUse.where(status: "reserved").joins(:lesson).where.not(lessons: { status: Lesson::OPEN_STATUSES }).includes(:lesson).each { |x| wrong!("#{name_of(x.lesson)} still reserves #{x.minutes} min of credit") if x.lesson.updated_at < now - 1.day && !@gone[x.lesson.payer_id] }
-    Lesson.where(status: "confirmed", ends_at: ..now - 2.days).each { |l| wrong!("#{name_of(l)} ended two days ago and is still confirmed") unless @gone[l.payer_id] }
+    # One that staff put back on after a disagreement is due from the moment they decided (seed 9142).
+    Lesson.where(status: "confirmed", ends_at: ..now - 2.days).includes(:disagreement).each do |l|
+      next if @gone[l.payer_id] || (l.disagreement&.charged? && l.disagreement.decided_at > now - 2.days)
+      wrong!("#{name_of(l)} ended two days ago and is still confirmed")
+    end
     booked = Lesson.where(status: "confirmed", starts_at: now..).pluck(:coach_profile_id, :starts_at, :ends_at, :id)
     booked.group_by(&:first).each_value { |x| x.sort_by { _1[1] }.each_cons(2) { |a, b| wrong!("two lessons of one coach at #{b[1].in_time_zone}: #{a[3]} and #{b[3]}") if a[2] > b[1] } }
   end

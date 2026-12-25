@@ -51,6 +51,9 @@ class CreditBatch < ApplicationRecord
           "WHERE uses.credit_batch_id = credit_batches.id AND uses.status = 'used')")
   }
 
+  # Money taken early became credit, or all of that went back as money: whether HiCoach's code on its lesson counts as used.
+  after_save -> { PromoCodes::Uses.settle_credit(self) }, if: -> { source == Payments::TakenEarly::SOURCE && (saved_change_to_id? || saved_change_to_paid_back_minutes?) }
+
   # Bought in a package, with a purchase on record.
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 

@@ -105,12 +105,12 @@ module Student
       back, expired = freed.back, freed.expired_minutes
       whose = @payer_name ? "#{@payer_name}'s" : "your"
       why = @payer_name ? "it has expired" : "it expired on #{Credits.expiry_day(freed.expired_on, @now)}" if expired.positive?
-      taken = Payments::TakenEarly.back_clause(lesson, now: @now)
+      taken = Payments::TakenEarly.back_clause(lesson, now: @now, for_payer: @payer_name.nil?)
       if expired.positive? && back.none?
         return "#{taken&.upcase_first || 'Nothing is charged'}, but #{whose} #{Copy.credits(expired)} for the lesson doesn't come back: #{why}."
       end
 
-      [ taken ? "#{taken.upcase_first}." : "Nothing is charged.", (CardPayment.let_go_line(lesson, whose: @payer_name ? "#{@payer_name}'s" : "your") unless taken),
+      [ taken ? "#{taken.upcase_first}." : "Nothing is charged.", (PromoCodes::Uses.keeps_line(lesson, now: @now) unless @payer_name), (CardPayment.let_go_line(lesson, whose: @payer_name ? "#{@payer_name}'s" : "your") unless taken),
         ("#{whose.upcase_first} #{Copy.credits(back.minutes)} comes back#{expiry_clause(back)}." unless back.none?),
         ("The other #{Copy.duration(expired)} doesn't come back: #{why}." if expired.positive?) ].compact.join(" ")
     end
