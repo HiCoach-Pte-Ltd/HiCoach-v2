@@ -220,8 +220,8 @@ is safe: it stays on this list, not in the coach's wallet.
   Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **"Not sent again: what came off the wallet took all of it"** under "Lately" means that refunds or disputes since the coach asked were as much as the payout
-that failed, or more. There is nothing left to send. The lines under it name each one. If the coach asks where the money is, tell them those: this withdrawal isn't
-in their wallet's list any more, nor on their page.
+that failed, or more. There is nothing left to send. The lines under it name each one. If the coach asks where the money is, tell them those. Their
+wallet and their page keep the withdrawal with S$0 left and say how much it covered.
 
 **"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
 and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Once both have

@@ -131,6 +131,8 @@ module Coach
       case withdrawal.status
       when "paid" then "Paid on #{Copy.past_day(withdrawal.paid_on, @now)}"
       when "sending" then "On its way to your #{sent_to(withdrawal)}"
+      when "used_up"
+        "Couldn't be paid. It isn't sent again: the #{Copy.money(withdrawal.reduced_cents)} covers #{withdrawal.reduced_for}"
       when "failed"
         return BANK_FAILED unless new_account?(withdrawal)
         return "Couldn't be paid. It is on hold while HiCoach checks it" if withdrawal.held?
@@ -307,14 +309,14 @@ module Coach
       !account.nil? && !last.nil? && account.recipient_id != last.recipient_id
     end
 
-    # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
-    def listed_withdrawals = @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc)
+    # One that failed and that a payment which went back then used up is among them, with nothing left (S$0) and what took it.
+    def listed_withdrawals = @coach.withdrawals.order(requested_at: :desc, id: :desc)
 
     def withdrawal_row(withdrawal)
       { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
         requested_at: withdrawal.requested_at.in_time_zone.iso8601,
         paid_on: (withdrawal.to_send? ? withdrawal.pay_on(account) : withdrawal.paid_on).iso8601,
-        line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
+        line: "#{standing(withdrawal)}#{reduced(withdrawal) unless withdrawal.used_up?}#{twice(withdrawal)}" }
     end
 
     # ", less S$80 for a payment a student gets back" for a withdrawal a chargeback or a refund came off.
