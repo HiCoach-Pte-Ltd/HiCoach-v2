@@ -126,7 +126,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
           message:
               'Pick the place from the suggestions, or clear what you typed to '
               'keep ${picked.name}.',
-          code: null,
+          code: 'place_pick',
           webUrl: null,
         ),
       );
@@ -175,6 +175,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
       throw const ApiError('unexpected_response', unreadableAnswer, 0);
     }
     await ref.read(_provider.notifier).place(ticket, session);
+    // Put right: the line that asked for it goes.
+    if (mounted && _refusal?.code == 'place_pick') {
+      setState(() => _refusal = null);
+    }
     return ticket;
   }
 
