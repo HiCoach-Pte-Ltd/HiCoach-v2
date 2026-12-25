@@ -136,8 +136,7 @@ module GroupClasses
     def start
       @class.reload
       check
-      # Only a student another account booked every week can have been offered one week.
-      @one_week &= @series ? @series.members.where.not(payer: @user).pluck(:learner_id) : []
+      @one_week &= offered_one_week
       in_class = @class.places.confirmed.pluck(:learner_id)
       return taken if in_class.empty? && !@series && !free?
 
@@ -159,6 +158,16 @@ module GroupClasses
       paying.where.not(learner: fresh).update_all(status: "cancelled", updated_at: @now)
       fresh.each { @class.place_for(_1, @user).update!(payer: @user, status: "paying", one_week: one_week?(_1), updated_at: @now) }
       Result.new(status: :paying)
+    end
+
+    # Who can have been offered one week: a student another account booked every week, and someone in line once the
+    # list gives nobody a place any more (WaitingList.join_this_week). Also when they are in line no longer (the form
+    # sent twice, or by the child's other parent) and when a place every week came free since: they asked for this week.
+    def offered_one_week
+      return [] unless @series
+
+      waited = WaitingList.gives?(@class, @now) ? [] : GroupClassWait.where(group_class: @class).pluck(:learner_id)
+      @series.members.where.not(payer: @user).pluck(:learner_id) | waited
     end
 
     # Whether there is space for these learners, this week and, for those new to a weekly class, every

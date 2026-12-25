@@ -196,8 +196,9 @@ module Emails
       else "Your card was declined, so #{money} for #{month} isn't paid"
       end
       Message.new(subject: "Pay for #{month} to keep #{whose} place in the class",
-                  lines: [ "#{why}. It's for #{whose} place in #{title}, every #{@class.group_class_series.weekday_name}.",
-                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or the place is given up." ],
+                  lines: [ "#{why}.",
+                           "Pay it by #{Copy.day_time(Time.zone.parse(@data.fetch('pay_by')))}, or #{whose} place in #{title}, every " \
+                           "#{@class.group_class_series.weekday_name}, is given up." ],
                   button: "Pay for #{month}", url: WebAddress.url("account/pay/month/#{@place.id}"))
     end
 

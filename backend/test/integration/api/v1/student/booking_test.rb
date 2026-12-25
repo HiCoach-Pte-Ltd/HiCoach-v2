@@ -473,7 +473,14 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000, "3" => 5000 })
     assert_equal "A group class needs a place, so your friends know where to go.", ask.dig("place", "class_hint")
 
+    assert_nil ask["weather_line"]
+    assert_nil ask("/details", params: { times: [ WEDNESDAY ] }).fetch("weather_line")
+    daniel.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    assert_equal "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back.", ask["weather_line"]
+    assert_equal "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back.", ask("/details", params: { times: [ WEDNESDAY ] })["weather_line"]
+
     details = ask("/details", params: { times: [ WEDNESDAY ], class_size: "3" })
+    assert_equal "If weather stops a class once it has started, the whole class counts as played, so the price stays the same.", details["weather_line"]
     assert_equal({ "question" => "Make this a weekly class?",
                    "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", "Each class is free to cancel until 24 hours before." ],
                    "yes_label" => "Repeat every week", "no_label" => "Just this class", "shown_cents" => 8000, "first_time" => false }, details["weekly"])

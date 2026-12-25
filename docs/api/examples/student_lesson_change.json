@@ -1,5 +1,5 @@
 {
-  "notice": "Daniel has your request. Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am.",
+  "notice": "Daniel has your request. Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am.",
   "lesson": {
     "id": "00000000-0000-4000-8000-000000000001",
     "status": "Booked",
@@ -64,7 +64,7 @@
       "title": "You asked to move this lesson",
       "lines": [
         "New time: Sun 13 Dec, 9:00 am.",
-        "Daniel hasn't answered yet. Until then the lesson stays at Sat 19 Dec, 11:00 am."
+        "Daniel hasn't answered yet. Until then the lesson stays on Sat 19 Dec, 11:00 am."
       ],
       "take_back_label": "Take back request"
     },

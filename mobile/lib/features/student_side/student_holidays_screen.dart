@@ -644,7 +644,10 @@ class HolidayReviewSheet extends ConsumerWidget {
             ),
             for (final line in review.introLines) ...[
               const SizedBox(height: HiCoachShape.space4),
-              Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+              Text(
+                SgFormat.wholeTimes(line),
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
             ],
             HolidayReviewLines(
               warning: review.warning,

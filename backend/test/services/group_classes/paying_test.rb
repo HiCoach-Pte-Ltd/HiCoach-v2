@@ -644,6 +644,28 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a week lost to the card stays lost to it when joining again is declined too, and still counts towards the third time" do
+    series = make_class(repeats: true).group_class_series
+    weeks = series.group_classes.order(:starts_at).to_a
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(weeks.first, :marcus)
+      fake.decline_with = "issuer_declined"
+      run_job(t("2026-12-18 09:00"))
+      assert_equal "card_declined", refusal { join(weeks.second.reload, :marcus, at: t("2026-12-18 09:10")) }
+      page = GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:10"))
+      assert_includes page.intro, "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks."
+      run_job(t("2026-12-25 09:00"))
+      run_job(t("2027-01-01 09:00"))
+      assert_not series.members.confirmed.exists?(learner: learners(:marcus)), "the third time, out of the weekly class"
+
+      # Joined again and the card is good: nothing is left of it.
+      fake.decline_with = nil
+      assert_equal :joined, join(weeks.second, :marcus, at: t("2026-12-18 09:20")).status
+      assert_nil place_of(weeks.second, :marcus).cancelled_reason
+    end
+  end
+
   test "in a weekly class a declined card gives up that week, and the third time every later one" do
     series = make_class(repeats: true).group_class_series
     weeks = series.group_classes.order(:starts_at).to_a

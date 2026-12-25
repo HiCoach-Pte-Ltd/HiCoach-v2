@@ -35,7 +35,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
       get "#{lesson_path}/weather"
       assert_response :ok
       assert_includes response.body, "Ask Daniel to cancel for the weather?"
-      assert_includes response.body, "If Daniel agrees, the lesson is cancelled for the weather. It is still charged, and the whole " \
+      assert_includes response.body, "If Daniel agrees, the lesson is cancelled for the weather. The lesson&#39;s credit is still used, and the whole " \
                                      "1 h comes back as credit for booked or new lessons with Daniel."
       assert_includes response.body, "Daniel can agree or say no until 1:00 pm. If Daniel doesn&#39;t answer by then, your report is accepted."
       assert_includes response.body, "Ask to cancel"
@@ -52,12 +52,41 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     assert_equal "waiting", lesson.student_weather_report.status
   end
 
+  test "a lesson that a card pays, or pays a part of, says that it is still charged" do
+    [ 0, 30 ].each do |credit|
+      lesson.update!(reserved_credit_minutes: credit)
+      as_lisa("2026-12-12 10:00") do
+        get "#{lesson_path}/weather"
+        assert_includes response.body, "cancelled for the weather. It is still charged, and the whole 1 h comes back as credit"
+      end
+      as_lisa("2026-12-12 11:25") do
+        get "#{lesson_path}/weather"
+        assert_includes response.body, "The lesson is still charged, and the time not played comes back as credit"
+      end
+    end
+  end
+
+  # The trip charge is by card whatever credit covers, but only for a trip that happens (Lessons::Payment#surcharge_cents).
+  test "with credit for the lesson and a distance charge, it says before the start that only the credit is used" do
+    lesson.update!(reserved_credit_minutes: 60, surcharge_cents: 800)
+    with_payments do
+      as_lisa("2026-12-12 10:00") do
+        get "#{lesson_path}/weather"
+        assert_includes response.body, "The lesson&#39;s credit is still used, and the whole 1 h comes back"
+      end
+      as_lisa("2026-12-12 11:25") do
+        get "#{lesson_path}/weather"
+        assert_includes response.body, "The lesson is still charged, and the time not played comes back", "the trip happened"
+      end
+    end
+  end
+
   test "during the lesson, Lisa picks when weather stopped play" do
     as_lisa("2026-12-12 11:25") do
       get "#{lesson_path}/weather"
       assert_response :ok
       assert_includes response.body, "When did weather stop play?"
-      assert_includes response.body, "The lesson is still charged, and the time not played comes back as credit for booked or new lessons with Daniel."
+      assert_includes response.body, "The lesson&#39;s credit is still used, and the time not played comes back as credit for booked or new lessons with Daniel."
       # The time, with what comes back on a line of its own under it.
       times = css_select(".web-time").map { _1.text.squish }
       assert_equal [ "11:00 am 1 h back", "11:05 am 45 min back", "11:10 am 45 min back", "11:15 am 45 min back",

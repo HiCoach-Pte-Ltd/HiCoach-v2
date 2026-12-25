@@ -7,7 +7,7 @@ module Student
     NOW = "2026-12-12 08:45"
     TONIGHT = "2026-12-12 20:00"
     BY_NOW = "This lesson is cancelled if there is no card by Tue 15 Dec, 10:00 am. Add your card in Account, Your card."
-    IF_IT_STAYS = BY_NOW.sub("This lesson", "If the lesson stays at Wed 16 Dec, 10:00 am, it")
+    IF_IT_STAYS = BY_NOW.sub("This lesson", "If the lesson stays on Wed 16 Dec, 10:00 am, it")
     NO_CARD = "too soon to add a card afterwards: once you accept, the lesson is cancelled. You have no card that works: add one first, in Account, Your card."
 
     setup { lisa.update!(airwallex_customer_id: "cus_lisa") }
@@ -60,7 +60,7 @@ module Student
         request = asked(TONIGHT)
         assert_equal "The new time is too soon to approve the payment afterwards: once you accept, the lesson is cancelled. " \
                      "Your bank still wants you to approve it: do that first.", page.request_card.lines.last
-        assert_equal "Your bank wants you to approve the payment for this lesson. If the lesson stays at Wed 16 Dec, 10:00 am, " \
+        assert_equal "Your bank wants you to approve the payment for this lesson. If the lesson stays on Wed 16 Dec, 10:00 am, " \
                      "approve it by Tue 15 Dec, 10:00 am, or the lesson is cancelled.", page.approve_line
         accept(request)
         assert_equal "cancelled", lesson.reload.status
@@ -77,7 +77,7 @@ module Student
         request = asked(TONIGHT)
         assert_equal "The new time is too soon to add another card afterwards: once you accept, the lesson is cancelled. " \
                      "Your card was declined: add another first, in Account, Your card.", page.request_card.lines.last
-        assert_equal "Your card was declined. If the lesson stays at Wed 16 Dec, 10:00 am, it is cancelled if there is no working card " \
+        assert_equal "Your card was declined. If the lesson stays on Wed 16 Dec, 10:00 am, it is cancelled if there is no working card " \
                      "by Tue 15 Dec, 10:00 am. Add another card in Account, Your card.", page.add_card_line
         accept(request)
         assert_equal "cancelled", lesson.reload.status
@@ -109,7 +109,7 @@ module Student
 
         request = asked("2026-12-12 19:00", "2026-12-13 07:00")
         assert_equal "These times are #{NO_CARD}", page.request_card.lines.last
-        assert_equal goes_ahead.sub("It goes", "If the lesson stays at Sat 12 Dec, 6:00 pm, it goes"), page.add_card_line
+        assert_equal goes_ahead.sub("It goes", "If the lesson stays on Sat 12 Dec, 6:00 pm, it goes"), page.add_card_line
         travel_to(t(NOW)) { Reschedules::Answer.new(request, by: lisa, accept: true, now: t(NOW), starts_at: t("2026-12-13 07:00")).call }
         hold_cards
         assert_equal "cancelled", lesson.reload.status

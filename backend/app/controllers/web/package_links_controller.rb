@@ -28,7 +28,7 @@ module Web
       @page = PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: flash[:package_promo_code] || text_param(:promo_code))
       @approve = flash[:package_approve].present? || params[:approve] == "1"
       chosen = flash[:package_auto_renew] || text_param(:auto_renew).presence
-      @auto_renew = chosen ? chosen != "0" : @page.auto_renew_starts_on?
+      @auto_renew = @page.offers_renewal? && (chosen ? chosen != "0" : @page.auto_renew_starts_on?)
       # Pay was pressed with credit of the package left, just after buying it, or on a page older than their last purchase: the buy box asks "Buy another?".
       @asking = flash[:package_another].present? && @page.ask_another?
       # For the bank's approval step, as Pay was sent it.

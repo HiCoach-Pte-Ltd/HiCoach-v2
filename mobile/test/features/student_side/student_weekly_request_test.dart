@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 
 // A weekly request's own page (piece A6), on the API's example answer
 // (docs/api/examples/student_weekly_request.json). The app says only the
@@ -106,7 +107,7 @@ void main() {
       'From you',
       'Before school',
     ]) {
-      expect(find.text(text), findsOneWidget, reason: text);
+      expect(find.words(text), findsOneWidget, reason: text);
     }
     expect(_takeBack, findsOneWidget);
     expect(find.text('Move lesson'), findsNothing);
@@ -191,14 +192,14 @@ void main() {
     await t.tap(card);
     await t.pumpAndSettle();
     expect(_at(app), Routes.studentWeeklyRequest(_id));
-    expect(find.text('Wednesdays at 7:00 am'), findsOneWidget);
+    expect(find.words('Wednesdays at 7:00 am'), findsOneWidget);
 
     app.container.read(routerProvider).go(Routes.studentLessons);
     await t.pumpAndSettle();
     await t.tap(card);
     await t.pumpAndSettle();
     expect(_at(app), Routes.studentWeeklyRequest(_id));
-    expect(find.text('Wednesdays at 7:00 am'), findsOneWidget);
+    expect(find.words('Wednesdays at 7:00 am'), findsOneWidget);
   });
 
   testPhone('waits, then shows it', (t) async {
@@ -214,7 +215,7 @@ void main() {
     app.adapter.hold = null;
     gate.complete();
     await t.pumpAndSettle();
-    expect(find.text('Wednesdays at 7:00 am'), findsOneWidget);
+    expect(find.words('Wednesdays at 7:00 am'), findsOneWidget);
   });
 
   testPhone('can try again when it fails', (t) async {
@@ -230,7 +231,7 @@ void main() {
     fail = false;
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
-    expect(find.text('Wednesdays at 7:00 am'), findsOneWidget);
+    expect(find.words('Wednesdays at 7:00 am'), findsOneWidget);
   });
 
   testPhone('that is not theirs shows no request', (t) async {

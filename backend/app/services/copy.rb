@@ -308,6 +308,7 @@ module Copy
     "package_stopped_sent_back" => "This payment was stopped because the package was about to renew by itself. It gave you no credit, and it is going back to you in full.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
+    "package_renew_off" => "Packages don't renew automatically at the moment, so nothing was changed.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
@@ -408,6 +409,12 @@ module Copy
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
   # The same for one of two parents (P53).
   def self.child_still_paid_for(name) = "You pay for a lesson or class of #{name}'s that is still to come. Once nothing is left to come, you can remove #{name}."
+
+  # The coach chooses about a student who cancelled a class late, after somebody else took the place.
+  def self.late_place_taken(name, payer)
+    name, payer = first_name(name), first_name(payer)
+    "There's nothing to choose any more: somebody took #{name}'s place, so #{payer} pays nothing for it."
+  end
 
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."

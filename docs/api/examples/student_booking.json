@@ -149,6 +149,7 @@
     "max": 40
   },
   "money_line": "Free to cancel until 24 hours before.",
+  "weather_line": null,
   "card_line": null,
   "button": "Book now",
   "sending_label": "Sending your booking"

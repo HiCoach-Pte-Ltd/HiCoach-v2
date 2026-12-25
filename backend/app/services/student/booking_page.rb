@@ -226,8 +226,12 @@ module Student
     # The cancellation rule, then rescheduling (unless the coach takes no requests to move a lesson).
     def policy_lines
       [ "Free to cancel until #{window_line} the lesson. After that you pay for the lesson in full.",
-        ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)) ].compact
+        ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)), weather_line ].compact
     end
+
+    # The coach's weather rule where they count the whole lesson, which a lesson or class keeps as it was when it was
+    # booked; nil for every other coach.
+    def weather_line(noun = "lesson") = Weather.booking_line(@coach.weather_step_minutes, "a #{noun}")
 
     # Whether a student can start a group class with the coach (spec, "A student starts a class"): the coach
     # has usual rates for one in a sport.
@@ -532,7 +536,7 @@ module Student
     end
 
     def renewal_line(book)
-      book.weekly? ? weekly_renewal_line(book) : RenewalLine.words(book.renewals, coach_first_name)
+      book.weekly? ? weekly_renewal_line(book) : RenewalLine.words(book.renewals, coach_first_name, card_minutes: book.card_minutes)
     end
 
     def weekly_renewal_line(book)

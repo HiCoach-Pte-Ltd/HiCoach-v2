@@ -165,6 +165,9 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       assert_nil place_of(group_class, :priya).late_charge_cents
       assert_equal 1, told(:priya, "class_place_taken").count
       assert_empty asked(group_class)
+      # The coach still had the question open.
+      said = assert_raises(Requests::Refused) { answer(group_class, :priya, counts: false, at: late + 6.minutes) }.message
+      assert_equal "There's nothing to choose any more: somebody took Priya's place, so Priya pays nothing for it.", said
 
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 0, 5000, 5000, 5000 ], charged(group_class).values.sort

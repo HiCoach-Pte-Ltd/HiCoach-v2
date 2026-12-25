@@ -17,6 +17,7 @@ import '../../support/parse_example.dart';
 import '../links/links_test.dart' show FakeSharing, tapText, typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
 import 'student_card_test.dart' show FakeCardForm;
+import '../../support/find_words.dart';
 
 // A lesson the coach sent (piece A7), on the API's example answer
 // (docs/api/examples/student_lesson_link.json): Daniel sent Lisa a lesson for
@@ -280,7 +281,7 @@ void main() {
       'Bring water.',
       'Message Daniel',
     ]) {
-      expect(find.text(text), findsWidgets, reason: text);
+      expect(find.words(text), findsWidgets, reason: text);
     }
     expect(_accept, findsOneWidget);
     expect(_decline, findsOneWidget);
@@ -344,10 +345,10 @@ void main() {
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
       // Said once, by the page, and not again in the bar at the bottom.
-      expect(find.text(_accepted), findsOneWidget);
+      expect(find.words(_accepted), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       expect(
-        t.getSemantics(find.text(_accepted)).flagsCollection.isLiveRegion,
+        t.getSemantics(find.words(_accepted)).flagsCollection.isLiveRegion,
         isTrue,
         reason: 'a screen reader reads the answer out',
       );
@@ -778,7 +779,7 @@ void main() {
       await t.tap(_accept);
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(find.text(notice), findsOneWidget);
+      expect(find.words(notice), findsOneWidget);
       expect(find.text('Accept this weekly lesson?'), findsNothing);
     });
 
@@ -1067,9 +1068,9 @@ void main() {
         );
         expect(find.text(json['title'] as String), findsOneWidget);
         for (final line in json['lines'] as List) {
-          expect(find.text(line as String), findsOneWidget);
+          expect(find.words(line as String), findsOneWidget);
         }
-        expect(find.text('Wed 16 Dec, 8:00 am'), findsOneWidget);
+        expect(find.words('Wed 16 Dec, 8:00 am'), findsOneWidget);
         expect(find.text('Accept this lesson?'), findsNothing);
         expect(_accept, findsNothing);
         expect(_decline, findsNothing);
@@ -1123,7 +1124,7 @@ void main() {
             : null,
       ),
     );
-    expect(find.text('Tuesdays at 6:00 pm, from Tue 22 Dec'), findsOneWidget);
+    expect(find.words('Tuesdays at 6:00 pm, from Tue 22 Dec'), findsOneWidget);
     expect(find.text('Accept this weekly lesson?'), findsOneWidget);
     await _askToDecline(t);
     expect(find.text('Decline this weekly lesson?'), findsOneWidget);

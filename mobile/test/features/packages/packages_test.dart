@@ -835,6 +835,38 @@ void main() {
     expect(find.text('Add a package'), findsOneWidget);
   });
 
+  testPhone('while renewals are off, nothing says that packages renew', (
+    t,
+  ) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) =>
+            jsonReply(200, packagesWith({'renewals_on': false})),
+      },
+    );
+    await openSaved(t, app);
+    expect(
+      find.text(
+        'A change is for students who buy from now on. Credit already bought '
+        'stays as it is.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Pausing stops new purchases. You can put it back any time.'),
+      findsOneWidget,
+    );
+    await tapText(t, 'Delete this package');
+    expect(
+      find.text(
+        'No one can buy 10 hours of tennis again. Students who already bought '
+        'it keep their credit.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('renew'), findsNothing);
+  });
+
   testPhone('deleting a package asks first', (t) async {
     final app = packagesApp();
     await openSaved(t, app);

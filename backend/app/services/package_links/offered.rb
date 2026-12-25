@@ -47,6 +47,9 @@ module PackageLinks
     # Whether the booking page shows "Buy a package": there is one this visitor could buy, once signed in.
     def button? = %i[signed_out open].include?(state)
 
+    # Whether this login finds the package there, so it can be told to buy it again (not while HiCoach stopped it booking).
+    def sells?(package) = state != :stopped && packages.include?(package)
+
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = @coach.photo_link

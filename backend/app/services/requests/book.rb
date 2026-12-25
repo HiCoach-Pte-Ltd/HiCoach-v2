@@ -297,6 +297,13 @@ module Requests
       nil
     end
 
+    # The minutes of the lessons asked for that the card pays, for the line about those packages.
+    def card_minutes
+      planned.sum { Lessons::Payment.new(_1, now: @now).card_minutes }
+    rescue Refused
+      0
+    end
+
     # The same for a weekly request, whose weeks use up all the credit there is: the price of the first package that
     # then renews.
     def weekly_renewal_cents
