@@ -16,7 +16,7 @@ module Cancellations
     end
 
     def lines(coach_connected:, student_connected:, google:)
-      [ money_line, penalty_line,
+      [ money_line, coach_line, penalty_line,
         Copy.calendar_line(coach_connected: coach_connected, students: student_connected ? [ @payer ] : [], google: google) ].compact
         .map { Copy.sentences(_1) }
     end
@@ -67,6 +67,28 @@ module Cancellations
       elsif @payment.no_card? then "#{owes(Copy.money(card))} and gets #{credit} for this weather cancellation once it is paid."
       elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
       else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
+      end
+    end
+
+    # What the coach gets for a lesson the weather cancels, and that the hour given back brings nothing more (D120):
+    # "You earn S$76.12 for this lesson. The hour Wei gets back pays you nothing later." Credit from a purchase pays the
+    # coach as this lesson uses it (Packages::Earn), what is left of its cents included, so it is said without a figure;
+    # any other credit (a package paid upfront, or given back for an earlier lesson) has no money still to come.
+    def coach_line
+      return unless @decision.charged && @decision.reason == "weather" && Payments.on? && !@lesson.paid_in_old_app
+
+      minutes = @decision.credit_back_minutes
+      "#{coach_earns} The #{minutes == 60 ? 'hour' : Copy.duration(minutes)} #{@payer} gets back pays you nothing later."
+    end
+
+    def coach_earns
+      cents = @lesson.fee.coach_receives_cents(@payment.no_trip_card_cents) + @payment.hicoach_pays_cents(no_trip: true)
+      money = "#{Copy.money(cents)} for this lesson#{' once it is paid' if @payment.no_card? && @payment.no_trip_card_cents.positive?}" if cents.positive?
+      worth = CreditUse.where(lesson: @lesson).where.not(status: "returned").joins(credit_batch: :package_purchase).exists?(package_purchases: { payout: "per_lesson" })
+      if money && worth then "You earn #{money}, and what the credit used for it is worth."
+      elsif worth then "You earn what the credit used for this lesson is worth."
+      elsif @payment.credit_minutes.zero? then "You earn #{money || Copy.money(0)}."
+      else [ ("You earn #{money}." if money), "The credit used for #{money ? 'it' : 'this lesson'} adds nothing more to your wallet." ].compact.join(" ")
       end
     end
 
