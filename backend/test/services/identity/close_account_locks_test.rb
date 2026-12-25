@@ -34,7 +34,7 @@ class CloseAccountLocksTest < ActiveSupport::TestCase
       @purchase.delete
       @package.delete
     end
-    Notification.where(user_id: [ @user, @other ].compact.map(&:id)).delete_all
+    Notification.where(user_id: [ @user, @other, mei.user ].compact.map(&:id)).delete_all
     @other&.delete
     CoachStudent.where(payer_id: @user.id).delete_all
     @learner.delete
