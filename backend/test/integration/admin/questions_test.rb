@@ -40,7 +40,8 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
     get "/admin/promo_codes"
     asked = css_select("form[action='/admin/promo_codes']").sole["data-ask"]
     assert_includes asked, "HiCoach pays the discount.\n\n{kind}: {value}\n"
-    assert_includes asked, "Coaches: {coaches|every coach}\nMost uses: {max_uses|no limit}\nLast day: {ends_on|no last day}\n"
+    assert_includes asked, "On a weekly lesson: {weekly}\nNumber of weeks (only for a set number): {weeks|none}\n"
+    assert_includes asked, "Coaches: {coaches|every coach}\nMost uses: {max_uses|no limit}\nLast day: {ends_on|no last day}\nCheck the sports, days and times on the form too.\n"
     assert_includes asked, "The word {code} can't be used for another HiCoach code after that."
     assert_boxes_named
   end
