@@ -1,8 +1,21 @@
-<%# In the head (layouts/web): the pop-ups for a phone without the HTML popover attribute (iOS 16 and older, Chrome
+<%# In the head (layouts/web). First, for every browser: Tab stays in an open pop-up. The page behind it is covered,
+    so the focus would go on there out of sight; it comes back in at the pop-up's other end.
+    Then the pop-ups for a phone without the HTML popover attribute (iOS 16 and older, Chrome
     before 114), where their buttons did nothing and every box lay open in the page. It does what the pages use:
     a popovertarget button opens and closes its box, so do Escape, a tap outside, showPopover and hidePopover, and
     a "toggle" event says so. Without JavaScript the boxes stay in the page. %>
 <script>
+  (function () {
+    var shown = "popover" in HTMLElement.prototype ? ":popover-open" : ".web-popover-shown", back = false;
+    document.addEventListener("keydown", function (event) { back = event.shiftKey; }, true);
+    document.addEventListener("focusin", function (event) {
+      var box = document.querySelector(shown);
+      if (!box || box.contains(event.target)) return;
+      var stops = Array.from(box.querySelectorAll("a[href], button, input, select, textarea, summary, iframe"))
+        .filter(function (stop) { return !stop.disabled && stop.getClientRects().length; });
+      (stops[back ? stops.length - 1 : 0] || box).focus();
+    });
+  })();
   (function () {
     if ("popover" in HTMLElement.prototype) return;
     document.documentElement.classList.add("web-no-popover");

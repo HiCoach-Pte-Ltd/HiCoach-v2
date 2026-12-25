@@ -276,6 +276,49 @@ class WebPageScriptsTest < BrowserTest
     assert_empty boxes & TYPED.values
   end
 
+  def press(*keys) = page.driver.browser.action.then { |to| keys.size > 1 ? to.key_down(keys.first).send_keys(keys.last).key_up(keys.first) : to.send_keys(keys.first) }.perform
+  def focus_in?(css) = evaluate_script("!!document.activeElement.closest(arguments[0])", css)
+
+  test "Tab stays in an open pop-up, forwards and back, and Escape goes back to what opened it" do
+    open_page(BOOKING)
+    first("a[href='#sign-in']").send_keys(:enter)
+    assert_selector "#sign-in"
+    find("#sign-in .web-popover-close").send_keys(:tab)
+    assert focus_in?("#sign-in summary"), "from the last button to the first"
+    press(:shift, :tab)
+    assert focus_in?("#sign-in .web-popover-close"), "and back"
+    press(:escape)
+    assert_no_selector "#sign-in"
+    assert focus_in?("a[href='#sign-in']")
+    press(:tab)
+    assert_not focus_in?("#sign-in"), "closed, it keeps nothing"
+  end
+
+  test "Buy by card that the bank wants to approve: the focus is on the line that says so, with its button next" do
+    lisa_with_a_card
+    with_payments do |fake|
+      fake.needs_action = true
+      open_page(package_page)
+      next_page { find("#buy-pay").click }
+      assert focus_in?("#pay-lead")
+      press(:tab)
+      assert focus_in?("#pay-start")
+    end
+  end
+
+  test "a place picked on a lesson link: the page opens again with the focus on it" do
+    lisa_with_a_card
+    with_places do
+      params = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60,
+                                                repeats: false, place_chosen_by: "student", court_booker: "student")
+      open_page("/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}")
+      find("#place-input").set("kallang tennis")
+      next_page { find(".web-place-option", text: "Kallang Tennis Centre").send_keys(:enter) }
+      assert focus_in?(".web-place-picked")
+      assert_equal "Change", (press(:tab); evaluate_script("document.activeElement.textContent"))
+    end
+  end
+
   # Google says who pressed its button: Lisa, by her address.
   def with_google
     was = ENV["GOOGLE_WEB_CLIENT_ID"]
