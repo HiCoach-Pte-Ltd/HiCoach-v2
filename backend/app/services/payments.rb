@@ -42,6 +42,7 @@
 #   transactions(from:)        -> [Transaction]: what Airwallex's own list says moved in HiCoach's account since then
 #   payments_made(from:)       -> [PaymentMade]: every payment made at Airwallex since then, whatever became of it
 #   payouts_made(from:)        -> [PayoutMade]: every transfer made there since then
+#   refunds_made(from:)        -> [RefundMade]: every refund made there since then, of a payment of any age
 #   attempt_id(intent_id)      -> Airwallex's id for the last try of a payment, or nil
 #   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
 #
@@ -137,8 +138,8 @@ module Payments
   PaymentMade = Data.define(:id, :status, :order_id, :customer_id, :amount_cents, :taken_cents, :at)
   PayoutMade = Data.define(:id, :status, :request_id, :recipient_id, :amount_cents, :reference, :at)
 
-  # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
-  RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)
+  # A refund as Airwallex lists it: how much, when, of which payment, and the request_id of whoever asked for it.
+  RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at, :intent_id)
 
   # A line of Airwallex's list of what moved. type is its word for what happened ("PAYMENT", "REFUND", "PAYOUT_FAILURE");
   # source_id is the id of what it is about. fee_cents is what Airwallex kept, when it says.
