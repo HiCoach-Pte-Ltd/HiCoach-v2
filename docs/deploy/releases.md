@@ -58,6 +58,9 @@ Press **Live** when few people use HiCoach and no lesson is about to end, late i
 green, **staff decide no disagreement, give no refund and let nobody off what they owe.** The older server doesn't know what the newer one
 has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the newer one, the older one still took S$80.
 
+Wait until the run is green before you go to bed: a red one can leave the jobs off, and classes the next day need them (`bad-days.md`, "The jobs stop").
+Is something being charged wrongly right now? Don't wait for a quiet hour: do what `bad-days.md` says, at once.
+
 The first live release can't meet this: there is no older v2 server there.
 
 ## Each store release
