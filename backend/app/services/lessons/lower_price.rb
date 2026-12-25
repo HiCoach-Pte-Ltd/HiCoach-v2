@@ -12,13 +12,13 @@ module Lessons
       @now = now
     end
 
-    # Whether it can be lowered: booked and still to start, with something for a card to pay that isn't settled yet. Not
-    # for a lesson with a promo code (what the code takes off, and what HiCoach adds, follow from the price), one whose
+    # Whether it can be lowered: booked and still to start, with some of its price for a card to pay that isn't settled yet
+    # (a distance charge beside credit is none of the price). Not for a lesson with a promo code (what the code takes off, and what HiCoach adds, follow from the price), one whose
     # money was taken early, one paid in the old app, a request for a class, or a week that goes out as a link.
     def open?
       lesson = @lesson
       lesson.status == "confirmed" && lesson.starts_at > @now && lesson.payer.present? && !lesson.for_class? && !lesson.paid_in_old_app &&
-        lesson.promo_code_id.nil? && lesson.rate_cents > lowest_cents && payment.card_cents.positive? && payment.early.none? &&
+        lesson.promo_code_id.nil? && lesson.rate_cents > lowest_cents && payment.lesson_part_cents.positive? && payment.early.none? &&
         Payments::TakenEarly.unspent(lesson).nil? && !(Payments.on? && Series::WeekAsLink.for?(lesson))
     end
 

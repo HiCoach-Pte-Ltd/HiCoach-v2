@@ -175,9 +175,7 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
         covering = on_its_own_connection { SwitchedOff.cover(Lesson.find(lesson.id), by: users(:nina), now: now) }
         assert inside.pop(timeout: 5), "the cover never got that far"
         switching_on = on_its_own_connection { Admin::AccountSwitches.on(User.find(@user.id), by: users(:nina), now: now) }
-        wait_until("switching on waits for the cover") do
-          ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')").positive?
-        end
+        wait_until("switching on waits for the cover") { waiting_for_a_row.positive? }
         assert Identity::Access.refused_now?(@user)
         go << true
         assert [ covering, switching_on ].all? { _1.join(15) }, "something is still waiting for a lock"

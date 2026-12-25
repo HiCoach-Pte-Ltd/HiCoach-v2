@@ -3,6 +3,7 @@
 <% occasion = lesson || group_class %>
 <% purchase = @evidence.purchase %>
 <% dispute = @evidence.dispute %>
+<% left_out = @evidence.place_left_out %>
 <% content_for :title, "Evidence: #{(purchase ? @evidence.payer : @evidence.learner).name} with #{@evidence.coach.name}" %>
 <p class="admin-back admin-no-print"><%= link_to "← Disputes", admin_disputes_path %></p>
 <h1 class="admin-title">Evidence for a disputed <%= @evidence.what %></h1>
@@ -11,6 +12,9 @@
 <p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
   send it with the answer in Airwallex.
   <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
+<p class="admin-hint admin-no-print">The page names whoever paid, the student and the coach, and no other student or parent. What somebody typed
+  still can: a report, the chat, a file's name or a class's title. Read it before you send it.<% if left_out %> The place and the title
+  of this class are left out: see the class's own page, and add the place in Airwallex if the bank needs it.<% end %></p>
 <p class="admin-no-print"><button type="button" class="admin-button" data-print>Print or save as PDF</button></p>
 
 <section class="admin-card">
@@ -30,9 +34,9 @@
 <section class="admin-card">
   <h2 class="admin-subtitle">The <%= @evidence.what %></h2>
   <dl class="admin-facts">
-    <% if group_class %><dt>Class</dt><dd><%= link_to group_class.title.presence || "Group class", admin_group_class_path(group_class) %></dd><% end %>
+    <% if group_class %><dt>Class</dt><dd><%= link_to (group_class.title.presence unless left_out) || "Group class", admin_group_class_path(group_class) %></dd><% end %>
     <dt>When</dt><dd><%= sg_time(occasion.starts_at) %> to <%= occasion.ends_at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P") %></dd>
-    <dt>Where</dt><dd><%= Places.line(occasion) || "no place was set" %></dd>
+    <dt>Where</dt><dd><%= left_out || Places.line(occasion) || "no place was set" %></dd>
     <dt>Student</dt><dd><%= @evidence.learner.name %></dd>
     <% if (payer = @evidence.payer) %><dt>Paid by</dt><dd><%= payer.name %>, <%= payer.email %></dd><% end %>
     <dt>Coach</dt><dd><%= @evidence.coach.name %>, <%= @evidence.coach.email %></dd>
@@ -69,7 +73,7 @@
         <% events.each do |event| %>
           <% connection = event.calendar_connection %>
           <tr>
-            <td><%= connection.user.name %></td>
+            <td><%= @evidence.calendar_of(event) %></td>
             <td><%= connection.provider == "iphone" ? "iPhone calendar" : "Google Calendar" %></td>
             <td><%= sg_time(event.created_at) %></td>
             <td><%= sg_time(event.updated_at) %></td>

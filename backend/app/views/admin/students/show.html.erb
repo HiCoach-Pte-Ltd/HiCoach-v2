@@ -26,10 +26,14 @@
   </section>
 <% end %>
 
+<% if StaffMember.approves_payouts?(current_staff) && !Identity::Access.refused?(user) %>
+  <%= render "admin/students/old_account", user: user %>
+<% end %>
+
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>
   <% if (stop = @page.stop) %>
-    <p><%= user.name %> can't book, confirm a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
+    <p><%= user.name %> can't book, accept a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
       <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
     <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
                   form: { data: { ask: "Let #{user.name} book again? Nobody is told: #{tell_them(user)}." } } %>
@@ -88,12 +92,43 @@
     <ul>
       <% @page.children.each do |child| %>
         <% others = @page.other_parents.fetch(child.id, []) %>
-        <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %><% if others.any? %>.
-          Also a parent: <%= to_sentence(others.map { person_link(_1) }) %><% end %></li>
+        <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %>
+          <%# Staff take a parent off a child (Admin::ParentRemovals; question P53, waits for Joshua). Only
+              the parent link goes; lessons they booked stay theirs, and the child stays the other parents'. %>
+          <% if others.any? %>
+            <div class="admin-hint">Also a parent:</div>
+            <ul class="admin-list">
+              <% others.each do |other| %>
+                <li><%= person_link(other) %>
+                  <%= form_with url: admin_account_child_parent_removal_path(user, child), method: :post, class: "admin-inline-form",
+                                data: { ask: "Remove #{other.name} as a parent of #{child.name}? Only the parent link goes: lessons they booked stay theirs, and #{other.name} is told." } do %>
+                    <input type="hidden" name="parent_id" value="<%= other.id %>">
+                    <label class="admin-field">
+                      <span class="admin-label">Why remove <%= other.name %>?</span>
+                      <input type="text" name="reason" required maxlength="<%= ParentRemoval::NOTE_MAX %>">
+                    </label>
+                    <button type="submit" class="admin-button admin-button-secondary">Remove this parent</button>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        </li>
       <% end %>
     </ul>
   <% else %>
     <p class="admin-muted">No children added.</p>
+  <% end %>
+  <%# Also one this person was taken off by: when they write in, staff find out here why. %>
+  <% removals = ParentRemoval.where(learner_id: @page.children.map(&:id)).or(ParentRemoval.where(parent: user)).includes(:parent, :staff, :learner).order(created_at: :desc) %>
+  <% if removals.any? %>
+    <h3 class="admin-table-title">Parents removed by staff</h3>
+    <ul class="admin-list">
+      <% removals.each do |removal| %>
+        <li><%= removal.parent.name %> removed as a parent of <%= removal.learner.name %> by <%= removal.staff.name %>,
+          <%= sg_time(removal.created_at) %>: <span class="admin-text"><%= removal.note %></span></li>
+      <% end %>
+    </ul>
   <% end %>
   <% if @page.coaches.any? %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Coaches">

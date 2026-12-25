@@ -32,6 +32,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ { "sport_id" => sports(:tennis).id, "name" => "Tennis", "hourly_rate_cents" => 8000 } ], body["sports"]
     assert_equal [ [ 5, 10, 20 ], 52, false ], body.values_at("hours_choices", "expiry_weeks", "upfront_allowed")
     assert_equal "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package.", body["upfront_line"]
+    assert_equal "Get the Verified Coach mark", body.dig("get_checked", "title")
   end
 
   test "adding a package: 52 weeks and Paid per lesson unless said, with its lines ready to show" do
@@ -124,7 +125,7 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     CreditUse.find_by!(lesson: lessons(:priya_next_sunday)).update!(status: "used")
     add(hours: 10, price_cents: 75_000, payout: "upfront")
     assert_response :created
-    assert_equal [ true, nil ], body.values_at("upfront_allowed", "upfront_line")
+    assert_equal [ true, nil, nil ], body.values_at("upfront_allowed", "upfront_line", "get_checked")
     assert_equal [ "Credit lasts 52 weeks · Paid upfront", "You receive S$717.50 after the S$32.50 fee (3.6% + S$0.50 + S$0.50 an hour), when a student buys it." ],
                  body["packages"].sole.values_at("terms_line", "receive_line")
   end

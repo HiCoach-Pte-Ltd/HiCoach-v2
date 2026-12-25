@@ -17,10 +17,20 @@ module EmailCodeLimits
   # codes a day, and each code its five wrong tries.
   ASKS_A_CONNECTION_AN_HOUR = 200
   TRIES_A_CONNECTION_AN_HOUR = 400
+  # A parent's code goes to whatever address they type (Identity::ParentTakesOver), so each login has a day's number too.
+  ASKS_A_LOGIN_A_DAY = 10
   FROM_HERE = "Too many tries from this connection. Try again in an hour.".freeze
   FOR_EMAIL = "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow.".freeze
 
+  FOR_LOGIN = "That is the most codes for one account in a day. The newest one works for 15 minutes. After that, try again tomorrow.".freeze
+
   class_methods do
+    def limit_parent_codes
+      rate_limit to: ASKS_A_LOGIN_A_DAY, within: 1.day, scope: "parent_email", name: "login",
+                 by: -> { current_user&.id || connection }, with: -> { too_many_tries(FOR_LOGIN) }, only: :create
+      limit_email_codes "parent_email"
+    end
+
     def limit_email_codes(kind)
       rate_limit to: ASKS_A_CONNECTION_AN_HOUR, within: 1.hour, scope: kind, name: "ask",
                  by: -> { connection }, with: -> { too_many_tries(FROM_HERE) }, only: :create

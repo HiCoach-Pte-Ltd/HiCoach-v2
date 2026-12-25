@@ -628,7 +628,7 @@ named, and the night ran again from the import. Every number passed. Opening the
 Twenty people have booked and paid, and then a fault shows. The old app is no way out: it knows none of those lessons or payments.
 
 1. **Close HiCoach** (admin panel). At once nobody can book, buy, save a card or make an account, in the app or on hicoach.app. They read
-   "HiCoach is closed for a short while", and still see, move and cancel what is booked. Leave "Nobody can sign in either" unticked, or
+   "HiCoach is closed for a short while", and still see, move and cancel what is booked, and save a card for it when it needs one. Leave "Nobody can sign in either" unticked, or
    people can't get in to cancel. Tick "Hold and charge no card" only when the amounts are wrong. Otherwise leave holds and charges going: a
    lesson with no hold is not safely paid, and one whose card then says no within a day of it is cancelled. A package payment already under way is still taken. hicoach.app says on every page
    that it is closed. The app says it only when somebody presses a button: put a line on top of it too (**App versions**).

@@ -174,11 +174,43 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       report
       run_job(at("09:00"))
       answer(false, clock: "09:30")
-      assert_includes words("no_show_declined"), [ lisa, "Daniel says Beginners' clinic on Wed 16 Dec, 8:00 am went ahead, so Chloe's place is charged in full. " \
+      assert_includes words("no_show_declined"), [ lisa, "Daniel says Beginners' clinic on Wed 16 Dec, 8:00 am went ahead, so Chloe's place is charged in full, unless another report is still open. " \
                                                          "If you disagree, you can report it for 48 hours after the class." ]
       run_job(at("09:35"))
       assert_equal({ "Marcus" => 5000, "Priya" => 5000, "Chloe" => 5000 }, charged)
       assert_equal("not_waiting", refusal { answer(true, clock: "09:40") })
+    end
+  end
+
+  # D95 (waits for Joshua): Marcus's report is still open, so nobody is charged yet. The words are the same when no other
+  # report waits, so that Lisa doesn't learn of his.
+  test "after the coach's no it is charged in full unless another report is still open, until it is charged" do
+    with_payments do
+      everyone_joins
+      report
+      report(place(:marcus), by: users(:marcus))
+      answer(false)
+      said = ->(clock) { travel_to(at(clock)) { GroupClasses::Page.new(@class.reload, lisa, now: at(clock)).no_show_lines.sole } }
+      waits = "Daniel says the class went ahead, so Chloe's place is charged in full, unless another report is still open."
+      run_job(at("09:00"))
+      assert_empty charged
+      assert_equal waits, said.call("09:01")
+
+      answer(false, place(:marcus), clock: "09:30")
+      assert_equal waits, said.call("09:31"), "nothing here says that the other one was answered"
+      run_job(at("09:35"))
+      assert_equal 5000, charged["Chloe"]
+      assert_equal "Daniel says the class went ahead, so Chloe's place is charged in full.", said.call("09:36")
+    end
+  end
+
+  test "alone in the class there is no other report to speak of" do
+    travel_to(now) { GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Chloe" ]).call }
+    report
+    answer(false)
+    travel_to(at("08:30")) do
+      assert_equal "Daniel says the class went ahead, so Chloe's place is charged in full. If you disagree, you can report it for 48 hours after the class.",
+                   GroupClasses::Page.new(@class.reload, lisa, now: at("08:30")).no_show_lines.sole
     end
   end
 
@@ -196,7 +228,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       answer(false, clock: "08:35")
       assert_equal "#{paid}.", line.call
       said = ->(clock) { travel_to(at(clock)) { GroupClasses::Page.new(@class, lisa, now: at(clock)).no_show_lines.sole } }
-      ahead = "Daniel says the class went ahead, so Chloe's place is charged for the time played."
+      ahead = "Daniel says the class went ahead, so Chloe's place is charged for the time played, unless another report is still open."
       assert_equal "#{ahead} If you disagree, you can report it for 48 hours after the class.", said.call("08:36")
       assert_equal ahead, said.call("09:01"), "the button is there now"
       run_job(at("09:00"))
