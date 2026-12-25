@@ -429,6 +429,17 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a place in this week's class isn't said to overlap with the class" do
+    first = make_class(repeats: true)
+    GroupClasses::TakePlaces.call([ learners(:chloe) ], payer: users(:lisa), classes: [ first ], now: now)
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get "/g/#{first.group_class_series.display_code}"
+      assert_includes response.body, "Joining gives you a place in the class every week."
+      assert_not_includes response.body, "This class overlaps with"
+    end
+  end
+
   test "one week's place in a weekly class has its own page, where it can be cancelled" do
     first = make_class(repeats: true, capacity: 2)
     series = first.group_class_series

@@ -513,6 +513,7 @@ module GroupClasses
 
     # "This class overlaps with Chloe's lesson with Daniel on Sat 16 Jan, 4:00 to 5:00 pm.", for each of the family who isn't in this
     # class and has something then: both would be paid for. They can still join, as at a time that is "Busy for you".
+    # A place in this very class, for this week only, is no overlap: joining keeps it.
     def same_time_lines
       learners = @user ? @user.learners.to_a | Children.acting_for(@user) : []
       learners.reject! { Join.in_ids(@group_class).include?(_1.id) }
@@ -520,7 +521,7 @@ module GroupClasses
 
       at_once = ->(records) { records.where("starts_at < ? AND ends_at > ?", @group_class.ends_at, @group_class.starts_at) }
       lessons = at_once.(Lesson.where(status: "confirmed", learner: learners)).map { [ _1.learner_id, "lesson", _1 ] }
-      classes = GroupClassPlace.confirmed.where(learner: learners, group_class: at_once.(GroupClass.where(status: "open"))).includes(:group_class)
+      classes = GroupClassPlace.confirmed.where(learner: learners, group_class: at_once.(GroupClass.where(status: "open").where.not(id: @group_class.id))).includes(:group_class)
                                .map { [ _1.learner_id, "place in #{_1.group_class.shown_title}", _1.group_class ] }
       (lessons + classes).sort_by { _1.last.starts_at }.map do |learner_id, what, booked|
         learner = learners.find { _1.id == learner_id }

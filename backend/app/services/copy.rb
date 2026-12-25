@@ -434,12 +434,11 @@ module Copy
     limit == 1 ? "Offer one new time." : "Offer up to #{limit} times."
   end
 
-  # The refusal for a time an active series holds (held_by_series), named by the learner and the
-  # series' weekday: "Ravi Nair's weekly lesson on Mondays holds this time. Move or cancel that week's lesson first."
+  # The refusal for a time an active series holds (held_by_series), named by the learner:
+  # "Ravi Nair's weekly lesson holds this time. Move or cancel that week's lesson first." No weekday:
+  # a series moved for a period holds a time on another day.
   def self.held_by_series(series)
-    weekday = Series::Occurrences.new(series).lasting_start.to_date.cwday
-    "#{series.learner.name}'s weekly lesson on #{weekday_plural(weekday)} holds this time. " \
-      "Move or cancel that week's lesson first."
+    "#{series.learner.name}'s weekly lesson holds this time. Move or cancel that week's lesson first."
   end
 
   # The refusal for a weekly lesson or class at a time a weekly class has (held_by_class), named by
@@ -836,13 +835,19 @@ module Copy
 
   # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
   # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
-  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min" (short_name.dart does the same).
+  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min", and an emoji in front is passed over: "Mia"
+  # from "👧 Mia" (short_name.dart does the same).
   def self.first_name(name)
     return "the student" if name == LessonLinks::Create::NEW_STUDENT
 
     words = name.to_s.split
+    words = words.drop_while { !_1.match?(/\p{L}/) }.presence || words
     words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
   end
+
+  # The letter in the circle of someone with no photo: the first letter with the signs that belong to it, "மீ" from
+  # "மீனா", or the first character of a name without one. An emoji is several codes, never cut in two.
+  def self.initial(name) = name.to_s[/\p{L}\p{M}*/] || name.to_s.grapheme_clusters.first.to_s
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 

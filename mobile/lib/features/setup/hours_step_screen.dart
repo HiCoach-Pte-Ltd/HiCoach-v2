@@ -538,21 +538,39 @@ class _DaySheetState extends State<_DaySheet> {
                 child: Text(_everyDay ? 'Clear' : 'Every day'),
               ),
             ),
-            Row(
-              spacing: 6,
-              children: [
-                for (final i in _others)
-                  Expanded(
-                    child: _DayPick(
-                      key: ValueKey('hours-also-${widget.days[i].weekday}'),
-                      name: widget.days[i].name,
-                      picked: _also.contains(i),
-                      onTap: () => setState(() {
-                        if (!_also.remove(i)) _also.add(i);
-                      }),
-                    ),
+            LayoutBuilder(
+              builder: (context, box) {
+                final others = _others.toList();
+                // One size for every day, as wide as a picked "Wed" needs.
+                final scaler = scalerToFit(
+                  context,
+                  others.map((i) => widget.days[i].name),
+                  drawnStyle(
+                    context,
+                    DefaultTextStyle.of(context).style
+                        .merge(HiCoachText.label)
+                        .copyWith(fontWeight: FontWeight.w700),
                   ),
-              ],
+                  (box.maxWidth - 6 * (others.length - 1)) / others.length - 2,
+                );
+                return Row(
+                  spacing: 6,
+                  children: [
+                    for (final i in others)
+                      Expanded(
+                        child: _DayPick(
+                          key: ValueKey('hours-also-${widget.days[i].weekday}'),
+                          name: widget.days[i].name,
+                          scaler: scaler,
+                          picked: _also.contains(i),
+                          onTap: () => setState(() {
+                            if (!_also.remove(i)) _also.add(i);
+                          }),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: HiCoachShape.space16),
             FilledButton(
@@ -578,12 +596,16 @@ class _DayPick extends StatelessWidget {
   const _DayPick({
     super.key,
     required this.name,
+    required this.scaler,
     required this.picked,
     required this.onTap,
   });
 
   /// "Tue".
   final String name;
+
+  /// The size it shares with the other days.
+  final TextScaler scaler;
   final bool picked;
   final VoidCallback onTap;
 
@@ -617,6 +639,7 @@ class _DayPick extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   name,
+                  textScaler: scaler,
                   maxLines: 1,
                   style: HiCoachText.label.copyWith(
                     color: picked ? c.emerald800 : c.ink,
