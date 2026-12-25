@@ -179,11 +179,12 @@ module Coach
 
     # Who lost which lesson, one to a line, then whose credit is back. A holiday charges nobody.
     def self.long_lessons(lessons, classes)
-      long = long_list(who_each(lessons)) { "#{_1}. Nobody is charged." }
+      long = long_list(lessons.map(&:first).uniq) { "#{_1}. Nobody is charged." }
       return unless long
 
       also = classes_done(classes)
-      { short: [ long[:short], also ].compact.join(" "), all: [ *long[:all], *payers_with_credit(lessons).map { "#{_1} has the credit back" }, *also ] }
+      { short: [ long[:short], also ].compact.join(" "),
+        all: [ *who_each(lessons), "Nobody is charged.", *payers_with_credit(lessons).map { "#{_1} has the credit back." }, *also ] }
     end
     private_class_method :long_lessons
 
@@ -204,7 +205,7 @@ module Coach
     private_class_method :who
 
     def self.who_each(lessons)
-      lessons.group_by(&:first).map { |name, group| "#{name} on #{group.map { Copy.day(_1[2]) }.to_sentence}" }
+      lessons.group_by(&:first).map { |name, group| "#{name} on #{group.map { Copy.day(_1[2]) }.uniq.to_sentence}" }
     end
     private_class_method :who_each
 

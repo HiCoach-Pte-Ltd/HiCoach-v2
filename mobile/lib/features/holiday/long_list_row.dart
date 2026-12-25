@@ -2,6 +2,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/list_row.dart';
 
@@ -31,20 +33,18 @@ class LongList {
 class LongListRow extends StatefulWidget {
   const LongListRow({
     super.key,
-    this.icon,
-    this.lead,
+    required this.icon,
     this.title,
     this.sub,
     required this.list,
   });
 
-  final IconData? icon;
-  final Widget? lead;
+  final IconData icon;
 
   /// Null when the short sentence is the title itself.
   final String? title;
 
-  /// Stays under the title, above the names.
+  /// Under the title; the short sentence when null and there is a title.
   final String? sub;
   final LongList list;
 
@@ -57,24 +57,40 @@ class _LongListRowState extends State<LongListRow> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final list = widget.list;
-    final under = [
-      ?widget.sub,
-      if (_open) ...list.all else if (widget.title != null) list.short,
-    ];
-    return HcListRow(
+    final row = HcListRow(
       icon: widget.icon,
-      lead: widget.lead,
       title: widget.title ?? list.short,
-      sub: under.isEmpty ? null : under.join('\n'),
+      sub: widget.sub ?? (widget.title == null ? null : list.short),
       expanded: _open,
       onTap: () => setState(() => _open = !_open),
       trailing: ExcludeSemantics(
         child: Icon(
           _open ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
-          color: context.colors.grey,
+          color: c.grey,
         ),
       ),
+    );
+    if (!_open) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Container(
+          color: c.paper,
+          // Under the row's words, clear of its icon.
+          padding: const EdgeInsets.fromLTRB(68, 0, 16, HiCoachShape.space12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              for (final line in list.all)
+                Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

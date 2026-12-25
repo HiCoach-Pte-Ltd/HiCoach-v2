@@ -78,10 +78,6 @@ class HcListRow extends StatelessWidget {
           ),
           color: pressed ? c.emerald50 : c.paper,
           child: Row(
-            // Beside a long open list the icon stays by the title.
-            crossAxisAlignment: expanded == true
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
             children: [
               lead ??
                   Container(

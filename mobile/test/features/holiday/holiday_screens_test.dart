@@ -561,7 +561,7 @@ void main() {
   /// 20 students: five are named, and a tap on the row names them all.
   Map<String, dynamic> many() {
     final names = [for (var i = 1; i <= 20; i++) 'Student $i'];
-    Map<String, dynamic> long(String end, String each) => {
+    Map<String, dynamic> long(String each, [String end = '']) => {
       'short':
           '${[for (final n in names.take(5)) '$n$each'].join(', ')} '
           'and 15 more$end',
@@ -571,9 +571,14 @@ void main() {
     (body['done'] as Map<String, dynamic>)
       ..['title'] = '20 lessons cancelled'
       ..['long'] = {
-        'lessons': long('. Nobody is charged.', ' on Thu 24 Dec'),
-        'told': long(' have been told', ''),
-        'resume': long('.', ' on Thu 31 Dec'),
+        'lessons': {
+          ...long(' on Thu 24 Dec'),
+          'short':
+              'Student 1, Student 2, Student 3, Student 4, Student 5 and '
+              '15 more. Nobody is charged.',
+        },
+        'told': long('', ' have been told'),
+        'resume': long(' on Thu 31 Dec', '.'),
       };
     return body;
   }
@@ -584,7 +589,7 @@ void main() {
     await t.tap(setButton());
     await t.pumpAndSettle();
     expect(
-      find.textContaining('Student 5 on Thu 24 Dec and 15 more. Nobody is'),
+      find.textContaining('Student 5 and 15 more. Nobody is charged.'),
       findsOneWidget,
     );
     expect(find.textContaining('Student 20'), findsNothing);
@@ -601,17 +606,14 @@ void main() {
       await t.ensureVisible(find.text(row));
       await t.tap(find.text(row));
       await t.pumpAndSettle();
-      final open = find.byWidgetPredicate(
-        (w) => w is Text && (w.data?.endsWith('\n$last') ?? false),
-      );
-      expect(open, findsOneWidget, reason: '$row opens');
+      expect(find.text(last), findsOneWidget, reason: '$row opens');
       expect(
         t.getSemantics(find.text(row)),
         isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
       );
       await t.tap(find.text(row));
       await t.pumpAndSettle();
-      expect(open, findsNothing, reason: '$row shuts');
+      expect(find.text(last), findsNothing, reason: '$row shuts');
     }
   });
 

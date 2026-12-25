@@ -15,13 +15,16 @@ class Coach::HolidayLinesTest < ActiveSupport::TestCase
 
   test "seven students: five are named, and every one is in the list that opens" do
     long = done(NAMES)[:long]
-    assert_equal "Alex Tan on Thu 24 Dec, Ben Koh on Thu 24 Dec, Chloe on Thu 24 Dec, Dan Lee on Thu 24 Dec, " \
-                 "Eve Lim on Thu 24 Dec and 2 more. Nobody is charged.", long.dig(:lessons, :short)
-    assert_equal NAMES.map { "#{_1} on Thu 24 Dec" } + [ "Chloe has the credit back" ], long.dig(:lessons, :all)
+    assert_equal "Alex Tan, Ben Koh, Chloe, Dan Lee, Eve Lim and 2 more. Nobody is charged.", long.dig(:lessons, :short)
+    assert_equal NAMES.map { "#{_1} on Thu 24 Dec" } + [ "Nobody is charged.", "Chloe has the credit back." ], long.dig(:lessons, :all)
     assert_equal({ short: "Alex Tan, Ben Koh, Chloe, Dan Lee, Eve Lim and 2 more have been told", all: NAMES }, long[:told])
     assert_equal "Alex Tan on Thu 31 Dec, Ben Koh on Thu 31 Dec, Chloe on Thu 31 Dec, Dan Lee on Thu 31 Dec, " \
                  "Eve Lim on Thu 31 Dec and 2 more.", long.dig(:resume, :short)
     assert_equal NAMES.map { "#{_1} on Thu 31 Dec" }, long.dig(:resume, :all)
+  end
+
+  test "a day is said once for two lessons on it" do
+    assert_match(/\AAlex Tan on Thu 24 Dec\. /, done([ "Alex Tan", "Alex Tan" ])[:lines].sole)
   end
 
   test "a cancelled class is said whether the list is open or not" do
