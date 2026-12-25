@@ -4,18 +4,18 @@
   "total": 6,
   "label": "2 of 6 done",
   "complete": false,
-  "next_step": "photo_video",
+  "next_step": "rate",
   "steps": [
     { "key": "account", "title": "Account", "line": "Signed in with Google", "done": true },
     { "key": "sport", "title": "Sport", "line": "Tennis", "done": true },
-    { "key": "photo_video", "title": "Photo and showcase video", "line": "What students see first", "done": false },
     { "key": "rate", "title": "Rate and packages", "line": "What a lesson costs, and packages if you sell them", "done": false },
     { "key": "hours", "title": "Weekly hours", "line": "When students can book you", "done": false },
+    { "key": "photo_video", "title": "Photo and showcase video", "line": "What students see first", "done": false },
     { "key": "invite", "title": "Invite your students", "line": "Share your booking page", "done": false }
   ],
   "to_book": {
-    "step": "hours",
-    "title": "Set your hours so students can book",
+    "step": "rate",
+    "title": "Set your rate so students can book",
     "line": "Students can't book on this page yet. Still to add: your rate and your weekly hours."
   }
 }

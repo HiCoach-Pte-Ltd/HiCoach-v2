@@ -48,7 +48,7 @@ module LessonLinks
       assert_equal "time_taken", check(starts_at: "2026-12-12T09:00:00+08:00")[:refusal][:code]
       held = check(starts_at: "2027-01-04T19:00:00+08:00")[:refusal]
       assert_equal "held_by_series", held[:code]
-      assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.", held[:message]
+      assert_equal "Ravi Nair's weekly lesson holds this time. Move or cancel that week's lesson first.", held[:message]
       assert_equal "on_holiday", check(starts_at: "2026-12-24T09:00:00+08:00")[:refusal][:code]
     end
 

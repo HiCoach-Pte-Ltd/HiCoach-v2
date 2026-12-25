@@ -5,9 +5,9 @@ module Coach
   # their booking page (invite_step_done_at).
   #
   # A coach who moved from the old app isn't new: the card is called "Finish your move", it also asks for the
-  # bank account, which didn't move and is needed to withdraw, and what stops bookings or payouts comes before the photo.
+  # bank account, which didn't move and is needed to withdraw. What stops bookings or payouts comes before the photo.
   class SetupProgress
-    STEPS = %w[account sport photo_video rate hours invite].freeze
+    STEPS = %w[account sport rate hours photo_video invite].freeze
     MOVED_STEPS = %w[account sport rate hours bank_account photo_video invite].freeze
     TITLE = "Get set up".freeze
     MOVED_TITLE = "Finish your move".freeze
@@ -34,14 +34,13 @@ module Coach
     }.freeze
 
     # What is still missing before students can book on the coach's page (Requests::Book.open?); nil when they
-    # can. step: the one to do now, the weekly hours before the others, as Home has always asked on day one.
+    # can. step: the one to do now, in the order of the steps, so Home names one first step.
     def to_book
       missing = [ ("sport" if sports.empty?), ("rate" if sports.none?(&:hourly_rate_cents)),
                   ("hours" unless @coach.weekly_availabilities.exists?) ].compact
       return if missing.empty?
 
-      step = missing.include?("hours") ? "hours" : missing.first
-      { step: step, title: TO_BOOK.fetch(step).first,
+      { step: missing.first, title: TO_BOOK.fetch(missing.first).first,
         line: "Students can't book on this page yet. Still to add: #{missing.map { TO_BOOK.fetch(_1).last }.to_sentence}." }
     end
 
@@ -71,16 +70,16 @@ module Coach
       [ "Sport", names.any? ? names.join(", ") : "What you teach", names.any? ]
     end
 
-    # Done with a photo and a video.
+    # Done with a photo: a coach may not want a video.
     def photo_video
       photo = @coach.photo_key.present? || @coach.photo_url.present?
       video = @coach.video_key.present?
       line = if photo && video then "Photo and video added"
-      elsif photo then "Add your showcase video"
+      elsif photo then "Photo added. You can add a video at any time."
       elsif video then "Add your photo"
       else "What students see first"
       end
-      [ "Photo and showcase video", line, photo && video ]
+      [ "Photo and showcase video", line, photo ]
     end
 
     # Done once every sport the coach teaches has a rate.

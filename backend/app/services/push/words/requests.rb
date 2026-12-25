@@ -142,7 +142,7 @@ module Push
         reason = Student::SkippedWeekPage.reason(week || SkippedWeeks::Week.new(record: record, series: series, starts_at: nil,
                                                                                  ends_at: nil, pick_by: nil), user).upcase_first
         day = Copy.day(on("date"))
-        title = whose == "your" ? "No lesson on #{day}" : "No lesson for #{Copy.first_name(series.learner.name)} on #{day}"
+        title = whose == "your" ? "No lesson on #{day}" : "No lesson for #{Family.first_name(series.learner.name, user)} on #{day}"
         return [ title, reason, "/my/lessons" ] unless week
 
         [ title, "#{reason} Pick another time by #{Copy.day(week.pick_by)}.", "/my/weeks/#{week.id}" ]
@@ -258,7 +258,7 @@ module Push
       # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).
       def lesson_changed_by_parent
         parent = Copy.first_name(@data.fetch("parent_name"))
-        child = Copy.first_name(@data.fetch("learner_name"))
+        child = Family.first_name(@data.fetch("learner_name"), user)
         lesson = "#{child}'s lesson on #{Copy.day_time(at('starts_at'))}"
         new_time = with_later(Copy.day_time(at("new_starts_at")), @data["scope"], @data["until_on"]) if @data["new_starts_at"]
         several = Array(@data["times"]).size

@@ -196,7 +196,7 @@ module Push
         names = Array(@data.fetch("learner_names"))
         return "" if names.empty? || names == [ by_name ]
 
-        " for #{names.map { _1 == user.name ? 'you' : Copy.first_name(_1) }.to_sentence}"
+        " for #{names.map { Family.own_name?(_1, user) ? 'you' : Family.first_name(_1, user) }.to_sentence}"
       end
 
       # "your", "Chloe's", or "the" when the one away changed it.
@@ -243,13 +243,13 @@ module Push
 
       def parent_joined
         parent = Copy.first_name(@data.fetch("parent_name"))
-        child = Copy.first_name(@data.fetch("learner_name"))
+        child = Family.first_name(@data.fetch("learner_name"), user)
         [ "#{parent} joined as #{child}'s parent", "#{parent} can now see, move and cancel #{child}'s lessons.", "/my/account/children" ]
       end
 
       def parent_removed
         [ "Removed as a parent", "#{Copy.first_name(@data.fetch('parent_name'))} removed you as a parent of " \
-                                 "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons and class places you booked stay yours.", "/my/home" ]
+                                 "#{Family.first_name(@data.fetch('learner_name'), user)}. Lessons and class places you booked stay yours.", "/my/home" ]
       end
 
       # Reviews (slice 11, piece 4): the coach told of a new review, "Lisa rated you 5 stars.", from the

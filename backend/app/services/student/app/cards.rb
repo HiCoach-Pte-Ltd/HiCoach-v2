@@ -83,7 +83,7 @@ module Student
       # A place in line for a full class (Agenda::Wait), or one with a place to take now, as the class's page says.
       def wait(wait)
         free = GroupClasses::Page.new(wait.group_class, @user, now: @now).place_free_for?(wait.record)
-        who = wait.record.learner.user_id == @user.id ? "You're" : "#{Copy.first_name(wait.record.learner.name)} is"
+        who = wait.record.learner.user_id == @user.id ? "You're" : "#{Family.first_name(wait.record.learner.name, @user)} is"
         group_class(wait.group_class, wait.record.learner, state: "waiting_list",
                     line: free ? "There's a place now. Open the class to take it." : "Full. #{who} on the waiting list.",
                     path: "/g/#{wait.group_class.shared_code}")

@@ -93,6 +93,10 @@ class _LostCardState extends State<LostCard> {
             _Key(c.emerald200, 'All reasons: ${SgFormat.money(all)}'),
           ],
         ),
+        if (reason.note case final note?) ...[
+          const SizedBox(height: HiCoachShape.space4),
+          Text(note, style: grey),
+        ],
         const SizedBox(height: HiCoachShape.space12),
         for (final r in lost.reasons)
           _ReasonRow(

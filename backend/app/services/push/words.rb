@@ -259,7 +259,7 @@ module Push
     def childs_lesson = learner.user_id ? "the lesson" : "#{Copy.first_name(learner.name)}'s lesson"
 
     # "your" when the person named is the one told, else "Chloe's".
-    def named(name) = name == user.name ? "your" : "#{Copy.first_name(name)}'s"
+    def named(name) = Family.own_name?(name, user) ? "your" : "#{Family.first_name(name, user)}'s"
 
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email

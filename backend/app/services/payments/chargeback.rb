@@ -140,21 +140,43 @@ module Payments
     # that failed, so what is recorded first stands in for what staff gave back, then for that (stood_in_for_held). Without
     # such money it is 0 for what staff gave back: other words say it (why_no_refund).
     def self.in_its_place(refund)
-      paid, all = refund.paid, held(refund.paid)
-      of_held = stood_in_for_held(paid) if refund.card_payment
-      if all.include?(refund) then left = enquiries_from_held(paid) + of_held.to_i
-      elsif of_held && all.any? { _1.is_a?(CardRefund) && _1.over_class_cost? && _1.failed? }
-        all = paid.earned_refunds.select(&:failed?) - all
-        left = paid.card_disputes.sum(&:stands_in_cents) - of_held
-      else return 0
+      paid = refund.paid
+      if held(paid).include?(refund) || (refund.card_payment && held(paid).any? { _1.is_a?(CardRefund) && _1.over_class_cost? && _1.failed? })
+        enquiry_paid_cents(refund)
+      else 0
       end
-      # One settled before the first was recorded wasn't waiting for it.
-      since = first_recorded_at(paid)
-      all = all.reject { since && _1.settled_at && _1.settled_at < since }.sort_by { [ _1.settled_at ? 0 : 1, _1.created_at, _1.id ] }
-      all.take_while { _1 != refund }.each { left -= [ left, _1.amount_cents ].min }
-      [ left, refund.amount_cents ].min
     end
     private_class_method :in_its_place
+
+    # The same, also for what staff gave back of a lesson. Staff who settle the refund by hand gave the student only the rest.
+    def self.enquiry_paid_cents(refund)
+      return 0 unless (payment = refund.card_payment)
+
+      all = held(payment)
+      return stood_in_for_given(payment).fetch(refund, 0) unless all.include?(refund)
+
+      given = stood_in_for_given(payment).values.sum
+      share_out(all.grep(CardRefund), payment, enquiries_from_held(payment) + stood_in_for_held(payment), less: given).fetch(refund, 0)
+    end
+
+    # Which of these refunds what was recorded for the bank's enquiries stands in for, cents in all: { CardRefund => cents }. Those
+    # settled by hand come first, each only for what was recorded before that: staff gave the student the rest. less: what of
+    # the recorded was for others.
+    def self.share_out(refunds, payment, cents, less: 0)
+      recorded = payment.card_disputes.select { _1.refunded_cents.positive? }.flat_map(&:refunds_recorded)
+      refunds.sort_by { [ _1.settled_at ? 0 : 1, _1.settled_at || _1.created_at, _1.id ] }.each_with_object({}) do |refund, shares|
+        by_then = refund.settled_at ? recorded.sum { |at, sum| at <= refund.settled_at ? sum : 0 } - less : cents
+        shares[refund] = ([ by_then, cents ].min - shares.values.sum).clamp(0, refund.amount_cents)
+      end
+    end
+    private_class_method :share_out
+
+    # What was recorded for the enquiries in place of what staff gave back, which was off the coach already.
+    def self.stood_in_for_given(payment)
+      given = payment.earned_refunds.select { _1.failed? && !_1.over_class_cost? }
+      share_out(given, payment, payment.card_disputes.sum(&:stands_in_cents))
+    end
+    private_class_method :stood_in_for_given
 
     # How much of a refund the bank's money makes up for, as far as is known.
     def self.covered_cents(refund)
@@ -168,8 +190,11 @@ module Payments
     private_class_method :covered_cents
 
     # What staff most likely paid when they settle it by hand: what the bank's money leaves of it, or all of it when it
-    # leaves nothing, for then they paid before the bank did.
+    # leaves nothing, for then they paid before the bank did. With a refund recorded for the bank's enquiry, what that leaves.
     def self.still_theirs_cents(refund)
+      had = enquiry_paid_cents(refund)
+      return refund.amount_cents - had if had.positive? && disputes_of(refund.paid).none?(&:money_taken?)
+
       left = refund.amount_cents - covered_cents(refund)
       left.positive? ? left : refund.amount_cents
     end
@@ -247,20 +272,9 @@ module Payments
     # What was refunded for the bank's enquiries in place of what HiCoach held (stands_in_cents). It first stands in for what
     # staff gave back of a class, which was off the coach already.
     def self.stood_in_for_held(payment)
-      asked = payment.card_disputes.select { _1.refunded_cents.positive? }
-      return 0 if asked.empty?
-
-      since = first_recorded_at(payment)
-      gave = payment.earned_refunds.select { _1.failed? && !_1.over_class_cost? && (_1.settled_at.nil? || _1.settled_at >= since) }
-      [ asked.sum(&:stands_in_cents) - gave.sum(&:amount_cents), 0 ].max
+      payment.card_disputes.sum(&:stands_in_cents) - stood_in_for_given(payment).values.sum
     end
     private_class_method :stood_in_for_held
-
-    # When staff first recorded a refund for a bank's enquiry about it: refund_recorded_at is the last time.
-    def self.first_recorded_at(paid)
-      paid.card_disputes.select { _1.refunded_cents.positive? }.map { _1.refunds_recorded.first.first }.min
-    end
-    private_class_method :first_recorded_at
 
     # What the bank took, and what HiCoach refunded for the enquiries it accepted. Money the bank takes after such an enquiry
     # came is the same money, whichever number Airwallex gives it, so it counts once: but not as far as the bank had asked
@@ -411,11 +425,17 @@ module Payments
       [ wallet_note(dispute), hour, twice, *shared_note(dispute, failed, settled.sum(&:amount_cents)), (late_note(dispute, late) if late), hand ].compact.join("; ")
     end
 
+    # What of a refund settled by hand the bank's money covered: neither HiCoach paid it, nor its refund for the bank's enquiry.
+    def self.bank_paid_cents(refund)
+      rest = refund.amount_cents - (refund.hicoach_paid_cents || refund.amount_cents)
+      rest.positive? ? [ rest - enquiry_paid_cents(refund), 0 ].max : 0
+    end
+
     # Refunds staff had settled by hand. When HiCoach paid one, the student can have it twice with the bank's money. When
     # the bank's money covered it, they have it once, or not at all if the bank didn't give it to them.
     def self.by_hand_note(refunds)
       paid = refunds.sum { _1.hicoach_paid_cents || _1.amount_cents }
-      covered = refunds.sum(&:amount_cents) - paid
+      covered = refunds.sum { bank_paid_cents(_1) }
       [ ("#{Copy.money(paid)} was already settled by hand, and HiCoach paid it (see Disagreements): check that nobody got it twice" if paid.positive?),
         ("#{Copy.money(covered)} was already settled by hand, because the bank's money covers it (see Disagreements): check that the bank gave it to them" if covered.positive?)
       ].compact.join("; ").presence
@@ -427,7 +447,7 @@ module Payments
       return unless dispute.over? && CardDispute::TAKEN_STAGES.include?(dispute.stage) && paid.card_disputes.none?(&:money_taken?)
 
       refunds = paid.is_a?(PackagePurchase) ? paid.all_refunds : paid.card_refunds
-      cents = refunds.select(&:settled_by_hand?).sum { _1.amount_cents - (_1.hicoach_paid_cents || _1.amount_cents) }
+      cents = refunds.select(&:settled_by_hand?).sum { bank_paid_cents(_1) }
       "#{Copy.money(cents)} was settled because the bank's money covered it, and the bank gave that back: pay #{Copy.first_name(paid.payer.name)}" if cents.positive?
     end
 

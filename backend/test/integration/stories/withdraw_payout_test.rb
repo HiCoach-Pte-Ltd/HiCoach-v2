@@ -400,7 +400,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert_includes daniel_row("approve"), "Waits: new bank account, since Mon 21 Dec. It can be sent from Sun 27 Dec"
           assert_not_includes daniel_row("approve"), "Send again now"
         end
-        changed = [ "Your bank account was changed", "The first payout to your UOB account ending 7890 can go on Sun 27 Dec. " \
+        changed = [ "Your bank account was changed", "The first withdrawal to your UOB account ending 7890 can be paid on Sun 27 Dec. " \
                                                      "Wasn't you? Write to hello@hicoach.app.", "/wallet" ]
 
         # Sun 27 Dec: staff send the money again, to the new one.

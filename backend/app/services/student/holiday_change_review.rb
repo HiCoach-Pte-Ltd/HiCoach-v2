@@ -29,7 +29,7 @@ module Student
 
     # "Remove Chloe's holiday?", "Change your holiday?"
     def title
-      "#{@change.removing? ? 'Remove' : 'Change'} #{own?(@learner) ? 'your' : "#{Copy.first_name(@learner.name)}'s"} holiday?"
+      "#{@change.removing? ? 'Remove' : 'Change'} #{own?(@learner) ? 'your' : "#{Family.first_name(@learner.name, @user)}'s"} holiday?"
     end
 
     # The dates it had when this was asked, sent back with the press (StudentHolidays::Change).
@@ -92,7 +92,7 @@ module Student
     private
 
     def own?(learner) = learner.user_id == @user.id
-    def whose(learner) = own?(learner) ? "Your" : "#{Copy.first_name(learner.name)}'s"
+    def whose(learner) = own?(learner) ? "Your" : "#{Family.first_name(learner.name, @user)}'s"
     def coach_first_name(coach) = Copy.first_name(coach.user.name)
 
     def added_reviews
@@ -148,7 +148,7 @@ module Student
       case why
       when "taken" then "#{coach_first_name(coach)} has given this time to someone else."
       when "coach_away" then "#{coach_first_name(coach)} is away then."
-      when "away" then "#{own?(learner) ? 'you are' : "#{Copy.first_name(learner.name)} is"} away for another holiday."
+      when "away" then "#{own?(learner) ? 'you are' : "#{Family.first_name(learner.name, @user)} is"} away for another holiday."
       end
     end
   end

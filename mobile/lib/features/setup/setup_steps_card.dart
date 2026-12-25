@@ -49,22 +49,21 @@ Future<void> openSetupStep(
 }
 
 /// The API's title ("Get set up") with its count, the bar, and the steps (designs
-/// Setup-path and Home-new-coach). [nextOnly] shows only the next step, as
-/// Home does.
+/// Setup-path and Home-new-coach). [nextOnly] shows only the next step and a
+/// way to the others, as Home does.
 class SetupStepsCard extends StatelessWidget {
   const SetupStepsCard({
     super.key,
     required this.progress,
     this.nextOnly = false,
-    this.next,
+    required this.next,
     this.onSkipped,
   });
 
   final SetupProgress progress;
   final bool nextOnly;
 
-  /// The step marked "Next" when it isn't the API's: the path moves on from a
-  /// step the coach skipped.
+  /// The step marked "Next" (`SetupProgress.nextAfter`).
   final SetupStep? next;
 
   /// The coach pressed Skip on the step with this key.
@@ -74,7 +73,6 @@ class SetupStepsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = progress;
-    final next = this.next ?? p.next;
     final steps = nextOnly ? [?next] : p.steps;
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -119,6 +117,15 @@ class SetupStepsCard extends StatelessWidget {
               onSkipped: onSkipped,
             ),
           ],
+          if (nextOnly)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const ValueKey('setup-all-steps'),
+                onPressed: () => context.push(Routes.setup),
+                child: const Text('See all steps'),
+              ),
+            ),
         ],
       ),
     );

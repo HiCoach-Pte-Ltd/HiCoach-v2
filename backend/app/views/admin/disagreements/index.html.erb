@@ -73,6 +73,8 @@
           <% name = refund.paid.payer.name %>
           <% mark = "Mark #{Copy.money(refund.amount_cents)} as settled by hand" %>
           <% never = "HiCoach sends no money for it, now or later." %>
+          <% had = Payments::Chargeback.enquiry_paid_cents(refund) %>
+          <% enquiry = had.positive? && Payments::Chargeback.disputes_of(refund.paid).none?(&:money_taken?) %>
           <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form" do %>
             <%= hidden_field_tag :seen, why, id: nil %>
             <label class="admin-field">
@@ -80,7 +82,7 @@
               <textarea name="note" rows="2" required maxlength="<%= Payments::SendRefund::NOTE_LENGTH %>"></textarea>
             </label>
             <label class="admin-field">
-              <span class="admin-label">How much HiCoach paid <%= name %>, in S$ (at most <%= Copy.money(refund.amount_cents) %>). It counts only with Yes.</span>
+              <span class="admin-label">How much HiCoach paid <%= name %>, in S$ (at most <%= Copy.money(refund.amount_cents) %>). It counts only with Yes.<% if enquiry %> Leave out the <%= Copy.money(had) %> already refunded for the bank's enquiry.<% end %></span>
               <input type="text" name="paid" inputmode="decimal" autocomplete="off" value="<%= format("%d.%02d", *Payments::Chargeback.still_theirs_cents(refund).divmod(100)) %>">
             </label>
             <%# The answer is in each button's address: the page switches its buttons off when a form is sent (layouts/admin), so a name and value on them would be lost. %>
@@ -89,7 +91,7 @@
               <button type="submit" formaction="<%= refund_by_hand_admin_disagreements_path(refund.id, hicoach_paid: "yes") %>" class="admin-button admin-button-secondary"
                       data-ask="<%= mark %>: HiCoach paid <%= name %> S${paid} of it? <%= never %>">Yes, HiCoach paid it</button>
               <button type="submit" formaction="<%= refund_by_hand_admin_disagreements_path(refund.id, hicoach_paid: "no") %>" class="admin-button admin-button-secondary"
-                      data-ask="<%= mark %>: <%= name %> has it from the bank, and HiCoach paid nothing? <%= never %>">No, the bank's money covers it</button>
+                      data-ask="<%= mark %>: <%= name %> has it from <%= enquiry ? "HiCoach's refund for the bank's enquiry, and HiCoach paid nothing more" : "the bank, and HiCoach paid nothing" %>? <%= never %>">No, <%= enquiry ? "the refund for the bank's enquiry" : "the bank's money" %> covers it</button>
             </fieldset>
           <% end %>
         </details>

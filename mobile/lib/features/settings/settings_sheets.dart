@@ -451,7 +451,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       });
       if (mounted) closeLessonSheet<void>(context);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Distance surcharges saved.')),
+        const SnackBar(content: Text('Distance charge saved.')),
       );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -483,7 +483,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
             Semantics(
               header: true,
               child: Text(
-                'Distance surcharges',
+                'Distance charge',
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),

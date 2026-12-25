@@ -26,7 +26,7 @@ module LessonLinks
 
     # A parent reads "Chloe's"; a student their own "your".
     def self.whose(lesson)
-      lesson.payer && lesson.learner.user_id != lesson.payer_id ? "#{Copy.first_name(lesson.learner.name)}'s" : "your"
+      lesson.payer && lesson.learner.user_id != lesson.payer_id ? "#{Family.first_name(lesson.learner.name, lesson.payer)}'s" : "your"
     end
 
     def self.when_and_where(link, lesson)

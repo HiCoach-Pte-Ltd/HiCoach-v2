@@ -59,8 +59,7 @@ module Requests
       l = create_request(learner: :marcus, starts_at: t("2027-01-18 19:00"), ends_at: t("2027-01-18 20:00"))
       e = refusal(l)
       assert_equal "held_by_series", e.code
-      assert_match "Ravi Nair's Monday series", e.message
-      assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.", e.message
+      assert_equal "Ravi Nair's weekly lesson holds this time. Move or cancel that week's lesson first.", e.message
     end
 
     test "the refusals' wording" do

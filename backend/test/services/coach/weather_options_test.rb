@@ -20,9 +20,11 @@ module Coach
       assert_equal({ stopped_at: "2026-12-12T09:00:00+08:00", label: "9:00 am", played_minutes: 0, unplayed_minutes: 60,
                      button: "Weather stop at 9:00 am",
                      lines: [ "Nothing played. Marcus gets 1 h of credit for booked or new lessons with you.", "Marcus's card is charged in full.",
-                              "Your earnings for this lesson don't change." ] }, o[:stop_times].first)
+                              "Your earnings for this lesson don't change.",
+                              "Earnings counts the 1 h as lost to weather, because you teach it again for no new pay." ] }, o[:stop_times].first)
       assert_equal [ "30 min played. Marcus gets 30 min of credit for booked or new lessons with you.", "Marcus's card is charged in full.",
-                     "Your earnings for this lesson don't change." ], o[:stop_times].find { _1[:label] == "9:20 am" }[:lines]
+                     "Your earnings for this lesson don't change.",
+                     "Earnings counts the 30 min as lost to weather, because you teach it again for no new pay." ], o[:stop_times].find { _1[:label] == "9:20 am" }[:lines]
       assert_equal [ 0, 15, 15, 15, 30, 30 ], o[:stop_times].map { _1[:played_minutes] }
     end
 
@@ -32,6 +34,7 @@ module Coach
       o = weather_options(l)
       assert_equal "You count the whole lesson as played when weather stops it.", o[:step_line]
       assert_equal 6, o[:stop_times].size
+      assert_equal "Your earnings for this lesson don't change.", o[:stop_times].first[:lines].last
       assert_equal [ 60, 0, "The whole lesson counts as played, so no credit comes back." ],
                    o[:stop_times].first.values_at(:played_minutes, :unplayed_minutes).push(o[:stop_times].first[:lines].first)
     end
@@ -67,6 +70,8 @@ module Coach
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"), rate_cents: 0)
       assert_equal [ "30 min played. The lesson is free, so no credit comes back.", "Marcus isn't charged.",
                      "Your earnings for this lesson don't change." ], weather_options(l)[:stop_times].last[:lines]
+      l.update!(surcharge_cents: 1500)
+      assert_no_match(/lost to weather/, weather_options(l)[:stop_times].last[:lines].join(" "), "with a distance charge")
     end
 
     test "a lesson that cannot be reported is refused" do

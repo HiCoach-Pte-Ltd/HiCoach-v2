@@ -61,7 +61,7 @@ class RescheduleSlot {
   final SlotState state;
   final String? learnerName;
 
-  /// What takes the slot, shown under it ("Priya Lim", "Ravi Nair's series");
+  /// What takes the slot, shown under it ("Priya Lim", "Ravi Nair's weekly lesson");
   /// null when the API says nothing (free, busy, holiday, the lesson's own
   /// time).
   final String? line;
@@ -185,7 +185,7 @@ class RescheduleOptions {
   final LessonCard lesson;
   final RescheduleScope scope;
 
-  /// "The series stays on Saturdays at 11:00 am."; null for a one-off lesson.
+  /// "The weekly lesson stays on Saturdays at 11:00 am."; null for a one-off lesson.
   final String? scopeLine;
 
   /// "Lisa gets the new time to accept. Until Lisa accepts, ..."

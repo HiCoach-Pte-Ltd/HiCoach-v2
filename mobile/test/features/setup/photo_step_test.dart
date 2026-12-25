@@ -185,7 +185,7 @@ void main() {
     await m.app.pump(t);
     m.app.container.read(routerProvider).go(Routes.setup);
     await t.pumpAndSettle();
-    await t.tap(find.text('Add your photo and video'));
+    await t.tap(find.text('Photo and showcase video'));
     await t.pumpAndSettle();
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();

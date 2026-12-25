@@ -10,6 +10,36 @@ TextStyle drawnStyle(BuildContext context, TextStyle style) =>
     ? style.copyWith(fontWeight: FontWeight.bold)
     : style;
 
+/// The text size at which every one of [words] fits in [width]: the phone's own,
+/// or as much smaller as the widest needs. [style] is as drawn.
+TextScaler scalerToFit(
+  BuildContext context,
+  Iterable<String> words,
+  TextStyle style,
+  double width,
+) {
+  final size = style.fontSize ?? 16;
+  var scale = MediaQuery.textScalerOf(context).scale(size) / size;
+  // Letter spacing doesn't shrink with the letters, so the size is found
+  // against the measured width, a few times over. A pixel under, as a
+  // measured width rounds up.
+  for (var round = 0; round < 4 && width > 1; round++) {
+    var widest = 0.0;
+    for (final word in words) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: TextScaler.linear(scale),
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    if (widest <= width - 1) break;
+    scale *= (width - 1) / widest;
+  }
+  return TextScaler.linear(scale);
+}
+
 /// A figure or a single word that must stay whole: "S$1,598.52", "Schedule".
 /// When even the whole width is too narrow for it (very large text on a
 /// phone), it is drawn smaller to fit instead of breaking in the middle
@@ -22,6 +52,7 @@ class HcWholeText extends StatelessWidget {
     required this.style,
     this.alignment = AlignmentDirectional.centerStart,
     this.textAlign,
+    this.textScaler,
   });
 
   final String text;
@@ -31,6 +62,9 @@ class HcWholeText extends StatelessWidget {
   /// for a figure on the right.
   final AlignmentGeometry alignment;
   final TextAlign? textAlign;
+
+  /// The size it shares with the words beside it ([scalerToFit]).
+  final TextScaler? textScaler;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +77,7 @@ class HcWholeText extends StatelessWidget {
         semanticsLabel: said == text ? null : said,
         style: style,
         textAlign: textAlign,
+        textScaler: textScaler,
         maxLines: 1,
         softWrap: false,
       ),
@@ -97,18 +132,16 @@ class HcWholeWords extends StatelessWidget {
   Widget _fitted(BuildContext context, double width) {
     // As it will be drawn: a list tile's title adds letter spacing.
     final style = DefaultTextStyle.of(context).style.merge(this.style);
-    final drawn = drawnStyle(context, style);
-    final size = style.fontSize ?? 16;
-    var scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    // Letter spacing doesn't shrink with the letters, so the size is found
-    // against the measured width, a few times over. A pixel under, as a
-    // measured width rounds up.
-    for (var round = 0; round < 4 && width > 1; round++) {
-      final widest = _widest(drawn, TextScaler.linear(scale));
-      if (widest <= width - 1) break;
-      scale *= (width - 1) / widest;
-    }
-    return _words(style, TextScaler.linear(scale));
+    // What may break has no say in the size.
+    final words = text
+        .split(RegExp(r'\s+'))
+        .where(
+          (word) => word.length <= longest && !word.contains(RegExp('[@/]')),
+        );
+    return _words(
+      style,
+      scalerToFit(context, words, drawnStyle(context, style), width),
+    );
   }
 
   Widget _words(TextStyle style, [TextScaler? scaler]) => Text(
@@ -120,19 +153,4 @@ class HcWholeWords extends StatelessWidget {
     textScaler: scaler,
     semanticsLabel: semanticsLabel,
   );
-
-  double _widest(TextStyle style, TextScaler scaler) {
-    var widest = 0.0;
-    for (final word in text.split(RegExp(r'\s+'))) {
-      if (word.length > longest || word.contains(RegExp('[@/]'))) continue;
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    return widest;
-  }
 }

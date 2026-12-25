@@ -11,10 +11,10 @@ module Copy
 
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
-    "invalid_date" => "That date isn't one of the series' weeks.",
+    "invalid_date" => "That date isn't one of the weekly lesson's weeks.",
     "invalid_reason" => "That isn't a reason a lesson can be cancelled for.",
     # invalid_reason, for Weather
-    "weather_all_later" => "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only.",
+    "weather_all_later" => "Weather cancels one lesson, not all future lessons. Pick another reason, or cancel this lesson only.",
     "weather_too_early" => "A lesson can be cancelled for weather from 2 hours before it starts.",
     "reason_needed" => "Type the reason, so your student and HiCoach know why.",
     # reason_needed, for a reason that is too long
@@ -23,18 +23,18 @@ module Copy
     "on_holiday" => "You're on holiday at that time.",
     "time_taken" => "You already have a lesson at that time.",
     "too_late" => "The time to answer that request has passed.",
-    "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
+    "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the weekly lesson isn't running.",
     "not_found" => "That lesson isn't in your schedule.",
     "group_class_not_found" => "That class isn't in your schedule.",
     "class_place_gone" => "You don't have a place in this class any more.",
     "request_not_found" => "That request isn't yours to answer.",
-    "series_not_found" => "That series isn't in your schedule.",
+    "series_not_found" => "That weekly lesson isn't in your schedule.",
     "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
     "reschedule_waiting" => "A reschedule is already waiting for an answer on this lesson.",
     "slot_not_offered" => "That time isn't free any more. Pick another time.",
     # slot_not_offered, for a student's request with no time picked
     "pick_a_time_first" => "Pick a time first.",
-    "one_time_for_series" => "A change to a series offers one new time. To offer several, move this lesson only.",
+    "one_time_for_series" => "A change to a weekly lesson offers one new time. To offer several, move this lesson only.",
     # Answering a request that offers several times
     "pick_a_time" => "Pick one of the times offered.",
     "time_not_free" => "That time is no longer free. Pick another of the times offered.",
@@ -434,12 +434,11 @@ module Copy
     limit == 1 ? "Offer one new time." : "Offer up to #{limit} times."
   end
 
-  # The refusal for a time an active series holds (held_by_series), named by the learner and the
-  # series' weekday: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first."
+  # The refusal for a time an active series holds (held_by_series), named by the learner:
+  # "Ravi Nair's weekly lesson holds this time. Move or cancel that week's lesson first." No weekday:
+  # a series moved for a period holds a time on another day.
   def self.held_by_series(series)
-    weekday = Series::Occurrences.new(series).lasting_start.to_date.cwday
-    "#{series.learner.name}'s #{WEEKDAY_NAMES.fetch(weekday - 1)} series holds this time. " \
-      "Move or cancel that week's lesson first."
+    "#{series.learner.name}'s weekly lesson holds this time. Move or cancel that week's lesson first."
   end
 
   # The refusal for a weekly lesson or class at a time a weekly class has (held_by_class), named by
@@ -471,9 +470,9 @@ module Copy
   end
 
   # The refusal (reschedule_waiting) while a change to a series waits for an answer: "A change to
-  # Chloe's series is already waiting for an answer."
+  # Chloe's weekly lesson is already waiting for an answer."
   def self.series_change_waiting(series)
-    "A change to #{first_name(series.learner.name)}'s series is already waiting for an answer."
+    "A change to #{first_name(series.learner.name)}'s weekly lesson is already waiting for an answer."
   end
 
   # Under the price on New lesson: whether the price includes a distance charge, and why not when it
@@ -836,13 +835,19 @@ module Copy
 
   # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
   # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
-  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min" (short_name.dart does the same).
+  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min", and an emoji in front is passed over: "Mia"
+  # from "👧 Mia" (short_name.dart does the same).
   def self.first_name(name)
     return "the student" if name == LessonLinks::Create::NEW_STUDENT
 
     words = name.to_s.split
+    words = words.drop_while { !_1.match?(/\p{L}/) }.presence || words
     words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
   end
+
+  # The letter in the circle of someone with no photo: the first letter with the signs that belong to it, "மீ" from
+  # "மீனா", or the first character of a name without one. An emoji is several codes, never cut in two.
+  def self.initial(name) = name.to_s[/\p{L}\p{M}*/] || name.to_s.grapheme_clusters.first.to_s
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 

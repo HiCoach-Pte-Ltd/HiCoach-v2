@@ -92,7 +92,7 @@ module Coach
 
     def lost_reasons(all, here)
       LostLessons::REASONS.select { |key, _| all.any? { _1.reason == key } }.map do |key, label|
-        { key: key, label: label, line: Copy.money(here.select { _1.reason == key }.sum(&:cents)) }
+        { key: key, label: label, line: Copy.money(here.select { _1.reason == key }.sum(&:cents)), note: LostLessons::NOTES[key] }
       end
     end
 

@@ -328,7 +328,7 @@ module Student
     def make_up_line
       return unless @lesson.make_up?
 
-      whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      whose = @lesson.learner.user_id == @user.id ? "your" : "#{Family.first_name(@lesson.learner.name, @user)}'s"
       "Instead of #{whose} weekly lesson on #{Copy.day(SkippedWeeks.made_up_starts_at(@lesson))}, which was skipped."
     end
 
@@ -707,7 +707,7 @@ module Student
 
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."
     def holiday_line(cancellation)
-      whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      whose = @lesson.learner.user_id == @user.id ? "your" : "#{Family.first_name(@lesson.learner.name, @user)}'s"
       "This lesson was cancelled for #{whose} holiday#{dates_of(cancellation.student_holiday)}. #{late_charge(cancellation)}"
     end
 

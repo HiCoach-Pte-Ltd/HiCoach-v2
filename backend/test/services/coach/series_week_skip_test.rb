@@ -113,7 +113,7 @@ module Coach
     end
 
     test "refusals have their sentences" do
-      assert_equal "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
+      assert_equal "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the weekly lesson isn't running.",
                    refusal(chloe, "2026-12-05").message
       assert_equal Copy.refusal("invalid_date"), refusal(ravi, "2027-01-19").message
     end

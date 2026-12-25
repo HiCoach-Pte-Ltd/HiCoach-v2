@@ -48,6 +48,15 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal({ "Mrs Lee" => "Mrs Lee", "Mrs Goh Siew Eng" => "Mrs Goh" }, Copy.line_names([ "Mrs Lee", "Mrs Goh Siew Eng" ]))
   end
 
+  test "an emoji in front of a name is passed over" do
+    assert_equal [ "Mia", "Coach Ben", "🎾", "陈伟明" ], [ "👧🏽 Mia", "🎾 Coach Ben", "🎾", "陈伟明" ].map { Copy.first_name(_1) }
+  end
+
+  test "an initial is a whole letter or a whole emoji, never half of one" do
+    assert_equal [ "L", "M", "M", "陈", "மீ", "👨‍👩‍👧", "🇸🇬", "" ],
+                 [ "Lisa", "👧🏽 Mia", "(Mum) Jo", "陈伟明", "மீனா", "👨‍👩‍👧", "🇸🇬", nil ].map { Copy.initial(_1) }
+  end
+
   test "a lesson link's \"New student\" is the student, not someone called New" do
     assert_equal "the student", Copy.first_name("New student")
   end
@@ -102,10 +111,10 @@ class CopyTest < ActiveSupport::TestCase
     refute Copy.respond_to?(:credit_verb)
   end
 
-  test "the held-time refusal names the learner and the series' weekday" do
-    assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.",
+  test "the held-time refusal names the learner and no weekday, as the week may be moved to another" do
+    assert_equal "Ravi Nair's weekly lesson holds this time. Move or cancel that week's lesson first.",
                  Copy.held_by_series(recurring_series(:ravi_mondays))
-    assert_equal "Chloe's Saturday series holds this time. Move or cancel that week's lesson first.",
+    assert_equal "Chloe's weekly lesson holds this time. Move or cancel that week's lesson first.",
                  Copy.held_by_series(recurring_series(:chloe_saturdays))
   end
 

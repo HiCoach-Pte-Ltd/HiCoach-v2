@@ -112,7 +112,7 @@ module Reminders
     end
 
     # "you", or "Chloe" for a parent.
-    def self.who(learner, user) = learner.name == user.name ? "you" : Copy.first_name(learner.name)
+    def self.who(learner, user) = learner.user_id == user.id ? "you" : Family.first_name(learner.name, user)
     def self.coach_first(record) = Copy.first_name(record.coach_profile.user.name)
     def self.coach_of(record) = (record.is_a?(GroupClassPlace) ? record.group_class : record).coach_profile
     private_class_method :find, :who, :coach_first, :coach_of
