@@ -67,10 +67,15 @@ module GroupClasses
       end
     end
 
-    # "Daniel says the class went ahead, so your place is charged in full."
-    def went_ahead_line(user)
-      after = if_went_ahead(user)
-      "#{coach} says the class went ahead#{", so #{after}" if after}."
+    # "Daniel says the class went ahead, so your place is charged in full, unless another report is still open."
+    def went_ahead_line(user) = "#{coach} says the class went ahead#{after_no(user)}."
+
+    # ", so your place is charged in full, unless another report is still open", after the coach's no to one report: nobody is
+    # charged while another student's waits, and a yes to it is for the whole class (question D95, waits for Joshua). Said
+    # whether or not another waits, so that nobody learns of it here.
+    def after_no(user)
+      after = if_went_ahead(user) or return
+      ", so #{after}#{', unless another report is still open' if @class.settled_at.nil? && @class.joined > 1}"
     end
 
     # What that means for the place, or nil when the class is free. Weather may have stopped it too: then only the time
