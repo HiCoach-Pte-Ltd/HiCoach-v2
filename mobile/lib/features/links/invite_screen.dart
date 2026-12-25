@@ -436,6 +436,8 @@ class _BookingPageCard extends ConsumerWidget {
               'Students see your free times here and ask you for a lesson.',
               style: HiCoachText.label.copyWith(color: c.grey),
             ),
+          if (page.findCoachLine case final line?)
+            Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
           // Before the coach shares a page nobody can book on.
           if (page.toBook case final toBook?) ...[
             Text(

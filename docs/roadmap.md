@@ -1,7 +1,8 @@
 # HiCoach v2 roadmap
 
 What is built, what is left before launch, and what waits on Joshua. Brought up to date on 23 Dec 2026,
-"Known gaps" on 24 Dec, and "Where things stand" on 25 Dec.
+and "Where things stand", "Not tried for real yet" and
+"Known gaps" on the night of 25 Dec.
 
 Everything older is in `docs/roadmap-history.md`: which piece was built when, every feature by slice, each bug that was
 found and fixed, the decisions made for Joshua, and the full account of what was tried and how.
@@ -16,20 +17,21 @@ as an update on the same App Store and Google Play listings (`docs/deploy/cutove
 
 Decided 7 Dec 2026: everything in the spec is built before cutover, except what is under "After launch" on this page.
 
-## Where things stand (25 Dec 2026)
+## Where things stand (25 Dec 2026, night)
 
-**In short.** Nearly everything in the spec is built and tested, and every change written for Joshua's answers of 24 and 25 Dec is in,
-but two that wait for something of his: P54 (#1550) for three details, and Q20 (#1558) for his bookkeeper.
-The newest hand-over is `docs/handover/2026-12-25-build-loop-handover.md`. No one uses v2 yet, and no try of the app on a real
-phone is recorded. What is left is mostly trying it for real, the live server, the move from the old app, and Joshua's
-answers.
+**In short.** Nearly everything in the spec is built and tested. Every change that Joshua said yes to is in, but two that need something more
+of his: P54 (#1550) three details, and Q20 (#1558) his bookkeeper. Eight finished changes wait for a yes of his: #1963, #1995, #1997, #2000,
+#2006, #2012, #2028 and #2033, and #1990 waits for #1963. In which order they go in is in the newest hand-over, `docs/handover/2026-12-25-build-loop-handover.md`, section 4.
+
+No one uses v2 yet, and no try of the app on a real phone is recorded. What is left is mostly trying it for real, the live server, the move
+from the old app, and Joshua's answers.
 
 | Part | State | What is left |
 | --- | --- | --- |
 | Signing in, Home, Schedule (slices 1 and 2) | Built | A real email through Amazon SES |
 | Lesson links and the student's page (slice 3) | Built | Nothing |
 | Payments (slice 4) | Built | Apple Pay in the iPhone app. A try of most of Airwallex's steps ("Not tried for real yet") |
-| Packages and credit (slice 5) | Built, with PayNow on hicoach.app | Making a closed account's kept name and email anonymous after 7 years |
+| Packages and credit (slice 5) | Built, with PayNow on hicoach.app | Airwallex's yes in writing to packages that renew by themselves (M263, #1997). Making a closed account's kept name and email anonymous after 7 years |
 | Coach set-up (slice 6) | Built | Nothing |
 | The student and parent app (slice 7) | Built. Hand-over: `docs/handover/2026-12-17-slice-7-handover.md` | A try on a real phone, the card above all |
 | Notifications (slice 8) | Built. Hand-over: `docs/handover/2026-12-13-slice-8-handover.md` | A push has never reached a phone |
@@ -90,14 +92,16 @@ Tests cover each of these. Nobody has seen them work outside a test, a stand-in 
 - a push with the app open, in the background and closed; the alarm on the lock screen, with sound and on silent;
 - Apple Calendar on an iPhone, and coming back to the app after connecting Google Calendar;
 - a hicoach.app link that opens the app, and an install from a coach's page;
-- the "Update required" screen, the photo and video pickers, no signal, and the screen readers (VoiceOver, TalkBack).
+- the "Update required" screen, the photo and video pickers, no signal, and the screen readers (VoiceOver, TalkBack);
+- what came in after build 28: "Buy another?", a parent who takes over a child's sign-in, a phone set to another country's time, and all-day events
+  marked Busy in Apple Calendar. The iPhone app hasn't been built since, and Swift code changed twice (#1836, #1537).
 
 The steps are under "The tries on a test build" below.
 
 **With Airwallex's test system:** saving a card, holding it for a lesson, Apple Pay and Google Pay on the web, and
 PayNow, have worked. So did holding S$60 for a class place on a saved Google Pay test card, except that joining for two
 people at once was refused twice and worked a few minutes later (below). Not tried: the charge when a lesson ends, a
-package bought by card, a refund and its fee, a payout, a dispute, a new fee, a hold the bank has dropped, and
+package bought by card, a second card on a payment whose first card was declined (#1887), a refund and its fee, a payout, a dispute, a new fee, a hold the bank has dropped, and
 Airwallex's messages to HiCoach. Whether Airwallex and a bank accept the "Evidence" page as it prints isn't known.
 
 **With other companies:** a real Google Calendar; Google and Apple sign-in for people who moved from v1; an email through
@@ -115,6 +119,9 @@ computer width, as far as they go without staff, a finished lesson or a new card
   when Lisa joined a class for herself and Chloe together. The reason is in the test server's log, on the line that
   starts "PlaceHold: hold for class";
 - whether the limit on password tries counts by the person's own address.
+
+**Seen only with a stand-in for Airwallex:** an answer that is lost, and one thing pressed in the app and on hicoach.app at the same moment (paying,
+joining, cancelling late, adding a card). Each happened once (25 Dec 2026).
 
 **The move:** v1's saved cards, a real v1 password in v2, the live server's own steps on Google Cloud, and the night from
 start to end.
@@ -215,14 +222,15 @@ book are on Mon 28 Dec. That is right, not a fault.
 
 ## Known gaps, left as they are
 
-Each line was held against the code on 24 Dec 2026.
+Each line was held against the code on 24 Dec 2026. Those about credit and class places were looked at again on 25 Dec, and #2033 brings a measured line for Airwallex being down.
 
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
 - "Find a coach" on hicoach.app says the page isn't there until Joshua opens it on the night (`docs/deploy/live.md`, "Step 10").
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
   again every minute, and no card is held or charged for it.
-- Nothing in the admin panel pays back or ends one student's unused credit: a question below. Money for a class place can't be given
+- Nothing in the admin panel pays back or ends one student's unused credit: a question below. #2000, a draft,
+  lets a person give it up when they close their account. Money for a class place can't be given
   back there once the 48 hours are over, as a lesson's can.
 - Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
@@ -534,7 +542,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
-  150. D101 to D116: sixteen more small things, seen on 25 Dec.
+  150. D101 to D121: twenty-one more small things, seen on 25 and 26 Dec. #2033 waits for his yes too: codes and notices go out while Airwallex is silent.
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
   153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. Built, waits for his yes: #2000.
@@ -542,6 +550,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   155. Q94: eight more small changes to his message before the move? Recommended: yes, all eight.
   156. Q95: could coaches connect a Google or other calendar in the old app? No recommendation: only he can say.
   157. M265 (money): staff send back too much for a place in a group class: does HiCoach make it up to the coach? Recommended: yes, as for a lesson (M140). Built, waits for his yes: #2006.
+  158. M267 (money): may somebody who approves payouts take "Settled" back when it was the wrong line? Recommended: yes. Built, waits for his yes: #2046.
+  159. M268 (money): staff mark the wrong person as paid, or the wrong class as held: what do they do? Recommended: tell him the same day; the handbook says so (#2046).
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

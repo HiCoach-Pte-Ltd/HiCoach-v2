@@ -55,6 +55,9 @@ module Emails
     end
     private_class_method :queue, :not_queued
 
+    # Said after the weekly lessons', as "Other lessons".
+    BOOKED = "rate_rise_for_new_bookings".freeze
+
     def initialize(coach_profile, sport, notifications)
       @coach = Copy.first_name(coach_profile.user.name)
       @sport = sport.name.downcase
@@ -62,7 +65,7 @@ module Emails
     end
 
     def message
-      Message.new(subject: subject, lines: [ new_bookings, *@notices.map { line(_1) }, cancel_free ].compact,
+      Message.new(subject: subject, lines: [ new_bookings, *(@notices - of(BOOKED) + of(BOOKED)).map { line(_1) }, cancel_free ].compact,
                   button: "See your lessons", url: WebAddress.url("lessons"))
     end
 
@@ -80,7 +83,7 @@ module Emails
     # The old and new rates for new bookings, when the student is told of them.
     def new_booking_rates
       if (kept = of("price_rise_kept").first) then kept.data.values_at("previous_new_booking_rate_cents", "new_booking_rate_cents")
-      elsif (booked = of("rate_rise_for_new_bookings").first) then booked.data.values_at("previous_rate_cents", "rate_cents")
+      elsif (booked = of(BOOKED).first) then booked.data.values_at("previous_rate_cents", "rate_cents")
       end
     end
 
@@ -96,7 +99,7 @@ module Emails
       rate = Prices::Lines.rate(data.fetch("rate_cents"))
       off = "The rise to #{Prices::Lines.rate(data['cancelled_rate_cents'])} we told you about is off." if data["cancelled_rate_cents"]
       case notice.kind
-      when "rate_rise_for_new_bookings" then "Lessons you've already booked or asked for keep their price."
+      when BOOKED then "#{@notices.one? ? 'Lessons' : 'Other lessons'} you've already booked or asked for keep their price."
       when "price_rise"
         [ off, "#{weekly(notice).upcase_first} goes up from #{Prices::Lines.rate(data.fetch('previous_rate_cents'))} to #{rate} " \
                "from #{date(data.fetch('starts_on'))}." ].compact.join(" ")

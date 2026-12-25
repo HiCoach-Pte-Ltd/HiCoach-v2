@@ -126,7 +126,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
 
         # 3. Daniel is told: a phone notice and the notice in his list.
         travel_to(t("2026-12-15 15:07")) do
-          told = [ "Lesson cancelled", "Lisa cancelled Chloe's lesson on Wed 16 Dec, 9:00 am. Counts as Lisa's late cancellation." ]
+          told = [ "Lesson cancelled", "Lisa cancelled Chloe's lesson on Wed 16 Dec, 9:00 am. Counts as Lisa's late cancellation. You're paid for it once Lisa's payment goes through." ]
           assert_equal [ told + [ "/lessons/#{lesson.id}" ] ], pushed(push, users(:daniel))
           assert_equal [ told + [ "coach" ] ], notices(daniel_headers).select { _1.first == "Lesson cancelled" }
         end
@@ -243,9 +243,9 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
 
         # 5. Daniel is told once, in his phone and his list; the second answers added nothing.
         travel_to(t("2026-12-13 10:35")) do
-          moved = [ "Lesson moved", "Lisa accepted the new time for the lesson with Chloe: Thu 17 Dec, 5:00 pm." ]
+          moved = [ "Lesson moved to Thu 17 Dec", "Lisa accepted the new time for the lesson with Chloe: Thu 17 Dec, 5:00 pm." ]
           assert_equal [ moved + [ "/lessons/#{lesson.id}" ] ], pushed(push, users(:daniel))
-          assert_equal [ moved + [ "coach" ] ], notices(daniel_headers).select { _1.first == "Lesson moved" }
+          assert_equal [ moved + [ "coach" ] ], notices(daniel_headers).select { _1.first == "Lesson moved to Thu 17 Dec" }
         end
 
         # 6. Both sides now show the new time, and neither shows a request waiting.

@@ -676,6 +676,26 @@ void main() {
     expect(find.text('S\$76.12 pending'), findsOneWidget);
   });
 
+  testPhone('a withdrawal the bank turned away is on Home, and opens Wallet', (
+    t,
+  ) async {
+    const line = 'S\$228.36 couldn\'t be paid: check your bank account.';
+    await appWith(
+      home({
+        'money.wallet_cents': 0,
+        'money.can_withdraw': false,
+        'money.failed_line': line,
+      }),
+    ).pump(t);
+    expect(find.text(line), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Withdraw'), findsNothing);
+    final check = find.widgetWithText(TextButton, 'Check');
+    expect(t.getSize(check).height, greaterThanOrEqualTo(44));
+    await t.tap(check);
+    await t.pumpAndSettle();
+    expect(find.text('Balance'), findsOneWidget); // the Wallet tab
+  });
+
   testPhone('the Invite pill has a 44px tap target', (t) async {
     await appWith(home()).pump(t);
     final size = t.getSize(find.bySemanticsLabel('Invite').first);
