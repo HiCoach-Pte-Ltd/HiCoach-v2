@@ -313,6 +313,36 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refund that the bank's enquiry paid a part of: staff read and write only what was still the student's, and who paid what" do
+    give_card(users(:lisa))
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments do |fake|
+      travel_to(t("2026-12-12 08:45")) { Payments::PlaceHold.new(lesson, now: Time.current).call }
+      travel_to(t("2026-12-12 12:01")) { CardChargesJob.perform_now }
+      disagreement
+      travel_to t("2026-12-12 13:00")
+      sign_in_approver
+      post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "Both photos show it." }
+      intent = CardPayment.last.intent_id
+      fake.dispute_becomes("dst_1", intent_id: intent, stage: "RFI", status: "ACCEPTED", amount_cents: 8000)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      CardRefundsJob.perform_now
+      travel 1.hour
+      made = fake.refund_in_web_app(intent, 2000, state: "ACCEPTED")
+      Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: StaffMember.find_by!(approves_payouts: true).user)
+      by_hand = refund_by_hand_admin_disagreements_path(CardRefund.sole.id)
+      text = page
+      assert_includes text, "S$60 of it is still Lisa's."
+      assert_includes text, "No, the refund for the bank's enquiry covers it"
+      assert_equal "60.00", css_select("input[name=paid]").sole["value"]
+      post by_hand, params: { note: "PayNow", hicoach_paid: "no" }
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "covers only S$20 of this, so S$60 was still to pay. Nothing was marked."
+      post by_hand, params: { note: "S$60 by PayNow", hicoach_paid: "yes", paid: "60" }
+      assert_includes page, "HiCoach S$60, the refund for the bank's enquiry S$20"
+    end
+  end
+
   test "part of a refund that came back from the bank after staff had settled it: only that part is sent again, and both parts are named" do
     give_card(users(:lisa))
     lesson.update!(reserved_credit_minutes: 0)

@@ -73,6 +73,7 @@
           <% name = refund.paid.payer.name %>
           <% mark = "Mark #{Copy.money(refund.amount_cents)} as settled by hand" %>
           <% never = "HiCoach sends no money for it, now or later." %>
+          <% enquiry = Payments::Chargeback.enquiry_paid_cents(refund).positive? && Payments::Chargeback.disputes_of(refund.paid).none?(&:money_taken?) %>
           <%= form_with url: refund_by_hand_admin_disagreements_path(refund.id), method: :post, class: "admin-stack-form" do %>
             <%= hidden_field_tag :seen, why, id: nil %>
             <label class="admin-field">
@@ -89,7 +90,7 @@
               <button type="submit" formaction="<%= refund_by_hand_admin_disagreements_path(refund.id, hicoach_paid: "yes") %>" class="admin-button admin-button-secondary"
                       data-ask="<%= mark %>: HiCoach paid <%= name %> S${paid} of it? <%= never %>">Yes, HiCoach paid it</button>
               <button type="submit" formaction="<%= refund_by_hand_admin_disagreements_path(refund.id, hicoach_paid: "no") %>" class="admin-button admin-button-secondary"
-                      data-ask="<%= mark %>: <%= name %> has it from the bank, and HiCoach paid nothing? <%= never %>">No, the bank's money covers it</button>
+                      data-ask="<%= mark %>: <%= name %> has it from <%= enquiry ? "HiCoach's refund for the bank's enquiry, and HiCoach paid nothing more" : "the bank, and HiCoach paid nothing" %>? <%= never %>">No, <%= enquiry ? "the refund for the bank's enquiry" : "the bank's money" %> covers it</button>
             </fieldset>
           <% end %>
         </details>
