@@ -54,7 +54,7 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
     form = css_select("form[action='#{admin_coach_sport_path(coach_profiles(:daniel), sports(:tennis))}']").sole
     assert_equal "Pick a sport", form.at_css("select[required] option").text
     assert_equal "", form.at_css("select option")["value"]
-    assert_match(/\AMove Daniel Reyes's Tennis listing to \{to_sport_id\}\? \d+ lessons to come and \d+ weekly lessons move with it\. You can move it back\.\z/, form["data-ask"])
+    assert_match(/\AMove Daniel Reyes's Tennis listing to \{to_sport_id\}\? \d+ lessons to come and \d+ weekly lessons move with it\. Packages and unused credit for it move too\. You can move it back\.\z/, form["data-ask"])
     assert_boxes_named
   end
 

@@ -55,7 +55,7 @@ module Admin
       side = ListingComparison.new(@coach, now: @now).side(listing.sport)
       booked = { "lesson to come" => side.lessons_to_come, "weekly lesson" => side.weekly_lessons, "class to come" => side.classes_to_come }
       moves = booked.filter_map { |word, count| count == 1 ? "1 #{word}" : "#{count} #{word.sub(/lesson|class/) { _1.pluralize }}" if count.positive? }
-      "#{moves.any? ? "#{moves.to_sentence} #{booked.values.sum == 1 ? 'moves' : 'move'} with it." : 'Nothing is booked on it.'} You can move it back."
+      "#{moves.any? ? "#{moves.to_sentence} #{booked.values.sum == 1 ? 'moves' : 'move'} with it." : 'Nothing is booked on it.'} Packages and unused credit for it move too. You can move it back."
     end
   end
 end
