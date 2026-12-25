@@ -155,6 +155,22 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "HiCoach accepted the bank's enquiry about the month: staff's page opens and says how to settle a class the coach cancelled" do
+    month_partly_used do
+      bank_says("RFI", "ACCEPTED", "accepted")
+      cancelled = @month.shares.map(&:group_class).find { _1.starts_at.to_date == Date.new(2026, 12, 23) }
+      GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call
+      ClassPaymentsJob.perform_now
+      CardRefundsJob.perform_now
+      assert_equal [ [ 3600, "failed" ] ], @month.card_refunds.pluck(:amount_cents, :status)
+      assert_empty @airwallex.refunds
+      sign_in_staff
+      get admin_disagreements_path
+      assert_response :ok
+      assert_includes CGI.unescapeHTML(response.body), "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so S$36 can't be sent from here"
+    end
+  end
+
   test "a class refunded before the bank took the month, and another cancelled after: the student is told that the second isn't sent" do
     month_partly_used do
       second, third = @month.shares.map(&:group_class).select { _1.status == "open" && _1.starts_at.future? }.sort_by(&:starts_at)
