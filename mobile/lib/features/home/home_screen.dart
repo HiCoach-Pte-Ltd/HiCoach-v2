@@ -1007,7 +1007,7 @@ class _StudentBar extends StatelessWidget {
                   HcLabelAndValue(
                     label: HcWholeWords(
                       student.name,
-                      maxLines: large ? null : 1,
+                      maxLines: large ? null : 2,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
                     value: HcWholeWords(
