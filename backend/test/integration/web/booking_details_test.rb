@@ -254,6 +254,32 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a promo code that takes off all that credit leaves: the renewed package pays nothing of the lesson, and none is promised" do
+    with_payments do
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: Time.current, auto_renew: true).call
+        package.package_purchases.sole.credit_batch.update!(minutes: 60)
+      end
+      PromoCode.create!(code: "FREEONE", coach_profile: coach, percent_off: 100)
+      PromoCode.create!(code: "HALFOFF", coach_profile: coach, percent_off: 50)
+      asked = { times: [ WEDNESDAY ], length: "90" }
+      assert_match(/S\$160 is then taken from your card\.\z/, line(**asked, promo_code: "FREEONE"))
+      assert_includes line(**asked, promo_code: "HALFOFF"), "The new credit then pays for the other 30 min, in place of your card."
+
+      at_sample_time do
+        perform_enqueued_jobs(only: RenewPackageJob) do
+          post "#{PAGE}/book", params: { **asked, promo_code: "FREEONE" }
+          post "/api/v1/coach/bookings/#{Lesson.find_by!(payer: lisa, status: "waiting_for_coach").id}/accept", headers: auth(:daniel)
+        end
+      end
+      assert_equal 60, Lesson.where(payer: lisa, status: "confirmed").find_by!(starts_at: WEDNESDAY).reserved_credit_minutes
+      assert_equal 120, package.package_purchases.where.not(renewed_from_id: nil).sole.credit_batch.left_minutes
+    end
+  end
+
   test "credit pays first, the earliest lesson first, as booking takes it" do
     with_payments do
       at_sample_time do

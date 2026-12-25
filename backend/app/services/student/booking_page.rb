@@ -532,7 +532,7 @@ module Student
     end
 
     def renewal_line(book)
-      book.weekly? ? weekly_renewal_line(book) : RenewalLine.words(book.renewals, coach_first_name)
+      book.weekly? ? weekly_renewal_line(book) : RenewalLine.words(book.renewals, coach_first_name, card_minutes: book.card_minutes)
     end
 
     def weekly_renewal_line(book)
