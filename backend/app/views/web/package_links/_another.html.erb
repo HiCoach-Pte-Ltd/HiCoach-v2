@@ -1,0 +1,6 @@
+<%# Pay was pressed with credit of this package left, so the box asks before it takes anything: the same buttons then say
+    "Buy another", and send back what this says is left (Packages::Buy::HAVE_SOME). %>
+<div role="alert">
+  <p class="web-box-lead"><%= PackageLinks::Page::ANOTHER %></p>
+  <p class="web-money"><%= @page.have_line %></p>
+</div>

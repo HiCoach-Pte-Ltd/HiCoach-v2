@@ -103,12 +103,12 @@ module Coach
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents, over_cents: over_cents(charged))
     end
 
-    # Not once the bank has some of it: what is then left to settle isn't known before the dispute is over.
+    # Not once the bank has some of it, or HiCoach refunded some for its enquiry: what is then left to settle isn't known before the dispute is over.
     def over_cents(charged)
       over = charged.left_over_payment
       return if over.nil? || over.settled? || over.card_refund_id || charged.held? || Credits::Settle.gone_back?(@lesson)
 
-      over.still_cents if over.bank_took_cents.zero?
+      over.still_cents if over.gone_cents.zero?
     end
 
     # What is left over of money that came back as credit goes to the card, or staff settle it. All of it is left over when
@@ -158,8 +158,7 @@ module Coach
       end
     end
 
-    # The payer has no card, because it didn't move from the old app or because none was needed until staff made the
-    # lesson longer: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
+    # The payer has no card: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
     # lesson link then.
     def waits_for_card?
       @lesson.lost_hold.nil? && Payments::CardGrace.waits_for_card?(@lesson) && !Series::WeekAsLink.for?(@lesson)
@@ -211,11 +210,12 @@ module Coach
       return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
 
       note = hold_failed(cancellation)
-      Money.new(state: note != :not_approved && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
+      Money.new(state: !%i[not_approved approval_shut].include?(note) && CardPayment.still_checking?(@lesson) ? :checking : :not_charged, note: note)
     end
 
     def hold_failed(cancellation)
       return :out_of_reach if cancellation.out_of_reach?
+      return :approval_shut if cancellation.approval_shut?
       return :not_approved if cancellation.not_approved?
 
       Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed

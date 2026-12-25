@@ -26,6 +26,9 @@ module Student
         { title: TITLE, coaches: coaches, none_line: (none_line if none), next: none ? next_steps(theirs) : [] }
       end
 
+      # Whether the page says why unused credit with this coach can't be booked, so Home links to it (App::Home).
+      def taken?(coach) = taken.fetch(coach.id, 0).positive?
+
       # hicoach.app's card page, which comes back to the home page; nil while payments are off, as that page is.
       def self.card_url = (WebAddress.url("account/card?#{{ return_to: '/home' }.to_query}") if Payments.on?)
 

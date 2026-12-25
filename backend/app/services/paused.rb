@@ -17,6 +17,7 @@
 # in the list of test/integration/paused_test.rb, which fails on a new one until somebody decides.
 module Paused
   LINE = "HiCoach is closed for a short while, so nothing was booked, bought or saved. Try again later.".freeze
+  PAY_LINE = "HiCoach is closed for a short while, so nothing was paid. Try again later.".freeze
   SIGN_IN_LINE = "HiCoach is closed for a short while. You can sign in again once it is open.".freeze
   # On top of every page on hicoach.app.
   BANNER = "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card.".freeze
@@ -82,6 +83,11 @@ module Paused
   # Or they were after this time: what waited may not have been held and charged yet.
   def self.cards_stopped_since?(time) = Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", time).exists?
 
+  # Whether this person couldn't pay or approve anything at that time, because staff had stopped the cards.
+  def self.stopped_paying_at?(time, user)
+    Pause.where(cards_stopped: true, started_at: ..time).where("ended_at IS NULL OR ended_at > ?", time).any? { !lets_in?(_1, user&.email) }
+  end
+
   # Whether this request is refused. The block gives who is signed in, and is asked only when it matters.
   def self.refuses?(controller, action)
     starts = STARTS[controller]&.include?(action)
@@ -93,6 +99,9 @@ module Paused
     user = yield
     !lets_in?(pause, user&.email) && !(CARD[controller]&.include?(action) && needs_card?(user))
   end
+
+  # What a refused request is answered with.
+  def self.line(controller, action) = TAKES[controller]&.include?(action) ? PAY_LINE : LINE
 
   # What this person would be refused now, so that no page or screen offers it: paying or approving something booked or
   # owed, saving a card, and buying a package.

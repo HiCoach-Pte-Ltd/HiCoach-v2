@@ -253,9 +253,16 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post pay_path, params: { intent_id: intent }, as: :json
         assert_response :ok
 
+        # Back on the link: the bank has approved, and the lesson still has to be accepted.
+        get path
+        assert_select ".web-notice[role=status]", /\APayment for .+ approved\. S\$\d+ is held on your card, not taken\. Nothing is booked until you accept\.\z/
+        assert_select "form[action='#{path}/confirm'] button", "Accept"
+        assert_equal "waiting_for_student", @link.lesson.reload.status
+
         post "#{path}/confirm"
         get path
       end
+      assert_select ".web-notice", 0
       assert_includes response.body, "Your lesson is booked"
       assert_equal "confirmed", @link.lesson.reload.status
       assert_equal %w[held released], @link.lesson.card_payments.pluck(:status).sort
@@ -306,6 +313,28 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   end
 
   # A link that leaves the place to Lisa, from a coach who charges S$30 for a place 5 km or more away.
+  test "while HiCoach is closed nothing is accepted, and the page comes back with why" do
+    at_sample_time do
+      sign_in_lisa
+      pause = Pause.create!(reason: "A fault", started_at: Time.current)
+      post "#{path}/confirm"
+      assert_redirected_to path
+      follow_redirect!
+      assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+
+      pause.update!(ended_at: Time.current)
+      post "#{path}/confirm"
+      assert_equal "confirmed", @link.lesson.reload.status
+
+      # Pressed twice, the second time as HiCoach closed.
+      Pause.create!(reason: "A fault", started_at: Time.current)
+      post "#{path}/confirm"
+      follow_redirect!
+      assert_empty css_select("[role=alert]")
+    end
+  end
+
   def link_for_her_place
     home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
     coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)

@@ -135,7 +135,7 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
-    # The same for someone who has no card here, moved from the old app or not, or a moved one that was declined, and a
+    # The same for someone who has no card here, or a moved one that was declined, and a
     # lesson booked that is cancelled without one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else
     # until the lesson was gone. Before it comes one that goes ahead and that nothing has paid for yet, in the first 2 days
     # after the move (CardGrace.goes_ahead_unpaid). Recommended: Claude's choice, 24 Dec 2026.

@@ -129,20 +129,13 @@ module Coach
 
     def left_said?(state) = left_then && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
 
-    # What the payer could book with right after the lesson. Nil when that is less than what came back: the bank had the
-    # package's payment then and took the hour, and has given it back since (Packages::Chargeback).
-    # shortcut: with other credit left then, "3 left" still leaves the hour out; keep when a dispute gave back to say it there.
-    def left_then
-      left = @lesson.credit_left_minutes
-      left unless left && left < back_minutes.to_i
-    end
+    def left_then = Credits.left_then(@lesson, back_minutes.to_i)
 
     # Of the credit that came free, what the payer's bank took with the package's payment.
     def bank_minutes
       return 0 unless back_minutes && @cancellation
 
-      day = Credits.today(@cancellation.cancelled_at)
-      @lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on >= day && Credits.taken_by_bank?(_1) }.sum(&:minutes)
+      Credits.uses_with_bank(@lesson, on: Credits.today(@cancellation.cancelled_at)).sum(&:minutes)
     end
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
@@ -458,6 +451,7 @@ module Coach
     def charge_words(cancellation)
       payer = @payment.payer_first_name
       return "Counts as #{payer}'s late cancellation." if cancellation.charged?
+      return Copy.old_app_money_back_to(payer) if @lesson.old_app_money_back?
 
       "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
     end
@@ -516,9 +510,9 @@ module Coach
       first = @lesson.payer ? Copy.first_name(@lesson.payer.name) : "the new student"
       ends_at = link.first_lesson.ends_at
       LessonLinks::Share.call(link).merge(
-        waiting_line: "Waiting for #{who} to confirm",
-        lines: [ "Other students can still book this time until #{first} confirms.",
-                 "If #{first} hasn't confirmed by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
+        waiting_line: "Waiting for #{who} to accept",
+        lines: [ "Other students can still book this time until #{first} accepts.",
+                 "If #{first} hasn't accepted by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
                  "the link closes." ]
       )
     end

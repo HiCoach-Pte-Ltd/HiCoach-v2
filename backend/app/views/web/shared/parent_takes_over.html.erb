@@ -1,35 +1,69 @@
 <%# Asked once of a login moved from the old app whose birth date there is under 18, before the page they came for,
-    the name and the WhatsApp number (Identity::ParentTakesOver). Every page asks it, so the band has no way back;
+    the name and the WhatsApp number (Identity::ParentTakesOver). First the parent's email, then the code sent to it with
+    the rest (Web::ParentTakeoversController). Every page asks it, so the band has no way back;
     signing out under the form is the way out. %>
 <% ask = Identity::ParentTakesOver.question(current_user) %>
 <% content_for :title, "#{ask[:title]} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
+<% email = session[:parent_email] %>
 <%= render "web/shared/head", title: ask[:title], sheet: false, line: ask[:lines].first %>
 
 <div class="web-detail">
-  <%= form_with url: "/account/parent", method: :post, class: "web-box web-form" do %>
-    <%= hidden_field_tag :return_to, return_to %>
-    <p><%= ask[:lines].last %></p>
-    <% error = flash[:parent_error] %>
-    <% if error %>
-      <p class="web-field-error" id="parent-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+  <% if flash[:parent_error] %>
+    <p class="web-error" id="parent-error" role="alert"><%= flash[:parent_error] %></p>
+  <% end %>
+  <% if email %>
+    <% if flash[:code_again] %>
+      <p class="web-notice" role="status">A new code is on its way. Only the newest code works.</p>
     <% end %>
-    <div class="web-field">
-      <label class="web-label" for="parent-name">Parent's name</label>
-      <input id="parent-name" type="text" name="name" required autocomplete="name" maxlength="<%= User::NAME_MAX %>"
-             value="<%= flash[:name_typed] %>"<%= %( aria-describedby="parent-error").html_safe if error %>>
+    <div class="web-lines">
+      <p<%= ' role="status"'.html_safe unless flash[:code_again] || flash[:parent_error] %>>HiCoach emails a code to <strong><%= break_addresses(email) %></strong>.
+        Each code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
     </div>
-    <% if ask[:new_password] %>
+    <%= form_with url: "/account/parent", method: :post, class: "web-box web-form" do %>
+      <%= hidden_field_tag :return_to, return_to, id: nil %>
+      <%# For the phone's password keeper: the new password is kept under the parent's email. %>
+      <input class="web-sr" type="email" value="<%= email %>" autocomplete="username" aria-label="Email" readonly tabindex="-1" aria-hidden="true">
+      <label class="web-field">
+        <span class="web-label">Code from the email</span>
+        <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code" value="<%= flash[:code_typed] %>" aria-describedby="code-rule">
+        <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits. The email can take a few minutes. Look in your spam folder too.</span>
+      </label>
+      <label class="web-field">
+        <span class="web-label">Parent's name</span>
+        <input type="text" name="name" required autocomplete="name" maxlength="<%= User::NAME_MAX %>" value="<%= flash[:name_typed] %>">
+      </label>
       <label class="web-field">
         <span class="web-label">New password</span>
         <input type="password" name="password" required autocomplete="new-password" aria-describedby="password-rule"
                minlength="<%= Identity::PasswordReset::PASSWORD_MIN %>" maxlength="<%= Identity::PasswordReset::PASSWORD_MAX_BYTES %>">
         <span class="web-hint" id="password-rule"><%= ask[:new_password] %></span>
       </label>
+      <label class="web-check"><input type="checkbox" name="adult" value="1" required> <span><%= ask[:tick] %></span></label>
+      <button type="submit" class="web-button">Continue</button>
     <% end %>
-    <label class="web-check"><input type="checkbox" name="adult" value="1" required> <span><%= ask[:tick] %></span></label>
-    <button type="submit" class="web-button">Continue</button>
+    <%= form_with url: "/account/parent/code", method: :post, class: "web-keep-form" do %>
+      <%= hidden_field_tag :return_to, return_to, id: nil %>
+      <%= hidden_field_tag :again, "1", id: nil %>
+      <%= hidden_field_tag :email, email, id: nil %>
+      <button type="submit" class="web-keep">Send a new code</button>
+    <% end %>
+    <%= form_with url: "/account/parent/code", method: :delete, class: "web-keep-form" do %>
+      <%= hidden_field_tag :return_to, return_to, id: nil %>
+      <button type="submit" class="web-keep">Use another email</button>
+    <% end %>
+  <% else %>
+    <%= form_with url: "/account/parent/code", method: :post, class: "web-box web-form" do %>
+      <%= hidden_field_tag :return_to, return_to, id: nil %>
+      <p><%= ask[:lines].last %></p>
+      <label class="web-field">
+        <span class="web-label">Parent's email</span>
+        <input type="email" name="email" required autocomplete="email" maxlength="254" value="<%= flash[:email_typed] %>" aria-describedby="email-rule">
+        <span class="web-hint" id="email-rule"><%= ask[:email] %></span>
+      </label>
+      <button type="submit" class="web-button">Email me a code</button>
+    <% end %>
   <% end %>
   <p class="web-hint"><%= ask[:help][:line] %>
     <a href="<%= ask[:help][:url] %>" target="_blank" rel="noopener"><%= ask[:help][:label] %></a></p>

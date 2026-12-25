@@ -62,6 +62,34 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "while HiCoach is closed nobody joins, and the page comes back with why and who was picked" do
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        pause = Pause.create!(reason: "A fault", started_at: Time.current)
+        picked = { children: [ "Chloe" ], child_names: [ "Ben" ], child_birth_years: [ "2016" ] }
+        assert_no_difference "GroupClassPlace.count" do
+          %w[join wait].each do |press|
+            post "#{path}/#{press}", params: { **picked, way: "tell" }
+            assert_redirected_to path
+            follow_redirect!
+            assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+            assert css_select("input[name='children[]'][value=Chloe]").sole.key?("checked")
+            assert_not css_select("input[name=myself]").sole.key?("checked")
+            assert_equal "Ben", css_select("input[name='child_names[]']").first["value"]
+          end
+        end
+        assert_empty fake.held
+
+        pause.update!(ended_at: Time.current)
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        follow_redirect!
+        assert_includes shown, "Your place is booked"
+      end
+    end
+  end
+
   test "a class more than 6 days away says when the money is held" do
     @class = make_class("2026-12-23T08:00:00+08:00")
     give_card(lisa)
@@ -149,6 +177,13 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
               "Approve them all by 9:00 am, or you don't get the places."
         assert_select "[role=alert]", text: all
 
+        # Left without approving: the class's page says that it waits, and leads back to it.
+        get path
+        assert_includes shown, "Your bank wants you to approve the payment. #{all}"
+        assert_select ".web-ask a[href^=?]", page.path, text: "Approve the payment"
+        screen = Student::App::ClassScreen.new(@class.reload, lisa, now: now).call
+        assert_equal [ "Your bank wants you to approve the payment. #{all}" ], screen[:approvals].pluck(:line)
+
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
         get URI(first.fetch("next")).path
@@ -159,6 +194,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         get path
         assert_includes shown, "Your places are booked"
+        assert_not_includes shown, "Your bank wants you"
       end
     end
   end
