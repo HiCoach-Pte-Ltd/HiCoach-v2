@@ -493,7 +493,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   123. Q84 (privacy): how long two small records are kept. Recommended: until the account closes or signs out everywhere, and 1 year.
   124. Q85: save a card for something already booked while HiCoach is closed for a short while? Recommended: yes.
   125. Q27, second part: one email to somebody who accepts a lesson link and has no app? Recommended: yes.
-  126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes.
+  126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes. **Answered on 25 Dec 2026: Yes, and for a class too, #1895 and #1908.**
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
   129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes. **Answered on 25 Dec 2026: the coach decides, #1781.**
@@ -504,8 +504,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes.
   135. M114 again, with the true words (money): a lesson that is on while the move runs, and no card came over: may HiCoach ask for the money afterwards? Recommended: yes.
   136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes. **Answered on 25 Dec 2026: Yes, it stays used, #1897.**
-  137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes.
-  138. Q88: one email about moved credit that ends soon? Recommended: yes.
+  137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1896.**
+  138. Q88: one email about moved credit that ends soon? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1894.**
   139. Q89: a sentence for parents in the message before the move? Recommended: yes.
   140. Q90 (money): lessons whose payment failed in the old app: does the check on the night list them, and you settle them as before? Recommended: yes.
   141. Q91: a parent's moved lessons stay under the parent's own name: fine for the opening? Recommended: yes.
