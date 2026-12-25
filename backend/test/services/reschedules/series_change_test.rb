@@ -74,7 +74,7 @@ module Reschedules
       marcus_sundays
       e = assert_raises(Requests::Refused) { Answer.new(req, by: users(:lisa), accept: true, now: now).call }
       assert_equal "held_by_series", e.code
-      assert_match "Marcus Tan's Sunday series holds this time.", e.message
+      assert_match "Marcus Tan's weekly lesson on Sundays holds this time.", e.message
       assert_equal [ "waiting", 0, t("2026-12-12 11:00") ], [ req.reload.status, SeriesPeriod.count, lessons(:chloe_today).reload.starts_at ]
     end
 
@@ -267,13 +267,13 @@ module Reschedules
     test "another series change on the series can't be sent while one waits" do
       propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "all_later")
       e = refusal(:chloe_dec_19, starts_at: t("2026-12-20 10:00"), scope: "all_later")
-      assert_equal [ "reschedule_waiting", "A change to Chloe's series is already waiting for an answer." ], [ e.code, e.message ]
+      assert_equal [ "reschedule_waiting", "A change to Chloe's weekly lesson is already waiting for an answer." ], [ e.code, e.message ]
     end
 
     test "one lesson the waiting change covers can't be moved on its own; one it doesn't cover can (review 7)" do
       propose_change(:chloe_today, starts_at: t("2026-12-13 09:00"), scope: "until", until_on: Date.new(2026, 12, 19))
       e = refusal(:chloe_dec_19, starts_at: t("2026-12-20 10:00"), scope: "this_lesson")
-      assert_equal [ "reschedule_waiting", "A change to Chloe's series is already waiting for an answer." ], [ e.code, e.message ]
+      assert_equal [ "reschedule_waiting", "A change to Chloe's weekly lesson is already waiting for an answer." ], [ e.code, e.message ]
       e = assert_raises(Requests::Refused) { Coach::RescheduleOptions.new(coach, lessons(:chloe_dec_19), now: now).call }
       assert_equal "reschedule_waiting", e.code
       assert propose_change(:chloe_jan_2, starts_at: t("2027-01-03 10:00"), scope: "this_lesson")
