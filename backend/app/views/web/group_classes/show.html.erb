@@ -18,7 +18,6 @@
       **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? || @page.away? ? nil : state] || {}) %>
 
 <div class="web-detail">
-  <%= render "web/shared/singapore_time" %>
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>
     <p class="web-error" role="alert"><%= refusal %></p>
   <% end %>
@@ -28,6 +27,7 @@
   <% [ flash[:card_paid], flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
+  <%= render "web/shared/singapore_time" %>
 
   <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines, *@page.taken_early_lines, @page.money_back_line ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>

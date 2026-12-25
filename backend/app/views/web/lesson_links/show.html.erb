@@ -13,7 +13,6 @@
       **(state == :confirmed && !@page.over? ? { tone: :booked, word: "Booked" } : {}) %>
 
 <div class="web-detail">
-  <%= render "web/shared/singapore_time" %>
   <%# A refused Accept or Decline says why at the top, where the page opens again (a card the bank turned down,
       a link closed meanwhile); a stopped or owing account has its own line in the box instead. %>
   <% if flash[:confirm_error] && !(current_user && state == :waiting && (@page.stopped? || @page.owes?)) %>
@@ -27,6 +26,7 @@
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
+  <%= render "web/shared/singapore_time" %>
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
       <p><%= @page.confirmed_line %></p>

@@ -240,7 +240,6 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
               ),
             ]
           : [
-              ?singaporeTimeLine(ref),
               if (_refusal case final refusal?) ...[
                 StudentRefusal(refusal.message),
                 if (refusal.webUrl case final url?)
@@ -254,6 +253,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                     ),
                   ),
               ],
+              ?singaporeTimeLine(ref),
               if (link.question case final question?)
                 _askBox(link, question)
               else

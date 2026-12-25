@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, Q96 and D110 to D115 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, Q96, D69 and D110 to D116 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -49,7 +49,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 (#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901, #1953), Wording 2 (#1902). Every change that was written after your answers is in.
 
-**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and five drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006) and D115 (#2012).
+**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and six drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006), D115 (#2012) and D69 (#2028).
 
 **All in before the opening.** Nine of these changes can't safely be undone by starting an older version once somebody has used them. All nine went in on 25 Dec, before the opening, so nobody has used them yet.
 `docs/deploy/bad-days.md` names the oldest version that may still be started again. A trial that day started an older version on each one's data, and this is what went wrong:
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 43 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 45 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -156,6 +156,8 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D113 | "Your next payouts go to the new account." Say "withdrawals", as the rest of the coach app does? | Yes |
 | D114 | "Hi Tan" for Tan Wei Ming. Which name does HiCoach say? | The whole name, except in reviews and on a locked phone |
 | D115 | Two short sentences before somebody books for the first time? | Both |
+| D116 | A coach accepts four lessons one after another. One message for all four? | Yes, for those accepted within 5 minutes |
+| D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
 
@@ -3840,6 +3842,25 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   The page also says how to undo it: empty the box and press Save.
 - **S634. The first version in the stores is called 2.0.1** (#2015). The test build on your phones is 2.0.0, and two builds with one name can't be told apart, so your phones would never have been asked to update. If another test build is
   made first, that one is 2.0.1 and the stores' is 2.0.2.
+- **S635. One week of a weekly lesson lost** (#2027). The message said that Thursday's lesson is cancelled, and nothing of the other Thursdays. It now ends "The other Thursdays stay booked. Add a new card so they can go ahead."
+  In Lesson history such a lesson reads "Cancelled. Your payment couldn't be held", so that it doesn't look like money still owed.
+- **S636. Two people with the same name** (#1976, #2008). Where a coach picks somebody, and among the top students, each of the two rows says when their last lesson was. Lists of 50 people say that there are more, and to search by name.
+- **S637. Two children whose names begin alike** (#1959). Messages say the whole name: "Tan Wei Ming's lesson", not "Tan's lesson". A child with the parent's name is never "you".
+- **S638. A name that starts with an emoji** (#1962). "👧 Mia" is called "Mia".
+- **S639. A coach's long note on a lesson's card** (#1977) stops after three lines. The lesson's page has all of it.
+- **S640. "Pay now" pressed on two screens at once** (#2004, #2017). The card is charged once. The other screen says "That payment may or may not have gone through. Look at Your card in a minute before you try again." It said that the payment didn't go through.
+- **S641. A holiday that touches many students** (#2007). With more than 6 names, the page names five "and 15 more", and a tap shows all.
+- **S642. A lesson whose student has no card** (#2009). The coach reads "S$80 to pay", no longer "S$80 on Grace's card". No amount changes.
+- **S643. A withdrawal sent before the coach changed the bank account** (#2018) says which account it goes to: "On its way to your DBS / POSB account ending 4321".
+- **S644. For people who listen to the pages** (#2020). A chat message that went is said, "Sent". On Android a page's name is said as it opens, and arrows say which month or week they went to.
+- **S645. Inviting a student** (#2021). The step is done once the message is sent, not when the student is added. Until then it says "1 student added, not sent yet".
+- **S646. Who books the court** (#2022). When nobody has said, "Edit details" picks neither and says "Not decided yet." It showed "You", and saving changed nothing.
+- **S647. An email that waited while something changed** (#2023). It goes to the people who are the child's parents, or pay, when it leaves. If part of it is old by then, it says what is new.
+- **S648. Limits that stop misuse** (#2024). A coach can ask for places 100 times a minute and 1,500 times a day, far more than anybody needs. A link that stops reminders works as long as the account keeps the email address it was sent to.
+  Somebody who types their old password as the new one has used one of the emailed code's five tries.
+- **S649. One name for one thing** (#2025). Credit is said in credits everywhere, a lesson the weather ended is "Cancelled for weather" or "Cancelled or stopped by weather", and phone messages are "notifications".
+- **S650. A computer whose clock is wrong** (#2035). The coach app in a browser goes by HiCoach's time as well, as it already did on a phone (S575). With the clock a day behind it showed yesterday as "Today".
+- **S651. Away from Singapore** (#2039). HiCoach's times are always Singapore's. A phone or computer that isn't on Singapore's time reads "Times are Singapore time." once near the top of Schedule, the booking page, a lesson, a class and a lesson link. In London "Free to cancel until 7:00 am" could be read as 8 hours later than it is. In Singapore nobody sees it.
 
 ### Seen on 24 Dec, and left for now
 
@@ -3978,7 +3999,8 @@ D64 to D70 are taste again.
 - **D66. "Day off" in the week strip stays small** at large text, because seven days share the width.
 - **D67. After a card is changed, lessons and classes say "your card",** though the old one was charged. Only the Payments page (P48) names it.
 - **D68. The Payments page says "Card" for a package,** and not which card.
-- **D69. The Payments page has no total for each child.**
+- **D69. The Payments page has no total for each child.** A parent with two children adds it up by hand. Recommended: one line under the month's total, "Ella S$150, Max S$320", only when it was for two people or more.
+  A package is said by itself, "Packages S$360", because any of the children can use its credit. No amount changes. Built, waits for your yes: #2028.
 - **D70. "I'm not able to make it" is the only reason** when a coach moves a group class. Recommended: add the court and the weather.
 - **D71. "Sign out" in the staff panel** is at the top right on a laptop, but the last stop with the Tab key. Recommended: leave it.
 - **D72. Two phones of one person book the same hour.** The second reads "Booking sent", not that it was asked already. Recommended: leave it.
@@ -4088,6 +4110,9 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
 - **D115. Two short sentences before somebody books for the first time.** You asked for fewer words on the booking screens on 11 Dec, so this is yours. A new student reads two things late or never. (1) "Lessons are paid with a card issued
   in Singapore." Today they read that only when they add the card, after signing in and picking a time. It would stand on the booking page and on a lesson link, only for somebody who isn't signed in. (2) "If it can't be held, the lesson is
   cancelled." A lesson link says "S$80 is held on your card 6 days before the lesson", and not what happens when the card says no. Recommended: both. Other ways: only the first, or neither. Built, waits for your yes: #2012.
+- **D116. Four lessons accepted, four messages.** Grace asks for four lessons at once. Mia accepts them one after another, as you decided, and Grace gets four notices on her phone, or four emails, that differ only in the date.
+  Recommended: one message for all that the same coach accepts within 5 minutes: "Mia accepted 4 of Ella's lessons", with the four times. She then hears up to 5 minutes later than today. Other way: leave it, and each comes at once.
+  Not built.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.

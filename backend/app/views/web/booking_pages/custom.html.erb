@@ -6,8 +6,8 @@
 <%= render "web/shared/head", back_path: @custom.back_path, back_label: @custom.back_label, title: @custom.title, line: @custom.with_line %>
 
 <div class="web-detail">
-  <%= render "web/shared/singapore_time" %>
   <%= render "refused" %>
+  <%= render "web/shared/singapore_time" %>
 
   <form class="web-sheet web-custom" action="<%= @custom.booking_path %>#book" method="get"
         data-custom-form data-check="<%= @custom.check_path %>">

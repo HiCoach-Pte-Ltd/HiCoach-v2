@@ -220,7 +220,6 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
               ),
             ]
           : [
-              ?singaporeTimeLine(ref),
               if (_refusal case final refusal?) ...[
                 StudentRefusal(refusal.message),
                 if (refusal.webUrl case final url?)
@@ -229,6 +228,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                     child: Text(fixButtonFor(url, code: refusal.code)),
                   ),
               ],
+              ?singaporeTimeLine(ref),
               for (final line in page.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
               for (final report in page.takeBackNoShow)
