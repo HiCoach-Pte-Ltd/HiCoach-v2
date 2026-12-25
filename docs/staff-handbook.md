@@ -208,7 +208,7 @@ is safe: it stays on this list, not in the coach's wallet.
 **The coach has already heard** "Withdrawal not paid", with a line asking them to check their bank account.
 
 - If the row says **"The coach hasn't changed their bank account since, so it may fail again."**, write to them in
-  WhatsApp. They correct it in the app, Settings, "Bank account". The account number is with Airwallex, and you can't see
+  WhatsApp ("Open WhatsApp" beside it). They correct it in the app, in Wallet or Settings, "Bank account". The account number is with Airwallex, and you can't see
   or change it. Never ask for it in a chat.
   "Send again now" is there already. Don't press it while that line is there: it goes to the same account.
 - While that line is there, "Approve and send" sends this one again too, with the rest of the list. "Hold back" keeps it out until
