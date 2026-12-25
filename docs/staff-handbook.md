@@ -150,7 +150,7 @@ that question before you press OK.
 | Waiting for HiCoach's approval | Its Sunday has passed and nobody approved it. Open **Payouts** and deal with it: see [the payouts](#2-it-is-sunday-the-payouts). |
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
-| Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back | Nothing. What came off the wallet took all of it, so nothing is left to send. Their bank account isn't the reason. |
+| Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back | Nothing to send: what came off the wallet took all of it. Payouts, under "Lately", says why the bank refused it. If that was the bank account, ask them to correct it in Settings before they withdraw again. |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
 | Paid on Sun 20 Dec | Ask the coach to look at the bank account named near the top of their page. If the money isn't there after a few days, give Joshua the "Airwallex's id" from Payouts. |
 

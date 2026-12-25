@@ -47,7 +47,7 @@ and something serious is wrong".
   after, open Payouts and Unpaid. Both should look like any other day.
 - **If it lasts past a deadline.** A lesson whose card should be held by then isn't cancelled: HiCoach tries until 12 hours before it, and
   then asks the coach whether to teach it. A place in a class is given up at 7 pm the night before, or 12 hours before the class.
-  With many waiting, each of these can come up to 25 minutes later.
+  With many waiting, each of these can come half an hour later, or more.
   Everyone is told that HiCoach couldn't reach the bank and that nothing is wrong with the card. It never ends a weekly lesson.
 
 ## The jobs stop
