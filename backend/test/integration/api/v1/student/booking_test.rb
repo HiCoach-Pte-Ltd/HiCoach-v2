@@ -507,6 +507,9 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_equal [ "2 lessons", "Make this a weekly lesson?", details.dig("weekly", "lines"), "Just these lessons" ],
                    [ same["title"], *same["weekly"].values_at("question", "lines", "no_label") ]
 
+      later = ask("/details", params: { times: [ "2026-12-23T07:00:00+08:00" ] })
+      assert_equal "Daniel has to accept first. S$80 is paid by card. #{FREE}", later["money_line"], "held 6 days before it"
+
       weekly = ask("/details", params: { times: [ WEDNESDAY ], repeat: true })
       assert_equal [ "Daniel has to accept first. #{FREE}", nil ], weekly.values_at("money_line", "weekly")
       assert_nil ask("/details", params: { day: "2026-12-16", starts: "07:00", minutes: "75" })["weekly"], "a custom time is never weekly"
@@ -693,7 +696,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil ask.fetch("promo"), "no code of Daniel's"
     code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     assert_equal({ "row" => "Promo code", "unset" => "Add", "label" => "Promo code",
-                   "hint" => "What it takes off shows above the button once you pick a time.", "max" => 40 }, ask["promo"])
+                   "hint" => "What it takes off shows above the button.", "max" => 40 }, ask["promo"])
     code.update!(stopped_at: Time.current)
     assert_nil ask.fetch("promo"), "a stopped code"
   end

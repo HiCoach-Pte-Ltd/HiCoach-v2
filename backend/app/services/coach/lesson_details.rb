@@ -451,6 +451,7 @@ module Coach
     def charge_words(cancellation)
       payer = @payment.payer_first_name
       return "Counts as #{payer}'s late cancellation." if cancellation.charged?
+      return Copy.old_app_money_back_to(payer) if @lesson.old_app_money_back?
 
       "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
     end

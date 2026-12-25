@@ -61,26 +61,65 @@ module Packages
     GIVE_UP_AFTER = 2.days
     # How long a payment that went through without the student being told answers their next press for the package.
     UNTOLD_FOR = 1.day
-    # How long after a payment the same package isn't sold to them again: their phone may never have shown the first one.
-    AGAIN_AFTER = 10.minutes
+    # How long after a payment, by hand or by its renewal, they "just" bought the package (just_paid).
+    JUST = 10.minutes
+    # The refusal that asks first, "Buy another?" (ask_first).
+    HAVE_SOME = "package_have_some".freeze
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
 
     # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
-    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil)
+    # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
+    # (ask_first); nil from any other press. latest_purchase: which was their newest purchase of the package as
+    # the page they pressed on was drawn, or as they were asked (Buy.latest_purchase).
+    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, have_minutes: nil, latest_purchase: nil)
       @link = link
       @user = user
       @now = now
       @auto_renew = auto_renew
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
+      @have = have_minutes.to_s[/\A\d+\z/]&.to_i
+      @latest = latest_purchase.to_s.presence
     end
+
+    # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
+    # page which says so differs from a press that says nothing.
+    def self.latest_purchase(package, payer) = newest_first(package, payer).first&.id || "none"
+    def self.newest_first(package, payer)
+      PackagePurchase.paid.where(package: package, payer: payer).order(paid_at: :desc, created_at: :desc, id: :desc)
+    end
+
+    # Their newest purchase whose money hasn't gone back, when lessons use all of its credit; else nil.
+    def self.all_booked(package, payer)
+      newest_first(package, payer).find { money_kept?(_1) }.then { _1 if _1&.credit_batch&.left_minutes == 0 }
+    end
+
+    # What they paid for the package in the last minutes, by hand or by its renewal, and whose money hasn't gone back.
+    # Their phone may never have shown it (M219), and the page they press on can be older than the renewal (M256), so
+    # they are asked. Not one that came to renew and whose renewal isn't paid, nor another one's renewal on the link sent
+    # for such a renewal: HiCoach may then have sent them this link itself, to approve or to buy again.
+    def self.just_paid(link, payer, now:)
+      recent = newest_first(link.package, payer).where(paid_at: (now - JUST)..)
+      recent = recent.where(renewed_at: nil).or(recent.where(id: PackagePurchase.paid.where(payer: payer).where.not(renewed_from_id: nil).select(:renewed_from_id)))
+      recent = recent.where(renewed_from_id: nil) if sent_for_a_renewal?(link, payer)
+      recent.find { money_kept?(_1) }
+    end
+
+    # Whether HiCoach sent them this link for a renewal that didn't go ahead, to approve it or buy it again, and that
+    # package still hasn't renewed. They can have the package twice, and the other one renewed.
+    def self.sent_for_a_renewal?(link, payer)
+      told = Notification.where(user: payer, kind: Renew::NOT_RENEWED).find_by("data ->> 'link_url' = ?", link.url)
+      told.present? && PackagePurchase.paid.where(renewed_from_id: told.data["purchase_id"]).none?
+    end
+
+    def self.money_kept?(paid) = paid.card_refunds.none? && paid.card_disputes.none?(&:money_taken?)
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_just_bought, package_card_needed, package_card_declined, package_card_changed, package_needs_approval,
+    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_have_some, package_card_needed, package_card_declined, package_card_changed, package_needs_approval,
     # card_hold_unavailable, package_price_changed, package_still_checked, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -440,7 +479,7 @@ module Packages
       end
     end
 
-    private_class_method :given_up?, :ask, :take, :card_taken?, :taken, :send_back, :stands_in_for_renewal, :tell_let_go
+    private_class_method :sent_for_a_renewal?, :given_up?, :ask, :take, :card_taken?, :taken, :send_back, :stands_in_for_renewal, :tell_let_go
 
     private
 
@@ -481,19 +520,30 @@ module Packages
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse_renewing
-      refuse_just_bought if Payments.on?
+      return unless Payments.on?
+
+      ask_first
     end
 
-    # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on
-    # its way to their phone, so nobody can tell this press from one for a second package: it waits (AGAIN_AFTER). Not when
-    # that package came to renew and the renewal isn't paid: HiCoach may then have sent them this link itself, to approve
-    # or to buy again.
-    def refuse_just_bought
-      renewed = PackagePurchase.paid.where(payer: @user).where.not(renewed_from_id: nil).select(:renewed_from_id)
-      recent = by_hand.paid.where(paid_at: (@now - AGAIN_AFTER)..)
-      paid = standing(recent.where(renewed_at: nil).or(recent.where(id: renewed))) or return
-      raise ::Requests::Refused.new("package_just_bought", Copy.package_just_bought(
-        paid.paid_at, again_at: paid.paid_at + AGAIN_AFTER, credit_left: paid.credit_batch.left_minutes.positive?))
+    # Asked before they pay for another of the same package: one they just bought (just_paid), one they still have credit
+    # of (Joshua, M257), or one whose credit lessons use all of, bought or renewed since the page was opened (M258). "Buy
+    # another" sends back how much they were told they have and which purchase was their newest: with more than that by
+    # now, because a lesson was cancelled meanwhile, or a newer purchase, they are asked again. So one yes never buys twice.
+    def ask_first
+      left = Credits.package_balance(@link.package, @user, now: @now)
+      newest = self.class.latest_purchase(@link.package, @user)
+      return if @have && left.minutes <= @have && @latest == newest
+
+      question =
+        if (just = self.class.just_paid(@link, @user, now: @now))
+          Copy.package_just_bought(just, left: left.minutes)
+        elsif left.minutes.positive?
+          Copy.package_have_some(left, now: @now)
+        # Not on a page opened since, nor by a build that doesn't say.
+        elsif @latest && @latest != newest && (paid = self.class.all_booked(@link.package, @user)) && paid.id != @latest
+          Copy.package_all_booked(paid, now: @now)
+        end
+      raise ::Requests::Refused.new(HAVE_SOME, question) if question
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.
@@ -515,7 +565,7 @@ module Packages
     end
 
     # The newest of these whose money hasn't gone back since.
-    def standing(paid) = paid.order(paid_at: :desc).find { _1.card_refunds.none? && _1.card_disputes.none?(&:money_taken?) }
+    def standing(paid) = paid.order(paid_at: :desc).find { self.class.money_kept?(_1) }
 
     # A package they paid for through another link becomes what was bought through this one, so the page they are on says
     # so, and the other link can be bought through again. Nil when this link can't be bought through.

@@ -153,7 +153,7 @@ module GroupClasses
 
     # The same change again starts with the class it was planned for, also when that is sooner than the earliest day by now.
     def same_start?
-      asked, planned_for = [ asked_day, planned[:next_on] ].map { @series.first_class_from(_1) }
+      asked, planned_for = @series.next_class_from(asked_day), planned[:next_on]
       asked == planned_for || (asked_day <= earliest && planned_for < asked)
     end
 
@@ -165,12 +165,14 @@ module GroupClasses
       refuse_day
     end
 
+    # The day of the first class it is for, which is the day everyone reads. A week that comes back before it, as when the
+    # coach takes a holiday back, keeps the price and place they were told.
     def read_day
-      date = asked_day
-      refuse_day if date < earliest
+      refuse_day if asked_day < earliest
 
-      refuse("class_change_too_late") if @series.last_class_on && @series.first_class_from(date) > @series.last_class_on
-      date
+      first = @series.next_class_from(asked_day)
+      refuse("class_change_too_late") if @series.last_class_on && first > @series.last_class_on
+      first
     end
 
     def refuse_day = raise(Requests::Refused.new("rise_date", Copy.rise_date(earliest)))

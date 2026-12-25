@@ -636,6 +636,31 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not css_select("input[name=repeat]").sole.key?("checked"), "only the page after the refusal keeps them"
   end
 
+  test "while HiCoach is closed nothing is booked, and the page comes back with why and what was picked" do
+    coach.update!(custom_times: true)
+    at_sample_time do
+      sign_in_as_lisa
+      pause = Pause.create!(reason: "A fault", started_at: Time.current)
+      picked = { times: [ "2026-12-16T07:30:00+08:00" ], length: "90", title: "Volleys" }
+      assert_no_difference "Lesson.count" do
+        post "#{PAGE}/book", params: picked
+        assert_redirected_to "#{PAGE}?length=90"
+        follow_redirect!
+        assert_equal Paused::LINE, css_select("[role=alert]").sole.text
+        assert css_select("input[value='2026-12-16T07:30:00+08:00']").sole.key?("checked")
+        assert_equal "Volleys", css_select("input[name=title]").sole["value"]
+
+        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "17:00", minutes: "75", title: "Volleys" }
+        follow_redirect!
+        assert_equal Paused::LINE, css_select("[role=alert]").sole.text
+        assert_equal "Volleys", css_select("input[name=title]").sole["value"]
+      end
+
+      pause.update!(ended_at: Time.current)
+      assert_difference("Lesson.count") { post "#{PAGE}/book", params: picked }
+    end
+  end
+
   test "a time Lisa has asked for already is marked, can't be picked again and is never suggested" do
     asked = "2026-12-16T18:00:00+08:00"
     at_sample_time do

@@ -4,7 +4,7 @@
     "label": "Charge S$30 for the distance",
     "line": "This place has a S$30 distance charge.",
     "on_line": "Someone's card was already charged for this lesson, so they keep their price of S$80. Anyone else who accepts pays S$110.",
-    "off_line": "Everyone pays S$80, and you get nothing for the trip."
+    "off_line": "Everyone pays S$80. There is no travel fee for this lesson."
   },
   "seen": "9b3a71f04de8c215"
 }

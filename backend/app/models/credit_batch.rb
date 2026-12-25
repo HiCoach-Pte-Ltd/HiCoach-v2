@@ -57,11 +57,19 @@ class CreditBatch < ApplicationRecord
   # Bought in a package, with a purchase on record.
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
+  # Credit the student had in the old app.
+  def moved? = source == "moved"
+
   # The minutes lessons have reserved or used, and those paid back as money.
   def taken_minutes = booked_minutes + paid_back_minutes
 
   # The minutes lessons hold or have used.
   def booked_minutes = credit_uses.reject(&:returned?).sum(&:minutes)
+
+  # A lesson the coach hasn't accepted yet holds some of it.
+  def waiting_for_coach?
+    credit_uses.where(status: "reserved").joins(:lesson).exists?(lessons: { status: "waiting_for_coach" })
+  end
 
   # The minutes still free to book with.
   def left_minutes

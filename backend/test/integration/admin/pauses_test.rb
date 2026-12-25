@@ -32,6 +32,19 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_equal "HiCoach is open already.", flash[:alert]
   end
 
+  test "an email no account has is named and still let in" do
+    sam = sign_in_approver
+    users(:james_wu).update!(closed_at: Time.current)
+    post "/admin/pauses", params: { reason: "The move", let_in: [ users(:lisa).email.upcase, sam.email, "lissa@example.com", users(:james_wu).email ].join("\n") }
+    get "/admin/pauses"
+    assert_select "#pause-now ~ .admin-note", "No account has lissa@example.com or #{users(:james_wu).email}. Check the spelling, unless they are about to join with it."
+    assert_includes Pause.standing.sole.let_in_emails, "lissa@example.com"
+
+    post "/admin/pauses", params: { reason: "The move", let_in: users(:lisa).email }
+    get "/admin/pauses"
+    assert_select "#pause-now ~ .admin-note", 0
+  end
+
   test "whoever stops the cards is told first how many lessons that leaves waiting" do
     give_card(users(:sarah_koh))
     booked = ->(at) { create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 1.hour) }
