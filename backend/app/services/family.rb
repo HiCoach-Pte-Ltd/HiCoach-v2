@@ -36,6 +36,23 @@ module Family
     raise NotTheirs, Copy.not_parent(record.learner.name) unless member?(user, record)
   end
 
+  # What words to the login call one of its family: the first name, "Chloe". The whole name when the login or another
+  # of its children has the same first word in theirs: with "Tan Wei Ming" and "Tan Wei Ling", "Tan's lesson" could be
+  # either's.
+  def self.first_name(name, user)
+    first = Copy.first_name(name)
+    others = [ user.name, *child_names(user) ] - [ name ]
+    others.any? { Copy.first_name(_1) == first } ? name : first
+  end
+
+  # Whether a notice that kept only the name is about the login itself. Not when a child of theirs has the same name:
+  # it is then said by name, which is right for either.
+  def self.own_name?(name, user) = name == user.name && child_names(user).exclude?(name)
+
+  # Read once for each login loaded, as a page of notices asks for every row (NoticeList::PRELOAD).
+  def self.child_names(user) = user.guardian_links.map(&:learner).reject(&:user_id).map(&:name)
+  private_class_method :child_names
+
   # The other parent, who pays for it, when the login doesn't; nil when the login pays.
   def self.payer_for(user, record)
     record.payer if record.payer_id && record.payer_id != user.id

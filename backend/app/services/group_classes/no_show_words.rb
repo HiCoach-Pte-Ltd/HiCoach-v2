@@ -53,12 +53,12 @@ module GroupClasses
     # How the report stands, for this login; nil for one taken back, and once HiCoach decided against how it was
     # answered: the disagreement says it (Disagreements::ClassPage). Once any student's is accepted, that is said.
     def student_line(user)
-      return "#{coach} didn't show up#{" for #{student}" unless own?(user)}, so #{nothing_charged(user)}." if @place.missed_by_coach?
+      return "#{coach} didn't show up#{" for #{child(user)}" unless own?(user)}, so #{nothing_charged(user)}." if @place.missed_by_coach?
 
       case @report&.status
       when "waiting"
         who = @report.reported_by_id == user.id ? "You" : reporter
-        "#{who} reported that #{coach} didn't show up#{" for #{student}" unless own?(user)}. #{coach} can answer until #{@report.answer_by_words}. " \
+        "#{who} reported that #{coach} didn't show up#{" for #{child(user)}" unless own?(user)}. #{coach} can answer until #{@report.answer_by_words}. " \
           "If #{coach} doesn't, #{@place.monthly || free? ? nothing_charged(user) : 'nobody pays for this class'}."
       when "declined"
         return if @place.disagreement&.refunded?
@@ -101,7 +101,7 @@ module GroupClasses
     def self.wrong_line = "If that's not right, write to #{Emails::HELP}."
 
     # "your", or "Chloe's".
-    def whose(user) = own?(user) ? "your" : "#{student}'s"
+    def whose(user) = own?(user) ? "your" : "#{child(user)}'s"
 
     private
 
@@ -112,6 +112,7 @@ module GroupClasses
     def free? = !@place.monthly && Price.final_cents(@class).zero?
     def own?(user) = @place.learner.user_id == user.id
     def student = Copy.first_name(@place.learner.name)
+    def child(user) = Family.first_name(@place.learner.name, user)
     def reporter = Copy.first_name(@report.reported_by.name)
     def coach = Copy.first_name(@class.coach_profile.user.name)
 

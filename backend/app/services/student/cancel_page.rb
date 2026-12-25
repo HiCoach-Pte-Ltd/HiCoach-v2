@@ -47,7 +47,7 @@ module Student
     def intro_lines
       return [ cost_line(@lesson), free_until_line ].compact unless all_later?
 
-      whose = @user.nil? || @lesson.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      whose = @user.nil? || @lesson.learner.user_id == @user.id ? "Your" : "#{Family.first_name(@lesson.learner.name, @user)}'s"
       [ "#{whose} #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
     end
 

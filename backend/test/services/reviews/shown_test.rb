@@ -33,6 +33,8 @@ class Reviews::ShownTest < ActiveSupport::TestCase
 
   test "a name of one word stays as it is, and of three words is the first and the last's letter" do
     assert_equal [ "Lisa M.", "Mary T.", "Priya", "" ], [ "Lisa Moh", "Mary Ann Tan", " Priya ", "" ].map { Reviews::Shown.author(_1) }
+    # A Tamil letter keeps its vowel sign.
+    assert_equal "கார்த்திகேயன் சு.", Reviews::Shown.author("கார்த்திகேயன் சுப்பிரமணியம்")
   end
 
   test "one word that isn't only letters, as the start of an email can be, is its first letter" do

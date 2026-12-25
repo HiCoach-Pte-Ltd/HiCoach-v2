@@ -40,7 +40,9 @@ module Coach
     # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
     # earlier: Payments::TakenEarly.earlier_line, said last.
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
-    # six more states, and card_cents is the amount really held, charged or owed:
+    # seven more states, and card_cents is the amount really held, charged or owed:
+    # - to_pay:      "S$80 to pay", "1 h of credit reserved, S$40 to pay": there is no saved card to name, and the note says
+    #                what happens without one
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
     #                (the hold's own amount: more than the card's part when credit came after it,
     #                and the note then says what is taken: payment_note, :held_more)
@@ -65,6 +67,7 @@ module Coach
       case state
       when :waiting then [ ("#{credits} once #{payer} accepts" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
+      when :to_pay then reserved_line(credits, "#{card} to pay", card, payer, payment.credit_minutes)
       when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
       when :taken then paid_line(reserved_line(credits, "#{card} charged to #{payer}'s card", card, payer, payment.credit_minutes), nil, given, earlier)
       when :taken_waiting then paid_line(("#{credits} once #{payer} accepts" if credits), "#{card} charged to #{payer}'s card", given, earlier)
@@ -236,7 +239,7 @@ module Coach
                      "This one is #{Copy.day(lesson.starts_at)}.")
     end
 
-    # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
+    # What a reschedule request covers: one series lesson ("This lesson only.", "The weekly lesson stays on
     # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
     # weeks: Sat 12 Dec – Sat 2 Jan.", the days of the pattern, which moving one lesson doesn't change) or
     # this and all future lessons, then the weeks it skips. Last, while it waits for the
@@ -249,7 +252,7 @@ module Coach
         case request.scope
         when "until" then [ "These weeks: #{Copy.day(pattern)} – #{Copy.day(RescheduleLines.week_start(lesson, request.until_on))}." ]
         when "all_later" then [ RescheduleLines::ALL_LATER ]
-        else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
+        else pattern ? [ "This lesson only.", "The weekly lesson stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end
       lines = [ *lines, skipped(request), note(request) ].compact
       lines << offered_line(request, payment) if waiting_for_student && request.several_times?

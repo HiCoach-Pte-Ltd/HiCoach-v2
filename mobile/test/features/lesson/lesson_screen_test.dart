@@ -28,12 +28,12 @@ Map<String, dynamic> rescheduleJson(String status, {String by = 'coach'}) => {
   'lines': status == 'waiting'
       ? [
           'This lesson only.',
-          'The series stays on Saturdays.',
+          'The weekly lesson stays on Saturdays.',
           'Sat 12 Dec, 11:00 am stands until Lisa answers.',
           "If Lisa declines or doesn't answer in time, the lesson goes ahead "
               'as booked. If Lisa accepts, the reserved credit moves with it.',
         ]
-      : ['This lesson only.', 'The series stays on Saturdays.'],
+      : ['This lesson only.', 'The weekly lesson stays on Saturdays.'],
 };
 
 void waiting(Map<String, dynamic> j, {String by = 'coach'}) {
@@ -337,7 +337,7 @@ void main() {
     expect(find.text('Moved from Sat 12 Dec, 11:00 am'), findsOneWidget);
     expect(find.text('What changed'), findsOneWidget);
     expect(find.text('This lesson only.'), findsOneWidget);
-    expect(find.text('The series stays on Saturdays.'), findsOneWidget);
+    expect(find.text('The weekly lesson stays on Saturdays.'), findsOneWidget);
     expect(find.text('Reschedule requested'), findsNothing);
     expect(find.text('Confirmed'), findsOneWidget);
   });

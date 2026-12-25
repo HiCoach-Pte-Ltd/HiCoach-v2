@@ -429,6 +429,17 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a place in this week's class isn't said to overlap with the class" do
+    first = make_class(repeats: true)
+    GroupClasses::TakePlaces.call([ learners(:chloe) ], payer: users(:lisa), classes: [ first ], now: now)
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get "/g/#{first.group_class_series.display_code}"
+      assert_includes response.body, "Joining gives you a place in the class every week."
+      assert_not_includes response.body, "This class overlaps with"
+    end
+  end
+
   test "one week's place in a weekly class has its own page, where it can be cancelled" do
     first = make_class(repeats: true, capacity: 2)
     series = first.group_class_series
@@ -458,9 +469,11 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       # The link in the email about that week, opened later.
       get week_path
       assert_select ".web-notice", text: gone
-      get "#{weekly_path}?week=nonsense"
-      assert_response :ok
-      assert_select ".web-notice", count: 0
+      [ "nonsense", "9" * 200 ].each do |week|
+        get weekly_path, params: { week: week }
+        assert_response :ok
+        assert_select ".web-notice", count: 0
+      end
     end
   end
 
@@ -518,6 +531,41 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal 0, GroupClassPlace.confirmed.where(learner: chloe).count
     assert_equal [ "cancelled" ], series.members.pluck(:status)
     assert_equal 2, Notification.where(user: users(:daniel), kind: "class_left").count
+  end
+
+  # Lisa's two children in one class: each has their own "Cancel" button, and both start with "Tan".
+  def two_named_tan
+    ling = Learner.create!(name: "Tan Wei Ling")
+    GuardianLink.create!(parent: users(:lisa), learner: ling)
+    learners(:chloe).update!(name: "Tan Wei Ming")
+    { "Tan Wei Ming" => learners(:chloe), "Tan Wei Ling" => ling }
+  end
+
+  test "with two children called Tan in a class, each button and question says which one it cancels" do
+    children = two_named_tan
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: children.keys }
+      get path
+      children.each do |name, child|
+        assert_select "button[popovertarget=?]", "leave-#{child.id}", text: "Cancel #{name}'s place"
+        assert_select "#leave-#{child.id} h2", text: "Cancel #{name}'s place in this class?"
+      end
+    end
+  end
+
+  test "a weekly class with two children called Tan asks which one's place it cancels" do
+    children = two_named_tan
+    weekly_path = "/g/#{make_class(repeats: true).group_class_series.display_code}"
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: weekly_path }
+      post "#{weekly_path}/join", params: { child_names: children.keys }
+      get weekly_path
+      children.each do |name, child|
+        assert_select "button[popovertarget=?]", "leave-#{child.id}", text: "Cancel #{name}'s place"
+        assert_select "#leave-#{child.id} h2", text: "Do you want to cancel just this class for #{name}, or the entire series?"
+      end
+    end
   end
 
   test "a one-off class asks once; cancelling without signing in, or a place that isn't yours, changes nothing" do

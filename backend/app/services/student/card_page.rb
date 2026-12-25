@@ -99,7 +99,8 @@ module Student
 
       waiting = charges.reject(&:paid?).find { _1.subject.card_payments.exists?(status: "needs_action") }
       return Paid.new(approve: waiting.subject, notice: nil, refusal: nil) if waiting
-      return Paid.new(approve: nil, notice: nil, refusal: "payment_not_taken") unless charges.all?(&:paid?)
+      unpaid = charges.reject(&:paid?)
+      return Paid.new(approve: nil, notice: nil, refusal: unpaid.all? { let_go?(_1, now) } ? "payment_let_go" : "payment_not_taken") if unpaid.any?
 
       taken = charges.sum { _1.subject.card_payments.where(status: "charged").sum(:charged_cents) }
       Paid.new(approve: nil, notice: paid_line(taken), refusal: nil)
@@ -107,6 +108,14 @@ module Student
       Rails.logger.warn("Card page: #{e.message}")
       Paid.new(approve: nil, notice: nil, refusal: "payment_not_taken")
     end
+
+    # Whether the payment this press started was let go and not refused: Pay now pressed on another screen at the same
+    # moment lets it go and starts its own, which can still go either way.
+    def self.let_go?(charge, now)
+      tried = charge.subject.card_payments.where(created_at: now..).order(:created_at).last
+      tried.present? && tried.status != "failed"
+    end
+    private_class_method :let_go?
 
     # What Home says about it: {title: "S$80 to pay", line:, button:}; nil with nothing owed, and while payments
     # are off, when nobody is kept from booking (BookingPage).

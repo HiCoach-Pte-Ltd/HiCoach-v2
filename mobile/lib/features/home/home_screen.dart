@@ -39,6 +39,7 @@ import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart';
+import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
 import '../setup/setup_steps_card.dart';
 import 'earnings_trend.dart';
@@ -977,7 +978,13 @@ class _StudentBar extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
-      label: [placeWords, student.name, amount, ?note].join(', '),
+      label: [
+        placeWords,
+        student.name,
+        ?student.note,
+        amount,
+        ?note,
+      ].join(', '),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -1006,7 +1013,7 @@ class _StudentBar extends StatelessWidget {
                   HcLabelAndValue(
                     label: HcWholeWords(
                       student.name,
-                      maxLines: large ? null : 1,
+                      maxLines: large ? null : 2,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
                     value: HcWholeWords(
@@ -1015,6 +1022,11 @@ class _StudentBar extends StatelessWidget {
                           .copyWith(color: c.ink),
                     ),
                   ),
+                  if (student.note != null)
+                    Text(
+                      student.note!,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
                   if (note != null)
                     Text(
                       note!,
@@ -1123,19 +1135,24 @@ class _Section extends StatelessWidget {
 
 /// "Get set up" on Home while the set-up path isn't complete (design
 /// Home-new-coach): the count, the bar and the next step to tap.
-class _SetupCard extends StatelessWidget {
+class _SetupCard extends ConsumerWidget {
   const _SetupCard({required this.progress});
 
   final SetupProgress progress;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
     padding: const EdgeInsets.only(bottom: HiCoachShape.space20),
-    child: SetupStepsCard(progress: progress, nextOnly: true),
+    child: SetupStepsCard(
+      progress: progress,
+      nextOnly: true,
+      next: progress.nextAfter(ref.watch(skippedStepsProvider)),
+      onSkipped: ref.read(skippedStepsProvider.notifier).add,
+    ),
   );
 }
 
-class _Today extends StatelessWidget {
+class _Today extends ConsumerWidget {
   const _Today({
     required this.lessons,
     required this.groupClasses,
@@ -1166,7 +1183,7 @@ class _Today extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
@@ -1245,8 +1262,11 @@ class _Today extends StatelessWidget {
             title: toBook.title,
             text: '',
             actionLabel: setupStepAction(toBook.step),
-            onAction: () =>
-                context.push(setupStepRoute(toBook.step) ?? Routes.setup),
+            onAction: () => openSetupStep(
+              context,
+              toBook.step,
+              onSkipped: ref.read(skippedStepsProvider.notifier).add,
+            ),
           )
         else if (items.isEmpty)
           HcEmptyStateCard(

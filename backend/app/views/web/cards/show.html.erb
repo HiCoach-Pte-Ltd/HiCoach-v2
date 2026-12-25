@@ -5,7 +5,8 @@
     person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
     the button that opens Airwallex's card form. @asking (Web::BookingPagesController#ask_for_card): a request
     for lessons that waits for a card. The page says what it asks for and what it holds, opens the card form by
-    itself, and sends the request once the card is saved. %>
+    itself, and sends the request once the card is saved. @opens_form: a lesson, class or package link sent them here,
+    so the form opens by itself too, and the link's own page has Accept, Join or Buy once the card is saved. %>
 <%= render "web/shared/head", title: Student::CardPage::TITLE, sheet: false,
       **(current_user ? { back_path: @return_to || "/account", back_label: Student::CardPage.back_label(@return_to) } : {}) %>
 
@@ -93,7 +94,7 @@
       <noscript><p class="web-hint"><%= Student::CardPage::NO_SCRIPT %></p></noscript>
       <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start" hidden
               data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
-              data-path="/account/card" data-return="<%= @return_to %>" data-shown-cents="<%= @page.shown_cents %>"><%= @page.add_button %></button>
+              data-path="/account/card" data-return="<%= @return_to %>" data-shown-cents="<%= @page.shown_cents %>"<%= " data-opens" if @opens_form %>><%= @page.add_button %></button>
     <% end %>
     <p class="web-hint"><%= @page.facts_line %></p>
 

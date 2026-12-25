@@ -927,7 +927,7 @@ void main() {
           app.requestsTo('GET', '/api/v1/coach/lesson_links/check').length;
       final before = checks();
       await tapText(t, 'Pick where your trips start');
-      expect(find.text('Distance surcharges'), findsWidgets);
+      expect(find.text('Distance charge'), findsWidgets);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(checks(), greaterThan(before));

@@ -3,7 +3,7 @@
     can't show), so a page never shows a broken picture. large: the booking page's bigger circle. The CSS
     sets the size; width and height only keep its square before the photo arrives. %>
 <% size = local_assigns[:large] ? " web-avatar-large" : "" %>
-<span class="web-avatar<%= size %> web-avatar-initial" aria-hidden="true"<%= " hidden" if photo.present? %>><%= name.first %></span>
+<span class="web-avatar<%= size %> web-avatar-initial" aria-hidden="true"<%= " hidden" if photo.present? %>><%= Copy.initial(name) %></span>
 <% if photo.present? %>
   <img class="web-avatar<%= size %>" src="<%= photo %>" alt="" width="88" height="88" referrerpolicy="no-referrer"
        onerror="this.hidden = true; this.previousElementSibling.hidden = false">

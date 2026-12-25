@@ -76,6 +76,7 @@ the live database (`live.md`, step 8) and repairs those. Go back only when the d
 | A card was held | It is held a second time. The first hold stays until the bank drops it, about 7 days |
 | A payout was sent | It is on the Payouts page again. Approved again, the coach is paid **twice** |
 | A lesson was cancelled | It is booked again, and charged when it ends |
+| Money went back to a student: a coach was removed, say | The coach and the packages are there again. The student has the money **and** the credit |
 | A lesson or a class was booked | It is gone. The coach may come and the student not, or two people get the same hour |
 | A card was changed | HiCoach has the old one. The lesson can be cancelled because that card doesn't work |
 | A coach changed their bank account | HiCoach has the old one, which Airwallex was told to delete. The payout most likely fails **(not checked)** |
@@ -84,8 +85,8 @@ the live database (`live.md`, step 8) and repairs those. Go back only when the d
 | Chats, reviews, notes, photos added | Gone |
 | Emails and notices that waited at that time | They go out a second time |
 
-Two things go right by themselves: a hold from before that time that was charged in the lost hours counts as paid, once. And money given back to a
-card in the lost hours isn't sent again: the page says how much already went back.
+Two things go right by themselves: a hold from before that time that was charged in the lost hours counts as paid, once. And money given back in
+the lost hours isn't sent a second time, whatever you press: HiCoach asks Airwallex first, and says how much already went back.
 
 **What you do, in this order.** The jobs stay off until step 9.
 
@@ -136,13 +137,25 @@ card in the lost hours isn't sent again: the page says how much already went bac
    - `HOLD BACK`: in the admin panel, **Payouts → Hold back**, **every** payout to that coach, whatever the amount, with the reason "Sent already" and the transfer's id.
      A bigger one has the same money in it. If none is on the page yet, look again before you approve anything. Release none until Claude has entered the sent
      one in HiCoach. Until then that coach's wallet says that the money is still to come.
+   - `MAKE KNOWN`: a student got money back, and HiCoach doesn't know it. Do nothing in Airwallex. Do it in the admin panel **now**, before you tell people:
+     until then the student can use the credit that was paid back. Ask Claude why each one went back: the damaged database still says it.
+
+     | Why it went back | What you do |
+     |---|---|
+     | A coach was removed | Remove the coach again. It is safe: the money isn't sent twice. Once the jobs are on, each student's refund "didn't go through". Never send it again. After half an hour: **Disagreements → Settled another way?**, "Went back in the lost hours", **Yes, HiCoach paid it** |
+     | You decided a disagreement, and the line says "for a package" | First remove the coach again, or switch the coach off again, as it was. Then decide the same as the first time, and settle the refund as above |
+     | You decided any other disagreement | The line says "HiCoach hasn't charged it here yet"? **Wait until the jobs have**, or HiCoach pays for it. Then, on **Disagreements**, choose **Leave it as it is**, and the same one who pays as the first time. Not there any more? The student or the coach can send it again within 48 hours of the lesson's end. After that, tell Claude |
+     | HiCoach gave it back by itself (a distance charge, say), or you had sent a failed one again | Wait until the jobs are on. If it then "didn't go through" on Disagreements, settle it as above. If it doesn't come, tell Claude |
+     | Anything else | Tell Claude, who writes it down |
+
+     One that you did again leaves the list. One that waits for the jobs stays, and so does one that came to another amount this time. They don't stop you.
 
    Then run step 6 again, until it says "Nothing is left" or "The payments are right". **One that is forgotten is charged twice.**
 8. **Tell people**, with the text below. Give them some hours to do again what is lost, cancelled lessons above all.
 9. **Run step 6 once more, just before the jobs go on.** A payment that somebody had open can finish after the list said "Nothing is left". Put right what it names now.
    Then **switch the jobs `on`**: at most 20 hours after step 1, and before 8 pm if there are classes the next day ("The jobs stop", above).
 10. **The two mornings after**, an "Error report:" says "Airwallex and HiCoach differ" and lists the payments, refunds and payouts of the lost hours. That is right. Send
-    it to Claude, who looks for one that step 6 didn't name. It lists no holds.
+    it to Claude, who looks for one that step 6 didn't name. It writes out 20, and every refund, and counts the rest. It lists no holds.
 
 `bash live.sh check` and Google's alerts still look at the old database, `hicoach-live`. Claude changes them after. Delete the old one only when Claude says so.
 

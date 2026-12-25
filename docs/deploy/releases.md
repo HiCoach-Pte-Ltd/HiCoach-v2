@@ -25,9 +25,13 @@ These rules keep that safe. They come from trying it on 23 Dec 2026: the apps an
    fails, and `LostJobs` runs it once more on the new one.
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
+   An email's arguments count too. The old server may have queued one without the new argument, and then only a default helps: run once
+   more, it fails again. The other way round, an old worker must be able to read what the new server queues, or fail so that `LostJobs`
+   runs it on the new one. No test stops this.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
-7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 and the one
-   after it is 2.0.1, so that "Oldest version allowed" can move the test phones to it.
+7. **Each build handed to people raises the version name** (below), a test build too. The first test build is 2.0.0 (28), and the
+   first store build is 2.0.1, so that "Oldest version allowed" can move the test phones to it. If another test build is made first,
+   that one is 2.0.1 and the store's is 2.0.2. (Recommended: Claude's choice, 25 Dec 2026)
 
 ### Why the old jobs stop first
 
@@ -49,11 +53,22 @@ first ends the first three for good. The old web server still answers for some m
 **After each release, look for a dispute HiCoach doesn't show.** In Airwallex, open the disputes, and compare those of today with **Disputes** in the
 admin panel **(the clicks in Airwallex aren't checked)**. One is missing? Send Claude its id, not the student's name.
 
+### Release at a quiet hour
+
+Press **Live** when few people use HiCoach and no lesson is about to end, late in the evening for example. From the press until the run is
+green, **staff decide no disagreement, give no refund and let nobody off what they owe.** The older server doesn't know what the newer one
+has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the newer one, the older one still took S$80.
+
+Wait until the run is green before you go to bed: a red one can leave the jobs off, and classes the next day need them (`bad-days.md`, "The jobs stop").
+Is something being charged wrongly right now? Don't wait for a quiet hour: do what `bad-days.md` says, at once.
+
+The first live release can't meet this: there is no older v2 server there.
+
 ## Each store release
 
-1. Raise the version name in `mobile/pubspec.yaml`, the part before the `+` (2.0.0, then 2.0.1 or 2.1.0). Codemagic raises only the
+1. Raise the version name in `mobile/pubspec.yaml`, the part before the `+` (2.0.1, then 2.0.2 or 2.1.0). Codemagic raises only the
    build number. "App versions" in the admin panel compares names, so it can't tell two builds of one name apart. The
-   first v2 release is 2.0.0, above v1's 1.1.3 (`joshua-steps.md`, O).
+   first v2 release is 2.0.1, above v1's 1.1.3 (`joshua-steps.md`, O).
 2. Write down the version the build was made from (the 40 letters and numbers of its commit). Going back needs it.
 3. Write the record of what this app reads again, on that commit, once older apps are no longer let in:
    `REMEMBER_RELEASED_APP=1 bin/rails test test/lib/released_app_test.rb`, in `backend/`.
@@ -91,6 +106,21 @@ to open, "done") were only compared by reading the code. Not tried on a phone.
 Ask Claude to run the worlds, each with two new seed numbers: `backend/test/slow/worlds/README.md`. A made-up HiCoach lives
 for weeks, and every cent is compared with what the stand-in for Airwallex took, gave back and sent. It takes about 2 hours
 on Claude's machine and touches nothing outside it.
+
+**Then the old and the new server side by side,** when there is an older one on live. Claude writes the few scripts for it again; they aren't kept here:
+
+1. Run a world for some days with the older version's code, stop it at midnight, and keep what it holds in memory (its people, the clock, the
+   stand-in for Airwallex, the waiting jobs).
+2. Run `bin/rails db:migrate` with the newer code on that same database.
+3. Go on with the newer code, with a second process of the older code on the same database. Both use one clock, one stand-in for Airwallex and
+   one queue. For 4 or 5 days of the world each request goes to one of them at random. The jobs run on the newer one, as on live, and in
+   some runs on both, as on the test site.
+4. Then the newer code alone, until the world's books are compared.
+5. The worlds don't press everything, so also compare by hand: `git diff OLD NEW -- backend/app/jobs backend/app/mailers` for changed
+   arguments, and for each new column, what the older code does without knowing it.
+
+Done on 25 Dec 2026 with 1798b35918 and 46d2639f5c: six worlds, 7,781 requests while both answered, every cent right. Step 5 found what the
+worlds didn't: an email with a new argument, and the S$80 above. Not tried: Google's own switch from one to the other, and real Airwallex.
 
 ## Every press of "Live" is a release, also when you only switch the jobs
 
@@ -157,16 +187,16 @@ The times come from where the last column says. Those marked "not checked" are n
 | When | Who | What | Where the time comes from |
 |---|---|---|---|
 | 0 min | A person writes in, or an "Error report:" email comes | Send Claude the words, the phone and the version (its student or coach page in the admin panel shows the version) | |
-| 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.0: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
+| 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.1: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
 | At once | Claude | Is it the server's answer that the app trips over? Then the server can be repaired alone, and no phone needs an update | |
 | 1 to 2 hours | Claude, then Joshua | A repair on the server: the change and its checks (25 to 35 min), then **Actions → Live** (9 to 30 min on the test site, GitHub's queue included) | Measured on 23 Dec |
-| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
+| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.2), its checks (22 to 32 min), a build on Codemagic (17 to 22 min in December, then up to 30 at Apple), and a try on a real phone from TestFlight | Measured, but the try |
 | The same day | Joshua | Send it to Apple and to Google. **Apple:** also ask for an expedited review, with the steps that show the fault. **Google:** no such request is known (not checked) | |
 | 1 to 2 days | Apple | Half of all apps are reviewed in under 24 hours, 9 in 10 in under 48 | Apple's review page, 23 Dec |
 | Up to 7 days, sometimes longer | Google | Its review | An extract of Google's help, 23 Dec |
 | Then | Joshua | Release to everyone at once, not in steps. On Apple that means no **Phased Release**, which takes 7 days | Apple's help |
 | When it is in the store | Any staff member | Change the line: "Chat works again. Update HiCoach." Phones that update by themselves follow over days; how many was not measured | |
-| Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.1 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |
+| Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.2 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |
 
 **A store can't put the version before back on a phone.** Google can stop a release that is on its way: who has it keeps it, and new
 phones get the one before. **Never do that with the first v2 release:** the one before is the old app, which no longer works after the move.

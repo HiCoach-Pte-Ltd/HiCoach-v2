@@ -296,8 +296,10 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal "17:00", monday.call.starts_to_book.first.first.strftime("%H:%M")
     assert_not outside.call
 
-    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/monday", headers: auth(:new_coach) }
-    assert_response :unprocessable_entity
+    [ "monday", "9" * 200 ].each do |date|
+      at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/#{date}", headers: auth(:new_coach) }
+      assert_response :unprocessable_entity
+    end
   end
 
   test "hours that touch are saved as one, so a lesson across the join can be booked" do
@@ -417,7 +419,8 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
       setup&.values_at("step", "title", "line")
     end
 
-    assert_equal [ "hours", "Set your hours so students can book",
+    # The same first step as "Get set up" beside it.
+    assert_equal [ "sport", "Add your sport so students can book",
                    "Students can't book on this page yet. Still to add: your sport, your rate, and your weekly hours." ], missing.call
 
     put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
@@ -429,6 +432,9 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
 
     tennis.update!(hourly_rate_cents: 8000)
     assert_nil missing.call
+    put_hours(:new_coach, [])
+    assert_equal [ "hours", "Set your hours so students can book", "Students can't book on this page yet. Still to add: your weekly hours." ], missing.call
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
     # A second sport with no rate leaves the first one open to book.
     CoachSport.create!(coach_profile: ben, sport: Sport.create!(name: "Padel"))
     assert_nil missing.call
@@ -439,7 +445,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_matches_example "coach_setup.json", body
     assert_equal [ "Get set up", "1 of 6 done", "sport", false ], body.values_at("title", "label", "next_step", "complete")
-    assert_equal [ "Account", "Sport", "Photo and showcase video", "Rate and packages", "Weekly hours", "Invite your students" ],
+    assert_equal [ "Account", "Sport", "Rate and packages", "Weekly hours", "Photo and showcase video", "Invite your students" ],
                  body["steps"].map { _1["title"] }
 
     CoachSport.create!(coach_profile: coach_profiles(:new_coach), sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -447,22 +453,23 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     post "/api/v1/coach/setup/invite_done", headers: auth(:new_coach), as: :json
     assert_response :ok
     assert_equal [ "5 of 6 done", "photo_video" ], body.values_at("label", "next_step")
-    assert_equal [ "Tennis", "S$80 an hour", "Mon" ], body["steps"].values_at(1, 3, 4).map { _1["line"] }
+    assert_equal [ "Tennis", "S$80 an hour", "Mon" ], body["steps"].values_at(1, 2, 3).map { _1["line"] }
 
     morning = [ { starts: "07:00", ends: "10:00" } ]
     { [ 6, 1, 3 ] => "Mon, Wed, Sat", (1..7).to_a => "Every day", [] => "When students can book you" }.each do |days, line|
       put_hours(:new_coach, days.map { { weekday: _1, blocks: morning } })
       get "/api/v1/coach/setup", headers: auth(:new_coach)
-      assert_equal line, body["steps"][4]["line"]
+      assert_equal line, body["steps"][3]["line"]
     end
     put_hours(:new_coach, [ { weekday: 1, blocks: morning } ])
 
     coach_profiles(:new_coach).update!(photo_url: "https://hicoach.app/images/coaches/ben-ong.jpg")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
-    assert_equal [ "5 of 6 done", "Add your showcase video" ], [ body["label"], body["steps"][2]["line"] ]
-    coach_profiles(:new_coach).update!(video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
+    assert_equal [ "6 of 6 done", nil, true ], body.values_at("label", "next_step", "complete"), "a video isn't needed"
+    # A video without a photo isn't enough.
+    coach_profiles(:new_coach).update!(photo_url: nil, video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
-    assert_equal [ "6 of 6 done", nil, true ], body.values_at("label", "next_step", "complete")
+    assert_equal [ "5 of 6 done", "photo_video", "Add your photo" ], [ *body.values_at("label", "next_step"), body["steps"][4]["line"] ]
   end
 
   test "a coach who moved from the old app is told what is still to do, their bank account too, and isn't welcomed as new" do

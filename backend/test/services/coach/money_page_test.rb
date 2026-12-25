@@ -155,6 +155,9 @@ module Coach
       assert_equal [ [ "Weather", "S$95.15" ], [ "Student cancelled in time", "S$76.12" ], [ "You cancelled or were away", "S$76.12" ],
                      [ "Payment couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
                    lost[:reasons].map { _1.values_at(:label, :line) }
+      # Weather and a waiver count time the coach is paid for, and say why; the others don't.
+      assert_equal %w[weather waived], lost[:reasons].select { _1[:note] }.map { _1[:key] }
+      assert_equal LostLessons::STILL_PAID, lost[:reasons].first[:note]
       assert_equal [ { label: "Nov", long_label: "November 2026", cents: LESSON, by_reason: { "weather" => LESSON } },
                      { label: "Dec", long_label: "December 2026", cents: 36_157,
                        by_reason: { "weather" => 9_515, "student" => LESSON, "coach" => LESSON, "card" => LESSON, "waived" => 3_806 } } ], lost[:months]
@@ -233,6 +236,16 @@ module Coach
       assert_equal({ cents: 5_000, line: "S$50", percent: 11 }, earnings[:everyone_else])
     end
 
+    test "two top students of one name say when their last lesson was, and nobody else does" do
+      learners(:priya).update!(name: "Chloe")
+      taught("2026-12-01 17:00", learner: :chloe, cents: 9_000, payer: users(:lisa))
+      taught("2026-12-02 17:00", learner: :priya, cents: 8_000)
+      taught("2026-12-03 17:00", learner: :marcus, cents: 7_000)
+      rows = money[:top_students][:earnings][:rows]
+      assert_equal [ [ "Chloe", "Last lesson Tue 1 Dec" ], [ "Chloe", "Last lesson Wed 2 Dec" ], [ "Marcus Tan", nil ] ], rows.map { _1.values_at(:name, :note) }
+      assert_equal %i[name cents line percent], rows.last.keys
+    end
+
     test "the students who cancel most need 5 booked lessons, and weather isn't held against them" do
       (1..4).each { taught("2026-12-0#{_1} 17:00") }
       cancelled("2026-12-05 17:00", "weather")
@@ -267,6 +280,12 @@ module Coach
       packages = money[:top_students][:packages]
       assert_equal [ { name: "Marcus Tan", line: "14 days", days: 14 } ], packages[:rows]
       assert_equal [ "Priya: 1 of 2 hours in 4 weeks" ], packages[:lines]
+
+      # Two students of one name keep a row each: 14 days and 27, not one row of 21.
+      lesson("2026-12-17 17:00", learner: :priya, status: "confirmed").update!(status: "completed")
+      learners(:priya).update!(name: "Marcus Tan")
+      assert_equal [ [ "Marcus Tan", "14 days", "Last lesson Fri 4 Dec" ], [ "Marcus Tan", "27 days", "Last lesson Thu 17 Dec" ] ],
+                   money(at: t("2026-12-18 09:00"))[:top_students][:packages][:rows].map { _1.values_at(:name, :line, :note) }
     end
 
     test "next month: weekly lessons whose weeks aren't made yet, other lessons, less students' holidays" do

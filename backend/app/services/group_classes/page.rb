@@ -140,7 +140,7 @@ module GroupClasses
     def paid_line
       lines = my_places.reject { owes_for?(_1) }.filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
-        "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
+        "#{"#{Family.first_name(place.learner.name, @user)}: " unless own?(place)}#{paid}." if paid
       end
       [ *lines, *counted_line ].join(" ").presence if lines.any? || my_places.any? { owes_for?(_1) }
     end
@@ -221,7 +221,7 @@ module GroupClasses
       return [ Payments::TakenEarly.class_line(taken.values.sum(&:charged_cents)) ] if mine.all? { taken[_1.id] }
 
       mine.select { taken[_1.id] }.map do |place|
-        Payments::TakenEarly.class_line(taken[place.id].charged_cents, "#{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place")
+        Payments::TakenEarly.class_line(taken[place.id].charged_cents, "#{own?(place) ? 'your' : "#{Family.first_name(place.learner.name, @user)}'s"} place")
       end
     end
 
@@ -238,7 +238,7 @@ module GroupClasses
         next missed_late_line(place) if @group_class.missed_by_coach?
 
         own = own?(place)
-        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
+        line = "#{own ? 'You' : Family.first_name(place.learner.name, @user)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free cancellation ended"
         paid = Student::PaymentLine.new(place, @user).call if @group_class.settled_at
         next [ "#{line}.", ("#{paid}." unless owes_for?(place)) ].compact.join(" ") if paid
 
@@ -297,7 +297,7 @@ module GroupClasses
 
       my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
-                        label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}")
+                        label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Family.first_name(place.learner.name, @user)}")
       end
     end
 
@@ -305,7 +305,7 @@ module GroupClasses
       my_places.select { _1.no_show_report&.answerable? }.map do |place|
         came = @group_class.ends_at > @now ? "#{coach_first_name} is here now" : "#{coach_first_name} did come"
         PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show/take_back",
-                        label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Copy.first_name(place.learner.name)}'s"} report")
+                        label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Family.first_name(place.learner.name, @user)}'s"} report")
       end
     end
 
@@ -321,7 +321,7 @@ module GroupClasses
     def disagreed
       @disagreed ||= my_places.map do |place|
         page = Disagreements::Page.for(place, side: "student", viewer: @user, now: @now)
-        whose = " for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}" unless my_places.one?
+        whose = " for #{own?(place) ? 'me' : Family.first_name(place.learner.name, @user)}" unless my_places.one?
         Disagreed.new(page: page, label: "#{page.open_label}#{whose}", path: "/home/classes/#{place.id}/disagree")
       end
     end
@@ -334,7 +334,7 @@ module GroupClasses
       closes_at = @group_class.cancellation_window_closes_at
       my_places.select { (_1.waits_for_notice? || (_1.free_until && _1.free_until >= @now)) && @now > closes_at }.map do |place|
         till = place.waits_for_notice? ? "for an hour after our message about it reaches you" : "until #{Copy.day_time(place.free_until)}"
-        "#{own?(place) ? 'Your' : "#{Copy.first_name(place.learner.name)}'s"} place came from the waiting list, so you can " \
+        "#{own?(place) ? 'Your' : "#{Family.first_name(place.learner.name, @user)}'s"} place came from the waiting list, so you can " \
           "cancel it for free #{till}."
       end
     end
@@ -375,7 +375,7 @@ module GroupClasses
         else told_line(wait)
         end
         MyWait.new(learner_id: wait.learner_id, line: words, other_way: other, other_button: other_button(wait, other),
-                   button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
+                   button: own?(wait) ? "Leave the waiting list" : "Take #{Family.first_name(wait.learner.name, @user)} off the waiting list")
       end
     end
 
@@ -505,7 +505,7 @@ module GroupClasses
       return [ away_here_line, *same_time_lines ].compact.join(" ").presence unless @series
 
       back = one_week_members.group_by(&:payer).map do |payer, members|
-        "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
+        "Adding #{members.map { |m| Family.first_name(m.learner.name, @user) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
           "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
       end
       [ every_week_line, *back, *away_here_line, *holiday_lines, *same_time_lines ].join(" ")
@@ -513,6 +513,7 @@ module GroupClasses
 
     # "This class overlaps with Chloe's lesson with Daniel on Sat 16 Jan, 4:00 to 5:00 pm.", for each of the family who isn't in this
     # class and has something then: both would be paid for. They can still join, as at a time that is "Busy for you".
+    # A place in this very class, for this week only, is no overlap: joining keeps it.
     def same_time_lines
       learners = @user ? @user.learners.to_a | Children.acting_for(@user) : []
       learners.reject! { Join.in_ids(@group_class).include?(_1.id) }
@@ -520,11 +521,11 @@ module GroupClasses
 
       at_once = ->(records) { records.where("starts_at < ? AND ends_at > ?", @group_class.ends_at, @group_class.starts_at) }
       lessons = at_once.(Lesson.where(status: "confirmed", learner: learners)).map { [ _1.learner_id, "lesson", _1 ] }
-      classes = GroupClassPlace.confirmed.where(learner: learners, group_class: at_once.(GroupClass.where(status: "open"))).includes(:group_class)
+      classes = GroupClassPlace.confirmed.where(learner: learners, group_class: at_once.(GroupClass.where(status: "open").where.not(id: @group_class.id))).includes(:group_class)
                                .map { [ _1.learner_id, "place in #{_1.group_class.shown_title}", _1.group_class ] }
       (lessons + classes).sort_by { _1.last.starts_at }.map do |learner_id, what, booked|
         learner = learners.find { _1.id == learner_id }
-        "This class overlaps with #{learner.user_id == @user.id ? 'your' : "#{Copy.first_name(learner.name)}'s"} #{what} with " \
+        "This class overlaps with #{learner.user_id == @user.id ? 'your' : "#{Family.first_name(learner.name, @user)}'s"} #{what} with " \
           "#{Copy.first_name(booked.coach_profile.user.name)} on #{Copy.day(booked.starts_at)}, #{Copy.times(booked.starts_at, booked.ends_at)}."
       end
     end
@@ -562,7 +563,7 @@ module GroupClasses
       month = @now.in_time_zone.to_date.beginning_of_month
       my_members.select(&:pays_monthly).filter_map do |member|
         own = own?(member)
-        name = Copy.first_name(member.learner.name)
+        name = Family.first_name(member.learner.name, @user)
         if member.leaves_on
           next "#{own ? 'You have' : "#{name} has"} cancelled the entire series. #{own ? 'Your' : "#{name}'s"} place is kept until " \
                "#{Copy.day(member.leaves_on)}, which is paid for."
@@ -612,7 +613,7 @@ module GroupClasses
       end.first
       return unless place
 
-      whose = own?(place) ? "your" : "#{Copy.first_name(place.learner.name)}'s"
+      whose = own?(place) ? "your" : "#{Family.first_name(place.learner.name, @user)}'s"
       what = "#{whose} place on #{Copy.day(place.group_class.starts_at)}"
       line = if expired
         "Your card has expired. Change it by #{Copy.day_time(by)}, or #{what} is given up if your bank says no."
@@ -635,7 +636,7 @@ module GroupClasses
       [ *my_places, *late_places ].select { owes_for?(_1) }.map do |place|
         charge = place.unpaid_charge
         Waiting.new(path: "/#{Student::CardPage::WEB_PATH}", button: Student::CardPage::OWED_BUTTON,
-                    line: "#{Copy.money(charge.amount_cents)} for #{own?(place) ? 'your' : "#{Copy.first_name(place.learner.name)}'s"} place " \
+                    line: "#{Copy.money(charge.amount_cents)} for #{own?(place) ? 'your' : "#{Family.first_name(place.learner.name, @user)}'s"} place " \
                           "isn't paid yet: #{charge.why}. Pay it on Your card.")
       end
     end
@@ -651,7 +652,7 @@ module GroupClasses
         by = Payments::ClassApproval.new(place, @user, now: @now).approve_by
         next unless by
 
-        whose = place.learner.user_id == @user.id ? "your" : "#{Copy.first_name(place.learner.name)}'s"
+        whose = place.learner.user_id == @user.id ? "your" : "#{Family.first_name(place.learner.name, @user)}'s"
         Waiting.new(path: "/account/pay/class/#{place.id}", button: "Approve the payment",
                     line: "Your bank wants you to approve the payment for #{whose} place. Approve it by " \
                                               "#{Copy.day_time(by)}, or the place is given up.")
@@ -852,7 +853,7 @@ module GroupClasses
 
     # "Change to "Tell me when there's a place"", with " for Chloe" for a child.
     def other_button(wait, way)
-      "Change to \"#{WAY_LABELS.fetch(way)}\"#{" for #{Copy.first_name(wait.learner.name)}" unless own?(wait)}"
+      "Change to \"#{WAY_LABELS.fetch(way)}\"#{" for #{Family.first_name(wait.learner.name, @user)}" unless own?(wait)}"
     end
 
     # A weekly class: one of theirs comes every week, but not to this one.
@@ -863,7 +864,7 @@ module GroupClasses
       return "#{Copy.day(@group_class.starts_at)} is the last class." if last_class?
       return "Joining gives you a place in the class every week." if members_away.empty? || WaitingList.spaces_every_week(@series).positive?
 
-      names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
+      names = members_away.map { own?(_1) ? "you" : Family.first_name(_1.learner.name, @user) }
       "There's no place every week just now. Only #{names.to_sentence} can be added, for #{Copy.day(@group_class.starts_at)}."
     end
 
@@ -876,7 +877,7 @@ module GroupClasses
       away = StudentHolidays.people(@user).reject { here.include?(_1.id) }
       ids = StudentHolidays.away_ids(away.map(&:id), @coach, @group_class.starts_at.in_time_zone.to_date)
       away.select { ids.include?(_1.id) }.map do |learner|
-        name = Copy.first_name(learner.name)
+        name = Family.first_name(learner.name, @user)
         mine = learner.user_id == @user.id
         "#{mine ? "You're" : "#{name} is"} away on #{Copy.day(@group_class.starts_at)}. If #{mine ? 'you join, you still get' : "#{name} joins, #{name} still gets"} the place in that class."
       end.join(" ").presence
@@ -893,7 +894,7 @@ module GroupClasses
         away = days.select { StudentHolidays.away_ids([ learner.id ], @coach, _1).any? }
         next if away.empty?
 
-        name = Copy.first_name(learner.name)
+        name = Family.first_name(learner.name, @user)
         mine = learner.user_id == @user.id
         "#{mine ? "You're" : "#{name} is"} away on #{away.map { Copy.day(_1) }.to_sentence}, " \
           "so #{mine ? 'you get' : "#{name} gets"} no place #{away.one? ? 'that day' : 'on those days'}."
@@ -923,7 +924,7 @@ module GroupClasses
       return if covered_away.empty?
 
       covered_away.group_by { month_payers[_1.learner_id] }.map do |payer, members|
-        names = members.map { own?(_1) ? "yourself" : Copy.first_name(_1.learner.name) }.to_sentence
+        names = members.map { own?(_1) ? "yourself" : Family.first_name(_1.learner.name, @user) }.to_sentence
         "Adding #{names} back costs nothing: the month #{payer.id == @user.id ? 'you' : Copy.first_name(payer.name)} paid for " \
           "covers #{Copy.day(@group_class.starts_at)}."
       end.join(" ")
@@ -950,7 +951,8 @@ module GroupClasses
       return my_started_learner(learner, place) if learner.id == @group_class.started_by_id
 
       own = learner.user_id == @user.id
-      whose = own ? "your" : "#{Copy.first_name(learner.name)}'s"
+      name = Family.first_name(learner.name, @user)
+      whose = own ? "your" : "#{name}'s"
       day = Copy.day(@group_class.starts_at)
       question, note, choices =
         if @series && my_members.none? { _1.learner_id == learner.id }
@@ -961,16 +963,19 @@ module GroupClasses
         elsif place && last_class? && earlier_places(learner).empty?
           [ "Cancel #{whose} place on #{day}?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
-          [ "Do you want to cancel just this class, or the entire series?",
+          [ "Do you want to cancel just this class#{" for #{name}" if !own && two_of_theirs?}, or the entire series?",
             "Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
-          [ "Cancel the entire series?", "#{own ? 'You have' : "#{Copy.first_name(learner.name)} has"} already cancelled #{day}.#{" The entire series starts on #{series_from(learner)}." if earlier_places(learner).any?}",
+          [ "Cancel the entire series?", "#{own ? 'You have' : "#{name} has"} already cancelled #{day}.#{" The entire series starts on #{series_from(learner)}." if earlier_places(learner).any?}",
             [ [ "every_week", "Yes, cancel the entire series" ] ] ]
         end
       MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, cost: cost(place, learner),
                     choices: choices, monthly: false)
     end
+
+    # The question then says whose place it is: each of them has their own "Cancel" button.
+    def two_of_theirs? = (my_members + my_places).map(&:learner_id).uniq.many?
 
     # The same for the one who started the class: what they cancel is cancelled for everyone.
     def my_started_learner(learner, place)
@@ -996,7 +1001,7 @@ module GroupClasses
       return if place.nil? && member.leaves_on
 
       own = own?(member)
-      name = Copy.first_name(member.learner.name)
+      name = Family.first_name(member.learner.name, @user)
       whose = own ? "your" : "#{name}'s"
       day = Copy.day(@group_class.starts_at)
       question, note, choices =
@@ -1077,7 +1082,7 @@ module GroupClasses
       on_holiday, cancelled = gone.partition { holiday_ids.include?(_1.id) }
       lines = unpaid.map do |learner|
         mine = learner.user_id == @user.id
-        name = Copy.first_name(learner.name)
+        name = Family.first_name(learner.name, @user)
         "The payment for #{mine ? 'your' : "#{name}'s"} place on #{day} couldn't be held, so #{mine ? "you don't" : "#{name} doesn't"} " \
           "have that place. #{mine ? 'You keep' : "#{name} keeps"} the other weeks."
       end

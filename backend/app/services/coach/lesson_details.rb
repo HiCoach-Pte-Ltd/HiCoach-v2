@@ -127,7 +127,7 @@ module Coach
       Wallet::MOVED_CREDIT
     end
 
-    def left_said?(state) = left_then && !%i[waiting open held taken taken_waiting].include?(state) && back_minutes != 0
+    def left_said?(state) = left_then && !%i[waiting open to_pay held taken taken_waiting].include?(state) && back_minutes != 0
 
     def left_then = Credits.left_then(@lesson, back_minutes.to_i)
 

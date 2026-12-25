@@ -52,4 +52,27 @@ class StagingTasksTest < ActiveSupport::TestCase
     assert_match "Sample week loaded", output
     assert User.find_by(email: "daniel@example.sg").valid_password?("sample-pass")
   end
+
+  test "loaded before Saturday, no chat and no payment carries a day still to come" do
+    travel_to t("2026-12-09 20:00") do
+      run_task(HICOACH_STAGING: "1", SAMPLE_COACH_PASSWORD: "sample-pass")
+      coach = CoachProfile.find_by!(slug: "daniel-reyes")
+      times = [ Message.pluck(:created_at), Conversation.pluck(:last_message_at, :coach_read_at, :person_read_at).flatten.compact,
+                coach.coach_earnings.pluck(:earned_at), Cancellation.pluck(:cancelled_at) ]
+      assert_empty times.flatten.select(&:future?)
+
+      # Moved whole: the last word is still the last, and the late cancellation is still late.
+      assert_equal "Great, see you at 11.", Conversation.find_by!(person: User.find_by!(email: "lisa.moh@example.sg"))
+                                                        .messages.order(:created_at).last.body
+      late = Cancellation.sole
+      assert_equal [ t("2026-12-05 08:30"), t("2026-12-05 16:00") ], [ late.cancelled_at, late.lesson.starts_at ]
+    end
+  end
+
+  test "loaded on Saturday morning, the sample week stays as it is drawn" do
+    travel_to t("2026-12-12 08:45") do
+      run_task(HICOACH_STAGING: "1", SAMPLE_COACH_PASSWORD: "sample-pass")
+      assert_equal [ t("2026-12-12 08:30"), t("2026-12-12 08:30") ], [ Message.maximum(:created_at), Cancellation.sole.cancelled_at ]
+    end
+  end
 end

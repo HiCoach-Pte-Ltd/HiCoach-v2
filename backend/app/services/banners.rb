@@ -63,7 +63,7 @@ module Banners
 
   def self.day(value, which, field)
     Date.iso8601(value.to_s)
-  rescue Date::Error
+  rescue ArgumentError
     raise Admin::Refused.new("Pick the #{which} day.", field: field)
   end
 

@@ -156,9 +156,7 @@ module Payments
 
     def refunds_of(intent_id)
       found = get("/api/v1/pa/refunds?payment_intent_id=#{path_part(intent_id)}&page_size=100")
-      Array(found.is_a?(Hash) ? found["items"] : nil).map do |item|
-        RefundMade.new(refund: refund_from(item), request_id: item["request_id"], amount_cents: cents(item["amount"]), made_at: time(item["created_at"]))
-      end
+      Array(found.is_a?(Hash) ? found["items"] : nil).map { refund_made(_1) }
     end
 
     def dispute(id)
@@ -261,6 +259,11 @@ module Payments
       end
     end
 
+    # By the day of the refund, whatever the day of its payment. Its pages count from 0 (Airwallex's "List all Refunds" page, 25 Dec 2026).
+    def refunds_made(from:)
+      listed("/api/v1/pa/refunds?from_created_at=#{from.utc.iso8601}", size: 100, more: "has_more") { |_, page| "page_num=#{page}" }.map { refund_made(_1) }
+    end
+
     def attempt_id(intent_id) = get("/api/v1/pa/payment_intents/#{path_part(intent_id)}").dig("latest_payment_attempt", "id")
 
     def balance_cents
@@ -307,6 +310,11 @@ module Payments
       reason = answer["failure_reason"]
       reason = reason.values.join(": ") if reason.is_a?(Hash)
       Transfer.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
+    end
+
+    def refund_made(item)
+      RefundMade.new(refund: refund_from(item), request_id: item["request_id"], amount_cents: cents(item["amount"]), made_at: time(item["created_at"]),
+                     intent_id: item["payment_intent_id"])
     end
 
     def refund_from(answer)

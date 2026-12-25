@@ -1,6 +1,7 @@
 import 'dart:ui' show Size;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph, TextSelection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/payments/bank_account_models.dart';
@@ -9,13 +10,14 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/small_large.dart';
 
 const _bankAccount = '/api/v1/coach/bank_account';
 const _wallet = '/api/v1/coach/wallet';
 const _withdrawals = '/api/v1/coach/withdrawals';
 const _kept =
     'Your account number is saved with Airwallex, the payments company that '
-    'sends your payouts. HiCoach keeps only the last 4 digits.';
+    'sends your withdrawals. HiCoach keeps only the last 4 digits.';
 
 Map<String, dynamic> _example(String name) =>
     readExample(name)! as Map<String, dynamic>;
@@ -267,7 +269,7 @@ void main() {
     await t.tap(find.widgetWithText(TextButton, 'Change'));
     await t.pumpAndSettle();
     expect(find.text('DBS / POSB account ending 4321'), findsOneWidget);
-    expect(find.text('Where your payouts go now'), findsOneWidget);
+    expect(find.text('Where your withdrawals go now'), findsOneWidget);
     expect(find.text('Change to another account'), findsOneWidget);
   });
 
@@ -455,4 +457,42 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Choose your bank'), findsOneWidget);
   });
+
+  // The box shows one line: "Choose your" was all of it at this size.
+  testPhone(
+    'on a small phone with text at 200% the bank box shows every word',
+    (t) async {
+      final page = _page();
+      (page['banks'] as List).add({
+        'code': 'scb',
+        'name': 'Standard Chartered',
+        'digits': [10],
+        'digits_line': '10 digits',
+      });
+      final app = bankApp(
+        replies: {('GET', _bankAccount): (_) => jsonReply(200, page)},
+      );
+      await _go(t, app, Routes.settingsBankAccount);
+      await smallPhoneLargeText(t);
+      int lines(String words) => {
+        for (final box
+            in t
+                .renderObject<RenderParagraph>(find.text(words).last)
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: words.length),
+                ))
+          box.top.round(),
+      }.length;
+      expect(lines('Choose your bank'), 1);
+
+      final box = find.byKey(const ValueKey('bank-account-bank'));
+      await t.ensureVisible(box);
+      await t.pumpAndSettle();
+      await t.tap(box);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Standard Chartered').last);
+      await t.pumpAndSettle();
+      expect(lines('Standard Chartered'), 1);
+    },
+  );
 }

@@ -275,7 +275,7 @@ module Import
         { v1_id: v1["id"], customer: row[:customer],
           card: { id: SecureRandom.uuid, user_id:, consent_id: row[:consent], payment_method_id: @answers&.dig(row[:consent])&.consent&.payment_method_id || row[:method], brand: v1["brand"].presence&.downcase,
                   last4: v1["last4"], expiry_month: v1["expiry_month"].to_i, expiry_year: v1["expiry_year"].to_i, status: "active",
-                  issuer_country: row[:country].upcase, created_at: @now, updated_at: @now } }
+                  issuer_country: row[:country].upcase, created_at: @now.utc, updated_at: @now.utc } } # in UTC: Postgres drops the "+08:00"
       end
 
       # A login that opened "Your card" in v2 and saved none has an Airwallex customer of its own. The moved card

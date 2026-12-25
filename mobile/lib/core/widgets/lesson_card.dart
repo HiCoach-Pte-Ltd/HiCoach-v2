@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
 import '../layout/wide_layout.dart';
 import '../models/lesson_card.dart';
+import 'one_height.dart';
 import 'package_progress.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
@@ -108,8 +109,7 @@ class HcLessonCard extends StatelessWidget {
         : (c.paper2, over ? c.grey : c.ink, c.grey);
     final large = HcLayout.largeTextOf(context);
     // Beside the lesson the time block is as tall as it.
-    Widget oneHeight(Widget card) =>
-        large ? card : IntrinsicHeight(child: card);
+    Widget oneHeight(Widget card) => large ? card : HcOneHeight(child: card);
 
     return HcPressable(
       onTap: onTap,
@@ -204,6 +204,7 @@ class HcLessonCard extends StatelessWidget {
                                   ? 'Your previous note: $note'
                                   : note,
                               textColor: c.ink,
+                              maxLines: 3,
                             ),
                           ),
                         if (lesson.money case final money?)
@@ -333,11 +334,15 @@ class HcIconLine extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.textColor,
+    this.maxLines,
   });
 
   final IconData icon;
   final String text;
   final Color textColor;
+
+  /// Where a long note stops, with "…": the lesson's own page has all of it.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -355,6 +360,7 @@ class HcIconLine extends StatelessWidget {
             child: HcWholeWords(
               text,
               style: HiCoachText.label.copyWith(color: textColor),
+              maxLines: maxLines,
             ),
           ),
         ],

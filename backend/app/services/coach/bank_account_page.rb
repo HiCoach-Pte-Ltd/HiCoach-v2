@@ -3,7 +3,7 @@ module Coach
   # go to, shown as its bank and last 4 digits, and the banks to pick from when adding or replacing
   # one. can_save is false where HiCoach has no Airwallex keys, so nothing can be saved.
   class BankAccountPage
-    KEPT_LINE = "Your account number is saved with Airwallex, the payments company that sends your payouts. " \
+    KEPT_LINE = "Your account number is saved with Airwallex, the payments company that sends your withdrawals. " \
                 "HiCoach keeps only the last 4 digits.".freeze
 
     def self.account(coach_profile)

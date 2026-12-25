@@ -66,7 +66,7 @@ module Student
 
     def resumes(what, list)
       list.map do |resume|
-        whose = own?(resume.learner) ? "Your" : "#{Copy.first_name(resume.learner.name)}'s"
+        whose = own?(resume.learner) ? "Your" : "#{Family.first_name(resume.learner.name, @user)}'s"
         "#{whose} weekly #{what}#{with_coach(resume.coach)} starts again on #{Copy.day(resume.date)}."
       end
     end
@@ -97,9 +97,9 @@ module Student
     def place_lines
       @plan.places.map do |place|
         group_class = place.group_class
-        whose = own?(place.learner) ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
+        whose = own?(place.learner) ? "Your" : "#{Family.first_name(place.learner.name, @user)}'s"
         cents = GroupClasses::LateCancel.cost_cents(place, now: @now)
-        given_up = place.starter? ? "#{whose == 'Your' ? 'You' : Copy.first_name(place.learner.name)} started this class, so it is cancelled for everyone." : "#{whose} place is given up."
+        given_up = place.starter? ? "#{whose == 'Your' ? 'You' : Family.first_name(place.learner.name, @user)} started this class, so it is cancelled for everyone." : "#{whose} place is given up."
         cost = if cents then GroupClasses::LateCancel.cost_line(place, cents, @user)
         elsif place.monthly then "It isn't refunded, because the month is paid for."
         else "Nothing is charged."

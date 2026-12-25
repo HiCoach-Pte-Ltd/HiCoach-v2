@@ -48,7 +48,7 @@ module GoogleCalendar
     # "" for the student's own lesson, or a title that already names them; "Chloe's " for a child's;
     # "Chloe and Ethan's " for two.
     def whose(learners, what)
-      names = learners.map { Copy.first_name(_1.name) }
+      names = learners.map { Family.first_name(_1.name, @user) }
       return "" if learners.all? { _1.user_id == @user.id } || names.all? { what.include?(_1) }
 
       "#{names.to_sentence(two_words_connector: ' and ', last_word_connector: ' and ')}'s "

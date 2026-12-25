@@ -87,7 +87,7 @@ module Prices
       raise Date::Error if date < earliest_rise_on && !saved_already?(date.in_time_zone)
 
       date
-    rescue Date::Error
+    rescue ArgumentError
       raise ::Requests::Refused.new("rise_date", Copy.rise_date(earliest_rise_on))
     end
 

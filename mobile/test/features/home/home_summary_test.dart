@@ -30,7 +30,7 @@ void main() {
     expect(s.calendarConnected, isTrue);
     expect(s.setup.complete, isTrue);
     expect(s.setup.label, '6 of 6 done');
-    expect(s.setup.next, isNull);
+    expect(s.setup.nextAfter(const {}), isNull);
     expect(s.setup.steps.map((st) => st.key), [
       'account',
       'sport',

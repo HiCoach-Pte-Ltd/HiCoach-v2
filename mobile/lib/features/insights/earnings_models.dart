@@ -211,6 +211,7 @@ class LostEarnings {
           key: r['key']! as String,
           label: r['label']! as String,
           line: r['line']! as String,
+          note: r['note'] as String?,
         ),
     ],
     lessons: [
@@ -247,11 +248,16 @@ class LostReason {
     required this.key,
     required this.label,
     required this.line,
+    this.note,
   });
 
   final String key;
   final String label;
   final String line;
+
+  /// Why it counts though the coach is paid; null for the other reasons, and
+  /// from an API that doesn't send it yet.
+  final String? note;
 }
 
 class LostLesson {
@@ -289,7 +295,8 @@ class StudentRow {
   /// The share of what all students brought the coach; null for packages.
   final int? percent;
 
-  /// "2 lessons, about 17 km each"; only for travel.
+  /// "2 lessons, about 17 km each" for travel, and "Last lesson Sat 5 Dec"
+  /// when another row has the same name.
   final String? note;
 
   factory StudentRow.of(Map<String, dynamic> json, String size) => StudentRow(
