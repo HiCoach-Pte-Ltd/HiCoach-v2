@@ -1004,6 +1004,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
     t.index ["sender_id"], name: "index_messages_on_sender_id"
   end
 
+  create_table "money_moves", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "record_id", null: false
+    t.string "kind", null: false
+    t.integer "cents", null: false
+    t.datetime "moved_at", null: false
+    t.boolean "day_known", default: true, null: false
+    t.index ["kind", "moved_at"], name: "index_money_moves_on_kind_and_moved_at"
+    t.index ["record_id", "kind"], name: "index_money_moves_on_record_id_and_kind"
+    t.index ["record_id"], name: "index_money_moves_on_taken_once", unique: true, where: "((kind)::text = 'taken'::text)"
+  end
+
   create_table "no_show_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "lesson_id"
     t.uuid "reported_by_id", null: false
