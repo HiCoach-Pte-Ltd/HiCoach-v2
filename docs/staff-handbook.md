@@ -318,7 +318,7 @@ again", then opens the page again after a few minutes. Still there? Read the new
 Joshua the student's name, the amount and the reason. Do the same when it says "It has no disagreement, so it can't be sent again from here". For a decided report or a package the student was told that it didn't go through, and is told once
 the money has gone.
 **Paid by PayNow more than 90 days ago?** Airwallex doesn't send that back as a rule, but HiCoach asks. Wait until the
-page says "Airwallex refused this": before that the student could get the money twice. Then follow
+page says "Airwallex refused this", and then until the time it names, half an hour after the refund failed: before that the student could get the money twice. Then follow
 [the rule for a refund that can't go back to the card](staff-rules.md#4-a-refund-that-cant-go-back-to-the-card): Joshua sends it by PayNow. The student has read that HiCoach is finding out.
 There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**

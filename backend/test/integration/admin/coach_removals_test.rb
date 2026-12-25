@@ -156,11 +156,21 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
 
     @fake.refuse_refund = true
     perform_enqueued_jobs(only: CardRefundsJob)
+    # Nor before HiCoach would mark it: an earlier try can have gone through.
+    from = Copy.time(CardRefund.sole.updated_at + 30.minutes)
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_includes page.squish, "HiCoach still has to send the S$915.12 another way, but not before #{from}: until then it may still have gone through. " \
+                                   "Then mark it settled by hand on Disagreements."
+      assert_not_includes page, "Settled another way?"
+    end
+    travel 31.minutes
     [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
       get shown
       assert_includes page.squish, "Airwallex refused this: Sarah paid by PayNow more than 90 days ago. HiCoach still has to send the S$915.12 another way. " \
                                    "Then mark it settled by hand on Disagreements."
     end
+    assert_includes page, "Settled another way?"
 
     # It may be made after all, or was given back already: nobody is told to send it.
     refund = CardRefund.sole
