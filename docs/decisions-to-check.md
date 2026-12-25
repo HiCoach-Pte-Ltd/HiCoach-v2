@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, un
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, Q86 and D110 to D114 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M60, Q86 and D110 to D114 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -72,11 +72,11 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 36 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 38 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
-- Not counted, and not on that page: D100, nine small things that can wait, D101 to D110, ten more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
+- Not counted, and not on that page: D100, nine small things that can wait, D101 to D109, nine more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
 - **The texts to approve** are on the page and not here: the exact words, old and new, for the terms, the privacy policy, the website, the screen where somebody closes the account and `docs/data-retention.md`
   (P39, P6, Q23, Web 2, P4, Q8, Q9, Q50, Live 8, P2). You said yes to most of what they say, and none of them goes on the website before you have read the words. No lawyer has checked them.
@@ -120,6 +120,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M146 | May a coach enter lessons that a student already paid for in cash? | Ask some coaches first |
 | M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
 | M263 | May packages renew by themselves before Airwallex has agreed in writing? | No, renewals stay off until then |
+| M60, again | A student with unused credit wants to close their account. May they give the credit up? | Yes, by typing a word. Nothing is paid back, and the coach gets what he would get if the credit had expired unused |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -133,6 +134,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Q84 | How long does HiCoach keep two small records? | As I suggest for both |
 | Q86 | When staff switched somebody off and the account is closed 3 years later, does HiCoach keep the id of their Google or Apple sign-in, only to refuse them? | Yes, keep it for this only |
 | Q77 | A coach is ill and cancels the day. Keep the penalty points? | Staff take them off |
+| D110 | A student without a card says yes to a new time that is too soon to add one, so the lesson is cancelled within minutes. Refuse the yes until there is a card? | Yes |
 
 **How it works and what it says.** Smaller things. Twelve more choices about looks are on a page of their own, with pictures (#1685).
 
@@ -615,6 +617,9 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   which coach and "Use it first, or write to HiCoach.", and for a kept hour "Take the request back" first. Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
   closing until its last day, up to 52 weeks. Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
   coach does, or let them give it up by typing a word.
+  Asked again on 25 Dec 2026, because of Apple's rule that nobody should have to write to anybody to delete an account: a student with unused credit
+  wants to close their account. May they give the credit up? Recommended: yes, by typing a word. Nothing is paid back, and the coach gets
+  what he would get if the credit had expired unused. When the coach can't be booked any more, that credit stays on record for staff to settle.
 - **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
   cancel each one themselves under the usual rules and a late cancellation is charged as usual. A lesson or
   class still being charged stops it too, and so does a class place given up late, until the class has ended
@@ -4001,7 +4006,7 @@ D94 to D98 are about group classes. Nothing is changed until you say so.
   - h. In the app, a lesson more than 6 days ahead doesn't say when the S$80 is held.
   - i. "Your packages" in the app doesn't mention a package that didn't renew.
 
-D101 to D110 were seen on 25 Dec. They aren't on the page where you tap, and "All as recommended" doesn't cover them. Nothing is changed until you say so.
+D101 to D110 were seen on 25 Dec. Only D110 is on the page where you tap. "All as recommended" doesn't cover the other nine. Nothing is changed until you say so.
 
 - **D101. Two reminders to add a card on one day.** Lisa's card came over from the old app, and her bank refuses it. At 10 am she is reminded for Saturday's lesson. At 3 pm the bank refuses it for Sunday's lesson too, and she
   is told again. Recommended: keep it, because another lesson is at risk.
