@@ -88,9 +88,16 @@ module Packages
 
     # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
     # page which says so differs from a press that says nothing.
-    def self.latest_purchase(package, payer)
-      PackagePurchase.paid.where(package: package, payer: payer).order(:paid_at, :created_at, :id).last&.id || "none"
+    def self.latest_purchase(package, payer) = newest_first(package, payer).first&.id || "none"
+    def self.newest_first(package, payer)
+      PackagePurchase.paid.where(package: package, payer: payer).order(paid_at: :desc, created_at: :desc, id: :desc)
     end
+
+    # Their newest purchase whose money hasn't gone back, when lessons use all of its credit; else nil.
+    def self.all_booked(package, payer)
+      newest_first(package, payer).find { money_kept?(_1) }.then { _1 if _1&.credit_batch&.left_minutes == 0 }
+    end
+    def self.money_kept?(paid) = paid.card_refunds.none? && paid.card_disputes.none?(&:money_taken?)
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
@@ -506,10 +513,21 @@ module Packages
     # a lesson was cancelled meanwhile, or a newer purchase, they are asked again. So one yes never buys twice.
     def refuse_having_some
       left = Credits.package_balance(@link.package, @user, now: @now)
-      return if left.minutes.zero?
+      return refuse_all_booked if left.minutes.zero?
       return if left.minutes <= @have && @latest == self.class.latest_purchase(@link.package, @user)
 
       raise ::Requests::Refused.new(HAVE_SOME, Copy.package_have_some(left, now: @now))
+    end
+
+    # Lessons use all of it, and the page was opened before they last bought it or it renewed: nothing on it told them, so
+    # they are asked the same way (question M258). Not on a page opened since, nor by a build that doesn't say.
+    def refuse_all_booked
+      return if @latest.nil? || @latest == self.class.latest_purchase(@link.package, @user)
+
+      paid = self.class.all_booked(@link.package, @user)
+      return if paid.nil? || paid.id == @latest
+
+      raise ::Requests::Refused.new(HAVE_SOME, Copy.package_all_booked(paid, now: @now))
     end
 
     # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on
@@ -554,7 +572,7 @@ module Packages
     end
 
     # The newest of these whose money hasn't gone back since.
-    def standing(paid) = paid.order(paid_at: :desc).find { _1.card_refunds.none? && _1.card_disputes.none?(&:money_taken?) }
+    def standing(paid) = paid.order(paid_at: :desc).find { self.class.money_kept?(_1) }
 
     # A package they paid for through another link becomes what was bought through this one, so the page they are on says
     # so, and the other link can be bought through again. Nil when this link can't be bought through.
