@@ -680,9 +680,11 @@ module Copy
 
   # The same package pressed again within minutes of paying for it (Packages::Buy::AGAIN_AFTER). The time to press again is
   # the next whole minute, so it is never a few seconds too early. credit_left: lessons booked already can take all of it.
-  def self.package_just_bought(paid_at, again_at:, credit_left:)
+  # renewed: it was paid by its renewal, not by hand.
+  def self.package_just_bought(paid_at, again_at:, credit_left:, renewed: false)
     where = credit_left ? "the credit is in your account" : "lessons you have booked use all of its credit"
-    "You have it already: you bought this package at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
+    how = renewed ? "this package renewed by itself" : "you bought this package"
+    "You have it already: #{how} at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
       "If you want it a second time, press again from #{time(again_at + 1.minute)}."
   end
 
