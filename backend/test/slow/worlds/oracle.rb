@@ -295,8 +295,9 @@ module Oracle
       low = [ should, [ taken - gave, 0 ].max ].min
       wrong!("#{name}: the bank took #{should} of #{taken} that is the coach's, #{gave} was given back, and the coach lost #{lost}, not #{low}") if lost != low && p.card_payments.none? { |x| x.card_disputes.any? { _1.stood_in_cents.positive? } }
     end
-    # One whose payer is switched off waits for staff (SwitchedOff.not_charged).
-    wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" && !@facts[:off].key?(_1.payer_id) } && @outage_ends < now - 1.hour
+    # The class waits for one whose payer is switched off; the others are charged meanwhile, which is compared above (seed 405).
+    held_up = g.places.any? { (_1.status == "confirmed" || _1.late_charge_cents) && @gone[_1.payer_id] }
+    wrong!("#{who} was never settled") if g.status == "open" && g.settled_at.nil? && g.places.any? { _1.status == "confirmed" } && !held_up && @outage_ends < now - 1.hour
   end
 
   # What staff decided about one place moves that place's money alone (#937): all of it back, or by the minute with half a cent
