@@ -66,6 +66,17 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   end
 
   # Spec, "The length of a booked lesson" and "Simpler booking screens", 11 Dec 2026.
+  # D115.
+  test "before signing in, the page says that only a card issued in Singapore pays; signed in, or with payments off, it doesn't" do
+    said = -> { at_sample_time { get PAGE }; css_select(".web-book-policy p").map(&:text).grep(/Singapore/) }
+    assert_empty said.call
+    with_payments do
+      assert_equal [ "Lessons are paid with a card issued in Singapore." ], said.call
+      at_sample_time { sign_in_as_lisa }
+      assert_empty said.call
+    end
+  end
+
   test "the length comes first, opens on 1 h, and shows the price of a lesson that long" do
     at_sample_time { get PAGE }
     assert_includes response.body, %(<p class="web-label" id="book-length">Length</p>)

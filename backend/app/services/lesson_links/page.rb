@@ -269,7 +269,7 @@ module LessonLinks
     def signed_out_line
       return payment_line unless card_needed?
 
-      [ "Lessons are paid by card#{", after any credit you have with #{coach_first_name}" if @lesson.payer_id}.", payment_line ].join(" ")
+      [ "#{SINGAPORE_CARD}#{", after any credit you have with #{coach_first_name}" if @lesson.payer_id}.", payment_line ].join(" ")
     end
 
     def card_missing_line = "#{CARD_LINE} #{payment_line}"
@@ -293,6 +293,9 @@ module LessonLinks
 
     # The signed-in person's card, when it can still be charged.
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
+
+    # Said before somebody signs in, here and on the booking page (D115).
+    SINGAPORE_CARD = "Lessons are paid with a card issued in Singapore".freeze
 
     CARD_LINE = "Lessons are paid by card. Nothing is taken when you add your card.".freeze
     def card_missing? = card_needed? && !@user.nil? && card.nil?
@@ -592,10 +595,21 @@ module LessonLinks
         "#{"#{amount} for the first lesson is held on your card when you accept. " if due}" \
           "Each #{'later ' if due}lesson's price is held on your card 6 days before it. A lesson is charged when it ends."
       else
-        "#{amount} is held on your card #{due ? 'when you accept' : '6 days before the lesson'}. It is charged when the lesson ends."
+        "#{amount} is held on your card #{due ? 'when you accept' : '6 days before the lesson'}. It is charged when the lesson ends." \
+          "#{" If it can't be held, the lesson is cancelled." if hold_at > @now && !other_card_first?}"
       end
       least = " #{Copy.least_payment(@lesson.fee)}." if rest.raised?
       "#{held}#{least}#{test_site}"
+    end
+
+    def hold_at = @lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days
+
+    # Whether a declined card is asked to be changed first, and the lesson isn't cancelled at once: one that came over from
+    # the old app, in the 2 weeks after the move (CardGrace). Signed out, nobody knows whose card it is.
+    def other_card_first?
+      return Payments::CardGrace.on?(hold_at) if @user.nil?
+
+      !card.nil? && Payments::CardGrace.moved_card?(card, hold_at)
     end
 
     # "Free to cancel until 24 hours before.", or "This lesson is less than 24 hours away: once you accept, you pay for
