@@ -67,7 +67,7 @@ module Push
       # Sat 19 Dec, 9:00 am. Nothing is charged." A late one has class_late_charge as well, which says what it costs.
       def class_left_by_parent
         parent = Copy.first_name(@data.fetch("parent_name"))
-        child = Copy.first_name(@data.fetch("learner_name"))
+        child = Family.first_name(@data.fetch("learner_name"), user)
         everyone = " #{child} started the class, so it is cancelled for everyone." if @data["for_everyone"]
         nothing = " Nothing is charged." unless @data["charged"]
         [ "#{parent} cancelled #{child}'s class", "#{parent} cancelled #{child}'s place in #{class_title} #{class_dates}.#{everyone}#{nothing}", "/my/home" ]

@@ -54,7 +54,7 @@ module Payments
       "You have the place once you approve it. It isn't kept for you until then.#{" Approve it by #{by}, or you don't get the place." if by}"
     end
 
-    def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
+    def gone_line = ("#{Family.first_name(learner_name, @user)} has no place in this class any more." if @lesson.status == "cancelled")
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is
     # (class_full, class_closed) when the class filled up or closed meanwhile; the money is let go, and it says so.

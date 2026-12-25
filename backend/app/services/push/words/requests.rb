@@ -258,7 +258,7 @@ module Push
       # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).
       def lesson_changed_by_parent
         parent = Copy.first_name(@data.fetch("parent_name"))
-        child = Copy.first_name(@data.fetch("learner_name"))
+        child = Family.first_name(@data.fetch("learner_name"), user)
         lesson = "#{child}'s lesson on #{Copy.day_time(at('starts_at'))}"
         new_time = with_later(Copy.day_time(at("new_starts_at")), @data["scope"], @data["until_on"]) if @data["new_starts_at"]
         several = Array(@data["times"]).size
