@@ -93,7 +93,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     request = daniel_proposes(t("2026-12-13 09:00"))
     body = send_it(today, "requests/#{request.id}/decline")
     assert_response :ok
-    assert_equal "The lesson stays at Sat 12 Dec, 11:00 am. Daniel has been told.", body["notice"]
+    assert_equal "The lesson stays on Sat 12 Dec, 11:00 am. Daniel has been told.", body["notice"]
     assert_equal "declined", request.reload.status
 
     assert_same_when_sent_again
@@ -301,7 +301,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     body = send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ], note: "School concert" })
     assert_response :ok
     assert_matches_example "student_lesson_change.json", body
-    assert_equal "Daniel has your request. Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am.", body["notice"]
+    assert_equal "Daniel has your request. Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am.", body["notice"]
     request = RescheduleRequest.find_by!(lesson: dec_19, requested_by: users(:lisa))
     own = body.dig("lesson", "own_request")
     assert_equal [ request.id, "You asked to move this lesson", "Take back request" ], own.values_at("id", "title", "take_back_label")
@@ -318,7 +318,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     body = send_it(dec_19, "requests/#{request.id}/take_back")
     assert_response :ok
-    assert_equal "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am.", body["notice"]
+    assert_equal "Your request is taken back. The lesson stays on Sat 19 Dec, 11:00 am.", body["notice"]
     assert_equal "withdrawn", request.reload.status
     assert_equal body["notice"], send_it(dec_19, "requests/#{request.id}/take_back")["notice"], "a second tap answers as the first"
   end
@@ -365,7 +365,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     request = RescheduleRequest.find_by!(lesson: dec_19)
     post lesson_path(dec_19, "requests/#{request.id}/take_back"), headers: headers, as: :json
-    assert_equal "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am.", response.parsed_body["notice"]
+    assert_equal "Your request is taken back. The lesson stays on Sat 19 Dec, 11:00 am.", response.parsed_body["notice"]
 
     get lesson_path(dec_19, "cancel"), params: { scope: "this_lesson" }, headers: headers
     assert_response :ok

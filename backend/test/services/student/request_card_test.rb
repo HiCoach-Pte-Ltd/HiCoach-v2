@@ -70,7 +70,7 @@ module Student
       assert_equal [ "From Sun 13 Dec until Sun 3 Jan, every Sun at 9:00 am. After that, back to Saturdays at 11:00 am.",
                      "No lesson in the week of Sat 19 Dec: Daniel isn't free at the new time.",
                      "The lesson of the week of Sat 2 Jan is at Mon 4 Jan, 6:00 pm instead.",
-                     "If you don't answer by Sat 12 Dec, 11:00 am, the lesson stays at Sat 12 Dec, 11:00 am.",
+                     "If you don't answer by Sat 12 Dec, 11:00 am, the lesson stays on Sat 12 Dec, 11:00 am.",
                      "Moving a lesson is free." ], card.lines
       assert_equal [ [ "Sun 13 Dec, 9:00 am", "2026-12-13T09:00:00+08:00", true ] ], card.choices.map { [ _1.label, _1.starts_at, _1.free ] }
       assert_equal "Accept", card.accept_label(card.choices.first)
