@@ -27,8 +27,8 @@ module Payments
   # counts_as_declined?). CardHoldsJob tries the card again once a day, in case what was wrong was HiCoach's to put
   # right or the money is there now. A place in a class keeps its own rule there: a declined card gives it up at once.
   #
-  # A place in a class whose payer has no card is asked about in the same notice (places; M133's second part for a class,
-  # waits for Joshua): it is given up at its deadline without one (ClassPaymentsJob).
+  # A place in a class whose payer has no card is asked about in the same notice (places; Joshua, M133's
+  # second part for a class): it is given up at its deadline without one (ClassPaymentsJob).
   #
   # Those 2 weeks, for a declined card alone, count from the first row the import wrote (V1Import.minimum(:created_at)).
   # Adding a card stops both the next run: the hold is placed
