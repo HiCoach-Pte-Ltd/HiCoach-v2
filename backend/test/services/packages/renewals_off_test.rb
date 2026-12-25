@@ -17,9 +17,14 @@ module Packages
       @day = t("2026-12-14 09:00")
     end
 
-    def turn_off = RenewalSwitch.standing.update_all(ended_at: Time.current)
+    # A minute goes by at each switch: the clock stands still in these tests, and `notices` are read in the order of their times.
+    def turn_off
+      travel 1.minute
+      RenewalSwitch.standing.update_all(ended_at: Time.current)
+    end
 
     def turn_on
+      travel 1.minute
       staff = User.create!(email: "sam@hicoach.app", name: "Sam", roles: [], password: "correct-horse")
       StaffMember.stub(:approves_payouts?, true) { Admin::RenewalSwitches.turn_on!(staff: staff, reason: "Email of 4 Jan", now: Time.current) }
     end
