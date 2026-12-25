@@ -55,24 +55,13 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
   end
 
   test "with things outstanding the page lists them, with where each is dealt with, and has no word to type" do
-    # Unused credit stops the closing only here: her coach can't be booked, and staff couldn't write to this address.
-    lisa = users(:lisa)
-    lisa.update!(email: "lisa.k@privaterelay.appleid.com")
-    give_credit(lisa, 180, coach_profile: coach_profiles(:mei))
-    coach_profiles(:mei).user.update!(switched_off_at: Time.current)
-    sign_in_on_web(lisa)
+    sign_in_on_web(users(:lisa))
     get PATH
     assert_response :ok
     assert_select "h1", "Close your account"
     assert_select "h2", "Finish these first"
-    assert_select ".web-rows-list li", minimum: 3
+    assert_select ".web-rows-list li", minimum: 2
     # Each row opens the page where it is finished.
-    assert_select ".web-rows-list li:first-child a[href='/home']" do
-      assert_select ".web-cost-when", "You still have 3 h of credit with Mei Tan."
-      assert_select ".web-cost", "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back."
-      # In large text on a small phone the address breaks after its "@", not in "app".
-      assert_includes css_select(".web-cost").first.inner_html, "hello@<wbr>hicoach.app"
-    end
     assert_select ".web-rows-list a[href='/lessons'] .web-cost", "Lessons. End each weekly lesson first."
     assert_select "h2", "What closing does"
     assert_select "h2", "What HiCoach keeps"

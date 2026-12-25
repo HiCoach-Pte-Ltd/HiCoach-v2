@@ -53,10 +53,10 @@ module Admin
       taken = @purchase.card_disputes.sum(:credit_minutes)
       paid_back = batch.paid_back_minutes - taken
       [ minutes_line("Credit bought", batch.minutes),
-        LessonMoney::Line.new(label: "Last day to book with it", value: Copy.day_year(batch.given_up_from || batch.expires_on)),
+        LessonMoney::Line.new(label: "Last day to book with it", value: Copy.day_year(batch.expires_on)),
         minutes_line("Used by lessons", used),
         minutes_line("Held by booked lessons", held),
-        minutes_line(if batch.given_up_from then "Unused, given up by closing the account"
+        minutes_line(if batch.given_up_at then "Unused, given up by closing the account"
                      elsif batch.expires_on < Credits.today(@now) then "Unused, past its last day"
                      else "Unused, free to book"
                      end, batch.left_minutes),

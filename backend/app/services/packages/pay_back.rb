@@ -23,8 +23,8 @@ module Packages
   #   the payer reads that. They are told again when that changes (follow_up): it is sent, the bank paid them, or staff
   #   settled it by hand.
   #
-  # Only credit that can still be booked with, and credit past its last day that a lesson booked in
-  # time held until switching the account off cancelled it (booked_in_time). Other credit past its last day is the
+  # Only credit that can still be booked with or that its payer gave up by closing their account, and credit past its last
+  # day that a lesson booked in time held until switching the account off cancelled it (booked_in_time). Other credit past its last day is the
   # coach's, as always (Earn.expired). Credit a lesson that has started still holds stays with that
   # lesson. Credit with no package payment behind it (given back for weather, by the coach or by
   # HiCoach) has no price, so it is not paid back: staff read it on the coach's page (left_out).
@@ -63,7 +63,7 @@ module Packages
 
     # Unused credit that is not paid back, for staff: [[ batch, minutes ]].
     def self.left_out(coach, now:)
-      open_batches(coach, now).reject { paid_for?(_1) }.filter_map do |batch|
+      open_batches(coach, now).reject { paid_for?(_1) || _1.given_up_at }.filter_map do |batch|
         minutes = batch.left_minutes + coming_back(batch, now)
         [ batch, minutes ] if minutes.positive?
       end
@@ -204,7 +204,7 @@ module Packages
     end
 
     def self.open_batches(coach, now)
-      CreditBatch.where(coach_profile: coach).bookable(Credits.today(now)).where("minutes > paid_back_minutes")
+      CreditBatch.where(coach_profile: coach).not_run_out(Credits.today(now)).where("minutes > paid_back_minutes")
                  .includes(:payer, :sport, package_purchase: :card_disputes, kept_from: :card_disputes, credit_uses: :lesson).to_a
     end
 

@@ -582,7 +582,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text("Closing can't be undone, and you lose 3 h of credit."),
+        find.text("Closing can't be undone, and you lose 4 h of credit."),
         findsOneWidget,
       );
       await _typeAndClose(t, 'CLOSE');

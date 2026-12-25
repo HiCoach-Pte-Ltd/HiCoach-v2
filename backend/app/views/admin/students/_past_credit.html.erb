@@ -9,7 +9,7 @@
         <td><%= batch.coach_profile.user.name %>, <%= batch.sport.name.downcase %></td>
         <td><%= Copy.duration(batch.minutes) %></td>
         <td><%= safe_join(@page.gone_to(batch), tag.br) %></td>
-        <td><%= (batch.given_up_from || batch.expires_on).strftime("%a %-d %b %Y") %></td>
+        <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
       </tr>
     <% end %>
   </tbody>

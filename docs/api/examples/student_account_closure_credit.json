@@ -17,7 +17,7 @@
     "title": "Your unused credit if you close",
     "lines": [
       "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back.",
-      "You have 1 h of tennis credit with Mei Tan, who can't be booked now. HiCoach's staff look at it and write to you at sarah.koh@example.sg."
+      "You lose 1 h of tennis credit with Mei Tan. Nothing is paid back."
     ]
   },
   "kept": {
@@ -32,7 +32,7 @@
     "word": "CLOSE",
     "label": "Type CLOSE to confirm",
     "button": "Close my account",
-    "line": "Closing can't be undone, and you lose 3 h of credit.",
+    "line": "Closing can't be undone, and you lose 4 h of credit.",
     "credit": "3f2a9c0d1b7e4a65"
   }
 }

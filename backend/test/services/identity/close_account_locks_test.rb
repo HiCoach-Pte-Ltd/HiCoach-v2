@@ -101,7 +101,7 @@ class CloseAccountLocksTest < ActiveSupport::TestCase
   def close_with(seen) = Identity::CloseAccount.new(User.find(@user.id), now: now).close!("CLOSE", credit: seen)
   def expired = CoachEarning.where(package_purchase: @purchase, source: "package_credit_expired").count
 
-  test "two phones close at the same moment: the credit ends once and the coach is paid once" do
+  test "two phones close at the same moment: the credit is given up once, by the one that closed" do
     seen = with_credit
     at_the_lock = gate
     answers = Queue.new
@@ -121,7 +121,7 @@ class CloseAccountLocksTest < ActiveSupport::TestCase
     assert [ holder, *phones ].all? { _1.join(15) }, "something is still waiting for a lock"
 
     assert_equal %i[closed refused], Array.new(2) { answers.pop(timeout: 1) }.sort
-    assert_equal 1, expired
+    assert_equal [ now, 0 ], [ @purchase.credit_batch.reload.given_up_at, expired ]
   end
 
   test "the coach books on the credit at the same moment: the closing sees the lesson, and no credit ends" do
@@ -143,7 +143,7 @@ class CloseAccountLocksTest < ActiveSupport::TestCase
 
     assert [ coach, closing ].all? { _1.join(15) }, "something is still waiting for a lock"
     assert_equal "close_outstanding", refused.code
-    assert_equal [ nil, 0 ], [ @purchase.credit_batch.reload.given_up_from, expired ]
+    assert_equal [ nil, 0 ], [ @purchase.credit_batch.reload.given_up_at, expired ]
     assert_nil @user.reload.closed_at
   end
 
