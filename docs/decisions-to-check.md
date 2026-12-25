@@ -22,7 +22,7 @@ for him.
 ## Start here: what needs your answer
 
 **Answered on 24 Dec 2026.** In the morning Joshua wrote "Yes to p26 and start the test build. All as recommended." At 12:04 pm he wrote "Put them all in". Together
-they settle every question that had a recommendation, except the 80 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
+they settle every question that had a recommendation, except the ones under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
 also covers the two repairs of the website (#1362 and #1354, both live) and the finished changes that waited for one yes: #1108, #1180, #1109, #1277, #1099,
 #1141, #1142, #1327, #1236, #1471, #1465 and #1581.
 
@@ -43,18 +43,18 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 **Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
 (#1658), Q81 (#1681), M241 (#1735), M242 (#1781), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679), M133 (second part) (#1895), M133 (third part) (#1908),
-M142 (side question) (#1897), M240, both parts (#1891), M243 (#1887), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893),
-P57 (#1903), Q82 (#1907), Q87 (#1896), Q88 (#1894), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
+M142 (side question) (#1897), M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893),
+Q82 (#1907), Q87 (#1896), Q88 (#1894), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
 
 An answered question that isn't in the first list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
 
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 81 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 79 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M242 to M244, M246 with a second part, M247, M250, M251, M255, M256, M133 (third part), P57, Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
+- New since the last list: M242, M244, M246 with a second part, M247, M250, M251, M255, M256, M133 (third part), Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -119,7 +119,6 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Q79 | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
 | M236 | A lesson booked with credit comes back after a holiday, and half of that hour is spent. Does the other half still pay? | Yes, for half of the lesson |
 | M232 | The credit for the rain is used, and the lesson itself was never paid. May staff let go of the rest? | Yes, staff decide |
-| M243 | A card is replaced in the moment its package renews, and the old card is declined. Try the new card once? | Yes, once |
 | M256 | A package has just renewed by itself, and the student presses "Buy" on a page that was still open. Refuse that for 10 minutes? | Yes, for 10 minutes |
 | Q85 | HiCoach is closed for a short while. May a student save a card for a lesson that is already booked? | Yes, but only for something already booked |
 | M237 | A bank takes a whole payment back, and one hour is paid again afterwards. What does the coach's yearly statement say? | Show what was really kept |
@@ -132,7 +131,6 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Number | The question | Recommended |
 |---|---|---|
 | Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
-| P57 | Dan asks his bank to take back what he paid for his child's lesson. Does the child's other parent read that? | No, only that Dan's card was charged |
 | P53 | Two parents separate. May one leave a child, and may staff remove one? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
@@ -168,7 +166,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | D81 | A promo code or a banner that is over still has its red button | Change both |
 | D82 | Staff pages with a long start, and one link twice | Shorten both |
 | Wording 1 | Booking page: also say "S$80 is paid by card."? | Yes, add it |
-| Wording 2 | A package bought by hand before the renewal: also say "This takes the place of the renewal, so you pay once."? | Yes, add it |
+| Wording 2 | A package bought by hand before the renewal: also say "Buy it before Daniel accepts, and it takes the place of the renewal."? | Yes, add it |
 
 **Matters of taste.** Write only the numbers you want changed.
 
@@ -205,6 +203,8 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
+| M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
+| P57, what a child's other parent reads about the payer's bank | 25 Dec | "For P57 take the recommended." | Only that the payer's card was charged (#1903) |
 | "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 | "Put them all in": every question that still stood with a recommendation, the two website repairs and the finished changes | 24 Dec, 12:04 pm | "Put them all in" | The recommended answer stands, and each finished change goes in once it was read again and is green. Not answered by this: the questions under "Still yours to answer" near the top. The answers one by one are below |
 
@@ -1522,6 +1522,7 @@ All of these are merged, except where it says "not merged yet".
   - The new card is asked once, and renewing stays on when it pays. A lesson does the same.
   - As today.
   Recommended: ask the new card once. It is very rare. Written (#1887). Whether Airwallex takes a second card on a payment whose first card was declined has to be tried in its test system.
+  **Joshua said yes on 25 Dec.** It goes in after its second reading.
 - **M244. A student reports that the coach missed the class, and the coach was there after all.** Three students have a S$50 place in Daniel's class. Lisa reports that he didn't show up, and he doesn't
   answer by midnight. So nobody pays, and all are told so (M129). The next morning he says that he was there, and staff find that he is right.
   - Only the one who reported it: S$50 is charged, and Daniel gets S$47.20. The other two pay nothing, as they were told.
@@ -1957,7 +1958,7 @@ All of these are merged, except where it says "not merged yet".
   Your answer also covers one more line. When the coach cancels while Dan's bank has the money for an hour that comes back for 4 weeks (M158), Lisa still reads
   "1 of Dan's credits refunded", which isn't true then.
   One line stays on purpose, because the lesson is lost without it: "Dan's bank wants Dan to approve the payment for this lesson. Ask Dan to approve it now."
-  Written (#1903). Nothing is changed until you answer.
+  **Joshua said yes on 25 Dec** (#1903).
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -3840,8 +3841,9 @@ D64 to D70 are taste again.
   "Just this lesson" under it. A quick thumb asks for every week. Recommended: "Just this lesson" is green the first time with a coach.
 - **Wording 1. The booking page.** Lisa books a lesson that is more than 6 days away. Above "Book now" she reads only "Free to cancel until 24 hours before." Also say "S$80 is paid by card."?
   Recommended: yes, so that she sees what is paid, and how, before she presses.
-- **Wording 2. A package bought by hand before the renewal.** All of Lisa's credit is booked, and she buys the next package by hand. Home and the package's page each name S$750, but only one is taken. Add "This takes the
-  place of the renewal, so you pay once."? Recommended: yes. Without it, it looks like S$1,500.
+- **Wording 2. A package bought by hand before the renewal.** Lisa has asked Daniel for lessons that take all the credit she has left, and he hasn't answered yet. She buys the next package by hand. Home and
+  the package's page each name S$750, but only one is taken. Add "Buy it before Daniel accepts, and it takes the place of the renewal."? Recommended: yes. Without it, it looks like S$1,500. Written (#1902).
+  The question said "so you pay once" before. That isn't always true: see M256.
 
 D83 to D88 are about the student app with the phone's text set very large. They change nothing at the usual size.
 
