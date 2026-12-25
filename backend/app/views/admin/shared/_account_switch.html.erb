@@ -96,7 +96,7 @@
       <p class="admin-hint"><% unless booked.none? %>Anyone on the other side of a cancelled lesson is told in the app.<% end %> <%= user.name %> isn't told:
         <%= tell_them(user) %>. Switching on again brings nothing back.</p>
       <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
-                    data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}" } do %>
+                    data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}#{" What is cancelled doesn't come back." unless booked.none?}" } do %>
         <label class="admin-field">
           <span class="admin-label">Why switch it off?</span>
           <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">
