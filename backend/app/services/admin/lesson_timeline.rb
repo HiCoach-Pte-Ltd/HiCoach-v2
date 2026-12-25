@@ -39,7 +39,7 @@ module Admin
       when "declined" then data["reason"] == "link_declined" ? "Student declined the lesson link" : "Coach declined"
       when "back_on" then charged_after_all?(event) ? "Back on (HiCoach decided to charge it after all)" : "Back on (a holiday was removed or changed)"
       when "moved" then "Moved from #{time(data['from'])} to #{time(data['to'])}"
-      when "cancelled" then cancelled_words(data)
+      when "cancelled" then cancelled_words(data, unanswered: missed_by_coach?(event) && @record.no_show_report.answered_by.nil?)
       when "expired" then "Nobody answered in time"
       when "taken" then "Another booking took the time"
       when "withdrawn" then "Student took the request back"
@@ -76,7 +76,7 @@ module Admin
       end
     end
 
-    def cancelled_words(data)
+    def cancelled_words(data, unanswered: false)
       if data["reason"] == SwitchedOff::REASON
         return !@class && Payments::TakenEarly.came_back?(@record) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
       end
@@ -84,6 +84,7 @@ module Admin
       return "Cancelled" if data["reason"] == "starter_card" && @named && (@record.started_by_id != @learner&.id || two_payers?)
 
       why = Reasons.cancelled(data["reason"], data["detail"])
+      why = "#{why}: nobody answered in time" if unanswered
       why.empty? ? "Cancelled" : "Cancelled (#{why})"
     end
 
@@ -108,13 +109,19 @@ module Admin
 
     def who(event)
       return if event.kind.in?(%w[joined left]) && other_student?(event)
-      return event.user.name if event.user && may_name?(event.user)
-      return @class && other_student?(event) ? "Another student" : "Another parent" if event.user
+
+      user = missed_by_coach?(event) ? @record.no_show_report.answered_by : event.user
+      return user.name if user && may_name?(user)
+      return @class && other_student?(event) ? "Another student" : "Another parent" if user
       return @record.disagreement.decided_by&.name if event.kind == "back_on" && charged_after_all?(event)
       return "HiCoach" if event.kind.in?(%w[cancelled expired taken])
 
       nil
     end
+
+    # Cancelled because the coach didn't show up: by the coach who agreed, or by HiCoach once the time to answer was over.
+    # The cancellation itself keeps the student who reported it.
+    def missed_by_coach?(event) = event.kind == "cancelled" && event.data["reason"] == "coach_no_show" && !@class && @record.no_show_report.present?
 
     def may_name?(user) = @named.nil? || @named.include?(user.id) || StaffMember.exists?(user_id: user.id)
 
