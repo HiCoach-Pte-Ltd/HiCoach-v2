@@ -1,7 +1,7 @@
 module Identity
   # The old app's students under 18 who have their own login (spec, "Sign-in"). The import marks them
   # (users.parent_needed), and the first sign-in asks for a parent before anything else, in the app and on
-  # hicoach.app: the parent types an email of their own and the code sent to it (Q87, waits for Joshua), gives their name,
+  # hicoach.app: the parent types an email of their own and the code sent to it (Joshua, Q87), gives their name,
   # chooses a password and ticks that they are 18 or over. The login is then the parent's and the student is a child under it.
   # Whoever paid still pays, so lessons, credit, the card and the chats stay.
   # Nothing of the student's opens it any more: every sign-in ends, this one too, the login has the parent's email, so
