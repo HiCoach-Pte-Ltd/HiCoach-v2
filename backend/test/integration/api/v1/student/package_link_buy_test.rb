@@ -105,6 +105,50 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Lisa still has 7 h of it (M257): Pay asks first and takes nothing, a build that doesn't know the question reads why, and Buy another buys" do
+    give_card(lisa)
+    with_payments do |fake|
+      send_buy({ auto_renew: false })
+      bought = purchases.sole
+      create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 13:00"))
+      travel 1.day
+      @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa, learner: chloe)
+
+      get path, headers: auth(:lisa)
+      assert_equal "You still have 7 h of this package. It expires on 11 Dec 2027. S$955 is taken from your card now for 10 hours of tennis with Daniel.",
+                   body["buy"]["payment_line"], "renewing is off, and it says so before the press"
+
+      %w[buy setup].each do |action|
+        post path(action), params: { auto_renew: false, shown_cents: 95_500 }, headers: auth(:lisa), as: :json
+        assert_response :conflict
+        assert_matches_example "student_package_have_some.json", body
+        assert_equal [ "package_have_some", "You still have 7 h of this package. It expires on 11 Dec 2027. Nothing has been taken.", nil ], error
+        assert_equal [ "Buy another?", "Buy another for S$955", 420 ], body["error"]["another"].values_at("title", "button", "have_minutes")
+      end
+      assert_equal [ [ bought.intent_id ], [] ], [ fake.captured.map(&:first), purchases.to_a ]
+
+      send_buy({ auto_renew: false, shown_cents: 95_500, have_minutes: 420 })
+      assert_response :ok
+      assert_equal [ 2, false ], [ fake.captured.size, purchases.sole.auto_renew ]
+    end
+  end
+
+  test "her bank wants to approve the second one: her yes goes with it, so she isn't asked again" do
+    give_card(lisa)
+    with_payments do |fake|
+      send_buy
+      travel 1.day
+      @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa, learner: chloe)
+      fake.needs_action = true
+      send_buy({ have_minutes: 600 })
+      assert_equal "card_needs_approval", error.first
+      assert_includes error.last, "have_minutes=600"
+      post path("setup"), params: { have_minutes: 600 }, headers: auth(:lisa), as: :json
+      assert_response :ok
+      assert body["session"]
+    end
+  end
+
   test "with Renew automatically unchecked the package bought doesn't renew" do
     give_card(lisa)
     with_payments do

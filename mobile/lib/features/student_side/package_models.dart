@@ -297,6 +297,30 @@ class PackageBuy {
   final String button;
 }
 
+/// Asked before another of a package they still have credit of is paid for
+/// (`another` in Pay's refusal, `package_have_some`).
+class PackageAnother {
+  PackageAnother.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      line = jsonString(j, 'line'),
+      button = jsonString(j, 'button'),
+      notNowLabel = jsonString(j, 'not_now_label'),
+      haveMinutes = jsonInt(j, 'have_minutes');
+
+  /// "Buy another?", and "You still have 7 h of this package. It expires on
+  /// 11 Dec 2027. Nothing has been taken."
+  final String title;
+  final String line;
+
+  /// "Buy another for S$955", and "Not now".
+  final String button;
+  final String notNowLabel;
+
+  /// Goes back to the API with the yes, as it came: with more left by then,
+  /// it asks again.
+  final int haveMinutes;
+}
+
 /// The bank's approval of a package payment, when it asked for one (`approve`
 /// in Pay's refusal), in hicoach.app's words.
 class PackageApproval {

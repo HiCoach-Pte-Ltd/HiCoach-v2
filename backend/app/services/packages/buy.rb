@@ -64,24 +64,29 @@ module Packages
     # How long after a payment, by hand or by its renewal, the same package isn't sold to them again: their phone may never
     # have shown the first one.
     AGAIN_AFTER = 10.minutes
+    # The refusal that asks first: they still have credit of the package (refuse_having_some).
+    HAVE_SOME = "package_have_some".freeze
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
 
     # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
-    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil)
+    # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
+    # (refuse_having_some); nil from any other press.
+    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, have_minutes: nil)
       @link = link
       @user = user
       @now = now
       @auto_renew = auto_renew
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
+      @have = have_minutes.to_i
     end
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_just_bought, package_card_needed, package_card_declined, package_card_changed, package_needs_approval,
+    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_just_bought, package_have_some, package_card_needed, package_card_declined, package_card_changed, package_needs_approval,
     # card_hold_unavailable, package_price_changed, package_still_checked, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -482,7 +487,18 @@ module Packages
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse_renewing
-      refuse_just_bought if Payments.on?
+      return unless Payments.on?
+
+      refuse_just_bought
+      refuse_having_some
+    end
+
+    # They still have credit of this package, so they are asked before they pay for another (Joshua, M257). "Buy another"
+    # sends back how much they were told they have: with more than that by now, because it renewed or a lesson was
+    # cancelled meanwhile, they are asked again.
+    def refuse_having_some
+      left = Credits.package_balance(@link.package, @user, now: @now)
+      raise ::Requests::Refused.new(HAVE_SOME, Copy.package_have_some(left, now: @now)) if left.minutes > @have
     end
 
     # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on

@@ -39,6 +39,13 @@ module Student
           pay_path: "#{PATH}/#{@link.display_code}/pay" }
       end
 
+      # Asked before they pay for a package they still have credit of (Packages::Buy::HAVE_SOME): with yes, POST the same
+      # again and have_minutes.
+      def another
+        { title: PackageLinks::Page::ANOTHER, line: @page.have_line, button: @page.another_button,
+          not_now_label: Payments::PageBand::NOT_NOW, have_minutes: @page.have_minutes }
+      end
+
       private
 
       def open? = @page.state == :open

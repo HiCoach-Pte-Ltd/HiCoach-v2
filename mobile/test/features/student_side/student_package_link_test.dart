@@ -1005,6 +1005,127 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  // Joshua, 25 Dec 2026 (M257): nobody buys credit twice by accident.
+  group('credit of the package left', () {
+    final asked = _example('package_have_some');
+    final another = find.widgetWithText(FilledButton, r'Buy another for S$955');
+    ResponseBody? asks(RequestOptions o) =>
+        o.path == _buyPath && (o.data as Map)['have_minutes'] == null
+        ? jsonReply(409, asked)
+        : null;
+
+    testPhone('Pay asks first; "Buy another" sends the same with what they '
+        'were told they have', (t) async {
+      final app = await _open(t, _app(reply: asks));
+      await _tap(t, _box);
+      await _tap(t, _pay);
+      expect(find.text('Buy another?'), findsOneWidget);
+      expect(
+        find.text(
+          'You still have 7 h of this package. It expires on 11 Dec 2027. '
+          'Nothing has been taken.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.requestsTo('POST', _buyPath), hasLength(1));
+
+      await _tap(t, another);
+      expect(app.requestsTo('POST', _buyPath).last.data, {
+        'auto_renew': false,
+        'shown_cents': 95500,
+        'have_minutes': 420,
+      });
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('"Not now" buys nothing, reads the page again, and Pay asks '
+        'again', (t) async {
+      final app = await _open(t, _app(reply: asks));
+      await _tap(t, _pay);
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      expect(another, findsNothing);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      await _tap(t, _pay);
+      expect(another, findsOneWidget);
+      expect(app.requestsTo('POST', _buyPath), hasLength(2));
+    });
+
+    testPhone('more left by the time of the yes: it is asked again', (t) async {
+      final more = _example('package_have_some');
+      final question =
+          (more['error'] as Map<String, dynamic>)['another']
+              as Map<String, dynamic>;
+      question['line'] = 'You still have 17 h of this package.';
+      question['have_minutes'] = 1020;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              asks(o) ??
+              (o.path == _buyPath && (o.data as Map)['have_minutes'] == 420
+                  ? jsonReply(409, more)
+                  : null),
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, another);
+      expect(find.text('You still have 17 h of this package.'), findsOneWidget);
+      await _tap(t, another);
+      expect(
+        (app.requestsTo('POST', _buyPath).last.data as Map)['have_minutes'],
+        1020,
+      );
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('the bank then wants to approve it: the yes goes with it', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          form: FakeCardForm(),
+          reply: (o) =>
+              asks(o) ??
+              switch (o.path) {
+                _buyPath => jsonReply(409, _example('package_needs_approval')),
+                '$_path/setup' => jsonReply(200, _example('payment_setup')),
+                '$_path/pay' => jsonReply(200, {
+                  'notice': _notice,
+                  'package_link': _bought,
+                }),
+                _ => null,
+              },
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, another);
+      await _tap(
+        t,
+        find.widgetWithText(FilledButton, 'Approve with your bank'),
+      );
+      expect(
+        (app.requestsTo('POST', '$_path/setup').single.data
+            as Map)['have_minutes'],
+        420,
+      );
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone with large text', (t) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      await _open(t, _app(reply: asks));
+      await _tap(t, _pay);
+      await t.ensureVisible(another);
+      expect(t.getSize(another).height, greaterThanOrEqualTo(48));
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group("the bank's approval", () {
     final needed = _example('package_needs_approval');
     final step =

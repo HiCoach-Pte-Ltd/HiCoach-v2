@@ -13,6 +13,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/whole_text.dart';
+import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'booking_details.dart' show BookingRowHead, PromoCodeField;
 import 'booking_models.dart' show PromoRow;
 import 'card_form.dart';
@@ -48,6 +49,9 @@ class _StudentPackageLinkScreenState
   /// once.
   bool _sending = false;
 
+  /// "Buy another?" is over the page.
+  bool _asking = false;
+
   /// The box as ticked; null until it is touched, so it starts as the API
   /// says.
   bool? _autoRenew;
@@ -59,7 +63,8 @@ class _StudentPackageLinkScreenState
 
   /// The bank wants to approve the payment: its step, with the box and the
   /// price as Pay sent them. Null while it doesn't, and after "Not now".
-  ({PackageApproval step, bool autoRenew, int? shownCents})? _approval;
+  ({PackageApproval step, bool autoRenew, int? shownCents, int? have})?
+  _approval;
 
   /// Airwallex's screen has closed and the server is checking the payment.
   bool _finishing = false;
@@ -141,7 +146,13 @@ class _StudentPackageLinkScreenState
     if (mounted) ref.invalidate(_provider);
   }
 
-  Future<void> _buy(String apiPath, bool autoRenew, int? shownCents) async {
+  /// [have]: they said "Buy another" to what they still have of it.
+  Future<void> _buy(
+    String apiPath,
+    bool autoRenew,
+    int? shownCents, {
+    int? have,
+  }) async {
     if (_sending) return;
     setState(() {
       _sending = true;
@@ -150,12 +161,14 @@ class _StudentPackageLinkScreenState
     final messenger = ScaffoldMessenger.of(context);
     final control = ref.read(_provider.notifier);
     final asksBank = ref.read(cardFormProvider) != null;
+    PackageAnother? another;
     await keepUntilDone(context, _provider, () async {
       try {
         final notice = await control.buy(
           apiPath,
           autoRenew: autoRenew,
           shownCents: shownCents,
+          have: have,
         );
         // Still here: the page's own first line now says it.
         if (saidOnceClosed(this, messenger, notice)) return;
@@ -163,6 +176,13 @@ class _StudentPackageLinkScreenState
       } on Object catch (e) {
         // A 401 is a sign-out the session is already acting on.
         if (e is ApiError && e.status == 401) return;
+        // They still have credit of it: asked below, while they are here.
+        if (e is ApiError && stillOpen(this)) {
+          if (e.details['another'] case final Map<String, dynamic> asked) {
+            another = PackageAnother.fromJson(asked);
+            return;
+          }
+        }
         final step = e is ApiError ? e.details['approve'] : null;
         // The bank's approval, in the app where it can open Airwallex's screen.
         if (step is! Map<String, dynamic> || !asksBank) {
@@ -176,10 +196,35 @@ class _StudentPackageLinkScreenState
             step: PackageApproval.fromJson(step),
             autoRenew: autoRenew,
             shownCents: shownCents,
+            have: have,
           );
         });
       }
     });
+    if (another case final asked? when mounted) {
+      setState(() {
+        _sending = false;
+        _asking = true;
+      });
+      final yes = await showLessonSheet<bool>(
+        context,
+        (_) => SureSheet(
+          title: asked.title,
+          line: asked.line,
+          label: asked.button,
+          danger: false,
+          keepLabel: asked.notNowLabel,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _asking = false);
+      if (yes ?? false) {
+        await _buy(apiPath, autoRenew, shownCents, have: asked.haveMinutes);
+      } else {
+        // The page may be from before they had it: it says what they have.
+        ref.invalidate(_provider);
+      }
+    }
   }
 
   /// The buying box again, with why above it. A lost answer may have been a
@@ -222,7 +267,8 @@ class _StudentPackageLinkScreenState
   /// "Approve with your bank": Airwallex's screen, then the server asks
   /// Airwallex what happened. Closed halfway, nothing is sent or taken.
   Future<void> _approve(
-    ({PackageApproval step, bool autoRenew, int? shownCents}) approval,
+    ({PackageApproval step, bool autoRenew, int? shownCents, int? have})
+    approval,
     CardForm form,
   ) async {
     if (_sending) return;
@@ -239,6 +285,7 @@ class _StudentPackageLinkScreenState
           step,
           autoRenew: approval.autoRenew,
           shownCents: approval.shownCents,
+          have: approval.have,
         );
         var notice = started.notice;
         if (started.session case final session?) {
@@ -283,7 +330,7 @@ class _StudentPackageLinkScreenState
 
   /// The bank's step is for the price Pay sent, so it stays as it is.
   @override
-  bool get halfDone => _sending || _approval != null || _pricing;
+  bool get halfDone => _sending || _asking || _approval != null || _pricing;
 
   @override
   Future<void> readAgain() async {
@@ -376,7 +423,8 @@ class _StudentPackageLinkScreenState
 
   /// The bank's approval, in the buying box's place.
   Widget _approvalBox(
-    ({PackageApproval step, bool autoRenew, int? shownCents}) approval,
+    ({PackageApproval step, bool autoRenew, int? shownCents, int? have})
+    approval,
     CardForm form,
   ) {
     final c = context.colors;

@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "package_have_some",
+    "message": "You still have 7 h of this package. It expires on 11 Dec 2027. Nothing has been taken.",
+    "another": {
+      "title": "Buy another?",
+      "line": "You still have 7 h of this package. It expires on 11 Dec 2027. Nothing has been taken.",
+      "button": "Buy another for S$955",
+      "not_now_label": "Not now",
+      "have_minutes": 420
+    }
+  }
+}

@@ -1315,27 +1315,30 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   }
 
   /// What Pay sends, and the bank's approval after it.
-  Map<String, Object> _choice(bool autoRenew, int? shownCents) => {
+  Map<String, Object> _choice(bool autoRenew, int? shownCents, int? have) => {
     'auto_renew': autoRenew,
     if (_promo.isNotEmpty) 'promo_code': _promo,
     'shown_cents': ?shownCents,
+    'have_minutes': ?have,
   };
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
   /// [shownCents] is the price the pressed button was drawn with
   /// ([PackageBuy.shownCents]): the API charges nothing when the price has
-  /// changed since. Sent twice, the API answers as the first time. Home and
+  /// changed since. [have] is a yes to [PackageAnother] (its haveMinutes).
+  /// Sent twice, the API answers as the first time. Home and
   /// "Your packages" are read again. Throws the API's refusal; the link
   /// stays as it was.
   Future<String> buy(
     String apiPath, {
     required bool autoRenew,
     required int? shownCents,
+    int? have,
   }) async => _bought(
     await ref
         .read(apiClientProvider)
-        .post(apiPath, body: _choice(autoRenew, shownCents)),
+        .post(apiPath, body: _choice(autoRenew, shownCents, have)),
   );
 
   /// What Airwallex's card screen needs for the bank's approval, with the same
@@ -1346,10 +1349,11 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
     PackageApproval step, {
     required bool autoRenew,
     required int? shownCents,
+    int? have,
   }) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(step.setupPath, body: _choice(autoRenew, shownCents));
+        .post(step.setupPath, body: _choice(autoRenew, shownCents, have));
     return json.containsKey('session')
         ? (
             session: CardSession.fromJson(jsonMap(json, 'session')),

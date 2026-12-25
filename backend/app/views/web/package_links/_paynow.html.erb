@@ -3,11 +3,11 @@
     is open the rest of the box is put away (web.css, .web-paynow-open), so one way to pay is on the page at a time.
     Without JavaScript only the card shows. Locals: page (PackageLinks::Page). The "Renew automatically" box is
     read when the button is pressed; without one on the page (no saved card) it goes as off. %>
-<div class="web-paynow" id="paynow" data-path="<%= page.path %>" data-shown-cents="<%= page.shown_cents %>" hidden>
+<div class="web-paynow" id="paynow" data-path="<%= page.path %>" data-shown-cents="<%= page.shown_cents %>"<%= " data-have-minutes=#{@have}" if @asking %> hidden>
   <p class="web-box-lead" id="paynow-step" hidden><%= PackageLinks::Page::PAYNOW_STEP %></p>
   <p class="web-error" id="paynow-error" role="alert" hidden></p>
   <div id="paynow-form" class="web-card-form" hidden></div>
-  <button type="button" class="web-button" id="paynow-start" data-busy="<%= Payments::PageBand::OPENING %>" data-again="<%= PackageLinks::Page::PAYNOW_AGAIN %>"><%= page.paynow_button %></button>
+  <button type="button" class="web-button" id="paynow-start" data-busy="<%= Payments::PageBand::OPENING %>" data-again="<%= PackageLinks::Page::PAYNOW_AGAIN %>"><%= @asking ? "#{page.another_button} with PayNow" : page.paynow_button %></button>
   <a class="web-keep" id="paynow-not-now" href="<%= page.path %>" hidden><%= Payments::PageBand::NOT_NOW %></a>
 </div>
 <%= render "web/shared/send_script" %>
@@ -84,7 +84,8 @@
       var setup = null;
       busy(true);
       say("");
-      hicoachSend(path + "/paynow", { auto_renew: renew && renew.checked ? "1" : "0", shown_cents: root.getAttribute("data-shown-cents") }, sorry, path)
+      hicoachSend(path + "/paynow", { auto_renew: renew && renew.checked ? "1" : "0", shown_cents: root.getAttribute("data-shown-cents"),
+                                      have_minutes: root.getAttribute("data-have-minutes") }, sorry, path)
         .then(function (j) {
           // The last code turned out paid: the page opens again as bought.
           if (j.done) { window.location.assign(path); return new Promise(function () {}); }
