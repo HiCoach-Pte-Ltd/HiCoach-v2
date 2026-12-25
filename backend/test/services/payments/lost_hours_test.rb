@@ -123,6 +123,14 @@ class LostHoursTest < ActiveSupport::TestCase
     assert_equal "Nothing is left to put right at Airwallex. 0 named.", list.sole
   end
 
+  test "a payment HiCoach only holds here says to decide nothing about it before the jobs have charged it" do
+    payment = charged_here
+    back_to_card(payment, 4000)
+    payment.update_columns(status: "held", charged_cents: nil)
+    travel 11.minutes
+    assert_match(/\AMAKE KNOWN: S\$40.00 .*students\/#{@kim.id}\. HiCoach hasn't charged it here yet: decide nothing about it before the jobs have\z/, list.first)
+  end
+
   test "a refund settled by hand before the lost hours doesn't hide another one of the same amount" do
     payment = charged_here
     payment.card_refunds.create!(amount_cents: 3000, status: "failed", settled_at: 1.minute.ago, settled_by: @kim, settled_note: "Paid", hicoach_paid_cents: 3000, created_at: 1.hour.ago)

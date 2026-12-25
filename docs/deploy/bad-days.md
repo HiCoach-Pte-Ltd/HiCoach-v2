@@ -143,11 +143,12 @@ the lost hours isn't sent a second time, whatever you press: HiCoach asks Airwal
      | Why it went back | What you do |
      |---|---|
      | A coach was removed | Remove the coach again. It is safe: the money isn't sent twice. Once the jobs are on, each student's refund "didn't go through". Never send it again. After half an hour: **Disagreements → Settled another way?**, "Went back in the lost hours", **Yes, HiCoach paid it** |
-     | You decided a disagreement | On **Disagreements**, choose **Leave it as it is**, and the same one who pays as the first time. Not there any more? The student or the coach can send it again within 48 hours of the lesson's end. After that, tell Claude |
+     | You decided a disagreement, and the line says "for a package" | First remove the coach again, or switch the coach off again, as it was. Then decide the same as the first time, and settle the refund as above |
+     | You decided any other disagreement | The line says "HiCoach hasn't charged it here yet"? **Wait until the jobs have**, or HiCoach pays for it. Then, on **Disagreements**, choose **Leave it as it is**, and the same one who pays as the first time. Not there any more? The student or the coach can send it again within 48 hours of the lesson's end. After that, tell Claude |
      | HiCoach gave it back by itself (a distance charge, say), or you had sent a failed one again | Wait until the jobs are on. If it then "didn't go through" on Disagreements, settle it as above. If it doesn't come, tell Claude |
      | Anything else | Tell Claude, who writes it down |
 
-     One that you did again leaves the list. One that waits for the jobs stays, and doesn't stop you.
+     One that you did again leaves the list. One that waits for the jobs stays, and so does one that came to another amount this time. They don't stop you.
 
    Then run step 6 again, until it says "Nothing is left" or "The payments are right". **One that is forgotten is charged twice.**
 8. **Tell people**, with the text below. Give them some hours to do again what is lost, cancelled lessons above all.

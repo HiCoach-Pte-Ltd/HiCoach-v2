@@ -130,7 +130,7 @@ module Payments
     def refunds
       all = @gateway.refunds_made(from: @since - JUST_MADE)
       made = all.reject { _1.refund.status == "failed" || known_refund?(_1) }
-      made = made.sort_by { [ _1.made_at, _1.refund.id ] }.filter_map { |refund| (paid = paid_with(refund.intent_id)) && [ refund, paid ] }
+      made = made.sort_by { [ _1.made_at, _1.refund.id ] }.filter_map { |refund| (paid = refund.intent_id && paid_with(refund.intent_id)) && [ refund, paid ] }
       # Staff did it again since: HiCoach's own refund of it isn't sent (SendRefund sees this one), and waits for them to settle it.
       since = CardRefund.where(status: %w[starting failed], created_at: @since..).or(CardRefund.where(status: "failed", settled_at: @since..))
                         .where.not(request_id: all.filter_map(&:request_id))
@@ -147,6 +147,7 @@ module Payments
 
     def paid_with(intent_id) = [ CardPayment, PackagePurchase, ClassMonth ].lazy.filter_map { _1.find_by(intent_id: intent_id) }.first
 
+    # Decided while the payment is only held here, nobody is asked who pays what went back (Disagreements::Decide), for good.
     def to_make_known(refund, paid)
       what, page = if paid.is_a?(CardPayment) && paid.lesson_id then [ "a lesson", "Lesson: admin.hicoach.app/lessons/#{paid.lesson_id}" ]
       elsif paid.is_a?(CardPayment) then [ "a class", "Class: admin.hicoach.app/group_classes/#{paid.group_class_place.group_class_id}" ]
@@ -154,7 +155,8 @@ module Payments
       end
       "MAKE KNOWN: #{sgd(refund.amount_cents)} went back to the student, and HiCoach doesn't know it. Refund #{refund.refund.id}, " \
         "#{refund.made_at.in_time_zone.strftime("%-d %b %H:%M")}, #{refund.request_id ? "sent by HiCoach" : "made in Airwallex's web app"}. " \
-        "Payment #{refund.intent_id}, for #{what}. #{page}. Student: admin.hicoach.app/students/#{paid.payer_id}"
+        "Payment #{refund.intent_id}, for #{what}. #{page}. Student: admin.hicoach.app/students/#{paid.payer_id}" \
+        "#{". HiCoach hasn't charged it here yet: decide nothing about it before the jobs have" if paid.is_a?(CardPayment) && paid.status != "charged"}"
     end
 
     def at(made) = made.at.in_time_zone.strftime("%-d %b %H:%M")
