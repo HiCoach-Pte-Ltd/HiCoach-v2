@@ -230,11 +230,13 @@ Each line was held against the code on 24 Dec 2026.
   the bank's dispute still takes is worked out only at the next message about that dispute (#1864).
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
-- While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Four others
-  still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
-  class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
-  code, not measured. None is a small change: a missing answer at a deadline decides whether a lesson or a place goes on, and staff
-  and the student are told of each purchase that waits too long.
+- While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Card holds,
+  lesson charges and class payments (every 5 minutes) still ask about every one, 20 to 60 seconds each, because a missing answer
+  at a deadline decides whether a lesson or a place goes on. One run of each goes at a time, and the next starts beside one that
+  lasts longer than 15 minutes, within 30. Measured on the jobs worker on 25 Dec 2026: with 80 lessons to charge and 60 cards to
+  hold a code waits 2 seconds, with twice as many up to 2 and a half minutes (`docs/deploy/bad-days.md`). Package renewals and
+  purchases (every hour) ask about every one too. Read in the code, not measured: they can't fill the 10 places, as that takes
+  hundreds waiting at once.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
   made to happen again. Look at each once on the test site, then close it. Fixed, as read in the code: #247
   (Withdraw with no bank account opens the Bank account screen), #249 (Home has no Withdraw line with nothing to withdraw), #255 (a

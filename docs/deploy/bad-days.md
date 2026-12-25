@@ -317,7 +317,7 @@ second group of 3 threads for the urgent ones was tried and isn't used: a releas
 HiCoach.
 
 Airwallex silent for hours was run on the same program (25 Dec 2026, 10 times faster than life). With 80 lessons to charge and 60 cards to hold, the runs piled up, took all 10 places,
-and a code waited over 28 minutes. With one run of each at a time a code waits 2 seconds, and when Airwallex is back every lesson is charged once. The week above
+and a code waited over 28 minutes. With one run of each at a time a code waits 2 seconds (with twice as many waiting, up to 2 and a half minutes), and when Airwallex is back every lesson is charged once. The week above
 also ended right with Airwallex silent for 6 hours, or the jobs off for 5, from 30 moments each. A web server still answers in a second while 30 people
 a minute book and wait 20 seconds each for Airwallex. At 60 a minute on one server everybody waits, up to half a minute.
 
