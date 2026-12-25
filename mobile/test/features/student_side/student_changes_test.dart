@@ -251,7 +251,7 @@ void main() {
       );
       await _tap(t, find.text('Decline'));
       expect(_posts(app, 'requests/r1/decline'), hasLength(1));
-      expect(find.textContaining('The lesson stays at'), findsOneWidget);
+      expect(find.textContaining('The lesson stays on'), findsOneWidget);
     });
 
     testPhone('says a refusal there, and can be tried again', (t) async {
