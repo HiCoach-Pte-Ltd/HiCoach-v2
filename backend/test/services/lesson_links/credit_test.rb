@@ -86,10 +86,35 @@ module LessonLinks
       credit(120)
       link = make_link
       with_payments do
-        assert_match(/\ALessons are paid by card, after any credit you have with Daniel. S\$80 is held on your card when you accept. It is charged when the lesson ends./,
+        assert_match(/\ALessons are paid with a card issued in Singapore, after any credit you have with Daniel. S\$80 is held on your card when you accept. It is charged when the lesson ends./,
                      page(link, nil).signed_out_line)
         stranger = make_link(student: { new: true, for_child: false }, starts_at: "2026-12-17T08:00:00+08:00")
-        assert_match(/\ALessons are paid by card. S\$80 is held/, page(stranger, nil).signed_out_line)
+        assert_match(/\ALessons are paid with a card issued in Singapore. S\$80 is held/, page(stranger, nil).signed_out_line)
+      end
+    end
+
+    # D115. The lesson is on Wed 23 Dec, so its hold is placed on Thu 17 Dec.
+    test "held later: it says that a hold that fails cancels the lesson, unless a card from the old app would be asked to be changed first" do
+      link = make_link(starts_at: "2026-12-23T08:00:00+08:00")
+      full = "S$80 is held on your card 6 days before the lesson. It is charged when the lesson ends. If it can't be held, the lesson is cancelled."
+      short = "S$80 is held on your card 6 days before the lesson. It is charged when the lesson ends."
+      said = ->(user) { page(link, user).payment_line.split(" This test site").first }
+      with_payments do
+        card = give_card(lisa)
+        assert_equal [ full, full ], [ lisa, nil ].map(&said)
+        moved = V1Import.create!(v1_table: "payment_methods", v1_id: SecureRandom.uuid, v2_table: "payment_cards", v2_id: card.id, created_at: now)
+        assert_equal [ short, short ], [ lisa, nil ].map(&said)
+        # The 2 weeks are over by the time it is held.
+        moved.update!(created_at: t("2026-12-03 07:00"))
+        assert_equal [ full, full ], [ lisa, nil ].map(&said)
+        # A card added here is declined as any other.
+        moved.update!(created_at: now)
+        card.destroy!
+        give_card(lisa)
+        assert_equal full, said.call(lisa)
+        assert_no_match(/can't be held/, page(make_link, lisa).payment_line, "held when she accepts")
+        credit(120)
+        assert_no_match(/can't be held/, page(link, lisa).payment_line, "credit pays")
       end
     end
 

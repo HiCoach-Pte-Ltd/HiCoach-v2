@@ -225,7 +225,7 @@ module Student
 
     # The cancellation rule, then rescheduling (unless the coach takes no requests to move a lesson).
     def policy_lines
-      [ "Free to cancel until #{window_line} the lesson. After that you pay for the lesson in full.",
+      [ ("#{LessonLinks::Page::SINGAPORE_CARD}." if @user.nil? && Payments.on?), "Free to cancel until #{window_line} the lesson. After that you pay for the lesson in full.",
         ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)), weather_line ].compact
     end
 

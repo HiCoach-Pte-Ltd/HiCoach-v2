@@ -3661,6 +3661,11 @@ Joshua: "I feel like the screens are too messy and crowded. Too much words". The
 - Choosing a time: "Length", the days, then "Morning" and "Evening". A start inside the coach's hours that is taken is shown crossed out, so the student sees that it exists and can't be had. The sentences about picking several times and about cancelling are gone from this screen; several times can still be picked.
 - The details: "Place", "Court booking" and "Title and note" are three short rows that show what is set ("Agree with Daniel", "Not sure yet", "Add") and open when tapped. One line says what happens to the money: "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
 
+Two short sentences before somebody books for the first time (D115, waits for Joshua; built, not on until he says yes):
+
+- On the booking page and on a lesson link, only for somebody who isn't signed in: "Lessons are paid with a card issued in Singapore." Until now that is first read on "Your card", after signing in and picking a time.
+- On a lesson link, on hicoach.app and in the app, where the money is held 6 days before the lesson: "S$80 is held on your card 6 days before the lesson. It is charged when the lesson ends. If it can't be held, the lesson is cancelled." It isn't said when credit pays, when the money is held on accepting, for a weekly lesson, or for a card from the old app whose hold falls in the 2 weeks after the move, because another card is asked for first there. The booking page doesn't say when a later lesson is held, so it doesn't say this either.
+
 Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 - Tapping a crossed-out time says "Daniel isn't free 6:00 to 7:00 pm.", as on the custom time, never why or who.
