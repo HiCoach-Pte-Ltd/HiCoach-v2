@@ -205,10 +205,11 @@ module PackageLinks
     end
 
     # Home names the renewal's price while the last of its credit waits for the coach (Packages::Renew#last_hour_line).
+    # "Before": once the coach accepts it renews, and a page still open would buy a second one.
     private def in_place_line
       return unless @user && charges? && still_to_renew.any? { Packages::Renew.new(_1, now: @now).price_soon_cents }
 
-      "This takes the place of the renewal, so you pay once."
+      "Buy it before #{coach_first_name} accepts, and it takes the place of the renewal."
     end
 
     private def still_to_renew
