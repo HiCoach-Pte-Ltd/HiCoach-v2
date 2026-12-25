@@ -764,12 +764,15 @@ module Student
     end
 
     # "S$80 is paid by card.", as the booking page says it (BookingPage#rest_line), while the lesson is too far ahead for
-    # its hold. Not for a class, whose price depends on how many join, nor for someone whose card is never asked.
+    # its hold. Not for a class, whose price depends on how many join, nor for someone whose card is never asked,
+    # nor while a package that renews may yet pay for what the card would (Packages::Renew.coming_for?).
     def by_card_line
       return if !Payments.on? || @lesson.for_class? || @lesson.starts_at <= @now + Lessons::Payment::HOLD_DAYS_BEFORE.days || Payments::PlaceHold.left_alone?(@lesson)
 
-      cents = Lessons::Payment.new(@lesson, now: @now).card_cents
-      "#{Copy.money(cents)} is paid by card." if cents.positive?
+      payment = Lessons::Payment.new(@lesson, now: @now)
+      return if payment.card_cents.zero? || (payment.lesson_part_cents.positive? && Packages::Renew.coming_for?(@lesson, now: @now))
+
+      "#{Copy.money(payment.card_cents)} is paid by card."
     end
 
     def whose_card = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"
