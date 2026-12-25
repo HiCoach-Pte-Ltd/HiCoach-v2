@@ -17,7 +17,7 @@ module Emails
     def self.settled?(notification, now)
       place = place(notification)
       case notification.kind
-      when "class_needs_approval" then !in_class?(place, now) || place.card_payments.exists?(status: %w[held charged])
+      when "class_needs_approval" then !needs_money?(place, now)
       when "class_place_given" then !in_class?(place, now)
       when "class_unpaid" then place&.unpaid_charge&.paid? || false
       when "class_month_unpaid" then !place&.open?
@@ -29,6 +29,8 @@ module Emails
     end
 
     def self.in_class?(place, now) = place&.status == "confirmed" && to_come?(place.group_class, now)
+    # A place they have, with no money held or taken for it.
+    def self.needs_money?(place, now) = in_class?(place, now) && !place.card_payments.exists?(status: %w[held charged])
     def self.to_come?(group_class, now) = group_class.status == "open" && group_class.starts_at > now
     private_class_method :to_come?
 
@@ -88,7 +90,8 @@ module Emails
       elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
       end
       place = "the payment for #{whose} place in #{title} on #{day_time}"
-      why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
+      why = if @data["approval_shut"] then "#{place.upcase_first} couldn't be approved while HiCoach was closed, so the place is given up."
+      elsif @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
       else "We couldn't hold #{place}, so the place is given up."
       end

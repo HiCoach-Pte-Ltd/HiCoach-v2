@@ -6,7 +6,7 @@ module Student
     class NoShowScreen
       def initialize(lesson, user, now:)
         @lesson = lesson
-        @page = NoShowPage.new(lesson)
+        @page = NoShowPage.new(lesson, user)
         @lesson_page = LessonPage.new(lesson, user, now: now)
       end
 
