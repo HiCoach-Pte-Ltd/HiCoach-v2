@@ -3866,6 +3866,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   Somebody who types their old password as the new one has used one of the emailed code's five tries.
 - **S649. One name for one thing** (#2025). Credit is said in credits everywhere, a lesson the weather ended is "Cancelled for weather" or "Cancelled or stopped by weather", and phone messages are "notifications".
 - **S650. A computer whose clock is wrong** (#2035). The coach app in a browser goes by HiCoach's time as well, as it already did on a phone (S575). With the clock a day behind it showed yesterday as "Today".
+- **S651. Away from Singapore** (#2039). HiCoach's times are always Singapore's. A phone or computer that isn't on Singapore's time reads "Times are Singapore time." once near the top of Schedule, the booking page, a lesson, a class and a lesson link. In London "Free to cancel until 7:00 am" could be read as 8 hours later than it is. In Singapore nobody sees it.
 
 ### Seen on 24 Dec, and left for now
 
