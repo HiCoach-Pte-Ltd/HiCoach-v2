@@ -24,7 +24,10 @@ class CloseAccountController extends AsyncNotifier<AccountClosure> {
   @override
   Future<AccountClosure> build() async {
     final calendar = ref.read(phoneCalendarSyncProvider);
-    final json = await ref.watch(apiClientProvider).get(_path);
+    // This app shows what becomes of unused credit, so credit doesn't stop it.
+    final json = await ref
+        .watch(apiClientProvider)
+        .get(_path, query: {'ends_credit': '1'});
     // The HiCoach calendar is on this iPhone, which can look: with no events
     // of the person's in it, there is nothing to say.
     final own = jsonOptMap(json, 'own_events');
@@ -33,15 +36,17 @@ class CloseAccountController extends AsyncNotifier<AccountClosure> {
     return AccountClosure.fromJson(none ? {...json, 'own_events': null} : json);
   }
 
-  /// Sends the word the person [typed]. Once the API has closed the account
-  /// every sign-in has ended, so the app leaves for the sign-in screen with
-  /// the API's sentence. Throws ApiError when it is refused (`422 close_word`,
-  /// `409 close_outstanding`, with the API's message); nothing changes then.
-  Future<void> close(String typed) async {
+  /// Sends the word the person [typed], and which [credit] they read about
+  /// ([ClosureConfirm.credit]). Once the API has closed the account every
+  /// sign-in has ended, so the app leaves for the sign-in screen with the
+  /// API's sentence. Throws ApiError when it is refused (`422 close_word`,
+  /// `409 close_outstanding` or `close_credit_changed`, with the API's
+  /// message); nothing changes then.
+  Future<void> close(String typed, {String? credit}) async {
     final session = ref.read(sessionControllerProvider.notifier);
     final json = await ref
         .read(apiClientProvider)
-        .post(_path, body: {'confirm': typed});
+        .post(_path, body: {'confirm': typed, 'credit': ?credit});
     await session.closed(jsonString(json, 'notice'));
   }
 }

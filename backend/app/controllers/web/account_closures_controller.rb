@@ -21,13 +21,13 @@ module Web
     def show
       return render(:signed_out) unless current_user
 
-      @screen = closure.call
+      @screen = closure(ends_credit: true).call
     end
 
-    # POST /account/close {confirm}: closes the account. Every sign-in has ended, this browser's too:
+    # POST /account/close {confirm, credit}: closes the account. Every sign-in has ended, this browser's too:
     # the person is at Home's sign-in buttons, which say the account is closed.
     def create
-      notice = closure.close!(text_param(:confirm)).fetch(:notice)
+      notice = closure.close!(text_param(:confirm), credit: text_param(:credit)).fetch(:notice)
       sign_out
       flash[:notice] = notice
       redirect_to student_home_page_path, status: :see_other
@@ -45,6 +45,6 @@ module Web
       redirect_to PATH, status: :see_other
     end
 
-    def closure = ::Identity::CloseAccount.new(current_user, now: Time.current)
+    def closure(**more) = ::Identity::CloseAccount.new(current_user, now: Time.current, **more)
   end
 end

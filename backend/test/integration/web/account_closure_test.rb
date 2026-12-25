@@ -54,8 +54,12 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
   end
 
   test "with things outstanding the page lists them, with where each is dealt with, and has no word to type" do
-    give_credit(users(:lisa), 180)
-    sign_in_on_web(users(:lisa))
+    # Unused credit stops the closing only here: her coach can't be booked, and staff couldn't write to this address.
+    lisa = users(:lisa)
+    lisa.update!(email: "lisa.k@privaterelay.appleid.com")
+    give_credit(lisa, 180, coach_profile: coach_profiles(:mei))
+    coach_profiles(:mei).user.update!(switched_off_at: Time.current)
+    sign_in_on_web(lisa)
     get PATH
     assert_response :ok
     assert_select "h1", "Close your account"
@@ -63,7 +67,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select ".web-rows-list li", minimum: 3
     # Each row opens the page where it is finished.
     assert_select ".web-rows-list li:first-child a[href='/home']" do
-      assert_select ".web-cost-when", "You still have 3 h of credit with Daniel Reyes."
+      assert_select ".web-cost-when", "You still have 3 h of credit with Mei Tan."
       assert_select ".web-cost", "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back."
       # In large text on a small phone the address breaks after its "@", not in "app".
       assert_includes css_select(".web-cost").first.inner_html, "hello@<wbr>hicoach.app"
@@ -134,6 +138,28 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_equal [ [], nil ], User.find_by!(google_uid: "g-sarah").then { [ _1.roles, _1.closed_at ] }
+  end
+
+  test "unused credit: the page says what becomes of it, and the word closes the account" do
+    sign_in_on_web(sarah)
+    give_credit(sarah, 180, source: "waiver")
+    get PATH
+    assert_select "section[aria-labelledby=close-credit] p", "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back."
+    assert_select "h2", text: "Finish these first", count: 0
+    seen = css_select("form[action='/account/close'] input[name=credit]").sole["value"]
+
+    # A page opened before HiCoach showed it, and one read before more credit came.
+    post PATH, params: { confirm: "CLOSE" }
+    assert_nil sarah.reload.closed_at
+    give_credit(sarah, 60, source: "waiver")
+    post PATH, params: { confirm: "CLOSE", credit: seen }
+    follow_redirect!
+    assert_select "p.web-error[role=alert]", "Your unused credit has changed. Read what becomes of it, then type CLOSE again."
+    assert_nil sarah.reload.closed_at
+
+    post PATH, params: { confirm: "CLOSE", credit: css_select("input[name=credit]").sole["value"] }
+    assert_redirected_to "/home"
+    assert sarah.reload.closed_at
   end
 
   test "another browser the person was signed in on is signed out at its next page" do

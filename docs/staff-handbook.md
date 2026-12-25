@@ -537,8 +537,10 @@ closed, and to write to hello@hicoach.app if it wasn't them. If somebody writes 
 **Can't be undone.** A closed account can't be opened again, by them or by you. They can sign in with Google or Apple and
 the same email: that starts a new account with nothing in it. You then find two with that email, and the old one says "Closed".
 
-**Not settled:** unused credit stops an account closing, and you can't take credit away or pay it back for one
-student (M60). If somebody insists, ask Joshua. If they can't sign in to do it, start with
+**Unused credit** doesn't stop them. The screen says for each coach what they lose, and nothing is paid back. The coach
+gets what they get for credit that ran out, and the student's page says "given up when they closed their account". With a coach whose
+account is off, the credit stays for you to settle: the Payouts page lists the person, and you write to them at the email on
+their page. An app from before this still says that unused credit stops them: they update it, or close on hicoach.app. If they can't sign in to do it, start with
 [section 9](#9-someone-cant-sign-in).
 
 ## 11. A coach wants to be verified

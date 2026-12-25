@@ -95,8 +95,10 @@ module Identity
       Rails.error.report(e, handled: true, context: { closed_account: "User #{user.id}", **about })
     end
 
-    def initialize(user, now: Time.current)
+    # ends_credit: whether the app or page that asks can show what becomes of unused credit (Student::CloseAccount).
+    def initialize(user, now: Time.current, ends_credit: false)
       @user = user
+      @ends_credit = ends_credit
       @coach = user.coach_profile
       @now = now.in_time_zone
     end
@@ -105,9 +107,11 @@ module Identity
     # sign_in: the app's (an AllowlistedJwt); none in a browser.
     def call(sign_in: nil)
       items = outstanding
+      credit = student_side.credit_lines if @ends_credit
       { title: "Close your account",
         does: { title: "What closing does", lines: does },
         own_events: own_events(sign_in),
+        **(@ends_credit ? { credit: ({ title: "Your unused credit", lines: credit } if credit.any?) } : {}),
         kept: { title: "What HiCoach keeps", lines: [ KEPT.first, *sides.filter_map(&:kept), *KEPT.drop(1) ] },
         outstanding: (if items.any?
                         { title: "Finish these first",
@@ -116,20 +120,26 @@ module Identity
                       end),
         confirm: (if items.empty?
                     { word: WORD, label: "Type #{WORD} to confirm", button: "Close my account",
-                      line: "Closing can't be undone." }
+                      line: "Closing can't be undone.", **(@ends_credit ? { credit: (seen(credit) if credit.any?) } : {}) }
                   end) }
     end
 
-    # Closes the account. typed: the word the person typed. Returns { notice }, said on the sign-in
-    # screen. Raises Requests::Refused (close_word, close_outstanding), and Identity::Access::Refused
+    # Closes the account. typed: the word the person typed. credit: confirm's own, which says what they read about their
+    # unused credit; without it, unused credit stops the closing. Returns { notice }, said on the sign-in
+    # screen. Raises Requests::Refused (close_word, close_outstanding, close_credit_changed), and Identity::Access::Refused
     # for an account that is already shut.
-    def close!(typed)
+    def close!(typed, credit: nil)
+      @ends_credit = credit.present?
       refuse("close_word", "Type #{WORD} to close your account.") unless typed.to_s.strip.casecmp?(WORD)
 
       # Asked before: a closed account can't be reached.
       shut(email: Emails.can_reach?(@user)) do
         Access.check!(@user)
         refuse("close_outstanding", "Something is still outstanding, so your account can't be closed yet.") unless clear?
+        lines = student_side.credit_lines
+        if @ends_credit && lines.any? && seen(lines) != credit
+          refuse("close_credit_changed", "Your unused credit has changed. Read what becomes of it, then type #{WORD} again.")
+        end
         true
       end
       { notice: NOTICE }
@@ -195,8 +205,13 @@ module Identity
     end
 
     def sides
-      @sides ||= [ (Coach::CloseAccount.new(@coach, now: @now) if @coach), Student::CloseAccount.new(@user, now: @now) ].compact
+      @sides ||= [ (Coach::CloseAccount.new(@coach, now: @now) if @coach), Student::CloseAccount.new(@user, now: @now, ends_credit: @ends_credit) ].compact
     end
+
+    def student_side = sides.last
+
+    # Stands for these lines: the same only while each says the same.
+    def seen(lines) = Digest::SHA256.hexdigest(lines.join("\n")).first(16)
 
     # Whether the login has student screens to speak of: any login that isn't a coach's alone.
     def student? = @coach.nil? || Sides.student?(@user)

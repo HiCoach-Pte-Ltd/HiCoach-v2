@@ -11,6 +11,8 @@
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
+# - given_up_from: the last day it had before its payer closed their account and gave it up; expires_on is then the day
+#   before the closing (Student::CloseAccount). Nil for all other credit.
 #
 # What lessons take from it are its uses (CreditUse). Credits::Settle is the one place that
 # reserves, returns and adds credit. paid_back_minutes of it were unused when its coach was removed

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_070000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -518,6 +518,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_070000) do
     t.uuid "kept_from_id"
     t.date "ends_soon_told_for"
     t.integer "money_back_minutes", default: 0, null: false
+    t.date "given_up_from"
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
     t.index ["kept_from_id"], name: "index_credit_batches_on_kept_from_id"
     t.index ["lesson_id", "kept_from_id"], name: "index_credit_batches_on_lesson_id_and_kept_from_id", unique: true, where: "(kept_from_id IS NOT NULL)"

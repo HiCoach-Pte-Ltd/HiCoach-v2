@@ -11,6 +11,10 @@ module Student
   # What is theirs is what the login pays for, and what its own learner has (as SwitchedOff::Booked
   # reads it). A child's lesson another parent booked is that parent's, and stays.
   #
+  # ends_credit: the person was shown what becomes of their unused credit and gives it up (credit_lines), so that they can
+  # close their account without writing to HiCoach. It then ends as if its last day had come. An app from before that sends
+  # nothing, and there unused credit stops the closing.
+  #
   # Children: closing shuts one login and deletes no child's profile. A child stays on their lessons.
   # One with another parent linked (ParentLinks) stays on that parent's account; one without can no
   # longer be opened by anyone, and that child's birth year is deleted (Children.forget_birth_years).
@@ -97,9 +101,18 @@ module Student
       open.where(payer_id: user_ids).or(open.where(claimed_by_id: user_ids))
     end
 
-    def initialize(user, now: Time.current)
+    def initialize(user, now: Time.current, ends_credit: false)
       @user = user
       @now = now.in_time_zone
+      @ends_credit = ends_credit
+    end
+
+    # What becomes of the person's unused credit, a line for each coach and sport. Credit with a coach whose account is
+    # off can't be booked, and who gets its money isn't decided: it stays on record for staff to settle (credit_left).
+    def credit_lines
+      for_staff, ended = credit_batches.reject { stops?(_1) }.partition { coach_off?(_1) }
+      by_coach(ended).map { |credit| "You lose #{credit}. Nothing is paid back." } +
+        by_coach(for_staff).map { |credit| "You have #{credit}, who can't be booked now. HiCoach's staff look at it and write to you at #{@user.email}." }
     end
 
     # What closing does to a student's or parent's things, for the screen.
@@ -123,8 +136,9 @@ module Student
     # What closing does to a student's records, inside the closing's lock: the package links made for
     # them are cancelled, so no coach is left with a link nobody can buy through. Requests still
     # waiting, lesson links, waiting-list places and packages that renew are SwitchedOff::Close's,
-    # once the closing is saved.
+    # once the closing is saved. The credit given up ends as well, and pays its coach what run-out credit pays (Packages::Earn).
     def settle
+      end_credit if @ends_credit
       self.class.links(@user.id).update_all(cancelled_at: @now, updated_at: @now)
     end
 
@@ -164,11 +178,36 @@ module Student
 
     # Credit of every kind: bought in a package, or given back by a coach or by HiCoach with no price.
     def credit
-      batches = self.class.unused(CreditBatch.where(payer_id: @user.id), @now)
+      batches = credit_batches
+      batches = batches.select { stops?(_1) } if @ends_credit
       return if batches.empty?
 
       Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
                "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.", "/my/home")
+    end
+
+    def credit_batches = @credit_batches ||= self.class.unused(CreditBatch.where(payer_id: @user.id), @now)
+    def coach_off?(batch) = Identity::Access.refused?(batch.coach_profile.user)
+
+    # Staff couldn't write to them about it: there is no address, or Apple may stop passing on email to theirs once closing
+    # has ended the Apple sign-in.
+    def stops?(batch) = coach_off?(batch) && (@user.email.blank? || @user.email.end_with?(Identity::SignInCode::APPLE_RELAY))
+
+    # "3 h of tennis credit with Daniel Reyes"
+    def by_coach(batches)
+      batches.group_by { [ _1.coach_profile.user.name, _1.sport.name.downcase ] }.sort_by(&:first).map do |(coach, sport), theirs|
+        "#{Copy.duration(theirs.sum(&:left_minutes))} of #{sport} credit with #{coach}"
+      end
+    end
+
+    # The batches the person read about, inside the closing's locks. They are read again under their own lock: staff extend
+    # credit without the coach's.
+    def end_credit
+      ids = credit_batches.reject { coach_off?(_1) }.map(&:id)
+      CreditBatch.where(id: ids).order(:id).lock.each do |batch|
+        batch.update!(given_up_from: batch.expires_on, expires_on: Credits.today(@now) - 1)
+        Packages::Earn.expire(batch, now: @now) if batch.package_purchase&.then { _1.paid? && !_1.settled? }
+      end
     end
 
     # Credit kept for a request the coach hasn't answered, one item for each request: closing cancels the request, and
@@ -187,7 +226,8 @@ module Student
         Item.new("my_kept_credit",
                  [ ("#{Copy.credits(back.sum(&:minutes))} #{kept}" if back.any?),
                    ("#{Copy.credits(gone.sum(&:minutes))} #{kept} It doesn't come back to you, because your bank took back what you paid for it." if gone.any?) ].compact.join(" "),
-                 if back.any? then "Take the request back, then use the credit or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back."
+                 if back.any? && @ends_credit then "Take the request back first. If you close after that, you lose the credit and nothing is paid back."
+                 elsif back.any? then "Take the request back, then use the credit or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back."
                  else "Take the request back. This credit then no longer stops you from closing."
                  end, "/my/lessons/#{lesson.id}")
       end
