@@ -17,7 +17,7 @@
 #   one that credit paid for until staff made it longer isn't left alone). A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
-#   "Cards that don't transfer"). Such a payer is told to add a card, at
+#   "Cards that don't transfer"). A payer with no card is told to add one, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 48 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once). So is one that staff made longer
@@ -45,7 +45,8 @@
 # - Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals), so
 #   none that was approved is cancelled or let go because the message about it was lost.
 #
-# Places in group classes have their own job (ClassPaymentsJob).
+# Places in group classes have their own job (ClassPaymentsJob). Only a missing card is asked for here, so that one
+# notice names the lessons and the places.
 #
 # When Airwallex can't be reached, a release is left for the next run. A lesson or a hold that fails for another
 # reason is reported and left for the next run, and the rest go on. A run that finishes is
@@ -149,7 +150,8 @@ class CardHoldsJob < ApplicationJob
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
     end
-    needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
+    all = needs_card.compact.merge(Payments::CardGrace.places(now))
+    all.group_by { |booking, _| booking.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
   # When a lesson with nothing held is cancelled.

@@ -65,7 +65,12 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     lines = -> { body["coaches"].map { _1["credit_lines"] } }
     @purchase.update!(charged_cents: 95_500)
 
+    # Home shows no credit then, so its button is the way to the page that says why.
+    button = -> { get "/api/v1/student/home", headers: lisa_headers; body["coaches"].map { _1.dig("packages", "label") } }
+
     settle.call("REQUIRES_RESPONSE")
+    assert_equal [ "Your packages" ], button.call
+    get PACKAGES, headers: lisa_headers
     assert_equal [ [ "Your 10 h of unused credit can't be booked: your bank took back the payment for the package." ] ], lines.call
     assert_equal [ "No credit left to book with", 1 ], [ body["none_line"], body["next"].size ]
     settle.call("WON")

@@ -8,6 +8,7 @@ module PackageLinks
   #   signed_out  the packages; sign in to buy one
   #   own         the coach looking at their own packages
   #   stopped     HiCoach stopped this login booking (BookingStop), so it can't buy either
+  #   closed      HiCoach is closed for a short while (Paused): picking one would be refused
   #   open        the packages, each with its button
   # Every sentence is written here; the page and the app show it as given.
   class Offered
@@ -16,6 +17,8 @@ module PackageLinks
     SEE_BUTTON = "See package".freeze
     SIGN_IN_BUTTON = "Sign in to buy".freeze
     OPEN_LINE = "Choose a package to see it in full. Nothing is bought until you confirm on the next page.".freeze
+    # Recommended: Claude's choice, 25 Dec 2026.
+    CLOSED_LINE = "HiCoach is closed for a short while. You can buy a package once it is open again.".freeze
     OWN_LINE = "This is what students see on your booking page. They sign in and buy a package here.".freeze
 
     # title: "10 hours of tennis", with its price when another on the list has the same name. rows: the link page's,
@@ -36,6 +39,7 @@ module PackageLinks
       elsif @user.nil? then :signed_out
       elsif @user.id == @coach.user_id then :own
       elsif BookingStop.stopped?(@user) then :stopped
+      elsif Paused.stops_buying?(@user) then :closed
       else :open
       end
     end
@@ -62,7 +66,7 @@ module PackageLinks
     def line
       { none: "#{coach_first_name} has no packages on offer right now.",
         signed_out: "Sign in to buy one, and you come back to this page.",
-        own: OWN_LINE, stopped: Copy.refusal("account_stopped"), open: OPEN_LINE }.fetch(state)
+        own: OWN_LINE, stopped: Copy.refusal("account_stopped"), closed: CLOSED_LINE, open: OPEN_LINE }.fetch(state)
     end
 
     # The packages as the link page words them, by sport, then the smallest first.

@@ -388,16 +388,19 @@ class _HolidayBlock extends StatelessWidget {
             // The legend under the weeks says what the dashed block is.
             if (!HcLayout.crowdedOf(context))
               Positioned(
-                left: 0,
-                right: 0,
+                left: 2,
+                right: 2,
                 bottom: HiCoachShape.space4,
+                // One day on a narrow phone is a little narrower than the word.
                 child: ExcludeSemantics(
-                  child: Text(
-                    'Holiday',
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.caption.copyWith(
-                      color: c.grey,
-                      fontWeight: FontWeight.w600,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Holiday',
+                      style: HiCoachText.caption.copyWith(
+                        color: c.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),

@@ -11,6 +11,9 @@
     <% off = user.switched_off_at.present? %>
     <% why = if off then "because it had been switched off for 3 years"
              elsif Identity::Inactive.closed?(user) then "because nobody had signed in for 3 years" end %>
+    <% if (joined = AccountJoin.where(second: user).where.not(moved_at: nil).last) %>
+      <p id="account-joined">This was a second, empty account. Staff joined it to <%= link_to joined.first.name, admin_student_path(joined.first) %>'s, which took over its email.</p>
+    <% end %>
     <% if user.coach_profile %>
       <p id="account-closed">Closed <%= why ? "by HiCoach" : "by the coach" %> on <%= [ closed_on, why ].compact.join(", ") %>.
         <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
@@ -18,7 +21,7 @@
         owed. <%= off ? "Students can't open their chats with the coach." : "Students can still read their chats and nobody can write in them." %> Money in the wallet is paid with the Sunday
         payouts as usual. The photo, showcase video, Google or Apple sign-in, password and calendar connection were deleted.</p>
     <% else %>
-      <p id="account-closed">Closed by <%= why ? "HiCoach" : user.name %> on <%= [ closed_on, why ].compact.join(", ") %>.
+      <p id="account-closed">Closed by <%= why || joined ? "HiCoach" : user.name %> on <%= [ closed_on, why ].compact.join(", ") %>.
         They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
     <% end %>
     <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>
@@ -39,7 +42,7 @@
       <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
     <% end %>
     <%= render "admin/shared/not_charged", user: user %>
-    <p class="admin-hint">A closed account can't be switched on again here. <%= off ? "Nobody can start again with its email." : "Signing in with Google or Apple and the same email starts a new, empty account." %></p>
+    <p class="admin-hint">A closed account can't be switched on again here. <%= off || AccountJoin.pointing.exists?(second: user) ? "Nobody can start again with its email." : "Signing in with Google or Apple and the same email starts a new, empty account." %></p>
   <% elsif user.switched_off_at %>
     <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
       <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>
@@ -65,6 +68,20 @@
   <% elsif !Admin::AccountSwitches.may_switch_off?(user, by: current_staff) %>
     <p class="admin-hint"><%= Admin::AccountSwitches.approver_line(user) %></p>
   <% else %>
+    <%# For a lost phone. What to advise follows how they sign in: whoever holds the phone may still be able to. %>
+    <p class="admin-hint" id="sign-out-does">Lost a phone? "Sign out on every phone" signs <%= user.name %> out of the app and hicoach.app everywhere,
+      and Apple Calendar through the iPhone stops. Lessons, packages, credit, cards and payouts stay as they are.
+      It doesn't keep anybody out: whoever holds the phone can sign in again
+      <% if user.encrypted_password.present? %>with a password the phone has saved, or with Google or Apple. Ask them to press
+        "Forgot password?" and set a new one, and to lock the phone.<% else %>with the Google or Apple account on it. Ask them to
+        lock or erase the phone first.<% end %></p>
+    <%# Whoever has Apple Calendar on is told that it is off (PhoneCalendars.tell_ended), and nothing else. %>
+    <% told = if !user.calendar_connections.iphone.exists? then "Nobody is told"
+       elsif user.coach_profile then "Their Apple Calendar stops until they turn it on again, so students can book over their busy times. HiCoach tells them only that"
+       else "HiCoach tells them only that Apple Calendar is off"
+       end %>
+    <%= button_to "Sign out on every phone", sign_out_admin_account_switch_path(user), class: "admin-button admin-button-secondary",
+                  form_class: "admin-inline-form", form: { data: { ask: "Sign #{user.name} out on every phone and browser? They sign in again themself. Nothing is cancelled. #{told}: #{tell_them(user)}." } } %>
     <% booked = SwitchedOff::Booked.new(user, now: Time.current) %>
     <% will = booked.line %>
     <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can

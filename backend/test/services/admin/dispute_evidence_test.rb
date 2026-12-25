@@ -109,6 +109,16 @@ module Admin
       end
     end
 
+    test "a package's lesson for somebody who isn't the payer or their child names no student" do
+      buy("upfront")
+      dispute = bank_says("RFI", "REQUIRES_RESPONSE")
+      @late.update!(learner: learners(:chloe))
+      @rained.update!(learner: learners(:james_wong))
+      GuardianLink.create!(parent: sarah, learner: learners(:chloe))
+      page = evidence(dispute)
+      assert_equal [ "Sarah Koh", "Chloe", "Another student" ], [ @taught, @late, @rained ].map { page.student_of(_1.reload) }
+    end
+
     test "a coach's record that the student didn't show up is said beside its lesson" do
       buy("upfront")
       StudentNoShows.record(@taught, now: t("2026-12-02 13:20"))
