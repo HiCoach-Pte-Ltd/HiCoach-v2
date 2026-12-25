@@ -10,8 +10,11 @@ module Admin
     # GET /lessons, searched by {q, day}: the lessons and classes whose coach or student (or who pays) matches, on that day in Singapore
     # (in time order) or, with no day, the latest made. A day alone lists everyone's.
     # GET /lessons?view=out_of_reach: those the line at the top of every page counts (Admin::OutOfReach).
+    # GET /lessons?view=not_paid_in_old_app: the finished lessons the old app was never paid for, the latest first. The check
+    # on the night of the move (Import::V1::Checks) gives this address.
     def index
       return list_out_of_reach if params[:view] == "out_of_reach"
+      return list_not_paid_in_old_app if params[:view] == "not_paid_in_old_app"
 
       @query = params[:q].to_s.strip
       @day = day_typed
@@ -39,6 +42,11 @@ module Admin
       @only_out_of_reach = true
       @lessons = out_of_reach.lessons.includes(:learner, coach_profile: :user)
       @classes = out_of_reach.classes.includes(coach_profile: :user)
+    end
+
+    def list_not_paid_in_old_app
+      @lessons = in_pages(Lesson.not_paid_in_old_app.includes(:payer, coach_profile: :user).order(starts_at: :desc, id: :desc))
+      render :not_paid_in_old_app
     end
 
     def day_typed
