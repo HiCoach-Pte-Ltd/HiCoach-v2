@@ -16,7 +16,7 @@
     <% if @approver %>
       <p class="admin-hint">Turned off, nothing renews, and a package that then reaches its last hour stops renewing for good.</p>
       <%= button_to "Turn it off", admin_renewal_switch_path("standing"), method: :delete, class: "admin-button",
-                    form: { onsubmit: "return confirm('Turn automatic renewal off? No package renews until you turn it on again.')" } %>
+                    form: { data: { ask: "Turn automatic renewal off? No package renews until you turn it on again." } } %>
     <% end %>
   <% else %>
     <p class="admin-hint">Nothing renews, and students don't see "Renew automatically". With an hour of credit left
@@ -24,7 +24,7 @@
     <p class="admin-hint"><%= "#{chosen} Turned on, #{@chosen == 1 ? 'it renews' : 'they renew'} after that hour, but not one whose price went up or whose buyer has no saved card." if chosen %> Packages bought while it is off don't renew unless the student turns that on later.</p>
     <% if @approver %>
       <%= form_with url: admin_renewal_switches_path, class: "admin-stack-form",
-                    html: { onsubmit: "return confirm('Turn automatic renewal on? Students\\' cards are then charged when a package renews.')" } do %>
+                    data: { ask: "Turn automatic renewal on? Students' cards are then charged when a package renews." } do %>
         <label class="admin-field">
           <span class="admin-label">What Airwallex agreed to, and when (only staff see this)</span>
           <textarea name="reason" rows="2" maxlength="<%= RenewalSwitch::REASON_MAX %>" required><%= @reason %></textarea>

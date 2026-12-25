@@ -2,14 +2,19 @@
     says at that moment (a list's chosen line, a day as "12 Dec 2026", the words typed); data-ask-empty is asked instead when that box is empty.
     {name|no limit} says "no limit" while that box is empty.
     data-ask-other is asked first when an amount in the question isn't the one its box opened with.
-    A button with a data-ask of its own asks that one.
+    A button with a data-ask of its own asks that one. A ticked box adds its own data-ask-ticked, and asks alone where the form has none.
     data-phones ({"2.0.0": 40}) counts phones by app version: [newer] and [older] are how many have at least the version typed, and how many don't.
     It listens before the page's other scripts (true, at the end), so "Cancel" leaves the form and its button as they were.
+    The question is on the page and has the focus itself, so a second Enter on the button answers nothing.
     Also: data-shown-in names the element that shows what is typed, and data-print prints the page. %>
 <script>
+  var answered = false;
   document.addEventListener("submit", function (event) {
-    var form = event.target, button = event.submitter, empty = false, other = false;
-    var question = (button && button.getAttribute("data-ask")) || form.getAttribute("data-ask");
+    if (answered) return;
+    var form = event.target, button = event.submitter || form.querySelector("[type=submit]"), empty = false, other = false;
+    var question = [button.getAttribute("data-ask") || form.getAttribute("data-ask")]
+      .concat(Array.from(form.querySelectorAll("[data-ask-ticked]:checked"), function (box) { return box.getAttribute("data-ask-ticked"); }))
+      .filter(Boolean).join("\n\n");
     if (!question) return;
     question = question.replace(/\{(\w+)(?:\|([^}]*))?\}/g, function (whole, name, none) {
       var box = form.elements[name];
@@ -26,10 +31,36 @@
     if (empty) question = form.getAttribute("data-ask-empty") || question;
     else if (form.hasAttribute("data-phones")) question = counted(question, JSON.parse(form.getAttribute("data-phones")), form.elements.version.value.trim());
     if (other && form.hasAttribute("data-ask-other")) question = form.getAttribute("data-ask-other") + "\n\n" + question;
-    if (window.confirm(question)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    ask(question, button);
   }, true);
+  function ask(question, button) {
+    var box = document.createElement("dialog"), words = document.createElement("p");
+    var yes = document.createElement("button"), no = document.createElement("button");
+    box.className = "admin-ask";
+    box.tabIndex = -1;
+    box.setAttribute("aria-labelledby", words.id = "admin-ask-words");
+    words.textContent = question;
+    yes.type = no.type = "button";
+    yes.className = "admin-button";
+    yes.textContent = button.textContent.trim();
+    no.className = "admin-button admin-button-secondary";
+    no.textContent = "Cancel";
+    box.append(words, yes, no);
+    document.body.append(box);
+    box.addEventListener("close", function () { box.remove(); });
+    no.addEventListener("click", function () { box.close(); });
+    yes.addEventListener("click", function (event) {
+      if (event.detail > 1) return; // the second press of a double click on the page's button, where this one came up
+      box.close();
+      answered = true;
+      button.click();
+      answered = false;
+    });
+    box.showModal();
+    box.focus();
+  }
   // 2.1 and 2.1.0 are one version, and 2.0.10 is newer than 2.0.9 (AppVersion.read on the server).
   function counted(question, phones, typed) {
     var newer = 0, older = 0, short = function (version) { return version.replace(/(\.0+)+$/, ""); };

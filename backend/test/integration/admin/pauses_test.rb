@@ -91,7 +91,7 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
       with_payments { get "/admin/pauses" }
       said = "3 would wait for a hold, 2 of them past the last moment for it, and 1 would end and wait for the charge."
       assert_select "#pause-waiting", /#{said}/
-      assert_includes css_select("form.admin-stack-form").sole["onsubmit"], said
+      assert_includes css_select("form.admin-stack-form [name=cards_stopped]").sole["data-ask-ticked"], said
     end
   end
 
