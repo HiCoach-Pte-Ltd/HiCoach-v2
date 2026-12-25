@@ -400,7 +400,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert_includes daniel_row("approve"), "Waits: new bank account, since Mon 21 Dec. It can be sent from Sun 27 Dec"
           assert_not_includes daniel_row("approve"), "Send again now"
         end
-        changed = [ "Your bank account was changed", "The first withdrawal to your UOB account ending 7890 can be paid on Sun 27 Dec. " \
+        changed = [ "Your bank account was changed", "The first withdrawal to your bank account can be paid on Sun 27 Dec. " \
                                                      "Wasn't you? Write to hello@hicoach.app.", "/wallet" ]
 
         # Sun 27 Dec: staff send the money again, to the new one.
@@ -424,12 +424,12 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         # 6. It is paid; Daniel is told, naming the new account, and both sides say paid on that Sunday.
         fake.payout_becomes(second.airwallex_id, "PAID")
         travel_to(t("2026-12-27 09:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
-        paid = [ "Withdrawal paid", "#{money} was paid to your UOB account ending 7890.", "/wallet" ]
+        paid = [ "Withdrawal paid", "#{money} was paid to your bank account.", "/wallet" ]
         assert_equal [ told, changed, paid ], pushed(push, daniel.user), "Daniel should have been told once it failed and once it was paid"
         travel_to(t("2026-12-27 09:09")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
         assert_equal [ told, changed, paid ], pushed(push, daniel.user), "a later check told Daniel again"
         travel_to(t("2026-12-27 09:10")) do
-          assert_includes notices(daniel_headers), paid.first(2) + [ "coach" ]
+          assert_includes notices(daniel_headers), [ paid.first, paid.second.sub("bank account", "UOB account ending 7890"), "coach" ]
           body = wallet(daniel_headers)
           assert_equal [ "paid", "Paid on Sun 27 Dec" ], body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
           assert_nil body["on_the_way"]

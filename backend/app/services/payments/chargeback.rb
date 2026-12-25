@@ -249,7 +249,7 @@ module Payments
     end
 
     # What of that HiCoach made up to the coach. What a package gave back (Disagreements::GiveBack) isn't this payment's.
-    def self.made_up(payment) = [ payment.lesson&.disagreement&.made_up_cents.to_i, coach_gave_back(payment) ].min
+    def self.made_up(payment) = [ payment.subject&.disagreement&.made_up_cents.to_i, coach_gave_back(payment) ].min
 
     # What of a payment nobody earned, and HiCoach holds until it has gone back: what a lesson didn't cost (LeftOverPayment,
     # or its refund once it goes back to the card), or what a class didn't cost (CardRefund#over_class_cost?).

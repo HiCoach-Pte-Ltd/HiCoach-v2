@@ -82,7 +82,7 @@ module Packages
 
       notice = told(sarah).sole
       assert_equal [ "Daniel is no longer on HiCoach",
-                     "Daniel Reyes is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. S$640.59 is going back " \
+                     "Daniel is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. S$640.59 is going back " \
                      "to the card you paid with: what that credit was worth, without HiCoach's fee. It can take a few days to show.",
                      "/my/packages" ],
                    Push::Words.new(notice).message.then { [ _1.title, _1.body, _1.address ] }
@@ -243,7 +243,7 @@ module Packages
       assert_equal [ "failed", 64_059, [ -64_059 ] ], [ refund.status, refund.amount_cents, taken_off(purchase) ]
       assert_empty sent
       assert_empty Notification.where(kind: "refund_failed"), "one notice of it, not two"
-      assert_equal [ "Daniel Reyes is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. #{DUE}" ], heard
+      assert_equal [ "Daniel is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. #{DUE}" ], heard
       assert_includes CardRefund.waiting_for_staff, refund, "staff read it on Disagreements"
 
       later
@@ -513,7 +513,7 @@ module Packages
       2.times { send_refunds }
       refund = refunds(purchase).sole
       assert_equal [ "failed", 91_512 ], [ refund.status, refund.amount_cents ]
-      assert_equal [ "Daniel Reyes is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used. S$915.12 is due to you: what that " \
+      assert_equal [ "Daniel is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used. S$915.12 is due to you: what that " \
                      "credit was worth, without HiCoach's fee. #{TOO_LATE}" ], heard
       assert_equal [ TOO_LATE, [] ], [ PaidBackMailer.paid_back(told(sarah).to_a).text_part.body.to_s.squish[/You paid.*?We tell you then\./], not_sent ]
 
@@ -957,7 +957,7 @@ module Packages
 
       assert_equal 0, purchase.credit_batch.reload.left_minutes
       assert_empty CardRefund.all
-      assert_equal "Daniel Reyes is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used.",
+      assert_equal "Daniel is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used.",
                    Push::Words.new(told(sarah).sole).message.body
     end
 

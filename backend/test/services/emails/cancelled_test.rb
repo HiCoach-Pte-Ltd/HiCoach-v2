@@ -94,7 +94,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     mails = emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }
 
     assert_equal [ "Marcus Tan's lesson on Mon 14 Dec is cancelled" ], mails.map(&:subject)
-    assert_equal "Hi Daniel, Marcus has no card saved, so the lesson with Marcus Tan on Mon 14 Dec, 10:00 am is cancelled. Nothing was charged.",
+    assert_equal "Hi Daniel, Marcus has no card saved, so the lesson with Marcus on Mon 14 Dec, 10:00 am is cancelled. Nothing was charged.",
                  words(mails.first)[/\AHi.*?charged\./]
     assert_not_includes mails.first.html_part.body.to_s, "<a href=\"\""
     to_marcus = ActionMailer::Base.deliveries.select { _1.to == [ users(:marcus).email ] }
