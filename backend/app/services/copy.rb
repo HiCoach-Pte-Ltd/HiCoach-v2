@@ -154,6 +154,8 @@ module Copy
     # Editing a lesson's details
     "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
     "edit_scope" => "That isn't one of the ways to change this lesson.",
+    "charge_distance" => "Choose whether to charge for the distance.",
+    "place_charge_changed" => "What this place does to the price changed while you were here, so nothing is saved yet. Check it, then save again.",
     # Changing the booking page address
     "address_format" => "Use 3 to 30 lowercase letters, numbers and single hyphens, starting and ending with a letter or number.",
     "address_ours" => "HiCoach uses that address itself. Try another.",
@@ -499,16 +501,38 @@ module Copy
     "This lesson is #{money(lesson.rate_cents)} an hour, and its price can only go down. Set it from #{money(lowest_cents)} to #{money(lesson.rate_cents)}."
   end
 
-  # Before the coach saves a new place (Lessons::EditDetails#charge_line): "This place has a S$30 distance charge. It
+  # Before the coach saves a new place (Lessons::EditDetails#place_charge): "This place has a S$30 distance charge. It
   # was S$10. When you save, Lisa is told and pays it by card." each: the change is for several lessons.
   def self.distance_charge_change(lesson, cents, each: false)
     a_lesson = " a lesson" if each
-    now = cents.zero? ? "There is no distance charge any more." : "This place has a #{money(cents)} distance charge#{a_lesson}."
-    was = "It was #{money(lesson.surcharge_cents)}#{a_lesson}." if lesson.surcharge_cents.positive?
     after = if lesson.payer.nil? then "When you save, the lesson link shows the new price."
     else "When you save, #{first_name(lesson.payer.name)} is told#{' and pays it by card' if cents.positive?}."
     end
-    [ now, was, after ].compact.join(" ")
+    "#{distance_charge_now(lesson, cents, a_lesson)} #{after}"
+  end
+
+  def self.distance_charge_now(lesson, cents, a_lesson = nil)
+    now = cents.zero? ? "There is no distance charge any more." : "This place has a #{money(cents)} distance charge#{a_lesson}."
+    was = "It was #{money(lesson.surcharge_cents)}#{a_lesson}." if lesson.surcharge_cents.positive?
+    [ now, was ].compact.join(" ")
+  end
+  private_class_method :distance_charge_now
+
+  # Whether anyone else pays the new place's charge, when somebody's card was charged for the lesson link already
+  # (Lessons::EditDetails#charge_choice): the switch's label, the line above it, and the one under it while it is on and
+  # off. keeps_cents: what the one who paid pays either way.
+  def self.distance_charge_choice(lesson, cents, keeps_cents:)
+    was_cents = lesson.price_cents + lesson.surcharge_cents
+    stays = "the distance charge stays #{money(lesson.surcharge_cents)}"
+    { label: "Charge #{money(cents)} for the distance",
+      line: distance_charge_now(lesson, cents),
+      on_line: "Someone's card was already charged for this lesson, so they keep their price of #{money(keeps_cents)}. " \
+               "Anyone else who accepts pays #{money(lesson.price_cents + cents)}.",
+      off_line: if keeps_cents != was_cents then "Someone's card was already charged for this lesson, so they keep their price of #{money(keeps_cents)}. " \
+                                                 "Anyone else who accepts pays #{money(was_cents)}: #{stays}."
+                elsif lesson.surcharge_cents.zero? then "Everyone pays #{money(was_cents)}, and you get nothing for the trip."
+                else "Everyone pays #{money(was_cents)}: #{stays}."
+                end }
   end
 
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each

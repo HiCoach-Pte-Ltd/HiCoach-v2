@@ -18,7 +18,8 @@ module Admin
 
     # Why the money couldn't be held, when it wasn't the card (Cancellation#detail).
     NOT_HELD = { Cancellation::OUT_OF_REACH => "Airwallex couldn't be reached",
-                 Cancellation::NOT_APPROVED => "the payment wasn't approved with the bank in time" }.freeze
+                 Cancellation::NOT_APPROVED => "the payment wasn't approved with the bank in time",
+                 Cancellation::APPROVAL_SHUT => "the payment couldn't be approved while HiCoach was closed" }.freeze
 
     # How a lesson came to be (Lesson::CREATED_VIA), after "Lesson made".
     MADE = {

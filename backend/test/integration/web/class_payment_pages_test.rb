@@ -149,6 +149,13 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
               "Approve them all by 9:00 am, or you don't get the places."
         assert_select "[role=alert]", text: all
 
+        # Left without approving: the class's page says that it waits, and leads back to it.
+        get path
+        assert_includes shown, "Your bank wants you to approve the payment. #{all}"
+        assert_select ".web-ask a[href^=?]", page.path, text: "Approve the payment"
+        screen = Student::App::ClassScreen.new(@class.reload, lisa, now: now).call
+        assert_equal [ "Your bank wants you to approve the payment. #{all}" ], screen[:approvals].pluck(:line)
+
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
         get URI(first.fetch("next")).path
@@ -159,6 +166,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
 
         get path
         assert_includes shown, "Your places are booked"
+        assert_not_includes shown, "Your bank wants you"
       end
     end
   end

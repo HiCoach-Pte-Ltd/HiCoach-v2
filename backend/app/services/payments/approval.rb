@@ -60,6 +60,19 @@ module Payments
     # Whether this login pays for the lesson, or may confirm its lesson link.
     def allowed? = !@user.nil? && (mine? || !link.nil?)
 
+    # For someone who was paying to accept a lesson link when it closed, most often because somebody else accepted it while
+    # they were at their bank: trying again can't help. With what became of money their bank took instead of holding it.
+    # nil for anyone else: the payment isn't there for them.
+    def link_closed_line
+      return if @user.nil? || allowed? || !(@lesson.lesson_link || @lesson.recurring_series&.lesson_link)
+
+      theirs = @lesson.card_payments.where(payer: @user).order(:created_at).to_a
+      return if theirs.empty?
+
+      credited = theirs.reverse.find { _1.status == "credited" }
+      [ Copy.refusal("link_closed"), (TakenEarly.came_back_line(credited) if credited) ].compact.join(" ")
+    end
+
     def reason
       return @reason if defined?(@reason)
 
@@ -140,7 +153,9 @@ module Payments
         return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
       end
       return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson)}" if payment.taken_early_at && payment.held?
-      return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
+      if payment.status == "credited"
+        return [ "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}", (PromoCodes::Uses.kept_line(@lesson) if called_off?) ].compact.join(" ")
+      end
 
       money = Copy.money(payment.amount_cents)
       return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
@@ -240,7 +255,7 @@ module Payments
 
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @user).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link
