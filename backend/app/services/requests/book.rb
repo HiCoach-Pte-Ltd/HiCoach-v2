@@ -588,7 +588,7 @@ module Requests
         return nil
       end
 
-      pick = Places::Chosen.read(@coach, @place_ticket, now: @now, session: @place_session)
+      pick = Places::Chosen.read(@coach, @place_ticket, by: @user, now: @now, session: @place_session)
       # The page showed a smaller charge than the coach's is now: they see the new one before asking.
       raise Refused.new("book_charge_changed", Copy.book_charge_changed(@coach, pick.quote)) if pick.quote.cents > @shown_charge_cents
 

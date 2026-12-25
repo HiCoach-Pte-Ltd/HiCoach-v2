@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -116,8 +118,7 @@ class HcPageBand extends StatelessWidget {
         ),
         if (title case final title?) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Semantics(
-            header: true,
+          HcPageName(
             child: HcWholeWords(
               title,
               style: HiCoachText.title1.copyWith(color: dark ? c.paper : c.ink),
@@ -149,6 +150,22 @@ class HcPageBand extends StatelessWidget {
         ? HcInkBand(padding: padding, joined: joined, child: content)
         : Padding(padding: padding.copyWith(bottom: 0), child: content);
   }
+}
+
+/// A page's title. TalkBack also says it as the page opens, if it is there by
+/// then: one that waits for the server isn't said. VoiceOver starts at the top
+/// of the page instead, as under Flutter's own AppBar.
+class HcPageName extends StatelessWidget {
+  const HcPageName({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    namesRoute: defaultTargetPlatform == TargetPlatform.android ? true : null,
+    child: child,
+  );
 }
 
 /// Back, or a cross that says Close.

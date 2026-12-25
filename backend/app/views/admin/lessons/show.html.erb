@@ -16,6 +16,9 @@
       <% end %>
     </dl>
   <% end %>
+  <% if @lesson.payer && @lesson.card_payments.any? { _1.status == "failed" } %>
+    <p><%= link_to "Every try on the card: #{@lesson.payer.name}'s payments", admin_student_path(@lesson.payer, anchor: "payments") %></p>
+  <% end %>
 </section>
 <%= render "admin/lessons/give_back", lesson: @lesson, now: @now, approver: @approver if Disagreements::LateGiveBack.shown?(@lesson, now: @now) %>
 <%= render "admin/lessons/timeline", rows: @rows %>

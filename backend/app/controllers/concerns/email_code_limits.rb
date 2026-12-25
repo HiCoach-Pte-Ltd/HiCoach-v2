@@ -25,21 +25,23 @@ module EmailCodeLimits
   FOR_LOGIN = "That is the most codes for one account in a day. The newest one works for 15 minutes. After that, try again tomorrow.".freeze
 
   class_methods do
+    # Only a login that a parent is to take over is sent a code, so only its asks and tries count.
     def limit_parent_codes
+      asked = -> { current_user&.parent_needed }
       rate_limit to: ASKS_A_LOGIN_A_DAY, within: 1.day, scope: "parent_email", name: "login",
-                 by: -> { current_user&.id || connection }, with: -> { too_many_tries(FOR_LOGIN) }, only: :create
-      limit_email_codes "parent_email"
+                 by: -> { current_user&.id || connection }, with: -> { too_many_tries(FOR_LOGIN) }, only: :create, if: asked
+      limit_email_codes "parent_email", if: asked
     end
 
-    def limit_email_codes(kind)
+    def limit_email_codes(kind, **options)
       rate_limit to: ASKS_A_CONNECTION_AN_HOUR, within: 1.hour, scope: kind, name: "ask",
-                 by: -> { connection }, with: -> { too_many_tries(FROM_HERE) }, only: :create
+                 by: -> { connection }, with: -> { too_many_tries(FROM_HERE) }, only: :create, **options
       # The email is hashed so the cache holds no addresses.
       rate_limit to: ASKS_AN_EMAIL_A_DAY, within: 1.day, scope: kind, name: "email",
                  by: -> { Digest::SHA256.hexdigest(EmailCodes.normal(code_email)) },
-                 with: -> { too_many_tries(FOR_EMAIL) }, only: :create
+                 with: -> { too_many_tries(FOR_EMAIL) }, only: :create, **options
       rate_limit to: TRIES_A_CONNECTION_AN_HOUR, within: 1.hour, scope: kind, name: "try",
-                 by: -> { connection }, with: -> { too_many_tries(FROM_HERE) }, only: :finish
+                 by: -> { connection }, with: -> { too_many_tries(FROM_HERE) }, only: :finish, **options
     end
   end
 

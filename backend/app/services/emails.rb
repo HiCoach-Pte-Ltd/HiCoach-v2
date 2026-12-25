@@ -62,15 +62,22 @@ module Emails
     user.email.end_with?(REVIEWERS) || (ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg"))
   end
 
+  # Whether the lesson, or weekly lesson, a notice is about is still the person's as the email leaves: it says how the
+  # lesson stands now, and a parent can have stopped being the child's parent since.
+  def self.theirs?(notification)
+    Family.member?(notification.user, notification.lesson || notification.recurring_series)
+  end
+
   # "your" lesson, or "Chloe's" for a parent.
   def self.whose(learner, user) = learner.user_id == user.id ? "your" : "#{Family.first_name(learner.name, user)}'s"
 
   def self.from = ENV["EMAIL_FROM"].presence || FROM
 
   # The address at the foot of every reminder email: the page where the person stops them. The code
-  # in it is signed for that one person and never runs out, so the link in an old email still works.
-  def self.stop_url(user) = WebAddress.url("emails/stop/#{user.signed_id(purpose: STOP_PURPOSE)}")
+  # in it is signed for that one person at that one email address and never runs out, so the link in an
+  # old email works for as long as the account keeps the address (User.generates_token_for).
+  def self.stop_url(user) = WebAddress.url("emails/stop/#{user.generate_token_for(STOP_PURPOSE)}")
 
-  # The person a stop link was made for, or nil for a code that isn't one of ours.
-  def self.user_for(token) = User.find_signed(token.to_s, purpose: STOP_PURPOSE)
+  # The person a stop link was made for, or nil for a code that isn't one of ours or whose account has another address now.
+  def self.user_for(token) = User.find_by_token_for(STOP_PURPOSE, token.to_s)
 end

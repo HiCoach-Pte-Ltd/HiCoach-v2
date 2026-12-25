@@ -51,7 +51,7 @@ module Admin
       when "held" then held_words(payment)
       when "needs_action" then "Waiting for the bank's approval, not taken"
       when "released" then payment.held_at ? "Held, then let go: not taken" : "Let go: not taken"
-      when "failed" then "Didn't go through: not taken#{", Airwallex says: #{payment.failure_code.tr('_', ' ')}" if payment.failure_code.present?}"
+      when "failed" then "Didn't go through: not taken#{Reasons.airwallex_says(payment.failure_code)}"
       else "Not finished"
       end
     end

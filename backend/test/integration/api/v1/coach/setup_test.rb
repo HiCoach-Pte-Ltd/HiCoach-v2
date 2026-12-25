@@ -472,6 +472,23 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "5 of 6 done", "photo_video", "Add your photo" ], [ *body.values_at("label", "next_step"), body["steps"][4]["line"] ]
   end
 
+  test "a student only added to the Invite list doesn't finish the Invite step; sending does" do
+    ben = coach_profiles(:new_coach)
+    invite = lambda do
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      body["steps"][5].values_at("line", "done")
+    end
+    assert_equal [ "Share your booking page", false ], invite.call
+    rachel = ben.invited_students.create!(name: "Rachel Lee", mobile: "81239876")
+    assert_equal [ "1 student added, not sent yet", false ], invite.call
+    ben.invited_students.create!(name: "Ann Lee", mobile: "81239877")
+    assert_equal [ "2 students added, not sent yet", false ], invite.call
+
+    post "/api/v1/coach/invited_students/#{rachel.id}/sent", headers: auth(:new_coach)
+    assert_response :ok
+    assert_equal [ "Share your booking page", true ], invite.call
+  end
+
   test "a coach who moved from the old app is told what is still to do, their bank account too, and isn't welcomed as new" do
     ben = coach_profiles(:new_coach)
     travel_to(t("2026-12-12 08:45")) do
