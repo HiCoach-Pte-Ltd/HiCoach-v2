@@ -713,6 +713,9 @@ real money moves, and nothing changes in the app.
    Some lines may start with "For Claude". You don't have to read or choose: paste all of it, whatever the last line says. It holds no key
    and no card.
 
+**The rest of what only Airwallex can tell us** (a payout sent back, a bank's enquiry, a dispute, a refund) is on its own page, about 2 hours: [airwallex-tries.md](airwallex-tries.md).
+This is its point 1.
+
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
 
