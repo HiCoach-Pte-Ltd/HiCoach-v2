@@ -165,6 +165,12 @@ workflows:
             https://*) echo "This build talks to $API_BASE_URL" ;;
             *) echo "STOPPED. API_BASE_URL must start with https:// and is: $API_BASE_URL" >&2; exit 1 ;;
           esac
+          # One server for both, or Sign in with Apple fails on Android and nothing says why.
+          apple_return="${API_BASE_URL%/}/api/v1/sessions/apple/callback"
+          if [ -n "${APPLE_REDIRECT_URI:-}" ] && [ "$APPLE_REDIRECT_URI" != "$apple_return" ]; then
+            echo "STOPPED. APPLE_REDIRECT_URI must be $apple_return and is: $APPLE_REDIRECT_URI" >&2
+            exit 1
+          fi
           need GOOGLE_CLIENT_ID
           if [ -n "$missing" ]; then echo "Warning: no Google sign-in in this build. Empty:$missing" >&2; fi
           missing=""
