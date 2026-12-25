@@ -485,7 +485,7 @@ module Student
     # nothing is charged when a charge's answer was lost; nothing about the card once staff have settled that.
     def no_show_money
       cancellation = @lesson.cancellation
-      if cancellation && (still_checking? || CardPayment.taken_and_settled?(@lesson))
+      if cancellation && money_back.nil? && (still_checking? || CardPayment.taken_and_settled?(@lesson))
         return [ (CardPayment::STILL_CHECKING if still_checking?), credit_back(cancellation) ].compact.join(" ")
       end
 
@@ -556,6 +556,7 @@ module Student
     end
 
     def still_checking? = CardPayment.still_checking?(@lesson)
+    def money_back = Payments::PlaceMoneyBack.lesson_line(@lesson, whose: whose_card)
 
     # Airwallex couldn't be reached to hold the payment (Payments::OutOfReach): it wasn't their card.
     def out_of_reach_line(cancellation)
@@ -638,7 +639,7 @@ module Student
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." or that it had expired. A lesson
     # cancelled in the old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
     def not_charged(cancellation)
-      [ ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
+      [ money_back || ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
     end
 
     # What the payer's bank has of it only for who paid, and here only until the page has a Payment row, which says it then.

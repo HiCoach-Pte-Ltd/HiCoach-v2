@@ -145,7 +145,7 @@ module Payments
       # One made in Airwallex's web app is known by Airwallex's id once staff recorded it (Chargeback#record_refund) or
       # said who pays it (Disagreements::Decide).
       when :refund
-        named(CardRefund.where.not(status: "failed"), line).exists?(amount_cents: cents) || came_back?(line) ||
+        named(CardRefund.where.not(status: %w[failed dropped]), line).exists?(amount_cents: cents) || came_back?(line) ||
           CardDispute.exists?([ "? = ANY(recorded_refund_ids)", line.source_id ]) ||
           Disagreement.exists?([ "? = ANY(by_hand_refund_ids)", line.source_id ])
       when :payout then named(Payout, line).exists?(amount_cents: cents)
@@ -156,7 +156,7 @@ module Payments
     def named(rows, line) = rows.where(airwallex_id: line.source_id).or(rows.where(request_id: line.source_id))
 
     # A refund one of whose tries, by the number on the line, failed there. Staff may have sent it again or settled it by hand since.
-    def failed_try(line) = named(CardRefund.failed, line).or(CardRefund.where("? = ANY (earlier_ids)", line.source_id))
+    def failed_try(line) = named(CardRefund.where(status: %w[failed dropped]), line).or(CardRefund.where("? = ANY (earlier_ids)", line.source_id))
     def failed_these_days = @failed_these_days ||= CardRefund.where(failed_at: @from...@to).to_a
 
     # Money that left for a try that failed is known only when the list also has it coming back: without that the student
