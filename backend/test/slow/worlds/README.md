@@ -51,7 +51,8 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
 - what each lesson, class and package should cost, and what the coach should get. `oracle.rb` works these out from
   `docs/requirements.md` and never asks the services
 - credit: never more used than there is, and all of it accounted for. For each package, no more minutes taught, booked,
-  paid back or left to book with than were paid for, however often its hours came back. The credit for weather comes
+  paid back or left to book with than were paid for, however often its hours came back. One that came back for 4 weeks
+  goes back as money once the coach is gone (M246). The credit for weather comes
   once, when its lesson is paid
 - what staff read before they press "Charge it after all" against what the lesson then has
 - nobody owes for a lesson their working card was never asked for. Some lessons with a distance charge paid early are missed

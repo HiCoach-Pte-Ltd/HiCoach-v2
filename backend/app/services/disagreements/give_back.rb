@@ -21,8 +21,8 @@ module Disagreements
   class GiveBack
     # card_cents: back to the card. owed_cents: not owed any more. still_owed_cents: what stays owed. credit_minutes: new credit.
     # coach_cents: off the coach's wallet. by_hand_cents: what went back at Airwallex already and is part of it.
-    # bought: [[ PackagePurchase, cents ]], credit that goes back as money. cover_cents: of coach_cents, what HiCoach had paid
-    # the coach above what the card paid since.
+    # bought: [[ CreditBatch, cents ]], credit that goes back as money, to the payment of its package. cover_cents: of coach_cents,
+    # what HiCoach had paid the coach above what the card paid since.
     Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents, :still_owed_cents, :bought, :cover_cents) do
       def initialize(by_hand_cents: 0, still_owed_cents: 0, bought: [], cover_cents: 0, **rest) = super
       def bought_cents = bought.sum(&:last)
@@ -160,19 +160,21 @@ module Disagreements
                            credit_taken_back_minutes: given_batches.sum(&:minutes) - already_used)
       settle_credit
       send_to_card(back.card_cents) if back.card_cents.positive?
-      back.bought.each { |purchase, cents| purchase.card_refunds.create!(amount_cents: cents, disagreement: disagreement) }
+      back.bought.each { |batch, cents| Packages::Kept.purchase(batch).card_refunds.create!(amount_cents: cents, disagreement: disagreement) }
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       # Each part its own row: the income statement reads what a row was for.
       [ back.coach_cents - back.bought_cents - back.cover_cents, back.cover_cents ].each { self.class.take_off_wallet(@lesson, _1, now: @now) if _1.positive? }
-      back.bought.each { |purchase, cents| self.class.take_off_wallet(@lesson, cents, purchase: purchase, now: @now) }
+      back.bought.each { |batch, cents| self.class.take_off_wallet(@lesson, cents, batch: batch, now: @now) }
     end
 
     # What goes back to the student comes off the coach's wallet. Call it inside CoachLock.
-    # purchase: the package it was the money of. "Paid upfront", the coach has that money already, so it counts at once and
-    # makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts when the lesson's own pay does.
-    def self.take_off_wallet(lesson, cents, now:, purchase: nil)
+    # batch: the credit it was the money of. "Paid upfront", or as expired for an hour that came back (Packages::Kept), the coach
+    # has that money already, so it counts at once and makes a withdrawal not yet sent smaller, as in Packages::PayBack. All else counts
+    # when the lesson's own pay does.
+    def self.take_off_wallet(lesson, cents, now:, batch: nil)
       coach = lesson.coach_profile
-      (purchase&.upfront? ? CoachEarning : CoachEarning.about(lesson))
+      purchase = Packages::Kept.purchase(batch) if batch
+      (purchase&.upfront? || batch&.kept_from ? CoachEarning : CoachEarning.about(lesson))
         .create!(coach_profile: coach, package_purchase: purchase, source: "refund", amount_cents: -cents, earned_at: now)
       Payments::Chargeback.recover(coach, now)
     end
@@ -307,7 +309,7 @@ module Disagreements
         minutes = [ left, use.minutes ].min
         left -= minutes
         cents = worth * minutes / use.minutes
-        [ use.credit_batch.package_purchase, cents ] if cents.positive?
+        [ use.credit_batch, cents ] if cents.positive?
       end
       back.with(credit_minutes: left, bought: bought, coach_cents: back.coach_cents + bought.sum(&:last))
     end
@@ -315,14 +317,15 @@ module Disagreements
     # The lesson's credit that money can go back for, and what the coach got for it: [[ CreditUse, cents ]]. Not while
     # the package's payment is disputed, or was taken back: then it comes back as credit, which staff settle by hand.
     def bought_uses
-      @bought_uses ||= CreditUse.where(lesson_id: @lesson.id, status: "used").includes(credit_batch: { package_purchase: :card_disputes })
+      @bought_uses ||= CreditUse.where(lesson_id: @lesson.id, status: "used").includes(credit_batch: { package_purchase: :card_disputes, kept_from: :card_disputes })
                                 .order(:created_at, :id).filter_map do |use|
-        purchase = use.credit_batch.package_purchase
+        batch = use.credit_batch
+        purchase = Packages::Kept.purchase(batch)
         next unless purchase&.paid? && purchase.intent_id.present? &&
                     Payments::Chargeback.why_no_refund(CardRefund.new(package_purchase: purchase, amount_cents: 1)).nil?
 
         # More than the hour's value for a package's last credit, which has the cents the rounding leaves.
-        got = purchase.coach_earnings.where(lesson_id: @lesson.id, source: "package_credit_used").sum(:amount_cents)
+        got = batch.kept_from ? 0 : purchase.coach_earnings.where(lesson_id: @lesson.id, source: "package_credit_used").sum(:amount_cents)
         worth = [ got, purchase.hour_cents * use.minutes / 60 ].max
         [ use, worth ] if worth.positive?
       end
@@ -352,7 +355,7 @@ module Disagreements
       return "nothing more to send, #{Copy.money(back.by_hand_cents)} went back already" if back.with(by_hand_cents: 0).none?
 
       [ ("#{Copy.money(back.card_cents)} to #{payer_name}'s card" if back.card_cents.positive?),
-        *back.bought.map { |purchase, cents| "#{Copy.money(cents)} to #{payer_name}'s #{purchase.paynow? ? 'bank account' : 'card'} for the credit used" },
+        *back.bought.map { |batch, cents| "#{Copy.money(cents)} to #{payer_name}'s #{Packages::Kept.purchase(batch).paynow? ? 'bank account' : 'card'} for the credit used" },
         ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}#{" and still owes #{Copy.money(back.still_owed_cents)}" if back.still_owed_cents.positive?}" if back.owed_cents.positive?),
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")
     end
