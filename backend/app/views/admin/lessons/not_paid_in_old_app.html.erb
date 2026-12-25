@@ -1,0 +1,26 @@
+<% content_for :title, "Not paid in the old app" %>
+<p class="admin-back"><%= link_to "← Lessons", admin_lessons_path %></p>
+<h1 class="admin-title">Not paid in the old app</h1>
+<p class="admin-hint">These lessons finished in the old app, and it has no payment for them. HiCoach doesn't ask for the money, and the
+  student can book as usual. HiCoach can't see whether they have paid in another way since, so a lesson stays on this list.</p>
+
+<% if @lessons.empty? %>
+  <p class="admin-empty">Every lesson that finished in the old app was paid there.</p>
+<% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Not paid in the old app">
+  <table class="admin-table">
+    <thead><tr><th>Lesson</th><th>Student</th><th>Coach</th><th>Amount</th></tr></thead>
+    <tbody>
+      <% @lessons.each do |lesson| %>
+        <tr>
+          <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
+          <td><%= person_link lesson.payer %><br><%= lesson.payer.email %></td>
+          <td><%= person_link lesson.coach_profile.user %></td>
+          <td><%= Copy.money(lesson.price_cents) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+  <%= page_links(@lessons) { |page| admin_lessons_path(view: "not_paid_in_old_app", page: page) } %>
+<% end %>
