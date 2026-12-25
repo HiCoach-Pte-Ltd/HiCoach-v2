@@ -16,6 +16,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import '../students/students_screen_test.dart' show loadAppFonts;
+import '../../support/find_words.dart';
 
 // Find a coach in the app (slice 11, piece 8), on the API's example answer
 // (docs/api/examples/student_explore.json): the filters send what was picked,
@@ -218,7 +219,7 @@ void main() {
       '2 of 4 places left',
       'What you need first: Can hit 10 rallies in a row',
     ]) {
-      expect(find.text(line), findsOneWidget, reason: line);
+      expect(find.words(line), findsOneWidget, reason: line);
     }
     await _tap(t, find.text("Beginners' clinic"));
     expect(_path(app), Routes.studentClassLink('K7QM4XP2RD'));

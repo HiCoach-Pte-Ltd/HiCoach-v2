@@ -18,6 +18,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 
 import '../links/links_test.dart' show FakeSharing;
+import '../../support/find_words.dart';
 
 // A group class's page (piece A7), on the API's example answer
 // (docs/api/examples/student_group_class.json): Lisa booked Chloe a place in
@@ -185,7 +186,7 @@ void main() {
       "Daniel's page",
       "Cancel Chloe's place",
     ]) {
-      expect(find.text(text), findsWidgets, reason: text);
+      expect(find.words(text), findsWidgets, reason: text);
     }
     expect(
       find.textContaining('Free to cancel until Tue 15 Dec, 8:00 am.'),
@@ -2177,7 +2178,7 @@ void main() {
       // Nothing is picked yet, so nothing is sent.
       await _tap(t, find.text('Report weather'));
       expect(phone.requestsTo('POST', weather), isEmpty);
-      await _tap(t, find.text('8:30 am · 30 min counts as played'));
+      await _tap(t, find.words('8:30 am · 30 min counts as played'));
       await _tap(t, find.text('Report weather'));
       expect(phone.requestsTo('POST', weather).single.data, {
         'learner_id': _chloe,

@@ -141,9 +141,9 @@ class HcWholeWords extends StatelessWidget {
   Widget _fitted(BuildContext context, double width) {
     // As it will be drawn: a list tile's title adds letter spacing.
     final style = DefaultTextStyle.of(context).style.merge(this.style);
-    // What may break has no say in the size.
+    // What may break has no say in the size. "11:00 am" may not (SgFormat.wholeTimes).
     final words = text
-        .split(RegExp(r'\s+'))
+        .split(RegExp(r'[^\S\u00A0]+'))
         .where(
           (word) =>
               word.length <= longest &&

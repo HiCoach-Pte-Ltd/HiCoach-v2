@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 
 // "Your card" and "Approve your payment" in the app (piece A5), on the API's
 // example answers (docs/api/examples/student_card*.json and
@@ -846,9 +847,9 @@ void main() {
       await _tap(t, _outlined(_approveLine));
       final page = _example('payment');
       expect(find.text('Approve your payment'), findsOneWidget);
-      expect(find.text(page['deadline_line'] as String), findsOneWidget);
+      expect(find.words(page['deadline_line'] as String), findsOneWidget);
       expect(find.text('When'), findsOneWidget);
-      expect(find.text('Tue 15 Dec, 10:00 am'), findsOneWidget);
+      expect(find.words('Tue 15 Dec, 10:00 am'), findsOneWidget);
       expect(find.text('S\$80'), findsOneWidget);
       expect(find.text(page['money_line'] as String), findsOneWidget);
       expect(_filled('Approve with your bank'), findsOneWidget);

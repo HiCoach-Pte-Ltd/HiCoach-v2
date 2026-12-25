@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -217,7 +218,7 @@ class _Said extends StatelessWidget {
             ),
             Expanded(
               child: Text(
-                line,
+                SgFormat.wholeTimes(line),
                 style: HiCoachText.labelStrong.copyWith(color: color),
               ),
             ),

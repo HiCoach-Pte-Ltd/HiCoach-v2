@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 
 // Reporting weather on a lesson (piece A10, 1), opened from the lesson's
 // "Report weather", on the API's example answers (docs/api/examples/
@@ -209,7 +210,7 @@ void main() {
       'Report weather',
       'Back to the lesson',
     ]) {
-      expect(find.text(words), findsOneWidget, reason: words);
+      expect(find.words(words), findsOneWidget, reason: words);
     }
     await _tap(t, find.text('Back to the lesson'));
     expect(_path(app), Routes.studentLesson(_id));
@@ -223,9 +224,9 @@ void main() {
       final app = await _open(t, _app());
       // Nothing picked at first, so nothing to send.
       expect(t.widget<FilledButton>(_report).onPressed, isNull);
-      await _tap(t, find.text('11:00 am · 1 h back'));
+      await _tap(t, find.words('11:00 am · 1 h back'));
       // Picking another replaces it.
-      await _tap(t, find.text('11:20 am · 30 min back'));
+      await _tap(t, find.words('11:20 am · 30 min back'));
       final told = browserHistory(t);
       await _tap(t, _report);
       expect(_posts(app).single.data, {
@@ -234,7 +235,7 @@ void main() {
       expect(told.single.$2, isTrue, reason: "takes the form's place");
       expect(_path(app), Routes.studentLesson(_id));
       expect(find.text(_notice), findsOneWidget);
-      expect(find.text(_reportedLine), findsOneWidget);
+      expect(find.words(_reportedLine), findsOneWidget);
       // Reported once: the lesson no longer offers it.
       expect(find.text('Report weather'), findsNothing);
     },
@@ -263,7 +264,7 @@ void main() {
     );
     expect(find.text('Ask Daniel to cancel for the weather?'), findsOneWidget);
     for (final line in (_beforeStart['intro_lines'] as List).cast<String>()) {
-      expect(find.text(line), findsOneWidget);
+      expect(find.words(line), findsOneWidget);
     }
     final ask = _button('Ask to cancel');
     expect(t.widget<FilledButton>(ask).onPressed, isNotNull);
@@ -271,12 +272,12 @@ void main() {
     expect(_posts(app).single.data, <String, dynamic>{});
     expect(_path(app), Routes.studentLesson(_id));
     expect(find.text(_notice), findsOneWidget);
-    expect(find.text(asked), findsOneWidget);
+    expect(find.words(asked), findsOneWidget);
   });
 
   testPhone('a double tap reports once', (t) async {
     final app = await _open(t, _app());
-    await _tap(t, find.text('11:20 am · 30 min back'));
+    await _tap(t, find.words('11:20 am · 30 min back'));
     final gate = Completer<void>();
     app.adapter.hold = gate.future;
     await t.tap(_report);
@@ -302,7 +303,7 @@ void main() {
             : null,
       ),
     );
-    await _tap(t, find.text('11:20 am · 30 min back'));
+    await _tap(t, find.words('11:20 am · 30 min back'));
     await _tap(t, _report);
     expect(find.text('test message for invalid_time'), findsOneWidget);
     expect(_path(app), Routes.studentWeather(_id));
@@ -343,12 +344,12 @@ void main() {
           },
         ),
       );
-      await _tap(t, find.text('11:20 am · 30 min back'));
+      await _tap(t, find.words('11:20 am · 30 min back'));
       await _tap(t, _report);
       expect(_path(app), Routes.studentLesson(_id));
       expect(find.text('test message for not_reportable'), findsOneWidget);
-      expect(find.text('11:20 am · 30 min back'), findsNothing);
-      expect(find.text(_reportedLine), findsOneWidget);
+      expect(find.words('11:20 am · 30 min back'), findsNothing);
+      expect(find.words(_reportedLine), findsOneWidget);
       expect(find.text('Report weather'), findsNothing);
     },
   );
@@ -377,7 +378,7 @@ void main() {
       expect(find.text('Try again'), findsNothing);
       await _tap(t, find.text('Back to the lesson'));
       expect(_path(app), Routes.studentLesson(_id));
-      expect(find.text(_reportedLine), findsOneWidget);
+      expect(find.words(_reportedLine), findsOneWidget);
       expect(find.text('Report weather'), findsNothing);
     },
   );
@@ -418,7 +419,7 @@ void main() {
         ),
       );
       if (method == 'POST') {
-        await _tap(t, find.text('11:20 am · 30 min back'));
+        await _tap(t, find.words('11:20 am · 30 min back'));
         await _tap(t, _report);
       }
       expect(find.text('test message for not_found'), findsOneWidget);
@@ -505,7 +506,7 @@ void main() {
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     final app = await _open(t, _app());
     expect(t.takeException(), isNull);
-    final last = find.text('11:25 am · 30 min back');
+    final last = find.words('11:25 am · 30 min back');
     await t.scrollUntilVisible(
       last,
       200,
