@@ -32,6 +32,13 @@ class RemindersComingTest < ActiveSupport::TestCase
     Coming.moment(CancellationWindow.closes_at(t(starts_at), hours: hours, night_before_minute: minute))
   end
 
+  test "a lesson with no place says that none is agreed yet" do
+    booked = lesson
+    booked.update_columns(location_name: nil)
+    assert_equal "Your lesson with Daniel is on Sat 19 Dec, 9:00 am. No place agreed yet. If you can't make it, cancel in the app by " \
+                 "Fri 18 Dec, 9:00 am.", Coming.message(booked, marcus).body
+  end
+
   test "a day before free cancelling ends: 2 days before a lesson with a 24-hour window" do
     assert_equal t("2026-12-17 09:00"), moment("2026-12-19 09:00")
     assert_equal t("2026-12-16 09:00"), moment("2026-12-19 09:00", hours: 48)

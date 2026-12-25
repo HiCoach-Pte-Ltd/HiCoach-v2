@@ -150,6 +150,12 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
     travel_to(t("2026-12-13 10:00")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
     assert_equal "Next daily briefing: Sun 13 Dec 2026, 8:00 pm, saying “Tomorrow: 1 lesson, at 7:00 pm”.", section.at_css("#next-briefing").text.squish
 
+    # Word for word what the phone gets, with what it says of a lesson that has no place.
+    Lesson.where(coach_profile: coach_profiles(:daniel), starts_at: t("2026-12-14 19:00")).sole.update!(location_name: nil)
+    travel_to(t("2026-12-13 10:00")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+    assert_equal "Next daily briefing: Sun 13 Dec 2026, 8:00 pm, saying “Tomorrow: 1 lesson, at 7:00 pm. No place agreed yet.”.",
+                 section.at_css("#next-briefing").text.squish
+
     travel_to(t("2026-12-13 20:00")) { Reminders::Briefing.new(now: Time.current).call }
     travel_to(t("2026-12-13 20:30")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
     assert_equal "Next daily briefing: none at Mon 14 Dec 2026, 8:00 pm, as nothing is booked for Tue 15 Dec.",
