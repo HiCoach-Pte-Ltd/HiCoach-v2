@@ -68,14 +68,14 @@ that HiCoach paid the coach for until the student pays too, and a dispute that s
 that Joshua has it, the same hour. One that says "Airwallex and HiCoach differ" can wait until later that day.
 
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.", or "Card holds haven't been checked yet") means
-HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
+HiCoach's timed work has stopped, or that it waits long for Airwallex. Tell Joshua at once. You can't fix it from the panel.
 
 **A number behind "Timed work"** means something has failed for 3 hours or more: a lesson that couldn't be held or
 charged, a refund or a payout that couldn't be sent, or a bank dispute that Airwallex says nothing about. Open the page and send Joshua its name and the times the same day.
 "Why" says whether it was Airwallex or HiCoach. A failure on that page without a number is usually over by itself.
 
 **A line at the top about Airwallex** ("6 lessons were cancelled in the last 24 hours because Airwallex couldn't be reached.")
-means the money for them couldn't be held in time, and it wasn't the students' cards. HiCoach tries again every 5 minutes until
+means the money for them couldn't be held in time, and it wasn't the students' cards. HiCoach tries again and again until
 12 hours before a lesson, and then the coach chooses whether to teach it, so a lesson here was mostly called off by its coach. A place in a class is
 given up 12 hours before, or at 7 pm the night before if that is earlier. **See which** lists them, the
 soonest first, with the classes where a student lost the place. The student has been told. There is
@@ -150,6 +150,7 @@ that question before you press OK.
 | Waiting for HiCoach's approval | Its Sunday has passed and nobody approved it. Open **Payouts** and deal with it: see [the payouts](#2-it-is-sunday-the-payouts). |
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
+| Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back | Nothing. What came off the wallet took all of it, so nothing is left to send. Their bank account isn't the reason. |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
 | Paid on Sun 20 Dec | Ask the coach to look at the bank account named near the top of their page. If the money isn't there after a few days, give Joshua the "Airwallex's id" from Payouts. |
 
