@@ -707,6 +707,27 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # P57: she reads whose card paid, and nothing of what the bank or staff do with it.
+  test "Sarah paid and accepts a moved lesson: nothing of her money is over, for her or for another parent, whatever Daniel chose" do
+    [ [ FAR, FURTHER, true, 90 ], [ FAR, FURTHER, false, 90 ], [ FURTHER, NEAR, true, 110 ] ].each do |from, to, answer, sum|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        make
+        pick from
+        paid_early
+        daniel_moves(to, charge: answer)
+        accept
+        reads = ->(user) { Student::LessonPage.new(lesson, user, now: now).intro }
+        assert reads.(sarah).end_with?("S$#{sum} was already taken from your card. It pays for this lesson, and nothing more is taken. You book the court."), reads.(sarah)
+        assert reads.(users(:priya)).end_with?("S$#{sum} was already taken from Sarah's card. It pays for this lesson, and nothing more is taken. You book the court."), reads.(users(:priya))
+        finish
+        assert_equal [ "S$#{sum} charged to your card", "S$#{sum} charged to Sarah's card" ], [ sarah, users(:priya) ].map { Student::PaymentLine.new(lesson, _1).call }
+        assert_empty left_over
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   test "nothing to choose: nobody paid yet, a nearer or equal place, a link for one person, a booked lesson, and an answer is then ignored" do
     { "nobody paid" => [ -> { make }, FURTHER, 3000 ],
       "nearer" => [ -> { make; pick FURTHER; paid_early }, FAR, 1000 ],
