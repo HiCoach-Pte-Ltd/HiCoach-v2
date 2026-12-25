@@ -370,7 +370,7 @@ module Student
       if report&.answerable?
         who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
-          "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson)}."
+          "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson, @user)}."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
         charge = Cancellations::Rules.free?(@lesson) ? "" : ", so #{Copy.full_charge(@lesson, now: @now)}"
         [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")

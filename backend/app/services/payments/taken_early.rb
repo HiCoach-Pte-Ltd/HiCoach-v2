@@ -344,17 +344,19 @@ module Payments
       taken = payment(lesson)
       return unless taken&.held?
 
-      [ "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken.", over_line(taken, lesson, now: Time.current) ].compact.join(" ")
+      [ "#{taken_line(taken, whose: whose)} It pays for this lesson, and nothing more is taken.", over_line(taken, lesson, now: Time.current, whose: whose) ].compact.join(" ")
     end
 
     # What such money is more than the lesson costs, while the lesson is ahead. At its end (Charge) the distance charge for
-    # an earlier place goes back to the card, and staff are asked about anything else.
-    def self.over_line(payment, lesson, now:)
+    # an earlier place goes back to the card, and staff are asked about anything else, which only the one who paid reads.
+    def self.over_line(payment, lesson, now:, whose: "your")
       left = payment.charged_cents - beside_credit(payment, lesson, now: now).card_cents
       return unless left.positive?
 
       why = LeftOverPayment.why(payment, lesson, left)
       back = why == LeftOverPayment::OTHER_PLACE && LeftOverPayment.goes_back?(payment, why)
+      return unless back || whose == "your"
+
       "#{left_clause(left, why, to_card: back).upcase_first}#{" after the lesson" if back}."
     end
 
@@ -366,14 +368,17 @@ module Payments
     end
 
     # "the S$80 already taken from the card comes back as 1 h of credit", for a lesson whose cancellation isn't charged; nil as above.
-    def self.back_clause(lesson, now:, taken: payment(lesson))
+    # for_payer: false for the other parent, who doesn't read what staff are asked to settle.
+    def self.back_clause(lesson, now:, taken: payment(lesson), for_payer: true)
       return unless taken
 
       minutes = minutes_paid(taken, lesson, now: now)
       left = left_over_cents(taken, lesson, now: now)
       why = LeftOverPayment.why(taken, lesson, left)
+      to_card = LeftOverPayment.goes_back?(taken, why)
+      left = 0 unless for_payer || to_card
       back_words("the #{Copy.money(taken.charged_cents)} already taken from the card", "comes back as #{Copy.credits(minutes)}", minutes,
-                 left, why, to_card: LeftOverPayment.goes_back?(taken, why))
+                 left, why, to_card: to_card)
     end
 
     # What isn't credit goes back to the card, or is on staff's list (LeftOverPayment), and the student is told so.
@@ -408,7 +413,7 @@ module Payments
                 "#{Copy.first_name(payment.lesson.coach_profile.user.name)} now#{used}."
       end
       left_over = payment.left_over_payment
-      return line if left.zero? || left_over.settled?
+      return line if left.zero? || left_over.settled? || (whose != "your" && !left_over.card_refund_id)
 
       rest = batch ? left_words(left, left_over.why) : "it"
       "#{line} #{left_over.card_refund_id ? "#{rest.upcase_first} goes back to the card" : "HiCoach is asked to settle #{rest}"}."
@@ -419,7 +424,8 @@ module Payments
     def self.said(words, lesson, whose: "your", taken: (payment(lesson) if words))
       return words unless words && taken&.status == "credited"
 
-      in_place(words, [ came_back_line(taken, whose: whose), (PromoCodes::Uses.kept_line(lesson) if whose == "your") ].compact.join(" "))
+      yours = whose == "your"
+      in_place(words, [ came_back_line(taken, whose: whose, settling: yours), (PromoCodes::Uses.kept_line(lesson) if yours) ].compact.join(" "))
     end
 
     # Whether the lesson's money had been taken and is credit now. The coach and staff read that beside the payment, so
@@ -444,10 +450,12 @@ module Payments
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }
 
     # "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", for a payment that is credit now.
-    def self.came_back_line(taken, whose: "your")
+    # settling: false for the other parent, who doesn't read what staff settle with the one who paid.
+    def self.came_back_line(taken, whose: "your", settling: true)
       lesson = taken.lesson
       minutes = PackagePurchase.find_by(card_payment_id: taken.id)&.credit_batch&.minutes.to_i
       left_over = LeftOverPayment.find_by(card_payment_id: taken.id)
+      left_over = nil unless settling || left_over&.card_refund_id
       if left_over&.settled?
         # With no credit from it, the money would read as lost.
         settled = "HiCoach has settled #{left_words(left_over.amount_cents, left_over.why)}." if minutes.zero?

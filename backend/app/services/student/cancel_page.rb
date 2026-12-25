@@ -105,7 +105,7 @@ module Student
       back, expired = freed.back, freed.expired_minutes
       whose = @payer_name ? "#{@payer_name}'s" : "your"
       why = @payer_name ? "it has expired" : "it expired on #{Credits.expiry_day(freed.expired_on, @now)}" if expired.positive?
-      taken = Payments::TakenEarly.back_clause(lesson, now: @now)
+      taken = Payments::TakenEarly.back_clause(lesson, now: @now, for_payer: @payer_name.nil?)
       if expired.positive? && back.none?
         return "#{taken&.upcase_first || 'Nothing is charged'}, but #{whose} #{Copy.credits(expired)} for the lesson doesn't come back: #{why}."
       end
