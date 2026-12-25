@@ -17,7 +17,7 @@
 #   one that credit paid for until staff made it longer isn't left alone). A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
-#   "Cards that don't transfer"). Such a payer is told to add a card, at
+#   "Cards that don't transfer"). A payer with no card is told to add one, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 48 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once). So is one that staff made longer
