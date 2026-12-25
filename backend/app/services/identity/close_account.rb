@@ -111,7 +111,7 @@ module Identity
       { title: "Close your account",
         does: { title: "What closing does", lines: does },
         own_events: own_events(sign_in),
-        **(@ends_credit ? { credit: ({ title: "Your unused credit", lines: credit } if credit.any?) } : {}),
+        **(@ends_credit ? { credit: ({ title: "Your unused credit if you close", lines: credit } if credit.any?) } : {}),
         kept: { title: "What HiCoach keeps", lines: [ KEPT.first, *sides.filter_map(&:kept), *KEPT.drop(1) ] },
         outstanding: (if items.any?
                         { title: "Finish these first",
