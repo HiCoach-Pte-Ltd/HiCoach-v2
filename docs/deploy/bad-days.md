@@ -316,6 +316,11 @@ moment waits about 3 and a half minutes. With Amazon, Firebase, Google Calendar 
 second group of 3 threads for the urgent ones was tried and isn't used: a release at the busiest time would open 188 of the 190 database connections there are for
 HiCoach.
 
+Airwallex silent for hours was run on the same program (25 Dec 2026, 10 times faster than life). With 80 lessons to charge and 60 cards to hold, the runs piled up, took all 10 places,
+and a code waited over 28 minutes. With one run of each at a time a code waits 2 seconds, and when Airwallex is back every lesson is charged once. The week above
+also ended right with Airwallex silent for 6 hours, or the jobs off for 5, from 30 moments each. A web server still answers in a second while 30 people
+a minute book and wait 20 seconds each for Airwallex. At 60 a minute on one server everybody waits, up to half a minute.
+
 Going back to an earlier time was tried on Claude's machine (24 Dec 2026), **not on Google Cloud**: a real PostgreSQL was put back to an exact second, and phones,
 codes and waiting jobs were looked at on it. Then the week above was put back by 1 hour and by 20 hours, at 38 moments each, with a stand-in for Airwallex that
 remembered everything. In the order above, all 76 ended with each card charged once, nothing left held and no payout sent twice. With step 7 left out,
