@@ -527,7 +527,10 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   150. D101 to D114: fourteen more small things, seen on 25 Dec.
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
-  153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused.
+  153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. Built, waits for his yes: #2000.
+  154. M264: should a student read the coach's weather rule before booking? Recommended: only when the coach chose "Whole lesson". Built, waits for his yes: #1995.
+  155. Q94: eight more small changes to his message before the move? Recommended: yes, all eight.
+  156. Q95: could coaches connect a Google or other calendar in the old app? No recommendation: only he can say.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
