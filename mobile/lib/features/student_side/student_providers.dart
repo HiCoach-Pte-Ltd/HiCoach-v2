@@ -289,9 +289,14 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   Future<ClassAnswer> stopWaiting(String learnerId) =>
       _send('$_path/stop_waiting', {'learner_id': learnerId});
 
-  /// Changes [learnerId], in line, to the other [way] of waiting.
-  Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
-      _send(apiPath, {'learner_id': learnerId, 'way': way});
+  /// Changes [learnerId], in line, to the other [way] of waiting. [shown]
+  /// came with it.
+  Future<ClassAnswer> changeWay(
+    String apiPath,
+    String learnerId,
+    String way,
+    String? shown,
+  ) => _send(apiPath, {'learner_id': learnerId, 'way': way, 'shown': ?shown});
 
   /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
   /// place, or takes the report back. Or reports weather there, which

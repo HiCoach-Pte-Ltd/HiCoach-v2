@@ -140,6 +140,10 @@ module Copy
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
+    # shown_changed (Shown), for joining a class, its waiting list, and changing to "Join automatically"
+    "class_changed" => "Something about this class has changed, so nobody has joined yet. Check it and press again.",
+    "class_wait_changed" => "Something about this class has changed, so nobody was put on the waiting list. Check it and press again.",
+    "class_way_changed" => "Something about this class has changed, so your choice for the waiting list isn't changed yet. Check it and press again.",
     "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Choose who is joining, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
