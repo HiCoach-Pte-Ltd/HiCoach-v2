@@ -66,6 +66,8 @@ class _StudentPaymentsScreenState extends ConsumerState<StudentPaymentsScreen> {
                         color: context.colors.ink,
                       ),
                     ),
+                    if (month.namesLine case final names?)
+                      Text(names, style: hint),
                     if (month.waysLine case final ways?)
                       Text(ways, style: hint),
                     HcList(

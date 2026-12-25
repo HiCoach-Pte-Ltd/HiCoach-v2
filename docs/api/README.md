@@ -633,7 +633,7 @@ What the login paid and what came back, as hicoach.app/account/payments has it (
 
 - `title`, `payer_line` ("Paid by Lisa Moh"), `hint`, `none_line` (with nothing paid yet, else `null`), `old_app_line` (for someone who paid for lessons in the old app, else `null`), `print_line` (`null` with nothing paid yet).
 - `year` (`null` with nothing paid yet) and `other_years`, the others with something in them, newest first.
-- `months`, newest first: `name`, `total_line` ("Total S$1,209.50", what was paid less what came back), `ways_line` ("S$80 by card, S$750 by PayNow, S$85 paid directly"; `null` when all of it was by card), and `payments`, newest first: `day`, `title`, `who` (the child, or the login's own first name; `null` for a package), `lines` and `amount` ("S$80", "-S$40.50" for money that came back, "S$0" for credit).
+- `months`, newest first: `name`, `total_line` ("Total S$1,209.50", what was paid less what came back), `ways_line` ("S$80 by card, S$750 by PayNow, S$85 paid directly"; `null` when all of it was by card), `names_line` ("Ella S$150, Max S$320, Packages S$360"; `null` unless the money was for two people or more), and `payments`, newest first: `day`, `title`, `who` (the child, or the login's own first name; `null` for a package), `lines` and `amount` ("S$80", "-S$40.50" for money that came back, "S$0" for credit).
 
 ### Your card: /api/v1/student/card
 

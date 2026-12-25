@@ -34,6 +34,10 @@ class PaidMonth {
     : name = jsonString(j, 'name'),
       totalLine = jsonString(j, 'total_line'),
       waysLine = jsonOptString(j, 'ways_line'),
+      // An older server doesn't send it: no line.
+      namesLine = j.containsKey('names_line')
+          ? jsonOptString(j, 'names_line')
+          : null,
       payments = jsonList(j, 'payments', PaidRow.fromJson);
 
   final String name;
@@ -41,6 +45,9 @@ class PaidMonth {
 
   /// "S$80 by card, S$750 by PayNow"; null when all of it was by card.
   final String? waysLine;
+
+  /// "Ella S$150, Max S$320"; null unless it was for two people or more.
+  final String? namesLine;
   final List<PaidRow> payments;
 }
 

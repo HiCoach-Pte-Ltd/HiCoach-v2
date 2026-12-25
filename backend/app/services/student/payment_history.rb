@@ -17,7 +17,8 @@ module Student
 
     # way: :card, :paynow, :direct (paid outside the app), or nil for credit, which is no money.
     # lines: what it was for and how it was paid. who: the child, or the login's own first name.
-    Row = Data.define(:at, :title, :who, :lines, :cents, :way) do
+    # package: for a package and not for a lesson or class, so for nobody by itself.
+    Row = Data.define(:at, :title, :who, :lines, :cents, :way, :package) do
       def amount = Copy.signed_money(cents)
       def day = Copy.day(at)
     end
@@ -33,7 +34,24 @@ module Student
 
         WAYS.filter_map { |way, words| "#{Copy.signed_money(ways[way].sum(&:cents))} #{words}" if ways[way] }.join(", ")
       end
+
+      # "Ella S$150, Max S$320, Packages S$360": for whom the money was, adding up to the total. nil unless it was for two
+      # people or more. A package's credit can go to any of them.
+      def names_line
+        packages, named = rows.select(&:way).partition(&:package)
+        sums = named.group_by(&:who).transform_values { _1.sum(&:cents) }
+        # Someone whose name nobody has given yet (App::Words.who) can't be told apart.
+        return if sums.size < 2 || sums.key?(nil)
+
+        firsts = sums.keys.map { Copy.first_name(_1) }
+        words = sums.sort.map { |name, cents| "#{firsts.one?(Copy.first_name(name)) ? Copy.first_name(name) : name}#{NBSP}#{Copy.signed_money(cents)}" }
+        words << "#{PACKAGES}#{NBSP}#{Copy.signed_money(packages.sum(&:cents))}" if packages.any?
+        words.join(", ")
+      end
     end
+    PACKAGES = "Packages".freeze
+    # Keeps a name and its sum on one line.
+    NBSP = "\u00A0".freeze
     WAYS = { card: "by card", paynow: "by PayNow", direct: "paid directly" }.freeze
 
     def initialize(user, year: nil)
@@ -202,7 +220,8 @@ module Student
     def coach(record) = App::Words.coach(record)
 
     def row(at, about, lines, cents, way, before = nil)
-      Row.new(at: at, title: "#{before}#{about[:title]}", who: about[:who], lines: lines.compact, cents: cents, way: way)
+      Row.new(at: at, title: "#{before}#{about[:title]}", who: about[:who], lines: lines.compact, cents: cents, way: way,
+              package: !about.key?(:who))
     end
   end
 end
