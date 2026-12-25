@@ -143,7 +143,7 @@ void main() {
     expect(find.text(line), findsOneWidget);
     await tap(t, find.text('Pick where your trips start'));
     // Opened with what is saved: Save sends every distance again.
-    expect(find.text('Distance surcharges'), findsWidgets);
+    expect(find.text('Distance charge'), findsWidgets);
     expect(find.text('30'), findsOneWidget);
     final before = app.requestsTo('GET', _path).length;
     await t.binding.handlePopRoute();

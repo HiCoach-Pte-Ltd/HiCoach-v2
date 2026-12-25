@@ -119,6 +119,43 @@ void main() {
     });
   }
 
+  testWidgets('every day has the same text size at 320 px and 2x text', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    await t.pumpWidget(
+      wrap(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(
+              width: 280,
+              child: HcDayStrip(
+                days: [
+                  for (final (i, name) in names.indexed)
+                    HcDayStripDay(
+                      name: name,
+                      date: '${i + 7}',
+                      label: '$name ${i + 7} Dec',
+                    ),
+                ],
+                selectedIndex: 0,
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // As drawn, so with any shrinking to fit.
+    Set<int> heights(Iterable<String> words) => {
+      for (final w in words) (t.getRect(find.text(w)).height * 10).round(),
+    };
+    expect(heights(names), hasLength(1));
+    expect(heights([for (var i = 7; i < 14; i++) '$i']), hasLength(1));
+  });
+
   testWidgets('a tap picks a day; a day off cannot be picked', (t) async {
     final picked = <int>[];
     await t.pumpWidget(

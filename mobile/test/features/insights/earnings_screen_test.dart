@@ -65,7 +65,12 @@ Map<String, dynamic> earnings([String? period]) {
         },
     ],
     'reasons': [
-      {'key': 'weather', 'label': 'Weather', 'line': r'S$186'},
+      {
+        'key': 'weather',
+        'label': 'Weather',
+        'line': r'S$186',
+        'note': 'This time counts even when the lesson is paid for.',
+      },
       {'key': 'student', 'label': 'Student cancelled in time', 'line': r'S$93'},
     ],
     'lessons': [
@@ -304,10 +309,14 @@ void main() {
     expect(find.text('All 12 months'), findsOneWidget);
     expect(find.text(r'Weather: S$1,257'), findsOneWidget);
     expect(find.text(r'All reasons: S$2,003'), findsOneWidget);
+    // Why paid time counts as lost, only under the reason it is about.
+    final why = find.text('This time counts even when the lesson is paid for.');
+    expect(why, findsOneWidget);
     expect(paleFills(t, find.byType(LostCard)), isEmpty);
 
     await tap(t, find.byKey(const ValueKey('lost-reason-student')));
     expect(find.text(r'Student cancelled in time: S$746'), findsOneWidget);
+    expect(why, findsNothing);
 
     await tap(t, find.byKey(const ValueKey('lost-bar-0')));
     expect(find.text('Jan 2026'), findsOneWidget);

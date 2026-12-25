@@ -124,7 +124,8 @@
       {
         "key": "coach",
         "label": "You cancelled or were away",
-        "line": "S$76.12"
+        "line": "S$76.12",
+        "note": null
       }
     ],
     "lessons": [

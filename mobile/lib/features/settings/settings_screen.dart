@@ -309,7 +309,7 @@ class _Rules extends ConsumerWidget {
             HcListRow(
               key: const ValueKey('rule-surcharges'),
               icon: Symbols.directions_car_rounded,
-              title: 'Distance surcharges',
+              title: 'Distance charge',
               sub: s.surchargeTiers.isEmpty
                   ? 'None'
                   : [

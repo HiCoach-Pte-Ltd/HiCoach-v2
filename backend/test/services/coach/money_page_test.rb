@@ -155,6 +155,9 @@ module Coach
       assert_equal [ [ "Weather", "S$95.15" ], [ "Student cancelled in time", "S$76.12" ], [ "You cancelled or were away", "S$76.12" ],
                      [ "Payment couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
                    lost[:reasons].map { _1.values_at(:label, :line) }
+      # Weather and a waiver count time the coach is paid for, and say why; the others don't.
+      assert_equal %w[weather waived], lost[:reasons].select { _1[:note] }.map { _1[:key] }
+      assert_equal LostLessons::STILL_PAID, lost[:reasons].first[:note]
       assert_equal [ { label: "Nov", long_label: "November 2026", cents: LESSON, by_reason: { "weather" => LESSON } },
                      { label: "Dec", long_label: "December 2026", cents: 36_157,
                        by_reason: { "weather" => 9_515, "student" => LESSON, "coach" => LESSON, "card" => LESSON, "waived" => 3_806 } } ], lost[:months]
