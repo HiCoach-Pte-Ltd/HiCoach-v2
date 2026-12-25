@@ -289,7 +289,9 @@ module Disagreements
     def let_go_for_coach
       off = -CoachEarning.about(@lesson).where(source: "refund", package_purchase_id: nil).sum(:amount_cents)
       owed = part_let_go? ? part_let_go(payer_name) : "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for #{about_from(payer)}, so you aren't paid that."
-      off.positive? ? "#{owed} The #{Copy.money(off)} HiCoach paid you comes off your wallet." : owed
+      return owed unless off.positive?
+
+      "#{owed} #{part_let_go? ? "#{Copy.money(off)} of what" : "The #{Copy.money(off)}"} HiCoach paid you comes off your wallet."
     end
 
     def payer = @lesson.payer
