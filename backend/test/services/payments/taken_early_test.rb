@@ -420,6 +420,26 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/doesn't come back as credit\. HiCoach has settled the S\$10 distance charge in it\. 1 credit refunded, 1 left\.\z/, page.intro)
   end
 
+  # Her credit paid for the lesson and the card only for the trip, which nobody made: nobody earned that money.
+  test "cancelled late with only the distance charge taken: what HiCoach refunded of it for the bank's enquiry is recorded, and nothing comes off Daniel" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12).sport, source: "waiver", minutes: 60,
+                        added_at: Time.current, expires_on: "2027-06-30")
+    Credits::TopUp.call(lesson)
+    payment = taken(of: lesson.reload)
+    @bank.captured << [ payment.intent_id, 1000 ]
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 500)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel(at: lesson.starts_at - 2.hours)
+    jobs
+    assert_left_over 1000, LeftOverPayment::DISTANCE
+    refund = @bank.refund_in_web_app(payment.intent_id, 500)
+    before = earnings
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ refund ], by: staff)
+    assert_equal [ 500, 500, before ], [ CardDispute.sole.refunded_cents, LeftOverPayment.sole.enquiry_took_cents, earnings ]
+  end
+
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
     taken
     other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
