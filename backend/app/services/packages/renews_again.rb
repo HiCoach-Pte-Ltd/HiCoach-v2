@@ -43,10 +43,10 @@ module Packages
     end
 
     # Nothing for a package bought by hand: what is owed is paid before it (PackageLinks::Page#owes?). Nor for a lesson that
-    # owes only its distance charge, as a promo code pays the rest: credit doesn't pay that (PayOwed).
+    # owes only its distance charge, as a promo code pays the rest, or that HiCoach let part of go: credit doesn't pay those (PayOwed).
     def self.owed_minutes(package, payer, now)
       UnpaidCharge.owing.where(payer: payer, covered_at: nil).joins(:lesson).includes(:lesson)
-                  .where(lessons: { coach_profile_id: package.coach_profile_id, sport_id: package.sport_id })
+                  .where(lessons: { coach_profile_id: package.coach_profile_id, sport_id: package.sport_id, let_go_cents: 0 })
                   .sum do |charge|
         credit = Lessons::Payment.new(charge.lesson, now: now).credit_minutes
         Credits::Settle.code_pays_the_rest?(charge.lesson, credit) ? 0 : charge.lesson.duration_minutes - credit
