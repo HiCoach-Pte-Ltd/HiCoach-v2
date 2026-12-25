@@ -836,13 +836,19 @@ module Copy
 
   # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
   # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
-  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min" (short_name.dart does the same).
+  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min", and an emoji in front is passed over: "Mia"
+  # from "👧 Mia" (short_name.dart does the same).
   def self.first_name(name)
     return "the student" if name == LessonLinks::Create::NEW_STUDENT
 
     words = name.to_s.split
+    words = words.drop_while { !_1.match?(/\p{L}/) }.presence || words
     words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
   end
+
+  # The letter in the circle of someone with no photo: the first letter with the signs that belong to it, "மீ" from
+  # "மீனா", or the first character of a name without one. An emoji is several codes, never cut in two.
+  def self.initial(name) = name.to_s[/\p{L}\p{M}*/] || name.to_s.grapheme_clusters.first.to_s
 
   TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 

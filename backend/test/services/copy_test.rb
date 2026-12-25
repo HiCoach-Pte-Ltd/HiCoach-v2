@@ -48,6 +48,15 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal({ "Mrs Lee" => "Mrs Lee", "Mrs Goh Siew Eng" => "Mrs Goh" }, Copy.line_names([ "Mrs Lee", "Mrs Goh Siew Eng" ]))
   end
 
+  test "an emoji in front of a name is passed over" do
+    assert_equal [ "Mia", "Coach Ben", "🎾", "陈伟明" ], [ "👧🏽 Mia", "🎾 Coach Ben", "🎾", "陈伟明" ].map { Copy.first_name(_1) }
+  end
+
+  test "an initial is a whole letter or a whole emoji, never half of one" do
+    assert_equal [ "L", "M", "M", "陈", "மீ", "👨‍👩‍👧", "🇸🇬", "" ],
+                 [ "Lisa", "👧🏽 Mia", "(Mum) Jo", "陈伟明", "மீனா", "👨‍👩‍👧", "🇸🇬", nil ].map { Copy.initial(_1) }
+  end
+
   test "a lesson link's \"New student\" is the student, not someone called New" do
     assert_equal "the student", Copy.first_name("New student")
   end

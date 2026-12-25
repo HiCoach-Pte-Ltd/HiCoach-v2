@@ -19,6 +19,31 @@ void main() {
     );
   });
 
+  test('an emoji in front of a name is passed over', () {
+    expect(['👧🏽 Mia', '🎾 Coach Ben', '🎾', '陈伟明'].map(shortName), [
+      'Mia',
+      'Coach Ben',
+      '🎾',
+      '陈伟明',
+    ]);
+  });
+
+  test('an initial is a whole letter or a whole emoji, never half of one', () {
+    expect(
+      [
+        'lisa',
+        '👧🏽 Mia',
+        '(Mum) Jo',
+        '陈伟明',
+        'மீனா',
+        '👨‍👩‍👧',
+        '🇸🇬',
+        '',
+      ].map(initialOf),
+      ['L', 'M', 'M', '陈', 'மீ', '👨‍👩‍👧', '🇸🇬', ''],
+    );
+  });
+
   test('two people with the same title are told apart', () {
     expect(lineNames(['Mrs Lee Hui Min', 'Mrs Goh', 'Mrs Lee Ai Ling']), {
       'Mrs Lee Hui Min': 'Mrs Lee Hui Min',
