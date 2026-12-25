@@ -98,9 +98,14 @@ else". If the email has gone already, send them as a reply to it.
 > 6. Your Acceptable Use Policy says that marketplaces, and collecting funds for others, need your approval. Clause 8.4(a) of your Payments
 >    Terms speaks of services that we sell and supply as principal, and here the coaches supply the lessons. Is our account approved for this?
 > 7. A package of lessons can renew by itself: when its last hour is booked, the student's saved card is charged for the same package again,
->    never for more than the last time unless the student agrees. The box "Renew automatically" is ticked when the student buys. They can
->    untick it, and turn it off at any time. Clause 10.1 asks for your written agreement to recurring payments. Do you agree to this, and may
->    the box be ticked from the start?
+>    at the package's price that day. If that price has gone up since the last purchase, we ask the student first. A promo code comes off the
+>    first purchase only, and the page says so before they pay. The box "Renew automatically" is normally ticked when the page opens. The
+>    student can untick it, and turn it off at any time. Clause 10.1 asks for your written agreement to recurring payments. Do you agree to
+>    this, and may the box be ticked from the start?
+>
+>    We tell the student when 1 hour of credit is left, so this can be less than 7 business days before the charge. There is no notice
+>    beforehand when they book the last hours all at once. Clause 10.2(c) asks for 7 business days in some cases. Does it apply to a package
+>    that renews when it is used up, and not on a fixed date?
 
 With these two in, change "all five points" to "all seven points".
 
