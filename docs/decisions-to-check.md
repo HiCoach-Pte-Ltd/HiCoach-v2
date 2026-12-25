@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, D69 and D110 to D116 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, Q96, D69 and D110 to D116 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 44 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 45 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -144,6 +144,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Q89 | Your message before the move: one sentence for parents of students under 18? | Yes, add it |
 | Q94 | Your message before the move: eight more small changes? | Yes, all eight |
 | Q95 | Could coaches connect a Google or other calendar in the old app? | None: only you can say |
+| Q96 | Past Google's 10,000 free distances in a month, does HiCoach go on measuring distance charges, at about US$5 for each 1,000? | Yes, go on |
 | M264 | Should a student read the coach's weather rule before booking? | Only when the coach chose "Whole lesson" |
 | Q91 | A parent's lessons from the old app stay under the parent's own name. Fine for the opening? | Yes, fine for the opening |
 | Q38 (the file) | The free check that the iPhone app still builds needs one file that Claude may not write here. May it? | Yes, write that one file |
@@ -2054,6 +2055,9 @@ Still open, and on the page where you tap:
   - h. To coaches: "showcase video" in place of "intro video", as the app calls it.
 - **Q95. A calendar in the old app.** Could coaches connect a Google or other calendar there? Claude found nothing about it, and the move brings none over. If they could, their private appointments stop blocking
   bookings until they connect the calendar again, and your message must tell them to.
+- **Q96. Distances past Google's free ones.** To work out a coach's distance charge, HiCoach asks Google Maps how far the place is. 10,000 of these a month are free, and then they cost about US$5 for each 1,000.
+  Without the distance, a new lesson would go out without the charge, and a place a student picks would be refused. So HiCoach goes on measuring, and staff get one email in a month that passes 10,000.
+  Example: 12,000 in a month cost about US$10. Recommended: yes, go on. Built that way.
 - **P55. The bank account in the Wallet.** It says "Paid to your DBS / POSB account ending 6789." also when nothing was paid yet, and a new coach thought the
   money had gone. These are your words of 9 December, so nothing is changed. New words: "Withdrawals go to your DBS / POSB account ending
   6789." Recommended: yes.

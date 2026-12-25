@@ -150,6 +150,12 @@ void main() {
     );
     expect(price, isNonNegative, reason: '$heard');
     expect(heard[price + 1], 'Next, button');
+    expect(heard, contains('Length, heading'));
+
+    // Next changes the page under the button: its new title is told, here the
+    // sample answer's.
+    await _tap(t, 'Next');
+    expect(readAloud(t), contains('(told) Wed 16 Dec, 7:00 am, heading'));
   });
 
   _hear('cancelling: another reason tells who is charged', (t) async {
@@ -165,6 +171,20 @@ void main() {
       readAloud(t),
       contains(startsWith('(told) Priya is charged S\$80 and gets 1 h')),
     );
+  });
+
+  _hear('a lesson cancelled by the coach: that it is, is told', (t) async {
+    await openCancelSheet(t);
+    await _tap(t, 'Cancel lesson');
+    expect(
+      readAloud(t),
+      contains(startsWith('(told) Cancelled / You cancelled at 8:45 am today')),
+    );
+  });
+
+  _hear('a review: "Your rating" is a heading over the stars', (t) async {
+    await openStudent(t, studentApp(), Routes.studentReview('daniel-reyes'));
+    expect(readAloud(t), contains('Your rating, heading'));
   });
 
   _hear('New lesson: the price and what is odd about it are told', (t) async {

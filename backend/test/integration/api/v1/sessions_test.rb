@@ -145,7 +145,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
   end
 
   NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and to " \
-             "get notices on your phone.".freeze
+             "get notifications on your phone.".freeze
 
   def me(token)
     get "/api/v1/me", headers: bearer(token)
