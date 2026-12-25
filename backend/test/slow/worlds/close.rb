@@ -38,7 +38,7 @@ module Close
     sums["refunded for enquiries"] = [ web.values.sum { _1[:amount_cents] }, CardDispute.sum(:refunded_cents) ]
     wrong!("CLOSE refunds for enquiries: #{sums['refunded for enquiries']}") if sums["refunded for enquiries"].uniq.size > 1
     theirs = @bank.refunds.reject { |id, r| r[:state] == "FAILED" || @bank.web_refunds.key?(id) }
-    ours = CardRefund.where.not(airwallex_id: nil).where.not(status: "failed").index_by(&:airwallex_id)
+    ours = CardRefund.where.not(airwallex_id: nil).where.not(status: %w[failed dropped]).index_by(&:airwallex_id)
     (theirs.keys | ours.keys).each do |id|
       a, b = theirs[id]&.fetch(:amount_cents).to_i, ours[id]&.amount_cents.to_i
       sums["given back"][0] += a; sums["given back"][1] += b
