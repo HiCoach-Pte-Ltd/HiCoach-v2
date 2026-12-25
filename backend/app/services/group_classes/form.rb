@@ -30,7 +30,7 @@ module GroupClasses
 
       date = Date.iso8601(params[:ends_on].to_s)
       date >= time.starts_at.in_time_zone.to_date ? date : raise(Date::Error)
-    rescue Date::Error
+    rescue ArgumentError
       raise Requests::Refused.new("class_ends_on", Copy.refusal("class_ends_on"))
     end
 

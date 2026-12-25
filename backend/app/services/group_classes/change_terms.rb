@@ -161,7 +161,7 @@ module GroupClasses
 
     def asked_day
       @params[:starts_on].blank? ? earliest : Date.iso8601(@params[:starts_on].to_s)
-    rescue Date::Error
+    rescue ArgumentError
       refuse_day
     end
 

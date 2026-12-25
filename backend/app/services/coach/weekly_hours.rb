@@ -46,7 +46,7 @@ module Coach
       CoachLock.with(@coach) { @coach.single_date_hours.where(on: Date.iso8601(date.to_s)).delete_all }
       @coach.single_date_hours.reset
       call
-    rescue Date::Error
+    rescue ArgumentError
       refuse("Send the date as 2027-02-01.")
     end
 

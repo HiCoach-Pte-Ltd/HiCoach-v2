@@ -296,8 +296,10 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal "17:00", monday.call.starts_to_book.first.first.strftime("%H:%M")
     assert_not outside.call
 
-    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/monday", headers: auth(:new_coach) }
-    assert_response :unprocessable_entity
+    [ "monday", "9" * 200 ].each do |date|
+      at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/#{date}", headers: auth(:new_coach) }
+      assert_response :unprocessable_entity
+    end
   end
 
   test "hours that touch are saved as one, so a lesson across the join can be booked" do
