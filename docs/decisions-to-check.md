@@ -3905,7 +3905,7 @@ D64 to D70 are taste again.
   "Just this lesson" under it. A quick thumb asks for every week. Recommended: "Just this lesson" is green the first time with a coach. **Answered on 25 Dec: yes (#1899).**
 - **Wording 1. The booking page.** Lisa books a lesson that is more than 6 days away. Above "Book now" she reads only "Free to cancel until 24 hours before." Also say "S$80 is paid by card."?
   Recommended: yes, so that she sees what is paid, and how, before she presses.
-  The booked lesson's own page is the same: more than 6 days ahead it says "Price S$80", and not that the card pays. Recommended: with a yes, the same sentence there too. **Answered on 25 Dec: yes (#1901).** On the booked lesson's own page it is being built, in a pull request of its own.
+  The booked lesson's own page is the same: more than 6 days ahead it says "Price S$80", and not that the card pays. Recommended: with a yes, the same sentence there too. **Answered on 25 Dec: yes (#1901).** The booked lesson's own page says it too, in the app and on hicoach.app, also while Daniel hasn't answered yet (#1953).
 - **Wording 2. A package bought by hand before the renewal.** Lisa has asked Daniel for lessons that take all the credit she has left, and he hasn't answered yet. She buys the next package by hand. Home and
   the package's page each name S$750, but only one is taken. Add "Buy it before Daniel accepts, and it takes the place of the renewal."? Recommended: yes. Without it, it looks like S$1,500. **Answered on 25 Dec: yes (#1902).**
   The question said "so you pay once" before. That isn't always true: see M256.
