@@ -105,7 +105,9 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal later.(8000), line(times: [ NEXT_WEDNESDAY ]), "after the 6 days nothing is held at booking"
       assert_equal later.(9500), line(times: [ NEXT_WEDNESDAY ], place_ticket: "picked", place_charge_cents: "1500"), "with the distance charge shown"
       assert_equal "S$80 a lesson. #{FREE}", line(times: [ NEXT_WEDNESDAY ], repeat: "1"), "a weekly request has its price already"
-      assert_equal held(16_000), line(times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ]), "only the lessons held now, added up"
+      assert_equal held(16_000), line(times: [ SUNDAY, WEDNESDAY ])
+      assert_equal "S$240 is paid by card: S$160 of it is held now, not taken. #{FREE}", line(times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ]),
+                   "one more than 6 days away is said too"
       assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "a weekly request is held once Daniel accepts"
       assert_equal held(9500), line(times: [ SUNDAY ], place_ticket: "picked", place_charge_cents: "1500"), "with the distance charge shown"
       assert_equal "S$95 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1", place_ticket: "picked", place_charge_cents: "1500"),
