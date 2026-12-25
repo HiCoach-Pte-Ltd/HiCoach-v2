@@ -385,6 +385,7 @@ Tell Airwallex where to send its messages (Airwallex calls them webhooks):
 Store the secret in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter:
 
 ```sh
+(
 PROJECT=hicoach-app
 RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
 gcloud config set project $PROJECT
@@ -399,6 +400,7 @@ unset AWX_HOOK
 gcloud secrets add-iam-policy-binding staging-airwallex-webhook-secret --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
 
 echo "Done."
+)
 ```
 
 Then add a repository variable in GitHub as in step 7, name `STAGING_AIRWALLEX_WEBHOOK`, value `1`,

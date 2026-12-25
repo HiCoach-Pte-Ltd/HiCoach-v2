@@ -451,7 +451,8 @@ follows Airwallex by itself.
 yet: the page says soon whether that money left.
 
 **You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
-refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
+refund the student. **Wait 10 minutes, then look at the payment's refunds there. Only if there is none, make one there.** In doubt? Don't make
+one, and ask Joshua: a second refund sends the student the money twice. Once Airwallex shows the refund as accepted, an
 approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
 those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. If HiCoach still holds
 some of the payment, that pays first: the page says how much, and don't give that part to the student again. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
