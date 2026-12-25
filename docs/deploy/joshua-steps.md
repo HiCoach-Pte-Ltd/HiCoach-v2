@@ -716,7 +716,7 @@ app uses any full-screen intent permissions":
    `bash rehearsal.sh start` before you say yes to step 2: it takes about 11 minutes, and `load` refuses while that database is off. Then paste
    `bash rehearsal.sh load`, then the block when it asks, and press Enter. Wait for "Loaded" (10 to 60 minutes) and send Claude the counts it prints
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
-4. AWS console, the same page as step 1: **Actions → Deactivate**. What you should see: **Inactive** beside the key.
+4. Only once Claude says that nothing temporary is left at Amazon, because deleting it needs the key: AWS console, the same page as step 1: **Actions → Deactivate**. What you should see: **Inactive** beside the key.
 
 **The key has an end date: 15 Jan 2027, 8:00 am** (Q75 in `docs/decisions-to-check.md`). From then on Amazon refuses everything it asks. You agreed to a login that ends by itself, but
 the cards need about 5 weeks, so the night comes later, and its last copy is made with this login, from the snapshot that is taken that night (`cutover.md`, step 2). **Do nothing, and the night stops at its second step.** If your answer is yes, do this once the
@@ -761,7 +761,7 @@ emptying on the night names them and refuses until each is dealt with. So:
 
 The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
 
-**Number 1, to send to whoever runs v1.** Send it today: try 1 and the night both need the answer. The steps are those of the findings, section 5. Pass the answer on to Claude, without any key or password.
+**Number 1, to send to whoever runs v1.** Send it today: try 1 and the night both need the answer. The steps are those of the findings, section 5. Pass the answer on to Claude, without any key, password, name or phone number: these pages are public. The number stays on your own paper.
 
 > Hi, on the night HiCoach moves we have to stop the old app, and open it again if something goes wrong. Please don't change anything yet. Could you write down, for each step, what you press or type, and about how long it takes?
 >
@@ -770,7 +770,7 @@ The last charges and the last payout can't be tried without doing them for real,
 > 3. See that every lesson that has started is charged. That is 30 minutes after it starts.
 > 4. Run the weekly payout to coaches once, by hand.
 > 5. Switch off Sidekiq, and delete nothing in it.
-> 6. Take a new snapshot of the database at Amazon, and then make the database read-only.
+> 6. Take a new snapshot of the database at Amazon, and write down the minute you start it. Wait until it says Available, and only then make the database read-only. At what hour does Amazon make its own nightly backup?
 > 7. Switch off the Stripe webhook.
 > 8. Only when I say "Go": list the holds in Stripe for lessons still to come, with the lesson, the student and the amount, and then release them.
 > 9. The morning after, only when I say so: delete the timed jobs in Sidekiq for lessons still to come. That can't be undone.
