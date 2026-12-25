@@ -54,9 +54,9 @@ class HcWholeText extends StatelessWidget {
 /// space: with very large text on a small phone, "Your WhatsApp number" keeps
 /// "WhatsApp" whole. Below 130% text it is plain text.
 ///
-/// An address (an email, a link) still breaks, and so does a word that wouldn't
-/// fit even at [smallest] ("hahahaha…" in a chat): shrunk to one line, it would
-/// be too small to read, and so would the words around it.
+/// An address (an email, a link) still breaks, and so do more than [longest]
+/// letters in a row ("hahahaha…" in a chat): shrunk to one line, it would be too
+/// small to read, and so would the words around it.
 class HcWholeWords extends StatelessWidget {
   const HcWholeWords(
     this.text, {
@@ -68,9 +68,8 @@ class HcWholeWords extends StatelessWidget {
     this.semanticsLabel,
   });
 
-  /// The smallest letters a word is shrunk to, as the app's smallest text at the
-  /// usual size.
-  static const smallest = 12.0;
+  /// Longer than any word or name.
+  static const longest = 40;
 
   final String text;
 
@@ -101,18 +100,11 @@ class HcWholeWords extends StatelessWidget {
     final drawn = drawnStyle(context, style);
     final size = style.fontSize ?? 16;
     var scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    final words = [
-      for (final word in text.split(RegExp(r'\s+')))
-        if (!word.contains(RegExp('[@/]')) &&
-            _widthOf(word, drawn, TextScaler.linear(smallest / size)) <
-                width - 1)
-          word,
-    ];
     // Letter spacing doesn't shrink with the letters, so the size is found
     // against the measured width, a few times over. A pixel under, as a
     // measured width rounds up.
     for (var round = 0; round < 4 && width > 1; round++) {
-      final widest = _widest(words, drawn, TextScaler.linear(scale));
+      final widest = _widest(drawn, TextScaler.linear(scale));
       if (widest <= width - 1) break;
       scale *= (width - 1) / widest;
     }
@@ -129,20 +121,18 @@ class HcWholeWords extends StatelessWidget {
     semanticsLabel: semanticsLabel,
   );
 
-  double _widest(List<String> words, TextStyle style, TextScaler scaler) =>
-      words.fold(0, (widest, word) {
-        final width = _widthOf(word, style, scaler);
-        return width > widest ? width : widest;
-      });
-
-  double _widthOf(String word, TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: word, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
+  double _widest(TextStyle style, TextScaler scaler) {
+    var widest = 0.0;
+    for (final word in text.split(RegExp(r'\s+'))) {
+      if (word.length > longest || word.contains(RegExp('[@/]'))) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    return widest;
   }
 }

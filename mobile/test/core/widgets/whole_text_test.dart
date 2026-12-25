@@ -29,11 +29,10 @@ void main() {
     expect(await drawn(t, 'See you then'), 32);
     final size = await drawn(t, 'Congratulations');
     expect(size, lessThan(32));
-    expect(size, greaterThanOrEqualTo(HcWholeWords.smallest));
     expect(t.getSize(find.byType(Text)).width, lessThanOrEqualTo(200));
   });
 
-  testWidgets('a word that would be too small to read goes on to the next '
+  testWidgets('more letters in a row than any word has go on to the next '
       'line, and nothing is shrunk for it', (t) async {
     final laugh = 'ha' * 100;
     expect(await drawn(t, laugh), 32);
