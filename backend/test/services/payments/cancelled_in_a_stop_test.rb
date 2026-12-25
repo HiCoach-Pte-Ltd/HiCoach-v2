@@ -1,6 +1,6 @@
 require "test_helper"
 
-# A student with no card cancels late while staff have stopped the cards (Payments::WithoutCard.cancelled_late). The stop
+# A student with no card cancels late, or the coach calls a lesson off for weather, while staff have stopped the cards (Payments::WithoutCard.cancelled). The stop
 # is from Mon 14 Dec 2026, 9:00 am, to Tue 15 Dec, 4:00 pm.
 class Payments::CancelledInAStopTest < ActiveSupport::TestCase
   include ActiveSupport::Testing::ErrorReporterAssertions
@@ -85,20 +85,139 @@ class Payments::CancelledInAStopTest < ActiveSupport::TestCase
     assert_empty owed
   end
 
-  test "one cancelled in time or by the coach owes nothing, and one called off for weather is staff's to decide" do
-    in_time, by_coach, rained = lesson("2026-12-18 10:00"), lesson, lesson("2026-12-15 13:00")
-    reports = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) do
+  test "one cancelled in time or by the coach owes nothing" do
+    in_time, by_coach = lesson("2026-12-18 10:00"), lesson
+    assert_no_error_reported do
       in_a_stop do
         cancel(in_time)
-        { by_coach => "coach", rained => "weather" }.each do |one, reason|
-          Cancellation.create!(lesson: one, reason: reason, inside_window: true, cancelled_at: Time.current)
-          one.update!(status: "cancelled")
-        end
+        call_off(by_coach, "other")
       end
       2.times { run_jobs }
     end
     assert_empty owed
+  end
+
+  # --- Called off for weather (M251) ----------------------------------------------------------------
+
+  def call_off(lesson, reason = "weather")
+    Lessons::CancelByCoach.new(coach_profiles(:daniel), lesson, reason: reason, scope: "this_lesson", now: Time.current).call
+  end
+
+  def credit = Credits.balance(payer_id: sarah.id, coach_profile_id: coach_profiles(:daniel).id, sport_id: sports(:tennis).id, now: Time.current).minutes
+  def line(lesson) = Student::LessonPage.new(Lesson.find(lesson.id), sarah, now: Time.current).intro
+
+  test "called off for weather: she owes it once the cards are on again, and the hour of credit comes when it is paid, once" do
+    rained = lesson("2026-12-15 13:00")
+    assert_no_error_reported do
+      in_a_stop do
+        call_off(rained)
+        money = Coach::LessonCardMoney.new(rained.reload, Lessons::Payment.new(rained, now: Time.current), now: Time.current).call
+        assert_equal [ :open, nil ], [ money.state, money.note ]
+        assert_equal 0, credit
+        assert_match(/S\$80 isn't paid yet\. Once it is, you get 1 credit for booked or new lessons with Daniel\./, line(rained))
+      end
+      3.times { run_jobs }
+      assert_equal [ [ rained.id, sarah.id, 8000, UnpaidCharge::NO_CARD ] ], owed
+      assert_equal [ 0, [ rained.id ] ], [ credit, told ]
+      assert_empty CoachEarning.where(lesson: rained)
+
+      give_card(sarah)
+      2.times { Payments::Unpaid.pay(sarah, now: Time.current) }
+      3.times { run_jobs }
+      assert_equal [ [ rained.id, 8000 ] ], charged
+      assert_equal 7612, CoachEarning.where(lesson: rained).sole.amount_cents
+      assert_equal [ 60, 1 ], [ credit, CreditBatch.where(lesson_id: rained.id).count ]
+    end
+  end
+
+  test "called off for weather, and a card saved before the first run after the stop: it is charged, and then the hour comes" do
+    rained = lesson("2026-12-15 13:00")
+    in_a_stop { call_off(rained) }
+    give_card(sarah)
+    assert_equal 0, credit
+    3.times { run_jobs }
+    assert_equal [ [ [ rained.id, 8000 ] ], [], 60 ], [ charged, owed, credit ]
+  end
+
+  test "called off for weather with credit: what the card still owes keeps the hour back, and credit for all of it doesn't" do
+    half, whole = lesson("2026-12-15 13:00", reserved_credit_minutes: 30), lesson("2026-12-15 12:00", reserved_credit_minutes: 60)
+    in_a_stop do
+      call_off(half)
+      assert_equal 0, credit
+      travel_to t("2026-12-15 11:30")
+      call_off(whole)
+      assert_equal 60, credit
+    end
+    run_jobs
+    assert_equal [ [ [ half.id, sarah.id, 4000, UnpaidCharge::NO_CARD ] ], 60 ], [ owed, credit ]
+  end
+
+  test "called off for weather with a card there all along: charged once the cards are on again, and the hour comes then" do
+    rained = lesson("2026-12-15 13:00")
+    in_a_stop do
+      give_card(sarah)
+      travel 1.minute
+      call_off(rained)
+      assert_equal 0, credit
+    end
+    3.times { run_jobs }
+    assert_equal [ [ [ rained.id, 8000 ] ], [], 60 ], [ charged, owed, credit ]
+  end
+
+  test "Daniel agrees to her report of rain before the lesson: the same" do
+    rained = lesson("2026-12-15 13:00")
+    in_a_stop do
+      Weather::StudentReport.new(sarah, rained, stopped_at: nil, now: Time.current).call
+      Weather::AnswerStudentReport.new(rained, agree: true, by: users(:daniel), now: Time.current).call
+      assert_equal 0, credit
+    end
+    run_jobs
+    assert_equal [ [ [ rained.id, sarah.id, 8000, UnpaidCharge::NO_CARD ] ], 0 ], [ owed, credit ]
+  end
+
+  test "a week its payer was never asked to accept, called off for weather, stays staff's to decide" do
+    week = weekly(lesson("2026-12-15 13:00"))
+    reports = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) do
+      in_a_stop { call_off(week) }
+      2.times { run_jobs }
+    end
+    assert_equal [ [], [], [ week.id ] ], [ charged, owed, reports.map { _1.error.message[/\h{8}-\S+/] } ]
+  end
+
+  test "called off for weather and never paid: a year on it is still owed, and there is still no hour" do
+    rained = lesson("2026-12-15 13:00")
+    in_a_stop { call_off(rained) }
+    run_jobs
+    travel_to t("2027-12-01 10:00")
+    assert_no_error_reported { 2.times { run_jobs } }
+    Credits::AfterPayment.settle(rained.id)
+    assert_equal [ [ [ rained.id, sarah.id, 8000, UnpaidCharge::NO_CARD ] ], 0 ], [ owed, credit ]
+    assert_match(/S\$80 isn't paid yet\. Once it is, you get 1 credit/, line(rained))
+  end
+
+  test "called off for weather, and nothing could record it for 30 days: staff are told once, no hour comes, and the pages say so" do
+    rained = lesson("2026-12-15 13:00")
+    in_a_stop { call_off(rained) }
+    travel_to t("2027-01-14 12:30")
+    said = "Daniel cancelled this lesson for the weather on Tue 15 Dec. Nothing was charged to your card, and no credit came back."
+    assert_equal said, line(rained)
+    reports = capture_error_reports(MoneyWatchJob::LessonNotPaidFor) { 3.times { run_jobs } }
     assert_equal [ rained.id ], reports.map { _1.error.message[/\h{8}-\S+/] }
+    give_card(sarah)
+    run_jobs
+    assert_equal [ [], [], 0 ], [ charged, owed, credit ]
+    assert_equal "#{said} HiCoach has been asked to look at it.", line(rained)
+    assert_equal [ "Not charged through HiCoach", "Cancelled" ], Student::PaymentLine.new(Lesson.find(rained.id), sarah).then { [ _1.call, _1.short ] }
+    assert_equal "Nothing charged to Sarah's card", Coach::LessonDetails.new(coach_profiles(:daniel), Lesson.find(rained.id), now: Time.current).call[:payment][:line]
+  end
+
+  test "called off for weather before the cards were stopped: as always, the hour comes at once" do
+    give_card(sarah)
+    rained = lesson("2026-12-14 09:30")
+    travel_to t("2026-12-14 08:50")
+    CardHoldsJob.perform_now
+    call_off(rained)
+    assert_equal 60, credit
   end
 
   test "not one whose payer never paid by card, that the old app had over already, or that its payer was never asked to accept" do
@@ -170,12 +289,12 @@ class Payments::CancelledInAStopTest < ActiveSupport::TestCase
     assert_equal [ [], [], [ week.id ] ], [ charged, owed, reports.map { _1.error.message[/\h{8}-\S+/] } ]
   end
 
-  test "Your card doesn't say that nothing is taken while a lesson cancelled late in the stop is still to be charged" do
+  test "Your card doesn't say that nothing is taken while a lesson cancelled in the stop is still to be charged" do
     line = -> { Student::CardPage.new(sarah, now: Time.current).facts_line }
     assert_match(/\ANothing is taken when you add a card\. /, line.call)
     booked = lesson
     in_a_stop { cancel(booked) }
-    assert_match(/\AS\$80 for a lesson cancelled late is still to be taken from your card\. /, line.call)
+    assert_match(/\AS\$80 for a cancelled lesson is still to be taken from your card\. /, line.call)
     give_card(sarah)
     run_jobs
     assert_match(/\ANothing is taken when you add a card\. /, line.call)
