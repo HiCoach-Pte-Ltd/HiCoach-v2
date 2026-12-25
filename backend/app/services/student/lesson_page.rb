@@ -503,7 +503,7 @@ module Student
     # What the lines about the card say first while a request waits to move the lesson to a time that is too soon for it
     # (CardFirst): by when is said for the time it has now.
     def if_it_stays
-      "If the lesson stays at #{Copy.day_time(@lesson.starts_at)}, " if (request_card || own_request_card)&.card_first_line
+      "If the lesson stays on #{Copy.day_time(@lesson.starts_at)}, " if (request_card || own_request_card)&.card_first_line
     end
 
     # After the coach's no to a report, while "Report" isn't on the page yet: it comes when the lesson ends.

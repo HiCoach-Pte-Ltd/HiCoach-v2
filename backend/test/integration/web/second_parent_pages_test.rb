@@ -145,7 +145,7 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to page
       follow_redirect!
       assert_equal "withdrawn", request.reload.status
-      assert_includes response.body, "The request is taken back. The lesson stays at Sat 19 Dec, 11:00 am."
+      assert_includes response.body, "The request is taken back. The lesson stays on Sat 19 Dec, 11:00 am."
       assert_includes response.body, "Move lesson"
     end
   end

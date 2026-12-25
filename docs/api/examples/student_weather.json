@@ -13,7 +13,7 @@
   "title": "When did weather stop play?",
   "before_start": false,
   "intro_lines": [
-    "The lesson is still charged, and the time not played comes back as credit for booked or new lessons with Daniel.",
+    "The lesson's credit is still used, and the time not played comes back as credit for booked or new lessons with Daniel.",
     "Daniel can agree or say no until 1:00 pm. If Daniel doesn't answer by then, your report is accepted."
   ],
   "choices": [

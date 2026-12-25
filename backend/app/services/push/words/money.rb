@@ -91,8 +91,13 @@ module Push
           owed_for_screen ]
       end
 
-      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered").
+      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered"), or makes up
+      # what went back by mistake ("made_up": Disagreements::MakeUp).
       def lesson_paid_later
+        if @data["made_up"]
+          return [ "HiCoach has paid you", "Too much was given back for #{owed_for}. HiCoach has paid you #{Copy.money(@data.fetch('amount_cents'))} for it.", owed_for_screen ]
+        end
+
         payer = Copy.first_name(@data.fetch("payer_name")).upcase_first
         return [ "HiCoach has paid you", "#{payer} hasn't paid for #{owed_for} yet. HiCoach has paid you for it.", owed_for_screen ] if @data["covered"]
 
@@ -168,7 +173,7 @@ module Push
 
         extra = @data["surcharge_cents"].to_i
         with = "With the #{Copy.money(extra)} distance charge, " if extra.positive?
-        [ "Your lesson costs less", "#{Copy.first_name(@data.fetch('coach_name'))} lowered the price of #{whose} lesson on #{Copy.day_time(at('starts_at'))} " \
+        [ "Lesson on #{Copy.day(at('starts_at'))} costs less", "#{Copy.first_name(@data.fetch('coach_name'))} lowered the price of #{whose} lesson on #{Copy.day_time(at('starts_at'))} " \
                                     "from #{Copy.money(@data.fetch('old_cents'))} to #{Copy.money(@data.fetch('new_cents'))}. " \
                                     "#{with}#{Copy.money(@data.fetch('card_cents'))} is charged to your card when it ends.", "/my/lessons/#{@lesson.id}" ]
       end

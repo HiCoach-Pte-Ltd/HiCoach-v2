@@ -168,7 +168,7 @@ module Emails
       return "#{Copy.first_name(holiday.first.data.fetch('coach_name'))} is away, so lessons are cancelled" if holiday
 
       notice, words = said.first
-      return "#{notice.lesson.learner.name}'s lesson on #{Copy.day(notice.lesson.starts_at)} is cancelled" if notice.kind == "lesson_hold_failed"
+      return "#{notice.lesson.coach_profile.short_name(notice.lesson.learner.name).upcase_first}'s lesson on #{Copy.day(notice.lesson.starts_at)} is cancelled" if notice.kind == "lesson_hold_failed"
       return "Nobody is in #{notice.data.fetch('title')} on #{Copy.day(Time.zone.parse(notice.data.fetch('starts_at')))} now" if notice.kind == "class_place_lost"
       return "No lesson on #{said.map { |n, _| Copy.day(Date.iso8601(n.data.fetch('date'))) }.to_sentence}" if said.many?
       return words.title unless notice.kind == "class_cancelled"

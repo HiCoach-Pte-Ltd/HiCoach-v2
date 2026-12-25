@@ -614,7 +614,7 @@ send him the names and the hours first.
 after. Without a bank account it stays, and the coach's page says so: ask Joshua (M43).
 
 **A lesson that was taught just before** may be listed on the page as not charged. An approver can press "HiCoach pays
-…" there. Ask Joshua first, as it is HiCoach's money. Nobody is told, so write to the coach. **Can't be undone.**
+…" there. Ask Joshua first, as it is HiCoach's money. HiCoach tells the coach, not the student. **Can't be undone.**
 
 **Before you press "Switch on again",** read the list "Taught, or cancelled late, and not charged". HiCoach charges those lessons to the card by
 itself within a few minutes of the press, so tell the person first.
