@@ -1115,7 +1115,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   1. The "Promo code" row is the last row of the details step, after "Title and note", as on hicoach.app, and only while a code can be used with this coach, the coach's own or HiCoach's. It is there for a custom time too. It reads "Add" until a code is typed, then the code.
   2. The code shows in capitals as it is typed. Spaces before and after it aren't sent. The server still reads a code typed any way.
   3. The app asks the server about the code 0.4 seconds after the typing stops. Until the answer comes, the "Book now" button waits.
-  4. What the code takes off, or why it can't be used, shows in front of the money line, in the same paragraph and the same grey, as on hicoach.app.
+  4. What the code takes off, or why it can't be used, shows in front of the money line, in the same paragraph and the same grey, as on hicoach.app. Why it can't be used also stands in red under the code's box, and the screen scrolls to it, so it shows over the keyboard, and a screen reader reads it out (Recommended: Claude's choice, 25 Dec 2026).
   5. A code that can't be used doesn't switch the button off: the server refuses the request. Its sentence shows above the button, the row opens with the code still in it, and the sentence goes once the code is typed over.
   6. The field takes 40 characters, as hicoach.app's does. The server gives that number to both.
   7. The row's hint is hicoach.app's ("What it takes off shows above the button once you pick a time."), though the app's details step always has a time picked.

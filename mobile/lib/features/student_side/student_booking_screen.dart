@@ -900,6 +900,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                     onRequestChanged: () =>
                                         _readDetails(screen),
                                     onPromoTyped: () => _promoTyped(screen),
+                                    promoRefusal: _details?.promoRefusal,
                                   ),
                                   _MoneyLine(
                                     // What the code typed does, then the money

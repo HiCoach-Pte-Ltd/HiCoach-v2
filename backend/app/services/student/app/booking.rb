@@ -69,14 +69,17 @@ module Student
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
       # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
-      # why it can't be used (null with no code, or no time picked). shown_cents is what the card pays as this says it,
-      # which the app sends back with the request; the weekly question has its own, for a yes. card_line and steps are
+      # why it can't be used (null with no code, or no time picked); promo_refusal is that sentence only when it can't.
+      # shown_cents is what the card pays as this says it, which the app sends back with the request; the weekly
+      # question has its own, for a yes. card_line and steps are
       # the screen's for this request: with no card saved, whether one is needed depends on what credit pays.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
         card = { card_line: page.card_line(book), steps: page.steps(book) }
-        return { money_line: money_line, promo_line: book.promo_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
+        promo = book.promo_said
+        card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal)
+        return { money_line: money_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
@@ -84,7 +87,7 @@ module Student
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         on_credit = page.weekly_credit_line(book)
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: money_line, promo_line: book.promo_line, **card, shown_cents: book.shown_cents,
+        { money_line: money_line, **card, shown_cents: book.shown_cents,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
