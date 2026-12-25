@@ -42,7 +42,12 @@ const _approvalGone = {
 
 /// The same for "Your card": some of it may have been paid, payments were
 /// switched off, or another amount is owed (a card added is saved then).
-const _cardStale = {'payment_not_taken', 'cards_off', 'amount_changed'};
+const _cardStale = {
+  'payment_not_taken',
+  'payment_let_go',
+  'cards_off',
+  'amount_changed',
+};
 
 /// What a refusal under a button says: the API's sentence, or for Airwallex's
 /// screen its own sentence, else [failedLine].

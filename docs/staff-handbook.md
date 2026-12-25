@@ -64,6 +64,9 @@ classes where a coach must be asked about the weather, payouts to approve and Un
 A case leaves the number once it is dealt with, a dispute once Airwallex has your answer, and an enquiry you accepted once its refund is recorded. Two kinds stay, whatever you did: a lesson
 that HiCoach paid the coach for until the student pays too, and a dispute that says "Too late" until the bank decides.
 
+**An email that starts "HiCoach: something failed", "HiCoach: the jobs have stopped" or "HiCoach: the site is down"** goes only to the people named for these alerts. Did you get one? There is nothing to press in the panel. Make sure
+that Joshua has it, the same hour. One that says "Airwallex and HiCoach differ" can wait until later that day.
+
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.", or "Card holds haven't been checked yet") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
@@ -155,7 +158,7 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 **"I taught 8 lessons and my wallet says S$0."** Open one of those lessons on **Lessons**. If it says
 "Paid with credit: 1 h, from the old app", that is why: credit from the old app adds nothing to the wallet. Tell the coach
 so. If they say they were never paid for those hours, don't argue and don't promise anything: note the student and the
-hours, and ask Joshua (M154).
+hours, and ask Joshua (M154). Does the lesson say "Paid in the old app"? Then the old app took the money, and the lesson adds nothing to the new wallet either. A coach who was never paid for it goes to Joshua too.
 
 **What the coach hears.** They get a notice when a withdrawal is paid, fails, is held back or goes on. They also hear when a lesson
 isn't paid for yet, and again when they are paid for it.
@@ -203,6 +206,7 @@ is safe: it stays on this list, not in the coach's wallet.
 - If the row says **"The coach hasn't changed their bank account since, so it may fail again."**, write to them in
   WhatsApp. They correct it in the app, Settings, "Bank account". The account number is with Airwallex, and you can't see
   or change it. Never ask for it in a chat.
+  "Send again now" is there already. Don't press it while that line is there: it goes to the same account.
 - While that line is there, "Approve and send" sends this one again too, with the rest of the list. "Hold back" keeps it out until
   the account is corrected.
 - When that line is gone, an approver presses "Release" if it was held, then "Send again now", or leaves it for Sunday's list. The question names
@@ -295,6 +299,7 @@ try to even it out with another button. The student keeps it. HiCoach makes it u
 down the page, an approver opens "Too much went back?", types how much too much and what went wrong, and presses "Pay the
 coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, or student's place in a class, and only for what came off the
 coach's wallet. **Can't be undone.** Tell Joshua the same day.
+For a place in a group class there is no such line: write to Joshua how much too much went back and why.
 
 **The coach pays for what goes back.** The whole amount comes off their wallet, the card fee included.
 
@@ -728,7 +733,7 @@ They get an email about it from 6 days before, and another each day. So does any
 | What you see | What to tell them |
 |---|---|
 | "Moved from the old app" with hours left | It is there, on Home, with the coach's name. |
-| No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. Each one says "1 h of credit". Cancelled in time, it comes back, unless the student cancels and the credit's last day is over by then. If the coach cancels, it comes back for 4 weeks. |
+| No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. It also pays for lessons they had booked on their card in the old app. Each one says "1 h of credit". Cancelled in time, it comes back, unless the student cancels and the credit's last day is over by then. If the coach cancels, it comes back for 4 weeks. |
 | "Credit with nothing left to book" | It says what became of the hours: used, kept for booked lessons, or ended on its last day. Ended credit can't be extended. |
 | None of these | It may be credit that doesn't move: with a coach who closed their account, or with no last day. Don't promise anything. Send Joshua their name, the coach and the hours they say they had. |
 

@@ -160,10 +160,14 @@ and `v1:check` fails while v1 still owes a refund.
 7. **Coaches with no name.** Their page and its address on hicoach.app would be made from the start of their email.
    `v1:check` counts them and prints their v1 coach ids ("coaches moved without a name"): give each a name in v1. It
    also counts everyone else without a name. They need nothing: they read "New student" until they give one in v2.
-8. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
+8. **Packages that don't move.** The import's report counts them under `lesson_packages`, "left out". It gives numbers and no names. If it
+   says `hours_outside_2_to_100` or `discount_not_a_whole_percent`, ask Claude which coaches they are, and write to them: "Your package of
+   [hours] with [discount]% off didn't move to the new HiCoach. Packages here have 2 to 100 hours and a discount in whole percents. Please
+   make a new one under Packages."
+9. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
-8. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the
+10. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the
    rehearsal, at least a week before the night. Load a fresh copy and run the dry run (`docs/deploy/rehearsal.md`).
    - A wrong guess stops the whole import, in the dry run and in the real one, and nothing is written. It says: "The v1 import
      stopped and nothing was written. v1's table experiences isn't as expected: not found: ... It has: ...". Send Claude that
@@ -780,7 +784,7 @@ Not tried: what Airwallex really answers for a refused card, and a real Google o
 | 9:43 am, on the first three mornings | "Airwallex and HiCoach differ" names your own test payments, refunds and payouts of the night and the two days before it: emptying v2 made HiCoach forget them | Compare it with the list of your tests. Anything that isn't on it goes to Claude |
 | From 10 am on the first day | Nothing to staff. People whose moved credit ends within 14 days get their notice, and one email if the notice didn't reach a phone | Nothing |
 
-They go to hello@hicoach.app, or to the address in `REPORTS_EMAIL` (`live.md`, "Every setting and key"). Somebody has to read it from the first morning.
+The one of 8:39 am goes to hello@hicoach.app, or to the address in `REPORTS_EMAIL` (`live.md`, "Every setting and key"). The one of 9:43 am comes as "HiCoach: something failed", to the people named for the alerts (`live.md`, "Watching it"). Somebody has to read both from the first morning.
 
 ## The first eight days
 

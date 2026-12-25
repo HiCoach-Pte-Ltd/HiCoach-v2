@@ -903,6 +903,41 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # M266, as for a lesson.
+  [ false, true ].each do |early|
+    test "made up for a place#{' paid early' if early}, then the refund fails and is made at Airwallex for the bank's enquiry: the coach has what S$25 back would have left" do
+      with_payments do |airwallex|
+        before = wallet_cents
+        early ? taken_early(airwallex) : held(agree: false)
+        write("student")
+        staff
+        paid = CardPayment.find_by!(group_class_place: place, status: "charged")
+        # Not S$50 of the S$60 taken early: the S$10 that the class didn't cost is then still Lisa's in one case and not in the other.
+        [ paid.charged_cents, 2000 ].each do |enquiry|
+          left = [ [ "refunded-30", nil ], [ "refunded-60", "25" ] ].map do |choice, made_up|
+            ActiveRecord::Base.transaction do
+              decide(choice)
+              travel_to(at("15:05")) { CardRefundsJob.perform_now }
+              make_up(made_up) if made_up
+              CardRefund.where.not(airwallex_id: nil).each { airwallex.refund_becomes(_1.airwallex_id, "FAILED", failure_reason: "closed") }
+              travel_to(at("15:20")) { CardRefundsJob.perform_now }
+              bank_says(airwallex, CardPayment.find(paid.id), %w[RFI ACCEPTED], paid.charged_cents, at("16:00"))
+              made = travel_to(at("16:30")) { airwallex.refund_in_web_app(paid.intent_id, enquiry) }
+              travel_to(at("17:00")) { Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ made ], by: staff) }
+              @change = wallet_cents - before
+              airwallex.refund_becomes(made, "FAILED") # the stand-in for Airwallex isn't rolled back
+              raise ActiveRecord::Rollback
+            end
+            @change
+          end
+          assert_equal left.first, left.last, "S$#{enquiry / 100} for the enquiry"
+          # S$47.20 for each of the three, less the S$50 that Lisa has.
+          assert_equal 9160, left.last if enquiry == paid.charged_cents
+        end
+      end
+    end
+  end
+
   def dispute(payment, cents)
     payment.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: cents, opened_at: at("12:00"))
   end

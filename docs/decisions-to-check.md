@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, un
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, M60, Q86 and D110 to D114 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95 and D110 to D114 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -49,7 +49,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 (#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901, #1953), Wording 2 (#1902). Every change that was written after your answers is in.
 
-**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, only the twelve choices about looks (#1685) wait as well.
+**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and four drafts of 25 Dec: M60 (#2000), M263 (#1997), M264 (#1995) and M265 (#2006).
 
 **All in before the opening.** Nine of these changes can't safely be undone by starting an older version once somebody has used them. All nine went in on 25 Dec, before the opening, so nobody has used them yet.
 `docs/deploy/bad-days.md` names the oldest version that may still be started again. A trial that day started an older version on each one's data, and this is what went wrong:
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 38 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 41 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -120,6 +120,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M146 | May a coach enter lessons that a student already paid for in cash? | Ask some coaches first |
 | M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
 | M263 | May packages renew by themselves before Airwallex has agreed in writing? | No, renewals stay off until then |
+| M265 | Staff send back too much for a place in a group class: does HiCoach make it up to the coach? | Yes, as for a lesson |
 | M60, again | A student with unused credit wants to close their account. May they give the credit up? | Yes, by typing a word. Nothing is paid back, and the coach gets what he would get if the credit had expired unused |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
@@ -141,6 +142,9 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Number | The question | Recommended |
 |---|---|---|
 | Q89 | Your message before the move: one sentence for parents of students under 18? | Yes, add it |
+| Q94 | Your message before the move: eight more small changes? | Yes, all eight |
+| Q95 | Could coaches connect a Google or other calendar in the old app? | None: only you can say |
+| M264 | Should a student read the coach's weather rule before booking? | Only when the coach chose "Whole lesson" |
 | Q91 | A parent's lessons from the old app stay under the parent's own name. Fine for the opening? | Yes, fine for the opening |
 | Q38 (the file) | The free check that the iPhone app still builds needs one file that Claude may not write here. May it? | Yes, write that one file |
 | Q45 | Give warnings about libraries a check of their own? | Yes |
@@ -620,6 +624,7 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   Asked again on 25 Dec 2026, because of Apple's rule that nobody should have to write to anybody to delete an account: a student with unused credit
   wants to close their account. May they give the credit up? Recommended: yes, by typing a word. Nothing is paid back, and the coach gets
   what he would get if the credit had expired unused. When the coach can't be booked any more, that credit stays on record for staff to settle.
+  It is built and waits for your yes (#2000).
 - **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
   cancel each one themselves under the usual rules and a late cancellation is charged as usual. A lesson or
   class still being charged stops it too, and so does a class place given up late, until the class has ended
@@ -1100,8 +1105,17 @@ Still open, and on the page where you tap:
   for her bank account, send the money, and write in HiCoach that it was paid ("Mark as settled by hand"). Then Sarah is told. Or tell me another way.
 - **M263. Packages that renew by themselves, before Airwallex has agreed in writing.** Airwallex's terms for Singapore allow repeat charges only with its written agreement (clause 10.1). In some cases they also ask for 7 business days' notice
   (10.2). Lisa books the last hour of her package, and S$955 is taken from her card for the next one. HiCoach tells her when 1 hour is left, which can be the same day. Built: as you decided on 11 Dec, renewals are on and the box
-  starts ticked. Recommended: no, renewals stay off until Airwallex says yes in writing. A switch for that isn't built yet. Other ways: yes, but the box starts empty; or yes, as you decided. Point 7 of email 2 asks Airwallex
+  starts ticked. Recommended: no, renewals stay off until Airwallex says yes in writing. The switch for that is built and waits for your yes (#1997). Other ways: yes, but the box starts empty; or yes, as you decided. Point 7 of email 2 asks Airwallex
   (`docs/deploy/airwallex-emails.md`).
+- **M265. Too much sent back by mistake for a place in a group class.** You said yes to this for a lesson (M140). For a place in a class nothing is built yet. Lisa paid S$30 for hers. Staff send back S$30 where they meant S$15. It can't be
+  undone, and the coach's wallet pays all S$30. Shall HiCoach make up the S$15 to the coach? Recommended: yes, the same as for a lesson, because the mistake was HiCoach's. Built, and it waits for your yes (#2006). Until then staff write
+  to you each time.
+- **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
+  that has started counts as played in full, and nothing comes back. A student reads that only when it happens. The line before booking is built and waits (#1995). No rule and no sum changes.
+  - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
+  - Always one line, for the usual rule too: "If weather stops a lesson, time played rounds up to the next 15 minutes and the rest comes back as credit."
+  - No line, as today.
+  Recommended: only for "Whole lesson". On 11 Dec you asked for fewer words on the booking screen, and this is the rule that can surprise somebody.
 
 ## Money questions that were left open
 
@@ -2023,6 +2037,18 @@ Still open, and on the page where you tap:
   - No: only the student the bank asks about, whoever paid, and the coach by name. The others stand there as "Another student joined". Staff still see every name on the class's own page.
   - Yes, as built.
   Recommended: no, because the bank needs to know only that this student had the place and that the class took place. **Answered on 25 Dec: no, as recommended (#1938).**
+- **Q94. Eight more small changes to your message before the move.** On 25 Dec Claude went through it with a coach's and a parent's account from a made-up old app. Its steps work. These eight places
+  could bring you WhatsApp messages. Recommended: yes, all eight. Or write the letters you want.
+  - a. To students, after the line about credit: "If you have credit with a coach, it now pays for the lessons you've already booked with that coach, also those you booked on your card. So the hours left can look fewer."
+  - b. To coaches, after "Lessons on credit from the old app add nothing to your new Wallet.": "That includes lessons a student booked on a card, if they still have credit with you."
+  - c. To those whose card didn't move: "It has to be a card issued in Singapore."
+  - d. To coaches: "Requests you hadn't answered move too, and show first."
+  - e. To coaches: "Your earnings from the old app don't show in the new one."
+  - f. To students: "Your payments from the old app don't show in the new one."
+  - g. To coaches, in step 2 in place of step 4, because the app asks before it shows a lesson: "Sign in, and add your WhatsApp number when the app asks."
+  - h. To coaches: "showcase video" in place of "intro video", as the app calls it.
+- **Q95. A calendar in the old app.** Could coaches connect a Google or other calendar there? Claude found nothing about it, and the move brings none over. If they could, their private appointments stop blocking
+  bookings until they connect the calendar again, and your message must tell them to.
 - **P55. The bank account in the Wallet.** It says "Paid to your DBS / POSB account ending 6789." also when nothing was paid yet, and a new coach thought the
   money had gone. These are your words of 9 December, so nothing is changed. New words: "Withdrawals go to your DBS / POSB account ending
   6789." Recommended: yes.
@@ -3794,6 +3820,11 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   the coach skips isn't offered again until the app is opened again, and "See all steps" shows them all.
 - **S625. A coach without a video can finish** (#1971). The photo is enough. The step says "Photo added. You can add a video at any time."
 - **S626. The days in a row of boxes, with large text** (#1972). They all have one text size. The first day of a new month, "1 Jan", is still smaller.
+- **S627. Older withdrawals in the wallet** (#1981). They show 20 at a time, with "Show more". One from an earlier year says its year.
+- **S628. The averages in Earnings** (#1982). They are named by the months they count: "Last 3" and "Last 12". There is no average line while there is only one full month.
+- **S629. A top student's long name** (#1986, #1993). It takes two lines before "…", on Home and in Earnings.
+- **S630. Sharing, with large text** (#1991). WhatsApp, Messages, Mail and More stand two by two.
+- **S631. A name with a comma** (#1999, not in yet). The short name of "Tan, Wei Ming" is "Tan", without the comma.
 
 ### Seen on 24 Dec, and left for now
 

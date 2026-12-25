@@ -35,7 +35,7 @@ module Admin
     end
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
-    def lines = [ *payer_lines, *left_over, *disputes, *earnings ]
+    def lines = [ *payer_lines, *declined, *left_over, *disputes, *earnings ]
 
     # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
     def payer_lines
@@ -107,6 +107,20 @@ module Admin
       return Line.new("Taken from the card#{" before the #{payment.noun}" if payment.taken_before_it?}", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
 
       Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
+    end
+
+    # For a lesson that is still on: the last try on the card that got an answer, when that was no, and by when the lesson
+    # needs another card if it is cancelled without one. Not among the payer's lines: a bank reads those.
+    def declined
+      payment = @lesson.card_payments.reject { _1.status == "starting" }.max_by(&:created_at)
+      return unless payment&.status == "failed" && @lesson.status == "confirmed" && @lesson.unpaid_charge.nil? && payment.left_over_payment.nil?
+
+      now = Time.current
+      return unless Lessons::Payment.new(@lesson, now: now).card_cents.positive?
+
+      by = Payments::CardGrace.needs_card_by(@lesson, now)
+      [ Line.new("The card didn't go through", "#{Copy.money(payment.amount_cents)}#{Reasons.airwallex_says(payment.failure_code)}", payment.settled_at),
+        (Line.new("Another card is needed", "by #{Copy.day_time(by)}, or the lesson is cancelled") if by) ].compact
     end
 
     # Lost close to a lesson that is still to come (LostHold): both sides read it in the app.
