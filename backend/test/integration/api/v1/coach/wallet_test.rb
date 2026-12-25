@@ -308,6 +308,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     rows = pages.flat_map(&:first)
     assert_equal daniel.withdrawals.where.not(id: used_up.id).order(requested_at: :desc).pluck(:id), rows.pluck("id")
     assert_equal first.first.first.keys, rows.last.keys
+    assert_equal "Paid on Sun 28 Dec 2025", rows.last["line"], "a day of an earlier year says its year"
 
     get "/api/v1/coach/withdrawals", params: { page: "x" }, headers: auth(:daniel)
     assert_equal first.first.pluck("id"), response.parsed_body["withdrawals"].pluck("id")

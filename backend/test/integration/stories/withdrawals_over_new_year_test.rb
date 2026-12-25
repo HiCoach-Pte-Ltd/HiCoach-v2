@@ -53,7 +53,7 @@ class WithdrawalsOverNewYearTest < ActionDispatch::IntegrationTest
       approve("2027-01-03 09:00")
       new_account("2027-01-03 09:02")
       bank_says("FAILED", "2027-01-03 09:05")
-      assert_equal [ "Couldn't be paid. HiCoach will send it again, to your new bank account, on Sun 10 Jan", "Paid on Sun 20 Dec" ], lines("2027-01-03 09:06")
+      assert_equal [ "Couldn't be paid. HiCoach will send it again, to your new bank account, on Sun 10 Jan", "Paid on Sun 20 Dec 2026" ], lines("2027-01-03 09:06")
 
       # Two lessons on the card, one booked before the fee changed and one after. The bank takes the first back on
       # Saturday night, and Airwallex's answer is lost on Sunday.

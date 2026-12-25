@@ -129,7 +129,7 @@ module Coach
     # Where a withdrawal stands, for the coach.
     def standing(withdrawal)
       case withdrawal.status
-      when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
+      when "paid" then "Paid on #{Copy.past_day(withdrawal.paid_on, @now)}"
       when "sending" then "On its way to your bank"
       when "failed"
         return BANK_FAILED unless new_account?(withdrawal)
