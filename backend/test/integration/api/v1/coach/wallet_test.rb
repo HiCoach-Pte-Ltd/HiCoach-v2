@@ -161,8 +161,10 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     old = daniel.bank_accounts.current.first
     withdrawal = daniel.withdrawals.order(:requested_at).last
     withdrawal.update!(status: "sending")
-    withdrawal.payouts.create!(staff: users(:nina), amount_cents: withdrawal.amount_cents, recipient_id: old.recipient_id, bank: old.bank, last4: old.last4,
-                               request_id: "ask_1", status: "sent")
+    sent = { staff: users(:nina), amount_cents: withdrawal.amount_cents, recipient_id: old.recipient_id, bank: old.bank, last4: old.last4 }
+    withdrawal.payouts.create!(**sent, request_id: "ask_1", status: "sent")
+    # A later one, to an account they had in between, failed: the first was made after all.
+    withdrawal.payouts.create!(**sent, recipient_id: "ben_2", last4: "2222", request_id: "ask_2", status: "failed", created_at: 1.minute.from_now)
     with_payments do
       travel_to(t("2026-12-13 09:00")) do
         headers = auth(:daniel)

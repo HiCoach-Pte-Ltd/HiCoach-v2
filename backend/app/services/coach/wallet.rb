@@ -295,9 +295,13 @@ module Coach
     end
 
     # The account is named once the coach has another one now, whose line stands beside it: this money still goes to the old one.
-    def sent_to(withdrawal) = new_account?(withdrawal) ? withdrawal.latest_payout.bank_line : "bank"
+    # Not always the latest payout: an earlier one that seemed to have failed can be the one that was made (Payouts::Outcome).
+    def sent_to(withdrawal)
+      payout = withdrawal.payouts.reject(&:failed?).max_by(&:created_at)
+      payout && account && payout.recipient_id != account.recipient_id ? payout.bank_line : "bank"
+    end
 
-    # Whether the coach's bank account is another than the one a withdrawal was last sent to.
+    # Whether the coach's bank account is another than the one a failed withdrawal was sent to.
     def new_account?(withdrawal)
       last = withdrawal.latest_payout
       !account.nil? && !last.nil? && account.recipient_id != last.recipient_id
