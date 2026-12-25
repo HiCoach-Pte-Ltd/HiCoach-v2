@@ -59,7 +59,7 @@ module Student
 
     private
 
-    def rows = @rows ||= [ *card, *packages, *class_months, *direct, *credit_used, *credit_back ].sort_by { [ _1.at, _1.title, _1.cents ] }.reverse
+    def rows = @rows ||= [ *card, *packages, *class_months, *direct, *credit_used, *credit_back, *credit_expired ].sort_by { [ _1.at, _1.title, _1.cents ] }.reverse
 
     # A lesson and a place in a class, with what their words read.
     LESSON = [ :sport, :learner, { coach_profile: :user } ].freeze
@@ -189,6 +189,26 @@ module Student
         about = subject(batch.lesson)
         row(batch.added_at, about, [ about[:when], Credits::Said.refunded(batch.minutes) ], 0, nil, "Refund: ")
       end
+    end
+
+    # Credit nobody booked by its last day: S$0, on that day, or it would be gone from Home without a word.
+    def credit_expired
+      CreditBatch.where(payer: @user, expires_on: ...Date.current).not_used_up
+                 .includes(:sport, :credit_uses, coach_profile: :user, package_purchase: :sport).filter_map do |batch|
+        minutes = batch.left_minutes - came_back(batch)
+        next unless minutes.positive?
+
+        at = batch.expires_on.end_of_day
+        row(at, { title: "#{batch.sport.name} credit with #{coach(batch)}" },
+            [ "#{Credits::Said.expired(minutes)}, #{from(batch, at)}" ], 0, nil)
+      end
+    end
+
+    # Of its minutes, those that were on a lesson on its last day and came back when the coach cancelled it: credit of
+    # their own, with a row and a last day of their own.
+    def came_back(batch)
+      @kept ||= CreditBatch.where(payer: @user, source: Credits::KEPT_SOURCE).to_h { [ _1.lesson_id, Credits.today(_1.added_at) ] }
+      batch.credit_uses.select { |use| use.returned? && @kept[use.lesson_id]&.after?(batch.expires_on) }.sum(&:minutes)
     end
 
     def subject(subject)
