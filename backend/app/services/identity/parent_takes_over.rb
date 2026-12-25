@@ -74,7 +74,9 @@ module Identity
       notice = User.transaction do
         # A "Forgot password?" code sent before is the student's, also when the address stays. Before the login is
         # locked, as PasswordReset.finish takes the two: the other way round each could wait for the other.
-        EmailCode.where(email: EmailCodes.normal(user.email)).delete_all
+        # Not a code for a Google or Apple sign-in: SignInCode.finish locks the login first, and with nothing kept to link
+        # that code opens nothing any more.
+        EmailCode.where(email: EmailCodes.normal(user.email), purpose: PasswordReset::PURPOSE).delete_all
         next unless user.lock!.parent_needed
         raise Requests::Refused.new("email_taken", TAKEN) if Access.found.where.not(id: user.id).exists?(email: email)
 
