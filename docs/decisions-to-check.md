@@ -3894,7 +3894,6 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S667. First names on a locked phone** (#2056). Six notices to the coach, the reminder of what waits and the rain notice still said a whole name. They say "Priya" now, and "Priya Lim" only when two of the coach's people are called Priya.
 - **S668. The day in the title, and dates to act by early** (#2065). "Lesson on Tue 15 Dec not booked", "Lesson stays on Sat 19 Dec". "Pay it by Tue 5 Jan" comes early enough that an iPhone shows it whole. The email that a coach asked to move a
   lesson has the button "Answer Daniel". Two packages paid back alike are said once.
-- **S669. The red line about card holds, while Airwallex is silent** (this change). With many lessons waiting, one check can then take over half an hour, and staff read "Card holds last checked 33 min ago: lessons may go unheld." as if HiCoach's own work had stopped. While a check has been going for 10 minutes or more the line says so: "The check is running now but takes long, usually because Airwallex doesn't answer: lessons may go unheld until it does."
 
 ### Seen on 24 Dec, and left for now
 
