@@ -350,6 +350,22 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     end
   end
 
+  test "a card replaced while its bank says no, and the new one is declined too: neither is asked again" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      asked = []
+      answers = lambda do |_id, consent_id:, **|
+        asked << consent_id
+        replace_card if asked.one?
+        Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+      end
+      fake.stub(:confirm_hold, answers) { assert_equal "failed", place(booked).status }
+      assert_equal 2, asked.uniq.size
+      assert_equal 2, asked.size
+    end
+  end
+
   test "someone who took their card away and saved no other is still asked on the old one" do
     card = give_card(sarah)
     booked = lesson
