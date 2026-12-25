@@ -20,7 +20,7 @@ module Emails
   #   class_month_unpaid, class_month_lost   a month of a weekly class isn't paid, or the place went with it
   #   package_renewal_declined   a package's auto-renew didn't go through, so it is bought again by hand
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
-  #   credit_ends_soon       credit moved from the old app expires soon (Credits::EndsSoon); no other credit (question Q88, waits for Joshua)
+  #   credit_ends_soon       credit moved from the old app expires soon (Credits::EndsSoon); no other credit (Decided, Joshua, Q88)
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
   # with the link at the foot of one.

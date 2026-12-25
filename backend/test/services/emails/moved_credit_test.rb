@@ -1,7 +1,7 @@
 require "test_helper"
 
-# The one email about credit moved from the old app that expires soon (Emails::MovedCredit; question Q88, waits for
-# Joshua). Sarah Koh has 2 hours with Daniel from the old app that end on Mon 28 Dec 2026, 16 days after Sat 12 Dec.
+# The one email about credit moved from the old app that expires soon (Emails::MovedCredit; Joshua, Q88). Sarah Koh has
+# 2 hours with Daniel from the old app that end on Mon 28 Dec 2026, 16 days after Sat 12 Dec.
 class EmailsMovedCreditTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 

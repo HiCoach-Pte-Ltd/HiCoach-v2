@@ -1,5 +1,5 @@
 module Emails
-  # The one email about credit moved from the old app that expires soon (question Q88, waits for Joshua). It goes with the
+  # The one email about credit moved from the old app that expires soon (Decided, Joshua, Q88). It goes with the
   # notice of the same (Credits::EndsSoon), under the rules of every reminder email (Urgent): to nobody who stopped them,
   # and not when the notice reached the person's phone.
   module MovedCredit

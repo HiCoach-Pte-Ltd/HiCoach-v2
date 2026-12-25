@@ -11,7 +11,7 @@ module Credits
   # - Credit a lesson has reserved isn't counted: it is still used for that lesson, also after its last day.
   # - It says to book only when the payer can (why_not). An account that is shut is told nothing.
   # - Credit moved from the old app is emailed too, once, because its holder may not have opened the new app yet
-  #   (Emails::MovedCredit; question Q88, waits for Joshua). No other credit is.
+  #   (Emails::MovedCredit; Joshua, Q88). No other credit is.
   # - PackageCreditsJob runs it every hour, and it tells only from 10 am to 8 pm: a run that was missed is made up.
   module EndsSoon
     KIND = "credit_ends_soon".freeze
