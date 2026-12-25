@@ -23,6 +23,9 @@ These rules keep that safe. They come from trying it on 23 Dec 2026: the apps an
 5. **A job's name and arguments keep working for one release,** and a new argument has a default. A job the old server asked for
    may run on the new worker. On the test site the jobs run inside the old server too, for some minutes. A job it doesn't know
    fails, and `LostJobs` runs it once more on the new one.
+   The same goes for an email's arguments. The new worker must run what the old server queued without the new argument, and until the
+   old worker is gone it must be able to read what the new server queues. `LostJobs` doesn't help with the first: it fails again.
+   No test stops this one.
    So a job that moves money must be safe to run twice. Each one was made to fail at every line it passes and run again
    (2,797 failures, 23 Dec 2026, against test payments): nothing was taken, held, sent, refunded or earned twice.
 6. **The server is released before the app.** An app never needs a server that isn't live yet.
@@ -48,6 +51,14 @@ first ends the first three for good. The old web server still answers for some m
 
 **After each release, look for a dispute HiCoach doesn't show.** In Airwallex, open the disputes, and compare those of today with **Disputes** in the
 admin panel **(the clicks in Airwallex aren't checked)**. One is missing? Send Claude its id, not the student's name.
+
+### Release at a quiet hour
+
+Press **Live** when few people use HiCoach and no lesson is about to end, late in the evening for example. From the press until the run is
+green, **staff decide no disagreement, give no refund and let nobody off what they owe.** The older server doesn't know what the newer one
+has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the newer one, the older one still took S$80.
+
+The first live release can't meet this: there is no older v2 server there.
 
 ## Each store release
 
@@ -91,6 +102,21 @@ to open, "done") were only compared by reading the code. Not tried on a phone.
 Ask Claude to run the worlds, each with two new seed numbers: `backend/test/slow/worlds/README.md`. A made-up HiCoach lives
 for weeks, and every cent is compared with what the stand-in for Airwallex took, gave back and sent. It takes about 2 hours
 on Claude's machine and touches nothing outside it.
+
+**Then the old and the new server side by side,** when there is an older one on live. Claude writes the few scripts for it again; they aren't kept here:
+
+1. Run a world for some days with the older version's code, stop it at midnight, and keep what it holds in memory (its people, the clock, the
+   stand-in for Airwallex, the waiting jobs).
+2. Run `bin/rails db:migrate` with the newer code on that same database.
+3. Go on with the newer code, with a second process of the older code on the same database. Both use one clock, one stand-in for Airwallex and
+   one queue. For 4 or 5 days of the world each request goes to one of them at random. The jobs run on the newer one, as on live, and in
+   some runs on both, as on the test site.
+4. Then the newer code alone, until the world's books are compared.
+5. The worlds don't press everything, so also compare by hand: `git diff OLD NEW -- backend/app/jobs backend/app/mailers` for changed
+   arguments, and for each new column, what the older code does without knowing it.
+
+Done on 25 Dec 2026 with 1798b35918 and 46d2639f5c: six worlds, 7,781 requests while both answered, every cent right. Step 5 found what the
+worlds didn't: an email with a new argument, and the S$80 above. Not tried: Google's own switch from one to the other, and real Airwallex.
 
 ## Every press of "Live" is a release, also when you only switch the jobs
 
