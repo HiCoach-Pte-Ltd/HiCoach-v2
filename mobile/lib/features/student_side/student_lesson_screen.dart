@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
@@ -197,6 +198,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               ),
             ]
           : [
+              ?singaporeTimeLine(ref),
               // Not once the coach has answered, on a page left open: it says
               // that the coach still has to.
               if (bookingSent case final sent?

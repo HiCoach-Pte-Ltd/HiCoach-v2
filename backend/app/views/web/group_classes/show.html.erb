@@ -18,6 +18,7 @@
       **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? || @page.away? ? nil : state] || {}) %>
 
 <div class="web-detail">
+  <%= render "web/shared/singapore_time" %>
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>
     <p class="web-error" role="alert"><%= refusal %></p>
   <% end %>

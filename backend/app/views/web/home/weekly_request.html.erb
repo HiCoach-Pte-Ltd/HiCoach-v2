@@ -6,6 +6,7 @@
       tone: @page.status_tone, word: @page.status_word, page: @page %>
 
 <div class="web-detail">
+  <%= render "web/shared/singapore_time" %>
   <% if flash[:error] %>
     <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>

@@ -22,6 +22,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
@@ -233,6 +234,7 @@ class _Body extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space16,
       children: [
+        ?singaporeTimeLine(ref),
         if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
         if (details.link != null)
           _LinkWaiting(

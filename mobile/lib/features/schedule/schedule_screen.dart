@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/last_updated_strip.dart';
@@ -122,6 +123,16 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   savedAt: since,
                   now: ref.watch(clockProvider)(),
                 ),
+            if (singaporeTimeLine(ref) case final line?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HiCoachShape.margin,
+                  HiCoachShape.space12,
+                  HiCoachShape.margin,
+                  0,
+                ),
+                child: line,
+              ),
           ],
         ),
         page: RefreshIndicator(

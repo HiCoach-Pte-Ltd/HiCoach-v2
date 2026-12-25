@@ -22,6 +22,7 @@ import 'student_lesson_screen.dart'
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 
 /// A lesson, or a weekly lesson, the coach sent (design/student, Lesson-offer
@@ -239,6 +240,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
               ),
             ]
           : [
+              ?singaporeTimeLine(ref),
               if (_refusal case final refusal?) ...[
                 StudentRefusal(refusal.message),
                 if (refusal.webUrl case final url?)
