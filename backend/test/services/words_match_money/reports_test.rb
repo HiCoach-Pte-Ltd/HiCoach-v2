@@ -38,7 +38,7 @@ class ReportsWordsMatchMoneyTest < ActiveSupport::TestCase
     end,
     "the coach didn't show up and agrees" => lambda do
       at(DURING) do |now|
-        student = Student::NoShowPage.new(lesson).intro_lines.first
+        student = Student::NoShowPage.new(lesson, sarah).intro_lines.first
         NoShows::Report.new(sarah, lesson, now: now).call
         coach_reads = Coach::LessonDetailLines.no_show(lesson.no_show_report, payer: "Sarah")
         NoShows::Answer.new(lesson, agree: true, now: now, by: coach.user).call
@@ -47,7 +47,7 @@ class ReportsWordsMatchMoneyTest < ActiveSupport::TestCase
     end,
     "the coach says the lesson went ahead" => lambda do
       at(DURING) do |now|
-        student = Student::NoShowPage.new(lesson).intro_lines.find { _1.include?("went ahead") }
+        student = Student::NoShowPage.new(lesson, sarah).intro_lines.find { _1.include?("went ahead") }
         NoShows::Report.new(sarah, lesson, now: now).call
         NoShows::Answer.new(lesson, agree: false, now: now, by: coach.user).call
         [ student || "Nothing is charged." ]
