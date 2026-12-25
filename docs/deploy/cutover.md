@@ -104,7 +104,7 @@ also has to start the job each time.
 | 9. The reviewers | Joshua | `bash live.sh reviewers` | 5 s | "The reviewers' sign-ins are ready" | |
 | 9. Open v2 | Joshua | Admin panel, **Close HiCoach**, "Open HiCoach" | 1 minute, once 10 minutes with the jobs on looked right | "HiCoach is open." | A wrong amount, email or cancelled lesson |
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | The clicks, and Apple's privacy answers with them: `joshua-steps.md`, O, item 10 | Anything looks wrong. There is no way back after this |
-| 9c. The old app asks for the update. **Waits for the answer to Q76** | Whoever runs v1, when Joshua says so | "The old app asks for the update", below | Not known | A phone with the old app says that it needs an update | A store doesn't show 2.0.0 on a phone yet. Wait |
+| 9c. The old app asks for the update. **Waits for the answer to Q76** | Whoever runs v1, when Joshua says so | "The old app asks for the update", below | Not known | A phone with the old app says that it needs an update | A store doesn't show 2.0.1 on a phone yet. Wait |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked, the version typed | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
 | 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
 | After "Go", or after a no-go: Claude's key at Amazon off | Joshua | Once Claude says that nothing temporary is left there: `joshua-steps.md`, H, step 4 | 2 minutes | "Inactive" beside the key | |
@@ -491,7 +491,7 @@ and `live.md`, "The night", has each one to paste.
    (`docs/requirements.md`, "Cutover plan", 3). Without it the old app doesn't tell anybody to update, and its server is off. v2's own page **App versions** can't do it: it
    reaches only v2.
    - **Who:** whoever runs v1. The setting belongs to the old app, in Firebase Remote Config. Its name and its clicks go here once they have answered.
-   - **When:** once both stores show 2.0.0 on a phone. Before that a store would still offer the old app.
+   - **When:** once both stores show 2.0.1 on a phone. Before that a store would still offer the old app.
    - **What you should see:** a phone that still has the old app says "Update required" when it is opened again. How long that takes: not known yet.
    - **To undo it:** the old value again. Write it on paper before the night.
 
