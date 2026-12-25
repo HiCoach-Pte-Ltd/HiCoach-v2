@@ -6,6 +6,14 @@ never a pull request and never goes into `main` as it is. It is the answer sheet
 
 A draft lands only when Joshua has said yes to its question, and its head is the one below or was read again since.
 
+**Don't land #1781 (M242) from this list.** On 25 Dec 2026 Joshua chose another answer: the coach decides. #1781 is being
+rewritten and goes into `main` by itself, but this pile still holds the old one (`e79ce57c4`). "All as recommended" doesn't cover it.
+Once the new one is in `main`:
+
+- Take `main` into #1729, #1693 and #1558 before they land: they change `lesson_links/confirm.rb`, `lesson_links/page.rb` and
+  `payments/taken_early.rb` too. For those files, don't copy from the commits here: they have the old answer in them.
+- No line of `2f8a42a4e` needs the old #1781. The month page (#1558) wasn't tried with the new one.
+
 ## The steps
 
 1. One draft at a time, in this order. Take main into it only when GitHub says it clashes.
@@ -24,7 +32,7 @@ A draft lands only when Joshua has said yes to its question, and its head is the
 | 3 | #1695 | M235 | `429525789` | `6fd21dca0` | None |
 | 4 | #1708 | M237 | `6ea414032` | `94dffaa29` | `income_statement.rb`: main's `includes` and `never_paid_cents(earning.subject)`, this draft's `times` and `PACKAGE_SOURCES`. Spec, the statement's details: main's text with this draft's two sentences about a package in it |
 | 5 | #1735 | M241 | `e62d43e24` | `f988f1d50` | None |
-| 6 | #1781 | M242 | `e79ce57c4` | `e8fba67e3` | None |
+| 6 | #1781: **not from here**, see above | M242 | `e79ce57c4` | `e8fba67e3` | None |
 | 7 | #1725 | M239 | `fd7ea7321` | `dc6d54cbc` | None |
 | 8 | #1853 | M239, second part | `56b3fcd61` | `0bf03e0f9` | `without_card.rb`, `money_watch_job_test.rb`, spec, handbook: this draft's side, it has all of #1725 |
 | 9 | #1718 | Q85 | `3bb5d1e15` | `647199dae` | None |
