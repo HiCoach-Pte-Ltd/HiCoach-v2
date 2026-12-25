@@ -435,6 +435,18 @@ class WebPageScriptsTest < BrowserTest
     end
   end
 
+  test "a lesson link says beside When whose time it is, only away from Singapore's time" do
+    params = ActionController::Parameters.new(student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false,
+                                              place_chosen_by: "coach", location_name: "Condo court", court_booker: "student")
+    link = "/l/#{LessonLinks::Create.new(daniel, params, now: Time.current).call.display_code}"
+    { "Europe/London" => "When, Singapore time", "Asia/Singapore" => "When" }.each do |zone, words|
+      page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+      open_page(link)
+      assert_selector "dt", text: words, exact_text: true, count: 1
+      assert_no_text "Times are Singapore time."
+    end
+  end
+
   test "the weather rule beside the money is only a coach's who counts the whole lesson, and a class's once one is picked" do
     CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000 })
     signed_in(lisa)
