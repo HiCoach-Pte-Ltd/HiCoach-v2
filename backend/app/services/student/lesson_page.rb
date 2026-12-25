@@ -573,6 +573,7 @@ module Student
     # What a lesson cancelled for the weather takes from the card: nothing when credit paid for all of it, as that credit
     # comes back. Recommended: Claude's choice, 23 Dec 2026.
     def weather_charge
+      return "Nothing was charged to #{whose_card} card." if never_charged?
       return "It is charged." if @lesson.paid_in_old_app || Credits::AfterPayment.waiting_minutes(@lesson, now: @now).positive?
 
       taken = CardPayment.taken(@lesson)
@@ -591,7 +592,29 @@ module Student
 
       gave = " #{coach_first_name} gave credit back: #{refunded(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
       code = Lessons::Payment.new(@lesson, now: @now).late_free_code
-      "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
+      charge = if code then ". #{Copy.code_paid_all(code)}"
+      elsif never_charged? then ", but nothing was charged to #{whose_card} card."
+      else ", so the lesson is charged."
+      end
+      "It was a late cancellation#{charge}#{gave}"
+    end
+
+    # A cancellation the card should have paid for whose charge never came and no longer will: nobody could take it in
+    # 30 days, or there was no card while staff had stopped the cards (Payments::Charge.cancellations_owed). Of one cancelled
+    # in the old app only that app knows.
+    def never_charged?
+      return @never_charged if defined?(@never_charged)
+
+      @never_charged = Payments.on? && !@lesson.paid_in_old_app && !@lesson.cancellation.in_old_app? && @lesson.unpaid_charge.nil? && CardPayment.taken(@lesson).nil? &&
+        !still_checking? && !CardPayment.taken_and_settled?(@lesson) && Lessons::Payment.new(@lesson, now: @now).card_cents.positive? &&
+        Payments::Charge.still_to_charge(id: @lesson.id, now: @now).none? && !new_card_pays?
+    end
+
+    # Whoever pays had a card before it was called off, so one they add within those 30 days, in place of a card that has
+    # stopped, is still charged for it.
+    def new_card_pays?
+      cancelled_at = @lesson.cancellation.cancelled_at
+      cancelled_at >= @now - Payments::Charge::LATE_CHARGE_FOR && PaymentCard.exists?(user_id: @lesson.payer_id, created_at: ..cancelled_at)
     end
 
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." or that it had expired. A lesson
