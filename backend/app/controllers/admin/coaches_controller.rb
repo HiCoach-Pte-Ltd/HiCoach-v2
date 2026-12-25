@@ -12,6 +12,8 @@ module Admin
 
     include SearchedList
 
+    helper_method :moves_with
+
     # GET /coaches?view=all|hidden|verified
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "all"
@@ -44,6 +46,16 @@ module Admin
       @reviews_count = @coach.reviews.count
       @all_reviews = params[:reviews] == "all"
       @reviews = @all_reviews ? reviews : reviews.limit(REVIEWS_SHOWN)
+    end
+
+    private
+
+    # What is booked on a listing and goes to the other sport with it, for the question before "Move".
+    def moves_with(listing)
+      side = ListingComparison.new(@coach, now: @now).side(listing.sport)
+      booked = { "lesson to come" => side.lessons_to_come, "weekly lesson" => side.weekly_lessons, "class to come" => side.classes_to_come }
+      moves = booked.filter_map { |word, count| count == 1 ? "1 #{word}" : "#{count} #{word.sub(/lesson|class/) { _1.pluralize }}" if count.positive? }
+      "#{moves.any? ? "#{moves.to_sentence} #{booked.values.sum == 1 ? 'moves' : 'move'} with it." : 'Nothing is booked on it.'} You can move it back."
     end
   end
 end
