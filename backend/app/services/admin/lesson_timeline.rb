@@ -2,16 +2,24 @@ module Admin
   # A lesson's or group class's history for the admin panel (LessonEvent), each step in words with
   # who did it and, for an answer or a cancellation seen, how long it took (ResponseClock). A lesson
   # made before the history began (9 Dec 2026) shows when it was made and cancelled, marked so.
+  #
+  # For a page that goes to a bank (DisputeEvidence), named holds the ids of the people it may name and learner is the
+  # student it is about: another student of a class is "Another student", with nothing said of what they owe or why they
+  # left, and a child's other parent is "Another parent". HiCoach's staff keep their names.
   class LessonTimeline
     Row = Data.define(:at, :what, :who, :took, :old)
 
-    def initialize(record)
+    def initialize(record, named: nil, learner: nil)
       @record = record
       @class = record.is_a?(GroupClass)
+      @named = named
+      @learner = learner
     end
 
     def rows
       events = LessonEvent.for(@record).in_order.includes(:user).to_a
+      # Who else opened a cancelled class says who else was in it.
+      events.reject! { _1.kind == "seen" && !@named.include?(_1.user_id) } if @named && @class
       rows = events.empty? ? old_rows : events.map { row(_1, events) }
       (rows + waived).sort_by.with_index { |row, i| [ row.at, i ] }
     end
@@ -34,16 +42,20 @@ module Admin
       when "expired" then "Nobody answered in time"
       when "taken" then "Another booking took the time"
       when "withdrawn" then "Student took the request back"
-      when "joined" then "#{Learner.find_by(id: data['learner'])&.name || 'A student'} joined"
+      when "joined" then "#{student(event) || 'A student'} joined"
       when "left"
-        "#{Learner.find_by(id: data['learner'])&.name || 'A student'} left#{' for a holiday' if data['holiday']}#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}" \
+        return "Another student left" if other_student?(event)
+
+        "#{student(event) || 'A student'} left#{' for a holiday' if data['holiday']}#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}" \
           "#{" (late: #{Copy.money(data['late_charge_cents'])} to pay, if nobody takes the place)" if data['late_charge_cents']}"
-      when "counted"
-        "Coach chose that #{Learner.find_by(id: data['learner'])&.name || 'the student'} #{data['counts'] ? 'still counts' : "doesn't count"}"
+      when "counted" then "Coach chose that #{other_student?(event) ? 'another student' : student(event) || 'the student'} #{data['counts'] ? 'still counts' : "doesn't count"}"
       when "weather" then "Weather stopped it at #{time(data['stopped_at'])}, #{data['played_minutes']} min count as played"
       when "seen" then "Seen"
       end
     end
+
+    def other_student?(event) = @named.present? && event.data["learner"] != @learner&.id
+    def student(event) = other_student?(event) ? "Another student" : Learner.find_by(id: event.data["learner"])&.name
 
     def made_words(data)
       return "Class made" if @class
@@ -84,12 +96,16 @@ module Admin
     end
 
     def who(event)
-      return event.user.name if event.user
+      return if event.kind.in?(%w[joined left]) && other_student?(event)
+      return event.user.name if event.user && may_name?(event.user)
+      return @class && other_student?(event) ? "Another student" : "Another parent" if event.user
       return @record.disagreement.decided_by&.name if event.kind == "back_on" && charged_after_all?(event)
       return "HiCoach" if event.kind.in?(%w[cancelled expired taken])
 
       nil
     end
+
+    def may_name?(user) = @named.nil? || @named.include?(user.id) || StaffMember.exists?(user_id: user.id)
 
     # How long an answer took since the request, or a cancellation was seen since it happened.
     def took(event, events)

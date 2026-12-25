@@ -11,6 +11,8 @@
 <p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
   send it with the answer in Airwallex.
   <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
+<p class="admin-hint admin-no-print">The page names whoever paid, the student and the coach, and no other student or parent. What somebody typed
+  in a report or the chat still can: read it before you send it.</p>
 <p class="admin-no-print"><button type="button" class="admin-button" data-print>Print or save as PDF</button></p>
 
 <section class="admin-card">
@@ -69,7 +71,7 @@
         <% events.each do |event| %>
           <% connection = event.calendar_connection %>
           <tr>
-            <td><%= connection.user.name %></td>
+            <td><%= @evidence.calendar_of(event) %></td>
             <td><%= connection.provider == "iphone" ? "iPhone calendar" : "Google Calendar" %></td>
             <td><%= sg_time(event.created_at) %></td>
             <td><%= sg_time(event.updated_at) %></td>

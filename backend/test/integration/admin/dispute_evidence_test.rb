@@ -24,6 +24,27 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
 
   def evidence = get(evidence_admin_dispute_path(@dispute))
 
+  # The history as it stands on the page: what happened, and who.
+  def history = css_select("[aria-label=History] tbody tr").map { |row| row.css("td")[1..2].map { _1.text.squish } }
+
+  def make_class
+    GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1, location_name: "Kallang",
+                       starts_at: t("2026-12-10 08:00"), ends_at: t("2026-12-10 09:00"))
+  end
+
+  def in_calendar(user, record)
+    connection = CalendarConnection.create!(user: user, google_account: "#{user.id}@gmail.example")
+    CalendarEvent.create!(calendar_connection: connection, record_type: record.class.name, record_id: record.id, google_event_id: "ev_#{user.id}")
+  end
+
+  def dispute_of(place)
+    payer = place.payer
+    payment = CardPayment.create!(group_class_place: place, payer: payer, payment_card: PaymentCard.find_by!(user: payer), status: "charged", amount_cents: 6000,
+                                  charged_cents: 6000, intent_id: "int_other")
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_other", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000,
+                        reason: "PRODUCT_NOT_RECEIVED", opened_at: t("2026-12-12 08:45"))
+  end
+
   test "the dispute, the lesson, its history, calendars, reports and chat, with the chat's opening logged" do
     chat = Conversation.create!(coach_profile: @lesson.coach_profile, person: sarah)
     Message.create!(conversation: chat, sent_by: "student", sender: sarah, body: "Long ago", created_at: t("2026-10-01 09:00"))
@@ -135,6 +156,46 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
       get path
       assert_match(/Given back at Airwallex\s*S\$30, for the bank's enquiry/, css_select("main").text.squish)
     end
+  end
+
+  # Sarah's bank asks about her place. Chloe, whom Lisa pays for, had one too, left late, and Lisa opened the class once it was cancelled.
+  test "a class place's evidence names the student, the payer and the coach, and no other student, and the class's own page names all" do
+    group_class = travel_to(t("2026-12-01 09:00")) { make_class }
+    travel_to(t("2026-12-02 09:00")) { group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed") }
+    place = travel_to(t("2026-12-03 09:00")) { group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed") }
+    travel_to(t("2026-12-09 20:00")) { group_class.places.find_by!(payer: users(:lisa)).update!(status: "cancelled", cancelled_at: Time.current, late_charge_cents: 6000) }
+    LessonEvent.record!(group_class, "counted", at: t("2026-12-09 21:00"), user: daniel, data: { learner: learners(:chloe).id, counts: true })
+    LessonEvent.record!(group_class, "seen", at: t("2026-12-09 22:00"), user: users(:lisa))
+    [ sarah, users(:lisa), daniel ].each { |user| in_calendar(user, group_class) }
+    dispute = dispute_of(place)
+
+    get evidence_admin_dispute_path(dispute)
+    page = css_select("main").text.squish
+    assert_equal [ [ "Class made", "" ], [ "Another student joined", "" ], [ "Sarah Koh joined", "Sarah Koh" ], [ "Another student left", "" ],
+                   [ "Coach chose that another student still counts", "Daniel Reyes" ] ], history
+    assert_equal [ "Daniel Reyes", "Sarah Koh" ], css_select("tr").select { _1.text.include?("Google Calendar") }.map { _1.css("td").first.text }.sort
+    [ "Chloe", "Lisa", "to pay" ].each { assert_not_includes page, _1 }
+
+    get admin_group_class_path(group_class)
+    assert_includes history, [ "Chloe joined", "Lisa Moh" ]
+    assert_includes history, [ "Seen", "Lisa Moh" ]
+    assert_match(/Chloe left \(late: S\$60 to pay/, css_select("main").text.squish)
+  end
+
+  test "a lesson's evidence doesn't name the child's other parent, and the lesson's own page does" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [ "parent" ])
+    @lesson.update!(learner: learners(:chloe), payer: sarah)
+    GuardianLink.create!(parent: tom, learner: learners(:chloe))
+    LessonEvent.record!(@lesson, "moved", at: t("2026-12-05 09:00"), user: tom, data: { from: "2026-12-07T10:00:00+08:00", to: "2026-12-08T10:00:00+08:00" })
+    in_calendar(tom, @lesson)
+
+    evidence
+    assert_includes history, [ "Moved from Mon 7 Dec, 10:00 am to Tue 8 Dec, 10:00 am", "Another parent" ]
+    assert_select "td", "Google Calendar"
+    assert_not_includes response.body, "Tom Lee"
+
+    get admin_lesson_path(@lesson)
+    assert_includes history, [ "Moved from Mon 7 Dec, 10:00 am to Tue 8 Dec, 10:00 am", "Tom Lee" ]
   end
 
   test "every state of a class has its words on the evidence" do

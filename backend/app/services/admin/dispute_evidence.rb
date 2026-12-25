@@ -96,11 +96,22 @@ module Admin
     # A package's are with the package.
     def refunds = @payment ? @payment.card_refunds.reject { _1.failed? || _1.status == "starting" }.sort_by(&:created_at) : []
 
-    def history = LessonTimeline.new(@record).rows
+    def history = LessonTimeline.new(@record, named: named, learner: learner).rows
 
-    # When HiCoach wrote the lesson or class into someone's "HiCoach" calendar, and where.
+    # When HiCoach wrote the lesson or class into someone's "HiCoach" calendar, and where. Of a class, not the other
+    # students' calendars.
     def calendar_events
-      CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
+      events = CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
+      @place ? events.where(calendar_connections: { user_id: named }).references(:calendar_connections) : events
+    end
+
+    # Whose calendar it is. Of a lesson, a child's other parent can have it too.
+    def calendar_of(event) = event.calendar_connection.user.then { named.include?(_1.id) ? _1.name : "Another parent" }
+
+    # The student of a lesson paid with a package's credit: the payer or a child of theirs, as in Admin::DataCopy.
+    def student_of(lesson)
+      @family ||= payer.learners.ids + ::Family.child_ids(payer)
+      @family.include?(lesson.learner_id) ? lesson.learner.name : "Another student"
     end
 
     # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
@@ -132,6 +143,9 @@ module Admin
     end
 
     private
+
+    # The bank asks about one payment: of the people in it, the page names whoever paid, the student and the coach.
+    def named = @named ||= [ payer&.id, learner.user_id, coach.id ].compact
 
     def minutes_line(label, minutes) = LessonMoney::Line.new(label: label, value: Copy.duration(minutes))
 
