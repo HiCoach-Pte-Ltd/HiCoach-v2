@@ -336,6 +336,7 @@ What that means between the first release and the night:
 | A bank's dispute has a day to answer by | An email to hello@hicoach.app, with a link | 15 minutes |
 | Disputes, disagreements, failed refunds, payouts to approve or cases on Unpaid still wait | One email with the counts, to hello@hicoach.app | Each morning, 8:39 am |
 | Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
+| Google Maps passes its 10,000 free requests of a month, for distances, place suggestions or place look-ups | "HiCoach: something failed", once a month for each ("Google Maps bills the rest"). Nothing stops, and there is nothing to repair | A minute, then hourly at most |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
 

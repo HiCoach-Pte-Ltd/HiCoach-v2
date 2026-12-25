@@ -978,7 +978,13 @@ class _StudentBar extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
-      label: [placeWords, student.name, amount, ?note].join(', '),
+      label: [
+        placeWords,
+        student.name,
+        ?student.note,
+        amount,
+        ?note,
+      ].join(', '),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -1016,6 +1022,11 @@ class _StudentBar extends StatelessWidget {
                           .copyWith(color: c.ink),
                     ),
                   ),
+                  if (student.note != null)
+                    Text(
+                      student.note!,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
                   if (note != null)
                     Text(
                       note!,

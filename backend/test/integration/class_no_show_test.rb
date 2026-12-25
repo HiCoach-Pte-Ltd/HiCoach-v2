@@ -63,6 +63,18 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_equal "withdrawn", place.no_show_report.status
   end
 
+  test "a class that ends near midnight can be reported, on hicoach.app and in the app" do
+    @class.update!(starts_at: t("2026-12-16 22:30"), ends_at: t("2026-12-16 23:30"))
+    travel_to t("2026-12-16 22:45")
+    sign_in_on_the_web(:lisa)
+    get page
+    assert_response :ok
+    assert_includes response.body, "can answer until Thu 17 Dec, 12:30 am."
+    get "#{api}?learner_id=#{chloe.id}", headers: auth(:lisa)
+    assert_response :ok
+    assert_includes response.body, "can answer until Thu 17 Dec, 12:30 am."
+  end
+
   test "alone in the class, Lisa reads nothing about anybody else" do
     @class.places.find_by!(payer: users(:marcus)).update!(status: "cancelled", cancelled_at: t("2026-12-13 08:00"))
     sign_in_on_the_web(:lisa)

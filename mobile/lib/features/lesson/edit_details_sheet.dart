@@ -396,13 +396,22 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 ),
                 HcSegmentedControl(
                   segments: [const HcSegment('You'), HcSegment(_studentLabel)],
-                  selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
+                  selectedIndex: switch (_courtBooker) {
+                    CourtBooker.coach => 0,
+                    CourtBooker.student => 1,
+                    null => null,
+                  },
                   onChanged: (i) => setState(
                     () => _courtBooker = i == 0
                         ? CourtBooker.coach
                         : CourtBooker.student,
                   ),
                 ),
+                if (_courtBooker == null)
+                  Text(
+                    'Not decided yet.',
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
               ],
             ),
             HcTextField(

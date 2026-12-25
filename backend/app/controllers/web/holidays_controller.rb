@@ -103,7 +103,7 @@ module Web
     # A Date, or nil for anything that isn't one (the plan refuses it).
     def date(name)
       Date.iso8601(params[name].to_s)
-    rescue Date::Error
+    rescue ArgumentError
       nil
     end
 

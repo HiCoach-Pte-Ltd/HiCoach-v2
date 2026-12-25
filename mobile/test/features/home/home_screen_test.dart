@@ -887,6 +887,34 @@ void main() {
       expect(height(long), height('Alex Tan') * 2);
     });
 
+    testPhone('two of one name say when their last lesson was', (t) async {
+      final handle = t.ensureSemantics();
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {
+                'name': 'Chloe',
+                'earned_cents': 30448,
+                'note': 'Last lesson Sat 5 Dec',
+              },
+              {
+                'name': 'Chloe',
+                'earned_cents': 22836,
+                'note': 'Last lesson Wed 9 Dec',
+              },
+            ],
+          ),
+        }),
+      ).pump(t);
+      expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2nd, Chloe, Last lesson Wed 9 Dec, S\$228.36'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
     testPhone('the top five are a leaderboard; a tie shares its place', (
       t,
     ) async {

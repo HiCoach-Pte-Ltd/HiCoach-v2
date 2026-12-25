@@ -1,6 +1,7 @@
 import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import 'long_list_row.dart';
 
 /// One lesson (or series week) a holiday touches, with what its payer gets:
 /// the API's own sentences, shown as given.
@@ -114,6 +115,9 @@ class HolidayDone {
     required this.lines,
     required this.told,
     required this.resume,
+    this.longLessons,
+    this.longTold,
+    this.longResume,
   });
 
   final String title;
@@ -121,11 +125,19 @@ class HolidayDone {
   final String? told;
   final String? resume;
 
+  /// The same three for a holiday that touches many students.
+  final LongList? longLessons;
+  final LongList? longTold;
+  final LongList? longResume;
+
   factory HolidayDone.fromJson(Map<String, dynamic> json) => HolidayDone(
     title: jsonString(json, 'title'),
     lines: jsonStrings(json, 'lines'),
     told: jsonOptString(json, 'told'),
     resume: jsonOptString(json, 'resume'),
+    longLessons: LongList.of(json, 'lessons'),
+    longTold: LongList.of(json, 'told'),
+    longResume: LongList.of(json, 'resume'),
   );
 }
 

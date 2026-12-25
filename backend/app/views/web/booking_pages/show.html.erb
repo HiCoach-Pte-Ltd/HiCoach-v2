@@ -79,6 +79,7 @@
       <%= render "web/shared/booking_steps", steps: Student::BookingPage.steps(card: @page.no_card?), at: @custom ? (unseen ? 2 : 1) : 0,
                                              hidden: !form_shown, unseen: unseen %>
     <% end %>
+    <%= render "web/shared/singapore_time" %>
     <% unless @custom %>
       <%= render "length", page: @page %>
       <%= render "length_none", page: @page, pick: state == :open %>

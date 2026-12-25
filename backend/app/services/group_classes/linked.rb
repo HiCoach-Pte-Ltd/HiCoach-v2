@@ -16,7 +16,7 @@ module GroupClasses
 
       series.group_classes.where(status: "open", id: Family.places(user).confirmed.select(:group_class_id))
             .find_by(starts_at: series.starts_at_on(Date.iso8601(week.to_s)))
-    rescue Date::Error
+    rescue ArgumentError
       nil
     end
     private_class_method :week_of
