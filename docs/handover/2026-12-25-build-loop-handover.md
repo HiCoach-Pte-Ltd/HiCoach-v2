@@ -32,7 +32,7 @@ The rules about money live only in `backend/app/services/`. The app and the page
 
 ## 3. What went in since the hand-over of 24 Dec
 
-About 200 pull requests after #1850. The numbers are where to start reading, not every one.
+197 pull requests since #1850. The numbers are where to start reading, not every one.
 
 **What Joshua decided.** On 25 Dec, 5:08 pm, he wrote "Put them all in". Everything that was ready and waited for that yes is in.
 
@@ -84,7 +84,7 @@ Take the newest main in, run the tests again, then merge in this order. The orde
 
 | | Pull request | What it does | Waits for | Database change |
 | --- | --- | --- | --- | --- |
-| any time | #2033 | Codes and notices still go out while Airwallex gives no answer | Joshua | No |
+| any time | #2033 | Codes and notices still go out while Airwallex gives no answer (money: how many runs of holds and charges go at once, no amount) | Joshua | No |
 | 1 | #1963 | A very long word stays readable, and long names no longer widen hicoach.app's pages | Joshua | No |
 | 2 | #1990 | A time keeps its "am" or "pm" on the same line. It includes #1963 | #1963 | No |
 | 3 | #2028 | Payments says how much was for each child | Joshua (D69) | No |
@@ -94,7 +94,14 @@ Take the newest main in, run the tests again, then merge in this order. The orde
 | 7 | #1997 | A switch for packages that renew by themselves, off at the start (money) | Joshua (M263), and Airwallex's yes in writing before it is switched on | A new table |
 | 8 | #2000 | Unused credit can be given up when an account closes (money) | Joshua (M60) | A new column |
 | 9 | #1558 | A page with each month's figures for the bookkeeper (money, read only) | His bookkeeper (Q20). He said yes | A new table |
-| 10 | #1550 | Staff change the email of somebody who lost their Google or Apple account | Three details from Joshua (P54). He said yes. It needs work first: it clashes with main in five files | A new table |
+| 10 | #1550 | Staff change the email of somebody who lost their Google or Apple account | Three details from Joshua (P54). He said yes. It needs work first: see the clashes below | A new table |
+
+**Where they clash with main or with each other,** as tried in this order on `2fe02e13d4`. All are small but #1550's:
+
+- #1990: `student_booking_screen.dart` and `student_lesson_screen.dart`. Keep both sides: main's `HcTold` and `HcPageName` around it, #1990's `SgFormat.wholeTimes(...)` inside. Read it once more afterwards.
+- #1995: `page_scripts_test.rb`. #2012: `booking_page.rb`. #1997 and #2000: `schema.rb`, both sides and the newer version number.
+- #1558: `docs/staff-handbook.md`, and `layouts/admin.html.erb` after the others.
+- #1550: six files.
 
 **Going back a version once these are used** was read from the code and not tried. After #1997 an older version charges renewals again. After #2000 it
 counts given-up credit as usable. After #1558 the figures get a gap. So put those three in before the opening, or name a new "oldest version" in
@@ -103,8 +110,8 @@ counts given-up credit as usable. After #1558 the figures get a gap. So put thos
 Also open:
 
 - **For Joshua alone:** #1685, twelve choices about looks. #670, the live website, which he merges himself. #830, a message for people from the old app: leave it alone.
-- **Small ones of tonight, no question in them:** #2036 (contrast colours on a computer), #2038 (words for a new coach) and
-  #2039 ("Times are Singapore time." for somebody abroad). Each goes in once its checks are green and nobody objects.
+- **Small ones of tonight, no question in them:** #2036 (contrast colours on a computer), #2038 (words for a new coach),
+  #2039 ("Times are Singapore time." for somebody abroad), #2041 (the try in the sun) and #2043 (the staff panel's questions). Each goes in once its checks are green and nobody objects.
 - **For after the opening:** #1505 (browsers run only HiCoach's own scripts) and #1334 (Google Pay and Apple Pay in the app, switched off).
 - #1370 is design drawings and one heavier name. #775 and #777 are library updates.
 
@@ -148,7 +155,7 @@ The full list is in `docs/roadmap.md`, "Not tried for real yet", with a page of 
 
 - **After every later money change:** the whole suites on that commit, and each simulated world with two new seeds (`backend/test/slow/worlds/README.md`).
 - **The oldest version that may be started again** is #1891 (`f43a50159a`). Older ones charge or pay wrongly on today's database (`docs/deploy/bad-days.md`).
-- **Ten database changes went in** since 24 Dec. A release does them by itself.
+- **Ten database changes went in** since the hand-over of 24 Dec (#1850). A release does them by itself.
 - **The live server's jobs stay off** while the old app's data is on it for a rehearsal. They would charge cards and write to real people.
 - **The repository is public** until Joshua makes it private: no names, keys or details of the old app.
 - **Texts that only Joshua approves:** the terms, the privacy policy, the website, `docs/data-retention.md` and his message before the move. `docs/data-retention.md`
