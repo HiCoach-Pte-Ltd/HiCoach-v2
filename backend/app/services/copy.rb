@@ -262,6 +262,7 @@ module Copy
     "travel_used" => "You've already worked out your travel this month.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "slow_down" => "That's a lot at once. Wait a minute, then try again.",
+    "slow_down_today" => "That's a lot of places for one day. Try again tomorrow, or write to hello@hicoach.app.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",

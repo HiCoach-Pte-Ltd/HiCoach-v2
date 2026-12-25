@@ -11,6 +11,20 @@ module Api
                      with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, only: only
         end
 
+        # Addresses that may ask Google how far a lesson's place is, counted together for one login, and only when a place was
+        # picked. New lesson asks at every change of its form: a coach who books 40 lessons in ten minutes, looking at 8
+        # things for each, sends 36 a minute and 360 in all. Recommended: Claude's choice, 25 Dec 2026.
+        DISTANCES_A_MINUTE = 100
+        DISTANCES_A_DAY = 1_500
+
+        def self.limit_distances(only:)
+          { DISTANCES_A_MINUTE => 1.minute, DISTANCES_A_DAY => 1.day }.each do |most, time|
+            rate_limit to: most, within: time, scope: "distances", name: most.to_s, by: -> { current_user.id },
+                       with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal(time > 1.hour ? "slow_down_today" : "slow_down")) },
+                       only: only, if: -> { params[:place_id].present? }
+          end
+        end
+
         before_action :authenticate_user!
         before_action -> { require_role!("coach") }
         before_action :require_coach_profile!
