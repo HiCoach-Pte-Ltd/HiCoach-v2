@@ -33,6 +33,7 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
   end
 
   def note(dispute) = Payments::Chargeback.note(CardDispute.find(dispute.id))
+  def why_not(refund) = Payments::Chargeback.why_no_refund(CardRefund.find(refund.id))
   def held_words(sum) = "#{sum} comes from what HiCoach still held of this payment, so don't give that back again"
 
   # S$160 taken for two hours that became one: S$80 pays for the lesson, and S$80 is still with HiCoach.
@@ -145,8 +146,45 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
   { 3000 => 4720, 5000 => 2720 }.each do |cents, left|
     test "a class: a refund of #{cents} cents for the enquiry stands in for the S$30 that didn't go through first" do
       class_with_30_held(asked: cents)
-      refunded_for_enquiry(cents)
+      dispute = refunded_for_enquiry(cents)
       assert_equal left, coach_has
+      assert_includes note(dispute), held_words("S$30")
+      assert_equal "HiCoach refunded #{Copy.money(cents)} of this payment for the bank's enquiry, and S$30 of that is from this refund, so the S$30 isn't sent any more.",
+                   why_not(CardRefund.sole)
+    end
+  end
+
+  test "a class: S$10 refunded for the enquiry leaves S$20 of the S$30 for staff to settle, and a second enquiry the rest" do
+    class_with_30_held(asked: 1000)
+    first = refunded_for_enquiry(1000)
+    assert_includes note(first), held_words("S$10")
+    assert_equal "HiCoach refunded S$10 of this payment for the bank's enquiry, and S$10 of that is from this refund. S$20 of the S$30 is still Sarah's, so settle that by hand.",
+                 why_not(CardRefund.sole)
+    travel 1.hour
+    second = refunded_for_enquiry(4000, id: "dst_2")
+    assert_equal 2720, coach_has
+    assert_includes note(first), held_words("S$10")
+    assert_includes note(second), held_words("S$20")
+    assert_match(/, and S\$30 of that is from this refund, so the S\$30 isn't sent any more\.\z/, why_not(CardRefund.sole))
+  end
+
+  # Staff also gave back S$12.50 of what the class cost, off the coach, and that refund failed too. What is recorded is first for that one.
+  # What is refunded for the enquiry => what of it is each refund's, and what the coach has.
+  { 500 => [ 500, 0, 3470 ], 2000 => [ 1250, 750, 3470 ], 5000 => [ 1250, 3000, 2720 ] }.each do |cents, (of_gave, of_held, left)|
+    test "a class: staff gave back S$12.50 too and it failed: #{cents} cents for the enquiry cover #{of_gave} of that and #{of_held} of the S$30" do
+      class_with_30_held(asked: cents)
+      kept = CardRefund.sole
+      gave = staff_gave_back
+      dispute = refunded_for_enquiry(cents)
+      assert_equal left, coach_has
+      of_held.positive? ? assert_includes(note(dispute), held_words(Copy.money(of_held))) : assert_no_match(/still held/, note(dispute))
+      { gave => of_gave, kept => of_held }.each do |refund, covered|
+        said = why_not(refund)
+        next assert_match(/Check in Airwallex's web app that Sarah got it, or refund it there/, said) if covered.zero?
+
+        assert_includes said, "#{Copy.money(covered)} of that is from this refund"
+        assert_equal covered == refund.amount_cents, said.end_with?("isn't sent any more.")
+      end
     end
   end
 
@@ -164,6 +202,7 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
       travel 1.hour
       refunded_for_enquiry(500, asked: 8000)
       assert_equal [ left, held ], [ coach_has, Payments::Chargeback.left_of_held(payment) ]
+      assert_includes why_not(CardRefund.find_by!(amount_cents: 3000)), "#{Copy.money(held)} of the S$30 is still Sarah's, so settle that by hand."
     end
   end
 
@@ -206,7 +245,9 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
       travel 1.hour
       dispute = bank_says("CHARGEBACK", "REQUIRES_RESPONSE", 5000, id: id)
       assert_equal(-280, coach_has)
-      assert_no_match(/HiCoach still held/, note(dispute))
+      # Only the S$30 that was refunded is from what HiCoach held, and it is said beside the enquiry.
+      id == "dst_1" ? assert_includes(note(dispute), held_words("S$30")) : assert_no_match(/HiCoach still held/, note(dispute))
+      assert_includes note(CardDispute.find_by!(airwallex_id: "dst_1")), held_words("S$30")
       bank_says("CHARGEBACK", "WON", 5000, id: id)
       assert_equal 4720, coach_has
     end

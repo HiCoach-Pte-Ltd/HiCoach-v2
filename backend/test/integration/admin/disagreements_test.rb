@@ -129,6 +129,26 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_includes page, "not paid yet"
   end
 
+  test "money taken for a lesson the coach didn't come to, because the bank's answer was lost: staff don't read that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update_columns(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: false, cancelled_at: t("2026-12-12 23:59"), cancelled_by: lesson.payer)
+    payment = CardPayment.create!(lesson: lesson, payer: lesson.payer, payment_card: give_card(lesson.payer), status: "returned", amount_cents: 8000,
+                                  charged_cents: 8000, intent_id: "int_lost")
+    refund = payment.card_refunds.create!(amount_cents: 8000, status: "failed")
+    LeftOverPayment.create!(card_payment: payment, amount_cents: 8000, why: LeftOverPayment::ASKED_FOR, card_refund: refund)
+    said = "S$80 already taken from #{lesson.payer.name}'s card"
+    text = page
+    assert_includes text, "#{said} ·"
+    assert_match(/card<\/strong>, taken for the lesson with/, text)
+    [ "nothing charged to a card", "Nothing was charged" ].each { assert_not_includes text, _1 }
+    refund.update!(settled_at: Time.current, settled_by: users(:nina))
+    assert_includes page, "#{said}, and settled by hand ·"
+    refund.update!(status: "done", settled_at: nil, settled_by: nil)
+    assert_includes page, "#{said}, and given back ·"
+  end
+
   test "money taken before a lesson the coach didn't come to is said to have come back as credit, not that nothing was charged" do
     sign_in_staff
     disagreement
