@@ -615,6 +615,21 @@ void main() {
     }
   });
 
+  testPhone('when few of them have weekly lessons, those stay a sentence', (
+    t,
+  ) async {
+    final body = many();
+    ((body['done'] as Map)['long'] as Map).remove('resume');
+    await openReview(t, setReply: (_) => jsonReply(201, body));
+    await t.tap(setButton());
+    await t.pumpAndSettle();
+    expect(find.text('20 lessons cancelled'), findsOneWidget);
+    expect(
+      find.text('Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.'),
+      findsOneWidget,
+    );
+  });
+
   testPhone('a holiday that cancels nothing says so', (t) async {
     final body = doneBody()
       ..['lessons'] = []

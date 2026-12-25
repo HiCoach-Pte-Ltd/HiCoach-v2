@@ -13,16 +13,17 @@ class LongList {
   final String short;
   final List<String> all;
 
-  /// `done.long[key]`; null when there are few, and from an older server.
+  /// `done.long[key]`; null when there are few, and from an older server: the
+  /// API leaves out what isn't long.
   static LongList? of(Map<String, dynamic> done, String key) {
     if (done['long'] == null) return null;
-    final json = jsonOptMap(jsonMap(done, 'long'), key);
-    return json == null
-        ? null
-        : LongList(
-            short: jsonString(json, 'short'),
-            all: jsonStrings(json, 'all'),
-          );
+    final long = jsonMap(done, 'long');
+    if (!long.containsKey(key)) return null;
+    final json = jsonMap(long, key);
+    return LongList(
+      short: jsonString(json, 'short'),
+      all: jsonStrings(json, 'all'),
+    );
   }
 }
 
