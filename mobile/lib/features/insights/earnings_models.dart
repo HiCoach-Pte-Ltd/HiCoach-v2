@@ -211,6 +211,7 @@ class LostEarnings {
           key: r['key']! as String,
           label: r['label']! as String,
           line: r['line']! as String,
+          note: r['note'] as String?,
         ),
     ],
     lessons: [
@@ -247,11 +248,16 @@ class LostReason {
     required this.key,
     required this.label,
     required this.line,
+    this.note,
   });
 
   final String key;
   final String label;
   final String line;
+
+  /// Why it counts though the coach is paid; null for the other reasons, and
+  /// from an API that doesn't send it yet.
+  final String? note;
 }
 
 class LostLesson {

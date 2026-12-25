@@ -20,6 +20,9 @@ module Coach
                 "coach" => "You cancelled or were away", "card" => "Payment couldn't be held",
                 "account" => SwitchedOff::SHORT,
                 "waived" => "Late cancellation you waived" }.freeze
+    # What "Earnings" says under a reason that counts time the coach is paid for all the same.
+    STILL_PAID = "This time counts although the lesson is still paid for: the student gets it back as credit, and you teach it again for no new pay.".freeze
+    NOTES = { "weather" => STILL_PAID, "waived" => STILL_PAID }.freeze
     # Cancellation reasons of a booking that was never agreed.
     NEVER_BOOKED = %w[no_answer_from_coach no_answer_from_student another_booking_accepted request_withdrawn link_declined].freeze
     WEEK_REASONS = { "holiday" => "coach", "coach" => "coach", "student_holiday" => "holiday" }.freeze

@@ -44,7 +44,7 @@ module Coach
       { stopped_at: LessonCard.iso(stop[:stopped_at]), label: label,
         played_minutes: stop[:played_minutes], unplayed_minutes: stop[:unplayed_minutes],
         button: "Weather stop at #{label}",
-        lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED ].map { Copy.sentences(_1) } }
+        lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED, lost_line(stop) ].compact.map { Copy.sentences(_1) } }
     end
 
     # "30 min played. Marcus gets 30 min of credit for booked or new lessons with you." A free lesson gives no
@@ -56,6 +56,15 @@ module Coach
 
       "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} for booked or new lessons with you#{Credits::AfterPayment.once_paid(@lesson, now: @now)}."
     end
+
+    # Why "Earnings" counts time the coach is paid for as lost (LostLessons); nil when it doesn't.
+    def lost_line(stop)
+      return if stop[:unplayed_minutes].zero? || !worth_something?
+
+      "Earnings counts the #{Copy.duration(stop[:unplayed_minutes])} as lost to weather, because you teach it again for no new pay."
+    end
+
+    def worth_something? = defined?(@worth_something) ? @worth_something : @worth_something = LessonWorth.new([ @lesson ]).cents(@lesson).positive?
 
     def free? = Cancellations::Rules.free?(@lesson)
 
