@@ -214,7 +214,8 @@ void main() {
     expect(crosses.toSet(), hasLength(crosses.length));
   });
 
-  // TalkBack says it as the page opens; the iPhone starts at its top instead.
+  // TalkBack says it as the page opens, if it is there before the server
+  // answers (not tested here); the iPhone starts at the page's top instead.
   for (final (route, name) in [
     (Routes.studentCard, 'Your card'),
     (Routes.studentFind, 'Find a coach'),

@@ -152,8 +152,9 @@ class HcPageBand extends StatelessWidget {
   }
 }
 
-/// A page's title, which TalkBack also says as the page opens. VoiceOver starts
-/// at the top of the page instead, as under Flutter's own AppBar.
+/// A page's title. TalkBack also says it as the page opens, if it is there by
+/// then: one that waits for the server isn't said. VoiceOver starts at the top
+/// of the page instead, as under Flutter's own AppBar.
 class HcPageName extends StatelessWidget {
   const HcPageName({super.key, required this.child});
 
