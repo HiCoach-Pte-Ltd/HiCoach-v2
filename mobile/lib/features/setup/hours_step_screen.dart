@@ -493,7 +493,13 @@ class _DaySheetState extends State<_DaySheet> {
                     IconButton(
                       tooltip: 'Remove these hours',
                       onPressed: () => setState(() => _blocks.remove(b)),
-                      icon: Icon(Symbols.close_rounded, color: c.grey),
+                      icon: Icon(
+                        Symbols.close_rounded,
+                        color: c.grey,
+                        // Which, where a day has two.
+                        semanticLabel:
+                            '${hoursLabel(b.start)} – ${hoursLabel(b.end)}',
+                      ),
                     ),
                   ],
                 ),
