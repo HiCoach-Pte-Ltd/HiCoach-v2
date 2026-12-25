@@ -934,6 +934,52 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # The S$60 was on its way back when the bank turned that refund down. The S$50 the class costs comes out of it (M240).
+  def turned_down(airwallex, time)
+    airwallex.refund_becomes(CardRefund.sole.airwallex_id, "FAILED", failure_reason: "closed")
+    travel_to(time) { CardRefundsJob.perform_now }
+  end
+
+  def assert_the_s60_paid(airwallex, before)
+    2.times { |n| run_job(at("15:1#{n}")) }
+    travel_to(at("15:12")) { CardRefundsJob.perform_now }
+    assert_equal before + 4720, wallet_cents
+    # Taken once, and the S$10 the class didn't cost is back.
+    assert_equal 5000, airwallex.captured.sum(&:last) - airwallex.refunds.values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
+    assert_equal [ 6000 ], airwallex.captured.map(&:last)
+    assert_equal [ 0, 0 ], [ CardRefund.waiting_for_staff.count, UnpaidCharge.owing.where(group_class_place: place).count ]
+  end
+
+  test "the S$60 couldn't go back, then Daniel was right after all: S$50 of it pays for the class, S$10 goes back, and Lisa's card isn't asked" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      taken_early(airwallex, agree: true)
+      run_job(at("09:05"))
+      travel_to(at("09:06")) { CardRefundsJob.perform_now }
+      turned_down(airwallex, at("09:20"))
+      write("coach")
+      assert_equal "Charge it after all: S$50, from the S$60 already taken from Lisa's card", choices["charged"]
+      decide("charged")
+      assert_the_s60_paid(airwallex, before)
+    end
+  end
+
+  test "Daniel is right while the S$60 is on its way back, Lisa's card says no, and then the refund is turned down: S$50 of it pays what she owes" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      taken_early(airwallex, agree: true)
+      run_job(at("09:05"))
+      travel_to(at("09:06")) { CardRefundsJob.perform_now }
+      write("coach")
+      decide("charged")
+      airwallex.decline_with = "insufficient_funds"
+      run_job(at("15:05"))
+      assert_equal 5000, UnpaidCharge.owing.find_by!(group_class_place: place).amount_cents
+      turned_down(airwallex, at("15:06"))
+      assert_the_s60_paid(airwallex, before)
+    end
+  end
+
   %w[WON LOST].each do |result|
     test "her bank decides about the S$60 taken before a S$50 class, then #{result}: staff wait for it, and nobody has the money twice" do
       with_payments do |airwallex|
