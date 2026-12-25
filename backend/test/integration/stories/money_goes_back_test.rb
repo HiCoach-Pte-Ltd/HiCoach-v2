@@ -771,7 +771,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       record_refund
       Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app.", hicoach_paid_cents: CardRefund.sole.amount_cents, by: @staff, now: Time.current)
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
-      assert_equal "S$80 charged to your card, S$40 was settled another way", student_payment
+      assert_equal "S$80 charged to your card, S$40 went back", student_payment
       assert_match(/its refund is made there/, Payments::Chargeback.why_no_refund(CardRefund.sole))
       # The other S$40 is refunded there too.
       refund_in_web_app(4000)
