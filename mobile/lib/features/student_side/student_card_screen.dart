@@ -34,6 +34,7 @@ import 'student_providers.dart';
 /// there is nothing (more) to approve, or another amount.
 const _approvalGone = {
   'nothing_to_approve',
+  'payment_let_go',
   'class_full',
   'class_closed',
   'amount_changed',
