@@ -28,8 +28,8 @@ module Web
       @approve = flash[:package_approve].present? || params[:approve] == "1"
       chosen = flash[:package_auto_renew] || text_param(:auto_renew).presence
       @auto_renew = chosen ? chosen != "0" : @page.auto_renew_starts_on?
-      # Pay was pressed with credit of the package left: the buy box asks "Buy another?".
-      @asking = flash[:package_another].present? && @page.have_some?
+      # Pay was pressed with credit of the package left, or on a page older than their last purchase: the buy box asks "Buy another?".
+      @asking = flash[:package_another].present? && @page.ask_another?
       # For the bank's approval step, as Pay was sent it.
       @have = flash[:package_have] || text_param(:have_minutes)
       @latest = flash[:package_latest] || text_param(:latest_purchase)
