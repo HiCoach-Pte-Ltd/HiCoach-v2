@@ -556,6 +556,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   160. M269 (money): does "Approve and send" send a failed payout again to a bank account that the coach hasn't changed? Recommended: no, it waits; "Send again now" stays. Not built.
   161. M270 (money): the student reports rain, the coach says no, and staff believe the student: what goes back? Recommended: money to the card for the time not played, off the coach, as the button does today. Not decided.
   162. M271 (money): a student gave up credit by closing, and staff remove the coach later: does the money for those hours go back too? Recommended: yes, as today. Nothing to build.
+  163. M272 (money): a code for "the first lesson only" on a weekly lesson whose first lesson credit pays in full: refused, so the student keeps it? Recommended: yes. Not built.
+  164. M273 (money): may staff accept a bank's question about a package and give part back at Airwallex? Recommended: no, always answer the bank. Not built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
