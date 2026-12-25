@@ -1182,6 +1182,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
         waits = "S$36 goes back to your card once the bank has finished looking into this payment."
         assert_equal "HiCoach looked into it. #{waits}", page("student", viewer: users(:marcus), on: marcuss, time: t("2026-12-17 12:15")).line
         assert_equal "Paid monthly, S$36 goes back once the bank has finished looking into this payment", Student::PaymentLine.new(marcuss.reload, users(:marcus)).call
+        # Another parent reads nothing about Marcus's bank (P57).
+        assert_equal "Paid monthly, S$36 isn't sent back yet", Student::PaymentLine.new(marcuss, users(:priya)).call
         # A month's refund isn't tied to its class, so its own notice comes too.
         assert_equal 1, told("refund_failed").size
         bank_says(airwallex, month, ends, month.amount_cents, t("2026-12-17 13:00"))

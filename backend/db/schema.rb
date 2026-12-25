@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -230,6 +230,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_121500) do
     t.uuid "group_class_place_id"
     t.datetime "taken_early_at"
     t.integer "surcharge_cents"
+    t.integer "agreed_surcharge_cents"
+    t.integer "agreed_surcharge_km"
     t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
     t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
