@@ -83,7 +83,8 @@ def wait(page, ms=2500):
 def device(browser, name, **more):
     """A phone or tablet, so the app draws itself as it does there (no ring around the first button)."""
     kind = 'Pixel 7' if name.startswith('android') else 'iPhone 15'
-    return browser.new_context(user_agent=DEVICES[kind]['user_agent'], has_touch=True, **more)
+    # On Singapore time, as a phone here is: elsewhere the app adds "Times are Singapore time."
+    return browser.new_context(user_agent=DEVICES[kind]['user_agent'], has_touch=True, timezone_id='Asia/Singapore', **more)
 
 
 def open_app(context, url):

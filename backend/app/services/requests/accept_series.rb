@@ -144,8 +144,8 @@ module Requests
       occurrences.between(@now, last.in_time_zone).select do |week|
         next false if week.status == "skipped"
 
-        holder = checker.holder(week.starts_at, week.ends_at)
-        raise Refused.new("held_by_series", Copy.held_by_series(holder)) if holder && week.starts_at >= for_good_from
+        holder, held = checker.held(week.starts_at, week.ends_at)
+        raise Refused.new("held_by_series", Copy.held_every_week(holder, held.starts_at)) if holder && week.starts_at >= for_good_from
         holder
       end
     end

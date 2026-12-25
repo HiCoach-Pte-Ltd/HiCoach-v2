@@ -131,6 +131,24 @@ module Requests
       assert_equal 2, book(t("2026-12-14 17:00"), t("2026-12-21 17:00"), by: :alex).lessons.size, "not weekly: a lesson each"
     end
 
+    test "the week another weekly lesson left free can be booked once, not every week" do
+      series = book(t("2026-12-16 07:00"), repeat: true).series.sole
+      AcceptSeries.new(coach, series, now: now + 1.hour).call
+      series.lessons.find_by!(starts_at: t("2026-12-16 07:00")).update_columns(status: "cancelled")
+      later = now + 2.hours
+
+      assert_no_difference -> { RecurringSeries.count + Notification.where(kind: "series_requested").count } do
+        assert_equal "book_weekly_taken", refusal(t("2026-12-16 07:00"), repeat: true, at: later).code, "their own weekly lesson"
+        assert_equal "book_weekly_taken", refusal(t("2026-12-16 07:30"), repeat: true, at: later, by: :alex).code, "somebody else's, sharing half an hour"
+        assert_equal "book_weekly_taken", refusal(t("2026-12-13 09:00"), t("2026-12-16 07:00"), repeat: true, at: later, by: :alex).code, "one of two times"
+      end
+      assert_equal 1, book(t("2026-12-16 08:00"), repeat: true, at: later, by: :alex).series.size, "beside it"
+
+      once = book(t("2026-12-16 07:00"), at: later).lessons.sole
+      AcceptBooking.new(coach, once, now: later).call
+      assert_equal "confirmed", once.reload.status
+    end
+
     test "a time that is taken, in a holiday, off the half hour or outside the weekly hours isn't offered" do
       [ t("2026-12-13 08:00"), t("2026-12-24 17:00"), t("2026-12-13 09:15"), t("2026-12-18 09:00"), t("2026-12-12 08:00") ].each do |time|
         assert_equal "slot_not_offered", refusal(time).code, time.to_s

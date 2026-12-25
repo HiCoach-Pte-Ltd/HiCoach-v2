@@ -141,7 +141,7 @@ module Push
       end
 
       # The coach reported that weather stopped play: the lesson page's "Weather stopped play at 9:20 am: 30
-      # min played. 30 min of credit comes back for booked or new lessons with Daniel."
+      # min played. S$80 is charged to your card when the lesson ends. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
         waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
@@ -149,6 +149,7 @@ module Push
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
+            Student::LessonPage.new(@lesson, user, now: Time.current).stopped_charge,
             ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?),
             ("#{Copy.credits(waiting).upcase_first} comes#{' too' if back.positive?}#{Credits::AfterPayment.once_paid(@lesson, now: Time.current)}." if waiting.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
@@ -163,7 +164,7 @@ module Push
         else "#{coach_first} didn't answer the weather report for #{lesson} in time, so it is accepted."
         end
         page = Student::LessonPage.new(@lesson, user, now: Time.current)
-        [ "Weather report accepted", [ said, page.weather_line || page.intro ].compact.join(" "), "/my/lessons/#{@lesson.id}" ]
+        [ "Weather report accepted", [ said, page.weather_line(charge: true) || page.intro ].compact.join(" "), "/my/lessons/#{@lesson.id}" ]
       end
 
       def weather_report_declined

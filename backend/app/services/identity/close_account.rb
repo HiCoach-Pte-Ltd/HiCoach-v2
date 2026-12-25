@@ -144,6 +144,7 @@ module Identity
         if @ends_credit && lines.any? && seen(lines) != credit
           refuse("close_credit_changed", "Your unused credit has changed. Read what becomes of it, then type #{WORD} again.")
         end
+        @ended_credit = student_side.ended if @ends_credit
         true
       end
       { notice: NOTICE }
@@ -199,7 +200,7 @@ module Identity
       return false unless closed
 
       # Closed already, so a queue that can't take the email must not turn it into an error.
-      self.class.attempt(@user, email: "closed") { AccountClosedMailer.closed(@user, @now).deliver_later } if email
+      self.class.attempt(@user, email: "closed") { AccountClosedMailer.closed(@user, @now, @ended_credit).deliver_later } if email
       delete_outside
       # Open chat connections are cut, and what was still waiting for an answer is closed free
       # (SwitchedOff::Close): requests, links, waiting-list places, and anything booked in this very
