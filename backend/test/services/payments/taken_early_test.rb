@@ -1625,6 +1625,54 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, in_wallet
   end
 
+  # A lesson of 3 hours. An hour of a package pays S$76.37 of it, and HiCoach covers what the card owes, less HiCoach's own code.
+  def credit_pays_an_hour(at:, percent_off: nil)
+    travel_to t(START) - 5.days
+    daniel.coach_earnings.delete_all
+    lesson(promo_code: percent_off && PromoCode.create!(code: "HICOACH", percent_off: percent_off))
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.approve(intent)
+    lesson.reload.update!(ends_at: lesson.starts_at + 3.hours)
+    buy_an_hour if at == :booked
+    travel_to lesson.ends_at + 1.minute
+    lesson.reload.update!(status: "completed")
+    charge = Payments::Unpaid.record(lesson, CardPayment.find_by!(intent_id: intent), now: Time.current)
+    buy_an_hour if at == :owed
+    Payments::Unpaid.cover(charge.reload, by: approver, now: Time.current)
+    buy_an_hour if at == :covered
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    2.times { jobs }
+    @bank.captured << [ intent, lesson.card_payments.sole.charged_cents ]
+  end
+
+  def buy_an_hour
+    package = Package.create!(coach_profile: daniel, sport: lesson.sport, hours: 2, price_cents: 16_000, payout: "per_lesson", expiry_weeks: 12)
+    purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: lesson.sport, payer: sarah, fee: lesson.fee, hours: 2, price_cents: 16_000,
+                                       charged_cents: 16_000, payout: "per_lesson", expiry_weeks: 12, status: "paid", paid_at: Time.current, intent_id: "int_package")
+    batch = purchase.create_credit_batch!(payer: sarah, coach_profile: daniel, sport: lesson.sport, source: "package", minutes: 60,
+                                          added_at: Time.current, expires_on: Date.new(2030, 1, 1))
+    Credits::TopUp.call(batch)
+    Packages::PayOwed.call(purchase, now: Time.current)
+  end
+
+  # What the credit paid him stays his, as in any lesson given back, and the hour is Sarah's again. Bought after HiCoach had
+  # paid him, credit pays nothing of the lesson. What HiCoach paid for its own code stays his too, as without the cover.
+  { "when it was booked" => [ :booked, nil, 7637, 60, 8000 ], "while it was owed" => [ :owed, nil, 7637, 60, 8000 ],
+    "only after HiCoach had paid him" => [ :covered, nil, 0, 0, 8000 ],
+    "when it was booked, with 20% off by HiCoach's code" => [ :booked, 20, 7637 + 3085, 60, 6400 ],
+    "while it was owed, with 20% off by HiCoach's code" => [ :owed, 20, 7637 + 3085, 60, 6400 ] }.each do |bought, (at, percent_off, his, back, card)|
+    test "credit bought #{bought}, and the whole lesson goes back: nothing of what HiCoach covered is left" do
+      credit_pays_an_hour(at: at, percent_off: percent_off)
+      cover = expected(lesson.reload.unpaid_charge.amount_cents)
+      assert_equal his + cover, in_wallet
+      give_all_back(minutes: 180)
+      assert_equal [ his, card ], [ in_wallet, CardRefund.sum(:amount_cents) ]
+      assert_equal back, CreditBatch.where(lesson: lesson, source: "decision").sum(:minutes)
+      assert_includes coach_told, "The other #{Copy.money(cover - card)} HiCoach paid you for it comes off your wallet too."
+    end
+  end
+
   test "only an hour of it goes back: S$80 comes off, and he keeps the S$73.24" do
     covered_then_part_paid
     give_all_back(minutes: 60)
