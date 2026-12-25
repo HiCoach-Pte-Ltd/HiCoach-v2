@@ -33,8 +33,8 @@ module Identity
       assert_no_enqueued_emails do
         assert_equal({ emailed: 0, closed: 0 }, run_at(now + 1.day))
         assert_equal({ emailed: 0, closed: 0 }, run_at(closing_day - 1.minute))
+        assert_equal({ emailed: 0, closed: 1 }, run_at(closing_day))
       end
-      assert_equal({ emailed: 0, closed: 1 }, run_at(closing_day))
       assert_equal closing_day, sarah.reload.closed_at
       assert Inactive.closed?(sarah)
       assert_equal({ emailed: 0, closed: 0 }, run_at(closing_day + 1.day))
