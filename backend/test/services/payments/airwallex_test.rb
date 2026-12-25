@@ -478,8 +478,17 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal [ [ "tfr_1", "PAID", "req-1", "ben_1", 7612, "HiCoach payout", t("2026-12-15 11:02") ] ], @gateway.payouts_made(from: t("2026-12-14 00:00")).map(&:deconstruct)
     assert_equal "/api/v1/transfers?from_created_at=2026-12-13T16:00:00Z&page_size=1000&page=a+b", @requests.last.path
 
-    @replies.push(reply(200, []))
-    assert_raises(Payments::Unavailable) { @gateway.payments_made(from: t("2026-12-14 00:00")) }
+    back = { id: "rfd_1", status: "ACCEPTED", request_id: "req-2", payment_intent_id: "int_9", amount: 30, created_at: "2026-12-15T03:02:00+0000" }
+    @replies.push(reply(200, has_more: true, items: [ back ]), reply(200, has_more: false, items: [ back.merge(id: "rfd_2", request_id: nil) ]))
+    first, second = @gateway.refunds_made(from: t("2026-12-14 00:00"))
+    assert_equal [ "rfd_1", "done", "req-2", 3000, t("2026-12-15 11:02"), "int_9" ], [ first.refund.id, first.refund.status, first.request_id, first.amount_cents, first.made_at, first.intent_id ]
+    assert_equal [ "rfd_2", nil ], [ second.refund.id, second.request_id ]
+    assert_equal "/api/v1/pa/refunds?from_created_at=2026-12-13T16:00:00Z&page_size=100&page_num=1", @requests.last.path
+
+    %i[payments_made refunds_made].each do |list|
+      @replies.push(reply(200, []))
+      assert_raises(Payments::Unavailable) { @gateway.public_send(list, from: t("2026-12-14 00:00")) }
+    end
   end
 
   test "a full page that doesn't say whether more follow is no whole list" do
