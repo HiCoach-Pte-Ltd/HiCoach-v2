@@ -53,6 +53,20 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     post CARD, params: { intent_id: intent_id }, headers: headers, as: :json
   end
 
+  # Presses Pay now, and runs the block (another screen's press) while this one's payment is being made at Airwallex.
+  def pay_now_while(fake, &other)
+    make = fake.method(:create_payment)
+    made = lambda do |**what|
+      if (press = other)
+        other = nil
+        travel 1.second
+        press.call
+      end
+      make.call(**what)
+    end
+    fake.stub(:create_payment, made) { post "#{CARD}/pay", headers: auth(:lisa) }
+  end
+
   # Everything a card request can change: saved cards, payments, what is owed, earnings and who was told.
   def money
     [ PaymentCard.order(:id).pluck(:user_id, :consent_id, :status), CardPayment.order(:id).pluck(:lesson_id, :status, :amount_cents),
@@ -344,6 +358,32 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       2.times { post "#{CARD}/pay", headers: auth(:lisa) }
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert owed.reload.paid_at
+    end
+  end
+
+  test "Pay now on two screens at once: the one that gives way doesn't say that it wasn't paid, and the card is charged once" do
+    give_card(lisa)
+    owed = owed_lesson
+    with_payments do |fake|
+      # The other press lets this one's payment go, and hasn't its own answer yet.
+      pay_now_while(fake) { Payments::ReleaseHold.new(CardPayment.open.sole, now: Time.current, set_aside: true).call }
+      assert_response :conflict
+      assert_equal [ "payment_let_go", "That payment may or may not have gone through. Look at Your card in a minute before you try again." ], error
+      assert_equal "S$80 paid. Thank you.", Student::CardPage.pay(lisa, now: Time.current).notice
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert owed.reload.paid?
+    end
+  end
+
+  test "Pay now on two screens at once with a card that is declined: both say so" do
+    give_card(lisa)
+    owed = owed_lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      other = nil
+      pay_now_while(fake) { other = Student::CardPage.pay(User.find(lisa.id), now: Time.current) }
+      assert_equal %w[payment_not_taken payment_not_taken], [ error.first, other.refusal ]
+      assert_not owed.reload.paid?
     end
   end
 
