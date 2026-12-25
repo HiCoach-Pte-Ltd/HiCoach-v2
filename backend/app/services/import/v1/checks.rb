@@ -23,7 +23,8 @@ module Import
     # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
     # behind, what v1 had taken for lessons it left behind, credit below zero, WhatsApp numbers to ask about, coaches with
     # two lessons at once, card lessons v1 had no price for, and the lessons whose money staff look at: under way at
-    # the move, or with no telling whether v1 was paid (Joshua, 24 Dec 2026, M114 and M115), by id and price.
+    # the move, or with no telling whether v1 was paid (Joshua, 24 Dec 2026, M114 and M115), by id and price; and how many
+    # finished lessons v1 was never paid for, with the total (Q90).
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -53,6 +54,12 @@ module Import
       CANT_TELL = <<~SQL.freeze
         SELECT id FROM bookings WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND (is_refund OR wait_refund
           OR (status = 'cancelled' AND payment_type <> 'card' AND btrim(coalesce(refund_amount, '')) !~* '^no credits$|hour|minute'))
+      SQL
+      # What v1 asked for each finished lesson, and whether a payment for it failed.
+      FINISHED = <<~SQL.freeze
+        SELECT id, greatest(round(coalesce(sub_total, 0) * 100), 0)::bigint AS cents,
+               EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = bookings.id AND p.status = 'failed') AS failed
+        FROM bookings WHERE status = 'completed' AND deleted_at IS NULL
       SQL
       # Lessons that v1 never finished, and requests that the coach never answered.
       STILL_OPEN = "SELECT id, round(coalesce(sub_total, 0) * 100)::bigint AS cents FROM bookings WHERE status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending') ORDER BY start_at, id".freeze
@@ -214,6 +221,7 @@ module Import
         no_price
         under_way
         cant_tell
+        not_paid
         start_jobs_by
       end
 
@@ -315,6 +323,18 @@ module Import
         lessons = all.where("lessons.ends_at >= ?", @now - Waivable::WAIVABLE_FOR).order(:id).to_a
         @lines << "note  moved lessons whose payment in v1 can't be told: #{all.count}, of them #{lessons.size} that ended in the last 2 weeks or are to come"
         @lines << "    v2 lesson ids: #{lessons.map { "#{_1.id} (#{Copy.money(_1.price_cents)})" }.join(', ')}" if lessons.any?
+      end
+
+      # The lessons that read "Not paid in the old app", with what v1 asked for them. Their names are in the admin panel, not
+      # here: Google keeps what the check prints. A lesson v1 had no price for reads so too, though nobody owes for it.
+      def not_paid
+        moved = V1Import.where(v1_table: "bookings", v2_table: "lessons", v2_id: Lesson.not_paid_in_old_app.select(:id)).pluck(:v1_id, :v2_id).to_h
+        free, owed = Source.rows(FINISHED).select { moved.key?(_1["id"]) }.partition { _1["cents"].to_i.zero? }
+        failed = owed.count { [ true, "t" ].include?(_1["failed"]) }
+        @lines << "note  finished lessons that weren't paid in v1: #{owed.size}, #{Copy.money(owed.sum { _1['cents'].to_i })} in all " \
+                  "(a payment failed: #{failed}, no payment recorded: #{owed.size - failed}). HiCoach charges nothing for them"
+        @lines << "    who, which coach, when and how much: /admin/lessons?view=not_paid_in_old_app in the admin panel" if owed.any?
+        @lines << "    v2 lesson ids on that list with no price in v1, so nothing to settle: #{free.map { moved[_1['id']] }.sort.join(', ')}" if free.any?
       end
 
       def moved_to_come
