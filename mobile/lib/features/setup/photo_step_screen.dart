@@ -23,7 +23,7 @@ import 'setup_scaffold.dart';
 /// over still counts as 60 seconds, as phones round.
 const maxVideoLength = Duration(milliseconds: 60500);
 
-/// Step 3, the photo and showcase video: students see them first. The photo
+/// The photo and showcase video step: students see them first. The photo
 /// is cropped square here; each file goes straight to HiCoach's storage and
 /// shows at once. A new one replaces the old.
 class PhotoStepScreen extends ConsumerStatefulWidget {
