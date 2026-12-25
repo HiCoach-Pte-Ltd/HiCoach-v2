@@ -243,7 +243,7 @@ module Packages
         @code.update!(stopped_at: Time.current)
         page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
         assert_equal [ "SUMMER", nil ], [ page.promo_code, page.promo_refusal ]
-        assert_includes page.approve_line, "S$915 is taken from your card once you have."
+        assert_includes page.approve_line, "S$915 (S$40 off with SUMMER) is taken from your card once you have."
 
         setup = buy("SUMMER").start
         assert_equal [ 91_500, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses ]

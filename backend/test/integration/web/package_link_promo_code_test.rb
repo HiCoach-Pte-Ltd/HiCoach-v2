@@ -237,7 +237,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_equal 1, promo.uses.counted.count
       promo.update!(stopped_at: Time.current)
       follow_redirect!
-      assert_includes response.body, "Your bank wants you to approve this payment. S$915 is taken from your card once you have."
+      assert_includes response.body, "Your bank wants you to approve this payment. S$915 (S$40 off with SUMMER) is taken from your card once you have."
       assert_select "#pay-start[data-promo-code=SUMMER]"
       assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
 
@@ -247,7 +247,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
 
       # She loads the page again while the bank's form is open: the same price, and the form opens for it again.
       get "#{path}?approve=1&promo_code=SUMMER"
-      assert_includes response.body, "S$915 is taken from your card once you have."
+      assert_includes response.body, "S$915 (S$40 off with SUMMER) is taken from your card once you have."
       assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
       post "#{path}/setup", params: { promo_code: "SUMMER", auto_renew: "1" }, as: :json
       assert_response :ok

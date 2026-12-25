@@ -102,6 +102,34 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Until 26 Dec 2026 each of these said "All of its credit has been used."
+  test "credit that no lesson used says why it is gone: the bank took it back, the coach was removed, or its last day passed" do
+    said = -> { get path; css_select("main").text.squish }
+    at_sample_time do
+      sign_in
+      post "#{path}/buy"
+      purchase = purchases.sole
+      purchase.update!(charged_cents: 95_500, intent_id: "int_1")
+      dispute = CardDispute.create!(airwallex_id: "dst_1", package_purchase: purchase, amount_cents: 95_500, stage: "CHARGEBACK",
+                                    status: "REQUIRES_RESPONSE", opened_at: Time.current)
+      Packages::Chargeback.settle(purchase.reload, now: Time.current)
+      assert_includes said.call, "Daniel has been told. 3 h of tennis credit is kept for your coming lessons. Your 10 h of unused credit can't be booked: your bank took back the payment for the package."
+      dispute.update!(status: "WON")
+      Packages::Chargeback.settle(purchase.reload, now: Time.current)
+      assert_includes said.call, "You now have 10 h of tennis credit."
+    end
+    travel_to(t("2027-12-12 08:45")) do
+      sign_in
+      assert_includes said.call, "Daniel has been told. The 10 h you didn't use expired on 11 Dec."
+    end
+    travel_to(t("2027-01-05 08:45")) do
+      StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+      Admin::CoachRemovals.remove(coach, reason: "Left Singapore", by: users(:nina), now: Time.current)
+      sign_in
+      assert_includes said.call, "The 10 h you didn't use can't be booked any more. What goes back to you for it is in Account, under Payments."
+    end
+  end
+
   # Joshua, 20 Dec 2026: "make them feel like they are getting a deal by doing strike offs".
   test "a package priced as a discount shows the rate's price crossed out, the price and the saving" do
     @package.update!(discount_percent: 15, price_cents: 68_000)

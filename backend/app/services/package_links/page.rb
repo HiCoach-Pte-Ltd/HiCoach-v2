@@ -380,7 +380,8 @@ module PackageLinks
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
+      price = quote.code ? Copy.promo_price(quote.due_cents, quote.off_cents, quote.code.code) : Copy.money(quote.due_cents)
+      "Your bank wants you to approve this payment. #{price} is taken from your card once you have."
     end
 
     private
@@ -420,14 +421,29 @@ module PackageLinks
     def credit_line
       balance = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: purchase.sport_id, now: @now)
       kept = Copy.duration(kept_minutes) if kept_minutes.positive?
-      unless balance.none?
-        part = "#{Copy.duration(balance.expiring_minutes)} of it" if balance.expiring_minutes < balance.minutes
-        return [ "You now have #{Copy.duration(balance.minutes)} of #{sport_name.downcase} credit.",
-                 "#{part || 'It'} expires on #{Credits.expiry_day(balance.expires_on, @now)}.",
-                 ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ")
+      if balance.none?
+        kept_line = "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." if kept
+        return [ kept_line, gone_line ].compact.join(" ").presence || "All of its credit has been used."
       end
 
-      kept ? "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." : "All of its credit has been used."
+      part = "#{Copy.duration(balance.expiring_minutes)} of it" if balance.expiring_minutes < balance.minutes
+      [ "You now have #{Copy.duration(balance.minutes)} of #{sport_name.downcase} credit.",
+        "#{part || 'It'} expires on #{Credits.expiry_day(balance.expires_on, @now)}.",
+        ("Another #{kept} is kept for your coming lessons." if kept), gone_line ].compact.join(" ")
+    end
+
+    # Why credit of this purchase that no lesson used is gone: taken back by the bank (Packages::Chargeback), paid back
+    # because the coach was removed (Packages::PayBack; Payments says how far that is), or past its last day. Else nil.
+    def gone_line
+      batch = purchase.credit_batch or return
+      gone, left = batch.paid_back_minutes, batch.left_minutes
+      if gone.positive? && purchase.card_disputes.any? { Packages::Chargeback.taking?(_1) }
+        "Your #{Copy.duration(gone)} of unused credit can't be booked: your bank took back the payment for the package."
+      elsif gone.positive?
+        "The #{Copy.duration(gone)} you didn't use can't be booked any more. What goes back to you for it is in Account, under Payments."
+      elsif left.positive? && batch.expires_on < Credits.today(@now)
+        "The #{Copy.duration(left)} you didn't use expired on #{Credits.expiry_day(batch.expires_on, @now)}."
+      end
     end
 
     # The credit reserved for lessons still to come, booked or asked for.
