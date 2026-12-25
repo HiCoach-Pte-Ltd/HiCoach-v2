@@ -1430,7 +1430,7 @@ module Disagreements
         Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         notice = Notification.where(kind: "student_refund_failed").sole
-        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah Koh on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
+        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
                                                                 "HiCoach sorts that out. Nothing more comes off your wallet for it." ],
                      [ notice.user, notice.title, notice.body ]
         assert_equal before, wallet.call

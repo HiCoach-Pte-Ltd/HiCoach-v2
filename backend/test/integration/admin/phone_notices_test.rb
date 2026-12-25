@@ -35,7 +35,7 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
                    [ "iPhone", "2.0.0 (41)", "Allowed", "Sat 12 Dec 2026, 8:00 am" ] ], cells("#phones")
     assert_equal [ [ "Sat 12 Dec 2026, 8:50 am", "Rain in the last hour", "Rain near Farrer Park Tennis Centre in the last hourBefore your 9:00 am lesson with Marcus Tan.",
                      "Failed404 UNREGISTERED Requested entity was not found. That phone is no longer signed in." ],
-                   [ "Sat 12 Dec 2026, 8:45 am", "Booking requestAlarm", "Booking requestPriya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.",
+                   [ "Sat 12 Dec 2026, 8:45 am", "Booking requestAlarm", "Booking requestPriya asked for a lesson on Tue 15 Dec, 6:00 pm.",
                      "Sentprojects/fake/messages/1" ] ],
                  cells("#pushes")
     assert_not_includes response.body, iphone.token

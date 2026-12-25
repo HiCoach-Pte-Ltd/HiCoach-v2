@@ -42,11 +42,11 @@ module Push
 
       # A lesson, or weekly lessons, cancelled because an account was switched off (SwitchedOff::Close).
       # Never pushed: only the list of notices shows it. Like SwitchedOff::LINE, it never says whose
-      # account: "HiCoach cancelled the lesson with Marcus Tan on Sat 19 Dec, 9:00 am. Nothing is charged."
+      # account: "HiCoach cancelled the lesson with Marcus on Sat 19 Dec, 9:00 am. Nothing is charged."
       # line: what became of the payer's money that was taken early for a weekly lesson.
       def lesson_cancelled_account_off
         weekly = @data["weekly"] == true
-        what = if coach? then "the #{weekly ? 'weekly lessons' : 'lesson'} with #{@data.fetch('learner_name')}"
+        what = if coach? then "the #{weekly ? 'weekly lessons' : 'lesson'} with #{short(@data.fetch('learner_name'))}"
         else "#{whose} #{weekly ? 'weekly lessons' : 'lesson'} with #{Copy.first_name(@data.fetch('coach_name'))}"
         end
         starts = at("starts_at")
