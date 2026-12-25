@@ -405,6 +405,12 @@ module Packages
       if hold.status == "held"
         Buy.settle(purchase, now: @now)
         return if purchase.reload.paid?
+
+        # Staff turned renewals off while the card was asked (Buy.take): the card said yes.
+        if purchase.failure_code == NOT_FINISHED
+          @purchase.update!(auto_renew: false)
+          return stop(NOT_FINISHED)
+        end
       end
       return needs_approval(purchase) if hold.status == "needs_action"
 

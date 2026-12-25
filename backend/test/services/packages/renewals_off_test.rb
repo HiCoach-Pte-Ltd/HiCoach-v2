@@ -207,6 +207,24 @@ module Packages
       end
     end
 
+    test "turned off in the seconds while Sarah's card is asked: the hold goes, and nobody says that the card was declined" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        off = -> { turn_off }
+        fake.define_singleton_method(:confirm_hold) { |*args, **options| super(*args, **options).tap { off.call } }
+        book(5, 5)
+        assert_empty fake.captured
+        assert_equal [ purchase.reload.renewal.intent_id ], fake.released
+        2.times do
+          travel 1.hour
+          PackageCreditsJob.perform_now
+        end
+        assert_equal [ "package_renewal_stopped" ], notices.pluck(:kind) - [ "package_renews_soon" ]
+        assert_match "nothing was charged", bodies.last
+        assert_not purchase.reload.auto_renew
+      end
+    end
+
     test "told that it doesn't renew, then turned on by its buyer: they are told the price before it is charged" do
       with_payments do |fake|
         purchase = buy(fake, auto_renew: false)
