@@ -87,6 +87,12 @@ module Student
       assert_not credit.call
       daniel.user.update!(closed_at: Time.current)
       assert_empty Coach::CloseAccount.for_staff(now: Time.current)[:credit]
+      # The coach's page offers no "Remove this coach", which would pay Sarah back: she isn't waiting for it. Marcus is.
+      assert Admin::CoachRemovals.nobody_to_remove?(daniel.reload, now: Time.current)
+      travel 1.minute
+      late = buy(payer: users(:marcus)).tap { _1.update!(intent_id: "int_late") }
+      assert_not Admin::CoachRemovals.nobody_to_remove?(daniel, now: Time.current)
+      late.credit_batch.destroy!
       after_last_day(purchase)
       Packages::Earn.expired(now: Time.current)
       assert_equal [ purchase.coach_cents ], expired(purchase)
