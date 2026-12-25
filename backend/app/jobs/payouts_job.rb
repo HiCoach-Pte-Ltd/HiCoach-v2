@@ -13,9 +13,7 @@ class PayoutsJob < ApplicationJob
   include KeepsFailures
 
   queue_as :default
-  # A run can take longer than the 5 minutes to the next. duration: a run that died keeps the others off for this long,
-  # and up to 10 minutes more, until the queue next clears old locks.
-  limits_concurrency to: 1, key: "payouts", duration: 15.minutes, on_conflict: :discard
+  limits_concurrency(**ONE_RUN, key: "payouts")
 
   # A new payout is left to its own SendPayoutJob for this long.
   LEFT_TO_ITS_JOB = 2.minutes

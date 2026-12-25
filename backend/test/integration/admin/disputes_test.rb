@@ -132,6 +132,9 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
     get admin_disputes_path
     assert_select "form[action=?] button", no_refund_admin_dispute_path(dispute), text: "No refund was made"
+    assert_equal "No refund was made to Sarah Koh for the enquiry about S$80? Look in Airwallex's web app first. Then this doesn't count as waiting any more. " \
+                 "A refund made later can still be recorded. If the coach is removed, HiCoach asks again before the last payout.",
+                 css_select("form[action='#{no_refund_admin_dispute_path(dispute)}']").sole["data-ask"]
     post no_refund_admin_dispute_path(dispute)
     assert_equal "Noted. This doesn't count as waiting any more.", flash[:notice]
     get admin_disputes_path

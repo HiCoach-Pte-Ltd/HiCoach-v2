@@ -28,15 +28,28 @@ class _CancelInstead {
 
 /// "When did weather stop play?": the times the API offers, what the chosen
 /// one would do in the API's own lines, then "Weather stop at 9:20 am" and
-/// "Go back". Before the lesson starts its title is "Weather cancellation", like
-/// the button that opens it, and it offers "Cancel for weather", which opens
-/// the cancel sheet with Weather chosen. Answers the lesson as it now stands
-/// once reported (already shown on the lesson screen, with Schedule and Home
-/// read again), or null when nothing was reported.
+/// "Go back". Before the lesson starts, once weather can cancel it, the cancel
+/// sheet opens at once with Weather chosen; until then this sheet, titled
+/// "Weather cancellation" like the button that opens it, says when it can.
+/// Answers the lesson as it now stands once reported (already shown on the
+/// lesson screen, with Schedule and Home read again), or null when nothing was
+/// reported.
 Future<LessonDetails?> showWeatherSheet(
   BuildContext context,
   LessonDetails details,
 ) async {
+  final now = ProviderScope.containerOf(context).read(clockProvider)();
+  final reasons = details.cancel?.reasonsFor(SeriesScope.thisLesson.wire);
+  if (now.isBefore(details.card.startsAt) &&
+      (reasons?.contains('weather') ?? false)) {
+    return showCancelSheet(
+      context,
+      details,
+      SeriesScope.thisLesson,
+      reason: 'weather',
+    );
+  }
+  // An older page of a lesson can still get "Cancel for weather" here.
   final result = await showLessonSheet<Object>(
     context,
     (_) => _WeatherSheet(details: details),
