@@ -1124,7 +1124,7 @@ Still open, and on the page where you tap:
 - **M265. Too much sent back by mistake for a place in a group class.** You said yes to this for a lesson (M140). For a place in a class nothing is built yet. Lisa paid S$30 for hers. Staff send back S$30 where they meant S$15. It can't be
   undone, and the coach's wallet pays all S$30. Shall HiCoach make up the S$15 to the coach? Recommended: yes, the same as for a lesson, because the mistake was HiCoach's. Built, and it waits for your yes (#2006). Until then staff write
   to you each time.
-- **M267. "Settled" on the wrong line.** A bank takes S$10 of Lisa's that paid for nothing. It is on the Unpaid page until staff have given it back and press "Settled". A tired helper presses it beside Lisa's name and
+- **M267. "Settled" on the wrong line.** S$10 was taken from Lisa's card and pays for nothing. It is on the Unpaid page until staff have given it back and press "Settled". A tired helper presses it beside Lisa's name and
   meant Sarah's. Today nothing brings it back: Lisa's S$10 leaves the list, and only the payments on her own page still tell of it. Recommended: yes, somebody who approves payouts may take it back, under "Settled by hand" at the end of the
   page. No money moves, Lisa's S$10 is on the list again, and the Staff page keeps who did what. Not once her bank has asked about the payment: then staff tell you. Built, and waits for your yes (#2046).
 - **M268. The wrong person marked as paid, or the wrong class as held.** "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach" and "It was held" can't be undone, and the student or the coach is told at once. The handbook
