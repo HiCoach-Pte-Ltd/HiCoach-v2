@@ -149,7 +149,7 @@ module Payments
       else return 0
       end
       # One settled before the first was recorded wasn't waiting for it.
-      since = paid.card_disputes.filter_map(&:refund_recorded_at).min
+      since = first_recorded_at(paid)
       all = all.reject { since && _1.settled_at && _1.settled_at < since }.sort_by { [ _1.settled_at ? 0 : 1, _1.created_at, _1.id ] }
       all.take_while { _1 != refund }.each { left -= [ left, _1.amount_cents ].min }
       [ left, refund.amount_cents ].min
@@ -250,12 +250,17 @@ module Payments
       asked = payment.card_disputes.select { _1.refunded_cents.positive? }
       return 0 if asked.empty?
 
-      # The first recording: refund_recorded_at is the last.
-      since = asked.map { _1.refunds_recorded.first.first }.min
+      since = first_recorded_at(payment)
       gave = payment.earned_refunds.select { _1.failed? && !_1.over_class_cost? && (_1.settled_at.nil? || _1.settled_at >= since) }
       [ asked.sum(&:stands_in_cents) - gave.sum(&:amount_cents), 0 ].max
     end
     private_class_method :stood_in_for_held
+
+    # When staff first recorded a refund for a bank's enquiry about it: refund_recorded_at is the last time.
+    def self.first_recorded_at(paid)
+      paid.card_disputes.select { _1.refunded_cents.positive? }.map { _1.refunds_recorded.first.first }.min
+    end
+    private_class_method :first_recorded_at
 
     # What the bank took, and what HiCoach refunded for the enquiries it accepted. Money the bank takes after such an enquiry
     # came is the same money, whichever number Airwallex gives it, so it counts once: but not as far as the bank had asked

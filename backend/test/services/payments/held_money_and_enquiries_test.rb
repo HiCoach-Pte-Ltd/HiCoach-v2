@@ -202,6 +202,7 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
       travel 1.hour
       refunded_for_enquiry(500, asked: 8000)
       assert_equal [ left, held ], [ coach_has, Payments::Chargeback.left_of_held(payment) ]
+      assert_includes why_not(CardRefund.find_by!(amount_cents: 3000)), "#{Copy.money(held)} of the S$30 is still Sarah's, so settle that by hand."
     end
   end
 
