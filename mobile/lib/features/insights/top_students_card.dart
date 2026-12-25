@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -311,7 +312,7 @@ class _PiePainter extends CustomPainter {
             : centre + Offset.fromDirection(middle, radius * 0.68);
         final initial = TextPainter(
           text: TextSpan(
-            text: row.name.isEmpty ? '' : row.name[0].toUpperCase(),
+            text: initialOf(row.name),
             style: HiCoachText.badge.copyWith(fontSize: 14, color: text),
           ),
           textDirection: TextDirection.ltr,

@@ -19,6 +19,13 @@ void main() {
     );
   });
 
+  test('a comma after the first word is left out', () {
+    expect(['Tan, Wei Ming', 'Mrs Lee, Hui Min'].map(shortName), [
+      'Tan',
+      'Mrs Lee',
+    ]);
+  });
+
   test('an emoji in front of a name is passed over', () {
     expect(['👧🏽 Mia', '🎾 Coach Ben', '🎾', '陈伟明'].map(shortName), [
       'Mia',

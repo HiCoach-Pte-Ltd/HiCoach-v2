@@ -104,7 +104,7 @@ class StudentGroupClassLinkTest < ActionDispatch::IntegrationTest
     GroupClasses::Join.new(first, lisa, now: Time.current, child_names: [ "Chloe" ]).call
     get path(series.display_code), params: { week: "2026-12-23" }, headers: auth(:lisa)
     assert_equal later.id, body["id"]
-    [ [ :marcus, "2026-12-23" ], [ :lisa, nil ], [ :lisa, "nonsense" ], [ :lisa, "2026-12-24" ] ].each do |who, week|
+    [ [ :marcus, "2026-12-23" ], [ :lisa, nil ], [ :lisa, "nonsense" ], [ :lisa, "9" * 200 ], [ :lisa, "2026-12-24" ] ].each do |who, week|
       get path(series.display_code), params: { week: week }.compact, headers: auth(who)
       assert_equal first.id, body["id"], "#{who} #{week}"
     end

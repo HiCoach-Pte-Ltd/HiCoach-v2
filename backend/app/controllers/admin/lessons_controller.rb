@@ -51,7 +51,7 @@ module Admin
 
     def day_typed
       Date.iso8601(params[:day].to_s)
-    rescue Date::Error
+    rescue ArgumentError
       nil
     end
 
