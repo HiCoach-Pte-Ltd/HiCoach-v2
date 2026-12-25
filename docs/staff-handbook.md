@@ -496,7 +496,8 @@ They do it themselves, signed in. There is no button for staff.
 3. They type the word it asks for and confirm.
 
 **What they hear.** The screen says what is deleted before they confirm. Payments and lesson records are kept, as
-the law asks. How long for each is in [the retention policy](data-retention.md).
+the law asks. How long for each is in [the retention policy](data-retention.md). Then one email says that the account is
+closed, and to write to hello@hicoach.app if it wasn't them (Q82, waits for Joshua). If somebody writes that, ask Joshua.
 
 **Can't be undone.** A closed account can't be opened again, by them or by you. They can sign in with Google or Apple and
 the same email: that starts a new account with nothing in it. You then find two with that email, and the old one says "Closed".
