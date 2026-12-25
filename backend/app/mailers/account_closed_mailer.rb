@@ -2,9 +2,11 @@
 # them. About security, not a reminder: no link stops it.
 class AccountClosedMailer < ApplicationMailer
   # at: when it was closed. The email can wait hours for the mail server.
-  def closed(user, at)
+  # ended_credit: the unused credit that ended with it (Student::CloseAccount#ended), or nil.
+  def closed(user, at, ended_credit = nil)
     @hi = Copy.hi(user.name)
     @at = Copy.day_time(at)
+    @ended_credit = ended_credit
     mail(to: user.email, subject: "Your HiCoach account was closed")
   end
 

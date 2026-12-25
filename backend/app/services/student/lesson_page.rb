@@ -128,7 +128,7 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked?), book_court_line ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, *(money_lines if booked? || (stopped? && @lesson.ends_at > @now)), book_court_line ].compact.join(" ").presence
       end
     end
 
@@ -339,18 +339,35 @@ module Student
     end
 
     # Weather on this lesson: a report waiting for the coach, the coach's answer, or weather that
-    # stopped play; nil with none. A weather cancellation is said by intro.
-    def weather_line
+    # stopped play; nil with none. A weather cancellation is said by intro. charge: with what it takes (stopped_charge),
+    # for a notice, which has no payment line of its own.
+    def weather_line(charge: false)
       report = @lesson.student_weather_report
       return waiting_weather_line(report) if report&.answerable?
       # The coach can stop the lesson after saying no to an earlier report: what stopped it is what counts.
-      return stopped_line(@lesson.weather_report) if @lesson.weather_report
+      return stopped_line(@lesson.weather_report, charge: charge) if @lesson.weather_report
       # A lesson cancelled after the coach's no (a no-show, say) is charged as its cancellation says, not in full.
       # One HiCoach gave something back for says so under Disagreement.
       return if report&.status != "declined" || @lesson.status == "cancelled" || @lesson.refunded_by_hicoach?
 
       later = report_later_line unless @now < @lesson.starts_at
       [ "#{coach_first_name} said no to the weather report, so #{declined_outcome}.", later ].compact.join(" ")
+    end
+
+    # What a lesson weather stopped takes, for its notices: "S$60 is charged to your card when the lesson ends.", "S$60 was
+    # charged to your card." or "30 min of credit is used and S$40 is charged to your card when the lesson ends." nil unless
+    # the card's part is held or taken: what isn't paid yet is said elsewhere.
+    def stopped_charge
+      return if !Payments.on? || Payments::TakenEarly.paid_line(@lesson)
+
+      payment = Lessons::Payment.new(@lesson, now: @now)
+      taken = CardPayment.taken(@lesson)&.charged_cents
+      return if taken.nil? && payment.card_cents.positive? && !hold_for(payment.card_cents)
+
+      cents = taken || payment.card_cents
+      card = "#{Copy.money(cents)} #{taken ? 'was' : 'is'} charged to #{whose_card} card#{' when the lesson ends' if !taken && @now < @lesson.ends_at}" if cents.positive?
+      credit = "#{Copy.credits(payment.credit_minutes)} is used" if payment.credit_minutes.positive?
+      "#{[ credit, card ].compact.join(' and ')}." if credit || card
     end
 
     # What a "no" to a weather report leaves: before the lesson starts it goes ahead as booked; once it
@@ -682,10 +699,10 @@ module Student
 
     # "Weather stopped play at 10:20 am: 30 min played. 0.5 credits refunded, 3.5 left for booked
     # or new lessons with Daniel."
-    def stopped_line(report)
+    def stopped_line(report, charge: false)
       back = report.rules_credit_back_minutes
       [ "Weather stopped play at #{Copy.time(report.stopped_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
-        (weather_credit(back) if back.positive?) ].compact.join(" ")
+        (stopped_charge if charge), (weather_credit(back) if back.positive?) ].compact.join(" ")
     end
 
     # "1 credit refunded, 10 left for booked or new lessons with Daniel.", or for a lesson that isn't paid (Credits::AfterPayment)
@@ -753,15 +770,17 @@ module Student
     # "S$80 is held on your card, not taken. It is charged when the lesson ends.", on a booked lesson: only once the
     # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold).
     def booked_held_line
-      held = @lesson.card_payments.find(&:held?)
       to_pay = Lessons::Payment.new(@lesson, now: @now).card_cents
-      return unless held && to_pay.positive? && held.amount_cents >= to_pay
+      held = hold_for(to_pay) or return
 
       line = "#{Copy.money(held.amount_cents)} is held on #{whose_card} card, not taken."
       return "#{line} It is charged when the lesson ends." if held.amount_cents == to_pay
 
       "#{line} #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose_card} card."
     end
+
+    # The hold on the card, when it is for no less than the card pays; else nil.
+    def hold_for(to_pay) = (@lesson.card_payments.find(&:held?)&.then { _1 if _1.amount_cents >= to_pay } if to_pay.positive?)
 
     # "S$80 is paid by card.", as the booking page says it (BookingPage#rest_line), while the lesson is too far ahead for
     # its hold. Not for a class, whose price depends on how many join, nor for someone whose card is never asked,

@@ -111,12 +111,15 @@ module Student
     # What the person loses, a line for each coach and sport. While the coach's account is off they couldn't use it, and staff
     # can still do something about it: switch the coach on again, extend it, or remove the coach, which pays it back.
     def credit_lines
-      credit_batches.group_by { [ _1.coach_profile.user.name, _1.sport.name.downcase ] }.sort_by(&:first).map do |(coach, sport), theirs|
+      by_coach.map do |(coach, sport), theirs|
         off = theirs.any? { Identity::Access.refused?(_1.coach_profile.user) }
-        "You lose #{Copy.duration(theirs.sum(&:left_minutes))} of #{sport} credit with #{coach}. Nothing is paid back." \
+        "You lose #{amount(coach, sport, theirs)}. Nothing is paid back." \
           "#{" #{Copy.first_name(coach)} can't be booked now. To ask about this credit, write to #{Emails::HELP} before you close." if off}"
       end
     end
+
+    # For the email once it is closed: "3 h of tennis credit with Daniel Reyes and 1 h of tennis credit with Mei Tan". Nil with none.
+    def ended = by_coach.map { |(coach, sport), theirs| amount(coach, sport, theirs) }.to_sentence.presence
 
     # "3 h of credit", with every coach together. Nil with none.
     def lost
@@ -193,6 +196,9 @@ module Student
       Item.new("my_credit", "You still have #{self.class.with_coaches(credit_batches)}.",
                "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.", "/my/home")
     end
+
+    def by_coach = credit_batches.group_by { [ _1.coach_profile.user.name, _1.sport.name.downcase ] }.sort_by(&:first)
+    def amount(coach, sport, batches) = "#{Copy.duration(batches.sum(&:left_minutes))} of #{sport} credit with #{coach}"
 
     def credit_batches = @credit_batches ||= self.class.unused(CreditBatch.where(payer_id: @user.id), @now)
 
