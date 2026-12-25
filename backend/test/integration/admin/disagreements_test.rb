@@ -541,6 +541,13 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       assert_equal i < with_button.size, text.include?("Send it again"), text
       assert_equal i >= with_button.size, text.include?("It has no disagreement, so it can't be sent again from here."), text
     end
+
+    # Airwallex may have made the newest one, so nobody is told to pay Lisa yet.
+    travel_to CardRefund.maximum(:updated_at) + 29.minutes
+    page
+    newest = css_select("section.admin-card").find { _1.text.squish.start_with?("S$#{kinds.size} to Lisa Moh's ") }.text.squish
+    assert_includes newest, "Don't pay Lisa another way before #{Copy.time(CardRefund.maximum(:updated_at) + 30.minutes)}: until then this refund may still have gone through."
+    assert_not_includes newest, "Settled another way?"
   end
 
   test "a place in a class and a cancelled lesson are open together while payments are on, each with its own choices" do

@@ -51,10 +51,13 @@
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
         <p class="admin-note"><%= why %></p>
-      <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
+      <% elsif (late = Admin::CoachRemovals.too_late_note(refund, now: @now)) %>
         <p class="admin-note"><%= late %></p>
       <% elsif refund.due_after_bank? %>
         <p class="admin-note"><strong>The bank has finished, and the <%= Copy.money(refund.amount_cents) %> is still <%= Copy.first_name(refund.paid.payer.name) %>'s. Send it now.</strong></p>
+      <% end %>
+      <% if (from = Payments::SendRefund.settle_from(refund, now: @now)) && !late && Payments::Chargeback.can_settle?(refund) %>
+        <p class="admin-note">Don't pay <%= Copy.first_name(refund.paid.payer.name) %> another way before <%= Copy.time(from) %>: until then this refund may still have gone through.</p>
       <% end %>
       <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
         <% payer = refund.paid.payer %>
@@ -67,7 +70,7 @@
                                        else refund_again_admin_disagreement_path(subject.disagreement)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>
-      <% if @approver && Payments::Chargeback.can_settle?(refund) %>
+      <% if @approver && !from && Payments::Chargeback.can_settle?(refund) %>
         <details>
           <summary>Settled another way?</summary>
           <% name = refund.paid.payer.name %>
