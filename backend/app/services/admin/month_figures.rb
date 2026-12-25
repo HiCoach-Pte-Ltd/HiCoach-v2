@@ -136,7 +136,7 @@ module Admin
 
     # What staff gave back when they decided about a lesson or a class, with what had gone back at Airwallex before.
     def decided_back_cents
-      of_cards = CardRefund.where(created_at: @range).where.not(card_payment_id: nil)
+      of_cards = CardRefund.where(created_at: @range).where.not(card_payment_id: nil).where.not(status: "dropped")
                            .includes(:left_over_payment, card_payment: { group_class_place: :disagreement }).reject { _1.left_over_payment || _1.over_class_cost? }
       of_cards.sum(&:amount_cents) + CardRefund.where(created_at: @range).where.not(disagreement_id: nil).sum(:amount_cents) + back_by_hand_cents
     end
@@ -250,7 +250,7 @@ module Admin
       paid = ClassMonth.paid.where(paid_at: ...at)
       months = paid.sum(:amount_cents) - ClassMonthShare.of_paid_months.where(status: "earned", updated_at: ...at).sum(:cents) -
                CardRefund.where(class_month_id: paid.select(:id), created_at: ...at).sum(:amount_cents)
-      to_go = CardRefund.where(created_at: ...at).sum(:amount_cents) - gone("refunded", "by_hand", "covered", at)
+      to_go = CardRefund.where(created_at: ...at).where.not(status: "dropped").sum(:amount_cents) - gone("refunded", "by_hand", "covered", at)
       cards + months + to_go + gone("was_credit", "was_fee", at)
     end
   end

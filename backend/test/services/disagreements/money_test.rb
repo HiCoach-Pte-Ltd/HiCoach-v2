@@ -976,6 +976,25 @@ module Disagreements
       end
     end
 
+    # M240 with Q20.
+    test "the refund was turned down in December, and the S$80 pays the lesson in January: December stays as it was, and January adds up" do
+      with_payments do |fake|
+        month = ->(first) { Admin::MonthFigures.new(first.to_date, now: t("2027-02-01 10:00")) }
+        miss_and_find_out(fake)
+        class_runs("2026-12-16 00:15")
+        refund_turned_down(fake)
+        class_runs("2026-12-16 00:20")
+        december = month.("2026-12-01").to_csv
+        unexplained = month.("2026-12-01").unexplained_cents
+        disagree(side: "coach", at: "2026-12-16 08:00")
+        decide("charged", at: "2027-01-04 15:00")
+        2.times { |n| run_jobs(t("2027-01-04 15:05") + n.minutes) }
+        assert_equal [ "completed", 7612, "dropped" ], [ lesson.reload.status, lessons_earning, CardRefund.sole.status ]
+        assert_equal december, month.("2026-12-01").to_csv
+        assert_equal [ unexplained, 0 ], [ month.("2026-12-01"), month.("2027-01-01") ].map(&:unexplained_cents)
+      end
+    end
+
     test "the refund is turned down after staff decide, and her card says no: the S$80 pays what she owes" do
       with_payments do |fake|
         hold = miss_and_find_out(fake)
