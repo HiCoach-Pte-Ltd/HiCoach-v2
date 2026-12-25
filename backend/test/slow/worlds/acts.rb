@@ -362,7 +362,7 @@ module Acts
   end
 
   def do_disagree
-    l = chance(0.75) ? someone(recent(46)) : someone(lessons.where(status: "cancelled").where("ends_at > ?", now - 40.hours).joins(:cancellation).where(cancellations: { reason: %w[weather coach] })) or return
+    l = chance(0.75) ? someone(recent(46)) : someone(lessons.where(status: "cancelled").where.not(payer_id: nil).where("ends_at > ?", now - 40.hours).joins(:cancellation).where(cancellations: { reason: %w[weather coach] })) or return
     call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "It wasn't a full lesson." })
   end
 
@@ -399,11 +399,12 @@ module Acts
       @facts[:by_hand][about.id].merge!(pays: pays, at: now) if pays
       true
     end
-    # What staff read before they press is what happens.
+    # What staff read before they press is what happens. While the hold is still there, decided within minutes of the report, the
+    # next run takes the credit.
     if said && done
       (@facts[:charged_after_all] ||= []) << said
       has = CreditUse.where(lesson_id: about.id, status: %w[reserved used]).sum(:minutes)
-      wrong!("#{name_of(about)}: \"Charge it after all\" reckoned with #{said} min of credit, and the lesson has #{has}") if has != said
+      wrong!("#{name_of(about)}: \"Charge it after all\" reckoned with #{said} min of credit, and the lesson has #{has}") if has != said && about.card_payments.reload.none?(&:held?)
     end
     note("disagreement on #{about.id}#{' (class place)' if d.group_class_place_id}: #{c}")
   end

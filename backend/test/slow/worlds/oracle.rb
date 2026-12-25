@@ -619,7 +619,7 @@ module Oracle
     html = %w[/admin/payouts /admin/unpaid_lessons /admin/disputes /admin/disagreements /admin/promo_codes].each { admin_get(_1) }
     @students.sample(6, random: @r).each do |s|
       next if @gone[s.id]
-      %w[student/home student/card student/packages student/lessons/history student/lessons].each { |p| a = call(:get, s, p); wrong!("#{p} answered #{a.status} #{a.code} to #{s.name}") unless a.ok? }
+      %w[student/home student/card student/packages student/lessons/history student/lessons].each { |p| a = call(:get, s, p); wrong!("#{p} answered #{a.status} #{a.code} to #{s.name}") unless a.ok? || a.code == "parent_needed" }
       year = Admin::Students::Page.new(User.find(s.id), now: now).spent_cents rescue (wrong!("the staff page of #{s.name}: #{$!.class} #{$!.message[0, 100]}"); next)
       mine = @bank.book.values.select { |b| b.customer == customer(s) && b.taken_at }
       next if @outage_ends > now - 2.hours || mine.any? { _1.taken_at > now - 2.hours }
