@@ -259,6 +259,7 @@ module Copy
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute. This didn't use up your look for the month.",
     "travel_none_left" => "HiCoach has used its free look-ups on Google Maps for this month. Try again next month.",
+    "travel_share_used" => "You've used your share of HiCoach's look-ups on Google Maps for this month. Try again next month.",
     "travel_used" => "You've already worked out your travel this month.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "slow_down" => "That's a lot at once. Wait a minute, then try again.",

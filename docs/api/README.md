@@ -993,7 +993,7 @@ The trips to lessons and group classes and what an hour earns with them (`docs/r
   - `distance`: `line` ("115 km"), `to` ("to 18 lessons this month", "to 18 lessons and 2 group classes this month") and `rows`, the 5 farthest students: `{"name", "metres", "line": "34 km", "note": "2 lessons, about 17 km each"}`. `null` like `hourly`.
   - `note`: which lessons and classes are left out and why, or `null`. `credit`: the line naming Google Maps, to show under the figures.
 
-POST refuses with `409 travel_used` (asked for already this month; the same period can be asked for again within 10 minutes), `409 travel_none_left` (the free requests for all coaches are used) and `503 travel_unavailable` (Google didn't answer). The last two don't use up the coach's month.
+POST refuses with `409 travel_used` (asked for already this month; the same period can be asked for again within 10 minutes), `409 travel_none_left` (the free requests for all coaches are used), `409 travel_share_used` (the coach's own share of them is used) and `503 travel_unavailable` (Google didn't answer). The last three don't use up the coach's month.
 
 ### GET /api/v1/coach/income_statement
 
