@@ -126,11 +126,13 @@ module Credits
     given = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE).includes(:credit_uses).to_a
     coach = lessons.first.coach_profile
     # What of it was still there to book with when the coach was removed.
-    left = coach.removed_at ? given.select { _1.expires_on >= today(coach.removed_at) && _1.paid_back_minutes.zero? }.sum(&:left_minutes) : 0
+    there = coach.removed_at ? given.select { _1.expires_on >= today(coach.removed_at) } : []
+    money, credit_only = there.partition { Packages::PayBack.kept_as_money?(_1) }
+    left = credit_only.select { _1.paid_back_minutes.zero? }.sum(&:left_minutes)
     if left.positive?
       return "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(left)} for the #{'lesson'.pluralize(lessons.size)} can't be used: #{Copy.first_name(coach.user.name)} is no longer on HiCoach."
     end
-    return if given.any? { _1.money_back_minutes.positive? }
+    return if money.any?
 
     kept = given.select { _1.paid_back_minutes.zero? }
     if kept.any?
