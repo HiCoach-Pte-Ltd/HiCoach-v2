@@ -84,12 +84,25 @@ module LateHolidays
     s[:over] = true if (s[:rounds] -= 1).zero? || !back
   end
 
-  # HiCoach removes the coach with the most of such hours, used and not (M246). Of the lessons that used one, students disagree first.
+  # HiCoach removes the coach with the most of such hours, taught and not (M246). The students disagree about the taught ones
+  # first, and once the coach is gone staff decide for every other one of those students.
   def remove_a_coach
-    c = live_coaches.max_by { |x| [ came_back_with(x).sum(&:left_minutes), x.id ] } or return
-    Lesson.where(coach_profile: c, status: "completed", ends_at: (now - 47.hours)..now).joins(credit_uses: :credit_batch).where.not(credit_batches: { kept_from_id: nil })
-          .where.missing(:disagreement).distinct.order(:starts_at, :id).each { |l| call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "Nobody came." }) unless @gone[l.payer_id] }
+    c = live_coaches.max_by { |x| [ taught_with_one(x).size, came_back_with(x).sum(&:left_minutes), x.id ] } or return
+    taught_with_one(c).each { |l| call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "Nobody came." }) }
     staff("remove a coach") { Admin::CoachRemovals.remove(c, reason: "Asked", by: @staff, now: now); @gone[c.user_id] = :removed }
+    Disagreement.undecided.where(lesson_id: taught_with_one(c, asked: true).map(&:id)).order(:created_at, :id).each_slice(2) { |d, _| for_the_student(d) }
+  end
+
+  def for_the_student(d)
+    all = @bank.quietly { Disagreements::Decide.choices(d, now: now) }.map(&:last).grep(/\Arefunded/).max_by { _1[/\d+/].to_i } or return
+    @facts[:nobody_books][d.id] = true
+    staff("decide refunded") { Disagreements::Decide.new(d, choice: all, decision: "Nobody came.", by: @staff, now: now).call }
+  end
+
+  def taught_with_one(coach, asked: false)
+    had = Lesson.where(coach_profile: coach, status: "completed", ends_at: (now - 47.hours)..now).where.not(payer_id: @gone.keys)
+                .joins(credit_uses: :credit_batch).where(credit_uses: { status: "used" }).where.not(credit_batches: { kept_from_id: nil })
+    (asked ? had : had.where.missing(:disagreement)).distinct.order(:starts_at, :id).to_a
   end
 
   def came_back_with(coach) = CreditBatch.where(coach_profile: coach, expires_on: now.to_date..).where.not(kept_from_id: nil).includes(:credit_uses)
