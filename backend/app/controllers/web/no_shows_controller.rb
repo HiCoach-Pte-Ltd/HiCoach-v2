@@ -13,7 +13,7 @@ module Web
     def show
       return redirect_to(lesson_path) unless ::NoShows::Report.open?(@lesson, now: Time.current)
 
-      @page = ::Student::NoShowPage.new(@lesson)
+      @page = ::Student::NoShowPage.new(@lesson, current_user)
     end
 
     # POST /home/lessons/:id/no-show

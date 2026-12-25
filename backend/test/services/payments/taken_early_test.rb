@@ -491,7 +491,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     taken
     travel_to lesson.starts_at + 12.minutes
     comes_back = "the lesson is cancelled and the S$80 already taken from the card comes back as 1 h of credit."
-    assert_includes Student::NoShowPage.new(Lesson.find(lesson.id)).intro_lines.first, comes_back
+    assert_includes Student::NoShowPage.new(Lesson.find(lesson.id), sarah).intro_lines.first, comes_back
 
     NoShows::Report.new(sarah, Lesson.find(lesson.id), now: Time.current).call
     assert_includes page.no_show_line, "If Daniel doesn't, #{comes_back}"
@@ -1190,12 +1190,36 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "S$160 charged to your card, #{settles}", line.call
     bank.("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE", 16_000)
     assert_equal "S$160 charged to your card, S$160 taken back by the bank", line.call
-    assert_equal "S$160 charged to Sarah's card, S$160 taken back by the bank", line.(users(:priya))
+    # Another parent reads nothing of what their bank does (P57).
+    other = -> { Student::PaymentLine.new(Lesson.find(lesson.id), users(:priya)).then { [ _1.call, _1.short, _1.other_payer ] } }
+    charged_only = [ "S$160 charged to Sarah's card", "S$160", "Paid by Sarah" ]
+    assert_equal charged_only, other.call
+    assert_equal "S$160, S$160 back", Student::PaymentLine.new(Lesson.find(lesson.id), sarah).short
     bank.("dst_1", "CHARGEBACK", "WON", 16_000)
     assert_equal "S$160 charged to your card, #{settles}", line.call
     bank.("dst_2", "CHARGEBACK", "LOST", 4000)
     assert_equal "S$160 charged to your card, S$40 taken back by the bank, HiCoach is asked to settle the other S$40", line.call
-    assert_equal "S$160 charged to Sarah's card, S$40 taken back by the bank", line.(users(:priya))
+    assert_equal charged_only, other.call
+  end
+
+  test "S$80 of the S$160 is HiCoach's to settle, before the lesson and once it is cancelled: only who paid reads so" do
+    lesson(minutes: 120)
+    taken_after(minutes: 60)
+    reads = ->(user) { Student::LessonPage.new(Lesson.find(lesson.id), user, now: Time.current).intro }
+    settles = "HiCoach is asked to settle the other S$80."
+    assert reads.(sarah).end_with?("S$160 was already taken from your card. It pays for this lesson, and nothing more is taken. #{settles}")
+    assert reads.(users(:priya)).end_with?("S$160 was already taken from Sarah's card. It pays for this lesson, and nothing more is taken.")
+
+    early = Lesson.find(lesson.id)
+    assert_includes Payments::TakenEarly.back_clause(early, now: Time.current), "HiCoach is asked to settle the other S$80"
+    comes_back = "the S$160 already taken from the card comes back as 1 h of credit"
+    assert_equal comes_back, Payments::TakenEarly.back_clause(early, now: Time.current, for_payer: false)
+    assert_equal comes_back, Student::NoShowPage.money(early, users(:priya))
+    assert_includes Student::NoShowPage.money(early, sarah), "HiCoach is asked to settle the other S$80"
+
+    cancel
+    assert reads.(sarah).end_with?("came back as 1 h of credit for booked or new lessons with Daniel, and #{settles}")
+    assert reads.(users(:priya)).end_with?("The S$160 already taken from Sarah's card came back as 1 h of credit for booked or new lessons with Daniel.")
   end
 
   test "S$80 of the S$160 is HiCoach's to settle: the coach still reads so beside a refund or the bank's question, and not once the bank has some of it" do

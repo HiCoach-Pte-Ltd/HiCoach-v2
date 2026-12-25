@@ -245,22 +245,23 @@ module Disagreements
     end
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
-    # (Push::Words::Money); nil for any other. cents, refunds: as money_back has them.
+    # (Push::Words::Money); nil for any other, and for the other parent. cents, refunds: as money_back has them.
     def bank_gave_it_back(cents, refunds)
-      return unless refunds.all?(&:card_payment_id)
+      return unless for_payer? && refunds.all?(&:card_payment_id)
 
       payment = @lesson.card_payments.find(&:charged_cents) or return
       bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       failed = refunds.select(&:failed?)
       return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents
 
-      who, whom = @lesson.payer_id == @viewer.id ? %w[Your you] : [ "#{payer_name}'s", "them" ]
-      "#{who} bank gave #{whom} back the #{Copy.money(bank)} #{whom == 'you' ? 'you' : 'they'} paid, so the #{Copy.money(cents)} isn't sent as well."
+      "Your bank gave you back the #{Copy.money(bank)} you paid, so the #{Copy.money(cents)} isn't sent as well."
     end
+
+    def for_payer? = payer.id == @viewer.id
 
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
     def not_sent(refunds, whose)
-      why = CardRefund.not_sent(refunds, to: "#{whose} #{refunds.first&.goes_to}") or return
+      why = CardRefund.not_sent(refunds, to: "#{whose} #{refunds.first&.goes_to}", for_payer: @side == "coach" || for_payer?) or return
 
       # What HiCoach refunded at Airwallex instead of one that failed went back too, all of it or a part.
       waiting = refunds.select { _1.failed? && !_1.settled_by_hand? }
