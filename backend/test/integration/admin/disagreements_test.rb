@@ -334,6 +334,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       text = page
       assert_includes text, "S$60 of it is still Lisa's."
       assert_includes text, "No, the refund for the bank's enquiry covers it"
+      assert_includes text, "It counts only with Yes. Leave out the S$20 already refunded for the bank's enquiry."
       assert_equal "60.00", css_select("input[name=paid]").sole["value"]
       post by_hand, params: { note: "PayNow", hicoach_paid: "no" }
       follow_redirect!

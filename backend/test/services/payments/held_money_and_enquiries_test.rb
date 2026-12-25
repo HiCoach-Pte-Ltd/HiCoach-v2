@@ -255,6 +255,17 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
                    [ [ "Sent back", -3500 ], [ "S$7.50 was settled another way", 0 ] ], theirs % "your", theirs % "Sarah's" ], said
   end
 
+  test "a class: staff who paid all of it by hand, though the enquiry's refund paid a part, are read as they wrote it" do
+    class_with_30_held(asked: 8000)
+    gave = staff_gave_back
+    refunded_for_enquiry(500, asked: 8000)
+    travel 1.hour
+    settle(gave, 1250)
+    assert_equal [ "S$80 charged to your card, S$5 went back, S$30 couldn't be sent back, S$12.50 was settled another way",
+                   [ [ "Sent back", -500 ], [ "S$12.50 was settled another way", 0 ], [ "S$30 couldn't be sent back", 0 ] ],
+                   "S$12.50 was settled another way.", "S$12.50 was settled another way." ], said
+  end
+
   test "a class: a refund settled because the enquiry's refund paid all of it went back, and isn't said a second time" do
     class_with_30_held(asked: 8000)
     gave = staff_gave_back
