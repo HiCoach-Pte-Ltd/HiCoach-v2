@@ -44,6 +44,16 @@ class WebPageScriptsTest < BrowserTest
     assert_equal 2, times_sent("POST #{path}")
   end
 
+  test "a time keeps its am or pm on the same line, and a length its h, also in what is put on the page later" do
+    open_page(BOOKING)
+    apart = "document.body.innerText.match(/\\d ([ap]m|h|min)\\b/g)"
+    assert_nil page.evaluate_script(apart)
+    assert_includes page.evaluate_script("document.body.innerText"), "9:00\u00a0am"
+    page.execute_script("document.querySelector('main').insertAdjacentHTML('beforeend', '<p>Moved to <b>5:30 pm</b>, 1 h</p>')")
+    wait_until("the new time to be joined") { page.evaluate_script(apart).nil? }
+    assert_includes page.evaluate_script("document.querySelector('main').innerText"), "5:30\u00a0pm, 1\u00a0h"
+  end
+
   test "a package the bank approved: the page says it is finishing, and an answer that is lost is asked for again, not paid again" do
     lisa_with_a_card
     with_payments do |fake|
@@ -413,13 +423,15 @@ class WebPageScriptsTest < BrowserTest
     assert_equal 1, times_sent("POST #{page}/wait")
   end
 
-  test "a time keeps its am or pm on the same line, and a length its h, also in what is put on the page later" do
-    open_page(BOOKING)
-    apart = "document.body.innerText.match(/\\d ([ap]m|h|min)\\b/g)"
-    assert_nil page.evaluate_script(apart)
-    assert_includes page.evaluate_script("document.body.innerText"), "9:00\u00a0am"
-    page.execute_script("document.querySelector('main').insertAdjacentHTML('beforeend', '<p>Moved to <b>5:30 pm</b>, 1 h</p>')")
-    wait_until("the new time to be joined") { page.evaluate_script(apart).nil? }
-    assert_includes page.evaluate_script("document.querySelector('main').innerText"), "5:30\u00a0pm, 1\u00a0h"
+  test "the booking page and a lesson's page say whose time it is, once, and only away from Singapore's time" do
+    signed_in(lisa)
+    [ BOOKING, "/home/lessons/#{lessons(:chloe_today).id}" ].each do |path|
+      { "Europe/London" => 1, "Australia/Sydney" => 1, "Asia/Singapore" => 0, "Australia/Perth" => 0 }.each do |zone, times|
+        page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+        open_page(path)
+        assert_text "Daniel"
+        assert_selector "main p", text: "Times are Singapore time.", exact_text: true, count: times
+      end
+    end
   end
 end

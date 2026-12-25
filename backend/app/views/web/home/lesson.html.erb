@@ -19,6 +19,7 @@
   <% if flash[:error] %>
     <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
+  <%= render "web/shared/singapore_time" %>
 
   <% lines = [ @page.intro(phone: told_on_phone?), @page.weather_line, @page.no_show_line ].compact %>
   <% if lines.any? || @page.no_show_take_back_path %>

@@ -26,6 +26,7 @@ import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../../core/widgets/told.dart';
 import '../../core/widgets/typed_text.dart';
@@ -871,6 +872,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                   ? _steps(screen).length - 1
                                   : 1,
                             ),
+                          if (screen != null && screen.open)
+                            ?singaporeTimeLine(ref),
                           ...screen == null
                               ? [
                                   StudentNotLoaded(
