@@ -150,6 +150,9 @@ module ActiveSupport
 
     # Credit a fixture user has with Daniel for tennis, as if bought in a package. Lessons booked for
     # them afterwards reserve from it (Credits::Settle).
+    # What "Buy another" sends for a package they still have some of (Packages::Buy): yes, as they were just asked.
+    def yes_another(package, payer, minutes = 6_000) = { have_minutes: minutes, latest_purchase: Packages::Buy.latest_purchase(package, payer) }
+
     def give_credit(user, minutes, expires_on: Date.new(2030, 1, 1), **attributes)
       CreditBatch.create!({ payer: user, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), source: "package",
                             minutes: minutes, added_at: t("2026-12-01 10:00"), expires_on: expires_on }.merge(attributes))

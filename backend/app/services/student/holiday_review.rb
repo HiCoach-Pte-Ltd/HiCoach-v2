@@ -82,7 +82,10 @@ module Student
     end
 
     # What the cancelled lesson costs, in the cancel page's wording.
-    def cost(item) = CancelPage.new(item.lesson, scope: "this_lesson", now: @now, user: @user).intro_lines.first
+    def cost(item)
+      line = CancelPage.new(item.lesson, scope: "this_lesson", now: @now, user: @user).intro_lines.first
+      item.lesson.paid_in_old_app && !item.decision.charged ? "#{line} #{Copy::OLD_APP_STAYS_CANCELLED}" : line
+    end
 
     def booking_lines
       @plan.bookings.map do |lesson|

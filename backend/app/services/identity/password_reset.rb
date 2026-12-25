@@ -4,8 +4,8 @@ module Identity
   #
   # Only an account that already has a password is sent a code. One made with Google or Apple gets
   # nothing, so a reset can't add a second way in to it. The exception is an account moved from v1 without its
-  # password and with no Google or Apple linked: it has no way in yet, so a code may give it one (Q37). Asking,
-  # and trying a code, look the same
+  # password and with no Google or Apple linked: it has no way in yet, so a code may give it one (Q37). A closed
+  # account's owner is told that it is closed (ClosedSignIn). Asking, and trying a code, look the same
   # for every email, with an account or without. A switched-off account (Access) is sent nothing
   # either, and can't set a password.
   module PasswordReset
@@ -38,6 +38,7 @@ module Identity
         EmailCodes.send_to(user.email, purpose: PURPOSE, name: user.name)
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
+        ClosedSignIn.tell(email)
       end
     end
 
@@ -57,6 +58,9 @@ module Identity
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
         user = Access.by_email(email) or next
+        found_by = user.email
+        # A parent took the login over in the same moment (ParentTakesOver): it isn't this address's any more.
+        next unless user.lock!.email == found_by
         next user if Access.refused?(user)
 
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.

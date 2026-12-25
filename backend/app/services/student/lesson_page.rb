@@ -245,7 +245,7 @@ module Student
 
       by = approval.approve_by
       "#{BANK_ASKS} " +
-        (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
+        (by ? "#{if_it_stays}approve it by #{Copy.day_time(by)}, or the lesson is cancelled.".upcase_first : "Approve it now, so it's paid for when it ends. #{if_it_stays ? "#{if_it_stays}it" : 'The lesson'} goes ahead.")
     end
 
     # A lesson that is cancelled because its payer has no card, or a moved one that was declined
@@ -257,14 +257,14 @@ module Student
       by = Payments::CardGrace.needs_card_by(@lesson, @now)
       if by
         declined = Payments::CardGrace.declined?(@lesson)
-        return "#{"Your card was declined. " if declined}This lesson is cancelled if there is no #{"working " if declined}card by " \
-               "#{Copy.day_time(by)}. Add #{declined ? 'another' : 'your'} card in Account, Your card."
+        return "#{"Your card was declined. " if declined}#{if_it_stays ? "#{if_it_stays}it" : 'This lesson'} is cancelled if there is no #{"working " if declined}card " \
+               "by #{Copy.day_time(by)}. Add #{declined ? 'another' : 'your'} card in Account, Your card."
       end
       ask = Payments::CardGrace.goes_ahead_unpaid(@lesson, @now) or return
 
       declined = ask[:declined]
       money = Copy.money(ask[:amount_cents])
-      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
+      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. #{"#{if_it_stays}it goes ahead.".upcase_first} " \
         "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
     end
 
@@ -370,7 +370,7 @@ module Student
       if report&.answerable?
         who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
-          "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson)}."
+          "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson, @user)}."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
         charge = Cancellations::Rules.free?(@lesson) ? "" : ", so #{Copy.full_charge(@lesson, now: @now)}"
         [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")
@@ -500,6 +500,12 @@ module Student
 
     private
 
+    # What the lines about the card say first while a request waits to move the lesson to a time that is too soon for it
+    # (CardFirst): by when is said for the time it has now.
+    def if_it_stays
+      "If the lesson stays at #{Copy.day_time(@lesson.starts_at)}, " if (request_card || own_request_card)&.card_first_line
+    end
+
     # After the coach's no to a report, while "Report" isn't on the page yet: it comes when the lesson ends.
     def report_later_line = (Disagreements::Page.later_line if @now < @lesson.ends_at && !@lesson.disagreement)
 
@@ -529,7 +535,9 @@ module Student
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
       when "failed_hold"
         return out_of_reach_line(cancellation) if cancellation.out_of_reach?
-        if cancellation.not_approved?
+        if cancellation.approval_shut?
+          return "This lesson was cancelled because the payment couldn't be approved while HiCoach was closed. #{not_charged(cancellation)}"
+        elsif cancellation.not_approved?
           return "This lesson was cancelled because #{other_payer ? Copy.first_name(other_payer.name) : "you"} didn't approve the payment in time. #{not_charged(cancellation)}"
         end
 
@@ -633,9 +641,10 @@ module Student
       [ ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
     end
 
+    # What the payer's bank has of it only for who paid, and here only until the page has a Payment row, which says it then.
     def credit_after(cancellation)
       back = credit_back(cancellation)
-      [ back, credit_gone(part: back.present?) ]
+      [ back, credit_gone(part: back.present?), (Credits.bank_line(@lesson) unless other_payer || past?) ]
     end
 
     def credit_gone(part: false)
@@ -646,14 +655,14 @@ module Student
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
-      "#{refunded(minutes)}." if minutes.positive?
+      "#{refunded(minutes, left: Credits.left_then(@lesson, minutes))}." if minutes.positive?
     end
 
     # "1 credit refunded, 10 left". What is left is said when these minutes are all that came back for the lesson: with
     # more than one sum, the Payment row says it with the total (PaymentLine).
-    def refunded(minutes)
+    def refunded(minutes, left: @lesson.credit_left_minutes)
       total = @lesson.credit_batches.sum(&:minutes)
-      left = @lesson.credit_left_minutes if total.zero? || total == minutes
+      left = nil unless total.zero? || total == minutes
       Credits::Said.refunded(minutes, left: left, whose: (Copy.first_name(other_payer.name) if other_payer))
     end
 

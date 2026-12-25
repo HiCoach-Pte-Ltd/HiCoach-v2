@@ -9,7 +9,10 @@ module Packages
     def sarah = users(:sarah_koh)
     def told(kind) = Notification.where(user: sarah, kind: kind)
     def new_link = PackageLink.create!(coach_profile: daniel, package: @package)
-    public def by_hand(service = Buy, link: new_link, **more) = service.new(link, sarah, now: Time.current, auto_renew: true, **more)
+    # yes_another: she has said "Buy another" to whatever she still has (M257).
+    public def by_hand(service = Buy, link: new_link, **more)
+      service.new(link, sarah, now: Time.current, auto_renew: true, **yes_another(@package, sarah), **more)
+    end
     def left = CreditBatch.where(payer: sarah, coach_profile: daniel).to_h { [ _1.package_purchase, _1.left_minutes ] }
 
     setup do
@@ -58,25 +61,23 @@ module Packages
 
     # --- Her booked lessons take it all at once, and her phone never shows that she paid (M219) --------------
 
-    def press_again_at(time)
-      travel_to t(time)
-      assert_raises(Requests::Refused) { by_hand.call }
-    end
+    # Pay on a page she has open: no yes to anything yet.
+    def pay(service = Buy, link: new_link) = service.new(link, sarah, now: Time.current)
+    def asked(&) = assert_raises(Requests::Refused, &).then { [ _1.code, _1.message ] }
 
     test "lessons booked before take the whole package, so it renews at once: the other link takes no third S$190" do
       with_payments do |fake|
         lesson = take_all
         travel_to t("2026-12-12 09:00")
-        perform_enqueued_jobs { by_hand.call }
+        by_hand.call
+        travel 1.second # the renewal is the newer one
+        perform_enqueued_jobs
         assert_equal [ [ 19_000, 19_000 ], 120 ], [ fake.captured.map(&:last), lesson.credit_uses.sum(:minutes) ]
 
-        refused = press_again_at("2026-12-12 09:02")
-        assert_equal "package_just_bought", refused.code
-        assert_equal "You have it already: you bought this package at 9:00 am, and lessons you have booked use all of its credit. Nothing more is taken. " \
-                     "If you want it a second time, press again from 9:11 am.", refused.message
+        travel 2.minutes
+        assert_equal [ "package_have_some", "This package just renewed by itself, at 9:00 am, and you have 2 h of it left. " \
+                                            "Are you sure you want to buy another? Nothing has been taken." ], asked { pay.call }
         assert_equal 2, fake.captured.size
-
-        travel_to t("2026-12-12 09:11")
         by_hand.call
         assert_equal 3, fake.captured.size
       end
@@ -93,6 +94,95 @@ module Packages
         travel 1.minute
         by_hand.call
         assert_equal [ 19_000, 19_000 ], fake.captured.map(&:last)
+      end
+    end
+
+    # --- It renewed while she had its page open, and she presses there (M256) -----------------------------
+
+    # She has the first, Daniel accepts her request for all of it at 9:00 am, and it renews by itself.
+    def renewed_at_nine(fake)
+      first = first_package(fake)
+      request = take_all(status: "waiting_for_coach")
+      travel_to t("2026-12-12 09:00:20")
+      perform_enqueued_jobs { Requests::AcceptBooking.new(daniel, request, now: Time.current).call }
+      first.reload.renewal.tap do |renewal|
+        assert_equal [ [ "paid", Time.current ], [ [ renewal.intent_id, 19_000 ] ] ], [ renewal.values_at(:status, :paid_at), fake.captured ]
+      end
+    end
+
+    # Every way to pay, on the page she had open.
+    def presses = [ -> { pay.call }, -> { pay.start }, -> { pay(PayNow).start } ]
+
+    test "it renewed minutes ago: her card, the bank's form and PayNow take nothing before she says yes, and she reads that it renewed" do
+      with_paynow do |fake|
+        renewal = renewed_at_nine(fake)
+        [ "2026-12-12 09:01", "2026-12-12 09:10:20" ].each do |time|
+          travel_to t(time)
+          presses.each do |press|
+            assert_equal [ "package_have_some", "This package just renewed by itself, at 9:00 am, and you have 2 h of it left. " \
+                                                "Are you sure you want to buy another? Nothing has been taken." ], asked(&press)
+          end
+        end
+        assert_equal [ [ renewal.intent_id, 19_000 ] ], fake.captured
+        assert_equal 2, PackagePurchase.where(payer: sarah).count, "no try was begun"
+
+        by_hand.call
+        assert_equal [ 19_000, 19_000 ], fake.captured.map(&:last), "she wants it a second time"
+      end
+    end
+
+    test "it renewed, and its money has gone back since: she buys it at once" do
+      with_payments do |fake|
+        CardRefund.create!(package_purchase: renewed_at_nine(fake), amount_cents: 19_000, status: "done")
+        travel 1.minute
+        by_hand.call
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    test "it renewed: another package, and another student's same one, are sold at once" do
+      with_payments do |fake|
+        renewed_at_nine(fake)
+        travel 1.minute
+        five = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 45_000, expiry_weeks: 4)
+        by_hand(link: PackageLink.create!(coach_profile: daniel, package: five)).call
+        give_card(users(:marcus))
+        Buy.new(new_link, users(:marcus), now: Time.current).call
+        assert_equal [ 19_000, 45_000, 19_000 ], fake.captured.map(&:last)
+      end
+    end
+
+    # She has the package twice. One renewed a moment ago, and her bank wants her to approve the renewal of the other.
+    test "the link HiCoach sent her to approve a renewal works, though the same package renewed by itself a minute before" do
+      with_payments do |fake|
+        first = first_package(fake)
+        second = by_hand.call
+        take_all
+        travel 11.minutes
+        Renew.new(first.reload, now: Time.current).call
+        take_all(21)
+        travel 1.minute
+        fake.needs_action = true
+        Renew.new(second.reload, now: Time.current).call
+        fake.needs_action = false
+        assert_equal [ second, first.reload.renewal ].map { [ _1.intent_id, 19_000 ] }, fake.captured
+        sent = PackageLink.find_by_code(told("package_renewal_needs_approval").sole.data["link_url"].split("/").last)
+
+        assert_match "just renewed by itself", asked { pay.call }.last, "any other link"
+        assert_match "You still have 2 h of this package.", asked { pay(link: sent).call }.last, "on this one it is only about what she has"
+        assert_predicate by_hand(link: sent).call, :paid?
+        assert_equal 3, fake.captured.size
+      end
+    end
+
+    test "such a link takes nothing more once that renewal was paid after all" do
+      with_payments do |fake|
+        renewal = renewed_at_nine(fake)
+        link = new_link
+        Notify.record(user: sarah, kind: "package_renewal_needs_approval", data: { purchase_id: renewal.renewed_from_id, link_url: link.url })
+        travel 1.minute
+        assert_match "just renewed by itself", asked { pay(link: link).call }.last
+        assert_equal 1, fake.captured.size
       end
     end
 
@@ -465,10 +555,22 @@ module Packages
         assert_equal "You already have this package, and it renews automatically. #{last_hour} #{alone}", line.call
         assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line), "Your 2 hours of tennis renews automatically. #{last_hour}"
         first.update!(auto_renew: false)
-        assert_equal alone, line.call
+        assert_equal "You still have 1 h of this package. It expires on 9 Jan 2027. #{alone}", line.call
         first.update!(auto_renew: true)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "waiting_for_coach")
-        assert_equal alone, line.call, "all asked for: the one she buys stands in for it"
+        booked_up = "You bought this package at 8:45 am, and lessons you have booked or asked for use all of its credit."
+        once = "Buy it before Daniel accepts, and it takes the place of the renewal."
+        assert_equal "#{booked_up} #{once} #{alone}", line.call, "all asked for: the one she buys stands in for it"
+        first.update!(auto_renew: false)
+        assert_equal "#{booked_up} #{alone}", line.call, "nothing was to renew"
+        first.update!(auto_renew: true)
+        @package.update!(price_cents: 20_000)
+        assert_equal "#{booked_up} #{alone.sub("190", "200")}", line.call, "it wouldn't renew at the new price"
+        @package.update!(price_cents: 19_000)
+        # A lesson on her card would take the new credit too, so more than the price can be taken: nothing says that it takes the renewal's place.
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 12:00"))
+        assert_match(/credit\. With "Renew automatically" on, it (renews at once|can renew soon)/, line.call)
+        assert_no_match(/takes the place/, line.call)
         assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line),
                         "Your 2 hours of tennis renews automatically. All of its credit is booked or asked for: once Daniel accepts what you asked for, S$190 is taken from your card."
       end

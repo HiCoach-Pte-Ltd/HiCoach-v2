@@ -4,6 +4,9 @@
 # While it is on:
 # - Nothing new starts: no booking, class place, package, saved card or new account (STARTS). Package renewals and
 #   places from a waiting list wait too (Packages::Renew, GroupClasses::GivePlaces).
+# - Whoever pays for something booked that still waits for its hold may save a card, or it would be lost for want of one
+#   (CARD, Student::CardPage#to_hold?; waits for Joshua, Q85). It is held as always: by the next run of the jobs, so not
+#   while cards are stopped. What they owe isn't taken from the new card meanwhile either (stops_paying?).
 # - What is booked goes on: it can be read, moved, cancelled, answered and written about, a payment under way is
 #   finished, and Airwallex's messages are taken in.
 # - sign_in_shut: nobody can sign in either.
@@ -14,9 +17,12 @@
 # in the list of test/integration/paused_test.rb, which fails on a new one until somebody decides.
 module Paused
   LINE = "HiCoach is closed for a short while, so nothing was booked, bought or saved. Try again later.".freeze
+  PAY_LINE = "HiCoach is closed for a short while, so nothing was paid. Try again later.".freeze
   SIGN_IN_LINE = "HiCoach is closed for a short while. You can sign in again once it is open.".freeze
   # On top of every page on hicoach.app.
   BANNER = "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card.".freeze
+  # The same for whoever may save a card meanwhile.
+  CARD_BANNER = "HiCoach is closed for a short while. You can see what is booked and save a card for it, but not book or buy.".freeze
   CODE = "hicoach_closed".freeze
 
   # Raised where an account would be opened or made. It answers with the code of a switched-off account, because that is
@@ -58,12 +64,17 @@ module Paused
     "web/payments" => %w[setup]
   }.freeze
 
+  # Saving a card, one of STARTS.
+  CARD = { "api/v1/student/cards" => %w[setup], "web/cards" => %w[setup] }.freeze
+
   # What a page on hicoach.app says at its top, or nil: open, or this person is let in.
   def self.banner(user)
     pause = standing
     return if pause.nil? || lets_in?(pause, user&.email)
 
-    user.nil? && pause.sign_in_shut ? SIGN_IN_LINE : BANNER
+    return pause.sign_in_shut ? SIGN_IN_LINE : BANNER if user.nil?
+
+    needs_card?(user) ? CARD_BANNER : BANNER
   end
 
   def self.standing = Pause.standing.first
@@ -71,6 +82,14 @@ module Paused
   def self.cards_stopped? = Pause.standing.exists?(cards_stopped: true)
   # Or they were after this time: what waited may not have been held and charged yet.
   def self.cards_stopped_since?(time) = Pause.where(cards_stopped: true).where("ended_at IS NULL OR ended_at > ?", time).exists?
+
+  # Whether this person couldn't pay or approve anything at that time, because staff had stopped the cards.
+  # Not for a time still to come: the cards may be let go on before it.
+  def self.stopped_paying_at?(time, user)
+    return false if time > Time.current
+
+    Pause.where(cards_stopped: true, started_at: ..time).where("ended_at IS NULL OR ended_at > ?", time).any? { !lets_in?(_1, user&.email) }
+  end
 
   # Whether this request is refused. The block gives who is signed in, and is asked only when it matters.
   def self.refuses?(controller, action)
@@ -80,8 +99,12 @@ module Paused
     pause = standing
     return false unless pause && (starts || pause.cards_stopped)
 
-    !lets_in?(pause, yield&.email)
+    user = yield
+    !lets_in?(pause, user&.email) && !(CARD[controller]&.include?(action) && needs_card?(user))
   end
+
+  # What a refused request is answered with.
+  def self.line(controller, action) = TAKES[controller]&.include?(action) ? PAY_LINE : LINE
 
   # What this person would be refused now, so that no page or screen offers it: paying or approving something booked or
   # owed, saving a card, and buying a package.
@@ -105,5 +128,7 @@ module Paused
     email = email.to_s.strip.downcase
     email.present? && (pause.let_in_emails.include?(email) || StaffMember.active.exists?(email: email))
   end
-  private_class_method :lets_in?
+
+  def self.needs_card?(user) = user.present? && Payments.on? && Student::CardPage.new(user, now: Time.current).to_hold?
+  private_class_method :lets_in?, :needs_card?
 end

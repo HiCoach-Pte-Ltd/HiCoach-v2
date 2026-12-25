@@ -45,7 +45,7 @@ module Coach
     #                (the hold's own amount: more than the card's part when credit came after it,
     #                and the note then says what is taken: payment_note, :held_more)
     # - taken:       "1 h of credit reserved, S$80 charged to Ravi's card": taken before the lesson
-    # - taken_waiting: "1 h of credit once Ravi confirms, S$80 charged to Ravi's card": taken before he confirms
+    # - taken_waiting: "1 h of credit once Ravi accepts, S$80 charged to Ravi's card": taken before he accepts
     # - charging:    the same after the lesson: "1 credit used, S$40 held on Ravi's card"
     # - unpaid:      "S$80 not paid yet", "1 credit used, 0 left, S$40 not paid yet"
     # - checking:    "HiCoach is still checking the payment", in place of "Nothing charged": cancelled for its payment, and
@@ -63,11 +63,11 @@ module Coach
       return ("Nothing to pay" if payment.promo_off_cents.positive?) unless credits || card
 
       case state
-      when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
+      when :waiting then [ ("#{credits} once #{payer} accepts" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
       when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
       when :taken then paid_line(reserved_line(credits, "#{card} charged to #{payer}'s card", card, payer, payment.credit_minutes), nil, given, earlier)
-      when :taken_waiting then paid_line(("#{credits} once #{payer} confirms" if credits), "#{card} charged to #{payer}'s card", given, earlier)
+      when :taken_waiting then paid_line(("#{credits} once #{payer} accepts" if credits), "#{card} charged to #{payer}'s card", given, earlier)
       when :charging then paid_line(used, ("#{card} held on #{payer}'s card" if card), given)
       when :unpaid then paid_line(used, ("#{card} not paid yet" if card), given)
       when :paid_to_hicoach then paid_line(used, ("#{card} paid to HiCoach" if card), given)
@@ -187,6 +187,7 @@ module Coach
       when :out_of_reach
         "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with #{payer}'s card."
       when :not_approved then "The lesson was cancelled because the payment wasn't approved in time."
+      when :approval_shut then "The lesson was cancelled because the payment couldn't be approved while HiCoach was closed."
       when :hold_no_card then "The lesson was cancelled because #{payer} had no saved card."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :taken_early then "It was taken before the lesson, and pays for it."

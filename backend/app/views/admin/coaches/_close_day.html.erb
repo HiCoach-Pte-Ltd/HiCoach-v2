@@ -1,0 +1,30 @@
+<%# Closing a day for a coach who can't (Admin::CoachDays). coach: the CoachProfile. now: the page's time. %>
+<% days = Admin::CoachDays.new(coach, now: now).days %>
+<% first = Copy.first_name(coach.user.name) %>
+<section class="admin-card" id="close-day">
+  <h2 class="admin-subtitle">Close a day for this coach</h2>
+  <% if days.empty? %>
+    <p class="admin-empty">Each of the next <%= Admin::CoachDays::DAYS %> days is a holiday already.</p>
+  <% else %>
+    <p class="admin-hint">For a coach who can't use their phone. The day becomes a holiday, as if <%= first %> had set it: every lesson and class still to come
+      that day is cancelled, requests for it are declined, and nobody can book it. The students are told that <%= first %> is away, and nobody is
+      charged. No penalty points. Weekly lessons go on in the other weeks, but a link to a new
+      student who hasn't accepted yet closes with all its weeks.</p>
+    <p class="admin-hint"><%= coach.user.name %> isn't told. They find the day under their holidays and can take it away there, but not every lesson comes back.</p>
+    <%= form_with url: admin_coach_closed_day_path(coach), method: :post, class: "admin-inline-form",
+                  data: { ask: "Close this day for #{coach.user.name}? Its lessons are cancelled and the students are told at once." } do %>
+      <label class="admin-field">
+        <span class="admin-label">Which day?</span>
+        <select name="date">
+          <% days.each do |day| %><option value="<%= day.date.iso8601 %>"><%= day.line %></option><% end %>
+        </select>
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Why? Only staff read this.</span>
+        <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>" placeholder="Their partner wrote to us">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Close this day</button>
+    <% end %>
+    <p class="admin-hint">Don't write what is wrong with them.</p>
+  <% end %>
+</section>

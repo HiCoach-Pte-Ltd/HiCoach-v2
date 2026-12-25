@@ -282,6 +282,8 @@ module Student
       assert_equal "Sarah's payment couldn't be held", cost(lesson.reload, users(:lisa))
       cancellation.update!(detail: "not_approved")
       assert_equal [ "You didn't approve the payment", "Sarah didn't approve the payment" ], [ cost(lesson.reload, sarah), cost(lesson, users(:lisa)) ]
+      cancellation.update!(detail: "approval_shut")
+      assert_equal "The payment couldn't be approved while HiCoach was closed", cost(lesson.reload, sarah)
       cancellation.update!(detail: "out_of_reach")
       assert_equal "HiCoach couldn't reach the bank", cost(lesson.reload, sarah)
     end

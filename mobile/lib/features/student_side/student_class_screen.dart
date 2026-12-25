@@ -312,8 +312,9 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 (page.waitLabel, page.wait),
               ])
                 if ((label, step) case (final label?, final step?))
-                  // One main button: the refusal's, while there is one.
-                  if (_refusal?.webUrl == null)
+                  // One main button: the refusal's or the approval's, while
+                  // there is one.
+                  if (_refusal?.webUrl == null && page.approvals.isEmpty)
                     FilledButton(
                       onPressed: _busy ? null : () => _join(label, step),
                       child: Text(label, textAlign: TextAlign.center),

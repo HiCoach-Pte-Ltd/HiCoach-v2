@@ -60,7 +60,8 @@ module Push
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
                     package_dispute_returned package_dispute_lost fee_change fee_change_cancelled
-                    calendar_quiet lesson_not_paid_yet lesson_paid_later payout_held payout_released student_refund_failed].freeze
+                    calendar_quiet lesson_not_paid_yet lesson_paid_later payout_held payout_released student_refund_failed
+                    bank_account_changed].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
@@ -402,9 +403,10 @@ module Push
     # The coach's side of the urgent kinds a coach is told of too.
 
     # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), the payer hadn't approved it with their
-    # bank, or anything else.
+    # bank, or couldn't while HiCoach was closed, or anything else.
     def not_held(name)
       if @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{name}'s payment"
+      elsif @data["approval_shut"] then "#{name}'s payment couldn't be approved while HiCoach was closed"
       elsif @data["not_approved"] then "#{name}'s payment wasn't approved in time"
       else "#{name}'s payment couldn't be held"
       end

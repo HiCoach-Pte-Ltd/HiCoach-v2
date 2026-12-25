@@ -37,7 +37,7 @@ module Coach
     # pending beside it. can_withdraw is false when there is nothing to withdraw, so Home drops its
     # Withdraw prompt (issue #249).
     def money
-      withdraw_on = Wallet.withdraw_on(@now)
+      withdraw_on = Wallet.paid_on(@coach, @now) - 1
       available = Wallet.available_cents(@coach, @now)
       {
         wallet_cents: available,

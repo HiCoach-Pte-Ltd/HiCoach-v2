@@ -31,11 +31,23 @@ module Payments
 
     # When a payment that waits for the student's bank must be approved: the deadline, or the last try when Airwallex was
     # reached only after the deadline, so the student couldn't have been asked before it. Someone who was asked before it
-    # keeps the deadline, also when they open the approval again after it, which starts a new payment.
+    # keeps the deadline, also when they open the approval again after it, which starts a new payment. The last try too for
+    # anyone whose deadline came while staff had stopped the cards (M247): asked before the stop or not, they couldn't.
+    # shortcut: also for a lesson booked or moved after such a stop, to a time whose deadline was in it. Compare when it
+    # was booked if that matters.
     def self.approve_by(occasion, payment)
       by = deadline(occasion)
+      return last_try(occasion) if Paused.stopped_paying_at?(by, payment.subject.payer)
+
       late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by) && !payment.told_before?(by)
       late ? last_try(occasion) : by
+    end
+
+    # Whether the bank wants an approval of this lesson's or place's payer that they couldn't give when their time ended,
+    # because staff had stopped the cards then (Paused). Asked before the stop or not: nobody says that they were late.
+    def self.approval_shut?(subject, occasion)
+      last = subject.card_payments.where(payer_id: subject.payer_id).order(:created_at).last
+      last&.status == "needs_action" && Paused.stopped_paying_at?(approve_by(occasion, last), subject.payer)
     end
 
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).

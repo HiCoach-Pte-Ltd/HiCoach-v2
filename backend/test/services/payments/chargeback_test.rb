@@ -317,7 +317,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
   test "two disputes that take money at once say only once that the withdrawal is smaller" do
     with_payments do |fake|
       payment = charged_payment
-      payment.update!(taken_early_at: t("2026-12-05 10:00"))
+      payment.update!(taken_early_at: t("2026-12-05 10:00"), status: "held")
       earned = CoachEarning.where(lesson: payment.lesson).map(&:attributes)
       CoachEarning.where(lesson: payment.lesson).delete_all
       [ [ "dst_1", 5000 ], [ "dst_2", 3000 ] ].each do |id, cents|
@@ -327,6 +327,7 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_empty told("lesson_charge_disputed")
 
       earned.each { CoachEarning.create!(_1) }
+      payment.update!(status: "charged")
       asked = Coach::Withdraw.new(daniel, now: now).call
       Payments::Chargeback.new("dst_1", now: now).call
       assert_equal [ 147_568 - 8000, 8000 ], [ asked.reload.amount_cents, asked.reduced_cents ]
