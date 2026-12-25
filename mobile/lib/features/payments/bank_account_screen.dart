@@ -16,6 +16,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'bank_account_controller.dart';
 import 'bank_account_models.dart';
@@ -187,7 +188,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               HcListRow(
                 icon: Symbols.account_balance_rounded,
                 title: current,
-                sub: 'Where your payouts go now',
+                sub: 'Where your withdrawals go now',
               ),
             ],
           ),
@@ -214,7 +215,17 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
               key: const ValueKey('bank-account-bank'),
               initialValue: _bank,
               isExpanded: true,
-              hint: const Text('Choose your bank'),
+              // Rows in the list grow with large text; the box shows one
+              // line, smaller if need be ("Choose your" was all of it).
+              itemHeight: null,
+              hint: const HcWholeText('Choose your bank', style: TextStyle()),
+              selectedItemBuilder: (context) => [
+                for (final bank in page.banks)
+                  HcWholeText(
+                    bank.name,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+              ],
               decoration: InputDecoration(
                 errorText: _bankError,
                 errorMaxLines: 10,
