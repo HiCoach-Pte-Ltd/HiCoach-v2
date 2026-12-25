@@ -63,6 +63,7 @@
       </div>
     <% elsif @page.card_missing? %>
       <div class="web-box">
+        <%= render "another" if @asking %>
         <% if @page.paynow? %>
           <p class="web-money"><%= @page.paynow_renewal_line %></p>
           <%= render "paynow", page: @page %>
@@ -80,6 +81,11 @@
         <%= hidden_field_tag :promo_code, @page.promo_code, id: nil %>
         <%# The price this page was drawn with: a press after it changed is refused, and the page opens again. %>
         <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
+        <%= hidden_field_tag :latest_purchase, @page.latest_purchase, id: nil %>
+        <% if @asking %>
+          <%= hidden_field_tag :have_minutes, @page.have_minutes, id: nil %>
+          <%= render "another" %>
+        <% end %>
         <label class="web-toggle">
           <span><%= PackageLinks::Page::AUTO_RENEW_LABEL %></span>
           <%= hidden_field_tag :auto_renew, "0", id: nil %>
@@ -113,7 +119,7 @@
             </div>
           </details>
         <% end %>
-        <% if (renews_too = @page.renews_too_line) %>
+        <% if (renews_too = @page.renews_too_line(asking: @asking)) %>
           <p class="web-money"><%= renews_too %></p>
         <% end %>
         <% if @page.paynow? %>
@@ -123,7 +129,10 @@
         <% if @page.charges? %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <button type="submit" class="web-link-button" formaction="<%= @page.path %>/card">Change</button></p>
         <% end %>
-        <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>" id="buy-pay" data-busy="<%= @page.buying_label %>"><%= @page.by_card_button %></button>
+        <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>" id="buy-pay" data-busy="<%= @page.buying_label %>"><%= @asking ? @page.another_by_card_button : @page.by_card_button %></button>
+        <% if @asking %>
+          <a class="web-keep" href="<%= page_with(@page.promo_code, auto_renew: @auto_renew) %>"><%= Payments::PageBand::NOT_NOW %></a>
+        <% end %>
       <% end %>
       <%# Paying takes some seconds: from the press on, the button is switched off and says so. Coming back to the
           page with the browser's back button finds it as it was. %>

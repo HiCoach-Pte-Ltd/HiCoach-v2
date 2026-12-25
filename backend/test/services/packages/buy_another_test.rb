@@ -1,0 +1,186 @@
+require "test_helper"
+
+# Pay pressed for a package she still has credit of: she is asked first, and "Buy another" buys it (Joshua, M257).
+# Sarah buys Daniel's 2 hours of tennis for S$190, to use within 4 weeks. Sat 12 Dec 2026, 8:45 am.
+module Packages
+  class BuyAnotherTest < ActiveJob::TestCase
+    def daniel = coach_profiles(:daniel)
+    def sarah = users(:sarah_koh)
+    def link(payer: nil) = PackageLink.create!(coach_profile: daniel, package: @package, payer: payer)
+    def press(have = nil, service: Buy, link: self.link, user: sarah, **more)
+      service.new(link, user, now: Time.current, latest_purchase: newest, have_minutes: have, **more)
+    end
+    # The newest purchase, as the page they press on says when it was just opened.
+    def newest = Buy.latest_purchase(@package, sarah)
+    def refused(&) = assert_raises(Requests::Refused, &).then { [ _1.code, _1.message ] }
+    def book(day, hours, status: "confirmed")
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{day} 10:00"), ends_at: t("2026-12-#{day} 10:00") + hours.hours, status: status)
+    end
+
+    HAS_2 = [ "package_have_some", "You still have 2 h of this package. It expires on 9 Jan 2027. Nothing has been taken." ].freeze
+    HAS_1 = [ "package_have_some", "You still have 1 h of this package. It expires on 9 Jan 2027. Nothing has been taken." ].freeze
+
+    setup do
+      travel_to t("2026-12-12 08:45")
+      @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 2, price_cents: 19_000, expiry_weeks: 4)
+      give_card(sarah)
+    end
+
+    def first(auto_renew: false) = press(auto_renew: auto_renew).call.tap { travel 1.day }
+
+    test "with credit left Pay takes nothing and says what she has, by card, in the bank's form and by PayNow, renewing or not" do
+      [ false, true ].each do |renews|
+        travel_to t("2026-12-12 08:45")
+        with_paynow do |fake|
+          first(auto_renew: renews)
+          assert_equal [ HAS_2 ] * 3, [ -> { press.call }, -> { press.start }, -> { press(service: PayNow).start } ].map { refused(&_1) }
+          assert_equal [ 1, [], 1 ], [ fake.captured.size, fake.held, PackagePurchase.where(payer: sarah).count ]
+        end
+        CreditUse.delete_all
+        CreditBatch.where(payer: sarah).destroy_all
+        PackagePurchase.where(payer: sarah).delete_all
+      end
+    end
+
+    test "Buy another buys it, by card, with her bank and by PayNow" do
+      with_paynow do |fake|
+        first
+        press(120).call
+        travel 1.day
+        by_bank = press(240, link: (approved = link)).start[:intent_id]
+        fake.approve(by_bank)
+        assert_predicate press(link: approved).finish(by_bank), :paid?, "her yes was for the payment begun"
+        travel 1.day
+        code = press(360, service: PayNow, link: (scanned = link)).start[:intent_id]
+        pay_paynow(fake, code)
+        assert_predicate press(service: PayNow, link: scanned).finish(code), :paid?
+        assert_equal 8 * 60, CreditBatch.where(payer: sarah, package_purchase: PackagePurchase.paid.where(package: @package)).sum(:minutes)
+      end
+    end
+
+    # No time limit: the page can have been open for days.
+    test "she has more than she was told, because it renewed or a lesson was cancelled since: she is asked again" do
+      with_payments do |fake|
+        first(auto_renew: true)
+        lesson = book(20, 1)
+        assert_equal HAS_1, refused { press.call }
+        Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+        assert_equal HAS_2, refused { press(60).call }
+        book(20, 2)
+        Renew.new(PackagePurchase.find_by!(payer: sarah), now: Time.current).call
+        travel 3.days
+        assert_equal [ "package_have_some", "You still have 2 h of this package. It expires on 10 Jan 2027. Nothing has been taken." ], refused { press(60).call }
+        assert_equal 2, fake.captured.size
+        press(120).call
+        assert_equal 3, fake.captured.size
+      end
+    end
+
+    # In another tab: 2 h left, "Buy another", 2 h booked, so 2 h are left again.
+    test "an old Buy another pressed again, once the hours left are the same: she is asked again, by card, bank and PayNow" do
+      with_paynow do |fake|
+        first
+        old = newest
+        assert_predicate press(120, latest_purchase: old).call, :paid?
+        book(20, 2)
+        travel 30.minutes
+        [ [ Buy, :call ], [ Buy, :start ], [ PayNow, :start ] ].each do |service, by|
+          assert_equal "package_have_some", refused { press(120, service: service, latest_purchase: old).public_send(by) }.first
+        end
+        assert_equal 2, fake.captured.size
+        press(120).call
+        assert_equal 3, fake.captured.size
+      end
+    end
+
+    test "it renewed since the question, and the hours left are the same: she is asked again" do
+      with_payments do |fake|
+        first(auto_renew: true)
+        old = newest
+        book(20, 2)
+        Renew.new(PackagePurchase.find_by!(payer: sarah), now: Time.current).call
+        travel 1.hour
+        assert_equal "package_have_some", refused { press(120, latest_purchase: old).call }.first
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    test "she has less than she was told: her yes still counts" do
+      with_payments do |fake|
+        first
+        book(20, 1)
+        press(120).call
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    test "all of it booked or asked for, or past its last day: no question" do
+      with_payments do |fake|
+        first
+        book(20, 1)
+        book(21, 1, status: "waiting_for_coach")
+        press(-5).call
+        travel_to t("2027-01-15 09:00")
+        press.call
+        assert_equal 3, fake.captured.size
+      end
+    end
+
+    test "another package, and the same one for another login, are bought without a question" do
+      with_payments do |fake|
+        first
+        give_card(users(:marcus))
+        press(user: users(:marcus)).call
+        @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 45_000, expiry_weeks: 4)
+        press.call
+        assert_equal [ 19_000, 19_000, 45_000 ], fake.captured.map(&:last)
+      end
+    end
+
+    test "Buy another never skips the 10 minutes after a payment" do
+      with_payments do |fake|
+        press.call
+        travel 1.minute
+        assert_equal "package_just_bought", refused { press(120).call }.first
+        assert_equal 1, fake.captured.size
+      end
+    end
+
+    test "the answer to Buy another is lost: pressed again, with or without the yes, it is the same payment" do
+      with_payments do |fake|
+        first
+        [ 120, nil ].each do |again|
+          have = Credits.package_balance(@package, sarah, now: Time.current).minutes
+          before = fake.captured.size
+          open, take = link, fake.method(:capture)
+          fake.stub(:capture, ->(*args) { take.call(*args); raise Payments::Unavailable, "lost" }) do
+            assert_equal "card_hold_unavailable", refused { press(have, link: open).call }.first
+          end
+          assert_predicate press(again && have, link: open).call, :paid?
+          assert_equal before + 1, fake.captured.size
+          travel 1.day
+        end
+      end
+    end
+
+    test "a promo code that takes the whole price is asked about too, and its use isn't counted by the press that is refused" do
+      code = PromoCode.create!(code: "FREE", coach_profile: daniel, percent_off: 100, packages: true, weekly_weeks: 1)
+      with_payments do |fake|
+        first
+        assert_equal HAS_2, refused { press(promo_code: "FREE").call }
+        assert_equal 0, code.uses.count
+        assert_predicate press(120, promo_code: "FREE").call, :paid?
+        assert_equal [ 1, 1 ], [ code.uses.counted.count, fake.captured.size ]
+      end
+    end
+
+    test "with two of them it says the first to expire" do
+      with_payments do
+        first
+        press(120).call
+        travel 1.day
+        assert_equal "You still have 4 h of this package. 2 h of it expires on 9 Jan 2027. Nothing has been taken.", refused { press.call }.last
+      end
+    end
+  end
+end

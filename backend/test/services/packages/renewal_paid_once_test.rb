@@ -9,7 +9,10 @@ module Packages
     def sarah = users(:sarah_koh)
     def told(kind) = Notification.where(user: sarah, kind: kind)
     def new_link = PackageLink.create!(coach_profile: daniel, package: @package)
-    public def by_hand(service = Buy, link: new_link, **more) = service.new(link, sarah, now: Time.current, auto_renew: true, **more)
+    # yes_another: she has said "Buy another" to whatever she still has (M257).
+    public def by_hand(service = Buy, link: new_link, **more)
+      service.new(link, sarah, now: Time.current, auto_renew: true, **yes_another(@package, sarah), **more)
+    end
     def left = CreditBatch.where(payer: sarah, coach_profile: daniel).to_h { [ _1.package_purchase, _1.left_minutes ] }
 
     setup do
@@ -556,7 +559,7 @@ module Packages
         assert_equal "You already have this package, and it renews automatically. #{last_hour} #{alone}", line.call
         assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line), "Your 2 hours of tennis renews automatically. #{last_hour}"
         first.update!(auto_renew: false)
-        assert_equal alone, line.call
+        assert_equal "You still have 1 h of this package. It expires on 9 Jan 2027. #{alone}", line.call
         first.update!(auto_renew: true)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "waiting_for_coach")
         once = "Buy it before Daniel accepts, and it takes the place of the renewal."

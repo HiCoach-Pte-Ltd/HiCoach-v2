@@ -28,6 +28,11 @@ module Web
       @approve = flash[:package_approve].present? || params[:approve] == "1"
       chosen = flash[:package_auto_renew] || text_param(:auto_renew).presence
       @auto_renew = chosen ? chosen != "0" : @page.auto_renew_starts_on?
+      # Pay was pressed with credit of the package left: the buy box asks "Buy another?".
+      @asking = flash[:package_another].present? && @page.have_some?
+      # For the bank's approval step, as Pay was sent it.
+      @have = flash[:package_have] || text_param(:have_minutes)
+      @latest = flash[:package_latest] || text_param(:latest_purchase)
     end
 
     # POST /p/:code/promo {promo_typed, auto_renew}: "Apply" beside the promo code. Nothing is bought or
@@ -42,10 +47,11 @@ module Web
       redirect_to card_page_path(return_to: page_with(text_param(:promo_code)))
     end
 
-    # POST /p/:code/buy {promo_code, auto_renew, shown_cents}: the one click. The saved card pays, or on a site with
+    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, latest_purchase, have_minutes}: the one click. The saved card pays, or on a site with
     # payments off nothing does. promo_code is the code that was applied and shown_cents the price the page was drawn
     # with, so the price paid is the price the button showed: what is typed in the code's box (promo_typed) and not
     # applied is not read here, and a price that changed since is refused (the page opens again with the new one).
+    # have_minutes is only there once the box has asked "Buy another?" (Packages::Buy::HAVE_SOME).
     def buy
       return redirect_to(page_path) unless current_user
 
@@ -56,6 +62,10 @@ module Web
       if e.code == "package_needs_approval"
         approve_next
         return redirect_to(page_path)
+      end
+      if e.code == Packages::Buy::HAVE_SOME
+        ask_next
+        return redirect_to("#{page_path}#buy")
       end
       flash[:buy_error] = e.message
       flash[:buy_card_declined] = true if e.code == "package_card_declined"
@@ -95,7 +105,8 @@ module Web
 
     def purchase(service = Packages::Buy)
       service.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                       shown_cents: params[:shown_cents])
+                                       shown_cents: params[:shown_cents], have_minutes: params[:have_minutes],
+                                       latest_purchase: params[:latest_purchase])
     end
 
     # The block runs before a page whose price changed opens again.
@@ -103,11 +114,12 @@ module Web
       render json: buy.start
     rescue Requests::Refused => e
       changed = e.code == "package_price_changed"
+      ask_next if (ask = e.code == Packages::Buy::HAVE_SOME)
       if changed
         flash[:buy_error] = e.message
         yield if block_given?
       end
-      render json: { error: e.message, reload: changed }, status: :unprocessable_entity
+      render json: { error: e.message, reload: changed || ask }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
       unavailable(e, sorry)
     end
@@ -115,6 +127,18 @@ module Web
     # The page opens next at the bank's approval step, with the code and the "Renew automatically" box as sent.
     def approve_next
       flash[:package_approve] = "1"
+      flash[:package_have] = text_param(:have_minutes)
+      flash[:package_latest] = text_param(:latest_purchase)
+      keep_choices
+    end
+
+    # The page opens next with its buy box asking "Buy another?", the same way.
+    def ask_next
+      flash[:package_another] = "1"
+      keep_choices
+    end
+
+    def keep_choices
       flash[:package_auto_renew] = auto_renew? ? "1" : "0"
       flash[:package_promo_code] = text_param(:promo_code)
     end
