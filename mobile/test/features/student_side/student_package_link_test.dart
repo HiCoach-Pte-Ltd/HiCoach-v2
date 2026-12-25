@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/card_form.dart';
+import 'package:hi_coach/features/student_side/follows_others.dart';
 import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
+import 'package:hi_coach/features/student_side/student_providers.dart'
+    show packageLinkProvider;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -276,7 +279,11 @@ void main() {
 
       expect(app.requestsTo('POST', _buyPath), hasLength(1));
       // The price the button was drawn with goes back as it came.
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
       expect(find.text(_notice), findsOneWidget);
       expect(find.text('Your package is bought'), findsOneWidget);
       expect(_pay, findsNothing);
@@ -295,7 +302,11 @@ void main() {
       await _tap(t, _box);
       expect(t.widget<CheckboxListTile>(_box).value, isFalse);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': false, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': false,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
     });
 
     testPhone('bought, "Book a lesson with Daniel" opens his booking screen', (
@@ -402,7 +413,11 @@ void main() {
       );
       await _tap(t, _pay);
       // Refused with the price she was shown; nothing was bought.
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
       expect(find.text(message), findsOneWidget);
       expect(_pay, findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(2));
@@ -411,6 +426,7 @@ void main() {
       expect(app.requestsTo('POST', _buyPath).last.data, {
         'auto_renew': true,
         'shown_cents': 150000,
+        'latest_purchase': 'none',
       });
     });
 
@@ -636,7 +652,11 @@ void main() {
       );
       expect(find.text('Promo code'), findsNothing);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
     });
 
     testPhone('a code typed is asked about once the typing stops; the price '
@@ -672,6 +692,7 @@ void main() {
         'auto_renew': true,
         'promo_code': 'SUMMER',
         'shown_cents': 91500,
+        'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
@@ -694,7 +715,11 @@ void main() {
         findsOneWidget,
       );
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
     });
 
     testPhone("a code that can't be used: the API's sentence is under the "
@@ -731,6 +756,7 @@ void main() {
         'auto_renew': true,
         'promo_code': 'FREE',
         'shown_cents': 0,
+        'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
@@ -1029,6 +1055,163 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  // Joshua, 25 Dec 2026 (M257): nobody buys credit twice by accident.
+  group('credit of the package left', () {
+    final asked = _example('package_have_some');
+    final another = find.widgetWithText(FilledButton, r'Buy another for S$955');
+    ResponseBody? asks(RequestOptions o) =>
+        o.path == _buyPath && (o.data as Map)['have_minutes'] == null
+        ? jsonReply(409, asked)
+        : null;
+
+    testPhone('Pay asks first; "Buy another" sends the same with what they '
+        'were told they have', (t) async {
+      final app = await _open(t, _app(reply: asks));
+      await _tap(t, _box);
+      await _tap(t, _pay);
+      expect(find.text('Buy another?'), findsOneWidget);
+      expect(
+        find.text(
+          'You still have 7 h of this package. It expires on 11 Dec 2027. '
+          'Nothing has been taken.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.requestsTo('POST', _buyPath), hasLength(1));
+
+      await _tap(t, another);
+      expect(app.requestsTo('POST', _buyPath).last.data, {
+        'auto_renew': false,
+        'shown_cents': 95500,
+        'have_minutes': 420,
+        'latest_purchase': '00000000-0000-4000-8000-000000000071',
+      });
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('"Not now" buys nothing, reads the page again, and Pay asks '
+        'again', (t) async {
+      final app = await _open(t, _app(reply: asks));
+      await _tap(t, _pay);
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      expect(another, findsNothing);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      await _tap(t, _pay);
+      expect(another, findsOneWidget);
+      expect(app.requestsTo('POST', _buyPath), hasLength(2));
+    });
+
+    // Bought on a laptop meanwhile, and lessons use all of it (M258): nothing
+    // on the page read again tells them, so Pay says what they first saw.
+    testPhone('a page read again by itself still counts as opened before', (
+      t,
+    ) async {
+      var reads = 0;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method != 'GET' || o.path != _path) return asks(o);
+            final page = _link();
+            if (reads++ > 0) {
+              (page['buy'] as Map<String, dynamic>)['latest_purchase'] = 'new';
+            }
+            return jsonReply(200, page);
+          },
+        ),
+      );
+      app.container.invalidate(changedElsewhereProvider);
+      await t.pumpAndSettle();
+      app.container.invalidate(packageLinkProvider(_code));
+      await t.pumpAndSettle();
+      expect(reads, 3);
+      await _tap(t, _pay);
+      Object? sent() =>
+          (app.requestsTo('POST', _buyPath).last.data
+              as Map)['latest_purchase'];
+      expect(sent(), 'none');
+
+      // The question told them of it.
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      await _tap(t, _pay);
+      expect(sent(), '00000000-0000-4000-8000-000000000071');
+    });
+
+    testPhone('more left by the time of the yes: it is asked again', (t) async {
+      final more = _example('package_have_some');
+      final question =
+          (more['error'] as Map<String, dynamic>)['another']
+              as Map<String, dynamic>;
+      question['line'] = 'You still have 17 h of this package.';
+      question['have_minutes'] = 1020;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              asks(o) ??
+              (o.path == _buyPath && (o.data as Map)['have_minutes'] == 420
+                  ? jsonReply(409, more)
+                  : null),
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, another);
+      expect(find.text('You still have 17 h of this package.'), findsOneWidget);
+      await _tap(t, another);
+      expect(
+        (app.requestsTo('POST', _buyPath).last.data as Map)['have_minutes'],
+        1020,
+      );
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('the bank then wants to approve it: the yes goes with it', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          form: FakeCardForm(),
+          reply: (o) =>
+              asks(o) ??
+              switch (o.path) {
+                _buyPath => jsonReply(409, _example('package_needs_approval')),
+                '$_path/setup' => jsonReply(200, _example('payment_setup')),
+                '$_path/pay' => jsonReply(200, {
+                  'notice': _notice,
+                  'package_link': _bought,
+                }),
+                _ => null,
+              },
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, another);
+      await _tap(
+        t,
+        find.widgetWithText(FilledButton, 'Approve with your bank'),
+      );
+      expect(
+        app.requestsTo('POST', '$_path/setup').single.data,
+        app.requestsTo('POST', _buyPath).last.data,
+      );
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone with large text', (t) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      await _open(t, _app(reply: asks));
+      await _tap(t, _pay);
+      await t.ensureVisible(another);
+      expect(t.getSize(another).height, greaterThanOrEqualTo(48));
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group("the bank's approval", () {
     final needed = _example('package_needs_approval');
     final step =
@@ -1075,6 +1258,7 @@ void main() {
       expect(app.requestsTo('POST', '$_path/setup').single.data, {
         'auto_renew': false,
         'shown_cents': 95500,
+        'latest_purchase': 'none',
       });
       expect(form.sessions.single.kind, 'payment');
       expect(form.sessions.single.autoCapture, isFalse);

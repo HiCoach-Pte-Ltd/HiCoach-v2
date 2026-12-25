@@ -70,7 +70,10 @@ module Identity
 
     def self.forget(users)
       ::Children.forget_birth_years(users)
-      FORGOTTEN.map { users.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
+      # An account joined to the person's other one keeps its old Google and Apple ids until that one closes: they say
+      # where the lessons are (AccountJoin).
+      ways = users.where.not(id: AccountJoin.moved.where(first: User.where(closed_at: nil)).select(:second_id))
+      FORGOTTEN.map { ways.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
       users.where.not(whatsapp_number: nil).where.not(id: Student::CloseAccount.to_be_paid(users)).update_all(whatsapp_number: nil)
     end
 
@@ -175,7 +178,7 @@ module Identity
 
         sides.each(&:settle)
         Access.shut!(@user, :closed_at, now: @now)
-        self.class.forget(User.where(id: @user.id))
+        self.class.forget(User.where(id: [ @user.id, *AccountJoin.moved.where(first: @user).pluck(:second_id) ]))
       end
       return false unless closed
 

@@ -48,6 +48,15 @@ module OwnConnections
     )
   end
 
+  # How many connections to this database are waiting for a row somebody else is changing. Such a lock names no database
+  # itself, and other test workers have waits of their own.
+  def waiting_for_a_row
+    ActiveRecord::Base.connection.select_value(
+      "SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple') " \
+      "AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname = current_database())"
+    )
+  end
+
   # How many advisory locks are held or waited for in this database (other test workers have their own).
   def advisory_locks
     ActiveRecord::Base.connection.select_value(

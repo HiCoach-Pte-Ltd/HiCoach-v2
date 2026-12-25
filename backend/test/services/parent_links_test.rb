@@ -159,11 +159,138 @@ class ParentLinksTest < ActiveSupport::TestCase
   test "a second parent who has booked for the child keeps the child on their list" do
     join
     CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 12))
-    assert_not Children.removable?(tom, chloe)
-    assert_equal "child_in_use", refusal { Children.remove(tom, chloe) }.code
     # Removed by Lisa, he still sees the child he pays a coach for.
     ParentLinks.remove(lisa, chloe, tom.id)
     assert_equal [ chloe ], Children.of(tom)
+    # So the notice doesn't say that she is gone, and there is no button left that does nothing.
+    assert_equal "You're no longer Chloe's parent on HiCoach.", Student::ChildrenPage.removed_notice(tom, chloe)
+    row = Student::ChildrenPage.new(tom, now: now).children.sole
+    assert_equal [ false, NO_LONGER ], [ row.removable, row.full_line ]
+  end
+
+  # P53 (waits for Joshua): what holds one of two parents ends, so the page says when.
+  test "a co-parent who pays for a lesson still to come reads that they can leave after it" do
+    join
+    travel_to(now) { create_confirmed(learner: :chloe, payer: tom, starts_at: now + 2.days, ends_at: now + 2.days + 1.hour) }
+    line = "You pay for a lesson or class of Chloe's that is still to come. Once nothing is left to come, you can remove Chloe."
+    page = Student::ChildrenPage.new(tom, now: now)
+    assert_equal line, page.kept_line(page.children.sole)
+    assert_equal line, travel_to(now) { refusal { Children.remove(tom, chloe) } }.message
+  end
+
+  # P53 (waits for Joshua): a co-parent is held by a lesson still to come, not by one that is over.
+  test "a co-parent can leave once the lessons they paid for are over, not while one is still ahead" do
+    join
+    lesson = travel_to(now) do
+      create_confirmed(learner: :chloe, payer: tom, starts_at: now + 2.days, ends_at: now + 2.days + 1.hour)
+    end
+    # As every booking does (LessonLinks::Confirm). It stays for good, and doesn't hold him.
+    CoachStudent.create!(coach_profile: lesson.coach_profile, payer: tom, learner: chloe, joined_on: now.to_date)
+    assert_not Children.removable?(tom, chloe, now: now), "an upcoming lesson he pays for holds him"
+
+    lesson.update_columns(starts_at: now - 2.days, ends_at: now - 2.days + 1.hour, status: "completed")
+    assert Children.removable?(tom, chloe, now: now), "once it is over and nothing is still ahead, he can leave"
+    assert_difference(-> { GuardianLink.where(parent: tom, learner: chloe).count }, -1) { Children.remove(tom, chloe) }
+    assert_equal [ lisa ], ParentLinks.parents(chloe)
+    # He paid for the (now past) lesson, so Chloe still shows on his list, as a removed parent's does.
+    assert_equal [ chloe ], Children.of(tom)
+  end
+
+  # P53 (waits for Joshua): money about a lesson that is over doesn't hold him, and it stays his.
+  test "a co-parent who left still owes, pays, disagrees, is paid back and is told, for the lessons they booked" do
+    join
+    give_card(tom)
+    travel_to now
+    paid, owed = [ 5, 2 ].map do |hours|
+      create_confirmed(learner: :chloe, payer: tom, starts_at: now - hours.hours, ends_at: now - (hours - 1).hours)
+    end
+    staff = User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ])
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    with_payments do |bank|
+      Payments::Charge.new(paid, now: now).call
+      bank.decline_with = "issuer_declined"
+      Payments::Unpaid.record(owed, Payments::Charge.new(owed, now: now).call, now: now)
+      bank.decline_with = nil
+      [ paid, owed ].each { _1.update!(status: "completed") }
+
+      Children.remove(tom, chloe)
+      assert_not GuardianLink.exists?(parent: tom, learner: chloe)
+      assert_equal [ owed.id, paid.id ].sort, Family.lessons(tom).ids.sort
+
+      assert UnpaidCharge.owing_by?(tom)
+      assert Payments::Unpaid.pay(tom, now: now).sole.paid?
+      assert_equal [ 8000, 8000 ], bank.captured.map(&:last)
+
+      disagreement = Disagreements::Write.new(paid.reload, user: tom, side: "student", text: "Nobody came.", now: now).call
+      Notification.delete_all
+      Disagreements::Decide.new(disagreement, choice: "refunded-60", decision: "The photos show it.", by: staff, now: now).call
+      back = paid.card_payments.sole.card_refunds.sole
+      Payments::SendRefund.new(back).call
+      assert_equal [ 8000, "sent" ], [ back.amount_cents, back.reload.status ]
+      assert_equal [ paid ], Notification.where(user: tom).map(&:lesson)
+    end
+  end
+
+  test "a weekly class holds a co-parent while it runs, not once it has ended" do
+    join
+    daniel = coach_profiles(:daniel)
+    series = GroupClassSeries.create!(coach_profile: daniel, sport: sports(:tennis), title: "Clinic", weekday: 3, start_minute: 480, duration_minutes: 60,
+                                      starts_on: Date.new(2026, 12, 16), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1)
+    GroupClassMember.create!(learner: chloe, payer: tom, group_class_series: series)
+    assert_not Children.removable?(tom, chloe, now: now)
+    series.update_columns(status: "ended")
+    assert Children.removable?(tom, chloe, now: now)
+  end
+
+  # P53 (waits for Joshua): a shut co-parent doesn't count, so a parent leaving by themselves can't
+  # strand a child with nobody. The only open parent follows the only-parent rule.
+  test "a class place holds a co-parent while it is still being paid for or given to them, not once it is let go" do
+    join
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", starts_at: t("2026-12-20 10:00"),
+                                     ends_at: t("2026-12-20 11:00"), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1)
+    place = GroupClassPlace.create!(group_class: group_class, learner: chloe, payer: tom, status: "paying")
+    %w[paying giving confirmed].each do |status|
+      place.update!(status: status)
+      assert_not Children.removable?(tom, chloe, now: now), status
+    end
+    place.update!(status: "cancelled")
+    assert Children.removable?(tom, chloe, now: now)
+  end
+
+  test "a co-parent leaving can't strand an unused child whose only other parent is shut" do
+    join
+    ethan = Children.add(lisa, name: "Ethan", birth_year: Children.years(now).first, now: now)
+    GuardianLink.create!(parent: tom, learner: ethan)
+    lisa.update!(closed_at: now)
+
+    assert_not Children.other_parents?(tom, ethan), "a shut co-parent doesn't count"
+    assert_difference("Learner.count", -1) { Children.remove(tom, ethan) }
+    assert_not Learner.exists?(ethan.id)
+  end
+
+  test "a co-parent leaving a used child whose only other parent is shut is refused, not stranded" do
+    join
+    ethan = Children.add(lisa, name: "Ethan", birth_year: Children.years(now).first, now: now)
+    GuardianLink.create!(parent: tom, learner: ethan)
+    CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: lisa, learner: ethan, joined_on: Date.new(2026, 12, 12))
+    lisa.update!(closed_at: now)
+
+    assert_not Children.removable?(tom, ethan, now: now)
+    assert_equal "child_in_use", refusal { Children.remove(tom, ethan) }.code
+    assert Learner.exists?(ethan.id)
+  end
+
+  # P53 (waits for Joshua): a co-parent who paid for a lesson keeps the child on their list after they
+  # stop being a parent, so the sentence says that, not that the child comes off their list.
+  test "removing a co-parent who paid says what really happens" do
+    join
+    travel_to(now) { create_confirmed(learner: :chloe, payer: tom, starts_at: now - 2.days, ends_at: now - 2.days + 1.hour, status: "completed") }
+    row = Student::ChildrenPage.new(tom, now: now).children.find { _1.name == "Chloe" }
+    assert row.removable, "nothing still to come, so he can stop being a parent"
+    lines = Student::ChildrenPage.new(tom, now: now).remove_lines(row)
+    assert_match "You stop being Chloe's parent", lines.first
+    assert_match "stays on your list", lines.last
+    assert_no_match(/comes off your list/, lines.join(" "))
   end
 
   # Tom has paid Daniel for a lesson of Chloe's, so she stays on his list after Lisa removes him.

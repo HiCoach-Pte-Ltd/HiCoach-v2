@@ -79,6 +79,8 @@ module Coach
     def cost(item)
       payment = Lessons::Payment.new(item.lesson, now: @now)
       unless item.decision.charged
+        return "#{Copy.old_app_money_back_to(payment.payer_first_name)} #{Copy::OLD_APP_STAYS_CANCELLED}" if item.lesson.paid_in_old_app
+
         back = Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payment.payer_first_name)
         taken = Payments::TakenEarly.back_clause(item.lesson, now: @now)
         return [ (taken ? "#{taken.upcase_first} for #{payment.payer_first_name}." : "Nothing is charged."), *back.map { "#{_1.upcase_first}." } ].join(" ")

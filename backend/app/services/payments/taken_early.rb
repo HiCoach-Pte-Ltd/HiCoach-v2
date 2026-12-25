@@ -160,9 +160,11 @@ module Payments
     # Whether the lesson costs the card more than was taken, beside the credit it uses. What has gone back of it doesn't pay
     # for the lesson if it is booked again.
     def self.too_little?(payment, lesson, now:)
-      gone = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
-      beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone
+      beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone_cents(payment)
     end
+
+    def self.gone_cents(payment) = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+    private_class_method :gone_cents
 
     # How the lesson is paid beside the payer's own credit: what it reserves, or, for a lesson link they are accepting, what
     # they have for it. No more of that than when the money was taken: what they got since is left for other lessons.
@@ -275,7 +277,7 @@ module Payments
       payment.with_lock do
         purchase = PackagePurchase.lock.find_by(card_payment_id: payment.id) or next
         batch = purchase.credit_batch.lock!
-        next unless untouched?(payment, purchase, lesson) && !too_little?(payment, lesson, now: now)
+        next unless untouched?(payment, purchase, lesson) && enough_again?(payment, lesson, now: now)
 
         batch.destroy!
         purchase.reload.destroy!
@@ -287,12 +289,32 @@ module Payments
 
     # The money that pays for this lesson again once it is booked again (take_back), or nil. Both parts of a lesson can
     # have been taken early: the first is its credit (split) and the second its payment.
-    def self.comes_back(lesson, now:) = still_credit(lesson).find { !too_little?(_1, lesson, now: now) }
+    def self.comes_back(lesson, now:)
+      booked = booked_again(lesson)
+      still_credit(lesson).find { enough_again?(_1, booked, now: now) }
+    end
+
+    # The lesson as it is once it is booked again, never saved. Called off, it has no trip, and money whose distance charge
+    # went back to the card would seem to pay for all of it.
+    def self.booked_again(lesson)
+      lesson.status == "cancelled" ? Lesson.find(lesson.id).tap { _1.status = "confirmed" } : lesson
+    end
+    private_class_method :booked_again
+
+    # Whether such money still pays for all it paid for. Other credit the lesson has set aside since doesn't count: it goes
+    # back to the payer once this money is the lesson's again.
+    def self.enough_again?(payment, lesson, now:)
+      return false if too_little?(payment, lesson, now: now)
+
+      Lessons::Payment.new(lesson, now: now, credit: credit_beside(payment, lesson, now: now)).card_cents <= payment.charged_cents - gone_cents(payment)
+    end
+    private_class_method :enough_again?
 
     # The credit that pays for the lesson booked again in place of the money: its distance charge has gone back to the card,
     # and the lesson has a trip again. It pays as any credit does (split), and the card pays for the distance. Or nil.
     def self.credit_instead(lesson, now:)
-      payment = still_credit(lesson).find { _1.left_over_payment&.card_refund_id && too_little?(_1, lesson, now: now) }
+      booked = booked_again(lesson)
+      payment = still_credit(lesson).find { _1.left_over_payment&.card_refund_id && too_little?(_1, booked, now: now) }
       PackagePurchase.find_by!(card_payment_id: payment.id).credit_batch if payment
     end
 
@@ -440,8 +462,11 @@ module Payments
     end
 
     # A student's sentences about a lesson called off: when its money had been taken, what became of that money is said
-    # in place of "Nothing is charged.", or after them.
+    # in place of "Nothing is charged.", or after them. The same when the old app had taken it.
     def self.said(words, lesson, whose: "your", taken: (payment(lesson) if words))
+      if words && lesson.old_app_money_back?
+        return words.include?(Copy.old_app_money_back) ? words : in_place(words, Copy.old_app_money_back)
+      end
       return words unless words && taken&.status == "credited"
 
       yours = whose == "your"

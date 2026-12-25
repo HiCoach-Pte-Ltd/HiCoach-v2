@@ -61,7 +61,7 @@ class ClassDisagreementTest < ActionDispatch::IntegrationTest
     MediaStore.current = MediaStore::Fake.new
     sign_in_on_the_web(:lisa)
     get class_page
-    assert_includes text, "Daniel says the class went ahead, so Chloe's place is charged in full."
+    assert_includes text, "Daniel says the class went ahead, so Chloe's place is charged in full, unless another report is still open."
     assert_not_includes text, "If that's not right"
     assert_includes response.body, %(href="#{page}">Report)
     get page

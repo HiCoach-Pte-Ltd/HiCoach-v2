@@ -15,6 +15,8 @@ module Admin
   #   credit follows the lesson (Lesson#settle_credit) and the hold is redone by CardHoldsJob.
   # - A new time or length closes the requests to move the lesson that still wait for an answer (closing):
   #   accepted later, one would undo what staff set, the price included. A new place closes none.
+  # - A new time by when the card had to be there already, with nothing held and nobody who can still pay in time: the lesson
+  #   would be cancelled minutes later. Staff read that first, and nothing changes until they press again (check_paid_in_time!).
   # - Kept as a LessonChange. The coach and whoever pays are told (lesson_changed_by_hicoach), and the parent
   #   who had asked to move it; the reason stays with staff.
   class ChangeLesson
@@ -25,7 +27,8 @@ module Admin
     TOLD = %w[starts_at ends_at location_name location_detail].freeze
 
     # starts_at: the new start or nil; minutes: the new length or nil; place_ticket and place_session:
-    # a place picked from the suggestions (Places::Ticket), or nil to keep the place.
+    # a place picked from the suggestions (Places::Ticket), or nil to keep the place. known: what staff read before they
+    # pressed again (TooLate#known).
     def self.call(lesson, **options) = new(lesson, **options).call
 
     # The waiting requests to move the lesson that a new time or length closes. For this and later lessons: every one
@@ -89,8 +92,18 @@ module Admin
     # so a page from before somebody moved the lesson can't put the old time or length back.
     def self.shown(lesson) = "#{lesson.starts_at.in_time_zone.strftime('%Y-%m-%d %H:%M')} #{lesson.duration_minutes}"
 
+    # The refusal that asks first. known goes along with the next press: it counts for that time and that reason alone.
+    class TooLate < Refused
+      attr_reader :known
+
+      def initialize(message, known:)
+        super(message)
+        @known = known
+      end
+    end
+
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
-                   place_session: nil, location_detail: nil, seen: nil)
+                   place_session: nil, location_detail: nil, seen: nil, known: nil)
       @lesson = lesson
       @by = by
       @now = now
@@ -102,6 +115,7 @@ module Admin
       @session = place_session
       @detail = location_detail
       @seen = seen
+      @known = known
     end
 
     # The LessonChange.
@@ -137,6 +151,7 @@ module Admin
         @lesson.reload
         record = LessonChange.create!(lesson: @lesson, staff: @by, scope: @scope, reason: @reason, was: was, became: snapshot(@lesson),
                                       created_at: @now)
+        check_paid_in_time! if moves
         tell(record)
         record
       end
@@ -174,6 +189,25 @@ module Admin
       raise Refused, "#{Copy.money(paid.charged_cents)} was already taken from the card for the lesson on " \
                      "#{Copy.day_time(paid.lesson.starts_at)}, so its length can't change. If the coach or the student cancels it, " \
                      "the money comes back as credit with the coach, and the new length can be booked."
+    end
+
+    # Looked at once the lesson is changed, as CardHoldsJob will: its credit and its price can be others now.
+    # Refusing undoes the change. Only this lesson: a later week is days away.
+    def check_paid_in_time!
+      why = Payments::TooLateToHold.why(@lesson, now: @now) or return
+      known = "#{why} #{@lesson.starts_at.in_time_zone.iso8601}"
+      return if known == @known
+
+      payer = @lesson.payer.name
+      pays = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
+      problem, first = {
+        no_card: [ "#{payer} has no card that works, and #{pays} of this lesson is paid by card.", "add a card" ],
+        approval: [ "#{payer} still has to approve the #{pays} for this lesson with their bank.", "approve it" ],
+        declined: [ "#{payer}'s card was declined for the #{pays} this lesson costs it.", "add another card" ]
+      }.fetch(why)
+      raise TooLate.new("Nothing is changed yet. #{problem} For this new time that had to be put right by " \
+                        "#{Copy.day_time(Payments::PlaceHold.deadline(@lesson))}, so HiCoach cancels the lesson " \
+                        "at its next check of the cards, normally within 5 minutes. Ask #{Copy.first_name(payer)} to #{first} first, or pick a later time. To change it anyway, press 'Change the lesson' again.", known: known)
     end
 
     # A weekly lesson's weeks move by less than a week, so none lands on another's (SeriesPeriod).

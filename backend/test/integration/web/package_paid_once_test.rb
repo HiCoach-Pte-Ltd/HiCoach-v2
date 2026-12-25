@@ -35,6 +35,9 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
 
   def buy(phone, link, **more) = send_to(phone, "package_links/#{link.display_code}/buy", **more)
 
+  # She has said "Buy another" to the credit she still has of it (M257).
+  def buy_another(phone, link, **more) = buy(phone, link, **yes_another(link.package, @ann), **more)
+
   def browser
     open_session.tap { _1.post "/auth/password", params: { email: @ann.email, password: "correct-horse", return_to: "/" } }
   end
@@ -204,7 +207,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
       "hicoach.app" => ->(id) { browser.then { |b| b.post("/p/#{@two.display_code}/pay", params: { intent_id: id }, as: :json) && b.response.parsed_body["done"] } } }
       .each_with_index do |(where, finishes), i|
       @one, @two = link(1.minute.ago), link(now) if i.positive?
-      open = Packages::Buy.new(@two, ann, now: now).start
+      open = Packages::Buy.new(@two, ann, now: now, **yes_another(@one.package, @ann)).start
       @bank.approve(open[:intent_id])
       buy(phone, @one, shown_cents: "95500")
       assert finishes.call(open[:intent_id]), where
@@ -217,11 +220,11 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
   test "two approved payments left open from before: one is taken and the other let go, now or by the hourly job" do
     [ false, true ].each_with_index do |down, i|
       @one, @two = link(1.minute.ago), link(now)
-      first = Packages::Buy.new(@two, ann, now: now).start[:intent_id]
+      first = Packages::Buy.new(@two, ann, now: now, **yes_another(@one.package, @ann)).start[:intent_id]
       old = purchases.find_by!(intent_id: first)
       old.update_columns(status: "failed")
       travel 1.second
-      other = Packages::Buy.new(link(now), ann, now: now).start[:intent_id]
+      other = Packages::Buy.new(link(now), ann, now: now, **yes_another(@one.package, @ann)).start[:intent_id]
       old.update_columns(status: "starting")
       [ first, other ].each { @bank.approve(_1) }
       intent = @bank.method(:intent)
@@ -237,29 +240,95 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     Packages::Buy.settle(purchases.sole, now: now)
     CardRefund.create!(package_purchase: purchases.sole, amount_cents: 95_500, status: "done")
     travel 1.minute
-    buy(phone, @one)
+    buy_another(phone, @one)
     assert_equal 2, @bank.captured.size
   end
 
-  test "bought and answered, but her phone may never have shown it: the other link is refused for 10 minutes, then buys a second one" do
+  test "bought and answered, but her phone may never have shown it: the other link asks first, and her yes buys a second one" do
     travel_to t("2027-01-05 09:00:30")
     buy(phone, @two)
-    already = "You have it already: you bought this package at 9:00 am, and the credit is in your account. Nothing more is taken. " \
-              "If you want it a second time, press again from 9:11 am."
-    travel_to t("2027-01-05 09:10:29")
-    refused = [ buy(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup") ].map { _1["error"].values_at("code", "message") }
-    assert_equal [ [ "package_just_bought", already ] ] * 2, refused
+    travel 1.minute
+    asked = [ buy(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup") ].map { _1["error"].values_at("code", "message") }
+    assert_equal [ [ "package_have_some", "You just bought this package, at 9:00 am, and you have 10 h of it left. " \
+                                          "Are you sure you want to buy another? Nothing has been taken." ] ] * 2, asked
     assert_equal [ 1, 10, 1 ], [ @bank.captured.size, hours, purchases.count ]
 
-    travel_to t("2027-01-05 09:11:00")
-    buy(phone, @one)
+    buy_another(phone, @one)
     assert_equal [ [ 95_500, 95_500 ], 20, 2 ], [ @bank.captured.map(&:last), hours, told_mia ]
+  end
+
+  # M256. She has 2 hours for S$160, and Mia accepts lessons that take both: it renews while she has the page open.
+  ALL_BOOKED = [ "2027-01-08 10:00", "2027-01-08 12:00" ].freeze
+
+  def all_booked(accepted: true)
+    two = Package.create!(coach_profile: @mia, sport: @tennis, hours: 2, price_cents: 16_000)
+    first = Packages::Buy.new(link(now, package: two), ann, now: now).call
+    travel 11.minutes
+    ALL_BOOKED.each do |start|
+      ask(ann, start)
+      accept(ann, start) if accepted
+    end
+    [ first, Array.new(2) { link(now, package: two) } ]
+  end
+
+  test "it renewed by itself while she had the page open: in the app and on hicoach.app nothing more is taken" do
+    first, (open,) = all_booked
+    travel_to t("2027-01-05 09:20")
+    RenewPackageJob.perform_now(first.id)
+    assert_equal [ 16_000, 16_000 ], @bank.captured.map(&:last)
+
+    travel 1.minute
+    asks = "This package just renewed by itself, at 9:20 am, and you have 2 h of it left. Are you sure you want to buy another? Nothing has been taken."
+    page = "/p/#{open.display_code}"
+    assert_equal [ [ "package_have_some", asks ] ] * 2,
+                 [ buy(phone, open), send_to(phone, "package_links/#{open.display_code}/setup") ].map { _1["error"].values_at("code", "message") }
+    web = browser
+    web.post "#{page}/buy"
+    web.get page
+    assert_includes CGI.unescapeHTML(web.response.body), asks
+    web.post "#{page}/setup", as: :json
+    assert_equal asks, web.response.parsed_body["error"]
+    assert_equal 2, @bank.captured.size
+  end
+
+  def assert_one_more_paid
+    2.times do
+      assert_equal [ 16_000, 16_000 ], @bank.captured.map(&:last), "the first, and one more"
+      assert_equal [ [], 4 ], [ @bank.held, hours ]
+      travel 61.minutes
+      PackageCreditsJob.perform_now
+    end
+  end
+
+  test "she presses on both links as the renewal asks her card, and again once it is paid: nothing more is taken" do
+    first, links = all_booked
+    pressed = now
+    press = ->(link) { assert_raises(Requests::Refused) { Packages::Buy.new(PackageLink.find(link.id), ann, now: pressed).call }.code }
+    codes = []
+    as_the_card_is_held(-> { RenewPackageJob.perform_now(first.id) }, -> { codes = links.map(&press) })
+    assert_equal [ [ "package_renewing" ] * 2, [ "package_have_some" ] * 2 ], [ codes, links.map(&press) ]
+    assert_one_more_paid
+  end
+
+  test "Mia accepts as her card is asked for the press on one link, and she presses the other: S$160 is taken once more" do
+    first, links = all_booked(accepted: false)
+    press = ->(link) { Packages::Buy.new(PackageLink.find(link.id), ann, now: now).call }
+    as_the_card_is_held(-> { press.(links.first) }, lambda {
+      ALL_BOOKED.each { accept(ann, _1) }
+      begin
+        RenewPackageJob.perform_now(first.id)
+      rescue Payments::Unavailable
+        nil # The hourly job tries again.
+      end
+      press.(links.last)
+    })
+    assert_one_more_paid
   end
 
   test "the money of the first went back: the other link buys at once" do
     buy(phone, @two)
     CardRefund.create!(package_purchase: purchases.sole, amount_cents: 95_500, status: "done")
-    buy(phone, @one)
+    buy_another(phone, @one)
     assert_equal 2, @bank.captured.size
   end
 
@@ -267,7 +336,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     first_press_unheard
     buy(phone, @one)
     travel 11.minutes
-    buy(phone, @two)
+    buy_another(phone, @two)
     assert_equal [ 2, 20 ], [ @bank.captured.size, hours ]
   end
 
@@ -275,7 +344,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     first_press_unheard
     Packages::Buy.settle(purchases.sole, now: now)
     travel 25.hours
-    buy(phone, @one)
+    buy_another(phone, @one)
     assert_equal [ 2, 20 ], [ @bank.captured.size, hours ]
   end
 

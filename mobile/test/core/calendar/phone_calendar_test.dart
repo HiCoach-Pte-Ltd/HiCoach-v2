@@ -44,15 +44,50 @@ void main() {
       });
     });
 
-    test('free, all-day and declined events never count', () {
+    test('free and declined events never count', () {
       expect(
         _busy([
           _event(9, 10, free: true),
-          _event(0, 23, allDay: true),
+          _event(0, 23, allDay: true, free: true),
           _event(11, 12, declined: true),
         ]),
         isEmpty,
       );
+    });
+
+    test('an all-day event closes its days in Singapore, on any clock', () {
+      // As the iPhone gives them: midnight to 11:59:59 pm by its own clock.
+      PhoneEvent days(int first, DateTime end) => PhoneEvent(
+        calendarId: 'home',
+        startsAt: DateTime(2026, 12, first).toUtc(),
+        endsAt: end.toUtc(),
+        allDay: true,
+        busy: true,
+      );
+      final saturday = BusySpan(
+        DateTime.utc(2026, 12, 18, 16),
+        DateTime.utc(2026, 12, 19, 16),
+      );
+      expect(_busy([days(19, DateTime(2026, 12, 19, 23, 59, 59))]), [saturday]);
+      expect(_busy([days(19, DateTime(2026, 12, 20))]), [saturday]);
+      expect(_busy([days(19, DateTime(2026, 12, 20, 23, 59, 59))]), [
+        BusySpan(saturday.startsAt, DateTime.utc(2026, 12, 20, 16)),
+      ]);
+    });
+
+    test('an all-day event closes the day only when it is marked busy', () {
+      PhoneEvent birthday({bool free = false, bool busy = false}) => PhoneEvent(
+        calendarId: 'home',
+        startsAt: DateTime(2026, 12, 19).toUtc(),
+        endsAt: DateTime(2026, 12, 19, 23, 59, 59).toUtc(),
+        allDay: true,
+        free: free,
+        busy: busy,
+      );
+      expect(_busy([birthday(busy: true)]), hasLength(1));
+      expect(_busy([birthday(free: true)]), isEmpty);
+      // A calendar that can mark neither.
+      expect(_busy([birthday()]), isEmpty);
     });
 
     test('an event its organiser cancelled never counts', () {
@@ -215,6 +250,21 @@ void main() {
             'declined': false,
             'cancelled': true,
           },
+          for (final (day, says) in [
+            (19, 'busy'),
+            (22, 'out_of_office'),
+            (25, ''),
+          ])
+            {
+              'calendar': 'home',
+              'starts_at': DateTime(2026, 12, day).millisecondsSinceEpoch,
+              'ends_at': DateTime(2026, 12, day + 1).millisecondsSinceEpoch,
+              'all_day': true,
+              'free': false,
+              'busy': says == 'busy',
+              'out_of_office': says == 'out_of_office',
+              'declined': false,
+            },
           {
             'calendar': 'hc',
             'starts_at': ten,
@@ -231,7 +281,17 @@ void main() {
         from: _at(0),
         to: _at(23),
       );
-      expect(spans, [BusySpan(_at(9), _at(10))]);
+      expect(spans, [
+        BusySpan(_at(9), _at(10)),
+        BusySpan(
+          DateTime.utc(2026, 12, 18, 16),
+          DateTime.utc(2026, 12, 19, 16),
+        ),
+        BusySpan(
+          DateTime.utc(2026, 12, 21, 16),
+          DateTime.utc(2026, 12, 22, 16),
+        ),
+      ]);
       final asked = calls.singleWhere((c) => c.method == 'events');
       expect(asked.arguments, {
         'calendars': ['home'],

@@ -22,6 +22,10 @@
   <% if flash[:card_paid] %>
     <p class="web-notice" role="status"><%= [ flash[:card_paid], (@page.accept_below_line if state == :waiting) ].compact.join(" ") %></p>
   <% end %>
+  <%# Back from the bank's approval. %>
+  <% if flash[:notice] %>
+    <p class="web-notice" role="status"><%= flash[:notice] %></p>
+  <% end %>
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
       <p><%= @page.confirmed_line %></p>

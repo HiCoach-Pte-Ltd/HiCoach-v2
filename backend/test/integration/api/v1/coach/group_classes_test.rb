@@ -87,7 +87,7 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     change.call(rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 8000 } })
     assert_response :ok
     terms = response.parsed_body.dig("group_class", "change_terms")
-    assert_equal [ "2026-12-27", [ 8000 ] * 3 ], [ terms["starts_on"], terms["rates"].pluck("hourly_rate_cents") ]
+    assert_equal [ "2026-12-30", [ 8000 ] * 3 ], [ terms["starts_on"], terms["rates"].pluck("hourly_rate_cents") ]
     assert_match(/\AFrom Wed 30 Dec each student pays S\$120\./, terms["line"])
     assert_includes response.parsed_body.dig("group_class", "lines"), terms["line"]
 
