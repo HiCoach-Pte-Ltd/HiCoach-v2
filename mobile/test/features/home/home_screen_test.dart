@@ -696,6 +696,16 @@ void main() {
     expect(find.text('Balance'), findsOneWidget); // the Wallet tab
   });
 
+  testPhone('with large text, Withdraw starts where its line does', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await appWith(home()).pump(t);
+    expect(
+      t.getTopLeft(find.text('Withdraw')).dx,
+      t.getTopLeft(find.textContaining('Withdraw by')).dx,
+    );
+  });
+
   testPhone('the Invite pill has a 44px tap target', (t) async {
     await appWith(home()).pump(t);
     final size = t.getSize(find.bySemanticsLabel('Invite').first);
@@ -1356,6 +1366,14 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Your rate'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
+    });
+
+    testPhone('See all steps stands in line with the card\'s title', (t) async {
+      await appWith(dayOne()).pump(t);
+      expect(
+        t.getTopLeft(find.text('See all steps')).dx,
+        t.getTopLeft(find.text('Get set up')).dx,
+      );
     });
 
     testPhone('a skipped step is not offered again; See all steps has it', (

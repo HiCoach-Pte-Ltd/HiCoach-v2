@@ -1507,8 +1507,9 @@ class _WalletPrompt extends StatelessWidget {
           onPressed: () => context.go(Routes.wallet),
           style: TextButton.styleFrom(
             foregroundColor: c.emerald400,
-            padding: const EdgeInsets.symmetric(
-              horizontal: HiCoachShape.space12,
+            // Under the line, it starts where the line does.
+            padding: EdgeInsets.symmetric(
+              horizontal: large ? 0 : HiCoachShape.space12,
               vertical: 10,
             ),
             minimumSize: const Size(44, 44),
