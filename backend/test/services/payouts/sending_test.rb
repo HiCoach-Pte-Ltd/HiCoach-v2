@@ -645,6 +645,21 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a transfer Airwallex cancels after the bank refused it keeps the bank's reason, and the coach is told once" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "90701: Account closed")
+      Payouts::Sync.new(payout, now: sunday).call
+      fake.payout_becomes(payout.airwallex_id, "CANCELLED")
+      Payouts::Sync.new(payout, now: sunday).call
+      assert_equal [ "failed", "90701: Account closed", "CANCELLED" ], payout.reload.values_at(:status, :failure_reason, :airwallex_status)
+      Payouts::Sync.new(payout, now: sunday).call
+      assert_equal "90701: Account closed", payout.reload.failure_reason, "asked once more"
+      assert_equal 1, told("payout_failed")
+    end
+  end
+
   test "a paid transfer is asked after for three days, and a cancelled one has failed" do
     with_payments do |fake|
       payout = approved
