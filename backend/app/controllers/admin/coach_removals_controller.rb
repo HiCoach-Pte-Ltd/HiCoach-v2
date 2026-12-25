@@ -2,8 +2,10 @@ module Admin
   # Removing a coach from the coach's page, with students' unused package credit paid back
   # (Admin::CoachRemovals), and sending a pay-back that didn't go through again.
   class CoachRemovalsController < BaseController
-    # POST /admin/coaches/:coach_id/removal {reason, cents}
+    # POST /admin/coaches/:coach_id/removal {reason, cents, booked}: what the page said goes back and is cancelled
     def create
+      booked = SwitchedOff::Booked.new(coach.user, now: Time.current)
+      booked.refuse_more_than!(text_param(:booked))
       paid = CoachRemovals.remove(coach, reason: text_param(:reason), by: current_staff, now: Time.current, cents: params[:cents])
       students = paid.map(&:payer).uniq.size
       credit_left = CoachRemovals.plan(coach, now: Time.current).left_line
@@ -16,8 +18,9 @@ module Admin
       back += " #{Copy.money(waits)} of it isn't sent yet, because of a dispute with the bank: see below." if waits.positive?
       back += " #{CoachRemovals.too_late_line(late)}" if late.any?
       back = "#{back} #{credit_left} They are named below, under \"Credit that is not paid back\"." if credit_left
+      removed = [ "#{name} is removed.", booked.done_line ].compact.join(" ")
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
-      redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })
+      redirect_to page, **(left ? { alert: "#{removed} #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{removed} #{back}" })
     rescue Refused => e
       redirect_to page, **refusal(e)
     end
