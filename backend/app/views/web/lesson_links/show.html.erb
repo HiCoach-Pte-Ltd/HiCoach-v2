@@ -26,6 +26,7 @@
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
+  <%= render "web/shared/singapore_time" %>
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
       <p><%= @page.confirmed_line %></p>
