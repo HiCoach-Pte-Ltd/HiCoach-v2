@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270, M271, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M273, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 58 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 60 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -127,6 +127,8 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M269 | A payout failed because the bank account is closed, and the coach hasn't changed it. Does "Approve and send" send it there again? | No, it waits for the new account |
 | M270 | The student reports rain, the coach says that it didn't rain, and staff believe the student. What goes back? | Money to the card for the time not played, off the coach, as the button does today |
 | M271 | A student gave up credit by closing their account. Later staff remove that coach and pay the students back. Does the money for the given-up hours go back too? | Yes, as today |
+| M272 | A code for "the first lesson only" on a weekly lesson whose first lesson credit pays in full. Shall it be refused, so that the student keeps it? | Yes |
+| M273 | A bank asks about a payment for a package. May staff accept the question and give part of the money back at Airwallex? | No: never accept it, always answer the bank |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -1144,6 +1146,10 @@ Still open, and on the page where you tap:
   Recommended: as the button on Disagreements does today: S$40 goes back to her card and comes off Daniel's wallet, so he keeps S$36.12. The staff rules then get a row that says so. Other way: 30 minutes of credit for her, and Daniel keeps S$76.12, as if he had agreed. That needs a new button. Not decided, so the staff rules say nothing about it yet.
 - **M271. Credit that was given up, and the coach is removed later.** Lisa closes her account and reads that she loses her unused hours with Aaron and that nothing is paid back. Before the credit's last day staff remove Aaron, to pay his other students back. Today Lisa gets the money for her hours too, S$229.36 in one example.
   When her package was "Paid upfront" it comes off Aaron's wallet. Recommended: keep it, so that every student of a removed coach is treated the same. She gets more than she was told, never less, and there is nothing to build. Other way: given up stays given up, and nothing goes back to her.
+- **M272. A code for "the first lesson only" that takes nothing off.** Lisa has such a code and 1 hour of credit with Daniel. She books a weekly lesson with the code, and her credit pays for the whole first lesson. Today the code is accepted, takes nothing off and is used up.
+  Recommended: refuse it, as for a single lesson that credit pays for, so that she keeps it for another time. Other ways: leave it, or use it for the first lesson that her card pays. Not built.
+- **M273. The bank asks about a payment for a package, and staff give part of it back at Airwallex.** Lisa paid S$300 for a package. Her bank asks about it, and staff accept the question and give S$150 back there. HiCoach doesn't notice such a refund today: she keeps 3 hours of credit, and HiCoach loses the S$150.
+  Recommended: staff never accept such a question and always answer the bank. After your yes, one sentence on the Disputes page and in the staff rules says so. Other way: a button for it, once you have said which hours go and what comes off the coach. Not built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -3925,10 +3931,20 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S681. The app in a browser while it starts** (#2086). It was a blank page, about 20 seconds the first time on a slow connection. It shows the logo and a loading circle at once, says so when the signal is weak, and offers "Try again" when a part doesn't arrive. The wait itself is as long as before. A photo or video whose last answer was lost is read again.
 - **S682. Credit that ended unused** (#2087) stands in Payments on its last day: "2 credits expired unused, from 4 hours of tennis bought on Wed 20 Jan", S$0. No amount changes.
 - **S683. Two texts say what happens to the money** (#2089). An agreed rain report adds "S$60 is charged to your card when the lesson ends." The email about a closed account adds "Your unused credit ended with it: 8 h 30 min of tennis credit with Daniel Reyes. Nothing is paid back." No amount changes.
+- **S684. A refund for a bank's question that HiCoach heard of late** (#2099). Staff gave S$80 back at Airwallex before HiCoach knew that the bank was asking. "Record the refund" now finds it, because it looks from the time the bank asked. Not checked with the real Airwallex.
+- **S685. The keyboard gets out of the Place box** (#2090). Tab goes through the last places to the next box. Before, a coach with only a keyboard couldn't send a lesson link.
 - **S686. A closed coach whose students gave up their credit** (#2091). Their page for staff no longer offers "Remove coach and pay students back": nobody is owed anything, and pressing it would have sent money.
 - **S687. "Refund didn't go through"** (#2092) tells whoever paid: "HiCoach sorts that out."
 - **S688. After "the coach didn't show up"** (#2093). The history that staff read says who settled it: the coach, or HiCoach because nobody answered in time. The coach's button "Student didn't show up" goes once HiCoach gave money back for a report that the coach had denied.
 - **S689. A closed coach's page for staff** (#2096) names the same sum that removing the coach really sends, and how much of it is for credit that students gave up.
+- **S690. A failed refund says from when it may be paid another way** (#2097): "Don't pay Lisa another way before 1:13 pm: until then this refund may still have gone through." Before, staff could pay at once, and a student could have had the money twice.
+- **S691. A PayNow code that was paid too late** (#2098). Whoever paid gets a notice: "Your S$300 is going back." It says that the money gave no credit and goes back to the bank account it came from. The same for a card payment that bought nothing. No email.
+- **S693. An hour of expired credit is said once in Payments** (#2102), also when a coach takes a holiday off and the first lesson is on again.
+- **S694. "Record the refund" warns about money the coach never had** (#2099): "S$10 of this payment paid for nothing and was settled by hand. It was never on the wallet. Don't tick the refund that settled it, if it is here."
+- **S696. A student who has all the money back through the bank** (#2104) no longer reads that S$40 of it couldn't be sent back. Neither does the coach.
+- **S697. The keyboard on hicoach.app** (#2094). Tab goes round inside an open pop-up. After paying for a package the focus is on the bank's step, and after picking a place on that place.
+- **S698. "Pick the place from the suggestions."** (#2103) goes away once a place is picked.
+- **S700. A second Enter can't send money on the staff pages** (#2105). The question opens on the page itself, and neither a second Enter nor a double click answers it. Its button says what it does, like "Approve and send S$1,627.20 in 2 payouts".
 
 ### Seen on 24 Dec, and left for now
 
