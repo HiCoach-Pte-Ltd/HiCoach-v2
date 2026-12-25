@@ -54,14 +54,15 @@ module Coach
     # {with_travel: "S$58", teaching: "S$76", students: rows, places: rows}, the best hour first.
     def hourly
       { with_travel: an_hour(measured), teaching: an_hour(measured, travel: false),
-        students: hour_rows(by_student) { _1.stop.learner.name },
+        students: SameName.in_ranking(hour_rows(by_student, id: :learner_id) { _1.stop.learner.name }, @coach, now: @now),
         places: hour_rows(measured.group_by { _1.stop.place_id }) { _1.stop.location_name || _1.stop.place.address } }
     end
 
-    # [{name, cents, line: "S$69 an hour", note: "5 h taught, 30 min travel"}]; the name is the newest one's.
-    def hour_rows(groups)
-      rows = groups.values.map do |list|
-        { name: yield(list.max_by { _1.stop.starts_at }), cents: hour_cents(list), line: "#{an_hour(list)} an hour",
+    # [{name, cents, line: "S$69 an hour", note: "5 h taught, 30 min travel"}]; the name is the newest one's. id: the
+    # key for what they are grouped by, when the rows need it.
+    def hour_rows(groups, id: nil)
+      rows = groups.map do |key, list|
+        { **(id ? { id => key } : {}), name: yield(list.max_by { _1.stop.starts_at }), cents: hour_cents(list), line: "#{an_hour(list)} an hour",
           note: "#{Copy.duration(list.sum(&:taught_seconds) / 60)} taught, #{Copy.duration(minutes(list.sum(&:seconds)))} travel" }
       end
       rows.sort_by { [ -_1[:cents], _1[:name] ] }
