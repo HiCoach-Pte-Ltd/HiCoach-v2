@@ -292,11 +292,9 @@ module Push
 
       def parent_cancelled(parent, child, lesson)
         what = @data["scope"] == "all_later" ? "#{child}'s weekly lessons from #{Copy.day(at('starts_at'))} on" : lesson
-        # One late lesson has its cost_line (Lessons::CancelByStudent), but not in a notice from before 24 Dec 2026.
-        late = if Array(@data["lessons"]).one? { _1["charged"] } then @data["cost_line"] || "It was a late cancellation, so the lesson is charged."
-        else late_line
-        end
-        [ "#{parent} cancelled #{what}.", late ].compact.join(" ")
+        # What it costs is its cost_line (Lessons::CancelByStudent), but not with two late at once, nor in an older notice.
+        cost = @data["cost_line"] || (Array(@data["lessons"]).one? { _1["charged"] } ? "It was a late cancellation, so the lesson is charged." : late_line)
+        [ "#{parent} cancelled #{what}.", cost ].compact.join(" ")
       end
     end
   end

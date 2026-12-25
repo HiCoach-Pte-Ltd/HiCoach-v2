@@ -123,13 +123,16 @@ module Lessons
       decision
     end
 
-    # What a late cancellation takes from the one who pays, in the cancel page's words, for telling them when someone
-    # else cancels. nil when nothing is charged. Two lessons late at once keep the general sentence.
+    # What it costs the one who pays, in the cancel page's words, for telling them when someone else cancels: what the
+    # late lesson takes, or that nothing is charged. nil with two lessons late at once: they keep the general sentence.
     def cost_line(lessons)
       return if @lesson.payer.nil? || @lesson.payer_id == @user.id
 
       late = lessons.select { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: @now).charged }
-      ::Student::CancelPage.new(late.first, scope: "this_lesson", now: @now, user: @lesson.payer).told_line if late.one?
+      page = ->(lesson, scope = "this_lesson") { ::Student::CancelPage.new(lesson, scope: scope, now: @now, user: @lesson.payer) }
+      return page.(late.first || lessons.first).told_line if late.one? || lessons.one?
+
+      page.(@lesson, @scope).told_free_line if late.empty?
     end
 
     def notify(lessons, decisions, cost_line)
