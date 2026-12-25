@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show JSONMessageCodec;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,5 +32,30 @@ void main() {
     await t.pumpWidget(card(const ValueKey('late')));
     expect(before, isNot(height()), reason: 'the letters change the height');
     expect(after, height());
+  });
+
+  testWidgets('letters may arrive in the middle of a frame, or as the card '
+      'goes', (t) async {
+    void arriveMidFrame() => t.binding.scheduleFrameCallback(
+      (_) => scheduleMicrotask(
+        () => t.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'flutter/system',
+          const JSONMessageCodec().encodeMessage({'type': 'fontsChange'}),
+          (_) {},
+        ),
+      ),
+    );
+
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
+    arriveMidFrame();
+    await t.pump();
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.text('Chloe (Lisa Moh)'), findsOneWidget);
+
+    arriveMidFrame();
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+    expect(t.takeException(), isNull);
   });
 }

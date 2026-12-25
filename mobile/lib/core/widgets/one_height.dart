@@ -30,7 +30,11 @@ class _HcOneHeightState extends State<HcOneHeight> {
     super.dispose();
   }
 
-  void _arrived() => setState(() => _arrivals++);
+  // In the next frame, as Flutter's own text does: a browser may bring the
+  // letters in the middle of this one.
+  void _arrived() => WidgetsBinding.instance.scheduleFrameCallback((_) {
+    if (mounted) setState(() => _arrivals++);
+  });
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
