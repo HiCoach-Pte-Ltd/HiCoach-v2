@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, un
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, Q86 and D110 to D114 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, Q86 and D110 to D114 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 35 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 36 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -119,6 +119,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Q15 (amounts) | How much may HiCoach pay coaches in a month for students who don't pay, and for one student? And does half go back when nothing shows who is right? Until then staff ask you each time | None for the two amounts. Half |
 | M146 | May a coach enter lessons that a student already paid for in cash? | Ask some coaches first |
 | M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
+| M263 | May packages renew by themselves before Airwallex has agreed in writing? | No, renewals stay off until then |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -1092,6 +1093,10 @@ Still open, and on the page where you tap:
 - **M262. A PayNow package more than 90 days old, and the money has to go back.** Sarah pays S$955 for 10 hours by PayNow in January and has 3 of them. In June the coach is removed, and S$640.59 is hers. Airwallex sends a PayNow payment back for
   90 days only, so it refuses. Built: Sarah reads that the money is due to her and that HiCoach is finding out how to send it, and staff see that it has to go another way. How isn't decided. Recommended: by bank transfer. Staff ask Sarah
   for her bank account, send the money, and write in HiCoach that it was paid ("Mark as settled by hand"). Then Sarah is told. Or tell me another way.
+- **M263. Packages that renew by themselves, before Airwallex has agreed in writing.** Airwallex's terms for Singapore allow repeat charges only with its written agreement (clause 10.1). In some cases they also ask for 7 business days' notice
+  (10.2). Lisa books the last hour of her package, and S$955 is taken from her card for the next one. HiCoach tells her when 1 hour is left, which can be the same day. Built: as you decided on 11 Dec, renewals are on and the box
+  starts ticked. Recommended: no, renewals stay off until Airwallex says yes in writing. A switch for that isn't built yet. Other ways: yes, but the box starts empty; or yes, as you decided. Point 7 of email 2 asks Airwallex
+  (`docs/deploy/airwallex-emails.md`).
 
 ## Money questions that were left open
 
