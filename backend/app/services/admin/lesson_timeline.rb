@@ -35,7 +35,7 @@ module Admin
       data = event.data
       case event.kind
       when "made" then made_words(data)
-      when "accepted" then data["from"] == "waiting_for_student" ? "Student confirmed the lesson link" : "Coach accepted"
+      when "accepted" then data["from"] == "waiting_for_student" ? "Student accepted the lesson link" : "Coach accepted"
       when "declined" then data["reason"] == "link_declined" ? "Student declined the lesson link" : "Coach declined"
       when "back_on" then charged_after_all?(event) ? "Back on (HiCoach decided to charge it after all)" : "Back on (a holiday was removed or changed)"
       when "moved" then "Moved from #{time(data['from'])} to #{time(data['to'])}"
