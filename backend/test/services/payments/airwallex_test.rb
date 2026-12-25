@@ -300,18 +300,18 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
   test "a dispute is read with its payment, stage, amount and the date to answer by" do
     @replies.push(signed_in, reply(200, id: "dst_1", payment_intent_id: "int_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
-                                        amount: 80.5, currency: "SGD", due_at: "2026-12-20T02:00:00+00:00",
+                                        amount: 80.5, currency: "SGD", due_at: "2026-12-20T02:00:00+00:00", created_at: "2026-12-10T01:30:05+00:00",
                                         reason: { original_code: "4837", description: "Fraudulent transaction.", type: "FRAUDULENT" }))
     dispute = @gateway.dispute("dst_1")
     assert_equal "/api/v1/pa/payment_disputes/dst_1", @requests.last.path
-    assert_equal [ "dst_1", "int_1", "CHARGEBACK", "REQUIRES_RESPONSE", 8050, "SGD", "FRAUDULENT", Time.utc(2026, 12, 20, 2) ],
+    assert_equal [ "dst_1", "int_1", "CHARGEBACK", "REQUIRES_RESPONSE", 8050, "SGD", "FRAUDULENT", Time.utc(2026, 12, 20, 2), Time.utc(2026, 12, 10, 1, 30, 5) ],
                  [ dispute.id, dispute.intent_id, dispute.stage, dispute.status, dispute.amount_cents, dispute.currency,
-                   dispute.reason, dispute.respond_by ]
+                   dispute.reason, dispute.respond_by, dispute.made_at ]
 
     # With no reason or date given.
     @replies.push(reply(200, id: "dst_2", payment_intent_id: "int_2", stage: "RFI", status: "REQUIRES_RESPONSE", amount: 10, currency: "SGD"))
     bare = @gateway.dispute("dst_2")
-    assert_equal [ nil, nil ], [ bare.reason, bare.respond_by ]
+    assert_equal [ nil, nil, nil ], [ bare.reason, bare.respond_by, bare.made_at ]
     assert_raises(Payments::Unavailable) { @gateway.dispute("../accounts") }
   end
 
