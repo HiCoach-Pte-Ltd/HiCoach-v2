@@ -370,7 +370,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     few.update!(min_students: 2)
     mails = emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) }
     assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
-    assert_includes words(mails.first), "so it was cancelled. Nobody is charged."
+    assert_includes words(mails.first), "by 8 pm the night before. Nobody is charged."
     assert_includes words(mails.first), "See the class: #{few.url}"
 
     started = make_class("2026-12-17")
