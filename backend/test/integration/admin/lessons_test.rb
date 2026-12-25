@@ -59,8 +59,10 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", admin_lesson_path(old)
     get admin_lessons_path(q: "Lisa", day: "2026-03-03")
     assert_select ".admin-empty", "No lesson or class matches “Lisa” on 3 Mar 2026."
-    get admin_lessons_path(day: "yesterday")
-    assert_response :ok
+    [ "yesterday", "9" * 200 ].each do |typed|
+      get admin_lessons_path(day: typed)
+      assert_response :ok
+    end
   end
 
   test "a lesson and a group class link to the pages of the people in them" do

@@ -167,7 +167,7 @@ module Web
       series = @group_class.group_class_series
       off = series.group_classes.exists?(starts_at: series.starts_at_on(week), status: "cancelled")
       "#{off ? "The class on #{day.(week)} is cancelled" : "You don't have a place on #{day.(week)}"}, so this page shows the class on #{day.(shown)}."
-    rescue Date::Error
+    rescue ArgumentError
       nil
     end
 
