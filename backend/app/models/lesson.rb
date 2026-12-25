@@ -169,6 +169,9 @@ class Lesson < ApplicationRecord
   # as the student was told that the money comes back, and nobody would pay for it.
   def old_app_money_back? = paid_in_old_app == true && Lesson.old_app_money_back.exists?(id)
 
+  # Staff's standing word that what the old app took for it went back (OldAppRefund), or nil.
+  def old_app_given_back = (old_app_refunds.find { !_1.undone? } if paid_in_old_app)
+
   # HiCoach decided a disagreement about it for the student: what went back is what it decided.
   def refunded_by_hicoach? = disagreement&.refunded? || false
 
