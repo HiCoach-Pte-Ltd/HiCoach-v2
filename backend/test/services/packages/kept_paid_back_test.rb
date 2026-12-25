@@ -112,7 +112,7 @@ class KeptPaidBackTest < ActiveSupport::TestCase
   test "Sarah is told of the money, and no page says any more that the hour is there or gone" do
     hour_comes_back
     remove
-    assert_equal "Daniel Reyes is no longer on HiCoach, so your 1 h of tennis credit with Daniel can't be used. S$134.05 is going back to the card " \
+    assert_equal "Daniel is no longer on HiCoach, so your 1 h of tennis credit with Daniel can't be used. S$134.05 is going back to the card " \
                  "you paid with: what that credit was worth, without HiCoach's fee. It can take a few days to show.",
                  Notification.find_by!(user: sarah, kind: "package_paid_back").body
     lesson = Lesson.find(@lesson.id)

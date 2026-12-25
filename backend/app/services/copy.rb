@@ -909,7 +909,7 @@ module Copy
   # Under "Rain near Farrer Park Tennis Centre in the last hour", on the notice the app shows over any
   # screen: which lesson or class it is about.
   def self.rain_notice_line(event)
-    what = event.is_a?(GroupClass) ? "class, #{event.shown_title}" : "lesson with #{event.learner.name}"
+    what = event.is_a?(GroupClass) ? "class, #{event.shown_title}" : "lesson with #{event.coach_profile.short_name(event.learner.name)}"
     "Before your #{time(event.starts_at)} #{what}."
   end
 
