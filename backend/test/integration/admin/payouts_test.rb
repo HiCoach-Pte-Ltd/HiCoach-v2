@@ -15,6 +15,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   def asked(coach = daniel, at: SATURDAY) = Coach::Withdraw.new(coach, now: t(at)).call
   def wallet(coach = daniel) = Coach::Wallet.new(coach, now: Time.current).call
 
+  def home_failed_line = Coach::HomeSummary.new(daniel, now: Time.current).call.dig(:money, :failed_line)
+
   # Mei has S$50 in her wallet.
   def mei_earns
     CoachEarning.create!(coach_profile: mei, amount_cents: 5000, source: "package_upfront", earned_at: t("2026-12-11 09:00"))
@@ -321,6 +323,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal 0, shown[:available_cents]
         assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again", shown[:withdrawals].first[:line]
         assert_equal [ 139_956, "S$1,399.56 couldn't be paid: check your bank account." ], shown[:on_the_way].values_at(:amount_cents, :line)
+        assert_equal "S$1,399.56 couldn't be paid: check your bank account.", home_failed_line
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
@@ -332,6 +335,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         put "/api/v1/coach/bank_account", params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" },
                                           headers: auth(:daniel), as: :json
         assert_response :ok
+        assert_nil home_failed_line
         body = page
         assert_includes body, "Waits: new bank account, since Sun 13 Dec. It can be sent from Sun 20 Dec"
         assert_not_includes body, "Send again now"

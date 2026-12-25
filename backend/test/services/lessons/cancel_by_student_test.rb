@@ -40,6 +40,34 @@ module Lessons
       assert_not Notification.exists?(kind: "series_cancelled_by_student")
     end
 
+    # What the coach reads: a card pays minutes later and can still say no, package credit has paid by then, and credit
+    # the coach already had the money for adds nothing.
+    test "a late cancellation says how the coach is paid for it" do
+      travel_to now
+      give_card(users(:priya))
+      said = ->(lesson) { Push::Words.for(Notification.find_by!(kind: "lesson_cancelled_by_student", lesson: lesson)).body[/Counts as.*/] }
+      with_payments do
+        cancel(:priya_next_sunday, by: :priya)
+        assert_equal "Counts as Priya's late cancellation. You're paid for it once Priya's payment goes through.", said.(lessons(:priya_next_sunday))
+
+        sunday = ->(hour, minutes) { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-13 07:00") + hour.hours, ends_at: t("2026-12-13 07:00") + hour.hours + minutes.minutes) }
+        late = ->(lesson) { CancelByStudent.new(users(:sarah_koh), lesson, scope: "this_lesson", now: now).call && said.(lesson) }
+        buy = lambda do |payout|
+          deal = { coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 2, price_cents: 16_000, payout: payout, expiry_weeks: 52 }
+          Packages::Buy.grant(PackagePurchase.create!(package: Package.create!(deal), payer: users(:sarah_koh), **deal), charged_cents: 16_000, now: now)
+        end
+
+        each = buy.("per_lesson").hour_cents
+        assert_equal "Counts as Sarah's late cancellation. You earned #{Copy.money(each)} for it.", late.(sunday.(0, 60))
+        # The package's last hour, and the card for the other half hour.
+        both = late.(sunday.(-1, 90))
+        assert_match(/\ACounts as Sarah's late cancellation\. You earned S\$[\d.]+ for it, and the rest comes once Sarah's payment goes through\.\z/, both)
+
+        buy.("upfront")
+        assert_equal "Counts as Sarah's late cancellation.", late.(sunday.(0, 60))
+      end
+    end
+
     test "a note is optional, and can't be longer than 300 characters" do
       assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
         assert_equal "reason_needed", refusal(:alex_next_sunday, by: :alex, note: "a" * 301)
