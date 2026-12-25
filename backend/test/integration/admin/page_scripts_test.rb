@@ -77,6 +77,24 @@ class AdminPageScriptsTest < BrowserTest
     assert_not Paused.cards_stopped?
   end
 
+  test "a search goes to what it found, or to the line that nothing matches; opening the list leaves the focus alone" do
+    approver_signed_in
+    chat = Conversation.create!(coach_profile: daniel, person: users(:lisa))
+    Chat::Post.new(chat, sender: users(:lisa), as: "student", text: "Can we move Saturday?", now: Time.current).call
+    focused = -> { evaluate_script("document.activeElement.getAttribute('aria-label') || document.activeElement.textContent.trim()") }
+    [ [ "/admin/students", "Students", "No student matches “zzz”." ], [ "/admin/coaches", "Coaches", "No coach matches “zzz”." ],
+      [ "/admin/lessons", "Lessons", "No lesson or class matches “zzz”." ],
+      [ "/admin/chats?view=all", "All chats", "No chat matches “zzz”." ] ].each do |list, name, nothing|
+      open_page(list)
+      assert evaluate_script("document.activeElement === document.body"), list
+      next_page { find("[name=q]").set("zzz").send_keys(:enter) }
+      assert_equal nothing, focused.call
+      next_page { find("[name=q]").set(name == "Students" ? "lisa" : "daniel").send_keys(:enter) }
+      assert_equal "Search results: #{name}", focused.call
+      assert_equal 0, evaluate_script("scrollY"), "the search box stays in sight"
+    end
+  end
+
   test "a place that was typed and not picked: neither Enter nor the button changes the lesson without it" do
     approver_signed_in
     lesson = lessons(:chloe_dec_19)
