@@ -1,6 +1,6 @@
 # Each time HiCoach staff took a parent off a child (Admin::ParentRemovals): the child, the parent
 # removed, who did it, when and why. Lessons that parent booked stay theirs; only the parent link
-# goes. These rows are never changed (question P53, waits for Joshua).
+# goes. These rows are never changed (P53).
 class ParentRemoval < ApplicationRecord
   NOTE_MAX = 500
 

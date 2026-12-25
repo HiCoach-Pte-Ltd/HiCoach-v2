@@ -1,5 +1,5 @@
 module Coach
-  # How a coach gets the "Verified Coach" mark (question Q83, waits for Joshua): they write to HiCoach on WhatsApp, and
+  # How a coach gets the "Verified Coach" mark (Q83): they write to HiCoach on WhatsApp, and
   # staff look at the ID and the coaching certificate on a video call (docs/staff-handbook.md, chapter 11). No picture of
   # an ID is sent or kept. Shown in Settings, and on a package while "Paid upfront" is closed.
   module GetChecked

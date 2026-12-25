@@ -110,7 +110,7 @@ class ChildrenTest < ActiveSupport::TestCase
   end
 
   # A switched-off account may be switched on again, so the child stays for the other parent; only the
-  # leaving parent's link goes, even for a child that never had a lesson (question P53, waits for Joshua).
+  # leaving parent's link goes, even for a child that never had a lesson (P53).
   test "a switched-off co-parent keeps an unused child; only the leaving parent's link goes" do
     mia = add(tom, "Mia", "2018")
     GuardianLink.create!(parent: lisa, learner: mia)

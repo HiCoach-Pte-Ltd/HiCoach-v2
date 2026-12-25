@@ -50,8 +50,8 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 1. Find the person on **Students** or **Coaches**, by name, email or WhatsApp number. A coach isn't on Students.
 2. Is it really them? The number that writes to you is the WhatsApp number on their page. No number there yet, as for most people from the
    old app? Ask them to write to hello@hicoach.app from the email they use for HiCoach, and compare it with their page. Until then send only
-   the first reply, which says nothing about anybody. In doubt, ask Joshua: the rule for this isn't settled.
-   [A proposal](staff-rules.md#5-someone-who-cant-sign-in-asks-where-a-childs-lesson-is) for a child's lesson waits for him.
+   the first reply, which says nothing about anybody. In doubt, ask Joshua.
+   Somebody who can't sign in and asks about a child's lesson has [a rule of its own](staff-rules.md#5-someone-who-cant-sign-in-asks-where-a-childs-lesson-is).
 3. Read what the panel shows, then paste the reply beside it. Fill in what stands in [brackets].
 
 "First reply" is what you can send before you know more. It opens the ready text on the answers page.

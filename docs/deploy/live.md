@@ -312,9 +312,8 @@ What that means between the first release and the night:
 - **Steps 4 and 5, jobs off.** There is no coach to book, so nothing can be held. Don't add a coach or book with a real card before step 6.
 - **From step 6 to the night, jobs on.** A reviewer, or a stranger, who adds a real card and books the coach of step 6 has the price held at once like anyone, and is charged after the
   lesson if the coach accepts. So say no to requests you don't mean to teach: the hold is then let go.
-- **The night, from the import to the jobs.** hicoach.app is open the whole time and the coaches are in it, so somebody with an old password could sign in and book. Their card is held
-  at once. After a go that is an ordinary booking. After a no-go it is a hold for a lesson that won't be there: `cutover.md`, "If it is a no-go", says what to do.
-  So nobody is told about the new site before the go.
+- **The night, from step 5 to the go.** HiCoach is closed, and only staff and the people you let in can sign in (`cutover.md`, step 5). What they book holds their card at once. After a go that
+  is an ordinary booking. After a no-go it is a hold for a lesson that won't be there: `cutover.md`, "If it is a no-go", says what to do.
 
 ## Watching it
 
@@ -391,7 +390,7 @@ it leaves out what stops the old app, turns the jobs on or releases v2.
 
 **Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers that `bash live.sh ready` prints. Have them on
 paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
-notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
+notice goes out from here on, but until HiCoach is closed in step 5 a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
 **Get the script.** In Cloud Shell. It is the rehearsal's own script, with `live` as the first word. If the first line says 404, the repository is
 private: get it the way `rehearsal.md` says.
@@ -404,7 +403,7 @@ bash rehearsal.sh live setup
 This makes a private bucket, a key pair and a read-only login in the live project. It can be done the day before. **What you should see:** a block that starts
 `BEGIN PGP PUBLIC KEY BLOCK`. Paste it to Claude: it can only lock a file, not open one.
 
-**Step 4, v1's last copy.** The AWS side is `rehearsal.md`, "Loading a copy of v1", with this key instead of the rehearsal's. **The download addresses Claude gives
+**Step 4, v1's last copy.** The AWS side is `cutover.md`, step 2: a new snapshot first, then Claude's copy of it, locked with this key instead of the rehearsal's. **The download addresses Claude gives
 you work for one hour**, so ask for them only when you are ready to paste. If they run out, ask for new ones: the copy itself stays. Then:
 
 ```sh
@@ -413,7 +412,8 @@ bash rehearsal.sh live load
 
 **What you should see:** "Loaded." and a list of counts. **Stop if** it says STOPPED.
 
-**Step 5, empty it.** This deletes everything on the live server. It is for the night, before the import, and never after.
+**Step 5, close it, then empty it.** Close first: `https://admin.hicoach.app`, **Close HiCoach**, with "Nobody can sign in either" ticked and the helpers' emails under "Let these people in" (`cutover.md`, step 5,
+has each box). It stays closed until you open it in step 9. The emptying deletes everything on the live server. It is for the night, before the import, and never after.
 
 ```sh
 bash rehearsal.sh live import empty
@@ -518,6 +518,8 @@ store may still look at the app:
 ```sh
 bash live.sh reviewers
 ```
+
+Look for 10 minutes. Then **Close HiCoach → Open HiCoach** in the admin panel, and only then the release in the stores (`joshua-steps.md`, O, item 10).
 
 **Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked, and **type the version**, the same as in step 3. The test app needs its own address before the night (`staging.md`, step 2,
 "An address of its own"); `bash live.sh check` says whether it has one.

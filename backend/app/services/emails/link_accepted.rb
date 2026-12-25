@@ -1,6 +1,6 @@
 module Emails
-  # The email to whoever accepts a lesson link: the lesson, and a link to find it again (question Q27, second part, waits for
-  # Joshua). One for each link, a weekly lesson's too. The coach's link is somewhere in a chat, and no notice goes to
+  # The email to whoever accepts a lesson link: the lesson, and a link to find it again (Q27, second part). One for
+  # each link, a weekly lesson's too. The coach's link is somewhere in a chat, and no notice goes to
   # the person who accepts, so it goes by the phone alone: none to somebody with HiCoach on a phone that takes its
   # notices, by the rule of Emails::Cancelled. The app has the lesson.
   module LinkAccepted

@@ -658,7 +658,8 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     Payments::Chargeback.new("dst_1", now: Time.current).call
     2.times { jobs }
     assert_empty @bank.refunds
-    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    # Both of the same moment, as the clock stands still, so in either order.
+    assert_equal [ [ "chargeback", -5000 ], [ "class_charge", 4720 ] ], earnings.sort
     assert_equal 3000, payment.card_refunds.sole.amount_cents
   end
 

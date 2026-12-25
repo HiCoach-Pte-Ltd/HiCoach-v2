@@ -168,7 +168,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ false, NO_LONGER ], [ row.removable, row.full_line ]
   end
 
-  # P53 (waits for Joshua): what holds one of two parents ends, so the page says when.
+  # P53: what holds one of two parents ends, so the page says when.
   test "a co-parent who pays for a lesson still to come reads that they can leave after it" do
     join
     travel_to(now) { create_confirmed(learner: :chloe, payer: tom, starts_at: now + 2.days, ends_at: now + 2.days + 1.hour) }
@@ -178,7 +178,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal line, travel_to(now) { refusal { Children.remove(tom, chloe) } }.message
   end
 
-  # P53 (waits for Joshua): a co-parent is held by a lesson still to come, not by one that is over.
+  # P53: a co-parent is held by a lesson still to come, not by one that is over.
   test "a co-parent can leave once the lessons they paid for are over, not while one is still ahead" do
     join
     lesson = travel_to(now) do
@@ -196,7 +196,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ chloe ], Children.of(tom)
   end
 
-  # P53 (waits for Joshua): money about a lesson that is over doesn't hold him, and it stays his.
+  # P53: money about a lesson that is over doesn't hold him, and it stays his.
   test "a co-parent who left still owes, pays, disagrees, is paid back and is told, for the lessons they booked" do
     join
     give_card(tom)
@@ -242,7 +242,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert Children.removable?(tom, chloe, now: now)
   end
 
-  # P53 (waits for Joshua): a shut co-parent doesn't count, so a parent leaving by themselves can't
+  # P53: a shut co-parent doesn't count, so a parent leaving by themselves can't
   # strand a child with nobody. The only open parent follows the only-parent rule.
   test "a class place holds a co-parent while it is still being paid for or given to them, not once it is let go" do
     join
@@ -280,7 +280,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert Learner.exists?(ethan.id)
   end
 
-  # P53 (waits for Joshua): a co-parent who paid for a lesson keeps the child on their list after they
+  # P53: a co-parent who paid for a lesson keeps the child on their list after they
   # stop being a parent, so the sentence says that, not that the child comes off their list.
   test "removing a co-parent who paid says what really happens" do
     join
