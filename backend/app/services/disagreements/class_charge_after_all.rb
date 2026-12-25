@@ -10,7 +10,7 @@ module Disagreements
   #
   # When a student had reported during the class that weather stopped it, nobody was asked about that any more
   # (NoShows::Answer). It counts now, as one the coach never answers does: only the time played is charged. The others
-  # aren't told, because they still pay nothing (waits for Joshua, M244, second part).
+  # aren't told, because they still pay nothing (M244, second part).
   class ClassChargeAfterAll < ChargeAfterAll
     # Only where this student's own report was accepted: the others in the class were told that they pay nothing. Whether
     # they pay after all as well waits for Joshua (M244).
