@@ -122,7 +122,7 @@ class LostHoursTest < ActiveSupport::TestCase
       capture_io do
         Rake::Task["airwallex:lost_hours"].invoke
       rescue SystemExit => e
-        warn "stopped #{e.status}"
+        $stderr.puts "stopped #{e.status}"
       end.join
     ensure
       ENV.delete("BACK_TO")
