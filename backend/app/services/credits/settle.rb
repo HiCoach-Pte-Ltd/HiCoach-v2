@@ -262,10 +262,11 @@ module Credits
       @lesson.update_columns(reserved_credit_minutes: Lesson.where(id: @lesson.id).pick(:reserved_credit_minutes))
     end
 
-    # Money taken early has its own part of the lesson, and credit the rest (wanted_minutes).
+    # Money taken early has its own part of the lesson, and credit the rest (wanted_minutes). What has become credit, or went
+    # back to the card, isn't paying for it: a lesson charged after all (Disagreements::ChargeAfterAll) has its credit at once.
     def card_is_paying?
       @lesson.ends_at <= @now && Payments::TakenEarly.waiting(@lesson).nil? &&
-        CardPayment.where(lesson_id: @lesson.id).where.not(status: %w[failed released]).exists?
+        CardPayment.where(lesson_id: @lesson.id).where.not(status: %w[failed released credited returned]).exists?
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,

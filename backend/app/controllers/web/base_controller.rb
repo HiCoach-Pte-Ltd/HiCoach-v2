@@ -105,7 +105,8 @@ module Web
     # HiCoach is closed for a short while: nothing new starts (Paused).
     def refuse_while_closed
       return unless Paused.refuses?(controller_path, action_name) { current_user }
-      return render(json: { error: Paused::LINE }, status: :service_unavailable) if request.format.json?
+      @closed_line = Paused.line(controller_path, action_name)
+      return render(json: { error: @closed_line }, status: :service_unavailable) if request.format.json?
 
       render "web/shared/closed", status: :service_unavailable
     end

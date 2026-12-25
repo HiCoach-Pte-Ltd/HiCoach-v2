@@ -287,8 +287,16 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         form = %w[have_minutes latest_purchase].index_with { |name| css_select("#buy input[name=#{name}]").sole["value"] }
         assert_equal 1, fake.captured.size
 
+        said = "You bought this package on"
+        assert_equal 1, response.body.scan(said).size, "only the question says it"
+        CreditBatch.where(payer: lisa).sole.package_purchase.update!(paid_at: 2.hours.ago)
         get path
         assert_select "#buy-pay", "Pay S$955 by card", "opened again, it asks nothing"
+        assert_select "#buy .web-money", /\AYou bought this package at .*, and lessons you have booked use all of its credit\.\z/
+        PaymentCard.update_all(status: "disabled")
+        get path
+        assert_select ".web-box .web-money", { text: /\AYou bought this package at/, count: 1 }, "with no card, above PayNow"
+        PaymentCard.update_all(status: "active")
         post "#{path}/buy", params: { auto_renew: "0", **form }
         assert_redirected_to path
         assert_equal 2, fake.captured.size
