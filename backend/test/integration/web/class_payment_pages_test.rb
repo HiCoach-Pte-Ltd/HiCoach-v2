@@ -540,6 +540,10 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get path
         assert_includes shown, "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
+        assert_not_includes shown, "If weather stops"
+        @class.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+        get path
+        assert_includes shown, "If weather stops the class once it has started, the whole class counts as played, so the price stays the same."
         post "#{path}/join", params: { myself: "1" }
         get path
         assert_includes shown, "You aren't charged for cancelling. Daniel is told."

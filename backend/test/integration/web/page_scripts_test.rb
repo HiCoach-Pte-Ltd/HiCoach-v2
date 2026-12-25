@@ -434,4 +434,18 @@ class WebPageScriptsTest < BrowserTest
       end
     end
   end
+
+  test "the weather rule beside the money is only a coach's who counts the whole lesson, and a class's once one is picked" do
+    CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000 })
+    signed_in(lisa)
+    open_page(BOOKING)
+    assert_no_selector "[data-weather-for]", visible: :all
+    daniel.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    open_page(BOOKING)
+    assert_text "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
+    assert_no_text "If weather stops a class"
+    find("#book-class-size", visible: :all).select("A group class of up to 2")
+    assert_text "If weather stops a class once it has started, the whole class counts as played, so the price stays the same."
+    assert_no_text "If weather stops a lesson"
+  end
 end

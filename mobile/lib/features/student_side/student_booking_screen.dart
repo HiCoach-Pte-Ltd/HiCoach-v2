@@ -932,6 +932,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                       costBefore: _costBefore,
                                     ),
                                   ),
+                                  if (_details?.weatherLine ??
+                                          screen.weatherLine
+                                      case final line?)
+                                    Text(
+                                      line,
+                                      style: HiCoachText.label.copyWith(
+                                        color: context.colors.grey,
+                                      ),
+                                    ),
                                   if (_cardLine(screen) case final line?
                                       when !_cardAdded)
                                     Text(

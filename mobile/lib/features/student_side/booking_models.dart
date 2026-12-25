@@ -114,6 +114,7 @@ class BookingScreen {
           ? null
           : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
+      weatherLine = j['weather_line'] as String?,
       cardLine = j['card_line'] as String?,
       button = jsonString(j, 'button'),
       sendingLabel = j.containsKey('sending_label')
@@ -308,6 +309,9 @@ class BookingScreen {
 
   /// The general one, before a start is picked.
   final String moneyLine;
+
+  /// The coach's weather rule, under it; null from an older server.
+  final String? weatherLine;
 
   /// "You add a card next. Nothing is taken when you add your card."; null
   /// with a card, or while payments are off.
@@ -574,6 +578,7 @@ extension CustomTimeQuery on CustomTime {
 class BookingDetails {
   BookingDetails.fromJson(Map<String, dynamic> j)
     : moneyLine = jsonString(j, 'money_line'),
+      weatherLine = j['weather_line'] as String?,
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       promoRefusal = j['promo_refusal'] as String?,
       title = jsonOptString(j, 'title'),
@@ -599,6 +604,9 @@ class BookingDetails {
   /// "S$80 is held on your card, not taken. Free to cancel until 24 hours
   /// before."
   final String moneyLine;
+
+  /// The coach's weather rule; null from an older server.
+  final String? weatherLine;
 
   /// What the code typed takes off ("This lesson is S$40 (S$40 off with
   /// SUMMER10)."), or why it can't be used; null with no code typed.

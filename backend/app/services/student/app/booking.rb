@@ -40,7 +40,7 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
+          promo: promo(page), money_line: page.money_line, weather_line: page.weather_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
       end
 
       # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as
@@ -78,7 +78,7 @@ module Student
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
-        card = { card_line: page.card_line(book), steps: page.steps(book) }
+        card = { weather_line: page.weather_line(book.class? ? "class" : "lesson"), card_line: page.card_line(book), steps: page.steps(book) }
         promo = book.promo_said
         card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal)
         return { money_line: money_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
