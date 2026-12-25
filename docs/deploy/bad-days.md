@@ -189,7 +189,7 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `<LAST>` (25 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `f43a50159a` (pull request #1891, 25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
   - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;

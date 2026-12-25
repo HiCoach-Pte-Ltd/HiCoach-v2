@@ -24,7 +24,10 @@ module Disagreements
       elsif Identity::Access.closed?(payer) then ", but the card of a closed account can't be charged"
       else " once the account is on again"
       end
-      "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card#{when_off}#{", for the #{Copy.duration(played)} played before weather stopped it" if rain && !share}"
+      part = ", for the #{Copy.duration(played)} played before weather stopped it" if rain && !share
+      return "Charge it after all: #{Copy.money(cents)}, from the #{Copy.money(here.taken_cents)} already taken from #{payer_name}'s card#{when_off}#{part}" if here && !share
+
+      "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card#{when_off}#{part}"
     end
 
     # A class takes no credit, so it is all of the place's price; nothing while the month's money stays with the coach.
@@ -42,6 +45,7 @@ module Disagreements
       pay_again(disagreement) if share
       @lesson.group_class.update!(weather_stopped_at: rain.stopped_at, weather_played_minutes: played) if rain
       @lesson.no_show_report.update!(status: "overruled")
+      Payments::StillHere.use(@lesson, now: @now) unless share
     end
 
     private
