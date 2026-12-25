@@ -120,7 +120,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M146 | May a coach enter lessons that a student already paid for in cash? | Ask some coaches first |
 | M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
 | M263 | May packages renew by themselves before Airwallex has agreed in writing? | No, renewals stay off until then |
-| M60, again | A student with unused credit wants to close their account. May they give the credit up? | Yes, by typing a word. Nothing is paid back, and the coach gets what he would get if the credit had run out |
+| M60, again | A student with unused credit wants to close their account. May they give the credit up? | Yes, by typing a word. Nothing is paid back, and the coach gets what he would get if the credit had expired unused |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -619,7 +619,7 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   coach does, or let them give it up by typing a word.
   Asked again on 25 Dec 2026, because of Apple's rule that nobody should have to write to anybody to delete an account: a student with unused credit
   wants to close their account. May they give the credit up? Recommended: yes, by typing a word. Nothing is paid back, and the coach gets
-  what he would get if the credit had run out. When the coach can't be booked any more, that credit stays on record for staff to settle.
+  what he would get if the credit had expired unused. When the coach can't be booked any more, that credit stays on record for staff to settle.
 - **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
   cancel each one themselves under the usual rules and a late cancellation is charged as usual. A lesson or
   class still being charged stops it too, and so does a class place given up late, until the class has ended
