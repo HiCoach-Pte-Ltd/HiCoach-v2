@@ -93,7 +93,7 @@ module Push
     end
 
     # What a phone shows, also a locked one that anyone can read: the notice without the coach's reason for cancelling
-    # and the bank with its last digits. The app's list of notices and the emails keep both.
+    # and the bank or the card with its last digits. The app's list of notices and the emails keep both.
     def self.for_phone(notification)
       words = self.for(notification) or return
 
@@ -132,6 +132,7 @@ module Push
 
     def unlocked_only_left_out(body)
       body = body.sub(@data["bank_account"], "bank account") if @data["bank_account"]
+      body = body.sub(" (#{@data['card']})", "") if @kind == "card_stopped"
       before, after = body.split(/(?<=\.) [^.]+'s reason: /, 2) if REASONED.include?(@kind)
       return body unless after
 

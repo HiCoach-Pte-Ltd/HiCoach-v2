@@ -86,6 +86,14 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_match(/Daniel's reason: Sick\. Flu again\z/, Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: lesson)).body)
   end
 
+  test "a phone doesn't say which card can't be charged any more; the notice does" do
+    travel_to now
+    notice = Notify.record(user: lisa, kind: "card_stopped",
+                           data: { card: "Visa ending 4242", bookings: [ { lesson_id: chloe_lesson.id, by: "2026-12-18T09:00:00+08:00" } ] })
+    assert_match(/\AHiCoach can't charge your card any more \(Visa ending 4242\)\. Add a new one/, Words.for(notice).body)
+    assert_match(/\AHiCoach can't charge your card any more\. Add a new one/, Words.for_phone(notice).body)
+  end
+
   test "a class called off: a phone shows no reason, and nothing after one that has changed since" do
     travel_to now
     group_class = clinic
