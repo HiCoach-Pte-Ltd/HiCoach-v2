@@ -145,7 +145,7 @@
     "row": "Promo code",
     "unset": "Add",
     "label": "Promo code",
-    "hint": "What it takes off shows above the button once you pick a time.",
+    "hint": "What it takes off shows above the button.",
     "max": 40
   },
   "money_line": "Free to cancel until 24 hours before.",

@@ -133,7 +133,7 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     body = response.parsed_body
     assert_equal "waiting_for_student", body.dig("lesson", "status")
-    assert_equal "Waiting for Lisa Moh to confirm", body.dig("link", "waiting_line")
+    assert_equal "Waiting for Lisa Moh to accept", body.dig("link", "waiting_line")
     assert_equal link["code"], body.dig("link", "code")
     assert_equal [ "this_lesson" ], body.dig("edit", "scopes")
   end

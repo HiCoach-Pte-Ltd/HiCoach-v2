@@ -22,7 +22,8 @@ module LessonLinks
   # - The page and the app send back what they said the card pays (shown_cents). When that has changed since, because
   #   the student's credit was used or ran out, or another place was picked, nothing is held or confirmed
   #   (link_price_changed) and the page shows it as it is now.
-  # - The student joins the coach's students; the coach is told (link_confirmed).
+  # - The student joins the coach's students; the coach is told (link_confirmed). Whoever accepted
+  #   is emailed the lesson (Emails::LinkAccepted).
   class Confirm
     NAME_MAX = 80
 
@@ -171,10 +172,12 @@ module LessonLinks
         lesson = @link.first_lesson
         check(lesson)
         next taken(lesson) unless free?(lesson)
+        agreed = Lessons::Payment.new(lesson, now: @now, confirming: @user).then { { surcharge_cents: _1.surcharge_cents, surcharge_km: _1.surcharge_km } if _1.agreed }
         # Someone else opened the link meanwhile and their try let this hold go.
         refuse("card_hold_unavailable") if payment && !still_held?(payment)
 
         claim(lesson)
+        lesson.reload.update!(agreed) if agreed
         skipped, ending = @link.recurring_series ? confirm_series : [ confirm_lesson(lesson.reload), nil ]
         CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
           pair.joined_on = @now.in_time_zone.to_date
@@ -183,6 +186,7 @@ module LessonLinks
         # Money the card paid already (TakenEarly) pays for the lesson whatever credit it takes.
         refuse_other_price(Lessons::Payment.new(lesson, now: @now).card_cents) unless Payments::TakenEarly.waiting(lesson)
         tell_coach(lesson)
+        Emails::LinkAccepted.send_for(@link, @user)
         Chat::Live.card(@link)
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
       end

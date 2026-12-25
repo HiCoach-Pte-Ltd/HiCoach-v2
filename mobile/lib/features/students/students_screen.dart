@@ -145,7 +145,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     if (overview.students.isEmpty) {
       return [
         const NoStudentsCard(
-          text: 'They show here once they book or confirm a lesson.',
+          text: 'They show here once they book or accept a lesson.',
           tabIndex: HcTabBar.studentsIndex,
         ),
         if (invited != null) ...[

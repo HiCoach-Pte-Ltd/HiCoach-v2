@@ -11,5 +11,5 @@ class AccountClosedMailer < ApplicationMailer
   private
 
   # The account is shut by the time this leaves, and it goes all the same.
-  def stop_for_a_shut_account = nil
+  def to_shut_account? = false
 end

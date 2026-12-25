@@ -34,7 +34,7 @@
               <p class="web-msg-card-status web-msg-card-<%= card[:status] %>"><%= card[:status_line] %></p>
             <% end %>
             <% if card[:kind] == "lesson" && card[:status] == "open" && card[:url] %>
-              <a class="web-button" href="<%= card[:url] %>">Confirm</a>
+              <a class="web-button" href="<%= card[:url] %>">Accept</a>
             <% elsif card[:kind] == "lesson" && card[:status] == "confirmed" && card[:url] %>
               <a class="web-change-link" href="<%= card[:url] %>">See the lesson</a>
             <% elsif card[:kind] == "booking_page" %>

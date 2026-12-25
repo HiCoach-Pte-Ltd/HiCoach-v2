@@ -23,6 +23,7 @@ import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
+import '../home/large_text_test.dart' show testAt;
 import '../lesson/lesson_support.dart' show deepCopy;
 import '../links/links_test.dart' show typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
@@ -1177,7 +1178,11 @@ void main() {
           ..._details(money: held40),
           'promo_line': off,
         }),
-        _ => jsonReply(200, {..._details(), 'promo_line': unknown}),
+        _ => jsonReply(200, {
+          ..._details(),
+          'promo_line': unknown,
+          'promo_refusal': unknown,
+        }),
       };
     }
 
@@ -1210,9 +1215,7 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'summer10');
       expect(
-        find.text(
-          'What it takes off shows above the button once you pick a time.',
-        ),
+        find.text('What it takes off shows above the button.'),
         findsOneWidget,
       );
       // In capitals as typed: in the box and on the row.
@@ -1248,8 +1251,51 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'nosuch');
       await pause(t);
+      // Once: under its box while the row is open, else with the money line.
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.text(_held), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text(unknown), findsNothing);
       expect(find.text('$unknown $_held'), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text(unknown), findsOneWidget);
+
+      // One that works: nothing under its box.
+      await typeIn(t, 'Promo code', 'summer10');
+      await pause(t);
+      expect(find.text(unknown), findsNothing);
+      expect(find.text(off), findsNothing);
     });
+
+    for (final text in [1.0, 2.0]) {
+      testAt(
+        "why a code can't be used is under its box, over the keyboard",
+        const Size(390, 844),
+        text,
+        (t) async {
+          await t.runAsync(loadAppFonts);
+          // The times are picked at the usual size: at 2x they are further
+          // down than what the list has built.
+          t.platformDispatcher.textScaleFactorTestValue = 1;
+          await _book(t, _app(reply: details));
+          await _toDetails(t);
+          t.platformDispatcher.textScaleFactorTestValue = text;
+          await t.pumpAndSettle();
+          await typeCode(t, 'nosuch');
+          // What a phone's keyboard takes of 844.
+          t.view.viewInsets = const FakeViewPadding(bottom: 336);
+          await t.pumpAndSettle();
+          await pause(t);
+          final said = t.getRect(find.text(unknown));
+          expect(said.top, greaterThanOrEqualTo(0));
+          expect(said.bottom, lessThanOrEqualTo(844 - 336));
+          expect(find.text(unknown).hitTestable(), findsOneWidget);
+          // Read out as it appears.
+          expect(t.takeAnnouncements().map((a) => a.message), [unknown]);
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
 
     testPhone('the code is sent with the request', (t) async {
       final app = await _book(t, _app(reply: details));
@@ -1281,7 +1327,8 @@ void main() {
       expect(find.text('NOSUCH'), findsOneWidget);
       await _ask(t);
       expect(_path(app), Routes.studentBook('daniel-reyes'));
-      expect(find.text(unknown), findsOneWidget);
+      // Above the button and under the box.
+      expect(find.text(unknown), findsNWidgets(2));
       expect(find.text('NOSUCH'), findsNWidgets(2));
 
       // Typed over, what was said about the old code goes.
@@ -1450,6 +1497,26 @@ void main() {
       await _ask(t);
       await _tapToSend(t, 'Repeat every week');
       expect(_lastBody(app)['repeat'], true);
+    });
+
+    testPhone('the first time with a coach "Just this lesson" is the green '
+        'button, and after that "Repeat every week"', (t) async {
+      for (final (first, green, other) in [
+        (true, 'Just this lesson', 'Repeat every week'),
+        (false, 'Repeat every week', 'Just this lesson'),
+        (null, 'Repeat every week', 'Just this lesson'), // an older server
+      ]) {
+        final details = _details(weekly: true);
+        details['weekly'] = {...details['weekly'] as Map, 'first_time': first};
+        final app = await _book(t, _app(details: details));
+        await _toDetails(t);
+        await _ask(t);
+        expect(find.widgetWithText(FilledButton, green), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, other), findsOneWidget);
+        await _tapToSend(t, green);
+        expect(_lastBody(app)['repeat'], green == 'Repeat every week');
+        await t.pumpWidget(const SizedBox());
+      }
     });
 
     // The times say "at S$80 a lesson", which leaves the distance charge out.

@@ -58,7 +58,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         assert link["message"].start_with?("Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am")
 
         get "/api/v1/coach/lessons/#{lesson_id}", headers: daniel_headers
-        assert_equal "Waiting for Lisa Moh to confirm", response.parsed_body.dig("link", "waiting_line")
+        assert_equal "Waiting for Lisa Moh to accept", response.parsed_body.dig("link", "waiting_line")
       end
 
       lesson = Lesson.find(lesson_id)
@@ -152,7 +152,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         get admin_lesson_path(lesson)
         assert_response :ok
         assert_select ".admin-hint", text: /Completed · paid by Lisa Moh/
-        assert_includes response.body, "Student confirmed the lesson link"
+        assert_includes response.body, "Student accepted the lesson link"
         # The admin lesson page shows no amount (on the roadmap).
 
         # Lisa's own page for the lesson says it is completed and what her card paid.

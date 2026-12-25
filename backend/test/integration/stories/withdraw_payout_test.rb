@@ -384,16 +384,27 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert_includes row, "Send again now"
         end
 
-        # 5. Mon 21 Dec: Daniel replaces his bank account, and staff send the money again, to the new one.
+        # 5. Mon 21 Dec: Daniel replaces his bank account. The first payout to it waits until Sun 27 Dec.
         travel_to(t("2026-12-21 09:00")) do
-          put "/api/v1/coach/bank_account", headers: daniel_headers, as: :json,
-                                            params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" }
+          perform_enqueued_jobs do
+            put "/api/v1/coach/bank_account", headers: daniel_headers, as: :json,
+                                              params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" }
+          end
           assert_response :ok, "Daniel couldn't replace his bank account: #{response.body}"
           body = wallet(daniel_headers)
-          assert_equal "Couldn't be paid. HiCoach will send it again, to your new bank account",
+          assert_equal "Couldn't be paid. HiCoach will send it again, to your new bank account, on Sun 27 Dec",
                        body["withdrawals"].find { _1["id"] == id }["line"]
-          assert_equal "#{money} is waiting to be paid.", body.dig("on_the_way", "line")
+          assert_equal "#{money} is to be paid on Sun 27 Dec.", body.dig("on_the_way", "line")
 
+          staff_open_payouts
+          assert_includes daniel_row("approve"), "Waits: new bank account, since Mon 21 Dec. It can be sent from Sun 27 Dec"
+          assert_not_includes daniel_row("approve"), "Send again now"
+        end
+        changed = [ "Your bank account was changed", "The first payout to your UOB account ending 7890 can go on Sun 27 Dec. " \
+                                                     "Wasn't you? Write to hello@hicoach.app.", "/wallet" ]
+
+        # Sun 27 Dec: staff send the money again, to the new one.
+        travel_to(t("2026-12-27 09:00")) do
           staff_open_payouts
           assert_includes daniel_row("approve"), "UOB account ending 7890"
           perform_enqueued_jobs { post send_again_admin_payout_path(id), params: css_select("form[action='#{send_again_admin_payout_path(id)}'] input[type=hidden]").to_h { [ _1["name"], _1["value"] ] } }
@@ -405,22 +416,22 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_not_equal first.id, second.id
         assert_equal [ receives_cents, "uob", "7890", "sent" ], second.values_at(:amount_cents, :bank, :last4, :status)
         assert_equal fake.payouts.fetch(second.airwallex_id)[:recipient_id], daniel.bank_accounts.current.sole.recipient_id
-        travel_to(t("2026-12-21 09:02")) do
+        travel_to(t("2026-12-27 09:02")) do
           assert_equal [ "sending", "On its way to your bank" ],
                        wallet(daniel_headers)["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
         end
 
-        # 6. It is paid; Daniel is told, naming the new account, and both sides say paid on Monday.
+        # 6. It is paid; Daniel is told, naming the new account, and both sides say paid on that Sunday.
         fake.payout_becomes(second.airwallex_id, "PAID")
-        travel_to(t("2026-12-21 09:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
+        travel_to(t("2026-12-27 09:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
         paid = [ "Withdrawal paid", "#{money} was paid to your UOB account ending 7890.", "/wallet" ]
-        assert_equal [ told, paid ], pushed(push, daniel.user), "Daniel should have been told once it failed and once it was paid"
-        travel_to(t("2026-12-21 09:09")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
-        assert_equal [ told, paid ], pushed(push, daniel.user), "a later check told Daniel again"
-        travel_to(t("2026-12-21 09:10")) do
+        assert_equal [ told, changed, paid ], pushed(push, daniel.user), "Daniel should have been told once it failed and once it was paid"
+        travel_to(t("2026-12-27 09:09")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
+        assert_equal [ told, changed, paid ], pushed(push, daniel.user), "a later check told Daniel again"
+        travel_to(t("2026-12-27 09:10")) do
           assert_includes notices(daniel_headers), paid.first(2) + [ "coach" ]
           body = wallet(daniel_headers)
-          assert_equal [ "paid", "Paid on Mon 21 Dec" ], body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
+          assert_equal [ "paid", "Paid on Sun 27 Dec" ], body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
           assert_nil body["on_the_way"]
           assert_equal 0, body["available_cents"]
 
@@ -428,9 +439,10 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           lately = daniels("lately")
           assert_equal 2, lately.size, "staff's page should show both tries, the failed one and the paid one: #{lately.inspect}"
           assert(lately.any? { _1.include?("Failed") && _1.include?(BANK_SAYS) && _1.include?("DBS / POSB account ending 4321") })
-          assert(lately.any? { _1.include?("Paid Mon 21 Dec 2026, 9:04 am") && _1.include?("UOB account ending 7890") })
+          assert(lately.any? { _1.include?("Paid Sun 27 Dec 2026, 9:04 am") && _1.include?("UOB account ending 7890") })
         end
-        assert_empty ActionMailer::Base.deliveries, "a payout sent an email (spec: the coach gets a notification)"
+        assert_equal [ "Your HiCoach bank account was changed" ], ActionMailer::Base.deliveries.map(&:subject),
+                     "only the changed bank account is emailed (spec: the coach gets a notification about a payout)"
       end
     end
   end

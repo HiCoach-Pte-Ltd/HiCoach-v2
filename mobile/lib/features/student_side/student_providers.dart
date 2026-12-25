@@ -1291,10 +1291,17 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   );
 
   @override
-  Future<PackageLinkPage> build() {
+  Future<PackageLinkPage> build() async {
     _api = ref.watch(apiClientProvider);
-    return _read();
+    final page = await _read();
+    _latest ??= page.buy?.had.latest;
+    return page;
   }
+
+  /// Their newest purchase of the package as the page was opened. Reading it
+  /// again leaves this, as nothing on the page may tell them of one made
+  /// since: then Pay asks first.
+  String? _latest;
 
   /// Kept, so [finishApproval] still reaches the server when the page was left
   /// while Airwallex's screen was open.
@@ -1315,28 +1322,46 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
   }
 
   /// What Pay sends, and the bank's approval after it.
-  Map<String, Object> _choice(bool autoRenew, int? shownCents) => {
+  Map<String, Object> _choice(
+    bool autoRenew,
+    int? shownCents,
+    PackageHad had,
+  ) => {
     'auto_renew': autoRenew,
     if (_promo.isNotEmpty) 'promo_code': _promo,
     'shown_cents': ?shownCents,
+    'have_minutes': ?had.minutes,
+    'latest_purchase': ?(had.minutes == null ? _latest : had.latest),
   };
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
   /// [shownCents] is the price the pressed button was drawn with
   /// ([PackageBuy.shownCents]): the API charges nothing when the price has
-  /// changed since. Sent twice, the API answers as the first time. Home and
+  /// changed since. [had] is the page's, or that of [PackageAnother] with a yes.
+  /// Sent twice, the API answers as the first time. Home and
   /// "Your packages" are read again. Throws the API's refusal; the link
   /// stays as it was.
   Future<String> buy(
     String apiPath, {
     required bool autoRenew,
     required int? shownCents,
-  }) async => _bought(
-    await ref
-        .read(apiClientProvider)
-        .post(apiPath, body: _choice(autoRenew, shownCents)),
-  );
+    required PackageHad had,
+  }) async {
+    try {
+      return _bought(
+        await ref
+            .read(apiClientProvider)
+            .post(apiPath, body: _choice(autoRenew, shownCents, had)),
+      );
+    } on ApiError catch (e) {
+      // The question tells them of it.
+      if (e.details['another'] case {'latest_purchase': final String latest}) {
+        _latest = latest;
+      }
+      rethrow;
+    }
+  }
 
   /// What Airwallex's card screen needs for the bank's approval, with the same
   /// choices as [buy]; or the notice, when there was nothing left to approve
@@ -1346,10 +1371,11 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage>
     PackageApproval step, {
     required bool autoRenew,
     required int? shownCents,
+    required PackageHad had,
   }) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(step.setupPath, body: _choice(autoRenew, shownCents));
+        .post(step.setupPath, body: _choice(autoRenew, shownCents, had));
     return json.containsKey('session')
         ? (
             session: CardSession.fromJson(jsonMap(json, 'session')),

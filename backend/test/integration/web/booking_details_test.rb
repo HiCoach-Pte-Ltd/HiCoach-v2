@@ -101,8 +101,13 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal "The price of a lesson in the next 6 days is held on your card, not taken. #{FREE}", line, "nothing picked yet"
       assert_equal held(8000), line(times: [ SUNDAY ])
       assert_equal held(12_000), line(times: [ WEDNESDAY ], length: "90")
-      assert_equal FREE, line(times: [ NEXT_WEDNESDAY ]), "after the 6 days nothing is held at booking"
-      assert_equal held(16_000), line(times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ]), "only the lessons held now, added up"
+      later = ->(cents) { "#{Copy.money(cents)} is paid by card. #{FREE}" }
+      assert_equal later.(8000), line(times: [ NEXT_WEDNESDAY ]), "after the 6 days nothing is held at booking"
+      assert_equal later.(9500), line(times: [ NEXT_WEDNESDAY ], place_ticket: "picked", place_charge_cents: "1500"), "with the distance charge shown"
+      assert_equal "S$80 a lesson. #{FREE}", line(times: [ NEXT_WEDNESDAY ], repeat: "1"), "a weekly request has its price already"
+      assert_equal held(16_000), line(times: [ SUNDAY, WEDNESDAY ])
+      assert_equal "S$240 is paid by card: S$160 of it is held now, not taken. #{FREE}", line(times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ]),
+                   "one more than 6 days away is said too"
       assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "a weekly request is held once Daniel accepts"
       assert_equal held(9500), line(times: [ SUNDAY ], place_ticket: "picked", place_charge_cents: "1500"), "with the distance charge shown"
       assert_equal "S$95 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1", place_ticket: "picked", place_charge_cents: "1500"),
@@ -143,6 +148,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_select "input#book-promo[name=promo_code][aria-describedby=book-promo-hint]"
 
       assert_equal "This lesson is S$40 (S$40 off with SUMMER10). #{held(4000)}", line(times: [ SUNDAY ], promo_code: "summer10")
+      assert_equal "This lesson is S$40 (S$40 off with SUMMER10). S$40 is paid by card. #{FREE}", line(times: [ NEXT_WEDNESDAY ], promo_code: "summer10")
       assert_equal "Your first lesson is S$40 (S$40 off with SUMMER10). A code comes off one lesson. #{held(12_000)}",
                    line(times: [ SUNDAY, WEDNESDAY ], promo_code: "SUMMER10")
       assert_equal "NOPE isn't a code we know. Check the spelling. #{held(8000)}", line(times: [ SUNDAY ], promo_code: "nope")

@@ -256,17 +256,17 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     link = link("2026-12-14 10:00", minutes: 90)
     assert_equal 0, link.reserved_credit_minutes
     said = Coach::LessonCard.call(link, money: true)
-    assert_equal [ "Uses 1 h 30 min of credit once Sarah confirms", nil, nil ],
+    assert_equal [ "Uses 1 h 30 min of credit once Sarah accepts", nil, nil ],
                  [ said.dig(:credit, :line), said.dig(:credit, :wallet_line), said[:money] ]
-    assert_equal [ 90, 0, "1 h 30 min of credit once Sarah confirms" ],
+    assert_equal [ 90, 0, "1 h 30 min of credit once Sarah accepts" ],
                  Coach::LessonDetails.new(daniel, link, now: Time.current).call[:payment].values_at(:credit_minutes, :card_cents, :line)
 
     CreditBatch.where(payer: sarah).update_all(minutes: 60)
     said = Coach::LessonCard.call(link, money: true)
-    assert_equal [ "Uses 1 h of credit once Sarah confirms", 4000 ], [ said.dig(:credit, :line), said.dig(:money, :card_cents) ]
+    assert_equal [ "Uses 1 h of credit once Sarah accepts", 4000 ], [ said.dig(:credit, :line), said.dig(:money, :card_cents) ]
     [ false, true ].each do |on|
       Payments.stub(:on?, on) do
-        assert_equal "1 h of credit once Sarah confirms, S$40 on Sarah's card",
+        assert_equal "1 h of credit once Sarah accepts, S$40 on Sarah's card",
                      Coach::LessonDetails.new(daniel, link, now: Time.current).call.dig(:payment, :line)
       end
     end

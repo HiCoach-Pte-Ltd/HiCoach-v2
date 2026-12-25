@@ -489,7 +489,7 @@ class PromoRow {
   final String unset;
   final String label;
 
-  /// "What it takes off shows above the button once you pick a time."
+  /// "What it takes off shows above the button."
   final String hint;
   final int max;
 }
@@ -575,6 +575,7 @@ class BookingDetails {
   BookingDetails.fromJson(Map<String, dynamic> j)
     : moneyLine = jsonString(j, 'money_line'),
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
+      promoRefusal = j['promo_refusal'] as String?,
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
       cardLine = j['card_line'] as String?,
@@ -586,6 +587,7 @@ class BookingDetails {
           lines: jsonStrings(w, 'lines'),
           yesLabel: jsonString(w, 'yes_label'),
           noLabel: jsonString(w, 'no_label'),
+          firstTime: w['first_time'] == true,
         ),
         null => null,
       },
@@ -602,6 +604,10 @@ class BookingDetails {
   /// SUMMER10)."), or why it can't be used; null with no code typed.
   final String? promoLine;
 
+  /// That sentence when the code can't be used, said under its box; null
+  /// otherwise, and from an older server.
+  final String? promoRefusal;
+
   /// "Wed 16 Dec, 7:00 am" and "1 h of tennis with Daniel, S$80"; null while
   /// the request would be refused.
   final String? title;
@@ -617,12 +623,15 @@ class BookingDetails {
   /// it came; null while the request would be refused.
   final int? shownCents;
 
-  /// Asked before sending while "Repeat every week" is off.
+  /// Asked before sending while "Repeat every week" is off. The first time
+  /// with this coach, "Just this lesson" is the green button (an older server
+  /// doesn't say).
   final ({
     String question,
     List<String> lines,
     String yesLabel,
     String noLabel,
+    bool firstTime,
   })?
   weekly;
 
