@@ -1192,8 +1192,8 @@ Cover the address and phone number on a screenshot before you send it.
 
 **The order**
 
-1. The store build: you have it already if you did `live.md`, step 6. If not, tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.0, above
-   the old app's 1.1.3. Claude raises it for every later release (`releases.md`, "Each store release").
+1. The store build: you have it already if you did `live.md`, step 6. If not, tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.1, above
+   the old app's 1.1.3 and the test build's 2.0.0. Claude raises it for every later release (`releases.md`, "Each store release").
    **Then ask Claude to look at the first Play build**, before 15 Feb 2027. From that day, by Google's announcement of 9 Dec 2026, an app with more than
    10 MB of Android code must have at least 25% of it optimised, and keep within limits for memory. This comes from a search extract, and HiCoach's size wasn't measured.
 2. **Turn on Managed publishing before you change anything else on Google Play.** Play Console → HiCoach → **Publishing overview** →
@@ -1212,9 +1212,12 @@ Cover the address and phone number on a screenshot before you send it.
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:
-   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: paste each field from
-     `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself. If the left column has no 2.0.0, press **+** beside
-     **iOS App**, type `2.0.0` and press **Create**.
+   - App Store Connect → HiCoach → the 2.0.1 version → **App Review Information**: paste each field from
+     `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself. If the left column has no 2.0.1, press **+** beside
+     **iOS App**, type `2.0.1` and press **Create**.
+     **If you already made a 2.0.0 there, don't make a second one:** open it, find the box **Version** on that page, change `2.0.0` to
+     `2.0.1` and press **Save**. What you typed on the page stays. (From memory: Apple's help pages don't describe it, so if the box can't
+     be changed, send Claude a screenshot.) On Google Play there is nothing to rename: it reads the version from the app.
    - Play Console (after step 2) → HiCoach → **Monitor and improve → Policy and programs → App content → App access**: the same file,
      "Google: App access".
 4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): tick what
@@ -1238,7 +1241,7 @@ Cover the address and phone number on a screenshot before you send it.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
    `store/pictures/`, a folder for each size, made from the app in a browser with made-up people. Compare them with your
    phone before you send them. Ask Claude for new ones after a change to a screen they show.
-   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: the folders `iphone-6.3-inch`,
+   - App Store Connect → the 2.0.1 version → **Previews and Screenshots**: the folders `iphone-6.3-inch`,
      `iphone-6.9-inch` and `ipad-13-inch`. From April 2027 Apple also asks for iPhone Duo pictures with apps built with its
      newest tools.
    - Play Console → **Grow users → Store presence → Main store listing**: `android-phone`, `android-tablet` (in both the 7-inch and
@@ -1255,7 +1258,7 @@ Cover the address and phone number on a screenshot before you send it.
      again. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
 
    Then:
-   - App Store Connect → HiCoach → the 2.0.0 version. Under **Build**, choose the build from item 1. Under **App Store Version
+   - App Store Connect → HiCoach → the 2.0.1 version. Under **Build**, choose the build from item 1. Under **App Store Version
      Release**, choose **Manually release this version**, or Apple releases it by itself. Then **Add for Review** and **Submit for
      Review**. What you should see: "Waiting for Review".
    - Play Console → HiCoach: check that **Managed publishing** is on (step 2). Then **Test and release → Testing → Internal testing** → the
