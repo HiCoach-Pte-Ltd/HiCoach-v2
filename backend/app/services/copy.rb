@@ -458,6 +458,14 @@ module Copy
     "#{series.learner.name}'s weekly lesson holds this time. Move or cancel that week's lesson first."
   end
 
+  # The same code for something weekly at a time the series has every week: "Grace Lee has a weekly lesson at this time,
+  # Thursdays at 6:00 pm. Another weekly lesson or class can't take it unless you move or cancel Grace's weekly lesson
+  # first." starts_at: one of the series' weeks at the time.
+  def self.held_every_week(series, starts_at)
+    "#{series.learner.name} has a weekly lesson at this time, #{weekday_plural(starts_at.in_time_zone.to_date.cwday)} at #{time(starts_at)}. " \
+      "Another weekly lesson or class can't take it unless you move or cancel #{first_name(series.learner.name)}'s weekly lesson first."
+  end
+
   # The refusal for a weekly lesson or class at a time a weekly class has (held_by_class), named by
   # the class and its weekday: "Your weekly class Beginners' clinic has this time every Wednesday.
   # Another weekly lesson or class can't take it."
