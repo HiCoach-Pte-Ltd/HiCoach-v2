@@ -19,7 +19,7 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except what 
 ## Where things stand (24 Dec 2026)
 
 **In short.** Nearly everything in the spec is built and tested, and every change written after Joshua's answers of 24 Dec is in.
-The newest hand-over is `docs/handover/2026-12-24-build-loop-handover.md`. No one uses v2 yet, and no try of the app on a real
+The newest hand-over is `docs/handover/2026-12-25-build-loop-handover.md`. No one uses v2 yet, and no try of the app on a real
 phone is recorded. What is left is mostly trying it for real, the live server, the move from the old app, and Joshua's
 answers.
 
@@ -267,6 +267,10 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
   changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
   coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
+- A press that is repeated after a lost answer, while HiCoach is closed. Lisa presses "Book now", the lesson is booked, and the answer never reaches her. HiCoach
+  closes, and she presses again. She reads "HiCoach is closed for a short while, so nothing was booked, bought or saved.", although the first press went
+  through. The way to mend it: the app and the website send a key of their own with each press, and the same key gets the first
+  answer again, also while HiCoach is closed.
 - A draft of a report on the server. Android may close HiCoach while somebody picks a photo or PDF for it, and the
   words of the report are then lost. They aren't kept on the phone: a report is about money and may name a child.
 
@@ -517,6 +521,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid.
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about.
+  150. D101 to D109: nine more matters of taste, seen on 25 Dec.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
