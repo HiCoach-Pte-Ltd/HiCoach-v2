@@ -124,7 +124,7 @@ module LessonLinks
       assert_equal "hicoach.app/l/#{link.display_code}", share[:shown]
       assert_equal "Chloe's serve with Daniel Reyes", share[:heading]
       assert_equal "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East Coast. " \
-                   "Check the details and confirm here: hicoach.app/l/#{link.display_code}", share[:message]
+                   "Check the details and accept here: hicoach.app/l/#{link.display_code}", share[:message]
     end
 
     test "the message names the court the coach typed, for a lesson and a weekly one, and never what a student typed" do
@@ -179,7 +179,7 @@ module LessonLinks
       assert_nil lesson.payer
       assert_nil lesson.location_name
       assert_equal "student", link.place_chosen_by
-      assert_equal "Hi, here's your lesson with me: Wed 16 Dec, 8:00 am. Check the details and confirm here: " \
+      assert_equal "Hi, here's your lesson with me: Wed 16 Dec, 8:00 am. Check the details and accept here: " \
                    "hicoach.app/l/#{link.display_code}", Share.call(link)[:message]
       assert_nil Coach::LessonCard.call(lesson)[:payer_name]
     end
@@ -304,9 +304,9 @@ module LessonLinks
     test "the lesson details of a waiting link say who it waits for, and share it again" do
       link = create(student: { new: true })
       details = Coach::LessonDetails.new(coach, link.lesson, now: now).call
-      assert_equal "Waiting for the new student to confirm", details[:link][:waiting_line]
-      assert_equal [ "Other students can still book this time until the new student confirms.",
-                     "If the new student hasn't confirmed by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." ],
+      assert_equal "Waiting for the new student to accept", details[:link][:waiting_line]
+      assert_equal [ "Other students can still book this time until the new student accepts.",
+                     "If the new student hasn't accepted by the end of the lesson, 9:00 am on Wed 16 Dec, the link closes." ],
                    details[:link][:lines]
       assert_equal "hicoach.app/l/#{link.display_code}", details[:link][:shown]
       assert_equal({ scopes: [ "this_lesson" ], price: nil }, details[:edit])

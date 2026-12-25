@@ -10,6 +10,7 @@ module Coach
     # Removing a holiday or changing its dates (wording Recommended, 7 Dec 2026).
     PAST_DAYS_STAY = "The days already past stay as holiday.".freeze
     NOTICE_STAYS = "Lessons less than 24 hours away stay cancelled, so no student is put back in a lesson without warning.".freeze
+    OLD_APP_STAYS = "A lesson that was paid for in the old app stays cancelled: HiCoach gives that money back.".freeze
     POINTS_STAY = "Penalty points and declined requests from this holiday stay as they are.".freeze
 
     # What a lesson's cancellation does for its payer (a Lessons::Payment): credit alone goes back
@@ -17,6 +18,8 @@ module Coach
     # is released or nothing was taken; credit with a card goes back too. Credit past its last day doesn't.
     def self.money(payment, within_24_hours:)
       payer = payment.payer_first_name
+      return Copy.sentences("#{Copy.old_app_money_back_to(payer)} #{Copy::OLD_APP_STAYS_CANCELLED}") if payment.lesson.paid_in_old_app
+
       card = payment.card_cents.positive?
       return credit_only(payment, within_24_hours) if payment.back_minutes.positive? && payment.expired_minutes.zero? && !card
 

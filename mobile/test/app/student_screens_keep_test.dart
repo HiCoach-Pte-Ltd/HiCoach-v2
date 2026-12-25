@@ -509,6 +509,7 @@ void main() {
         'auto_renew': false,
         'promo_code': 'SUMMER',
         'shown_cents': 99900,
+        'latest_purchase': 'none',
       });
     });
 

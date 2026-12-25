@@ -47,6 +47,19 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # M255: S$160 was owed, HiCoach paid Daniel, and her card has paid S$80 since.
+  test "staff read what else comes off the coach before they give the whole lesson back" do
+    disagreement
+    UnpaidCharge.create!(lesson: lesson, payer: users(:lisa), amount_cents: 16_000, reason: "issuer_declined", covered_at: t("2026-12-12 12:10"),
+                         covered_by: users(:priya), paid_at: t("2026-12-12 12:20"))
+    CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 8000, charged_cents: 8000,
+                        intent_id: "int_1", settled_at: t("2026-12-12 12:20"))
+    sign_in_approver
+    lesson.update_columns(status: "completed")
+    assert_includes page, "HiCoach paid Daniel S$153.24 for this lesson while Lisa still owed it, and Lisa's card has paid S$80 since. " \
+                          "If all of the lesson goes back, the other S$73.24 comes off Daniel's wallet too."
+  end
+
   test "the people in a decided disagreement link to their pages, a child to the parent who pays" do
     sign_in_staff
     marcus = users(:marcus)

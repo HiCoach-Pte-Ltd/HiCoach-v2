@@ -2,7 +2,7 @@
 <h1 class="admin-title">Close HiCoach</h1>
 <p class="admin-hint">For the night of the move and for a serious fault. While HiCoach is closed nobody can book, join a
   class, buy a package, save a card or make an account, in the app or on hicoach.app. People can still see, move and
-  cancel what is booked, and write in their chats. This panel always works.</p>
+  cancel what is booked, save a card for it, and write in their chats. This panel always works.</p>
 
 <section class="admin-card" aria-labelledby="pause-now">
   <h2 class="admin-subtitle" id="pause-now"><%= @pause ? "Closed now" : "Open now" %></h2>
@@ -14,6 +14,9 @@
       <dt>What is shut</dt><dd><%= what(@pause) %></dd>
       <dt>Let in besides staff</dt><dd><%= @pause.let_in_emails.presence&.join(", ") || "Nobody" %></dd>
     </dl>
+    <% if (unknown = @pause.emails_without_account).any? %>
+      <p class="admin-note">No account has <%= unknown.to_sentence(two_words_connector: " or ", last_word_connector: " or ") %>. Check the spelling, unless they are about to join with it.</p>
+    <% end %>
     <% if @approver %>
       <%= button_to "Open HiCoach", admin_pause_path("standing"), method: :delete, class: "admin-button",
                     form: { onsubmit: "return confirm('Open HiCoach to everybody now?')" } %>

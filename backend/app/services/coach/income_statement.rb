@@ -2,7 +2,8 @@ module Coach
   # A calendar year's money for the coach's tax filing (spec, "Yearly income statement"): for each
   # month what students paid, HiCoach's fee and what the coach received (CoachEarning::COUNTS_AT says
   # which month). What was received is the wallet's own entries (CoachEarning), so it always agrees
-  # with "Earnings". A chargeback takes the student's money off again, with no fee.
+  # with "Earnings". A chargeback takes the student's money off again, with no fee. When it is a whole
+  # package's payment HiCoach doesn't keep its fee, so that goes off the first two (PackageFeeChange, M237).
   class IncomeStatement
     Month = Data.define(:label, :paid, :received) do
       def fee = paid - received
@@ -50,7 +51,7 @@ module Coach
       @months ||= (1..to.month).map do |number|
         list = by_month.fetch(number, [])
         label = Date.new(@year, number, 1).strftime("%B")
-        Month.new(label: so_far? && number == to.month ? "#{label}, so far" : label, paid: list.sum { paid_for(_1) }, received: list.sum(&:amount_cents))
+        Month.new(label: so_far? && number == to.month ? "#{label}, so far" : label, paid: list.sum { paid_for(_1) } + fee_changes.fetch(number, 0), received: list.sum(&:amount_cents))
       end
     end
 
@@ -68,8 +69,15 @@ module Coach
     def so_far? = @year == @today.year
     def amounts(*cents) = cents.map { format("%.2f", _1 / 100.0) }
 
+    def times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
+
+    # { month => cents }
+    def fee_changes
+      @fee_changes ||= PackageFeeChange.joins(:package_purchase).where(package_purchases: { coach_profile_id: @coach.id }, changed_at: times)
+                                       .group_by { _1.changed_at.in_time_zone.month }.transform_values { |list| list.sum(&:amount_cents) }
+    end
+
     def by_month
-      times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
       @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: %i[left_over_payment card_refunds] } ], group_class_place: [ :unpaid_charge, :disagreement, :month_share, { card_payments: [ :left_over_payment, { card_refunds: :left_over_payment } ] } ])
                           .group_by { _1.counts_at.in_time_zone.month }
     end
@@ -79,9 +87,9 @@ module Coach
       case earning.source
       when "lesson_charge", "cancellation_charge", "class_charge"
         lesson = earning.subject
-        covered_cents(lesson) || by_card(lesson&.card_payments&.find { _1.status == "charged" }) || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
+        counted_when_covered(lesson) || covered_cents(lesson) || by_card(lesson&.card_payments&.find { _1.status == "charged" }) || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
-      when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
+      when *CoachEarning::PACKAGE_SOURCES then package_shares.fetch(earning.id, earning.amount_cents)
       when "refund" then (never_paid_cents(earning.subject) unless earning.package_purchase_id) || earning.amount_cents
       else earning.amount_cents
       end
@@ -103,27 +111,26 @@ module Coach
     # paid for is a row of its own.
     def never_paid_cents(lesson)
       owed = lesson&.unpaid_charge
-      -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
+      return -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
+
+      -lesson.let_go_cents if lesson.is_a?(Lesson) && lesson.let_go_cents.positive?
     end
 
-    # { earning id => cents }: each payment out of a package's price, in step with what the coach has
-    # received of it, so the parts add up to exactly what the student paid.
+    # The same when only part was let go: all of it was counted when HiCoach paid the coach, and the part goes off.
+    # Paid only after the decision, it was never more than what stayed owed.
+    def counted_when_covered(lesson)
+      return unless lesson.is_a?(Lesson) && lesson.let_go_cents.positive? && lesson.unpaid_charge&.covered?
+      return if lesson.unpaid_charge.covered_at >= lesson.disagreement.decided_at
+
+      lesson.unpaid_charge.amount_cents + lesson.let_go_cents
+    end
+
+    # { earning id => cents } (PackagePurchase#paid_shares).
     def package_shares
       @package_shares ||= begin
         purchases = by_month.values.flatten.filter_map(&:package_purchase).uniq
         entries = CoachEarning.where(package_purchase: purchases).where.not(source: "promo_code").order(:earned_at, :created_at, :id).group_by(&:package_purchase_id)
-        purchases.each_with_object({}) { |purchase, shares| share_out(purchase, entries.fetch(purchase.id, []), shares) }
-      end
-    end
-
-    def share_out(purchase, entries, shares)
-      return unless purchase.coach_cents.positive?
-
-      so_far = 0
-      price = ->(received) { (Rational(received * purchase.charged_cents, purchase.coach_cents)).round }
-      entries.each do |entry|
-        shares[entry.id] = price[so_far + entry.amount_cents] - price[so_far]
-        so_far += entry.amount_cents
+        purchases.map { |purchase| purchase.paid_shares(entries.fetch(purchase.id, [])) }.reduce({}, :merge)
       end
     end
   end

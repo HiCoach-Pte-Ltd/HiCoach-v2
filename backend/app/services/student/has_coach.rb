@@ -20,6 +20,10 @@ module Student
       ways(user, Family.child_ids(user)).any? { |way| way.call.where.not(coach_profile_id: gone).exists? } || unfinished?(user)
     end
 
+    # Whether they, or a child of theirs, ever booked with this coach or wait for the coach's answer: the app's weekly
+    # question is asked differently the first time (App::Booking).
+    def self.booked_with?(user, coach) = booked(user, Family.child_ids(user)).any? { |way| way.call.exists?(coach_profile: coach) }
+
     # The coaches they had who are gone.
     def self.gone(user)
       kids = Family.child_ids(user)
@@ -38,14 +42,18 @@ module Student
     # Each way as a query of rows with a coach_profile_id, cheapest to answer first; built only when asked, so the
     # first that exists answers and the rest cost nothing. The children are read once, for every way.
     def self.ways(user, kids)
-      [ -> { mine(CoachStudent, user, kids) },
-        -> { mine(Lesson, user, kids).where(status: Lesson::OPEN_STATUSES + [ "completed" ]) },
-        -> { mine(RecurringSeries, user, kids).where(status: %w[active waiting_for_coach]) },
+      [ *booked(user, kids),
         -> { CreditBatch.where(payer_id: user.id) },
         -> { LessonLink.where(claimed_by_id: user.id) },
         # Not a link they made for themself on a coach's booking page (PackageLinks::Offered): nobody invited them.
         -> { PackageLink.where(payer_id: user.id, from_booking_page: false).or(PackageLink.where(claimed_by_id: user.id)) },
         -> { GroupClass.where(id: mine(GroupClassPlace, user, kids).select(:group_class_id)) } ]
+    end
+
+    def self.booked(user, kids)
+      [ -> { mine(CoachStudent, user, kids) },
+        -> { mine(Lesson, user, kids).where(status: Lesson::OPEN_STATUSES + [ "completed" ]) },
+        -> { mine(RecurringSeries, user, kids).where(status: %w[active waiting_for_coach]) } ]
     end
 
     # Those they only asked or wrote to: for the name of a coach who is gone.
@@ -58,6 +66,6 @@ module Student
 
     def self.mine(model, user, kids) = model.where(payer_id: user.id).or(model.where(learner_id: kids))
 
-    private_class_method :coaches_gone, :unfinished?, :ways, :asked, :mine
+    private_class_method :coaches_gone, :unfinished?, :ways, :booked, :asked, :mine
   end
 end

@@ -1,0 +1,64 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# M250 as staff read it: HiCoach refunds some of a payment for the bank's enquiry while it still holds some of it.
+class AdminEnquiryAndHeldMoneyTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    @bank = Payments.gateway = Payments::Fake.new
+    card = give_card(sarah)
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"), coach_profile: daniel, status: "completed")
+    @payment = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: card, status: "charged", amount_cents: 9000, charged_cents: 9000,
+                                   intent_id: "int_1", settled_at: t("2026-12-10 11:05"))
+    @bank.captured << [ "int_1", 9000 ]
+    CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: "lesson_charge", amount_cents: 7612, earned_at: t("2026-12-10 11:05"))
+    @bank.dispute_becomes("dst_1", intent_id: "int_1", stage: "RFI", status: "ACCEPTED", amount_cents: 9000)
+    @before = wallet
+  end
+  teardown { Payments.gateway = nil }
+
+  def sarah = users(:sarah_koh)
+  def daniel = coach_profiles(:daniel)
+  def wallet = Coach::Wallet.available_cents(daniel, Time.current)
+  def dispute = CardDispute.find_by!(airwallex_id: "dst_1")
+
+  def reads(path)
+    get path
+    assert_response :ok
+    response.parsed_body.at_css("main").text.squish
+  end
+
+  # Records the refund as staff do, and returns what the page before it says.
+  def record(cents)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    travel 31.minutes
+    made = @bank.refund_in_web_app("int_1", cents)
+    travel 1.minute
+    sign_in_approver
+    said = reads("/admin/disputes/#{dispute.id}/refunds")
+    2.times { post "/admin/disputes/#{dispute.id}/record_refund", params: { refund_ids: [ made ] } }
+    assert_equal cents, dispute.refunded_cents, "pressed twice, recorded once"
+    said
+  end
+
+  test "S$10 left over for staff: S$40 refunded for the enquiry takes S$30 off the coach, and every page says that the S$10 is part of it" do
+    LeftOverPayment.create!(card_payment: @payment, amount_cents: 1000, why: LeftOverPayment::CHANGED)
+    assert_includes record(4000), "HiCoach still holds S$10 of this payment. That pays first, and only what is more comes off the wallet. Don't give that part to Sarah again."
+    assert_equal @before - 3000, wallet
+    assert_includes reads(admin_disputes_path), "S$30 of it off the coach's wallet; S$10 comes from what HiCoach still held of this payment, so don't give that back again"
+    assert_includes reads("/admin/unpaid_lessons"), "HiCoach refunded S$10 of it for the bank's enquiry: don't give that to the student again"
+    @bank.refund_in_web_app("int_1", 100)
+    assert_not_includes reads("/admin/disputes/#{dispute.id}/refunds"), "HiCoach still holds"
+  end
+
+  test "the S$10 for the distance couldn't be sent back: S$5 refunded for the enquiry leaves the coach's money alone, and S$5 is still hers" do
+    LeftOverPayment.create!(card_payment: @payment, amount_cents: 1000, why: LeftOverPayment::DISTANCE,
+                            card_refund: @payment.card_refunds.create!(amount_cents: 1000, status: "failed", failure_reason: "Airwallex said no", airwallex_id: "rfd_1"))
+    record(500)
+    assert_equal @before, wallet
+    assert_includes reads(admin_disagreements_path), "HiCoach refunded S$5 of this payment for the bank's enquiry, and S$5 of that is from this refund. " \
+                                                     "S$5 of the S$10 is still Sarah's, so settle that by hand."
+  end
+end

@@ -325,7 +325,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       given = "Your bank gave you back the S$80 you paid, so the S$40 isn't sent as well."
       assert_equal "HiCoach looked into it. #{given}", student_lesson.dig("disagreement", "line")
       other = Disagreements::Page.new(Lesson.find(CardRefund.sole.lesson.id), side: "student", viewer: users(:lisa), now: Time.current).line
-      assert_equal "HiCoach looked into it. Sarah's bank gave them back the S$80 they paid, so the S$40 isn't sent as well.", other, "the other parent"
+      assert_equal "HiCoach looked into it. S$40 couldn't be sent back to Sarah's card.", other, "the other parent"
       told = Notification.where(kind: "refund_failed").sole
       assert_equal "Your lesson on Thu 17 Dec, 10:00 am: #{given}", told.body
       books_agree(t("2026-12-17 14:00"))
@@ -460,6 +460,10 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         CardRefundsJob.perform_now
       end
       assert_equal "S$80 charged to your card, S$80 goes back once the bank has finished looking into this payment", student_payment
+      # The other parent reads nothing about Sarah's bank (P57).
+      about = Lesson.find(CardRefund.sole.lesson.id)
+      assert_equal [ "S$80 charged to Sarah's card, S$80 isn't sent back yet", "HiCoach looked into it. S$80 isn't sent to Sarah's card yet." ],
+                   [ Student::PaymentLine.new(about, users(:lisa)).call, Disagreements::Page.new(about, side: "student", viewer: users(:lisa), now: Time.current).line ]
       assert_equal "Sarah's bank is asking about this payment. S$80 goes back to Sarah's card once the bank has finished. It is off your wallet already, for Sarah.",
                    coach_lesson.dig("payment", "note")
       history = Student::PaymentHistory.new(sarah).months.to_s
@@ -1012,7 +1016,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(WON)
       assert_equal fee_taken, in_wallet(t("2026-12-17 13:00"))
       get "/admin/disputes"
-      assert_select "[aria-label='Disputes that are over'] a[href$='/refunds']", count: 1
+      assert_select "[aria-label='Open disputes'] a[href$='/refunds']", count: 1
       assert_equal "S$80 is recorded as refunded for the bank's enquiry.", record_refund
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
     end
@@ -1109,8 +1113,6 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     story do
       taught
       dispute(%w[RFI ACCEPTED])
-      get "/admin/disputes"
-      assert_select "form[action$='/no_refund']", count: 0
       coach.update!(removed_at: Time.current)
       staff_read(t("2027-01-01 09:00"))
       waits = -> { Coach::RemovedPayout.new(coach.reload, now: Time.current).waits_for }
@@ -1139,6 +1141,30 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_select "td", text: /No other refund made/, count: 0
       refund_in_web_app(3000)
       assert_equal "S$80 is recorded as refunded for the bank's enquiry.", record_refund
+    end
+  end
+
+  test "no refund was made, say staff, and the coach is removed after that: they are asked again before the last payout" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED])
+      staff_read(t("2026-12-18 09:00"))
+      say_none = -> { post "/admin/disputes/#{CardDispute.sole.id}/no_refund" }
+      say_none.call
+      assert_equal 0, StaffWork.disputes_count
+      coach.update!(removed_at: t("2026-12-19 09:00"))
+      staff_read(t("2027-01-03 09:00"))
+      waits = -> { Coach::RemovedPayout.new(coach.reload, now: Time.current).waits_for }
+      assert_equal "Waits until the refund for a bank's enquiry is recorded on Disputes, or staff say there that none was made", waits.call
+      get "/admin/disputes"
+      assert_select "[aria-label='Open disputes'] form[action$='/no_refund'] button", text: "No refund was made"
+      assert_equal 1, StaffWork.disputes_count
+      last_payout = -> { Coach::RemovedPayout.sweep(now: Time.current) }
+      assert_no_difference("coach.withdrawals.count") { last_payout.call }
+      say_none.call
+      assert_nil waits.call
+      assert_difference("coach.withdrawals.count", 1) { last_payout.call }
+      assert_equal 0, StaffWork.disputes_count
     end
   end
 

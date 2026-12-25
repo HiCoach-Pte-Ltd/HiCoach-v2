@@ -44,6 +44,11 @@ module Credits
     balance_of(open_batches(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id, now: now))
   end
 
+  # What is left to book with of this package, however often the payer bought it.
+  def self.package_balance(package, payer, now:)
+    balance_of(with_some_left(CreditBatch.where(payer: payer, package_purchase: PackagePurchase.paid.where(package: package)), now))
+  end
+
   # The balance of batches already read, as open_batches gives them.
   def self.balance_of(batches)
     first_day = batches.first&.expires_on

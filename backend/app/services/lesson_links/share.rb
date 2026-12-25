@@ -3,7 +3,7 @@ module LessonLinks
   # message, for WhatsApp or anywhere else.
   #   heading  "Chloe's serve with Daniel Reyes" (the title, else "Tennis lesson with Daniel Reyes")
   #   message  "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East
-  #            Coast. Check the details and confirm here: hicoach.app/l/K7QM4-XP2RD"
+  #            Coast. Check the details and accept here: hicoach.app/l/K7QM4-XP2RD"
   #            ("here's your lesson with me" to somebody the coach has no earlier lesson with here)
   #            (a series: "Hi Lisa, here's Chloe's weekly lesson with me: Wednesdays at 8:00 am from
   #            Wed 16 Dec, at Condo court, East Coast. ..."; one that stops: "... Wednesdays at 8:00 am
@@ -17,7 +17,7 @@ module LessonLinks
       { url: link.url, shown: shown, code: link.display_code,
         heading: "#{Coach::LessonDetailLines.title(lesson)} with #{link.coach_profile.user.name}",
         message: "#{greeting(lesson)}, here's #{whose(lesson)} #{when_and_where(link, lesson)}. " \
-                 "Check the details and confirm here: #{shown}" }
+                 "Check the details and accept here: #{shown}" }
     end
 
     def self.greeting(lesson)
