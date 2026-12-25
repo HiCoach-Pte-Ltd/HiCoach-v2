@@ -72,7 +72,7 @@ module Payments
     # - the hold was lost close to the lesson's time (LostHold);
     # - it never had one, because it came from the old app 2 days or less before its start (CardGrace.paid_at_once);
     # - it needed none until staff made it longer than its credit (MadeLonger);
-    # - the student cancelled it while staff had stopped the cards, with or without a card (WithoutCard.cancelled_late).
+    # - the student cancelled it, or it was called off for weather, while staff had stopped the cards, with or without a card (WithoutCard.cancelled).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
     # One that credit pays for in full is left out: a card pays nothing for it (PAID_BY_CREDIT). It is worked
@@ -92,7 +92,7 @@ module Payments
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
                    .or(Lesson.where(id: CardGrace.paid_at_once.select(:id)))
                    .or(Lesson.where(id: never_held.select(:lesson_id))).or(Lesson.where(id: MadeLonger.lessons.select(:id)))
-                   .or(Lesson.where(id: WithoutCard.cancelled_late.select(:id)))
+                   .or(Lesson.where(id: WithoutCard.cancelled.select(:id)))
       taken_early = payments.where(status: "held").where.not(taken_early_at: nil)
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
