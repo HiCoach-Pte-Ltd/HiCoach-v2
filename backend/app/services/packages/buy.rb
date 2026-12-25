@@ -61,7 +61,8 @@ module Packages
     GIVE_UP_AFTER = 2.days
     # How long a payment that went through without the student being told answers their next press for the package.
     UNTOLD_FOR = 1.day
-    # How long after a payment the same package isn't sold to them again: their phone may never have shown the first one.
+    # How long after a payment, by hand or by its renewal, the same package isn't sold to them again: their phone may never
+    # have shown the first one.
     AGAIN_AFTER = 10.minutes
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
@@ -485,15 +486,26 @@ module Packages
     end
 
     # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on
-    # its way to their phone, so nobody can tell this press from one for a second package: it waits (AGAIN_AFTER). Not when
+    # its way to their phone, so nobody can tell this press from one for a second package: it waits (AGAIN_AFTER). The same
+    # after it renewed by itself (question M256): the page they press on can be older than the renewal. Not when
     # that package came to renew and the renewal isn't paid: HiCoach may then have sent them this link itself, to approve
     # or to buy again.
     def refuse_just_bought
       renewed = PackagePurchase.paid.where(payer: @user).where.not(renewed_from_id: nil).select(:renewed_from_id)
-      recent = by_hand.paid.where(paid_at: (@now - AGAIN_AFTER)..)
-      paid = standing(recent.where(renewed_at: nil).or(recent.where(id: renewed))) or return
+      recent = PackagePurchase.paid.where(package_id: @link.package_id, payer: @user, paid_at: (@now - AGAIN_AFTER)..)
+      recent = recent.where(renewed_at: nil).or(recent.where(id: renewed))
+      renewal = standing(recent.where.not(renewed_from_id: nil)) unless sent_for_a_renewal?
+      paid = standing(recent.where(renewed_from_id: nil)) || renewal or return
       raise ::Requests::Refused.new("package_just_bought", Copy.package_just_bought(
-        paid.paid_at, again_at: paid.paid_at + AGAIN_AFTER, credit_left: paid.credit_batch.left_minutes.positive?))
+        paid.paid_at, again_at: [ paid, renewal ].compact.map(&:paid_at).max + AGAIN_AFTER,
+        credit_left: paid.credit_batch.left_minutes.positive?, renewed: paid == renewal))
+    end
+
+    # Whether HiCoach sent them this link for a renewal that didn't go ahead, to approve it or buy it again, and that
+    # package still hasn't renewed. They can have the package twice, and the other one renewed.
+    def sent_for_a_renewal?
+      told = Notification.where(user: @user, kind: Renew::NOT_RENEWED).find_by("data ->> 'link_url' = ?", @link.url)
+      told.present? && PackagePurchase.paid.where(renewed_from_id: told.data["purchase_id"]).none?
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.
