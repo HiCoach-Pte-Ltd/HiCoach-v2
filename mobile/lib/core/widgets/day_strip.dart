@@ -77,22 +77,51 @@ class HcDayStrip extends StatelessWidget {
       container: true,
       // One day is named by its own button; the week's label would say it twice.
       label: days.length == 1 ? null : label,
-      child: Row(
-        spacing: HiCoachShape.space4,
-        children: [
-          for (var i = 0; i < days.length; i++)
-            Expanded(
-              child: _Day(
-                key: ValueKey('hc-day-$i'),
-                day: days[i],
-                selected: i == selectedIndex,
-                onTap: days[i].off ? null : () => onSelected(i),
-              ),
-            ),
-        ],
-      ),
+      child: HcLayout.largeTextOf(context)
+          ? LayoutBuilder(
+              builder: (context, box) {
+                final gaps = HiCoachShape.space4 * (days.length - 1);
+                // Inside a day's border of 1.
+                final width = (box.maxWidth - gaps) / days.length - 2;
+                TextScaler fit(Iterable<String> words, TextStyle style) =>
+                    scalerToFit(
+                      context,
+                      words,
+                      drawnStyle(
+                        context,
+                        DefaultTextStyle.of(context).style.merge(style),
+                      ),
+                      width,
+                    );
+                return _row(
+                  name: fit(days.map((d) => d.name), HiCoachText.caption),
+                  // "1 Jan" is longer than any other: it alone is smaller.
+                  date: fit(days.map((d) => d.date), HiCoachText.price),
+                );
+              },
+            )
+          : _row(),
     );
   }
+
+  /// The days, each kind of word in one size on all of them: "Mon" and "Fri"
+  /// drawn to fit on their own came out in two.
+  Widget _row({TextScaler? name, TextScaler? date}) => Row(
+    spacing: HiCoachShape.space4,
+    children: [
+      for (var i = 0; i < days.length; i++)
+        Expanded(
+          child: _Day(
+            key: ValueKey('hc-day-$i'),
+            day: days[i],
+            selected: i == selectedIndex,
+            onTap: days[i].off ? null : () => onSelected(i),
+            nameScaler: name,
+            dateScaler: date,
+          ),
+        ),
+    ],
+  );
 }
 
 class _Day extends StatelessWidget {
@@ -101,11 +130,17 @@ class _Day extends StatelessWidget {
     required this.day,
     required this.selected,
     required this.onTap,
+    required this.nameScaler,
+    required this.dateScaler,
   });
 
   final HcDayStripDay day;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// The sizes shared with the other days; null for the phone's own.
+  final TextScaler? nameScaler;
+  final TextScaler? dateScaler;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +207,7 @@ class _Day extends StatelessWidget {
                     day.name,
                     style: dayStyle,
                     alignment: Alignment.center,
+                    textScaler: nameScaler,
                   ),
                   // "1 Jan" is longer than "31": smaller, clear of the edge.
                   Padding(
@@ -184,6 +220,7 @@ class _Day extends StatelessWidget {
                         color: day.off ? c.grey : c.ink,
                       ),
                       alignment: Alignment.center,
+                      textScaler: dateScaler,
                     ),
                   ),
                   // Clear of the edge on one line; with large text "Day off"
