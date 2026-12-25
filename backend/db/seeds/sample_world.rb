@@ -176,6 +176,23 @@ module SampleWorld
     end
   end
 
+  # The sample week's "now" is Saturday, 8:45 am. Loaded earlier in the week, a chat and a late cancellation's
+  # money would carry a day still to come, so each moves back a week, whole. Returns how many it moved.
+  def self.nothing_ahead!(now: Time.current)
+    coach = CoachProfile.joins(:user).find_by!(users: { email: COACH_EMAIL })
+    back = ->(rows, *times) { rows.update_all(times.map { "#{_1} = #{_1} - interval '7 days'" }.join(", ")) }
+
+    chats = Conversation.where(coach_profile: coach, last_message_at: now..).ids
+    back.(Message.where(conversation_id: chats), :created_at)
+    back.(Conversation.where(id: chats), :last_message_at, :coach_read_at, :person_read_at, :waiting_since)
+
+    cancelled = Cancellation.where(lesson: Lesson.where(coach_profile: coach), cancelled_at: now..).pluck(:lesson_id)
+    back.(Cancellation.where(lesson_id: cancelled), :cancelled_at)
+    back.(CoachEarning.where(lesson_id: cancelled), :earned_at)
+    back.(Lesson.where(id: cancelled), :starts_at, :ends_at)
+    chats.size + cancelled.size
+  end
+
   # Lets Lisa sign in with the coach's password where the sample week was loaded before she could (11 Dec
   # 2026). Returns whether it changed anything.
   def self.let_lisa_sign_in!(password)

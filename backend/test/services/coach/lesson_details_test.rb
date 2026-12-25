@@ -323,7 +323,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
                               new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
     r = details(:chloe_today)[:reschedule]
-    assert_equal [ "coach", [ "This lesson only.", "The series stays on Saturdays.",
+    assert_equal [ "coach", [ "This lesson only.", "The weekly lesson stays on Saturdays.",
                               "Sat 12 Dec, 11:00 am stands until Lisa answers.",
                               "If Lisa declines or doesn't answer in time, the lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." ] ],
                  r.values_at(:requested_by, :lines)
@@ -355,14 +355,14 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     request = RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
                                         new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")
     request.update!(status: "declined", answered_at: now, answered_by: users(:lisa))
-    assert_equal [ "This lesson only.", "The series stays on Saturdays." ], details(:chloe_today).dig(:reschedule, :lines)
+    assert_equal [ "This lesson only.", "The weekly lesson stays on Saturdays." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
   test "during a period, one lesson's move says the series stays on the period's day" do
     SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
     RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:lisa), new_starts_at: t("2026-12-13 10:00"),
                               new_ends_at: t("2026-12-13 11:00"), scope: "this_lesson")
-    assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
+    assert_equal [ "This lesson only.", "The weekly lesson stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
   test "the series' next 26 dates to change it until, but a skipped one, each with what follows it (review 4)" do
@@ -383,7 +383,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ 7, "15:00" ], shown[:series].values_at(:weekday, :start_time)
     assert_equal 7, shown.dig(:lesson, :series, :weekday)
     assert_equal "Sundays at 3:00 pm", Prices::Lines.series_when(series.reload)
-    assert_match "Chloe's Sunday series holds this time.", Copy.held_by_series(series)
+    assert_match "Chloe's weekly lesson on Sundays holds this time.", Copy.held_by_series(series)
     lesson = lessons(:chloe_today).reload
     assert_equal "Every Sunday", Student::LessonPage.new(lesson, users(:lisa), now: now).repeats_line
     assert_match "Chloe's Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first

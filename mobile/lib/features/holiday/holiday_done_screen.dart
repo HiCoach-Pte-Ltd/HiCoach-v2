@@ -152,7 +152,8 @@ class HolidayDoneScreen extends ConsumerWidget {
                             if (done.resume != null)
                               HcListRow(
                                 icon: Symbols.repeat_rounded,
-                                title: 'Series resume after your holiday',
+                                title:
+                                    'Weekly lessons resume after your holiday',
                                 sub: done.resume,
                               ),
                             HcListRow(
