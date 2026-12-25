@@ -361,24 +361,36 @@ module Requests
     # What the promo code typed would do, for the booking page, before anything is sent: a sentence with the
     # price after it, "S$40 (S$40 off with SUMMER10)", or why it can't be used. nil with no code typed, or
     # while the request itself would be refused (no start picked yet). Nothing is saved or counted.
-    def promo_line
+    def promo_line = promo_said&.line
+
+    # That sentence, and whether it says why the code can't be used.
+    PromoSaid = Data.define(:line, :refused) do
+      def refusal = (line if refused)
+    end
+
+    def promo_said
       return unless @promo
 
+      PromoSaid.new(line: promo_takes_off, refused: false)
+    rescue PromoCodes::Refused => e
+      PromoSaid.new(line: e.message, refused: true)
+    rescue Refused => e
+      PromoSaid.new(line: e.message, refused: true) if e.code.start_with?("promo_")
+    end
+
+    def promo_takes_off
       coach_sport = coach_sport!
-      return Copy.refusal("promo_class") if @class_size.present?
+      refuse("promo_class") if @class_size.present?
 
       runs = runs!
       code = promo_code!(coach_sport, runs)
       return weekly_promo(code, coach_sport, runs) if @repeat
 
-      on = takes_code(planned) || (return Copy.refusal("promo_no_card"))
+      on = takes_code(planned) || refuse("promo_no_card")
       PromoCodes::Find.check_time!(code, on.starts_at)
       Copy.promo_lesson(Lessons::Payment.new(on, now: @now), first_of_several: runs.size > 1)
-    rescue PromoCodes::Refused => e
-      e.message
-    rescue Refused => e
-      e.message if e.code.start_with?("promo_")
     end
+    private :promo_takes_off
 
     # What the code would do if the lessons asked for were weekly, for the question asked before sending; nil with no
     # code, or one that can't be used so.

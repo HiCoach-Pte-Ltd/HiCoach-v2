@@ -312,6 +312,48 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # In the app and on hicoach.app: "Try again in a minute." and "That payment isn't one of yours." would lead nowhere.
+  test "Marcus accepts while Lisa is at her bank: she reads that the link has closed, and what became of her money" do
+    @link = make_link(student: { new: true })
+    [ :lisa, :marcus ].each { give_card(users(_1)) }
+    closed = "This link has closed: it can't be accepted or declined any more."
+    came_back = "#{closed} The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel."
+    with_payments do |fake|
+      headers = auth(:lisa)
+      pay = "/api/v1/student/payments/lessons/#{lesson.id}"
+      post "#{pay}/setup", headers: headers
+      intent = response.parsed_body.dig("session", "intent_id")
+      post path("accept"), params: { learner_name: "Marcus Tan", shown_cents: 8000 }, headers: auth(:marcus)
+      assert_response :ok
+      post pay, params: { intent_id: intent }, headers: headers, as: :json
+      assert_response :conflict
+      assert_equal [ "link_closed", closed ], error.values_at("code", "message")
+
+      # Another link, and this time Lisa's bank takes the money at once.
+      @link = make_link(student: { new: true }, starts_at: "2026-12-16T18:00:00+08:00")
+      pay = "/api/v1/student/payments/lessons/#{lesson.id}"
+      post "#{pay}/setup", headers: headers
+      intent = response.parsed_body.dig("session", "intent_id")
+      fake.approve(intent)
+      fake.capture(intent, 8000)
+      post path("accept"), params: { learner_name: "Marcus Tan", shown_cents: 8000 }, headers: auth(:marcus)
+      assert_response :ok
+      post pay, params: { intent_id: intent }, headers: headers, as: :json
+      assert_equal [ "link_closed", came_back ], error.values_at("code", "message")
+      post "#{pay}/setup", headers: headers
+      assert_equal came_back, error["message"]
+
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+      [ "", "/setup" ].each do |step|
+        post "/account/pay/#{lesson.id}#{step}", params: { intent_id: intent }, as: :json
+        assert_equal [ 422, came_back ], [ response.status, response.parsed_body["error"] ]
+      end
+      # Nobody else learns that there is such a link.
+      post "#{pay}/setup", headers: auth(:sarah_koh)
+      assert_equal [ 404, "not_found" ], [ response.status, error["code"] ]
+    end
+  end
+
   test "two people accepting at the same moment: the one booked pays, and the other's hold is let go" do
     @link = make_link(student: { new: true })
     [ :lisa, :marcus ].each { give_card(users(_1)) }

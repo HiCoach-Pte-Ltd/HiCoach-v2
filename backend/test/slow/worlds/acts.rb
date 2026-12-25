@@ -393,9 +393,17 @@ module Acts
     c = "charged" if choices.include?("charged") && chance(0.7)
     @facts[:nobody_books][d.id] = true if @gone[about.coach_profile.user_id]
     pays = pick(%w[coach hicoach]) if back.positive?
-    staff("decide #{c[/\A[a-z]+/]}") do
+    said = Disagreements::ChargeAfterAll.for(about, now: now).send(:as_charged).credit_minutes if c == "charged" && about.is_a?(Lesson) && about.payer_id
+    done = staff("decide #{c[/\A[a-z]+/]}") do
       Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now, by_hand_cents: back, by_hand_paid_by: pays).call
       @facts[:by_hand][about.id].merge!(pays: pays, at: now) if pays
+      true
+    end
+    # What staff read before they press is what happens.
+    if said && done
+      (@facts[:charged_after_all] ||= []) << said
+      has = CreditUse.where(lesson_id: about.id, status: %w[reserved used]).sum(:minutes)
+      wrong!("#{name_of(about)}: \"Charge it after all\" reckoned with #{said} min of credit, and the lesson has #{has}") if has != said
     end
     note("disagreement on #{about.id}#{' (class place)' if d.group_class_place_id}: #{c}")
   end

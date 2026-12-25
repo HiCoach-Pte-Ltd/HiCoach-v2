@@ -123,6 +123,21 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "staff had stopped the cards as the time to approve a place ended: nobody reads that Marcus was late" do
+    group_class = make_class(starts_at: "2026-12-23T20:30:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-22 17:00"))
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: t("2026-12-22 18:00"), ended_at: t("2026-12-22 19:10"))
+      run_job(t("2026-12-22 19:15"))
+      assert_equal [ "cancelled", "approval_shut" ], place_of(group_class, :marcus).values_at(:status, :cancelled_reason)
+      assert_includes told(:marcus, "class_place_lost").sole.body, "couldn't be approved while HiCoach was closed, so the place is given up. Nothing was charged."
+      assert_includes told(:daniel, "class_place_lost").sole.body, "Marcus's payment couldn't be approved while HiCoach was closed, so Marcus's place in"
+    end
+  end
+
   # Its check for too few students is at 8 pm the evening before, which is sooner than 24 hours before it starts.
   test "an evening class: a place whose card isn't approved goes at 7 pm the evening before, an hour before who comes is counted" do
     group_class = make_class(starts_at: "2026-12-23T20:30:00+08:00")

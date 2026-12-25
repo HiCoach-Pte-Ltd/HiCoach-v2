@@ -402,9 +402,10 @@ module Push
     # The coach's side of the urgent kinds a coach is told of too.
 
     # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), the payer hadn't approved it with their
-    # bank, or anything else.
+    # bank, or couldn't while HiCoach was closed, or anything else.
     def not_held(name)
       if @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{name}'s payment"
+      elsif @data["approval_shut"] then "#{name}'s payment couldn't be approved while HiCoach was closed"
       elsif @data["not_approved"] then "#{name}'s payment wasn't approved in time"
       else "#{name}'s payment couldn't be held"
       end
