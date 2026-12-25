@@ -216,8 +216,6 @@ Each line was held against the code on 24 Dec 2026.
 
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
 - "Find a coach" on hicoach.app says the page isn't there until Joshua opens it on the night (`docs/deploy/live.md`, "Step 10").
-- If the server stops between recording that a refund failed and working out the bank disputes of that payment, what the student is due and
-  what comes off the coach are put right only when the next message about such a dispute comes (#1846).
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
   again every minute, and no card is held or charged for it.
@@ -225,6 +223,8 @@ Each line was held against the code on 24 Dec 2026.
   back there once the 48 hours are over, as a lesson's can.
 - Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
+- If the server stops just after a refund goes through in its very first answer, or just after staff mark one as settled, what
+  the bank's dispute still takes is worked out only at the next message about that dispute (#1864).
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
 - While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Four others
@@ -496,14 +496,14 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes.
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
-  129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes.
-  130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes.
+  129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes. **Answered on 25 Dec 2026: the coach decides, #1781.**
+  130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes. **Answered on 25 Dec 2026: Yes, once, #1887.**
   131. M244 (money): a student reports that the coach missed the class, nobody pays, and then the coach turns out to have been there: does only that student pay? And with rain, only for the time played? Recommended: yes to both.
   132. M246 (money): an hour came back for 4 weeks, and then the coach leaves: money or credit, when she hasn't used it and when she has? Recommended: money in both cases.
   133. M247 (money): the cards were stopped over a lesson's deadline, and the bank then wants an approval: until 12 hours before the lesson? Recommended: yes.
   134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes.
   135. M114 again, with the true words (money): a lesson that is on while the move runs, and no card came over: may HiCoach ask for the money afterwards? Recommended: yes.
-  136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes.
+  136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes. **Answered on 25 Dec 2026: Yes, it stays used, #1897.**
   137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes.
   138. Q88: one email about moved credit that ends soon? Recommended: yes.
   139. Q89: a sentence for parents in the message before the move? Recommended: yes.
@@ -514,7 +514,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   144. Who approves payouts, who reads WhatsApp and hello@hicoach.app every day, and who makes the coaches' statements of old-app earnings, by which day? Recommended: a name for each.
   145. The words for the terms, the privacy policy, the website and the list of what is kept: old and new are on the answer page. Also "for our tax and accounting records" in place of "because the law requires it"? Recommended: yes.
   146. D91 to D99: nine matters of taste.
-  147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card.
+  147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was

@@ -170,6 +170,11 @@ module PackageLinks
     # A login HiCoach's staff stopped from booking (BookingStop).
     def stopped? = BookingStop.stopped?(@user)
 
+    # HiCoach is closed for a short while (Paused), and buying would be refused.
+    # Recommended: Claude's choice, 24 Dec 2026.
+    PAUSED_LINE = "HiCoach is closed for a short while. You can buy this package once it is open again.".freeze
+    def paused? = Paused.stops_buying?(@user)
+
     # Someone with a lesson that is still unpaid pays for it before buying.
     def owes? = pays? && UnpaidCharge.owing_by?(@user)
 

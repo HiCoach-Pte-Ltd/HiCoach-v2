@@ -85,8 +85,13 @@ module LessonLinks
         # Money taken from this login, for less than the lesson costs now: it pays its part, and the hold is for the rest.
         next Payments::TakenEarly.accept(payment, now: @now) if payment.taken_early_at && payment.payer_id == @user.id
 
-        Payments::ReleaseHold.new(payment, now: @now).call
-        MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
+        # Not once its owner has the lesson: they have it with their money held (still_held?).
+        Payments::ReleaseHold.new(payment, now: @now, unless_booked: true).call
+        next if payment.payer_id == @user.id
+
+        # Only letting it go showed that their bank had taken it: it becomes their credit, unless they have the lesson.
+        Payments::TakenEarly.let_go(payment, now: @now) if payment.held? && payment.taken_early_at
+        MoneyBack.tell([ payment ])
       end
       # Money let go just now can be credit that pays for all of it.
       return unless Payments::PlaceHold.due?(lesson.reload, @now, confirming: @user)
@@ -167,10 +172,12 @@ module LessonLinks
         lesson = @link.first_lesson
         check(lesson)
         next taken(lesson) unless free?(lesson)
+        agreed = Lessons::Payment.new(lesson, now: @now, confirming: @user).then { { surcharge_cents: _1.surcharge_cents, surcharge_km: _1.surcharge_km } if _1.agreed }
         # Someone else opened the link meanwhile and their try let this hold go.
-        refuse("card_hold_unavailable") if payment && !payment.reload.held?
+        refuse("card_hold_unavailable") if payment && !still_held?(payment)
 
         claim(lesson)
+        lesson.reload.update!(agreed) if agreed
         skipped, ending = @link.recurring_series ? confirm_series : [ confirm_lesson(lesson.reload), nil ]
         CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
           pair.joined_on = @now.in_time_zone.to_date
@@ -183,6 +190,18 @@ module LessonLinks
         Chat::Live.card(@link)
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
       end
+    end
+
+    # With the payment locked until the lesson is booked, so nobody lets it go in between. Somebody letting it go right now
+    # keeps it locked while Airwallex answers: that isn't waited for, as everything else of this coach would wait too.
+    def still_held?(payment)
+      connection = ActiveRecord::Base.connection
+      connection.execute("SET LOCAL lock_timeout = '1s'")
+      held = payment.lock!.held?
+      connection.execute("SET LOCAL lock_timeout TO DEFAULT")
+      held
+    rescue ActiveRecord::LockWaitTimeout
+      refuse("card_hold_unavailable")
     end
 
     def new_student?(lesson) = lesson.payer_id.nil?

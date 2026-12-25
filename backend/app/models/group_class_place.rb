@@ -8,7 +8,8 @@
 #   (GroupClasses::GivePlaces). It doesn't take up space either.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
 #   payment couldn't be held, "out_of_reach" when that was because Airwallex couldn't be reached, "not_approved" when
-#   the payer hadn't approved it with their bank in time
+#   the payer hadn't approved it with their bank in time, "approval_shut" when they couldn't, because staff had stopped
+#   the cards as their time ended
 #   (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
 #
 # A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
@@ -35,8 +36,8 @@ class GroupClassPlace < ApplicationRecord
 
   STATUSES = %w[confirmed paying giving cancelled].freeze
   # Given up because its payment couldn't be held: the card, Airwallex couldn't be reached to hold it, or the payer hadn't
-  # approved it with their bank in time.
-  LOST = %w[card out_of_reach not_approved].freeze
+  # approved it with their bank in time, or couldn't.
+  LOST = %w[card out_of_reach not_approved approval_shut].freeze
   CANCEL_REASONS = LOST
 
   belongs_to :group_class
