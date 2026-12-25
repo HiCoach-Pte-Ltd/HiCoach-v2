@@ -468,7 +468,18 @@ module Packages
         assert_equal alone, line.call
         first.update!(auto_renew: true)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "waiting_for_coach")
-        assert_equal alone, line.call, "all asked for: the one she buys stands in for it"
+        once = "Buy it before Daniel accepts, and it takes the place of the renewal."
+        assert_equal "#{once} #{alone}", line.call, "all asked for: the one she buys stands in for it"
+        first.update!(auto_renew: false)
+        assert_equal alone, line.call, "nothing was to renew"
+        first.update!(auto_renew: true)
+        @package.update!(price_cents: 20_000)
+        assert_equal alone.sub("190", "200"), line.call, "it wouldn't renew at the new price"
+        @package.update!(price_cents: 19_000)
+        # A lesson on her card would take the new credit too, so more than the price can be taken: nothing says that it takes the renewal's place.
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 12:00"))
+        assert_match(/\AWith "Renew automatically" on, it (renews at once|can renew soon)/, line.call)
+        assert_no_match(/takes the place/, line.call)
         assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line),
                         "Your 2 hours of tennis renews automatically. All of its credit is booked or asked for: once Daniel accepts what you asked for, S$190 is taken from your card."
       end
