@@ -549,9 +549,8 @@ module Student
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
       when SwitchedOff::REASON then [ SwitchedOff::LINE, credit_gone ].compact.join(" ")
       when "coach"
-        why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled #{this_lesson(on)}.", not_charged(cancellation),
-          ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
+          ("#{coach_first_name}'s reason: #{cancellation.coach_why}" if cancellation.coach_why) ].compact.join(" ")
       end
     end
 

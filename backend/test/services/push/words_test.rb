@@ -2,6 +2,8 @@ require "test_helper"
 
 # What each pushed notice says on the phone, the address it opens and whether it is an alarm.
 class Push::WordsTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   Words = Push::Words
 
   def daniel = users(:daniel)
@@ -61,6 +63,38 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Google Calendar is connected", "/settings/calendar" ], [ first.title, first.address ]
     assert_equal "Your lessons go into it now, and busy times there block bookings. Open this to see which Google account it is, or to disconnect it.", first.body
     assert_equal [ "Another Google Calendar is connected", "/my/account/calendar" ], [ another.title, another.address ]
+  end
+
+  test "a phone shows no bank digits and no reason for cancelling; the list of notices keeps both" do
+    travel_to now
+    give_phone(daniel)
+    give_phone(lisa)
+    lesson = chloe_lesson
+    with_push do |fake|
+      perform_enqueued_jobs(only: PushJob) do
+        Notify.record(user: daniel, kind: "payout_paid", data: { amount_cents: 7612, bank_account: "DBS / POSB account ending 4321" })
+        Lessons::CancelByCoach.new(coach, lesson, reason: "other", note: "Sick. Flu again", scope: "this_lesson", now: now).call
+        Lessons::CancelByCoach.new(coach, lessons(:chloe_dec_19), reason: "other", note: "Moving away", scope: "all_later", now: now).call
+      end
+      bodies = fake.sent.map { |_, message| message.body }
+      assert_includes bodies, "S$76.12 was paid to your bank account."
+      assert_includes bodies, "Daniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. Nothing is charged."
+      assert(bodies.any? { _1.match?(/Nothing is charged\..* The \d* ?later lessons? (is|are) cancelled too\. .*The weekly lessons have stopped\./) }, bodies.inspect)
+      assert_no_match(/4321|reason|Sick|Flu|Moving/, bodies.join(" "))
+    end
+    assert_equal "S$76.12 was paid to your DBS / POSB account ending 4321.", Words.for(Notification.find_by!(kind: "payout_paid")).body
+    assert_match(/Daniel's reason: Sick\. Flu again\z/, Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: lesson)).body)
+  end
+
+  test "a class called off: a phone shows no reason, and nothing after one that has changed since" do
+    travel_to now
+    group_class = clinic
+    GroupClasses::Cancel.new(coach, group_class, scope: "this_class", reason: "other", note: "Court closed", now: now).call
+    notice = Notification.find_by!(user: marcus, kind: "class_cancelled")
+    assert_includes Words.for(notice).body, "Daniel's reason: \"Court closed\"."
+    assert_match(/8:00 am\. Nobody is charged\. Ask Daniel/, Words.for_phone(notice).body)
+    group_class.reload.update_columns(cancelled_note: "Rain")
+    assert_match(/8:00 am\.\z/, Words.for_phone(Notification.find(notice.id)).body)
   end
 
   test "a package paid for with nothing left to pay says no amount" do
