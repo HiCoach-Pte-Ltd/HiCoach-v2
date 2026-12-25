@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
+import '../models/short_name.dart';
 import 'whole_text.dart';
 
 /// How many pixels wide a picture shown [width] wide is kept in memory: as
@@ -33,9 +34,7 @@ class HcAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final initial = (name == null || name!.isEmpty)
-        ? ''
-        : name!.substring(0, 1).toUpperCase();
+    final initial = initialOf(name ?? '');
     final fallback = Center(
       child: HcWholeText(
         initial,

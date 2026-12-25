@@ -1,11 +1,25 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 final _title = RegExp(
   r'^(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?$',
   caseSensitive: false,
 );
 
+final _letter = RegExp(r'\p{L}\p{M}*', unicode: true);
+
 /// "Lisa" from "Lisa Moh". A title keeps the word after it: "Mrs Lee" from
-/// "Mrs Lee Hui Min" (the server's `Copy.first_name`).
+/// "Mrs Lee Hui Min", and an emoji in front is passed over: "Mia" from
+/// "👧 Mia" (the server's `Copy.first_name`).
 String shortName(String name) {
-  final words = name.trim().split(RegExp(r'\s+'));
+  final all = name.trim().split(RegExp(r'\s+'));
+  final named = all.skipWhile((word) => !word.contains(_letter)).toList();
+  final words = named.isEmpty ? all : named;
   return _title.hasMatch(words.first) ? words.take(2).join(' ') : words.first;
 }
+
+/// The letter in the circle of someone with no photo: the first letter with
+/// the signs that belong to it, or the first character of a name without one.
+/// An emoji is several codes, never cut in two (the server's `Copy.initial`).
+String initialOf(String name) =>
+    (_letter.stringMatch(name) ?? name.characters.firstOrNull ?? '')
+        .toUpperCase();
