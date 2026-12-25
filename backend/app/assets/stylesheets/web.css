@@ -1535,6 +1535,33 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 }
 
 /* =============================================================================
+   A computer's own contrast colours (Windows contrast themes, Firefox's own colours) take every fill away, so a
+   state or a button that is only a fill says it another way: what is picked wears the computer's own "selected"
+   colours, and a button has an edge. Nobody else sees any of this.
+   ============================================================================= */
+@media (forced-colors: active) {
+  .web-switch-item[aria-current], .web-day-pick[aria-pressed="true"], .web-tab[aria-current], .web-toggle input:checked {
+    forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText;
+  }
+  /* A browser that doesn't know :has() drops the whole rule it stands in, so these are kept apart. */
+  .web-who-choices .web-switch-item:has(input:checked), .web-time:has(input:checked), .web-slot:has(input:checked) {
+    forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText;
+  }
+  .web-time:has(input:checked) .web-time-note { color: HighlightText; }
+  .web-day-pick[aria-pressed="true"] .web-day-pick-name, .web-lengths .web-switch-item[aria-current] { color: HighlightText; }
+  .web-tab[aria-current]::before { background: Highlight; }
+  .web-switch-item:not([aria-current]):not(:has(input:checked)) { border-color: Canvas; }
+  .web-toggle input:checked::before { background: HighlightText; border-color: HighlightText; }
+  .web-step[aria-current] { border-color: Highlight; }
+  .web-step:not([aria-current]):not(.web-step-done) { border-top-style: dotted; }
+  .web-button, .web-apple { border: 1px solid; }
+  .web-button:disabled, .web-button[aria-busy] { border-color: GrayText; color: GrayText; }
+  .web-time:has(input:disabled) { border-color: GrayText; color: GrayText; }
+  .web-unread, .web-tab-badge { border: 1px solid; }
+  .web-icon, .web-pick-chevron { forced-color-adjust: auto; }
+}
+
+/* =============================================================================
    Older phones. Without :has() (Safari before 15.4, Chrome before 105) a picked time and "Who is it for?" show it on
    the hidden box itself, an Emerald edge round the choice, and the stars fill up to the one picked.
    ============================================================================= */

@@ -31,7 +31,7 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
   test "a merge is asked about with the sport chosen, also for a name with an apostrophe" do
     kids = Sport.create!(name: "Kids' tennis")
     get "/admin/sports"
-    assert_equal "Merge Kids' tennis into {into_id}? Kids' tennis will be gone.", css_select("form[action='/admin/sports/#{kids.id}/merge']").sole["data-ask"]
+    assert_equal "Merge Kids' tennis into {into_id}? Kids' tennis will be gone. It can't be undone.", css_select("form[action='/admin/sports/#{kids.id}/merge']").sole["data-ask"]
     assert_boxes_named
   end
 

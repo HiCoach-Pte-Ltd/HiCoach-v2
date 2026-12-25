@@ -183,6 +183,12 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     end
   end
 
+  test "a parent reads whose weekly lesson stops for the class" do
+    make_weekly(starts_at: "2027-03-10T19:30:00+08:00", duration_minutes: 60)
+    Requests::AcceptSeries.new(coach, weekly_request(learner: learners(:chloe), payer: users(:lisa)), now: now).call
+    assert_match(/\AChloe's weekly lesson runs from Wed 16 Dec to Wed 3 Mar/, Notification.find_by!(user: users(:lisa), kind: "series_accepted").data["line"])
+  end
+
   test "a weekly lesson request can't be accepted at a weekly class's time: refused, naming the class" do
     make_weekly(starts_at: "2026-12-16T19:00:00+08:00", duration_minutes: 60)
     assert_equal "declined", recurring_series(:sarah_koh_wednesdays).reload.status, "the request waiting when the class was made"

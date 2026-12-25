@@ -9,7 +9,7 @@
   <details>
     <summary>End this enquiry</summary>
     <%= form_with url: end_enquiry_admin_dispute_path(dispute), method: :post, class: "admin-stack-form",
-                  data: { ask: "End this enquiry? A refund can then be sent, the student can close their account, and a removed coach can be paid out. If the bank takes the money after all, HiCoach can lose it." } do %>
+                  data: { ask: "End the bank's enquiry about #{dispute.payer.name}'s #{Copy.money(dispute.amount_cents)}? A refund can then be sent, the student can close their account, and a removed coach can be paid out. If the bank takes the money after all, HiCoach can lose it. It can't be undone." } do %>
       <p class="admin-hint">Airwallex may never say how it ends. Ask them first, and end it only once they say the bank won't take the money.</p>
       <label class="admin-field">
         <span class="admin-label">What did Airwallex tell you, and when? Only staff read this.</span>
