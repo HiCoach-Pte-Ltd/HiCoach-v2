@@ -381,6 +381,8 @@ page, and HiCoach pays it. **To Joshua:** the last row, and anybody who doesn't 
 **Look:** **Payments** on their page: "renewed by itself" stands beside the package. **Credit and cards** shows the new hours.
 **First reply:** [answer 22](support/answers.md#22-my-package-renewed-and-i-didnt-want-it).
 
+No "renewed by itself" there? Then it didn't renew. Until somebody turns **Renewals** on, no package does: look what the payment was for.
+
 **To Joshua:** they want the money for it back. Send him the day it renewed and how many of the hours are used.
 
 ### My credit is about to end
@@ -479,8 +481,8 @@ Does **Reports** say that the student reported the coach? Then see [The coach di
 
 **First reply:** [answer 30](support/answers.md#30-please-delete-my-account). You can send it at once. Staff have no button for it, and it can't be undone.
 
-**Look:** what may be in the way: credit, upcoming lessons, or something owed. **To Joshua:** they can't sign in to do it, or they insist
-although credit is left. Do they want a copy of their data? That is [section 17](staff-handbook.md#17-someone-asks-for-a-copy-of-their-data).
+**Look:** what may be in the way: upcoming lessons, or something owed. Unused credit isn't: it ends when they close, and the screen says how much they lose.
+**To Joshua:** they can't sign in to do it, or they want money for the credit. Do they want a copy of their data? That is [section 17](staff-handbook.md#17-someone-asks-for-a-copy-of-their-data).
 
 ### Somebody behaved badly
 
