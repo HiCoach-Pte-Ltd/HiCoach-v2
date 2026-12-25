@@ -7,9 +7,12 @@ class PaidBackMailer < ApplicationMailer
     user = notifications.first.user
     @hi = Copy.hi(user.name)
     # Two packages alike: said once, or it reads like one email line sent twice.
-    @lines = messages.map(&:body).tally.flat_map do |line, times|
-      other = times == 2 ? "package like it, for the same amount again" : "#{times - 1} packages like it, for the same amount each"
-      times == 1 ? [ line ] : [ line, "The same goes for your other #{other}." ]
+    @lines = messages.zip(notifications).group_by { |message, _| message.body }.flat_map do |line, alike|
+      next [ line ] if alike.one?
+
+      others = alike.size == 2 ? "package" : "#{alike.size - 1} packages"
+      amount = ", for the same amount #{alike.size == 2 ? 'again' : 'each'}" if alike.first.last.data.fetch("amount_cents").positive?
+      [ line, "The same goes for your other #{others} like it#{amount}." ]
     end
     mail(to: user.email, subject: messages.first.title)
   end

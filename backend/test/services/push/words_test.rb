@@ -768,6 +768,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "booking_requested", lesson: one))
     assert_equal "Marcus asked for a lesson at one of 2 times, the first on Sat 19 Dec, 9:00 am.",
                  words(daniel, "booking_requested", lesson: several).body
+    declined, expired = %w[booking_declined request_expired].map { words(marcus, _1, lesson: several, data: { starts_at: "2026-12-19T09:00:00+08:00" }) }
+    assert_equal [ "Lesson not booked" ] * 2, [ declined, expired ].map(&:title)
+    assert_match(/\ADaniel couldn't take your lesson at either of the 2 times asked for\. Nothing is charged\./, declined.body)
+    assert_match(/\ADaniel didn't answer in time, so your lesson isn't booked at either of the 2 times asked for\. Nothing is charged\./, expired.body)
     assert_equal "Marcus asked for a lesson on Sat 19 Dec, 9:00 am instead of the skipped Sat 12 Dec lesson.",
                  words(daniel, "booking_requested", lesson: one, data: { skipped_date: "2026-12-12" }).body
   end

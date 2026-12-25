@@ -73,7 +73,7 @@ module Push
         return unless @lesson
 
         again, address = pick_again("another", @lesson.starts_at)
-        [ not_booked(@lesson.starts_at), "#{coach_first} couldn't take #{whose} #{noun_asked} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
+        [ not_booked(@lesson.starts_at), "#{coach_first} couldn't take #{whose} #{noun_asked} #{times_asked(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
@@ -91,7 +91,16 @@ module Push
       end
 
       # A locked phone shows little more than the title, so it says which day: "Lesson on Tue 15 Dec not booked".
-      def not_booked(starts_at) = "#{noun_asked.upcase_first} on #{Copy.day(starts_at)} not booked"
+      # Not when several times were asked for: it would read as if the others could still be.
+      def not_booked(starts_at)
+        "#{noun_asked.upcase_first}#{" on #{Copy.day(starts_at)}" unless @lesson&.several_times?} not booked"
+      end
+
+      def times_asked(starts_at)
+        return "on #{Copy.day_time(starts_at)}" unless @lesson&.several_times?
+
+        "at #{@lesson.times.size == 2 ? 'either' : 'any'} of the #{@lesson.times.size} times asked for"
+      end
 
       # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
       def request_expired
@@ -100,9 +109,9 @@ module Push
         again, address = pick_again("another", at("starts_at"))
         weekly = series && !@lesson
         what = weekly ? asked_for_weekly : noun_asked
-        time = weekly ? "from #{Copy.day(at('starts_at'))}" : "on #{Copy.day_time(at('starts_at'))}"
+        time = weekly ? "from #{Copy.day(at('starts_at'))}" : times_asked(at("starts_at"))
         [ weekly ? "#{what.upcase_first} not booked" : not_booked(at("starts_at")),
-          "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. #{again}", address ]
+          "#{coach_first} didn't answer in time, so #{whose} #{what} #{@lesson&.several_times? ? "isn't booked #{time}" : "#{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked"}. Nothing is charged. #{again}", address ]
       end
 
       # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken

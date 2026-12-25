@@ -102,6 +102,13 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_match "reminders", words(to_marcus.first)
   end
 
+  test "a student with no name yet: the subject starts with a capital" do
+    learners(:marcus).update_columns(name: "New student")
+    lesson = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
+    assert_equal [ "The student's lesson on Mon 14 Dec is cancelled" ],
+                 emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }.map(&:subject)
+  end
+
   test "a coach whose phone took the notice isn't emailed, nor one who called the lesson off" do
     phone = give_phone(coach.user)
     make = ->(day) { create_confirmed(learner: :marcus, starts_at: t("#{day} 10:00"), ends_at: t("#{day} 11:00")) }

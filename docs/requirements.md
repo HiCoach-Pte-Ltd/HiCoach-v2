@@ -478,7 +478,7 @@ Notifications (Decided): only at critical times.
     - When a weekly class's change of price or place is called off, "If that doesn't suit you, you can cancel" is left out, unless one week keeps the change because money was held for it.
     - A place given up although money was taken for it has the button "See the class", not "Check your card".
     - The email that an unused account closes has its sign-in address right under "To keep it, sign in before then".
-    - Other titles say their day too: "Lesson on Tue 15 Dec not booked", "Lesson stays on Sat 19 Dec" (a new time wasn't accepted), "Place changed for Sat 19 Dec", "Lesson on Sat 12 Dec changed" (by HiCoach) and "Lesson on Tue 15 Dec costs less".
+    - Other titles say their day too: "Lesson on Tue 15 Dec not booked", "Lesson stays on Sat 19 Dec" (a new time wasn't accepted), "Place changed for Sat 19 Dec", "Lesson on Sat 12 Dec changed" (by HiCoach) and "Lesson on Tue 15 Dec costs less". A request for several times keeps "Lesson not booked", and says "Daniel couldn't take your lesson at any of the 3 times asked for."
     - A lesson "stays on Mon 14 Dec, 7:00 pm" everywhere, no longer "stays at" on some screens.
     - A date to act by comes early enough that an iPhone shows it: "Pay it by Tue 5 Jan, 8:00 am, or Chloe's place in Beginners' clinic with Daniel, every Wednesday, is given up."
     - The email that the coach asked to move a lesson has the button "Answer Daniel".

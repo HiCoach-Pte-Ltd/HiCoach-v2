@@ -46,6 +46,18 @@ class PaidBackMailerTest < ActionMailer::TestCase
     assert notices.all?(&:emailed_at)
   end
 
+  test "packages alike are said once, with an amount only when money goes back" do
+    said = lambda do |count, cents|
+      told = Array.new(count) do
+        Notify.record(user: sarah, kind: "package_paid_back",
+                      data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes: 600, amount_cents: cents, method: "card" })
+      end
+      CGI.unescapeHTML(PaidBackMailer.paid_back(told).text_part.body.to_s)
+    end
+    assert_match(/your other 2 packages like it, for the same amount each\./, said.(3, 91_512))
+    assert_match(/your other package like it\./, said.(2, 0))
+  end
+
   test "money that waits for the bank says so in the email, and a second email says when it is sent" do
     bank = lambda do |status|
       @fake.dispute_becomes("dst_1", intent_id: PackagePurchase.order(:created_at).first.intent_id, stage: "RFI", status: status, amount_cents: 95_500)
