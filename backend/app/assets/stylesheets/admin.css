@@ -218,6 +218,14 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
 /* Pressed and on its way (the layout's script): a second press does nothing. */
 .admin-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
 .admin-link-button:disabled { color: var(--grey); cursor: not-allowed; }
+/* The question before a press (admin/shared/_ask). */
+.admin-ask {
+  width: 480px; max-width: calc(100% - 2 * var(--space-4)); padding: var(--space-6);
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.admin-ask::backdrop { background: rgb(0 0 0 / 0.4); }
+.admin-ask p { margin: 0 0 var(--space-6); white-space: pre-line; overflow-wrap: anywhere; }
+.admin-ask .admin-button { max-width: 100%; margin: 0 var(--space-3) var(--space-2) 0; }
 
 .admin-chat { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-6) 0; }
 .admin-message {

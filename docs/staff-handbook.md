@@ -131,7 +131,7 @@ you press a button twice. A page doesn't refresh by itself, so open it again bef
 Many buttons do nothing when something changed after you opened the page. The page then says what: read it, and press again only if it is still right.
 
 **The word "final".** A button that sends money, or can't be undone, asks first. Read the amount and the name in
-that question before you press OK.
+that question before you press its button; Cancel does nothing.
 
 ## 1. A coach says they weren't paid
 
@@ -184,7 +184,7 @@ isn't paid for yet, and again when they are paid for it.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
    Joshua, who adds money to Airwallex. If the page says that paying the list leaves less than the S$500 kept for refunds, it
    can be sent, but tell Joshua that day too.
-4. Press "Approve and send S$… in … payouts", read the question and press OK.
+4. Press "Approve and send S$… in … payouts", read the question and press the same words in it.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
 6. If a row says "Waiting too long", 30 minutes have passed without a word from Airwallex. The money may have gone:

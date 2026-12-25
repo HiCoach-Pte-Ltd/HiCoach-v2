@@ -28,27 +28,53 @@ class AdminPageScriptsTest < BrowserTest
     take_over(session)
   end
 
-  test "Approve and send, HiCoach pays the coach, and Remove coach: No sends nothing, and pressed twice they are sent once" do
+  test "Approve and send, HiCoach pays the coach, and Remove coach: a second Enter and Cancel send nothing, and pressed twice they are sent once" do
     approver_signed_in
     with_payments do
       coach = "/admin/coaches/#{daniel.id}"
       [ [ "/admin/payouts", "/admin/payouts/approve", "Send S$1,399.56 in 1 payout?" ],
         [ "/admin/unpaid_lessons", "/admin/unpaid_lessons/#{@owed.id}/cover", "Daniel Reyes" ],
-        [ coach, "#{coach}/removal", "Remove Daniel Reyes?" ] ].each do |page, path, question|
+        [ coach, "#{coach}/removal", "Remove Daniel Reyes?" ] ].each do |address, path, question|
         between.start
-        open_page(page)
+        open_page(address)
         form = "form[action='#{path}']"
         find("#{form} [name=reason]").set("Stopped answering") if path.end_with?("removal")
-        assert_includes(dismiss_confirm { find("#{form} [type=submit]").click }, question)
-        assert_no_selector "#{form} [type=submit][disabled]"
+        find("#{form} [type=submit]").send_keys(:enter)
+        page.driver.browser.action.send_keys(:enter, :enter).perform
+        assert_includes find(".admin-ask p").text, question
+        assert evaluate_script("document.activeElement.matches('.admin-ask')"), "the question has the focus"
+        # A double click whose second press lands on the question's own button.
+        execute_script("document.querySelector('.admin-ask button').dispatchEvent(new MouseEvent('click', { detail: 2 }))")
+        find(".admin-ask button", text: "Cancel").click
+        assert_no_selector ".admin-ask"
+        assert evaluate_script("document.activeElement === arguments[0]", find("#{form} [type=submit]:enabled")), "back on the button"
+        assert_equal 0, times_sent("POST #{path}")
 
-        execute_script("window.confirm = function () { return true; }")
-        assert_equal 1, press_twice("#{form} [type=submit]", "POST #{path}")
+        find("#{form} [type=submit]").click
+        assert_equal 1, press_twice(".admin-ask .admin-button:not(.admin-button-secondary)", "POST #{path}")
       end
       assert_equal [ 139_956 ], Payout.pluck(:amount_cents)
       assert_equal [ 7612 ], CoachEarning.where(lesson: @owed.lesson).pluck(:amount_cents)
       assert_equal [ 1, 1 ], %w[switched_off removed].map { AccountSwitch.where(user: daniel.user, action: _1).count }
     end
+  end
+
+  test "Close HiCoach asks, and asks about the cards too once their box is ticked; closed, only a ticked box asks" do
+    approver_signed_in
+    open_page("/admin/pauses")
+    find("[name=reason]").set("The move")
+    click_button "Close HiCoach"
+    assert_equal "Close HiCoach now? Nobody can book, buy or save a card until you open it again.", find(".admin-ask p").text
+    page.driver.browser.action.send_keys(:escape).perform
+    find("[name=cards_stopped]").click
+    click_button "Close HiCoach"
+    assert_match(/\AClose HiCoach now\?.+again\.\n\nHold and charge no card\? /m, find(".admin-ask p").text)
+    next_page { within(".admin-ask") { click_button "Close HiCoach" } }
+    assert_text "Closed now"
+
+    find("[name=cards_stopped]").set(false)
+    next_page { click_button "Save the change" }
+    assert_not Paused.cards_stopped?
   end
 
   test "a place that was typed and not picked: neither Enter nor the button changes the lesson without it" do
