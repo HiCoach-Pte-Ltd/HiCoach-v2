@@ -3925,6 +3925,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S685. The keyboard gets out of the Place box** (#2090). Tab goes through the last places to the next box. Before, a coach with only a keyboard couldn't send a lesson link.
 - **S686. A closed coach whose students gave up their credit** (#2091). Their page for staff no longer offers "Remove coach and pay students back": nobody is owed anything, and pressing it would have sent money.
 - **S687. "Refund didn't go through"** (#2092) tells whoever paid: "HiCoach sorts that out."
+- **S688. After "the coach didn't show up"** (#2093). The history that staff read says who settled it: the coach, or HiCoach because nobody answered in time. The coach's button "Student didn't show up" goes once HiCoach gave money back for a report that the coach had denied.
 
 ### Seen on 24 Dec, and left for now
 
