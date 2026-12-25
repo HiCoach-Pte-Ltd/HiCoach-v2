@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, Q96, D69 and D110 to D116 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, Q96, D69 and D110 to D121 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -49,7 +49,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 (#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901, #1953), Wording 2 (#1902). Every change that was written after your answers is in.
 
-**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and six drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006), D115 (#2012) and D69 (#2028).
+**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and six drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006), D115 (#2012) and D69 (#2028). One repair of 26 Dec waits for your yes too: #2033, codes and notices while Airwallex is silent.
 
 **All in before the opening.** Nine of these changes can't safely be undone by starting an older version once somebody has used them. All nine went in on 25 Dec, before the opening, so nobody has used them yet.
 `docs/deploy/bad-days.md` names the oldest version that may still be started again. A trial that day started an older version on each one's data, and this is what went wrong:
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 45 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 51 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -157,6 +157,12 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D114 | "Hi Tan" for Tan Wei Ming. Which name does HiCoach say? | The whole name, except in reviews and on a locked phone |
 | D115 | Two short sentences before somebody books for the first time? | Both |
 | D116 | A coach accepts four lessons one after another. One message for all four? | Yes, for those accepted within 5 minutes |
+| D117 | A coach presses Decline by mistake. Ask first? | Yes, ask |
+| D118 | Make the grey words darker, so that they read better in the sun? | Try a real phone in the sun first |
+| D119 | Somebody buys a package. Are they in the coach's Students from then on? | Yes |
+| D120 | A lesson is cancelled for weather. Does the coach read what they earn, and that the hour given back pays nothing later? | Yes, one line |
+| D121 | At the end of set-up, one line that asks a coach where their trips start? | Yes, one line |
+| #2033 | While Airwallex doesn't answer, sign-in codes and notices could wait for minutes. May they go out at once? | Yes |
 | D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
@@ -4112,6 +4118,19 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
 - **D116. Four lessons accepted, four messages.** Grace asks for four lessons at once. Mia accepts them one after another, as you decided, and Grace gets four notices on her phone, or four emails, that differ only in the date.
   Recommended: one message for all that the same coach accepts within 5 minutes: "Mia accepted 4 of Ella's lessons", with the four times. She then hears up to 5 minutes later than today. Other way: leave it, and each comes at once.
   Not built.
+- **D117. Decline is one press.** Daniel means to accept Lisa's request and presses Decline. She is told at once, and the request is gone: she has to ask again. Recommended: HiCoach asks first, "Decline Lisa's request?".
+  It is one more press each time a coach declines. Other way: leave it. Not built.
+- **D118. The grey words in the sun.** Dates, places and other small words are grey. They are dark enough by the rule for text (5.3 to 1, and the rule asks for 4.5), but a court is brighter than a desk. Recommended: look at the app
+  on a real phone in the sun first, and make the grey darker everywhere only if it is hard to read. Not built.
+- **D119. Somebody buys a package and isn't in Students yet.** Lisa buys 10 hours with Daniel for S$750. She comes onto his Students list only when she books, because the lessons may be for her child. Until then he sees "Bought Sun 13 Dec
+  for S$750" only where he keeps his package links. Recommended: she is on the list from the moment she buys. Other way: leave it. Not built.
+- **D120. What the coach earns when the weather cancels a lesson.** On 11 Dec you decided the line "Priya is charged S$80 and gets 1 h of credit for this weather cancellation." It says nothing about the coach, who may think
+  that they are paid twice, or not at all. Recommended: one line more, for the coach only: "You earn S$76.12 for this lesson. The hour Wei gets back pays you nothing later." No amount changes. Not built.
+- **D121. Where a coach's trips start.** Set-up doesn't ask for it. Without it a coach can't take a distance charge, and stands after the coaches with a known distance in Find a coach. Recommended: one line at the end of set-up that
+  opens the setting. Nobody has to fill it in. Other way: leave it in Settings. Not built.
+- **#2033. Codes and notices while Airwallex is silent.** HiCoach asks Airwallex every 5 minutes about each lesson to charge and each card to hold. When Airwallex gives no answer, these questions pile up, and sign-in codes and notices wait
+  behind them: in a test with 80 lessons and 60 cards, over 28 minutes. With this change a code takes 2 seconds. What it costs: after such a silence a card can be held or charged up to 25 minutes later than today. No amount
+  changes. Recommended: yes. Built, waits for your yes.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
