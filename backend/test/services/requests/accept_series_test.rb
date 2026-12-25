@@ -190,7 +190,8 @@ module Requests
       assert_no_difference([ "Lesson.count", "SeriesWeek.count", "Notification.count" ]) do
         e = refusal
         assert_equal "held_by_series", e.code
-        assert_equal "Marcus Tan's weekly lesson holds this time. Move or cancel that week's lesson first.", e.message
+        assert_equal "Marcus Tan has a weekly lesson at this time, Wednesdays at 7:00 pm. Another weekly lesson or class can't take it " \
+                 "unless you move or cancel Marcus's weekly lesson first.", e.message
       end
       assert_equal "waiting_for_coach", sarah_koh.reload.status
     end
