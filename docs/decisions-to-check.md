@@ -3738,6 +3738,9 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S614. Payouts, when all are sent.** The page says "Airwallex has S$5,000 available. Nothing to send." It also said "This list comes to S$0 for 0 payouts."
 - **S615. "Let these people in" on Close HiCoach.** An email no account has is still let in, but the page now names it, so a typing mistake is seen: "No account has lissa@example.com. Check the spelling, unless they are about to join with it."
 - **S616. The Staff page.** What only the people who approve payouts can do is a list, no longer one long sentence.
+- **S617. A new time that is too soon for the card, on the staff form** (#1943). When staff move a lesson to a time by when its card had to be there already, and there is none that works, the first press changes nothing
+  and says that the lesson would be cancelled, and what to do first. Pressing again changes it.
+- **S618. The same for whoever pays** (#1944). Before they accept such a time, or ask for one, they read that the lesson is then cancelled and what to put right first. Accepting still works: D110 asks whether it should.
 
 ### Seen on 24 Dec, and left for now
 
