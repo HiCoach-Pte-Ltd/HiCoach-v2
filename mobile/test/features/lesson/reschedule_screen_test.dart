@@ -76,7 +76,7 @@ void main() {
     }
     expect(
       find.textContaining(
-        'This lesson only. The series stays on Saturdays at 11:00 am.',
+        'This lesson only. The weekly lesson stays on Saturdays at 11:00 am.',
         findRichText: true,
       ),
       findsOneWidget,
@@ -183,14 +183,14 @@ void main() {
             ) as Map;
         slot
           ..['state'] = 'series'
-          ..['line'] = "Ravi Nair's series";
+          ..['line'] = "Ravi Nair's weekly lesson";
         return jsonReply(200, body);
       },
     );
     await t.tap(find.text('14'));
     await t.pumpAndSettle();
-    expect(find.text("Ravi Nair's series"), findsOneWidget);
-    await t.tap(find.text("Ravi Nair's series"));
+    expect(find.text("Ravi Nair's weekly lesson"), findsOneWidget);
+    await t.tap(find.text("Ravi Nair's weekly lesson"));
     await t.pumpAndSettle();
     expect(find.text('Chosen'), findsNothing);
   });

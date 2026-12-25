@@ -19,7 +19,7 @@ module Coach
       day = result[:days].first
       assert_equal [ "2026-12-13", false ], day.values_at(:date, :day_off)
       assert_equal [ [ "free", nil ], [ "lesson", "Priya Lim" ], [ "free", nil ], [ "lesson", "Alex Tan" ] ], day[:slots].map { _1.values_at(:state, :learner_name) }
-      assert_equal [ "this_lesson", "The series stays on Saturdays at 11:00 am.", nil ], result.values_at(:scope, :scope_line, :next_free_date)
+      assert_equal [ "this_lesson", "The weekly lesson stays on Saturdays at 11:00 am.", nil ], result.values_at(:scope, :scope_line, :next_free_date)
       assert_equal lessons(:chloe_today).id, result.dig(:lesson, :id)
     end
 
@@ -124,7 +124,7 @@ module Coach
       lesson = create_confirmed(learner: :marcus, starts_at: t("2027-01-05 17:00"), ends_at: t("2027-01-05 18:00"))
       monday = options_for(lesson, from: Date.new(2027, 1, 4), at: t("2027-01-01 09:00"))[:days].first
       slot = monday[:slots].find { _1[:starts_at] == "2027-01-04T19:00:00+08:00" }
-      assert_equal [ "series", "Ravi Nair's series", nil ], slot.values_at(:state, :line, :button)
+      assert_equal [ "series", "Ravi Nair's weekly lesson", nil ], slot.values_at(:state, :line, :button)
     end
 
     test "a day with hours but no free time says so and names the next free day" do
@@ -152,7 +152,7 @@ module Coach
 
     test "during a period the series stays on the period's day and time (Task 8 note)" do
       SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
-      assert_equal "The series stays on Sundays at 9:00 am.", options_for(:chloe_today)[:scope_line]
+      assert_equal "The weekly lesson stays on Sundays at 9:00 am.", options_for(:chloe_today)[:scope_line]
     end
 
     test "only one lesson can be rescheduled here for now" do

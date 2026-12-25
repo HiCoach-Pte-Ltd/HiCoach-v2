@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart' show Size, Text, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/word_split.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'earnings_screen_test.dart' show earningsApp, open, tap;
 
 const _path = '/api/v1/coach/students_away';
@@ -159,6 +161,29 @@ void main() {
     expect(find.text('Your holiday'), findsOneWidget);
     await tap(t, find.text('Away'));
     expect(find.text("You're on holiday."), findsOneWidget);
+  });
+
+  testWidgets('"Nothing lost" keeps its words whole at 320 with text at 200%', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    t.view.physicalSize = const Size(390, 6000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final json = awayJson()
+      ..['quietest'] = null
+      ..['summary'] = {
+        'label': 'Lost to holidays in December',
+        'tone': 'none',
+        'line': 'Nothing lost',
+        'note': 'No student is missing a lesson.',
+      };
+    await openAway(t, earningsApp(away: json));
+    t.view.physicalSize = const Size(320, 6000);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    await t.pumpAndSettle();
+    expect(brokenWords(t), isEmpty);
   });
 
   testWidgets('a narrow phone with large text fits', (t) async {

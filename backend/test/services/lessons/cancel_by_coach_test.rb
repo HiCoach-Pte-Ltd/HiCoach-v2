@@ -164,7 +164,7 @@ module Lessons
     test "weather cancels one lesson, never a series: all later for weather is refused" do
       assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
         r = refused(:chloe_today, "weather", scope: "all_later", now: t("2026-12-12 10:00"))
-        assert_equal [ "invalid_reason", "Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only." ], [ r.code, r.message ]
+        assert_equal [ "invalid_reason", "Weather cancels one lesson, not all future lessons. Pick another reason, or cancel this lesson only." ], [ r.code, r.message ]
       end
       assert_equal "active", chloe.reload.status
     end
