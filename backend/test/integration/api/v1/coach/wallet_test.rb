@@ -292,6 +292,37 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "older withdrawals come 20 a page, newest first, each once, and never another coach's" do
+    45.times do |i|
+      daniel.withdrawals.create!(amount_cents: 1_000 + i, status: "paid", requested_at: t("2026-11-01 10:00") - i.weeks, paid_on: Date.new(2026, 11, 1) - i.weeks)
+    end
+    used_up = daniel.withdrawals.create!(amount_cents: 0, status: "used_up", requested_at: t("2026-11-02 10:00"), paid_on: Date.new(2026, 11, 8))
+    first = wallet_at("2026-12-12 08:45").values_at("withdrawals", "withdrawals_next_page")
+    pages = [ first ]
+    while (page = pages.last.last)
+      travel_to(t("2026-12-12 08:45")) { get "/api/v1/coach/withdrawals", params: { page: page }, headers: auth(:daniel) }
+      assert_response :ok
+      pages << response.parsed_body.values_at("withdrawals", "next_page")
+    end
+    assert_equal [ 20, 20, 6 ], pages.map { _1.first.size }
+    rows = pages.flat_map(&:first)
+    assert_equal daniel.withdrawals.where.not(id: used_up.id).order(requested_at: :desc).pluck(:id), rows.pluck("id")
+    assert_equal first.first.first.keys, rows.last.keys
+
+    get "/api/v1/coach/withdrawals", params: { page: "x" }, headers: auth(:daniel)
+    assert_equal first.first.pluck("id"), response.parsed_body["withdrawals"].pluck("id")
+    get "/api/v1/coach/withdrawals"
+    assert_response :unauthorized
+  end
+
+  test "20 withdrawals exactly have no page after them" do
+    (20 - daniel.withdrawals.count).times do |i|
+      daniel.withdrawals.create!(amount_cents: 1_000, status: "paid", requested_at: t("2026-11-01 10:00") - i.weeks, paid_on: Date.new(2026, 11, 1) - i.weeks)
+    end
+    body = wallet_at("2026-12-12 08:45")
+    assert_equal [ 20, nil ], [ body["withdrawals"].size, body["withdrawals_next_page"] ]
+  end
+
   test "the wallet is for coaches only" do
     get "/api/v1/coach/wallet"
     assert_response :unauthorized

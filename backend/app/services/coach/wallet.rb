@@ -31,6 +31,7 @@ module Coach
     SATURDAY = 6 # Date#cwday, Monday = 1
     EARNINGS_SHOWN = 30
     WITHDRAWALS_SHOWN = 20
+    MAX_PAGE = 1000
     # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
     # On the page of a lesson paid with credit moved from the old app too (LessonDetails).
@@ -99,6 +100,7 @@ module Coach
       available = self.class.available_cents(@coach, @now)
       pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: %i[group_class disagreement]).to_a
       disagreed, dated = pending.partition { disagreed?(_1) }
+      first = every_withdrawal ? { withdrawals: listed_withdrawals.map { withdrawal_row(_1) } } : withdrawals_page(1)
       {
         available_cents: available,
         pending_cents: pending.sum(&:amount_cents),
@@ -111,9 +113,17 @@ module Coach
         moved_credit_line: moved_credit_line,
         notice: (NOTICE unless Payments.on?),
         bank_account: bank_account,
-        withdrawals: withdrawals(every: every_withdrawal),
+        withdrawals: first[:withdrawals],
+        withdrawals_next_page: first[:next_page],
         earnings: earnings
       }
+    end
+
+    # The withdrawals, newest first, WITHDRAWALS_SHOWN a page. page: from 1; anything else is the first.
+    def withdrawals_page(page)
+      page = page.to_s.to_i.clamp(1, MAX_PAGE)
+      rows = listed_withdrawals.offset((page - 1) * WITHDRAWALS_SHOWN).limit(WITHDRAWALS_SHOWN + 1).to_a
+      { withdrawals: rows.first(WITHDRAWALS_SHOWN).map { withdrawal_row(_1) }, next_page: (page + 1 if rows.size > WITHDRAWALS_SHOWN) }
     end
 
     # Where a withdrawal stands, for the coach.
@@ -291,13 +301,13 @@ module Coach
     end
 
     # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
-    def withdrawals(every:)
-      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(every ? nil : WITHDRAWALS_SHOWN).map do |withdrawal|
-        { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
-          requested_at: withdrawal.requested_at.in_time_zone.iso8601,
-          paid_on: (withdrawal.to_send? ? withdrawal.pay_on(account) : withdrawal.paid_on).iso8601,
-          line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
-      end
+    def listed_withdrawals = @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc)
+
+    def withdrawal_row(withdrawal)
+      { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
+        requested_at: withdrawal.requested_at.in_time_zone.iso8601,
+        paid_on: (withdrawal.to_send? ? withdrawal.pay_on(account) : withdrawal.paid_on).iso8601,
+        line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
     end
 
     # ", less S$80 for a payment a student gets back" for a withdrawal a chargeback or a refund came off.

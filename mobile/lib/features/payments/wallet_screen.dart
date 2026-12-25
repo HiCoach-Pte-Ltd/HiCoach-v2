@@ -171,6 +171,10 @@ class _WalletBody extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (w.withdrawalsNextPage != null) ...[
+                  const SizedBox(height: HiCoachShape.space12),
+                  const _OlderWithdrawals(),
+                ],
               ],
               if (w.earnings.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
@@ -206,6 +210,45 @@ class _WalletBody extends StatelessWidget {
         ? earned
         : '$earned · available from ${SgFormat.day(from)}';
   }
+}
+
+/// Adds the 20 withdrawals before the ones shown; says so if it can't.
+class _OlderWithdrawals extends ConsumerStatefulWidget {
+  const _OlderWithdrawals();
+
+  @override
+  ConsumerState<_OlderWithdrawals> createState() => _OlderWithdrawalsState();
+}
+
+class _OlderWithdrawalsState extends ConsumerState<_OlderWithdrawals> {
+  bool _loading = false;
+
+  Future<void> _more() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String line) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(line)));
+    setState(() => _loading = true);
+    try {
+      await ref.read(walletProvider.notifier).showMoreWithdrawals();
+    } on ApiError catch (e) {
+      if (mounted) say(e.message);
+    } on FormatException {
+      if (mounted) say(unreadableAnswer);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: OutlinedButton(
+      key: const ValueKey('withdrawals-more'),
+      onPressed: _loading ? null : _more,
+      // Earnings are listed on this screen too.
+      child: const Text('Show more', semanticsLabel: 'Show more withdrawals'),
+    ),
+  );
 }
 
 /// The wallet's two amounts and the withdrawal on Ink: the lower half of the
