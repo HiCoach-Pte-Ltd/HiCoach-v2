@@ -58,8 +58,8 @@ and something serious is wrong".
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 6). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
   something in the next 12 hours rings in the night. So start them at once, at any hour.
-- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
-  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with no card to pay for it: the
+  student then owes it. A class that should have been cancelled waits on the **Unpaid** page until staff ask the coach whether it was held (`cutover.md`, "The jobs off for longer").
 
 ## The data is gone or wrong, and HiCoach must go back to an earlier time
 
@@ -156,8 +156,10 @@ card in the lost hours isn't sent again: the page says how much already went bac
 To put such a lesson right before it is charged: ask the coach to cancel it with the reason **I'm not able to make it**. The student then pays nothing. ("The student asked to cancel" would
 charge a late one.) Less than 24 hours before the lesson the coach gets a penalty point for it: take it away on the coach's page in the admin panel.
 
-**Not decided yet:** Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). Recommended: HiCoach pays it, neither the student nor
-the coach.
+Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). HiCoach pays it, neither the student nor
+the coach (M223, your answer of 24 Dec).
+
+A coach gave a lesson that was booked in the lost hours? The student gets the money back, and HiCoach pays the coach by hand, once they say that they gave it (Q70, the same day).
 
 ## The site or the database is down
 
@@ -187,9 +189,11 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `d1dfa05ef3` (pull request #1148, 24 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `1798b35918` (pull request #1781, 25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1781, somebody whose card was charged for a lesson link pays the distance charge of a place the coach picked later;
+  - before #1876, a booking whose bank approval was closed with HiCoach can't be saved as ended;
   - before #1148, HiCoach opens again although staff closed it, and nobody is told: people can book and buy, and cards that staff had
     stopped are held and charged;
   - before #1546, money that the bank takes back comes off the coach, also what HiCoach still held of that payment;

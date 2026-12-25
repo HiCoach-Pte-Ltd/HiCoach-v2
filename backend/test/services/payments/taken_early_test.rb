@@ -2385,7 +2385,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   end
 
   # Called off because the coach didn't come, and charged after all: what the button says is what she then pays.
-  def charge_after_all(says:)
+  def charge_after_all(says:, then_run: true)
     travel_to lesson.starts_at + 30.minutes
     NoShows::Report.new(sarah, lesson, now: Time.current).call
     NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
@@ -2394,7 +2394,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     travel_to lesson.ends_at + 1.day
     assert_equal "Charge it after all: #{says}, from Sarah's credit first, then the card", Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).label
     CoachLock.with(daniel) { Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).call }
-    jobs
+    jobs if then_run
     lesson.reload
   end
 
@@ -2435,6 +2435,26 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
       assert_equal [ 60, [ 1000 ], 1 ], [ lesson.reserved_credit_minutes, @bank.captured.map(&:last), CardRefund.count ]
       assert_equal 0, CreditBatch.where(payer: sarah).sum(&:left_minutes)
     end
+  end
+
+  test "charged after all, the credit her early money became is the lesson's from that moment: another booking can't take it before the card is asked" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    charge_after_all(says: "S$90", then_run: false)
+    assert_equal 60, lesson.reserved_credit_minutes
+    other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.ends_at + 3.days)
+    jobs
+    assert_equal [ 0, [ 1000 ] ], [ other.reload.reserved_credit_minutes, @bank.captured.map(&:last) ]
+  end
+
+  test "charged after all with an hour of other credit since: that hour or the early money's pays for the lesson, and the card is asked for the trip" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    charge_after_all(says: "S$90") do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    end
+    assert_equal [ "completed", [ 1000 ], 60, false ],
+                 [ lesson.status, @bank.captured.map(&:last), CreditUse.where(lesson: lesson, status: "used").sum(:minutes), UnpaidCharge.exists?(lesson: lesson) ]
   end
 
   # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.

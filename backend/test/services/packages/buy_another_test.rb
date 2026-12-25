@@ -299,5 +299,53 @@ module Packages
         assert_equal 3, fake.captured.size
       end
     end
+
+    # What a page opened now says of it, on hicoach.app and in the app: nothing is asked there.
+    def says = PackageLinks::Page.new(link, sarah, now: Time.current).bought_lately_line
+
+    test "a page opened since says for a day that she bought it, while lessons use all of it" do
+      with_payments do
+        assert_nil says
+        press(auto_renew: false).call
+        assert_nil says, "she has credit left, which the page says"
+        book(20, 2)
+        line = "You bought this package at 8:45 am, and lessons you have booked use all of its credit."
+        assert_equal line, says
+        in_app = Student::App::PackageLinkScreen.new(PackageLinks::Page.new(link, sarah, now: Time.current)).call[:buy][:payment_line]
+        assert_operator in_app, :start_with?, "#{line} "
+        assert_operator in_app, :end_with?, " S$190 is taken from your card now for 2 hours of tennis with Daniel."
+        travel 24.hours - 1.minute
+        assert_equal line.sub("at 8", "on Sat 12 Dec at 8"), says
+        travel 1.minute
+        assert_nil says
+      end
+    end
+
+    test "a lesson the coach hasn't accepted yet: the page and the question say booked or asked for" do
+      with_payments do
+        old = opened(link)
+        press(auto_renew: false).call
+        book(20, 1)
+        book(21, 1, status: "waiting_for_coach")
+        assert_equal "#{JUST_BOUGHT} lessons you have booked or asked for use all of its credit. #{SURE}", refused { press.call }.last
+        travel 1.hour
+        line = "You bought this package at 8:45 am, and lessons you have booked or asked for use all of its credit."
+        assert_equal line, says
+        assert_equal [ "package_have_some", "#{line} Nothing has been taken." ], refused { seen(old).call }
+      end
+    end
+
+    test "the page says that it renewed, and nothing of a purchase whose money went back" do
+      with_payments do
+        bought = press(auto_renew: true).call
+        book(20, 2)
+        travel 1.hour
+        Renew.new(bought, now: Time.current).call
+        book(21, 2)
+        assert_equal "This package renewed by itself at 9:45 am, and lessons you have booked use all of its credit.", says
+        PackagePurchase.where(payer: sarah).find_each { |paid| CardRefund.create!(package_purchase: paid, amount_cents: 19_000, status: "sent", request_id: SecureRandom.uuid) }
+        assert_nil says
+      end
+    end
   end
 end

@@ -687,8 +687,9 @@ module Payments
       dispute.reload
     end
 
-    # Staff looked at Airwallex and no refund, or no other one, is made for the enquiry: a removed coach's last payout needn't
-    # wait for it. One that is made after all can still be recorded, and staff are then asked again whether that was all.
+    # Staff looked at Airwallex and no refund, or no other one, is made for the enquiry: it doesn't wait for staff
+    # any more (CardDispute.refund_waiting), nor does a removed coach's last payout wait for it. One that is made after all can
+    # still be recorded, and staff are then asked again whether that was all.
     def no_refund(by:)
       raise Admin::Refused, "Only staff named to approve payouts can say that." unless StaffMember.approves_payouts?(by)
 

@@ -28,8 +28,8 @@ also covers the two repairs of the website (#1362 and #1354, both live) and the 
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
-**In already (107):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
-(#1257), M129 (#979), M130 (#1118), M133 (#1198), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
+**In already (109):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
+(#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
 (#1546), M149 (#1108), M150 (#1109, #1277), M153 (#1536), M155 (#1442), M156 (#1180), M157 part 1 (#1129), M157 part 2 (#1832), M158 part 1 (#1217),
 M158 part 2 (#1237), M159 (#1292, #1824), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M169 (#1592), M170 (#1429), M171 (#1430), M172 (#1319),
 M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#1560), M212 (#1566), M213 (#1646), M214 (#1584), M216 (#1539), M219
@@ -38,9 +38,7 @@ M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#156
 (#1336), P44 with P55 (#1827), P45 (#1544), P47 (#1540), P48 (#1392), P51 (#1391), P56 (#1823), P57 (#1903), Q13 (#1529), Q14 (#1583), Q16 (#964), Q17 (#1707), Q18
 (#1063), Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148), Q37 (#1201), Q40 (#1559), Q44 (#1731),
 Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
-(#1623). Every change that was written after your answers is in, apart from the four in the next line.
-
-**Answered on 25 Dec, and going in now:** M133 for everybody without a card (#1895) and for a class (#1908), Q87 (#1896), Q88 (#1894).
+(#1623), Q87 (#1896), Q88 (#1894). Every change that was written after your answers is in.
 
 **Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
@@ -53,10 +51,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 72 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 73 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M244, M246 with a second part, M247, M250, M251, M255, Q89 to Q92, D91 to D99, the second question about M114 and Q38, and "First morning".
+- New since the last list: M244, M246 with a second part, M247, M250, M251, M255, Q89 to Q93, D91 to D99, the second question about M114 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -130,6 +128,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Number | The question | Recommended |
 |---|---|---|
 | Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
+| Q93 | A bank asks about one place in a group class. May the page your staff send it name the other students? | No, only the one it asks about |
 | P53 | Two parents separate. May one leave a child, and may staff remove one? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
@@ -1961,6 +1960,10 @@ All of these are merged, except where it says "not merged yet".
   - Yes, and the words name a class too. You read the policy's sentence before it goes up.
   - No: a class student sees the number only once the two have written to each other.
   Recommended: yes, because the student has a real reason to reach the coach. Not built. Until you answer, class students go on seeing it.
+- **Q93. A bank asks about one place in a group class.** Staff press "Evidence", print the page and send it to the bank. Its history names everybody who joined and left, children too, and the list of calendars does as well.
+  - No: only the student the bank asks about, whoever paid, and the coach by name. The others stand there as "Another student joined". Staff still see every name on the class's own page.
+  - Yes, as built.
+  Recommended: no, because the bank needs to know only that this student had the place and that the class took place. Being written.
 - **P55. The bank account in the Wallet.** It says "Paid to your DBS / POSB account ending 6789." also when nothing was paid yet, and a new coach thought the
   money had gone. These are your words of 9 December, so nothing is changed. New words: "Withdrawals go to your DBS / POSB account ending
   6789." Recommended: yes.
@@ -3710,6 +3713,11 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   "Everyone pays S$80. There is no travel fee for this lesson." (that line as you asked on 25 Dec). It doesn't say whose card it was.
 - **S609. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
   and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
+- **S610. A package bought in the last 24 hours, with lessons booked for all of it** (right after #1918, M258). Its page says so above the price: "You bought this package at 9:00 am, and lessons you have booked use all of its
+  credit." After a renewal: "This package renewed by itself at 9:00 am, ...". It is there because a phone's browser loads an old tab again by itself, and M258 asks nothing on a page that was just loaded. While the coach hasn't accepted one of the lessons yet, this line and both questions (M258 and "You just bought this package") say
+  "lessons you have booked or asked for". It is information only: Pay works as before.
+- **S611. The numbers staff see each morning** (#1926). When HiCoach accepted a bank's enquiry, the dispute stays with the open ones and counts in "Disputes (1)" until its refund is recorded. If no refund was made, an approver presses "No refund was made" (until now only for a removed coach). If the coach is removed after that, HiCoach asks once more before the last payout. The morning email
+  now names those refunds, and the students who asked to cancel a class for the weather and got no answer from the coach.
 
 ### Seen on 24 Dec, and left for now
 
