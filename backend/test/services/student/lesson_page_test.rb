@@ -196,7 +196,7 @@ module Student
           free = "Free to cancel until Mon 21 Dec, 3:00 pm."
           CardHoldsJob.perform_now
           assert_empty fake.held
-          assert_equal free, intro.call, "10 days before, nothing is held"
+          assert_equal "#{free} S$80 is paid by card.", intro.call, "10 days before, nothing is held"
 
           travel_to t("2026-12-16 15:05")
           CardHoldsJob.perform_now
@@ -214,6 +214,37 @@ module Student
           booked.update!(reserved_credit_minutes: 0, ends_at: t("2026-12-22 16:30"))
           assert_equal free, intro.call, "longer now: the hold for it is still to come"
         end
+      end
+    end
+
+    test "a lesson more than 6 days ahead says what the card pays, asked for or booked, and nothing when it pays nothing" do
+      booked = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-22 15:00"), ends_at: t("2026-12-22 16:00"))
+      by_card = ->(at = now) { LessonPage.new(booked.reload, users(:lisa), now: at).intro[/\S+ is paid by card\./] }
+      assert_nil by_card.call, "payments are off"
+
+      with_payments do
+        assert_nil by_card.call, "booked before payments were on: nothing is ever taken for it"
+        give_card(users(:lisa))
+        assert_equal "S$80 is paid by card.", by_card.call
+        assert_nil by_card.call(t("2026-12-16 15:00")), "from 6 days before, it is what the hold says"
+
+        booked.update!(surcharge_cents: 1500)
+        assert_equal "S$95 is paid by card.", by_card.call, "with the distance charge"
+        booked.update!(reserved_credit_minutes: 60)
+        assert_equal "S$15 is paid by card.", by_card.call, "credit never pays the distance charge"
+        booked.update!(surcharge_cents: 0)
+        assert_nil by_card.call, "credit pays for all of it"
+        booked.update!(reserved_credit_minutes: 30)
+        assert_equal "S$40 is paid by card.", by_card.call
+        booked.update!(reserved_credit_minutes: 0, promo_code: PromoCode.create!(code: "HALF50", percent_off: 50))
+        assert_equal "S$40 is paid by card.", by_card.call, "with a promo code"
+
+        booked.update!(status: "waiting_for_coach", promo_code: nil)
+        assert_equal "S$80 is paid by card.", by_card.call, "Daniel hasn't answered yet"
+        booked.update!(status: "confirmed", paid_in_old_app: true)
+        assert_nil by_card.call, "paid in the old app"
+        booked.update!(status: "declined", paid_in_old_app: false)
+        assert_nil by_card.call
       end
     end
 
