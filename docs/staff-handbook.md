@@ -347,7 +347,7 @@ they say the bank won't take the money, an approver opens **Disputes**, "End thi
 and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
 paid out. **If the bank takes the money after all, HiCoach can lose it.**
 
-**If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
+**If it says "Don't pay Sarah another way before 9:50 am" or "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
 left to do.
 
@@ -601,7 +601,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
 
 1. Open the person's page. **Read how many lessons will be cancelled.**
 2. Type why. Only staff read it.
-3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back", or only
+3. Press the button and read the question. "Stop booking" asks nothing: it works at once. For "Remove this coach" it says "Remove coach and pay students back", or only
    "Remove coach" when no money goes back. If more was booked since you opened the page, nothing is done and the page
    says how much is booked now. Afterwards it says how much was cancelled.
 
@@ -714,7 +714,7 @@ The privacy policy sends such questions to hello@hicoach.app. **Who may make the
 The Staff page keeps who made a copy, of whose data, and when. The person isn't told by HiCoach.
 
 **What they can do themselves.** They change their name, their WhatsApp number and their password under Account, or
-Settings for a coach. If they can't, correct the name yourself: open their page, "Name", type why, "Save the name". The Account card
+Settings for a coach. A WhatsApp number only they can change: [what to write](staff-day.md#my-number-is-wrong). If they can't change their name, correct it yourself: open their page, "Name", type why, "Save the name". The Account card
 keeps who did it and the name before. An email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** by when a copy must be sent.
@@ -729,7 +729,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
-| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. The form has two boxes. "Nobody can sign in either" is for the night of the move. "Hold and charge no card for what is booked" is only for when the amounts themselves are wrong. Leave both empty unless Joshua names one. While HiCoach is closed, a line on every page says so, with "Open it again". A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
+| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages and new accounts. A card can be saved only for something booked that still needs one. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. The form has two boxes. "Nobody can sign in either" is for the night of the move. "Hold and charge no card for what is booked" is only for when the amounts themselves are wrong. Leave both empty unless Joshua names one. While HiCoach is closed, a line on every page says so, with "Open it again". A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
 | **Renewals** | Whether a package renews by itself once its last hour is booked. It starts off. While it is off, nobody is offered it and nothing renews: with an hour of credit left a student gets a notice in the app that says so, and where to buy the package again. For a package that was to renew, Home on hicoach.app and "Your packages" in the app say it too. No email goes out. "Turn it on" asks what Airwallex agreed to, and when. | Airwallex's written agreement is needed first, and turn it on only when Joshua asks for it: students' cards are charged from then on. People who approve payouts can press it. The page says how many packages would renew. Packages bought or used up while it was off don't. |
 | **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
