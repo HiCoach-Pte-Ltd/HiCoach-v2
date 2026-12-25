@@ -44,6 +44,9 @@ class PaymentsHoldFailedTest < ActiveSupport::TestCase
 
     assert_match(/Add a card, then book again\. The other Mondays stay booked, and need a card too\.\z/, said.call(weeks[0]))
     assert_match(/You can book it again with a new card\. The other Mondays stay booked\. Add a new card so they can go ahead\.\z/, said.call(weeks[0], card_failed: true))
+    [ { not_approved: true }, { out_of_reach: true }, { checking: true } ].each do |why|
+      assert_match(/You can book it again\. The other Mondays stay booked\.\z/, said.call(weeks[0], card_failed: false, **why))
+    end
     weeks.last(2).each { _1.update!(reserved_credit_minutes: 60) }
     assert_match(/The other Mondays stay booked\.\z/, said.call(weeks[1], card_failed: true))
     # The third ends the weekly lesson.
