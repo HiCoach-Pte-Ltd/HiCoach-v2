@@ -148,6 +148,7 @@ module Web
     # {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
+      raise Requests::Refused.new(Paused::CODE, Paused::LINE) if Paused.refuses?(controller_path, action_name) { current_user }
 
       book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current,
                                                           custom: custom_param,
@@ -198,6 +199,9 @@ module Web
     end
 
     private
+
+    # A booking asks it itself (create), so its form comes back with everything picked.
+    def refuse_while_closed = (super unless action_name == "create")
 
     # The refusals of a custom time that are about the time itself.
     CUSTOM_TIME_REFUSED = %w[slot_not_offered book_custom_off book_custom_time book_asked_already].freeze
