@@ -1453,53 +1453,69 @@ class _MoneyBand extends StatelessWidget {
                 ),
               ),
             ),
+          if (summary.failedLine case final line?)
+            _WalletPrompt(line, button: 'Check'),
           // Only with something to withdraw; the Wallet tab says when
           // pending money becomes available.
-          if (summary.canWithdraw) ...[
-            const SizedBox(height: HiCoachShape.space16),
-            Container(
-              padding: const EdgeInsets.only(
-                left: HiCoachShape.space16,
-                right: HiCoachShape.space4,
-              ),
-              decoration: BoxDecoration(
-                color: c.ink2,
-                border: Border.all(color: c.lineDark),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-              ),
-              // With large text the button goes under the line.
-              child: _besideOrUnder(
-                under: large,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                gap: HiCoachShape.space8,
-                first: Padding(
-                  // Three lines on a small phone stay clear of the edge.
-                  padding: large
-                      ? const EdgeInsets.only(top: HiCoachShape.space12)
-                      : const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(
-                    _withdrawLine,
-                    style: HiCoachText.caption.copyWith(color: c.greyOnDark),
-                  ),
-                ),
-                // To the Wallet tab, where the withdrawal is made.
-                second: TextButton(
-                  onPressed: () => context.go(Routes.wallet),
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.emerald400,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: HiCoachShape.space12,
-                      vertical: 10,
-                    ),
-                    minimumSize: const Size(44, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ).copyWith(side: hcButtonSide(c, onDark: true)),
-                  child: const Text('Withdraw'),
-                ),
-              ),
-            ),
-          ],
+          if (summary.canWithdraw)
+            _WalletPrompt(_withdrawLine, button: 'Withdraw'),
         ],
+      ),
+    );
+  }
+}
+
+/// A line about the wallet in a box on Ink, with a button to the Wallet tab,
+/// where the withdrawal is made and the bank account changed.
+class _WalletPrompt extends StatelessWidget {
+  const _WalletPrompt(this.line, {required this.button});
+
+  final String line;
+  final String button;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
+    return Container(
+      margin: const EdgeInsets.only(top: HiCoachShape.space16),
+      padding: const EdgeInsets.only(
+        left: HiCoachShape.space16,
+        right: HiCoachShape.space4,
+      ),
+      decoration: BoxDecoration(
+        color: c.ink2,
+        border: Border.all(color: c.lineDark),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      // With large text the button goes under the line.
+      child: _besideOrUnder(
+        under: large,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        gap: HiCoachShape.space8,
+        first: Padding(
+          // Three lines on a small phone stay clear of the edge.
+          padding: large
+              ? const EdgeInsets.only(top: HiCoachShape.space12)
+              : const EdgeInsets.symmetric(vertical: 6),
+          child: Text(
+            line,
+            style: HiCoachText.caption.copyWith(color: c.greyOnDark),
+          ),
+        ),
+        second: TextButton(
+          onPressed: () => context.go(Routes.wallet),
+          style: TextButton.styleFrom(
+            foregroundColor: c.emerald400,
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space12,
+              vertical: 10,
+            ),
+            minimumSize: const Size(44, 44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ).copyWith(side: hcButtonSide(c, onDark: true)),
+          child: Text(button),
+        ),
       ),
     );
   }
