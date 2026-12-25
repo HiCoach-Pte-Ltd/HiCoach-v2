@@ -36,24 +36,20 @@ void main() {
 
   testWidgets('letters may arrive in the middle of a frame, or as the card '
       'goes', (t) async {
-    void arriveMidFrame() => t.binding.scheduleFrameCallback(
-      (_) => scheduleMicrotask(
-        () => t.binding.defaultBinaryMessenger.handlePlatformMessage(
-          'flutter/system',
-          const JSONMessageCodec().encodeMessage({'type': 'fontsChange'}),
-          (_) {},
-        ),
-      ),
+    void arrive() => t.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'flutter/system',
+      const JSONMessageCodec().encodeMessage({'type': 'fontsChange'}),
+      (_) {},
     );
 
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
-    arriveMidFrame();
+    t.binding.scheduleFrameCallback((_) => scheduleMicrotask(arrive));
     await t.pump();
     await t.pump();
     expect(t.takeException(), isNull);
     expect(find.text('Chloe (Lisa Moh)'), findsOneWidget);
 
-    arriveMidFrame();
+    arrive();
     await t.pumpWidget(const SizedBox());
     await t.pump();
     expect(t.takeException(), isNull);
