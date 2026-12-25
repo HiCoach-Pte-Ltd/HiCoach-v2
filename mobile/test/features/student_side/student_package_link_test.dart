@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/card_form.dart';
+import 'package:hi_coach/features/student_side/follows_others.dart';
 import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
+import 'package:hi_coach/features/student_side/student_providers.dart'
+    show packageLinkProvider;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -1072,6 +1075,42 @@ void main() {
       await _tap(t, _pay);
       expect(another, findsOneWidget);
       expect(app.requestsTo('POST', _buyPath), hasLength(2));
+    });
+
+    // Bought on a laptop meanwhile, and lessons use all of it (M258): nothing
+    // on the page read again tells them, so Pay says what they first saw.
+    testPhone('a page read again by itself still counts as opened before', (
+      t,
+    ) async {
+      var reads = 0;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method != 'GET' || o.path != _path) return asks(o);
+            final page = _link();
+            if (reads++ > 0) {
+              (page['buy'] as Map<String, dynamic>)['latest_purchase'] = 'new';
+            }
+            return jsonReply(200, page);
+          },
+        ),
+      );
+      app.container.invalidate(changedElsewhereProvider);
+      await t.pumpAndSettle();
+      app.container.invalidate(packageLinkProvider(_code));
+      await t.pumpAndSettle();
+      expect(reads, 3);
+      await _tap(t, _pay);
+      Object? sent() =>
+          (app.requestsTo('POST', _buyPath).last.data
+              as Map)['latest_purchase'];
+      expect(sent(), 'none');
+
+      // The question told them of it.
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      await _tap(t, _pay);
+      expect(sent(), '00000000-0000-4000-8000-000000000071');
     });
 
     testPhone('more left by the time of the yes: it is asked again', (t) async {

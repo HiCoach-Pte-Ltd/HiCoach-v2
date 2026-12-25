@@ -182,5 +182,55 @@ module Packages
         assert_equal "You still have 4 h of this package. 2 h of it expires on 9 Jan 2027. Nothing has been taken.", refused { press.call }.last
       end
     end
+
+    def opened(link) = PackageLinks::Page.new(link, sarah, now: Time.current).latest_purchase
+    def seen(page, **more) = Buy.new(link, sarah, now: Time.current, latest_purchase: page, auto_renew: false, **more)
+    ALL_BOOKED = "and lessons you have booked use all of its credit. Nothing has been taken.".freeze
+
+    # Question M258: her laptop has had the page open since before she bought it on her phone.
+    test "a page opened before she bought it asks first, also when lessons use all of it; one opened since asks nothing" do
+      with_paynow do |fake|
+        old = opened(link)
+        first
+        book(20, 2)
+        asks = [ "package_have_some", "You bought this package on Sat 12 Dec at 8:45 am, #{ALL_BOOKED}" ]
+        assert_equal asks, refused { seen(old).call }
+        assert_equal asks, refused { seen(old).start }
+        assert_equal asks, refused { PayNow.new(link, sarah, now: Time.current, latest_purchase: old).start }
+        assert_equal 1, fake.captured.size
+        seen(opened(link)).call
+        travel 30.minutes
+        book(21, 2)
+        assert_match "You bought this package at 8:45 am, and lessons", refused { seen(old).call }.last
+        assert_equal 2, fake.captured.size
+        seen(nil).call
+        assert_equal 3, fake.captured.size, "a press that doesn't say which was her newest, as before"
+      end
+    end
+
+    test "a page opened before it renewed asks too, and says that it renewed" do
+      with_payments do |fake|
+        first(auto_renew: true)
+        old = opened(link)
+        book(20, 2)
+        Renew.new(PackagePurchase.find_by!(payer: sarah), now: Time.current).call
+        PackagePurchase.where(payer: sarah).update_all(auto_renew: false)
+        travel 1.hour
+        book(21, 2)
+        assert_equal "This package renewed by itself at 8:45 am, #{ALL_BOOKED}", refused { seen(old).call }.last
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    test "all booked and its money went back since: nothing is asked" do
+      with_payments do |fake|
+        old = opened(link)
+        bought = first
+        book(20, 2)
+        CardRefund.create!(package_purchase: bought, amount_cents: 19_000, status: "sent", request_id: SecureRandom.uuid)
+        seen(old).call
+        assert_equal 2, fake.captured.size
+      end
+    end
   end
 end

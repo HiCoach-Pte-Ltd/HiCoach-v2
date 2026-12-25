@@ -247,6 +247,35 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a page left open since before she bought it asks first when her lessons use all of it, and the page then buys (M258)" do
+    with_paynow do |fake|
+      at_sample_time do
+        sign_in
+        get path
+        old = css_select("#paynow").sole["data-latest-purchase"]
+        bought_yesterday
+        create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+        CreditBatch.where(payer: lisa).sole.update!(minutes: 60)
+
+        post "#{path}/paynow", params: { auto_renew: "0", latest_purchase: old }, as: :json
+        assert response.parsed_body["reload"]
+        post "#{path}/buy", params: { auto_renew: "0", latest_purchase: old }
+        assert_redirected_to "#{path}#buy"
+        follow_redirect!
+        assert_select "#buy [role=alert]", /Buy another\?\s+You bought this package on .*, and lessons you have booked use all of its credit\. Nothing has been taken\./
+        assert_select "#buy-pay", "Buy another for S$955 by card"
+        form = %w[have_minutes latest_purchase].index_with { |name| css_select("#buy input[name=#{name}]").sole["value"] }
+        assert_equal 1, fake.captured.size
+
+        get path
+        assert_select "#buy-pay", "Pay S$955 by card", "opened again, it asks nothing"
+        post "#{path}/buy", params: { auto_renew: "0", **form }
+        assert_redirected_to path
+        assert_equal 2, fake.captured.size
+      end
+    end
+  end
+
   test "Pay with PayNow asks the same way: the page opens again with the question, and its button carries the yes" do
     with_paynow do |fake|
       at_sample_time do
