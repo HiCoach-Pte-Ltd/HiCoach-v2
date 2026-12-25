@@ -1748,6 +1748,25 @@ void main() {
       expect(find.text('Set your hours'), findsNothing);
     });
 
+    testPhone('it says strangers can find the coach, when the server does', (
+      t,
+    ) async {
+      final json = inviteJson();
+      final app = linksApp(
+        reply: (o) => o.path == '/api/v1/coach/invited_students'
+            ? jsonReply(200, {
+                ...json,
+                'booking_page': {
+                  ...json['booking_page'] as Map<String, dynamic>,
+                  'find_coach_line': 'Strangers can find you.',
+                },
+              })
+            : null,
+      );
+      await open(t, app, Routes.invite);
+      expect(find.text('Strangers can find you.'), findsOneWidget);
+    });
+
     testPhone('Done asks before a half-typed student is lost', (t) async {
       await open(t, linksApp(), Routes.invite);
       await typeIn(t, 'Name', 'Ann Lee');
