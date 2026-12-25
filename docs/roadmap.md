@@ -503,7 +503,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   133. M247 (money): the cards were stopped over a lesson's deadline, and the bank then wants an approval: until 12 hours before the lesson? Recommended: yes.
   134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes.
   135. M114 again, with the true words (money): a lesson that is on while the move runs, and no card came over: may HiCoach ask for the money afterwards? Recommended: yes.
-  136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes.
+  136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes. **Answered on 25 Dec 2026: Yes, it stays used, #1897.**
   137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes.
   138. Q88: one email about moved credit that ends soon? Recommended: yes.
   139. Q89: a sentence for parents in the message before the move? Recommended: yes.
