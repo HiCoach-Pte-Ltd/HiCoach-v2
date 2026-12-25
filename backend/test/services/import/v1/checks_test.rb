@@ -176,6 +176,29 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match(/\Anote/, following)
   end
 
+  # Q90. Lisa's card was refused in the old app for a finished lesson of S$80. Two more finished with no payment at all: one
+  # of Lisa's of S$80 and one of Priya's of S$80.
+  test "it counts the finished lessons the old app was never paid for, with the total by v1's prices, and where staff find the names" do
+    lesson = moved_lesson(:finished_charge_failed)
+    lessons = %i[finished_charge_failed daniel_lisa_first daniel_priya_first].map { moved_lesson(_1) }
+    assert_equal lessons.map(&:id).sort, Lesson.not_paid_in_old_app.ids.sort, "not the ones paid, by credit, refunded or cancelled"
+    found = lambda do |result|
+      at = result.lines.index { _1.include?("weren't paid in v1") }
+      result.lines[at, 3].take_while.with_index { |line, i| i.zero? || line.start_with?("    ") }
+    end
+    counts = -> { [ UnpaidCharge, CardPayment, Notification ].map(&:count) }
+    before = counts.()
+    assert_equal [ "note  finished lessons that weren't paid in v1: 3, S$240 in all (a payment failed: 1, no payment recorded: 2). HiCoach charges nothing for them",
+                   "    who, which coach, when and how much: /admin/lessons?view=not_paid_in_old_app in the admin panel" ], found.(check)
+    assert_equal before, counts.()
+
+    # With no price in v1 nobody owes for it, though v2 shows the coach's own price.
+    free = check_after("UPDATE v1.bookings SET sub_total = 0 WHERE id = '#{V1Database.id('booking-finished_charge_failed')}'")
+    assert_equal [ "note  finished lessons that weren't paid in v1: 2, S$160 in all (a payment failed: 0, no payment recorded: 2). HiCoach charges nothing for them",
+                   "    who, which coach, when and how much: /admin/lessons?view=not_paid_in_old_app in the admin panel",
+                   "    v2 lesson ids on that list with no price in v1, so nothing to settle: #{lesson.id}" ], found.(free)
+  end
+
   test "it names by v1's id what the old app never finished" do
     lines = check.lines
     at = lines.index { _1.include?("to settle, still_open_after_its_end") }
