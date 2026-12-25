@@ -54,6 +54,7 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     card = moved(:lisa).payment_cards.sole
     assert_equal [ "active", id(:cst, :lisa), "mtd_from_airwallex", "Visa ending 4242", "12/30", "SG" ],
                  [ card.status, card.consent_id, card.payment_method_id, card.label, card.expiry_label, card.issuer_country ]
+    assert_equal [ NOW, NOW ], [ card.created_at, card.updated_at ], "the time it was moved, not 8 hours later"
     assert card.valid?
     assert_equal "Mastercard ending 5454", moved(:chloe).payment_cards.sole.label
     assert_equal card.id, V1Import.find_by!(v1_table: "payment_methods", v1_id: V1Database.id("card-lisa")).v2_id
