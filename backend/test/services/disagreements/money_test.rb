@@ -658,6 +658,35 @@ module Disagreements
       end
     end
 
+    # M232 with Q20. HiCoach paid Daniel S$76.12 in December. In January S$40 is let go, S$38.56 of it off Daniel, and Sarah pays the rest.
+    test "HiCoach had paid Daniel for it in December, and S$40 is let go in January: December stays as it was, and January adds up" do
+      with_payments do |fake|
+        month = ->(first) { Admin::MonthFigures.new(first.to_date, now: t("2027-02-01 10:00")) }
+        covered = ->(first) { month.(first).own.find { _1.key == "covered" }.cents }
+        owed = rained_off_unpaid(fake)
+        unexplained = month.("2026-12-01").unexplained_cents
+        before = covered.("2026-12-01")
+        Payments::Unpaid.cover(owed, by: staff, now: Time.current)
+        assert_equal before - 7612, covered.("2026-12-01")
+        december = month.("2026-12-01").to_csv
+        # Daniel's own yearly statement, for this lesson: December and January.
+        paid = lambda do
+          [ 2026, 2027 ].map do |year|
+            mine = Coach::IncomeStatement.new(CoachProfile.find(daniel.id), year: year, now: t("2027-02-01 10:00"))
+            mine.send(:by_month).values.flatten.select { _1.lesson_id == lesson.id }.sum { mine.send(:paid_for, _1) }
+          end
+        end
+        assert_equal [ 8000, 0 ], paid.call
+
+        decide("refunded-60", at: "2027-01-04 15:00")
+        assert_equal [ december, 3856 ], [ month.("2026-12-01").to_csv, covered.("2027-01-01") ]
+        travel_to(t("2027-01-05 10:00")) { Payments::Unpaid.pay(sarah, now: Time.current) }
+        assert_equal [ december, 7612 ], [ month.("2026-12-01").to_csv, covered.("2027-01-01") ]
+        assert_equal [ 8000, -4000 ], paid.call
+        assert_equal [ unexplained, 0 ], [ month.("2026-12-01"), month.("2027-01-01") ].map(&:unexplained_cents)
+      end
+    end
+
     test "Sarah's card is paying the S$80 while staff decide: refused, and nothing is let go" do
       with_payments do |fake|
         owed = rained_off_unpaid(fake)
