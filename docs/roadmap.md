@@ -46,8 +46,8 @@ answers.
 ## Decided on 23 Dec 2026
 
 The youngest age (#1707, #964), rain in a class (#1118) and disagreements about a class place (#937) are built. One is left: the list of
-offensive words (Q1) is built and off, until Joshua has approved the list. The two changes that wait for him are open pull requests
-with the question in their title.
+offensive words (Q1) is built and off, until Joshua has approved the list. Three changes that wait for him are open pull requests
+with the question in their title: P54, Q20, and twelve choices about looks (#1685).
 
 ## Next, in order
 

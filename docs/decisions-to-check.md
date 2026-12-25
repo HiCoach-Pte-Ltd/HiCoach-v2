@@ -35,7 +35,7 @@ in together (#1950), and a repair of a rare sum in a class, where staff record t
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
-**In already (146):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
+**In already (146, with each part counted by itself):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
 (#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
 (#1546), M149 (#1108), M150 (#1109, #1277), M153 (#1536), M155 (#1442), M156 (#1180), M157 part 1 (#1129), M157 part 2 (#1832), M158 part 1 (#1217),
 M158 part 2 (#1237), M159 (#1292, #1824), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M169 (#1592), M170 (#1429), M171 (#1430), M172 (#1319),
@@ -48,7 +48,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 (#1623), Q72 (#1662, #1693), Q74 (#1624), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902). Every change that was written after your answers is in.
 
-**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Nothing else that is written waits.
+**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, only the twelve choices about looks (#1685) wait as well.
 
 **All in before the opening.** Nine of these changes can't safely be undone by starting an older version once somebody has used them. All nine went in on 25 Dec, before the opening, so nobody has used them yet.
 `docs/deploy/bad-days.md` names the oldest version that may still be started again. A trial that day started an older version on each one's data, and this is what went wrong:
@@ -71,7 +71,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 30 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 31 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -126,7 +126,9 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 |---|---|---|
 | Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
 | P54 | You said yes to staff changing the email of somebody who lost their Google account. Which proof do staff ask for, is one person enough, and how long is the record kept? | None: only you can say |
-| P53 (what is left) | Which proof do staff ask for before they remove a parent, who of them may do it, and how long is the note about it kept? Until then they ask you each time | None: only you can say |
+| P53 (what is left) | Which proof do staff ask for before they remove a parent, who of them may do it, and how long are the note about it and the reason they type kept? Shall staff cancel the lessons which that parent booked? How long is a child's profile kept after the last parent's account has closed? Until then staff ask you each time | None: only you can say |
+| Q58 (the website's sentence) | hicoach.app's privacy page still says that all-day events don't count. In HiCoach one that is marked Busy now does. May the page say so? The words are under Q58 | None: read the sentence first |
+| Q74 (the email) | Shall somebody get an email when staff sign them out on every phone? | Yes |
 | Q84 | How long does HiCoach keep two small records? | As I suggest for both |
 | Q86 | When staff switched somebody off and the account is closed 3 years later, does HiCoach keep the id of their Google or Apple sign-in, only to refuse them? | Yes, keep it for this only |
 | Q77 | A coach is ill and cancels the day. Keep the penalty points? | Staff take them off |
@@ -990,7 +992,6 @@ use 10 hours of tennis at S$955.
   Second part: somebody who joined in the new app and has no card reads only "Booked", and next that the lesson was cancelled, 24 hours before. The same reminder for them? Recommended: yes. **Answered on 25 Dec: yes (#1895).**
   Third part: Marcus asks for a S$60 place in a class, his bank stops his card, and then Daniel says yes. He reads only "Your class is booked", and the place is given up 24 hours before, or at 7 pm the
   evening before if that is earlier. If the class needs two, the other place goes too, and Daniel misses S$113.68. The same reminder for a place? Recommended: yes, with a yes to the second part. **Answered on 25 Dec: yes (#1908).**
-  Second part, still yours: somebody joins the new app and has a booked lesson but no card. Ask for one 6 days before too? Recommended: yes, because without a card the lesson is cancelled at the deadline. Nobody has looked yet at what that person reads today.
 - **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
   timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and
@@ -1662,8 +1663,7 @@ All of these are merged, except where it says "not merged yet".
   had given back 55 minutes, they could send S$16.67: S$6.67 for the last 5 minutes, and the S$10.
   - Yes: staff can send the S$10 back to Tom's card. Nothing happens by itself.
   - No: the distance charge goes back only when staff give back the lesson itself.
-  Recommended: yes. With 55 minutes given back they can do it already. It is built and waits for your
-  yes (#1613), together with M232. The S$10 comes off the coach's wallet, as with every refund.
+  Recommended: yes. With 55 minutes given back they can do it already. **Answered on 24 Dec: yes (#1777).** The S$10 comes off the coach's wallet, as with every refund.
 - **M232. The rain credit is used, and the lesson isn't paid.** Lisa's S$80 lesson stops for rain after 30 minutes, and she gets 30 minutes of credit, worth S$40. Her card is
   then refused, so she owes the S$80. She uses the credit for another lesson. Then she disagrees about the first one. Staff can only leave it as it is, so all S$80 stays owed.
   - Yes: staff can let go of S$40, the part that the used credit doesn't cover. Lisa then owes S$40, and the coach is paid only for that.
@@ -2077,7 +2077,7 @@ All of these are merged, except where it says "not merged yet".
   lesson again, sign in at hicoach.app." Recommended: yes. It is built so that it can be left out. It wasn't
   named when you were sent the list, so "all as recommended" doesn't cover it.
   It also covers "somebody else got the time".
-  Second part, still yours: Priya opens a coach's lesson link on the website, accepts the lesson and closes the page. Shall she get one email with the lesson and a link to find it again, if no notice reached her?
+  Second part: Priya opens a coach's lesson link on the website, accepts the lesson and closes the page. Shall she get one email with the lesson and a link to find it again, if no notice reached her?
   Recommended: yes. **Answered on 25 Dec: yes (#1729).**
 - **Q28. Both parents of a child.** Lisa pays for Chloe's lesson and Adam is Chloe's other parent. When the coach or Lisa moves or
   cancels the lesson, Adam isn't told, and could bring Chloe for nothing. Recommended: both parents get a notice when a child's
@@ -3743,6 +3743,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S617. A new time that is too soon for the card, on the staff form** (#1943). When staff move a lesson to a time by when its card had to be there already, and there is none that works, the first press changes nothing
   and says that the lesson would be cancelled, and what to do first. Pressing again changes it.
 - **S618. The same for whoever pays** (#1944). Before they accept such a time, or ask for one, they read that the lesson is then cancelled and what to put right first. Accepting still works: D110 asks whether it should.
+- **S619. What else the page for a bank leaves out** (#1938). You decided that it names no other student (Q93). It also leaves out the place and the title of a class that another student started, and doesn't say that their card
+  failed. The place can be that family's home. When a child has a place from each parent, it says nothing of what a place costs or of a card.
 
 ### Seen on 24 Dec, and left for now
 
@@ -3966,7 +3968,7 @@ D101 to D110 were seen on 25 Dec. They aren't on the page where you tap, and "Al
   stays as it is." Recommended: a choice for staff, "Given back in Stripe", and both read that the money went back.
 - **D105. A new password while signing in is closed.** Lisa types the code and a new password. It is saved, but she reads only "HiCoach is closed for a short while. You can sign in again once it is open." The email
   "Your HiCoach password was changed" tells her. Recommended: leave it. It happens only in the hours when staff have shut signing in too.
-- **D106. hello@hicoach.app twice in one short email,** in two emails that wait for your answer: "Your HiCoach account was closed" (Q82, #1907) and "Your HiCoach account is closed" (S107, #1571). Once in the text, and once at the foot,
+- **D106. hello@hicoach.app twice in one short email,** in two emails: "Your HiCoach account was closed" (Q82, #1907) and "Your HiCoach account is closed" (S107, #1571). Once in the text, and once at the foot,
   as in every email. Recommended: leave it. The first says what to write about.
 - **D107. The last day of credit is said in four ways:** "Use it by 11 Dec 2027" before buying, "It expires on 8 Dec 2027", "1 h of tennis credit until 8 Dec", and "Credit you haven't used or booked by 11 Dec 2027 is lost".
   All are right. Recommended: "expires on" everywhere, after the opening.
