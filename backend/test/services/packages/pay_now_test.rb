@@ -189,7 +189,7 @@ module Packages
         fake.refuse_refund = true
         perform_enqueued_jobs(only: CardRefundsJob)
         notice = Notification.where(kind: "refund_failed").sole
-        assert_equal [ sarah, "The S$955 you paid for 10 hours of tennis with Daniel, which gave you no credit, couldn't be sent back to the bank account you paid from.",
+        assert_equal [ sarah, "The S$955 you paid for 10 hours of tennis with Daniel, which gave you no credit, couldn't be sent back to the bank account you paid from. HiCoach sorts that out.",
                        "/my/packages" ], [ notice.user, notice.body, Push::Words.for(notice).address ]
         line = -> { PackageLinks::Page.new(@link.reload, sarah, now: Time.current).sent_back_line }
         assert_equal "The S$955 you paid by PayNow couldn't be sent back to the bank account you paid from.", line.call

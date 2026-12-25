@@ -116,8 +116,9 @@ module Coach
 
     # For staff: the unused credit students hold with this closed coach, which reached them after
     # closing. Removing the coach pays back what a package payment is behind (PayBack.preview); the
-    # rest has no price and is settled by hand (PayBack.left_out). Nil when there is none, or the
-    # coach is removed already and PayBack.sweep is paying it back.
+    # rest has no price and is settled by hand (PayBack.left_out). Removing pays back credit that was given
+    # up too, so the amount is the one the coach's page says (Admin::CoachRemovals.plan). Nil when nobody waits
+    # for any, or the coach is removed already and PayBack.sweep is paying it back.
     def credit_left
       return if @coach.removed_at
 
@@ -126,10 +127,12 @@ module Coach
       names = (back.map(&:payer) + by_hand.map { _1.first.payer }).map(&:name).uniq.sort
       return if names.empty?
 
-      cents = back.sum(&:cents)
-      line = "#{names.to_sentence} #{names.one? ? 'has' : 'have'} unused credit. " +
-             [ ("Removing the coach pays back #{Copy.money(cents)}." if back.any?),
-               ("#{back.any? ? 'Some of it' : 'It'} has no payment behind it, so nothing goes back for it: settle it by hand." if by_hand.any?) ].compact.join(" ")
+      cents = Admin::CoachRemovals.plan(@coach, now: @now).cents
+      given_up = cents - back.sum(&:cents)
+      of_those = "for credit that students gave up by closing their account"
+      goes = "Removing the coach pays back #{Copy.money(cents)}#{back.any? ? (", #{Copy.money(given_up)} of it #{of_those}" if given_up.positive?) : " #{of_those}"}." if cents.positive?
+      stays = "#{back.any? ? 'Some of it' : 'It'} has no payment behind it, so nothing goes back for it: settle it by hand." if by_hand.any?
+      line = [ "#{names.to_sentence} #{names.one? ? 'has' : 'have'} unused credit.", *(back.any? ? [ goes, stays ] : [ stays, goes ]) ].compact.join(" ")
       ForStaff.new(coach: @coach, cents: cents, line: line)
     end
 
