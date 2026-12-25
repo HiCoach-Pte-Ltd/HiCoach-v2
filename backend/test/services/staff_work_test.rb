@@ -74,6 +74,15 @@ class StaffWorkTest < ActiveSupport::TestCase
     [ "Priya", "Lisa", "Daniel", "S$", "87.65", "43.21", "5,034" ].each { assert_not_includes last.to_s, _1 }
   end
 
+  test "an accepted enquiry is counted each morning until its refund is recorded" do
+    accepted = dispute("dst_1", stage: "RFI", status: "ACCEPTED", respond_by: nil)
+    assert_emails(1) { morning }
+    assert_includes words, "1 refund of a bank's enquiry waits to be recorded. Open the list: #{WebAddress.base}/admin/disputes"
+    assert_equal 1, StaffWork.disputes_count
+    accepted.update!(refunded_cents: 8765, refund_recorded_by: users(:nina), refund_recorded_at: Time.current)
+    assert_no_emails { morning }
+  end
+
   test "a dispute whose day to answer has passed is the bank's, so no email asks for it" do
     dispute("dst_1", respond_by: t("2026-12-11 17:00"))
     assert_no_emails { morning }
