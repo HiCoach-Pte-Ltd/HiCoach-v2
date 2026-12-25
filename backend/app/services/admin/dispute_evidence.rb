@@ -96,6 +96,15 @@ module Admin
     # A package's are with the package.
     def refunds = @payment ? @payment.card_refunds.reject { _1.failed? || _1.status == "starting" }.sort_by(&:created_at) : []
 
+    # Why the class's place and title are left out, or nil: whoever started the class chose them (GroupClasses::FromRequest), so
+    # they can be another family's home and words. HiCoach doesn't record which of a child's two parents it was.
+    def place_left_out
+      return unless group_class&.started_by_id
+      return "Place left out, because another student chose it." if group_class.started_by_id != learner.id
+
+      "Place left out, because another parent may have chosen it." if group_class.places.where(learner: learner).where.not(payer: payer).exists?
+    end
+
     def history = LessonTimeline.new(@record, named: named, learner: learner).rows
 
     # When HiCoach wrote the lesson or class into someone's "HiCoach" calendar, and where. Of a class, not the other

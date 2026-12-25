@@ -5,7 +5,8 @@ module Admin
   #
   # For a page that goes to a bank (DisputeEvidence), named holds the ids of the people it may name and learner is the
   # student it is about: another student of a class is "Another student", with nothing said of what they owe or why they
-  # left, and a child's other parent is "Another parent". HiCoach's staff keep their names.
+  # left, and a child's other parent is "Another parent". HiCoach's staff keep their names. Nor is anything said of the
+  # other parent's money when each has a place for the child, or of the card of whoever started the class.
   class LessonTimeline
     Row = Data.define(:at, :what, :who, :took, :old)
 
@@ -44,7 +45,7 @@ module Admin
       when "withdrawn" then "Student took the request back"
       when "joined" then "#{student(event) || 'A student'} joined"
       when "left"
-        return "Another student left" if other_student?(event)
+        return "#{student(event) || 'A student'} left" if other_student?(event) || two_payers?
 
         "#{student(event) || 'A student'} left#{' for a holiday' if data['holiday']}#{' (the payment couldn\'t be held)' if data['reason'] == 'card'}" \
           "#{" (late: #{Copy.money(data['late_charge_cents'])} to pay, if nobody takes the place)" if data['late_charge_cents']}"
@@ -55,6 +56,14 @@ module Admin
     end
 
     def other_student?(event) = @named.present? && event.data["learner"] != @learner&.id
+    # The child has a place from each parent, and a step doesn't say which of the two it is of.
+    def two_payers?
+      return false unless @named && @class
+      return @two_payers if defined?(@two_payers)
+
+      @two_payers = @record.places.where(learner: @learner).distinct.count(:payer_id) > 1
+    end
+
     def student(event) = other_student?(event) ? "Another student" : Learner.find_by(id: event.data["learner"])&.name
 
     def made_words(data)
@@ -71,6 +80,8 @@ module Admin
       if data["reason"] == SwitchedOff::REASON
         return !@class && Payments::TakenEarly.came_back?(@record) ? SwitchedOff::SENTENCE_ONLY : SwitchedOff::SENTENCE
       end
+
+      return "Cancelled" if data["reason"] == "starter_card" && @named && (@record.started_by_id != @learner&.id || two_payers?)
 
       why = Reasons.cancelled(data["reason"], data["detail"])
       why.empty? ? "Cancelled" : "Cancelled (#{why})"

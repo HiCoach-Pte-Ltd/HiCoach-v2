@@ -27,8 +27,8 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
   # The history as it stands on the page: what happened, and who.
   def history = css_select("[aria-label=History] tbody tr").map { |row| row.css("td")[1..2].map { _1.text.squish } }
 
-  def make_class
-    GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1, location_name: "Kallang",
+  def make_class(**more)
+    GroupClass.create!(**more, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1, location_name: "Kallang",
                        starts_at: t("2026-12-10 08:00"), ends_at: t("2026-12-10 09:00"))
   end
 
@@ -180,6 +180,41 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     assert_includes history, [ "Chloe joined", "Lisa Moh" ]
     assert_includes history, [ "Seen", "Lisa Moh" ]
     assert_match(/Chloe left \(late: S\$60 to pay/, css_select("main").text.squish)
+  end
+
+  test "a class another student started leaves out its place, its title and that their card failed" do
+    group_class = travel_to(t("2026-12-01 09:00")) { make_class(started_by: learners(:chloe), location_detail: "Unit 5") }
+    place = travel_to(t("2026-12-03 09:00")) { group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed") }
+    group_class.update!(status: "cancelled", cancelled_reason: "starter_card", cancelled_at: t("2026-12-04 09:00"))
+
+    get evidence_admin_dispute_path(dispute_of(place))
+    assert_select "dt:contains('Where') + dd", "Place left out, because another student chose it."
+    assert_select "dt:contains('Class') + dd", "Group class"
+    [ "Kallang", "Unit 5", "Clinic", "couldn't be held" ].each { assert_not_includes css_select("main").text, _1 }
+    assert_equal [ "Cancelled", "HiCoach" ], history.last
+
+    # The student who started it reads all of it.
+    place.update_columns(learner_id: learners(:chloe).id)
+    get evidence_admin_dispute_path(CardDispute.find_by!(airwallex_id: "dst_other"))
+    assert_select "dt:contains('Class') + dd", "Clinic"
+    assert_equal "Cancelled (the payment for the student who started it couldn't be held)", history.last.first
+  end
+
+  test "a child with a place from each parent: nothing of what the other parent owes or their card" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [ "parent" ])
+    group_class = travel_to(t("2026-12-01 09:00")) { make_class(started_by: learners(:chloe)) }
+    [ { late_charge_cents: 6000 }, { cancelled_reason: "card" } ].each_with_index do |left, day|
+      travel_to(t("2026-12-0#{day + 3} 09:00")) do
+        group_class.places.create!(learner: learners(:chloe), payer: tom, status: "confirmed").update!(status: "cancelled", cancelled_at: Time.current, **left)
+      end
+    end
+    place = travel_to(t("2026-12-05 09:00")) { group_class.places.create!(learner: learners(:chloe), payer: sarah, status: "confirmed") }
+
+    get evidence_admin_dispute_path(dispute_of(place))
+    assert_equal [ [ "Class made", "" ], [ "Chloe joined", "Another parent" ], [ "Chloe left", "Another parent" ], [ "Chloe joined", "Another parent" ],
+                   [ "Chloe left", "" ], [ "Chloe joined", "Sarah Koh" ] ], history
+    assert_select "dt:contains('Where') + dd", "Place left out, because another parent may have chosen it."
+    assert_not_includes response.body, "Tom Lee"
   end
 
   test "a lesson's evidence doesn't name the child's other parent, and the lesson's own page does" do
