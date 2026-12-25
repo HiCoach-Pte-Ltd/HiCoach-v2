@@ -62,6 +62,9 @@ class CardRefund < ApplicationRecord
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
 
+  # What of one that failed the student didn't get from HiCoach's refund for the bank's enquiry, which is said by itself.
+  def without_enquiry_cents = amount_cents - (failed? ? Payments::Chargeback.enquiry_paid_cents(self) : 0)
+
   # What of it HiCoach hadn't given back at that time (Payments::Chargeback): nothing once Airwallex has it.
   def held_at(time) = %w[starting failed].include?(status) && !(settled_at && settled_at < time) ? amount_cents : 0
 

@@ -231,6 +231,62 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
     end
   end
 
+  # What Sarah reads of the payment on the lesson's or class's page, and of its refunds under Payments; then what both read of the decision.
+  def said
+    about = payment.subject.class.find(payment.subject.id)
+    back = Student::PaymentHistory.new(sarah).months.flat_map(&:rows).select { _1.title.start_with?("Refund: ") }.map { [ _1.lines.last, _1.cents ] }
+    box = ->(side, viewer) { Disagreements::Page.for(about, side: side, viewer: viewer, now: Time.current).box.fetch(:line).delete_prefix("HiCoach looked into it. ") }
+    [ Student::PaymentLine.new(about, sarah).call, back.sort_by { |line, cents| [ cents, line ] }, box.("student", sarah), box.("coach", daniel.user) ]
+  end
+
+  test "a class: what the enquiry's refund paid of a refund settled by hand is said once, to the student and the coach" do
+    class_with_30_held(asked: 8000)
+    gave = staff_gave_back
+    refunded_for_enquiry(500, asked: 8000)
+    travel 1.hour
+    settle(gave, 750)
+    theirs = "S$12.50 didn't all go back to %s card: S$7.50 was settled another way."
+    assert_equal [ "S$80 charged to your card, S$5 went back, S$30 couldn't be sent back, S$7.50 was settled another way",
+                   [ [ "Sent back", -500 ], [ "S$30 couldn't be sent back", 0 ], [ "S$7.50 was settled another way", 0 ] ],
+                   theirs % "your", theirs % "Sarah's" ], said
+    travel 1.hour
+    refunded_for_enquiry(3000, asked: 8000)
+    assert_equal [ "S$80 charged to your card, S$35 went back, S$7.50 was settled another way",
+                   [ [ "Sent back", -3500 ], [ "S$7.50 was settled another way", 0 ] ], theirs % "your", theirs % "Sarah's" ], said
+  end
+
+  test "a class: a refund settled because the enquiry's refund paid all of it went back, and isn't said a second time" do
+    class_with_30_held(asked: 8000)
+    gave = staff_gave_back
+    refunded_for_enquiry(1250, asked: 8000)
+    travel 1.hour
+    settle(gave, 0)
+    assert_equal [ "S$80 charged to your card, S$12.50 went back, S$30 couldn't be sent back",
+                   [ [ "Sent back", -1250 ], [ "S$30 couldn't be sent back", 0 ] ],
+                   "S$12.50 went back to your card. The bank can take some days to show it.", "S$12.50 went back to Sarah's card and came off your wallet." ], said
+  end
+
+  test "a lesson: of S$80 given back, S$20 went back for the enquiry and staff paid the rest by hand" do
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"))
+    travel_to t("2026-12-17 09:00")
+    CardHoldsJob.perform_now
+    travel_to t("2026-12-17 11:02")
+    CardChargesJob.perform_now
+    @intent = lesson.card_payments.sole.intent_id
+    bank_says("RFI", "ACCEPTED", 8000)
+    Disagreements::Write.new(lesson, user: sarah, side: "student", text: "Nobody came.", now: Time.current).call
+    choice = Disagreements::Decide.choices(lesson.reload.disagreement, now: Time.current).find { |label, _| label.include?("all of it") }.last
+    Disagreements::Decide.new(lesson.disagreement, choice: choice, decision: "All of it.", by: @staff, now: Time.current).call
+    CardRefundsJob.perform_now
+    travel 1.hour
+    refunded_for_enquiry(2000, asked: 8000)
+    travel 1.hour
+    settle(CardRefund.sole, 6000)
+    theirs = "S$80 didn't all go back to %s card: S$60 was settled another way."
+    assert_equal [ "S$80 charged to your card, S$20 went back, S$60 was settled another way",
+                   [ [ "Sent back", -2000 ], [ "S$60 was settled another way", 0 ] ], theirs % "your", theirs % "Sarah's" ], said
+  end
+
   test "staff can't write less than what the enquiry's refund left, nor anything less before one is recorded" do
     class_with_30_held(asked: 8000)
     gave = staff_gave_back
