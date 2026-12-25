@@ -29,6 +29,7 @@ import '../lesson/student_report.dart';
 import '../links/class_no_show.dart';
 import '../links/late_cancel.dart';
 import '../settings/settings_controller.dart';
+import 'decline_sheet.dart';
 import 'same_time_stack.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
@@ -117,12 +118,29 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     if (!mounted) return;
     // Accepting one of several requests for a time declines the others, so
     // the coach is asked first unless they said not to (spec, Joshua, 11 Dec
-    // 2026).
+    // 2026). Declining asks too (D117): in a stack by the same setting, any
+    // other request always. A report or a class's question isn't a request.
     var stopAsking = false;
-    if (accept &&
-        request.sameTime?.confirm == true &&
-        request.alsoRequestedBy.isNotEmpty) {
-      final answer = await showSameTimeConfirm(context, request);
+    final stack =
+        request.sameTime != null && request.alsoRequestedBy.isNotEmpty;
+    final declines =
+        !accept &&
+        request.groupClass == null &&
+        const {
+          CoachRequestKind.booking,
+          CoachRequestKind.series,
+          CoachRequestKind.reschedule,
+        }.contains(request.kind);
+    if (stack ? (accept || declines) && request.sameTime!.confirm : declines) {
+      final answer = accept
+          ? await showSameTimeConfirm(context, request)
+          : await showDeclineConfirm(
+              context,
+              name: request.lesson.learnerName,
+              told: request.lesson.payerName ?? request.lesson.learnerName,
+              move: request.kind == CoachRequestKind.reschedule,
+              stack: stack,
+            );
       if (answer == null || !mounted) {
         if (mounted) setState(() => _sending = false);
         return;
@@ -150,7 +168,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
     // The requests that came with the answer may have been read before the
-    // setting was saved: read again, the next Accept doesn't ask.
+    // setting was saved: read again, the next answer doesn't ask.
     if (stopped != null && await stopped) {
       container.invalidate(requestsProvider);
     }

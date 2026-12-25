@@ -85,7 +85,7 @@
     "surcharges": "No distance charge is added yet: pick where your trips start from the suggestions, so the distance can be measured.",
     "in_find_a_coach": "Students who don't know you yet can find you and your open group classes.",
     "custom_times": "Students can ask for a time of their own, even outside your weekly hours. You accept or decline it.",
-    "confirm_same_time_accept": "When students ask for the same time, you're asked before accepting one, because the others are declined."
+    "confirm_same_time_accept": "When students ask for the same time, you're asked before accepting one, because the others are declined, and before declining one."
   },
   "response_time": null,
   "rating_line": "No reviews yet",

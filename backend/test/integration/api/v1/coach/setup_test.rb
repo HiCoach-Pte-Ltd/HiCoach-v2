@@ -126,7 +126,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     patch_settings(:new_coach, confirm_same_time_accept: false)
     assert_response :ok
     assert_equal false, body.dig("settings", "confirm_same_time_accept")
-    assert_equal "When students ask for the same time, Accept answers at once and declines the others.",
+    assert_equal "When students ask for the same time, Accept answers at once and declines the others. Decline answers at once too.",
                  body.dig("lines", "confirm_same_time_accept")
     patch_settings(:new_coach, confirm_same_time_accept: true)
     assert_equal true, body.dig("settings", "confirm_same_time_accept")

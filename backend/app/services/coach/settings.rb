@@ -28,7 +28,7 @@ module Coach
       surcharge_when_no_trip: "Choose whether the distance charge applies when no trip happens.",
       custom_times: "Choose whether students can ask for a custom time.",
       tags: "Pick from the tags shown.",
-      confirm_same_time_accept: "Choose whether to be asked before accepting one of several requests for the same time.",
+      confirm_same_time_accept: "Choose whether to be asked before answering one of several requests for the same time.",
       in_find_a_coach: "Choose whether to show in Find a coach."
     }.freeze
 
@@ -119,9 +119,9 @@ module Coach
                         "Students pick from the times in your weekly hours."
                       end,
         confirm_same_time_accept: if c.confirm_same_time_accept
-                                    "When students ask for the same time, you're asked before accepting one, because the others are declined."
+                                    "When students ask for the same time, you're asked before accepting one, because the others are declined, and before declining one."
                                   else
-                                    "When students ask for the same time, Accept answers at once and declines the others."
+                                    "When students ask for the same time, Accept answers at once and declines the others. Decline answers at once too."
                                   end,
         in_find_a_coach: if c.in_find_a_coach
                            "Students who don't know you yet can find you and your open group classes."
