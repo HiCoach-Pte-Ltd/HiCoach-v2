@@ -104,7 +104,7 @@ module Admin
     def held
       payment = @lesson.card_payments.find(&:held?)
       return unless payment
-      return Line.new("Taken from the card before the #{payment.noun}", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
+      return Line.new("Taken from the card#{" before the #{payment.noun}" if payment.taken_before_it?}", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
 
       Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
     end
@@ -123,7 +123,7 @@ module Admin
       payment = CardPayment.taken(@lesson)
       return if payment.nil? || payment.held? # held says it
 
-      Line.new(payment.taken_early_at ? "Taken from the card before the #{payment.noun}" : "Charged to the card",
+      Line.new(payment.taken_before_it? ? "Taken from the card before the #{payment.noun}" : "Charged to the card",
                Copy.money(payment.charged_cents), payment.taken_early_at || payment.settled_at)
     end
 

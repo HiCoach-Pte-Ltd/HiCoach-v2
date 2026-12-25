@@ -751,6 +751,8 @@ module Disagreements
 
     def students_page = Student::LessonPage.new(Lesson.find(lesson.id), sarah, now: Time.current)
     def students_words = [ students_page.no_show_money, students_page.payment_line ]
+    # How staff read the payment, on the lesson's page and on Sarah's.
+    def money_labels = [ Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.first.label, Admin::StudentPayments.new(sarah).rows.first.what ]
     def lessons_earning = CoachEarning.where(lesson: lesson).sum(:amount_cents)
 
     def class_runs(at)
@@ -886,8 +888,14 @@ module Disagreements
         hold = miss_and_find_out(fake)
         disagree(side: "coach", at: "2026-12-16 00:11")
         assert_equal "Charge it after all: S$80, from the S$80 already taken from Sarah's card", choices["charged"]
+        assert_equal "This lesson costs nothing as it stands, so there is nothing to give back here. What becomes of the S$80 already taken from Sarah's card " \
+                     "is on the lesson's own page.", GiveBack.new(Lesson.find(lesson.id), now: Time.current).problem
         decide("charged", at: "2026-12-16 00:12")
+        # It was taken at the lesson's end, not before it.
+        assert_equal [ "Taken from the card", "Taken" ], money_labels
         2.times { |n| run_jobs(t("2026-12-16 00:15") + n.minutes) }
+        assert_equal [ "Charged to the card", "Taken" ], money_labels
+        assert_not_includes Student::PaymentHistory.new(sarah).months.sum([], &:rows).map(&:to_s).join, "taken before"
         class_runs("2026-12-16 00:20")
         assert_equal [ "completed", "charged", 8000, 7612 ], [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning ]
         assert_equal [ 1, 0, 0 ], [ fake.captured.size, CardRefund.count, LeftOverPayment.count ]

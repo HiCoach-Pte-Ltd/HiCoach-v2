@@ -131,6 +131,13 @@ class CardPayment < ApplicationRecord
   # What went back of what was earned: not what nobody earned of it (LeftOverPayment), which the coach never had.
   def earned_refunds = card_refunds.none? ? [] : card_refunds.reject { _1.id == left_over_payment&.card_refund_id }
 
+  # Money taken early left the card before the lesson or class. Not what was asked for at its end and paid only later, when
+  # HiCoach decided for the coach (Payments::StillHere).
+  def taken_before_it? = taken_early_at.present? && taken_early_at < (lesson || group_class_place.group_class).ends_at
+
+  # Money that came in for a lesson or place that has nothing to pay, whatever became of it.
+  def self.for_nothing(subject) = subject.card_payments.find { _1.paid_for_nothing? && _1.left_over_payment }
+
   # Whether this money, if Airwallex took it, has paid for nothing: it was only to be held, or was owed no more (Payments::Sync).
   # Its status doesn't say that it was taken; its LeftOverPayment does, unless HiCoach never heard.
   def paid_for_nothing? = status != "charged" && taken_early_at.nil?
