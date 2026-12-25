@@ -3708,7 +3708,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   "Everyone pays S$80, and you get nothing for the trip." It doesn't say whose card it was.
 - **S609. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
   and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
-- **S611. The numbers staff see each morning.** When HiCoach accepted a bank's enquiry, the dispute stays with the open ones and counts in "Disputes (1)" until its refund is recorded. If no refund was made, an approver presses "No refund was made" (until now only for a removed coach). The morning email
+- **S611. The numbers staff see each morning** (#1926). When HiCoach accepted a bank's enquiry, the dispute stays with the open ones and counts in "Disputes (1)" until its refund is recorded. If no refund was made, an approver presses "No refund was made" (until now only for a removed coach). The morning email
   now names those refunds, and the students who asked to cancel a class for the weather and got no answer from the coach.
 
 ### Seen on 24 Dec, and left for now
