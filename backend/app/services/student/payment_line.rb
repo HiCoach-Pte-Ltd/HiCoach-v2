@@ -259,8 +259,9 @@ module Student
     def unpaid = (@subject.unpaid_charge if charged.nil? || charged.status == "returned")
 
     # "S$40 couldn't be sent back", for each reason, less what HiCoach refunded instead for the bank's enquiry.
+    # The oldest first: the database hands them over in any order.
     def not_sent(failed)
-      failed.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
+      failed.sort_by(&:created_at).group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
         sum = those.sum(&:without_enquiry_cents)
         "#{Copy.money(sum)} #{why}" if sum.positive?
       end
