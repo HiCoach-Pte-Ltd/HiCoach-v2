@@ -195,7 +195,7 @@ module Coach
     # What removing the coach would pay back to students for their unused package credit.
     def owed_back = @owed_back ||= ::Packages::PayBack.preview(@coach, now: @now)
 
-    # What is in the wallet now, paid on the Sunday a withdrawal made now is (Coach::Wallet.withdraw_on), and
+    # What is in the wallet now, paid on the Sunday a withdrawal made now is (Coach::Wallet.paid_on), and
     # what was asked for before and isn't paid yet, in the wallet's words. nil while the only money is still
     # pending: that stops the closing, and is said there.
     def wallet_line
@@ -212,7 +212,8 @@ module Coach
 
       account = @coach.bank_accounts.current.first
       to = " to your #{account.line}" if account && Payments.on?
-      "The #{Copy.money(available)} in your wallet is paid#{to} on #{Copy.day(Wallet.withdraw_on(@now) + 1)}, as usual."
+      on = Wallet.paid_on(@coach, @now)
+      "The #{Copy.money(available)} in your wallet is paid#{to} on #{Copy.day(on)}#{", as usual" if on == Wallet.withdraw_on(@now) + 1}."
     end
 
     def credit

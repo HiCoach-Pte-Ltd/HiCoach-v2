@@ -21,7 +21,8 @@ module StaffTotals
   def payouts_page_agrees(airwallex, wallet)
     get "/admin/payouts"
     to_send, later, sending = [ "Payouts to send now", "Payouts for a later Sunday", "Payouts with Airwallex" ].map { column(_1, "Amount").sum }
-    if (total = css_select("#approve > p strong")[1]) then assert_equal to_send, cents_of(total.text), "This list comes to"
+    waiting = column("Payouts to send now", "Amount", having: "Waits: new bank account").sum
+    if (total = css_select("#approve > p strong")[1]) then assert_equal to_send - waiting, cents_of(total.text), "This list comes to"
     else assert_equal [ 0, 1 ], [ to_send, response.body.scan("Nothing to send.").size ]
     end
     assert_equal wallet["on_the_way"]&.fetch("amount_cents").to_i, to_send + later + sending, "what the coach reads is on the way"
