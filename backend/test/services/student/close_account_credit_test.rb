@@ -143,11 +143,18 @@ module Student
       assert_equal "Closing can't be undone, and you lose 4 h 30 min of credit.", screen.dig(:confirm, :line)
     end
 
-    test "with a coach whose account is off it is the same, also for one of Apple's private addresses" do
+    test "a coach who is only on holiday is not said to be unbookable" do
+      buy
+      CoachHoliday.create!(coach_profile: daniel, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2026, 12, 20), set_at: now)
+      assert_equal [ "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back." ], lines
+    end
+
+    test "with a coach whose account is off it says whom to ask first, and closing is the same, also for one of Apple's private addresses" do
       sarah.update!(email: "abc123@privaterelay.appleid.com")
       purchase = buy
       daniel.user.update!(switched_off_at: Time.current)
-      assert_equal [ "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back." ], lines
+      assert_equal [ "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back. Daniel can't be booked now. " \
+                     "To ask about this credit, write to hello@hicoach.app before you close." ], lines
       close
       assert_empty CloseAccount.for_staff(now: Time.current)
       assert purchase.credit_batch.reload.given_up_at

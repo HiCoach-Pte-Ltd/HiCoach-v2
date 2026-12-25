@@ -539,7 +539,9 @@ the same email: that starts a new account with nothing in it. You then find two 
 
 **Unused credit** doesn't stop them. The screen says for each coach what they lose, and nothing is paid back. Nobody can
 book with it any more, and you have nothing to settle: it runs out on its own last day, and the coach gets then what they get for any
-credit that ran out. The student's page says "given up when they closed their account". You can't extend it. If you remove the coach
+credit that ran out. The student's page says "given up when they closed their account". You can't extend it. With a coach whose account is
+off, the screen tells them to write to hello@hicoach.app before they close if they want to ask about the credit. Answer before they close: you can then
+still switch the coach on again, extend the credit, or remove the coach, which pays the unused hours of a paid package back. If you remove the coach
 before that day, the unused hours of a paid package go back to the person's card, as for every student. An app from before this still says that unused credit stops them: they update it, or close on hicoach.app. If they can't sign in to do it, start with
 [section 9](#9-someone-cant-sign-in).
 

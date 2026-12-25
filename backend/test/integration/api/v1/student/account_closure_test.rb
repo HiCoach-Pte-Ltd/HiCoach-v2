@@ -39,6 +39,7 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
   test "an app that shows what becomes of unused credit closes with it; one from before it is refused, in the words it always had" do
     give_credit(sarah, 180)
     give_credit(sarah, 60, coach_profile: coach_profiles(:mei))
+    coach_profiles(:mei).user.update!(switched_off_at: Time.current)
     headers = auth(:sarah_koh)
     get PATH, headers: headers
     assert_equal %w[my_credit], response.parsed_body.dig("outstanding", "items").pluck("code")
@@ -51,7 +52,7 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "student_account_closure_credit.json", screen
     assert_nil screen["outstanding"]
     assert_equal [ "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back.",
-                   "You lose 1 h of tennis credit with Mei Tan. Nothing is paid back." ],
+                   "You lose 1 h of tennis credit with Mei Tan. Nothing is paid back. Mei can't be booked now. To ask about this credit, write to hello@hicoach.app before you close." ],
                  screen.dig("credit", "lines")
 
     give_credit(sarah, 30, source: "waiver")

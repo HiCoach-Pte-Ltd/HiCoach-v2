@@ -26,7 +26,8 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Close your HiCoach account"
     assert_equal [ "How to close it", "Sign in", "What closing does", "What HiCoach keeps" ], css_select("h2").map { _1.text.strip }
     assert_includes response.body, "your lessons and money records for 7 years"
-    assert_select "section[aria-labelledby=close-does] p", "A student's or parent's unused credit ends, and nothing is paid back. You see how much before you confirm."
+    assert_select "section[aria-labelledby=close-does] p", "A student's or parent's unused credit ends, and nothing is paid back. You see how much before you confirm. " \
+                                                                    "To ask about credit with a coach who can't be booked now, write to hello@hicoach.app before you close."
     assert_select "a[href='mailto:hello@hicoach.app']"
 
     # After a slip in the password too, signing in goes on to the page itself.

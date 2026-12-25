@@ -108,10 +108,13 @@ module Student
       @ends_credit = ends_credit
     end
 
-    # What the person loses, a line for each coach and sport.
+    # What the person loses, a line for each coach and sport. While the coach's account is off they couldn't use it, and staff
+    # can still do something about it: switch the coach on again, extend it, or remove the coach, which pays it back.
     def credit_lines
       credit_batches.group_by { [ _1.coach_profile.user.name, _1.sport.name.downcase ] }.sort_by(&:first).map do |(coach, sport), theirs|
-        "You lose #{Copy.duration(theirs.sum(&:left_minutes))} of #{sport} credit with #{coach}. Nothing is paid back."
+        off = theirs.any? { Identity::Access.refused?(_1.coach_profile.user) }
+        "You lose #{Copy.duration(theirs.sum(&:left_minutes))} of #{sport} credit with #{coach}. Nothing is paid back." \
+          "#{" #{Copy.first_name(coach)} can't be booked now. To ask about this credit, write to #{Emails::HELP} before you close." if off}"
       end
     end
 

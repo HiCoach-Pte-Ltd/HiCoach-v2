@@ -39,7 +39,7 @@
       <h2 class="web-section-label" id="<%= id %>"><%= @screen[part][:title] %></h2>
       <div class="web-lines">
         <% @screen[part][:lines].each do |line| %>
-          <p><%= line %></p>
+          <p><%= break_addresses(line) %></p>
         <% end %>
         <%# A browser can't look into the iPhone's calendar, so with Apple Calendar on it always says so. %>
         <% if part == :does && (own = @screen[:own_events]) %>
