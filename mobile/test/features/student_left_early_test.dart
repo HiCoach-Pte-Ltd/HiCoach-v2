@@ -156,7 +156,7 @@ final List<_Case> _cases = [
     name: 'reporting weather',
     routes: [Routes.studentLesson(_id), Routes.studentWeather(_id)],
     button: (t) async {
-      await _tap(t, find.textContaining('11:05 am'));
+      await _tap(t, find.textContaining('11:05\u00A0am'));
       return _button('Report weather');
     },
     path: '$_lesson/weather',
