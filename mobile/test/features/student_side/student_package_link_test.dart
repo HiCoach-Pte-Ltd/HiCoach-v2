@@ -986,7 +986,11 @@ void main() {
     await _open(t, _app());
     expect(
       t.getSemantics(find.text('10 hours of tennis')),
-      matchesSemantics(label: '10 hours of tennis', isHeader: true),
+      matchesSemantics(
+        label: '10 hours of tennis',
+        isHeader: true,
+        namesRoute: true,
+      ),
     );
     // The words and the tick are one node.
     expect(

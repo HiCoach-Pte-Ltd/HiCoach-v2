@@ -1399,8 +1399,7 @@ class _Band extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Semantics(
-                  header: true,
+                HcPageName(
                   child: HcWholeWords(
                     title,
                     style: HiCoachText.title1.copyWith(color: c.paper),
@@ -1435,8 +1434,7 @@ class _Band extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 2,
                       children: [
-                        Semantics(
-                          header: true,
+                        HcPageName(
                           child: HcWholeWords(
                             'Book ${screen.coachName}',
                             style: HiCoachText.title2.copyWith(color: c.paper),

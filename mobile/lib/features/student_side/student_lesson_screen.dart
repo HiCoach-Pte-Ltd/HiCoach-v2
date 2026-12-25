@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
@@ -652,8 +653,7 @@ class StudentPageBand extends StatelessWidget {
           ),
           if (when case final heading?) ...[
             const SizedBox(height: HiCoachShape.space8),
-            Semantics(
-              header: true,
+            HcPageName(
               child: HcWholeWords(
                 heading,
                 style: HiCoachText.title1.copyWith(color: c.paper),
