@@ -2,7 +2,7 @@ require "test_helper"
 require "support/own_connections"
 
 # A parent takes the login over in the moment the student sets a new password with a "Forgot password?" code
-# (Identity::ParentTakesOver, Identity::PasswordReset), or finishes a Google sign-in with one (SignInCode). Each has its own database connection, as for real, so this runs
+# (Identity::ParentTakesOver, Identity::PasswordReset), or finishes a Google or Apple sign-in with one (SignInCode). Each has its own database connection, as for real, so this runs
 # outside a transaction and clears up after itself.
 class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
   include OwnConnections
@@ -13,7 +13,8 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
   MAY = "may.lock@example.sg".freeze
 
   setup do
-    @user = User.create!(email: OLD, name: "Tom Lock", password: "correct-horse", roles: [ "student" ], parent_needed: true, v1_google_uid: "google-tom-lock")
+    @user = User.create!(email: OLD, name: "Tom Lock", password: "correct-horse", roles: [ "student" ], parent_needed: true,
+                         v1_google_uid: "google-tom-lock", v1_apple_uid: "apple-tom-lock")
     keep(OLD, "11111111", Identity::PasswordReset::PURPOSE)
     keep(MAY, "22222222", Identity::ParentTakesOver::PURPOSE)
   end
@@ -34,6 +35,12 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
 
   def reset
     Identity::PasswordReset.finish(email: OLD, code: "11111111", password: "tom-is-back-in", place: SecurityEvent::PLACES.first)
+  end
+
+  # A sign-in that waits for its emailed code.
+  def sign_in_with(provider)
+    keep(OLD, "33333333", "sign_in_#{provider}")
+    Identity::SignInCode::Pending.new(provider, "#{provider}-tom-lock", User.find(@user.id))
   end
 
   def waiting = ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')")
@@ -58,32 +65,50 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
                  [ @user.email, @user.parent_needed, @user.valid_password?("tennis-on-sunday"), @user.valid_password?("tom-is-back-in") ]
   end
 
-  test "the student finishes a Google sign-in first: the parent waits for it, and Google opens nothing afterwards" do
-    keep(OLD, "33333333", "sign_in_google")
-    pending = Identity::SignInCode::Pending.new("google", "google-tom-lock", User.find(@user.id))
-    locked = Queue.new
-    go = gate
-    redeem = EmailCodes.method(:redeem)
-    # Held between the login and the code.
-    slow = ->(email, code, purpose:) { purpose == "sign_in_google" && (locked << true) && go.pop; redeem.call(email, code, purpose: purpose) }
-    EmailCodes.stub(:redeem, slow) do
-      student = on_its_own_connection { Identity::SignInCode.finish(pending, code: "33333333") }
-      assert locked.pop(timeout: 5), "the login was never locked"
-      parent = on_its_own_connection { take_over }
-      wait_until("the parent waits for the student") { waiting.positive? }
-      go << true
-      assert_equal [ :done, :done ], [ student, parent ].map { _1.join(15)&.value }
+  Identity::SignInCode::PROVIDERS.each do |provider, called|
+    test "the student finishes a sign-in with #{called} first: the parent waits for it, and #{called} opens nothing afterwards" do
+      pending = sign_in_with(provider)
+      locked = Queue.new
+      go = gate
+      redeem = EmailCodes.method(:redeem)
+      # Held between the login and the code.
+      slow = ->(email, code, purpose:) { purpose == pending.purpose && (locked << true) && go.pop; redeem.call(email, code, purpose: purpose) }
+      EmailCodes.stub(:redeem, slow) do
+        student = on_its_own_connection { Identity::SignInCode.finish(pending, code: "33333333") }
+        assert locked.pop(timeout: 5), "the login was never locked"
+        parent = on_its_own_connection { take_over }
+        wait_until("the parent waits for the student") { waiting.positive? }
+        go << true
+        assert_equal [ :done, :done ], [ student, parent ].map { _1.join(15)&.value }
+      end
+
+      assert_equal [ MAY, false, nil, nil ], @user.reload.slice(:email, :parent_needed, pending.uid_column, "v1_#{provider}_uid").values
     end
 
-    assert_equal [ MAY, false, nil, nil ], @user.reload.slice(:email, :parent_needed, :google_uid, :v1_google_uid).values
+    test "the parent is first: a code for a sign-in with #{called} opens nothing" do
+      pending = sign_in_with(provider)
+      take_over
+      assert_equal "sign_in_again", assert_raises(Identity::SignInCode::Refused) { Identity::SignInCode.finish(pending, code: "33333333") }.code
+      assert_nil @user.reload[pending.uid_column]
+    end
   end
 
-  test "the parent is first: a code for a Google sign-in opens nothing" do
-    keep(OLD, "33333333", "sign_in_google")
-    pending = Identity::SignInCode::Pending.new("google", "google-tom-lock", User.find(@user.id))
-    take_over
-    assert_equal "sign_in_again", assert_raises(Identity::SignInCode::Refused) { Identity::SignInCode.finish(pending, code: "33333333") }.code
-    assert_nil @user.reload.google_uid
+  test "the parent presses twice: the second finds the code used, and the login is taken over once" do
+    code_used = Queue.new
+    go = gate
+    redeem = EmailCodes.method(:redeem)
+    # The first is held with its code used and nothing saved yet.
+    slow = ->(email, code, purpose:) { redeem.call(email, code, purpose: purpose).tap { |right| right && (code_used << true) && go.pop } }
+    EmailCodes.stub(:redeem, slow) do
+      first = on_its_own_connection { take_over }
+      assert code_used.pop(timeout: 5), "the code was never used"
+      assert_equal "invalid_code", assert_raises(Requests::Refused) { take_over }.code
+      go << true
+      assert_equal :done, first.join(15)&.value
+    end
+
+    assert_equal [ MAY, false ], @user.reload.slice(:email, :parent_needed).values
+    assert_equal 1, SecurityEvent.where(user_id: @user.id, way: "parent").count
   end
 
   test "the parent is first: the student's code is gone" do
