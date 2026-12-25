@@ -399,6 +399,23 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_equal "Mark #{lisa.name}'s S$10 as settled? This moves no money: do it once you have dealt with it. It can't be undone.", question.call
   end
 
+  test "money whose sum changed after the page was opened isn't settled, and the page says the sum now" do
+    left = left_over
+    sign_in_approver
+    page
+    button = "form[action='#{settle_admin_left_over_payment_path(left)}'] input[name=cents]"
+    older = css_select(button).sole["value"]
+    # Settled while the bank had S$3 of it, which came back.
+    left.settle(by: users(:nina))
+    left.list_again(300)
+    post settle_admin_left_over_payment_path(left), params: { cents: older }
+    assert_equal "Nothing was done: this money changed after you opened the page. S$3 is to settle now, not S$10.", flash[:alert]
+    assert_not left.reload.settled?
+    page
+    post settle_admin_left_over_payment_path(left), params: { cents: css_select(button).sole["value"] }
+    assert_equal "#{lisa.name}'s S$3 is marked as settled.", flash[:notice]
+  end
+
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do
     left = left_over
     travel_to t("2026-12-12 08:45")
