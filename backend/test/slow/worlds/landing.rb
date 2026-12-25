@@ -58,6 +58,7 @@ module Landing
     try(:buy_again) if chance(0.12)
     try(:old_yes) if chance(0.15)
     try(:contest_lost_answer) if chance(0.5)
+    try(:hour_that_came_back) if chance(0.3)
     try(:class_paid_early) if ENV["EARLY"]
     check_swaps
   end
@@ -116,6 +117,25 @@ module Landing
     return if chance(0.85)
 
     chance(0.5) ? student_cancels(l) : coach_cancels(l, "weather")
+  end
+
+  # --- M246: an hour that had come back for 4 weeks pays for a lesson, and staff give it back once the coach is switched off ---
+
+  # Twice in a world at most: the coach's booked lessons are cancelled with it.
+  def do_hour_that_came_back
+    return if @met.sum { |what, times| what.start_with?("an hour that came back") ? times : 0 } > 1
+    l = someone(recent(46).where(id: CreditUse.joins(:credit_batch).where(status: "used").where.not(credit_batches: { kept_from_id: nil }).select(:lesson_id)).where.missing(:disagreement)) or return
+    return unless call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "It wasn't a full lesson." }).ok?
+
+    coach = coach_user(coach_of(l))
+    staff("switch off coach") { Admin::AccountSwitches.off(User.find(coach.id), reason: "Asked", by: @staff, now: now); @gone[coach.id] = :off; @facts[:off][coach.id] = now } or return
+    d = Disagreement.find_by!(lesson_id: l.id)
+    @facts[:nobody_books][d.id] = true
+    minutes = CreditUse.where(lesson_id: l.id, status: "used").sum(:minutes)
+    done = staff("decide refunded") { Disagreements::Decide.new(d, choice: "refunded-#{minutes}", decision: "Looked into it.", by: @staff, now: now).call }
+    @met["an hour that came back, given back by a decision: #{done ? 'yes' : 'refused'}"] += 1
+    drain
+    staff("switch on") { Admin::AccountSwitches.on(User.find(coach.id), by: @staff, now: now); @gone.delete(coach.id) }
   end
 
   # --- M240: money taken by a charge whose answer was lost ----------------------------------------------------
