@@ -821,6 +821,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 | `money.wallet_cents` | What the coach can withdraw now: the Wallet tab's `available_cents`. There is no weekly figure |
 | `money.pending_cents` | Money not yet available: the Wallet tab's `pending_cents` |
 | `money.can_withdraw` | `true` when `wallet_cents` is above zero; Home shows its Withdraw prompt only then |
+| `money.failed_line` | "S$228.36 couldn't be paid: check your bank account." while a withdrawal the bank turned away waits for the coach to change the account; `null` otherwise |
 | `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
 | `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |
 | `month.name` | English name of the current calendar month (Singapore) |
