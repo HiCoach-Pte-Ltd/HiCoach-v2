@@ -18,7 +18,7 @@ module Asks
     return if @bank.down || Paused.cards_stopped?
 
     try(:card_gone) if chance(0.06)
-    try(:trip_missed)
+    try(:trip_paid_early) if chance(0.06)
     try(:trip_after_all) if chance(0.5)
     try(:buy_again) if chance(0.08)
     try(:old_yes) if chance(0.12)
@@ -57,8 +57,8 @@ module Asks
 
   def add_card(s) = (super unless @without_card[s.id]&.> now)
 
-  # Nobody is asked twice about the same lesson on one day, unless the bank refused another card in between, and nobody whose
-  # card works.
+  # Nobody is asked twice about the same lesson on one day, and nobody whose card works. A second notice comes
+  # only when the bank refused another card, or the card for another lesson: it lists them all.
   def check_card_asks
     asks = Notification.where(kind: CARD).order(:created_at).group_by(&:user_id)
     asks.each do |id, notices|
@@ -71,7 +71,7 @@ module Asks
         earlier = notices.select { _1.created_at < notice.created_at && _1.created_at.in_time_zone.to_date == notice.created_at.in_time_zone.to_date }
         @met["asked for a card twice on one day, for another lesson or another card"] += 1 if earlier.any?
         again = about.keys.select { |lesson| (last = earlier.reverse.find { asked_about(_1).key?(lesson) }) && !CardPayment.exists?(lesson_id: lesson, status: "failed", created_at: last.created_at..notice.created_at) }
-        wrong!("#{@by_id[id]&.name} was asked for a card twice on #{notice.created_at.in_time_zone.to_date}, for #{again}") if again.any?
+        wrong!("#{@by_id[id]&.name} was asked for a card twice on #{notice.created_at.in_time_zone.to_date}, for #{again}") if again.any? && again.size == about.size
       end
     end
     emails(/\AAdd (your|another) card/).tally.each do |address, times|
@@ -94,7 +94,8 @@ module Asks
     (waiting.to_a + cancelled.to_a).select do |l|
       next if l.payer_id.nil? || @gone[l.payer_id] || with_card.include?(l.payer_id) || l.promo_code_id || l.paid_in_old_app || asked[l.payer_id]&.include?(l.id)
 
-      l.status == "cancelled" || (l.reserved_credit_minutes < l.duration_minutes && l.rate_cents.positive? && !Payments::PlaceHold.left_alone?(l) && !Series::WeekAsLink.for?(l) &&
+      # A hold that the bank let go is told in a notice of its own.
+      l.status == "cancelled" ? l.card_payments.none? { _1.status == "released" } : (l.reserved_credit_minutes < l.duration_minutes && l.rate_cents.positive? && !Payments::PlaceHold.left_alone?(l) && !Series::WeekAsLink.for?(l) &&
         l.card_payments.none? { %w[held starting needs_action].include?(_1.status) })
     end
   end
@@ -115,17 +116,54 @@ module Asks
 
   # --- a trip paid early, for a lesson the coach missed and staff charge after all ----------------------------------
 
-  # The money became credit. The student gets more credit with the same coach before staff decide, so the lesson finds both.
-  def do_trip_missed
-    early = CardPayment.where(status: "held").where.not(taken_early_at: nil).select(:lesson_id)
-    l = someone(running.where(id: early).where("surcharge_cents > 0")) or return
-    return unless call(:post, payer_of(l), "student/lessons/#{l.id}/no_show").ok?
+  # A lesson link whose bank asked first, so the price and the distance charge are taken before the lesson.
+  def do_trip_paid_early
+    coach = pick(live_coaches.select { _1.surcharge_tiers.present? }) or return
+    s = pick(live_students) or return
+    return if UnpaidCharge.owing.where(payer: s).exists?
 
-    coach = coach_user(coach_of(l))
-    call(:post, coach, "coach/lessons/#{l.id}/no_show_report/agree")
-    call(:post, coach, "coach/lessons/#{l.id}/disagreement", { text: "I was there." })
+    at = free_time(coach, 60, from: 26.hours, days: 3) or return
+    add_card(s) unless card?(s)
+    @bank.asks[customer(s)] = true
+    a = call(:post, coach_user(coach), "coach/lesson_links", { student: { learner_id: learner(s).id, payer_id: s.id }, starts_at: iso(at), duration_minutes: 60, repeats: false, court_booker: "coach",
+                                                               sport_id: coach.coach_sports.order(:hourly_rate_cents).last.sport_id, place_chosen_by: "coach", **place(pick(%w[ChIJkallang01 ChIJfarrer02])) }, note: "TRIP")
+    return unless a.ok?
+
+    drain
+    id = a.body["lesson_id"]
+    code = LessonLink.find_by!(lesson_id: id).display_code
+    return if accept(s, code).ok?
+
+    setup = call(:post, s, "student/payments/lessons/#{id}/setup", note: "TRIP")
+    return unless setup.ok? && setup["session"]
+
+    intent = setup["session"]["intent_id"]
+    @bank.approve(intent, at_once: true)
+    call(:post, s, "student/payments/lessons/#{id}", { intent_id: intent }, note: "TRIP")
+    fine(s)
+    accept(s, code)
   end
 
+  def place(id) = Place.find_by!(google_place_id: id).then { { place_id: _1.id, location_name: _1.address.split(",").first } }
+  def accept(s, code) = call(:post, s, "student/lesson_links/#{code}/accept", { learner_name: s.name }).tap { drain }
+
+  # The coach misses half of them. The student says so while the lesson runs, the coach agrees, and then says they were there.
+  def run_jobs(from, to)
+    early = CardPayment.where(status: "held").where.not(taken_early_at: nil).select(:lesson_id)
+    l = lessons.where(status: "confirmed", id: early, starts_at: from..to - 11.minutes).find_by("surcharge_cents > 0") unless @closing || @bank.down || @jobs_off
+    return super unless l && !@gone[l.payer_id] && !@gone[l.coach_profile.user_id] && chance(0.6)
+
+    super(from, l.starts_at + 10.minutes)
+    if call(:post, payer_of(l), "student/lessons/#{l.id}/no_show").ok?
+      coach = coach_user(coach_of(l))
+      call(:post, coach, "coach/lessons/#{l.id}/no_show_report/agree")
+      call(:post, coach, "coach/lessons/#{l.id}/disagreement", { text: "I was there." })
+      @met["a trip paid early that the coach missed"] += 1
+    end
+    super(now, to)
+  end
+
+  # The money became credit. The student gets more credit with the same coach before staff decide, so the lesson finds both.
   def do_trip_after_all
     missed = Lesson.where(status: "cancelled").where("surcharge_cents > 0").where(id: CardPayment.where(status: "credited").select(:lesson_id))
     d = someone(Disagreement.undecided.where(lesson_id: missed).order(:created_at, :id)) or return
@@ -235,8 +273,8 @@ module Asks
 
   # They have some of it left, or paid for it minutes ago.
   def asks_first?(s, package)
-    paid = PackagePurchase.paid.where(payer: s, package: package)
-    Credits.package_balance(package, s, now: now).minutes.positive? || paid.exists?(paid_at: now - 9.minutes..now)
+    just = PackagePurchase.paid.where(payer: s, package: package, renewed_from_id: nil, renewed_at: nil, paid_at: now - 9.minutes..now)
+    Credits.package_balance(package, s, now: now).minutes.positive? || just.where.missing(:card_refunds).where.missing(:card_disputes).exists?
   end
 
   # The same package again, by someone who has it already.
