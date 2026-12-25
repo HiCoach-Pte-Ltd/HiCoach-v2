@@ -5,6 +5,7 @@ module Web
   # Airwallex's own form on the page does it (setup, then pay): HiCoach's server never receives a
   # card number.
   class PackageLinksController < BaseController
+    self.form_comes_back = %w[buy]
     # Each try opens a payment with Airwallex, so they are limited more tightly than pages.
     TRIES_A_MINUTE = 10
 
@@ -54,9 +55,13 @@ module Web
     def buy
       return redirect_to(page_path) unless current_user
 
+      refuse_closed!
       purchase.call
       redirect_to page_path
     rescue Requests::Refused => e
+      # Pressed twice as HiCoach closed: the first press bought it, and the page says so.
+      return redirect_to(page_path) if e.code == Paused::CODE && PackageLinks::Page.new(@link, current_user, now: Time.current).state == :bought
+
       # The bank wants to approve it with the student: the page then shows Airwallex's form.
       if e.code == "package_needs_approval"
         approve_next
