@@ -92,7 +92,9 @@ module Oracle
       # M163: a week the coach confirmed, whose link to accept never went out because the jobs were off, isn't owed.
       never_asked = ENV["JOBS_OFF"] && went && got.zero? && u.nil? && l.card_payments.empty? && l.recurring_series&.coach_confirmed_at
       @taught_without_card << l.id if went && u && l.card_payments.empty?
-      if got + owed + outside != due && !never_asked && !(off && got.zero? && owed.zero?)
+      # Staff let go of what was still owed, but not of credit the payer keeps for the lesson (M232).
+      let_go = u && l.disagreement&.outcome == "refunded" ? l.try(:let_go_cents).to_i : 0
+      if got + owed + outside + let_go != due && !never_asked && !(off && got.zero? && owed.zero?)
         wrong!("#{who}, #{credit} min by credit, code #{code&.code}, distance #{trip}: should cost the card #{due}; taken #{got} (#{taken} in all), owed #{owed}, settled outside #{outside} [#{l.card_payments.map { "#{_1.status} #{_1.amount_cents}/#{_1.charged_cents}#{' early' if _1.taken_early_at}" }}]")
       end
       wrong!("#{who} was paid by card #{times} times: #{intents.map { @bank.book[_1]&.taken }}") if times - l.card_payments.count { _1.status == "credited" } > 1
