@@ -62,6 +62,12 @@ module Emails
     user.email.end_with?(REVIEWERS) || (ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg"))
   end
 
+  # Whether the lesson, or weekly lesson, a notice is about is still the person's as the email leaves: it says how the
+  # lesson stands now, and a parent can have stopped being the child's parent since.
+  def self.theirs?(notification)
+    Family.member?(notification.user, notification.lesson || notification.recurring_series)
+  end
+
   # "your" lesson, or "Chloe's" for a parent.
   def self.whose(learner, user) = learner.user_id == user.id ? "your" : "#{Family.first_name(learner.name, user)}'s"
 
