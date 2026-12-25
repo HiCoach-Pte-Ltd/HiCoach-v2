@@ -313,9 +313,15 @@ module Student
     def nothing_charged
       if lesson? && @subject.cancellation&.in_old_app? then nil
       elsif CardPayment.still_checking?(@subject)
-        ((Payments::PlaceMoneyBack.line([ @subject ], @user) unless lesson?) || CardPayment::STILL_CHECKING).delete_suffix(".")
+        (money_back || CardPayment::STILL_CHECKING).delete_suffix(".")
       elsif !CardPayment.taken_and_settled?(@subject) then "Nothing charged"
       end
+    end
+
+    def money_back
+      return Payments::PlaceMoneyBack.line([ @subject ], @user) unless lesson?
+
+      Payments::PlaceMoneyBack.lesson_line(@subject, whose: yours? ? "your" : "#{payer_name}'s")
     end
 
     def nothing_recorded
