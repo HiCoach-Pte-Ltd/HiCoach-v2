@@ -95,12 +95,12 @@ module Student
       assert_nil page.months.sole.names_line, "one person and a package"
       refund(charge(lesson("2026-12-10 09:00").tap { _1.update!(learner: ben) }, 5000, "2026-12-10 10:00"), 2000, "2026-12-11 09:00")
       month = page.months.sole
-      assert_equal [ "Total S$860", "Ben S$30, Chloe S$80, Packages S$750" ], [ month.total_line, month.names_line ]
+      assert_equal [ "Total S$860", "Ben\u00A0S$30, Chloe\u00A0S$80, Packages\u00A0S$750" ], [ month.total_line, month.names_line ]
 
       # Two with one first name are said by their whole names.
       ben.update!(name: "Chloe Tan")
       learners(:chloe).update!(name: "Chloe Moh")
-      assert_equal "Chloe Moh S$80, Chloe Tan S$30, Packages S$750", page.months.sole.names_line
+      assert_equal "Chloe Moh\u00A0S$80, Chloe Tan\u00A0S$30, Packages\u00A0S$750", page.months.sole.names_line
       # A month apart has no line of its own unless it has two people too.
       charge(lesson("2026-11-10 09:00").tap { _1.update!(learner: ben) }, 5000, "2026-11-10 10:00")
       assert_nil page.months.last.names_line

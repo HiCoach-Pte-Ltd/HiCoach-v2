@@ -44,12 +44,14 @@ module Student
         return if sums.size < 2 || sums.key?(nil)
 
         firsts = sums.keys.map { Copy.first_name(_1) }
-        words = sums.sort.map { |name, cents| "#{firsts.one?(Copy.first_name(name)) ? Copy.first_name(name) : name} #{Copy.signed_money(cents)}" }
-        words << "#{PACKAGES} #{Copy.signed_money(packages.sum(&:cents))}" if packages.any?
+        words = sums.sort.map { |name, cents| "#{firsts.one?(Copy.first_name(name)) ? Copy.first_name(name) : name}#{NBSP}#{Copy.signed_money(cents)}" }
+        words << "#{PACKAGES}#{NBSP}#{Copy.signed_money(packages.sum(&:cents))}" if packages.any?
         words.join(", ")
       end
     end
     PACKAGES = "Packages".freeze
+    # Keeps a name and its sum on one line.
+    NBSP = "\u00A0".freeze
     WAYS = { card: "by card", paynow: "by PayNow", direct: "paid directly" }.freeze
 
     def initialize(user, year: nil)
