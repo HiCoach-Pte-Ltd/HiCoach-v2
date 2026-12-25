@@ -258,9 +258,9 @@ module Student
     # What is or was owed. A payment of the card's settled it, unless its money went back (Payments::PlaceMoneyBack).
     def unpaid = (@subject.unpaid_charge if charged.nil? || charged.status == "returned")
 
-    # "S$40 couldn't be sent back", for each reason, less what HiCoach refunded instead for the bank's enquiry.
+    # "S$40 couldn't be sent back", for each reason, the oldest refund first, less what HiCoach refunded instead for the bank's enquiry.
     def not_sent(failed)
-      failed.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
+      failed.sort_by { [ _1.created_at, _1.id ] }.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
         sum = those.sum(&:without_enquiry_cents)
         "#{Copy.money(sum)} #{why}" if sum.positive?
       end

@@ -17,6 +17,22 @@ class WalletController extends AsyncNotifier<Wallet> {
     return Wallet.fromJson(json);
   }
 
+  /// Adds the 20 withdrawals before the ones shown. Throws ApiError when they
+  /// can't be read; the wallet stays as it was.
+  Future<void> showMoreWithdrawals() async {
+    final wallet = state.value;
+    final next = wallet?.withdrawalsNextPage;
+    if (wallet == null || next == null) return;
+    final older = WithdrawalsPage.fromJson(
+      await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/withdrawals', query: {'page': '$next'}),
+    );
+    // Read again meanwhile, the list starts over and this page may not follow.
+    if (!ref.mounted || !identical(state.value, wallet)) return;
+    state = AsyncData(wallet.withOlder(older));
+  }
+
   /// Withdraws everything available and shows the wallet as it now is.
   /// Throws ApiError (`409 nothing_to_withdraw`, with the API's message) when
   /// it is refused; the wallet stays as it was.

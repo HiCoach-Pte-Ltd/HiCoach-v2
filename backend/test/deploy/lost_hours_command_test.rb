@@ -36,6 +36,14 @@ class LostHoursCommandTest < ActiveSupport::TestCase
     assert_match(/jobs execute hicoach-live-task .*--args=airwallex:lost_hours --update-env-vars=BACK_TO=2026-12-24 14:05/, File.read(File.join(@fake, "calls")).delete("\\"))
   end
 
+  test "a refund to make known counts as a line, so a list without it isn't whole" do
+    list = "MAKE KNOWN: S$155.04 went back to the student.\nThe payments are right. Make the refund known in HiCoach before the jobs are on. 1 named.\n"
+    said, well = run_it("2026-12-24 14:05", list)
+    assert well, said
+    said, well = run_it("2026-12-24 14:05", list.lines.last)
+    assert_not well, said
+  end
+
   test "it asks nothing while HiCoach still uses the damaged database, which would say that nothing is left" do
     nothing = "Nothing is left to put right at Airwallex. 0 named.\n"
     [ [ "hicoach-live", {} ], [ "hicoach-live-2", { web: "hicoach-live" } ] ].each do |database, web|

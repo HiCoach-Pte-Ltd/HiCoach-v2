@@ -12,9 +12,14 @@ import 'whole_text.dart';
 /// at very large text, the size at which the widest still keeps off the next.
 /// Left out for screen readers, whose days say their own.
 class HcWeekdayHeads extends StatelessWidget {
-  const HcWeekdayHeads({super.key});
+  const HcWeekdayHeads({super.key})
+    : _names = const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  static const _names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  /// "M" to "S", for columns too narrow for "Mon".
+  const HcWeekdayHeads.letters({super.key})
+    : _names = const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  final List<String> _names;
 
   @override
   Widget build(BuildContext context) {

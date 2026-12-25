@@ -1327,7 +1327,7 @@ lost_hours() {
   say "$said"
   # The last line says how many are named. No list, or half of one, must never read as "nothing to do".
   named=$(sed -nE 's/^(NOT YET|The payments are right|Nothing is left).* ([0-9]+) named\.$/\2/p' <<< "$said")
-  if [ "$result" != 0 ] || [ "$named" != "$(grep -cE '^(CANCEL IT|GIVE BACK|HOLD BACK|LOOK AT IT|WAIT|TOO EARLY)' <<< "$said" || true)" ]; then
+  if [ "$result" != 0 ] || [ "$named" != "$(grep -cE '^(CANCEL IT|GIVE BACK|HOLD BACK|LOOK AT IT|WAIT|TOO EARLY|MAKE KNOWN)' <<< "$said" || true)" ]; then
     halt "The list didn't come, or not all of it. That does NOT mean that nothing is left. Wait a minute and run it again. Twice the same: send Claude these lines. The jobs stay off."
   fi
 }
