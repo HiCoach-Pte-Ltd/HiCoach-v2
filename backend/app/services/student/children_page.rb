@@ -51,13 +51,18 @@ module Student
         full = ParentLinks.full?(child)
         parents = (mine ? ParentLinks.parents(child) : []).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
         Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
-                  years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child),
+                  years: (years | [ child.birth_year ].compact).sort.reverse, removable: mine && Children.removable?(@user, child),
                   path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), editable: mine, invite: (invite(child) if mine),
                   invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name))
       end
     end
 
-    def kept_line(child) = "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
+    # With another parent, only what they pay for that is still to come keeps the child (question P53, waits for Joshua).
+    def kept_line(child)
+      return Copy.child_still_paid_for(child.name) if child.parents.any?
+
+      "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
+    end
 
     def add_parent_label = "Add another parent"
 
@@ -77,8 +82,18 @@ module Student
     def question(label) = "#{label}?"
 
     def remove_lines(child)
-      others = child.parents.map { "#{_1.name}'s" }
-      [ "#{child.name} comes off your list#{" and stays on #{others.to_sentence}" if others.any?}." ]
+      others = child.parents.map(&:name)
+      return [ "#{child.name} comes off your list." ] if others.empty?
+
+      # A co-parent who paid for one of the child's lessons keeps the child on their list after they
+      # stop being a parent (they still see and pay for what they booked), so say what really happens
+      # rather than that the child comes off their list (question P53, waits for Joshua).
+      if Children.pays_for?(@user, child)
+        [ "You stop being #{child.name}'s parent: you can no longer book for #{child.name} or see the lessons and classes #{child.name}'s other parents book.",
+          "The lessons and class places you paid for stay on your pages, so #{child.name} stays on your list." ]
+      else
+        [ "#{child.name} comes off your list and stays on #{others.map { "#{_1}'s" }.to_sentence}." ]
+      end
     end
 
     def remove_parent_lines(parent, child)
@@ -96,7 +111,10 @@ module Student
 
     def self.added_notice(child) = "#{child.name} is added."
     def self.changed_notice(child) = "#{child.name} is saved."
-    def self.removed_notice(child) = "#{child.name} is removed."
+    # Whoever paid for a lesson of the child's keeps the child on their list (remove_lines).
+    def self.removed_notice(user, child)
+      Children.of(user).include?(child) ? "You're no longer #{child.name}'s parent on HiCoach." : "#{child.name} is removed."
+    end
     def self.parent_removed_notice(parent, child) = "#{parent.name} is no longer a parent of #{child.name}."
 
     private
