@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
+import '../../support/word_split.dart' show brokenWords;
 import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/parse_example.dart' show readExample;
 import '../lesson/lesson_support.dart';
@@ -1223,6 +1224,34 @@ void main() {
         'scope': 'all_later',
       });
       expect(find.text(said), findsOneWidget);
+    });
+
+    testPhone('long names in a class stay whole with large text', (t) async {
+      await t.runAsync(loadAppFonts);
+      const names = ['Karthik Venkataraghavan', 'Anjali Krishnamoorthy'];
+      final json = weeklyExample();
+      (json['group_class'] as Map<String, dynamic>)['students'] = [
+        for (final (i, name) in names.indexed)
+          {
+            'learner_id': 'L$i',
+            'learner_name': name,
+            'learner_age': null,
+            'payer_name': null,
+            'pays_monthly': false,
+            'unpaid_line': i == 0 ? 'Not paid yet' : null,
+            'dispute_line': null,
+          },
+      ];
+      await open(t, classApp(details: json), Routes.groupClass(classId));
+      await smallPhoneLargeText(t);
+      for (final name in names) {
+        await t.scrollUntilVisible(
+          find.text(name),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(brokenWords(t).where((w) => w.contains(name)), isEmpty);
+      }
     });
 
     testPhone('a class that can no longer be cancelled says why', (t) async {
