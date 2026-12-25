@@ -65,6 +65,8 @@ class BrandAssetsTest < ActiveSupport::TestCase
       filled = rules.flat_map { |selectors, _| selectors.sub(%r{.*\*/}m, "").split(",").map(&:strip) }.grep(picked).uniq
       refute_empty filled, sheet
       assert_empty filled.reject { |selector| contrast.include?(selector) }, sheet
+      mixed = contrast.scan(/([^{}]*)\{/).flatten.select { |list| list.split(",").partition { |one| one.include?(":has(") }.none?(&:empty?) }
+      assert_empty mixed, "a browser without :has() would drop the other selectors too"
     end
   end
 
