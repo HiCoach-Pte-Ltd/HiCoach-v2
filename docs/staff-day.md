@@ -541,7 +541,7 @@ To the person: "Thank you. I'm asking about this and will write to you again." G
 
 Walked on 26 Dec 2026 as one week, Sunday to Sunday, in the admin panel on a computer with made-up people and a stand-in for Airwallex: somebody who isn't an approver beside
 one who is. Reports, a badge, a disagreement, a refund that failed twice, a payout that failed and went to a new account, a bank's dispute past its day, a class that
-nobody had marked, a lesson HiCoach paid for, and HiCoach closed. Added then: "My number is wrong". Its taps were read in the code, not pressed.
+nobody had marked, a lesson HiCoach paid for, and HiCoach closed. Added then: "My number is wrong". Its rows were seen in the app, but no number was changed.
 
 Read again on 25 Dec 2026 against the code, not on a screen. Corrected then: a group class nobody reported while it was on. Added: HiCoach closed for a
 short while, a parent who takes an account over, and no card saved.
