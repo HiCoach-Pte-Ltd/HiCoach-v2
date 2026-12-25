@@ -1,4 +1,4 @@
-# Staff's word that they gave back in Stripe, by hand, what the old app took for a lesson whose coach didn't show up
+# Staff's word that they gave back in Stripe, by hand, what the old app took for a lesson that ended without a charge
 # (Lesson.old_app_to_give_back): how much, who and when. HiCoach can't see Stripe, and nothing here moves money. A mark
 # made by mistake is undone, never deleted; at most one stands for a lesson.
 class OldAppRefund < ApplicationRecord

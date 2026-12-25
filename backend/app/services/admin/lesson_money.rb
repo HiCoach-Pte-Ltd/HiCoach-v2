@@ -72,7 +72,9 @@ module Admin
     # once staff mark it, the amount is what they typed.
     def to_give_back
       if (given = @lesson.old_app_refunds.standing.first)
-        return Line.new("Given back by hand, in Stripe", "#{Copy.money(given.amount_cents)}: #{Reasons.called_off(@lesson)}", given.given_back_at, given.given_back_by.name)
+        # Staff can decide that the coach was there after all (Disagreements::ChargeAfterAll).
+        why = %w[cancelled declined].include?(@lesson.status) ? Reasons.called_off(@lesson) : "then the lesson was put on again, and nobody pays for it"
+        return Line.new("Given back by hand, in Stripe", "#{Copy.money(given.amount_cents)}: #{why}", given.given_back_at, given.given_back_by.name)
       end
       return unless Lesson.old_app_to_give_back.exists?(@lesson.id)
 
