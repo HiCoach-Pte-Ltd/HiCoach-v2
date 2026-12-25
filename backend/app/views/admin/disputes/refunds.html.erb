@@ -5,7 +5,7 @@
 <p class="admin-hint"><%= @dispute.payer.name %>'s bank asked about <%= Copy.money(@dispute.amount_cents) %> paid to <%= coach %>, and HiCoach
   accepted. HiCoach didn't send these refunds of that payment itself, and it can't tell what each was for.<%= " #{Copy.money(@dispute.refunded_cents)} is recorded already." if @dispute.refunded_cents.positive? %></p>
 <%= form_with url: record_refund_admin_dispute_path(@dispute), method: :post, class: "admin-stack-form",
-              data: { ask: "Record what you ticked as refunded to #{@dispute.payer.name} for the bank's enquiry about #{Copy.money(@dispute.amount_cents)}? It comes off #{coach}'s wallet once, as this page says. It can't be undone." } do %>
+              data: { ask: "Record what you ticked as refunded to #{@dispute.payer.name} for the bank's enquiry about #{Copy.money(@dispute.amount_cents)}? What comes off #{coach}'s wallet is on this page. It can't be undone." } do %>
   <fieldset class="admin-field">
     <legend class="admin-label">Tick only what was refunded for the enquiry</legend>
     <% @refunds.each do |made| %>

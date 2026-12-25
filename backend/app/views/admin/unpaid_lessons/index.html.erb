@@ -54,7 +54,7 @@
           <td class="admin-actions">
             <% if @approver %>
               <%= form_with url: admin_old_app_refunds_path, method: :post, class: "admin-row-form",
-                            data: { ask: "Mark this as given back to #{lesson.payer.name}? This moves no money: do it once you have refunded it in Stripe." } do %>
+                            data: { ask: "Mark S${amount} as given back to #{lesson.payer.name}? This moves no money: do it once you have refunded it in Stripe." } do %>
                 <input type="hidden" name="lesson_id" value="<%= lesson.id %>">
                 <label>
                   <span class="admin-muted">Given back, in S$</span>
