@@ -21,7 +21,8 @@
 * { box-sizing: border-box; }
 /* A name, title or note with no space to break at goes on to the next line, so nothing typed widens the page. */
 body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); overflow-wrap: break-word; }
-.web-band-title, .web-button, .web-check, .web-toggle, .web-switch-item, .web-head-back { overflow-wrap: anywhere; }
+.web-band-title, .web-button, .web-check, .web-toggle, .web-switch-item, .web-head-back, .web-chip, .web-change-link,
+.web-custom-said { overflow-wrap: anywhere; }
 /* Every control shows it can be pressed; a switched-off one shows it can't. */
 .web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]),
 .web input[type=checkbox], .web input[type=radio] { cursor: pointer; }
@@ -292,7 +293,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-item-state { font-size: 14px; font-weight: 600; color: var(--ink); }
 /* Lesson history (web/home/history): a heading for each month, and the links to older and newer. */
 .web-history-month { margin-top: var(--space-5); }
-.web-history-pages { display: flex; justify-content: space-between; gap: var(--space-4); margin: var(--space-4) 0 0; }
+.web-history-pages { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: var(--space-4) 0 0; }
 .web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
 /* A package's auto-renew line, with its switch underneath, lined up with the text. */
