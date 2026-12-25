@@ -871,6 +871,22 @@ void main() {
       CrownMetal.iron,
     ];
 
+    testPhone('a long name takes a second line before it is cut', (t) async {
+      const long = 'Chan Zhi Hao Benjamin Alexander Christopher';
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {'name': 'Alex Tan', 'earned_cents': 30448},
+              {'name': long, 'earned_cents': 22836},
+            ],
+          ),
+        }),
+      ).pump(t);
+      double height(String name) => t.getSize(find.text(name).last).height;
+      expect(height(long), height('Alex Tan') * 2);
+    });
+
     testPhone('the top five are a leaderboard; a tie shares its place', (
       t,
     ) async {
