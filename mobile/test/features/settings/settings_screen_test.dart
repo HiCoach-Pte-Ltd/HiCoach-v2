@@ -581,7 +581,7 @@ void main() {
   group('asking before accepting one of several same-time requests', () {
     const off =
         'When students ask for the same time, Accept answers at once and '
-        'declines the others.';
+        'declines the others. Decline answers at once too.';
     SwitchListTile row(WidgetTester t) => t.widget<SwitchListTile>(
       find.byKey(const ValueKey('setting-confirm_same_time_accept')),
     );
@@ -603,7 +603,8 @@ void main() {
       expect(
         find.text(
           "When students ask for the same time, you're asked before "
-          'accepting one, because the others are declined.',
+          'accepting one, because the others are declined, and before '
+          'declining one.',
         ),
         findsOneWidget,
       );

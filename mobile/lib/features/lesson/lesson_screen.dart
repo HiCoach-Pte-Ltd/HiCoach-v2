@@ -29,6 +29,7 @@ import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
+import '../schedule/decline_sheet.dart' show showDeclineConfirm;
 import '../schedule/requests_view.dart' show RequestCardList;
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart'
@@ -708,8 +709,17 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
 
   Future<void> _answer({required bool accept}) async {
     if (_sending) return;
-    setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
+    if (!accept) {
+      final sure = await showDeclineConfirm(
+        context,
+        name: widget.student,
+        told: widget.student,
+        move: true,
+      );
+      if (sure == null || !mounted) return;
+    }
+    setState(() => _sending = true);
     // Kept apart from this page's `ref`: the coach may leave while the answer
     // is on its way.
     final container = ProviderScope.containerOf(context);

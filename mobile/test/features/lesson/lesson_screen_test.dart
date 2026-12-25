@@ -551,6 +551,8 @@ void main() {
       );
       await t.tap(find.text('Decline'));
       await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('decline-confirm')));
+      await t.pumpAndSettle();
       expect(
         app.requestsTo('POST', '/api/v1/coach/bookings/$_chloeLesson/decline'),
         hasLength(1),
@@ -712,11 +714,18 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tapText(t, 'Decline');
-      expect(
-        app.requestsTo('POST', '/api/v1/coach/reschedule_requests/r1/decline'),
-        hasLength(1),
+      Iterable<Object> sent() => app.requestsTo(
+        'POST',
+        '/api/v1/coach/reschedule_requests/r1/decline',
       );
+      await tapText(t, 'Decline');
+      expect(find.text('Decline the new time?'), findsOneWidget);
+      await tapText(t, 'Go back');
+      expect(sent(), isEmpty);
+      await tapText(t, 'Decline');
+      await t.tap(find.byKey(const ValueKey('decline-confirm')));
+      await t.pumpAndSettle();
+      expect(sent(), hasLength(1));
       expect(
         find.text('Declined. Lisa is told the lesson stays as booked.'),
         findsOneWidget,

@@ -393,27 +393,9 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
                 style: HiCoachText.bodyText.copyWith(color: c.ink),
               ),
             ),
-            Material(
-              type: MaterialType.transparency,
-              child: CheckboxListTile(
-                key: const ValueKey('same-time-dont-ask'),
-                value: _dontAsk,
-                onChanged: (on) => setState(() => _dontAsk = on == true),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                activeColor: c.emerald700,
-                title: Text(
-                  "Don't ask me again",
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                subtitle: _dontAsk
-                    ? Text(
-                        'Next time, Accept answers at once. You can turn this '
-                        'back on in Settings.',
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      )
-                    : null,
-              ),
+            DontAskAgain(
+              on: _dontAsk,
+              onChanged: (on) => setState(() => _dontAsk = on),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -434,6 +416,43 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Don't ask me again", on the questions before Accept and Decline in a
+/// stack: one setting for both, turned back on in Settings.
+class DontAskAgain extends StatelessWidget {
+  const DontAskAgain({super.key, required this.on, required this.onChanged});
+
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      type: MaterialType.transparency,
+      child: CheckboxListTile(
+        key: const ValueKey('same-time-dont-ask'),
+        value: on,
+        onChanged: (on) => onChanged(on == true),
+        controlAffinity: ListTileControlAffinity.leading,
+        contentPadding: EdgeInsets.zero,
+        activeColor: c.emerald700,
+        title: Text(
+          "Don't ask me again",
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        subtitle: on
+            ? Text(
+                'Next time several students ask for one time, Accept and '
+                'Decline answer at once. You can turn this back on in '
+                'Settings.',
+                style: HiCoachText.label.copyWith(color: c.grey),
+              )
+            : null,
       ),
     );
   }

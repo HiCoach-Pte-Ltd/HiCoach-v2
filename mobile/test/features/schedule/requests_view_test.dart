@@ -69,6 +69,12 @@ Future<void> confirmAccept(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
+/// "Decline" on the question asked before a request is declined.
+Future<void> confirmDecline(WidgetTester t) async {
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('decline-confirm')));
+}
+
 /// The example requests with James's and Priya's same-time question off, as
 /// after "Don't ask me again".
 Map<String, dynamic> notAsking() {
@@ -264,6 +270,7 @@ void main() {
     final app = scheduleApp(answerReply: (_) => answered({james}));
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await confirmDecline(t);
     await t.pumpAndSettle();
     final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
     expect(post.path, '/api/v1/coach/bookings/$james/decline');
@@ -287,6 +294,7 @@ void main() {
     );
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await confirmDecline(t);
     await t.pumpAndSettle();
     expect(
       find.text(
@@ -319,6 +327,17 @@ void main() {
     final app = scheduleApp(answerReply: (_) => answered({alexRequest}));
     await openRequests(t, app);
     await t.tap(buttonOn('Alex Tan', 'Decline'));
+    await t.pumpAndSettle();
+    expect(find.text('Decline the new time?'), findsOneWidget);
+    expect(
+      find.text(
+        "You can't undo this. Alex is told, and the lesson stays as booked.",
+      ),
+      findsOneWidget,
+    );
+    // Only this one request: nothing to turn off.
+    expect(find.text("Don't ask me again"), findsNothing);
+    await confirmDecline(t);
     await t.pumpAndSettle();
     final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
     expect(post.path, '/api/v1/coach/reschedule_requests/$alexRequest/decline');
@@ -493,6 +512,7 @@ void main() {
       );
       await openRequests(t, app);
       await t.tap(buttonOn('Alex Tan', 'Decline'));
+      await confirmDecline(t);
       await t.pumpAndSettle();
       final post = app.adapter.requests.singleWhere((r) => r.method == 'POST');
       expect(
@@ -725,6 +745,7 @@ void main() {
     final app = scheduleApp(answerReply: offline);
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await confirmDecline(t);
     await t.pumpAndSettle();
     expect(
       find.text(
@@ -795,7 +816,10 @@ void main() {
     final app = scheduleApp(answerReply: (_) => reply.future);
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
-    await t.pump(const Duration(milliseconds: 10));
+    await confirmDecline(t);
+    // The question has gone from the screen.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
     expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(2));
     reply.complete(answered({james}));
@@ -942,8 +966,8 @@ void main() {
       await t.pumpAndSettle();
       expect(
         find.text(
-          'Next time, Accept answers at once. You can turn this back on in '
-          'Settings.',
+          'Next time several students ask for one time, Accept and Decline '
+          'answer at once. You can turn this back on in Settings.',
         ),
         findsOneWidget,
       );
@@ -1034,15 +1058,70 @@ void main() {
       expect(post.path, '/api/v1/coach/bookings/$james/accept');
     });
 
-    testPhone('Decline asks nothing', (t) async {
+    Iterable<RequestOptions> sent(TestApp app, String method) =>
+        app.adapter.requests.where((r) => r.method == method);
+
+    testPhone('Decline asks first, and Go back sends nothing', (t) async {
       final app = scheduleApp(answerReply: (_) => answered({james}));
       await openRequests(t, app);
       await t.tap(buttonOn('James Wu', 'Decline'));
       await t.pumpAndSettle();
-      expect(find.text('Accept James Wu?'), findsNothing);
+      expect(find.text("Decline James Wu's request?"), findsOneWidget);
       expect(
-        app.adapter.requests.where((r) => r.method == 'POST'),
-        hasLength(1),
+        find.text(
+          "You can't undo this. James is told, and shown your other open "
+          'times.',
+        ),
+        findsOneWidget,
+      );
+      expect(sent(app, 'POST'), isEmpty);
+      await t.tap(find.text('Go back'));
+      await t.pumpAndSettle();
+      expect(find.text("Decline James Wu's request?"), findsNothing);
+      expect(sent(app, 'POST'), isEmpty);
+      expect(
+        t.widget<OutlinedButton>(buttonOn('James Wu', 'Decline')).onPressed,
+        isNotNull,
+      );
+    });
+
+    testPhone("Don't ask me again on Decline turns both questions off", (
+      t,
+    ) async {
+      final app = scheduleApp(answerReply: (_) => answered({james}));
+      await openRequests(t, app);
+      await t.tap(buttonOn('James Wu', 'Decline'));
+      await t.pumpAndSettle();
+      await t.tap(find.text("Don't ask me again"));
+      await confirmDecline(t);
+      await t.pumpAndSettle();
+      expect(sent(app, 'PATCH').single.data, {
+        'confirm_same_time_accept': false,
+      });
+      expect(
+        sent(app, 'POST').single.path,
+        '/api/v1/coach/bookings/$james/decline',
+      );
+    });
+
+    testPhone('with the question off, Decline sends at once in a stack and '
+        'still asks for a request on its own', (t) async {
+      final app = scheduleApp(
+        requests: notAsking(),
+        answerReply: (_) => answered({james}),
+      );
+      await openRequests(t, app);
+      await t.tap(buttonOn('Sarah Koh', 'Decline'));
+      await t.pumpAndSettle();
+      expect(find.text("Decline Sarah Koh's request?"), findsOneWidget);
+      expect(find.text("Don't ask me again"), findsNothing);
+      await t.tap(find.text('Go back'));
+      await t.pumpAndSettle();
+      await t.tap(buttonOn('James Wu', 'Decline'));
+      await t.pumpAndSettle();
+      expect(
+        sent(app, 'POST').single.path,
+        '/api/v1/coach/bookings/$james/decline',
       );
     });
 

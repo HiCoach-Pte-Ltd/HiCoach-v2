@@ -343,7 +343,7 @@ class _Rules extends ConsumerWidget {
           _SettingSwitch(
             field: 'confirm_same_time_accept',
             on: on,
-            title: 'Ask before accepting one of several requests for the same time',
+            title: 'Ask before answering one of several requests for the same time',
             line: s.lines.confirmSameTimeAccept,
           ),
         ],
