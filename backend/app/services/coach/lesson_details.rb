@@ -147,7 +147,7 @@ module Coach
       # A lesson the coach cancelled, that was on again since, can still have what came back that time.
       return back unless Credits::KEPT_REASONS.include?(@cancellation.reason)
 
-      [ back + kept.select { _1.paid_back_minutes.zero? }.sum(&:minutes), @payment.credit_minutes ].min
+      [ back + kept.select { ::Packages::Kept.bank_minutes(_1).zero? }.sum(&:minutes), @payment.credit_minutes ].min
     end
 
     # What was past its last day and came back for 4 weeks, as the coach cancelled (Settle#keep_expired).
@@ -451,6 +451,7 @@ module Coach
     def charge_words(cancellation)
       payer = @payment.payer_first_name
       return "Counts as #{payer}'s late cancellation." if cancellation.charged?
+      return Copy.old_app_money_back_to(payer) if @lesson.old_app_money_back?
 
       "#{payer} isn't charged." unless came_back? || cancellation.in_old_app?
     end
@@ -509,9 +510,9 @@ module Coach
       first = @lesson.payer ? Copy.first_name(@lesson.payer.name) : "the new student"
       ends_at = link.first_lesson.ends_at
       LessonLinks::Share.call(link).merge(
-        waiting_line: "Waiting for #{who} to confirm",
-        lines: [ "Other students can still book this time until #{first} confirms.",
-                 "If #{first} hasn't confirmed by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
+        waiting_line: "Waiting for #{who} to accept",
+        lines: [ "Other students can still book this time until #{first} accepts.",
+                 "If #{first} hasn't accepted by the end of the lesson, #{Copy.time(ends_at)} on #{Copy.day(ends_at)}, " \
                  "the link closes." ]
       )
     end

@@ -38,7 +38,7 @@ module Close
     sums["refunded for enquiries"] = [ web.values.sum { _1[:amount_cents] }, CardDispute.sum(:refunded_cents) ]
     wrong!("CLOSE refunds for enquiries: #{sums['refunded for enquiries']}") if sums["refunded for enquiries"].uniq.size > 1
     theirs = @bank.refunds.reject { |id, r| r[:state] == "FAILED" || @bank.web_refunds.key?(id) }
-    ours = CardRefund.where.not(airwallex_id: nil).where.not(status: "failed").index_by(&:airwallex_id)
+    ours = CardRefund.where.not(airwallex_id: nil).where.not(status: %w[failed dropped]).index_by(&:airwallex_id)
     (theirs.keys | ours.keys).each do |id|
       a, b = theirs[id]&.fetch(:amount_cents).to_i, ours[id]&.amount_cents.to_i
       sums["given back"][0] += a; sums["given back"][1] += b
@@ -59,7 +59,7 @@ module Close
     many = @classes.values.select { _1.last > 1 }
     puts "RULES #{many.count { _1.include?(:missed) }} classes of 2 or more missed by the coach, #{many.count { _1.include?(:rained) }} stopped by rain, " \
          "#{StudentWeatherReport.where.not(group_class_place_id: nil).group(:status).count} reports of rain in a class, #{@facts[:lowered].size} prices lowered, " \
-         "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded, #{GroupClass.where.not(said_held: nil).group(:said_held).count} classes staff asked about, #{@taught_without_card.size} taught with no card and owed, #{@credit_as_money.size} times credit given back as money, #{@bank_took_credit.size} times credit given back taken for a dispute, " \
+         "#{CardDispute.where("refunded_cents > 0").count} refunds for enquiries recorded, #{GroupClass.where.not(said_held: nil).group(:said_held).count} classes staff asked about, #{@taught_without_card.size} taught with no card and owed, #{@credit_as_money.size} times credit given back as money, #{@kept_money.size} packages with an hour that had come back paid back at a removal and #{@kept_decided.size} by a decision, #{@bank_took_credit.size} times credit given back taken for a dispute, " \
          "#{@paid_early.size} class places paid with money taken before the class (#{@paid_early.values.count(&:positive?)} got some back), staff's decisions about class places #{@class_decided.values.tally}, #{@from_held.size} disputes paid first from what HiCoach still held, " \
          "#{@two_disputes.to_i} payments with two disputes, #{@nothing_forgotten.to_h.size} settled by staff beside a dispute, " \
          "#{@facts[:by_hand].values.map { _1[:pays] || "undecided" }.tally} pay a refund made by hand, " \

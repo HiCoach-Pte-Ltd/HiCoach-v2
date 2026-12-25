@@ -34,7 +34,7 @@ Sign in to the admin panel with your @hicoach.app Google account. The links at t
 | **Timed work** | Something HiCoach does by itself has failed for 3 hours or more | Nothing to press. Send Joshua its name and the times the same day. |
 
 - **A child, or somebody who may be in danger:** stop everything and call Joshua. Don't only mark it as dealt with.
-- **Lessons under "To give back by hand"** stay in the number for 14 days, whatever anybody does.
+- **Lessons under "To give back by hand"** stay in the number until an approver has refunded them in Stripe and pressed "Given back".
 - **Then read the mail** at hello@hicoach.app, and WhatsApp.
 - **A message from Amazon that an email couldn't be delivered?** That person may not know that a lesson is cancelled or that a payment
   needs approving. Find them on **Students** or **Coaches** by the email address in the message, look at their next lessons, and write to them on WhatsApp.
@@ -51,6 +51,7 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 2. Is it really them? The number that writes to you is the WhatsApp number on their page. No number there yet, as for most people from the
    old app? Ask them to write to hello@hicoach.app from the email they use for HiCoach, and compare it with their page. Until then send only
    the first reply, which says nothing about anybody. In doubt, ask Joshua: the rule for this isn't settled.
+   [A proposal](staff-rules.md#5-someone-who-cant-sign-in-asks-where-a-childs-lesson-is) for a child's lesson waits for him.
 3. Read what the panel shows, then paste the reply beside it. Fill in what stands in [brackets].
 
 "First reply" is what you can send before you know more. It opens the ready text on the answers page.
@@ -388,7 +389,7 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
 | "Couldn't be paid: check your bank account" | "Your bank didn't take the payout. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
-| "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." |
+| "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." With a day behind it: "... to the new one, on Sunday, [day]." |
 | "Waiting for HiCoach's approval", or "On hold while HiCoach checks it" | "Thank you. I'm asking about it and will write to you again." |
 
 **To an approver:** the last three rows. Never ask for an account number.
@@ -417,7 +418,7 @@ staff can add a point too.
 
 ### I'm ill and can't teach
 
-A coach. You can't cancel a lesson for them: the panel has no button for it.
+A coach who writes from their own phone cancels by themselves. Cancel for them only when they can't.
 
 **Paste:** "Get well soon. Please open each lesson and tap Cancel, then 'I'm not able to make it'. For more than a day, open Schedule and tap
 'Set a holiday'. Your students are told and pay nothing for these lessons. The app says before you confirm if you get a penalty point."
@@ -425,7 +426,13 @@ A coach. You can't cancel a lesson for them: the panel has no button for it.
 A lesson that starts in less than 24 hours gives a penalty point, also when they are ill. Whether HiCoach takes such a point away isn't settled: ask Joshua, and
 don't promise it. Never press "Switch off the account" for this: it stops every weekly lesson for good.
 
-**To Joshua at once:** the coach can't use a phone, and somebody else writes for them.
+**They can't use the phone, and somebody else writes for them?** Call the coach's own number first: a wrong message would cancel a real day.
+
+- You are sure: on the coach's page, "Close a day for this coach". Pick the day, write who told you, and press "Close this day". It becomes a holiday: the lessons are
+  cancelled, the students are told that the coach is away, nobody is charged, and nobody can book that day. The coach gets no penalty points for it. Don't write what is wrong
+  with the coach. One press is one day. The coach can take the holiday away in the app, but not every lesson comes back.
+- **Paste, to the one who wrote:** "Thank you for telling us. The lessons of [day] are cancelled and the students know. They pay nothing. Please tell us when the coach can teach again."
+- You aren't sure, or it is for more than 7 days: ask Joshua at once.
 
 ### My student didn't come
 

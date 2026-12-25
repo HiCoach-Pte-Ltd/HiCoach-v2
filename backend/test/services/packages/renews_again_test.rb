@@ -42,6 +42,8 @@ module Packages
                     2 => "With \"Renew automatically\" on, it renews at once: another S$300 is taken from your card for 2 more packages, as your coming lessons use all of their credit.",
                     3 => "With \"Renew automatically\" on, it renews at once: another S$450 is taken from your card for 3 more packages, as your coming lessons use all of their credit." }
           words[renewals] ? assert_equal(words[renewals], said) : assert_nil(said)
+          in_the_app = Student::App::PackageLinkScreen.new(PackageLinks::Page.new(@link, lisa, now: Time.current)).call[:buy]
+          assert_equal renewals.zero?, in_the_app[:auto_renew][:checked]
           buy
           assert_equal [ 15_000 ] * (renewals + 1), bank.captured.map(&:last)
         end
@@ -140,6 +142,21 @@ module Packages
         perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
         assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
         assert_equal 1000, UnpaidCharge.owing.sole.amount_cents
+      end
+    end
+
+    test "turning it on with a lesson HiCoach let half of go: the new credit leaves that one to the card, so it isn't counted" do
+      with_payments do |bank|
+        lessons(2)
+        buy(renews: false)
+        lesson(t("2027-02-01 10:00"), 60)
+        owed = lesson(t("2026-12-10 10:00"), 60, status: "completed", let_go_cents: 4000)
+        UnpaidCharge.create!(lesson: owed, payer: lisa, amount_cents: 4000, reason: "issuer_declined")
+        now_line = Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole.now_line
+        assert_equal "Turning this on buys the next package now: S$150 from your card.", now_line
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
+        assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+        assert_equal 4000, UnpaidCharge.owing.sole.amount_cents
       end
     end
 

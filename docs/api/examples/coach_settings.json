@@ -89,6 +89,12 @@
   },
   "response_time": null,
   "rating_line": "No reviews yet",
+  "get_checked": {
+    "title": "Get the Verified Coach mark",
+    "line": "Message us on WhatsApp. We look at your ID and coaching certificate on a short video call. Please don't send pictures of your ID.",
+    "button": "Message HiCoach",
+    "url": "https://wa.me/6597375966?text=Hi%20HiCoach%2C%20I%27d%20like%20to%20get%20the%20Verified%20Coach%20mark.%20My%20name%20on%20HiCoach%20is%20Daniel%20Reyes.%20When%20can%20we%20have%20a%20short%20video%20call%3F"
+  },
   "about_max": 2000,
   "find_coach": {
     "hidden_line": null,

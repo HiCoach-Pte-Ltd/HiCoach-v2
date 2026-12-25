@@ -6,6 +6,8 @@
 # - A payment that was only to be held, for a place in a group class. It goes back to the card once the place has
 #   nothing to pay (card_refund; Payments::PlaceMoneyBack; Joshua, M127). So does money for a place that HiCoach first
 #   heard of with its dispute.
+# - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
+#   It goes back to the card too (card_refund; Payments::PlaceMoneyBack; M240).
 #
 # The rest is for staff to settle by hand (the admin panel's Unpaid page).
 #
@@ -15,7 +17,6 @@
 #   (Payments::Charge#more_taken).
 # - What was taken for a lesson that is owed for, more than is owed by then (Payments::Sync). A class's goes back to the card.
 # - A payment for something paid meanwhile (Payments::Sync).
-# - A payment HiCoach charged without hearing back, for a lesson that had nothing to pay by then (Payments::ReleaseHold).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
 # taken_at: when the card paid, for money that was kept for a lesson or a place first (CardPayment#taken_early_at).
@@ -86,13 +87,25 @@ class LeftOverPayment < ApplicationRecord
   def taken_day_unknown? = taken_at.nil? && card_payment.created_at.to_date != created_at.to_date
 
   # Whether Payments::PlaceMoneyBack can send it back by itself. A lesson's disputed money is for staff to settle.
-  def place_money? = why == ONLY_HELD || (why == DISPUTED && card_payment.group_class_place_id.present?)
+  def goes_back_by_itself? = [ ONLY_HELD, ASKED_FOR ].include?(why) || (why == DISPUTED && card_payment.group_class_place_id.present?)
 
   # Whether staff have settled it, or a part before the bank's came back (list_again): it then pays for nothing by itself.
   def given_by_hand? = settled? || by_hand_cents.positive?
 
   # What the student's bank took back of it (Payments::Chargeback).
   def bank_took_cents = @bank_took_cents ||= [ card_payment.card_disputes.sum { Payments::Chargeback.from_held_cents(_1) }, amount_cents ].min
+
+  # What of it was refunded for the bank's enquiry (M250).
+  def enquiry_took_cents = @enquiry_took_cents ||= [ Payments::Chargeback.enquiries_from_held(card_payment), amount_cents ].min
+
+  def gone_cents = bank_took_cents + enquiry_took_cents
+
+  # Why staff don't give all of it to the student; nil when they do.
+  def gone_note
+    went = [ ("The bank took #{Copy.money(bank_took_cents)} of it back" if bank_took_cents.positive?),
+             ("HiCoach refunded #{Copy.money(enquiry_took_cents)} of it for the bank's enquiry" if enquiry_took_cents.positive?) ].compact
+    "#{went.join(", and ")}: don't give that to the student again" if went.any?
+  end
 
   # What is still the student's, and staff's to settle.
   def still_cents = amount_cents - by_hand_cents
@@ -118,10 +131,10 @@ class LeftOverPayment < ApplicationRecord
     end
   end
 
-  # Of a payment for a place in a class that the student's bank is dealing with or took back: what staff read in place of
+  # Of a payment that goes back by itself, and that the student's bank is dealing with or took back: what staff read in place of
   # why. Nil for any other.
   def bank_note
-    return unless place_money?
+    return unless goes_back_by_itself?
 
     taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
     name = Copy.first_name(card_payment.payer.name)

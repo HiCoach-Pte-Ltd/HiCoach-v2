@@ -115,9 +115,9 @@ module LessonLinks
         yours: "This is what your student sees. They sign in and accept or decline it here.",
         other_account: other_account_line,
         booked: by_coach? ? "Your student accepted it. The lesson is in your coach app." : "Sign in with the account that booked it to see the details.",
-        taken: "This time was taken before it was confirmed. " +
+        taken: "This time was taken before it was accepted. " +
                (by_coach? ? SEND_ANOTHER : unless_off("Pick a new time on #{coach_first_name}'s booking page.")),
-        expired: "It wasn't confirmed before the lesson's end. #{by_coach? ? SEND_ANOTHER : unless_off("Ask #{coach_first_name} for a new link.")}",
+        expired: "It wasn't accepted before the lesson's end. #{by_coach? ? SEND_ANOTHER : unless_off("Ask #{coach_first_name} for a new link.")}",
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]
@@ -388,7 +388,7 @@ module LessonLinks
 
     def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
-    # On hicoach.app, for someone without the app: nothing is emailed, and the link is somewhere in a chat.
+    # On hicoach.app, for someone without the app: the link is somewhere in a chat, and the email (Emails::LinkAccepted) can be missed.
     def find_again_line = "You can find #{@link.recurring_series ? "these lessons" : "this lesson"} later at hicoach.app, under Lessons."
 
     # The line under the confirmed page's title.

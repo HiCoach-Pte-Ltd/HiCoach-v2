@@ -70,7 +70,10 @@ module Identity
 
     def self.forget(users)
       ::Children.forget_birth_years(users)
-      FORGOTTEN.map { users.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
+      # An account joined to the person's other one keeps its old Google and Apple ids until that one closes: they say
+      # where the lessons are (AccountJoin).
+      ways = users.where.not(id: AccountJoin.moved.where(first: User.where(closed_at: nil)).select(:second_id))
+      FORGOTTEN.map { ways.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
       users.where.not(whatsapp_number: nil).where.not(id: Student::CloseAccount.to_be_paid(users)).update_all(whatsapp_number: nil)
     end
 
@@ -123,7 +126,8 @@ module Identity
     def close!(typed)
       refuse("close_word", "Type #{WORD} to close your account.") unless typed.to_s.strip.casecmp?(WORD)
 
-      shut do
+      # Asked before: a closed account can't be reached.
+      shut(email: Emails.can_reach?(@user)) do
         Access.check!(@user)
         refuse("close_outstanding", "Something is still outstanding, so your account can't be closed yet.") unless clear?
         true
@@ -160,7 +164,8 @@ module Identity
     private
 
     # Shuts the login and closes what is left on it, if the block says yes. Returns whether it did.
-    def shut
+    # email: whether the person is emailed that it is closed.
+    def shut(email: false)
       # The coaches' locks: a booking, a package bought, credit given back or a charge that is going through with one
       # of them is either seen here as outstanding, or finds the account closed (locked). A student has no lock of
       # their own: what they book in this very second with a coach they had nothing with is closed free by
@@ -175,10 +180,12 @@ module Identity
 
         sides.each(&:settle)
         Access.shut!(@user, :closed_at, now: @now)
-        self.class.forget(User.where(id: @user.id))
+        self.class.forget(User.where(id: [ @user.id, *AccountJoin.moved.where(first: @user).pluck(:second_id) ]))
       end
       return false unless closed
 
+      # Closed already, so a queue that can't take the email must not turn it into an error.
+      self.class.attempt(@user, email: "closed") { AccountClosedMailer.closed(@user, @now).deliver_later } if email
       delete_outside
       # Open chat connections are cut, and what was still waiting for an answer is closed free
       # (SwitchedOff::Close): requests, links, waiting-list places, and anything booked in this very

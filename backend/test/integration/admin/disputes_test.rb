@@ -118,10 +118,11 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
   test "money taken before the lesson: its refund counts once the lesson is charged, when it can be recorded" do
     sign_in_approver
     dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
-    dispute.card_payment.update!(taken_early_at: t("2026-12-05 09:00"))
+    dispute.card_payment.update!(taken_early_at: t("2026-12-05 09:00"), status: "held")
     get admin_disputes_path
     assert_includes response.body, ">Disputes</a>"
     CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: dispute.lesson, source: "lesson_charge", amount_cents: 7612, earned_at: Time.current)
+    dispute.card_payment.update!(status: "charged")
     get admin_disputes_path
     assert_includes response.body, "Disputes (1)"
   end

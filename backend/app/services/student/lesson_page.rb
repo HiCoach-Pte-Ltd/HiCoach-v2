@@ -245,7 +245,7 @@ module Student
 
       by = approval.approve_by
       "#{BANK_ASKS} " +
-        (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
+        (by ? "#{if_it_stays}approve it by #{Copy.day_time(by)}, or the lesson is cancelled.".upcase_first : "Approve it now, so it's paid for when it ends. #{if_it_stays ? "#{if_it_stays}it" : 'The lesson'} goes ahead.")
     end
 
     # A lesson that is cancelled because its payer has no card, or a moved one that was declined
@@ -257,14 +257,14 @@ module Student
       by = Payments::CardGrace.needs_card_by(@lesson, @now)
       if by
         declined = Payments::CardGrace.declined?(@lesson)
-        return "#{"Your card was declined. " if declined}This lesson is cancelled if there is no #{"working " if declined}card by " \
-               "#{Copy.day_time(by)}. Add #{declined ? 'another' : 'your'} card in Account, Your card."
+        return "#{"Your card was declined. " if declined}#{if_it_stays ? "#{if_it_stays}it" : 'This lesson'} is cancelled if there is no #{"working " if declined}card " \
+               "by #{Copy.day_time(by)}. Add #{declined ? 'another' : 'your'} card in Account, Your card."
       end
       ask = Payments::CardGrace.goes_ahead_unpaid(@lesson, @now) or return
 
       declined = ask[:declined]
       money = Copy.money(ask[:amount_cents])
-      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
+      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. #{"#{if_it_stays}it goes ahead.".upcase_first} " \
         "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
     end
 
@@ -485,7 +485,7 @@ module Student
     # nothing is charged when a charge's answer was lost; nothing about the card once staff have settled that.
     def no_show_money
       cancellation = @lesson.cancellation
-      if cancellation && (still_checking? || CardPayment.taken_and_settled?(@lesson))
+      if cancellation && money_back.nil? && (still_checking? || CardPayment.taken_and_settled?(@lesson))
         return [ (CardPayment::STILL_CHECKING if still_checking?), credit_back(cancellation) ].compact.join(" ")
       end
 
@@ -499,6 +499,12 @@ module Student
     def repeats_line = "Every #{Coach::RescheduleLines.pattern_start(@lesson).strftime('%A')}"
 
     private
+
+    # What the lines about the card say first while a request waits to move the lesson to a time that is too soon for it
+    # (CardFirst): by when is said for the time it has now.
+    def if_it_stays
+      "If the lesson stays at #{Copy.day_time(@lesson.starts_at)}, " if (request_card || own_request_card)&.card_first_line
+    end
 
     # After the coach's no to a report, while "Report" isn't on the page yet: it comes when the lesson ends.
     def report_later_line = (Disagreements::Page.later_line if @now < @lesson.ends_at && !@lesson.disagreement)
@@ -550,6 +556,7 @@ module Student
     end
 
     def still_checking? = CardPayment.still_checking?(@lesson)
+    def money_back = Payments::PlaceMoneyBack.lesson_line(@lesson, whose: whose_card)
 
     # Airwallex couldn't be reached to hold the payment (Payments::OutOfReach): it wasn't their card.
     def out_of_reach_line(cancellation)
@@ -563,11 +570,23 @@ module Student
     def weather_cancelled_line(cancellation)
       back = cancellation.rules_credit_back_minutes
       money = if !cancellation.charged? then "Nothing is charged."
+      elsif back.positive? && nothing_came? then nothing_came_line
       elsif back.positive? then "#{weather_charge} #{weather_credit(back)}"
       else weather_charge
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
       "#{coach_first_name} cancelled #{what}. #{money}"
+    end
+
+    # Its credit waited for a charge that never came (Credits::AfterPayment), so neither did. Not while the credit waits
+    # for another lesson's money.
+    def nothing_came?
+      never_charged? && @lesson.credit_batches.none? { _1.source == "weather" } &&
+        [ nil, @lesson.id ].include?(Credits::AfterPayment.owing(@lesson, now: @now)&.id)
+    end
+
+    def nothing_came_line
+      "Nothing was charged to #{whose_card} card, and no credit came back.#{' HiCoach has been asked to look at it.' if Payments::WithoutCard.told?(@lesson)}"
     end
 
     # What a lesson cancelled for the weather takes from the card: nothing when credit paid for all of it, as that credit
@@ -620,7 +639,7 @@ module Student
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." or that it had expired. A lesson
     # cancelled in the old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
     def not_charged(cancellation)
-      [ ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
+      [ money_back || ("Nothing is charged." unless cancellation.in_old_app?), (let_go_line(cancellation) unless @named), *credit_after(cancellation) ].compact.join(" ").presence
     end
 
     # What the payer's bank has of it only for who paid, and here only until the page has a Payment row, which says it then.

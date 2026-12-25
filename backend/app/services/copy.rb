@@ -205,9 +205,9 @@ module Copy
     "calendar_update" => "Update HiCoach to connect Google Calendar. In a browser, refresh the page.",
     "calendar_not_connected" => "Connect your Google Calendar first.",
     "calendar_pick" => "Pick calendars from your list.",
-    "card_needed" => "Add a card before you confirm.",
+    "card_needed" => "Add a card first.",
     "book_own_page" => "This is your own booking page. Students book here.",
-    "link_own" => "This is your own lesson link. Send it to your student to confirm.",
+    "link_own" => "This is your own lesson link. Send it to your student to accept.",
     "book_closed" => "This coach isn't taking bookings here yet.",
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
@@ -233,15 +233,15 @@ module Copy
     # The coach's account is switched off (Identity::Access). The student is told no more than this.
     "coach_off" => "This coach isn't taking bookings on HiCoach right now.",
     "book_payment_owed" => "#{OWES} Pay it on Your card, then book.",
-    "payment_owed" => "#{OWES} Pay it on Your card, then confirm again.",
+    "payment_owed" => "#{OWES} Pay it on Your card, then accept again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
     "cards_off" => "Cards can't be added here yet.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
-    "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
-    "card_needs_approval" => "Your bank wants you to approve this payment. Approve it, then confirm again.",
+    "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and accept again.",
+    "card_needs_approval" => "Your bank wants you to approve this payment. Approve it, then accept again.",
     "nothing_to_approve" => "There is nothing to approve for this lesson.",
     "payment_not_approved" => "The payment wasn't approved. Try again, or use a different card.",
     # Coach set-up (slice 6)
@@ -402,6 +402,8 @@ module Copy
 
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
+  # The same for one of two parents (question P53, waits for Joshua).
+  def self.child_still_paid_for(name) = "You pay for a lesson or class of #{name}'s that is still to come. Once nothing is left to come, you can remove #{name}."
 
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."
@@ -665,10 +667,25 @@ module Copy
   end
 
   # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
-  # HiCoach gives that money back (Lesson.old_app_to_give_back).
-  def self.no_show_money(lesson)
-    lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
+  # HiCoach gives that money back (Lesson.old_app_money_back).
+  def self.no_show_money(lesson) = lesson.paid_in_old_app ? old_app_money_back : "Nothing is charged."
+
+  # In place of "Nothing is charged." what names the lesson, where there are more than one.
+  def self.old_app_money_back(what = "It") = "#{what} was paid for in the old app, so HiCoach gives the money back."
+
+  # The same for the coach.
+  def self.old_app_money_back_to(payer) = "HiCoach gives #{payer} back what was paid for it in the old app."
+
+  # The same where several lessons are cancelled at once: "HiCoach gives Lisa back what was paid in the old app for Fri 18 Dec."
+  def self.old_app_money_back_for(payer, lessons)
+    "HiCoach gives #{payer} back what was paid in the old app for #{lessons.map { day(_1.starts_at) }.to_sentence}."
   end
+
+  # Then what is said of the rest of them.
+  def self.others_not_charged(payer, count) = "#{payer} isn't charged for the other #{count == 1 ? 'lesson' : "#{count} lessons"}"
+
+  # Before a holiday that cancels such a lesson is set: taking the holiday away doesn't bring it back (Lesson#old_app_money_back?).
+  OLD_APP_STAYS_CANCELLED = "The lesson stays cancelled, even if the holiday is removed.".freeze
 
   # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
   # nothing is charged." (Lessons::Payment#late_free_code).

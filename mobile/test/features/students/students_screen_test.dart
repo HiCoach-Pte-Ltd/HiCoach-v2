@@ -255,7 +255,7 @@ void main() {
     expect(
       find.widgetWithText(
         HcEmptyStateCard,
-        'They show here once they book or confirm a lesson.',
+        'They show here once they book or accept a lesson.',
       ),
       findsOneWidget,
     );

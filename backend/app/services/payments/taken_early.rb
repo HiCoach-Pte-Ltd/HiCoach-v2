@@ -163,7 +163,11 @@ module Payments
       beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone_cents(payment)
     end
 
-    def self.gone_cents(payment) = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+    # Read afresh: money that was to go back can have come to pay since this side read it (StillHere).
+    def self.gone_cents(payment)
+      left = LeftOverPayment.uncached { payment.reload_left_over_payment }
+      left&.card_refund_id ? left.amount_cents : 0
+    end
     private_class_method :gone_cents
 
     # How the lesson is paid beside the payer's own credit: what it reserves, or, for a lesson link they are accepting, what
@@ -463,8 +467,11 @@ module Payments
     end
 
     # A student's sentences about a lesson called off: when its money had been taken, what became of that money is said
-    # in place of "Nothing is charged.", or after them.
+    # in place of "Nothing is charged.", or after them. The same when the old app had taken it.
     def self.said(words, lesson, whose: "your", taken: (payment(lesson) if words))
+      if words && lesson.old_app_money_back?
+        return words.include?(Copy.old_app_money_back) ? words : in_place(words, Copy.old_app_money_back)
+      end
       return words unless words && taken&.status == "credited"
 
       yours = whose == "your"

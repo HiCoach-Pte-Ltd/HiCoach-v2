@@ -32,6 +32,19 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     assert Student::HasCoach.call(tom)
   end
 
+  test "a first booking with a coach: until a lesson, a request or a child's lesson with that coach, not another's" do
+    assert_not Student::HasCoach.booked_with?(tom, daniel)
+    lessons(:james_wu_request).update!(payer: tom)
+    assert Student::HasCoach.booked_with?(tom, daniel), "it waits for Daniel"
+    assert_not Student::HasCoach.booked_with?(tom, coach_profiles(:mei))
+    lessons(:james_wu_request).update!(status: "declined")
+    assert_not Student::HasCoach.booked_with?(tom, daniel), "nothing came of it"
+    PackageLink.create!(coach_profile: daniel, package: Package.create!(**tennis, hours: 10, price_cents: 95_500), payer: tom)
+    assert_not Student::HasCoach.booked_with?(tom, daniel), "a link sent is not a booking"
+    GuardianLink.create!(parent: tom, learner: learners(:chloe))
+    assert Student::HasCoach.booked_with?(tom, daniel), "the other parent booked"
+  end
+
   {
     "a lesson they pay for" => proc { lessons(:chloe_today).update!(payer: tom) },
     "a request waiting for the coach" => proc { lessons(:james_wu_request).update!(payer: tom) },

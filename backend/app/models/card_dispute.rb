@@ -11,6 +11,7 @@
 # - taken_at: since when the bank has the money (money_taken?), as far as HiCoach was told. Empty when it hasn't.
 # - refunded_cents: what HiCoach refunded in Airwallex's web app for an enquiry (RFI) it accepted, once staff recorded it
 #   (refund_recorded_by, refund_recorded_at, and Airwallex's ids of them, recorded_refund_ids; Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
+# - recorded_refunds: when each of those was recorded, and how much it was (refunds_recorded).
 # - enquired_cents: what the bank asked about when HiCoach accepted its enquiry; 0 for any other dispute.
 # - taken_before_ids: the payment's other disputes (airwallex_id) with which the bank had money already when this one came.
 # - no_refund_at, no_refund_by: staff said that no refund is made for it, so a removed coach's payout needn't wait.
@@ -91,6 +92,23 @@ class CardDispute < ApplicationRecord
   def stands_in_cents = stood_in_cents.zero? ? 0 : [ stood_in_cents, paid.earned_refunds.select(&:failed?).sum(&:amount_cents) ].min
 
   def newly_refunded_cents = refunded_cents - stands_in_cents
+
+  # What was recorded, by when: [ [ time, cents ], ... ]. One from before that was kept has only the last time.
+  def refunds_recorded
+    kept = recorded_refunds.map { [ Time.zone.parse(_1["at"]), _1["cents"] ] }
+    before = refunded_cents - kept.sum(&:last)
+    before.positive? ? [ [ kept.first&.first || refund_recorded_at || opened_at, before ], *kept ] : kept
+  end
+
+  # newly_refunded_cents, by when.
+  def newly_refunded
+    stood_in = stands_in_cents
+    refunds_recorded.map do |at, cents|
+      part = [ stood_in, cents ].min
+      stood_in -= part
+      [ at, cents - part ]
+    end
+  end
 
   # Whether HiCoach refunded the student and the bank hasn't got the money.
   def refunded_by_hicoach? = refunded_cents.positive? && !money_taken?
