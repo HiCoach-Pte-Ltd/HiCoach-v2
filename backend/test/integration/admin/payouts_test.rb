@@ -78,7 +78,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     page
     assert_select ".admin-nav a", "Payouts (1)"
     assert_select "#sent-twice li", text: /S\$1,319\.56 is off the wallet, and the coach is told\./
-    assert_equal "Mark Daniel Reyes's S$1,319.56 sent twice as dealt with? It leaves this page, and can't be put back. This moves no money.",
+    assert_equal "Mark Daniel Reyes's S$1,319.56 sent twice as dealt with? It leaves this list, and can't be put back. This moves no money.",
                  css_select("#sent-twice form").sole["data-ask"]
 
     2.times { post dealt_with_admin_payout_path(withdrawal) }

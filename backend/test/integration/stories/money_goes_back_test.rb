@@ -706,7 +706,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       refund_in_web_app(4000)
       get "/admin/disputes/#{CardDispute.sole.id}/refunds"
       assert_select ".admin-hint", /S\$40 is recorded already\./
-      assert_match(/\ARecord what you ticked as refunded to [^?]+ for the bank's enquiry about S\$80\? It comes off [^.]+'s wallet as this page says\. It can't be undone\.\z/,
+      assert_match(/\ARecord what you ticked as refunded to [^?]+ for the bank's enquiry about S\$80\? It comes off [^.]+'s wallet once, as this page says\. It can't be undone\.\z/,
                    css_select("form[action$='record_refund']").sole["data-ask"])
       record_refund
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
