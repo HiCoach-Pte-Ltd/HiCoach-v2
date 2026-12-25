@@ -1,4 +1,4 @@
-# LANDING=1: people and faults that the other worlds hardly ever bring together.
+# LANDING=1: people and faults that the other worlds hardly ever bring together. What was met is counted in asks.rb's lines.
 #
 # - A lesson nobody has a card for, taught or called off late while staff have stopped the cards (M239, M251).
 # - A charge whose answer is lost as the lesson ends, a report that the coach didn't come, a refund that fails, and staff who
@@ -7,7 +7,6 @@
 #   accepted by the one who paid or by somebody else (M242).
 # - Another card saved in the very moment the old one is asked, for a renewal or a lesson (M243).
 # - A bank's enquiry about a payment that HiCoach still holds a part of, refunded by staff and recorded (M250).
-# - "Buy another?" answered yes, no, twice, or with a yes from before the last purchase (M257, M258).
 module Landing
   CENTS_FOR = { "ChIJkallang01" => 3000, "ChIJfarrer02" => 4000, "ChIJkallang03" => 0 }.freeze
 
@@ -40,8 +39,7 @@ module Landing
 
   def build_world(...)
     super
-    @met = Hash.new(0)
-    @swaps, @yeses, @no_card = [], [], []
+    @swaps, @no_card = [], []
     @bank.as_card_is_asked = ->(intent, customer) { card_replaced(intent, customer) }
   end
 
@@ -55,8 +53,6 @@ module Landing
     try(:early_trip) if chance(0.05)
     try(:late_after_early) if chance(0.5)
     try(:enquiry_on_held) if chance(0.4)
-    try(:buy_again) if chance(0.12)
-    try(:old_yes) if chance(0.15)
     try(:contest_lost_answer) if chance(0.5)
     try(:hour_that_came_back) if chance(0.3)
     try(:class_paid_early) if ENV["EARLY"]
@@ -241,7 +237,6 @@ module Landing
   end
 
   def waits?(l) = CardPayment.where(lesson: l, status: "held").where.not(taken_early_at: nil).exists?
-  def place(id) = Place.find_by!(google_place_id: id).then { { place_id: _1.id, location_name: _1.address.split(",").first } }
 
   # Returns what anybody else pays for the distance after it; nil when the move didn't go through.
   def coach_moves(l, charge)
@@ -256,8 +251,6 @@ module Landing
     @met["the coach moves a paid link: #{answer.inspect}"] += 1
     answer == false ? charge : CENTS_FOR[to]
   end
-
-  def accept(s, code) = call(:post, s, "student/lesson_links/#{code}/accept", { learner_name: s.name }).tap { drain }
 
   # The bank's screen, and Airwallex takes the money in place of holding it.
   def pay_at_once(s, path)
@@ -345,86 +338,10 @@ module Landing
     end
   end
 
-  # --- M257, M258: "Buy another?" -----------------------------------------------------------------------------------
-
-  # As the app does it: the screen is read, and what it says goes back with the press.
-  def buy(s, code, **o)
-    screen = call(:get, s, "student/package_links/#{code}")["buy"].to_h
-    o = o.merge(latest_purchase: screen["latest_purchase"]) unless chance(0.2) # an older build says nothing
-    a = nil
-    pressed(s, code, "first press", may_buy: true) { a = call(:post, s, "student/package_links/#{code}/buy", o.compact) }
-    return super(s, code, **o) unless a.ok? || a.code == Packages::Buy::HAVE_SOME # the approval, a declined card
-    return if a.ok?
-
-    another = a.body.dig("error", "another") or return wrong!("#{s.name} is asked whether to buy another, and there is no question")
-    yes = o.merge(have_minutes: another["have_minutes"], latest_purchase: another["latest_purchase"])
-    case @r.rand(10)
-    when 0..2 then @met["buy another: not now"] += 1
-    when 3..5 then @yeses << { student: s, code: code, yes: yes }
-    when 6 then say_yes_twice(s, code, yes)
-    else say_yes(s, code, yes, "yes")
-    end
-  end
-
-  # The same package again, by someone who has it already.
-  def do_buy_again
-    p = pick(PackagePurchase.paid.where.not(package_id: nil).where(card_payment_id: nil).where.not(payer_id: @gone.keys).order(:created_at, :id).to_a) or return
-    s = @by_id[p.payer_id]
-    return if @gone[p.coach_profile.user_id]
-    add_card(s) unless card?(s)
-    a = call(:post, s, "student/coaches/#{p.coach_profile.slug}/packages/#{p.package_id}/pick")
-    buy(s, a["code"], auto_renew: chance(0.5)) if a.ok?
-  end
-
-  # Presses, and sees that no more than one package was paid for, and none when they may not buy.
-  def pressed(s, code, how, may_buy:)
-    package = PackageLink.find_by_code(code).package
-    had = PackagePurchase.where(payer: s).ids
-    yield
-    paid = PackagePurchase.where(payer: s, package: package, renewed_from_id: nil).where.not(id: had).select { |p| p.status == "paid" || (p.intent_id && @bank.book[p.intent_id].taken.positive?) }
-    wrong!("buy another, #{how}: #{s.name} paid for #{paid.size} packages with one yes") if paid.size > 1
-    wrong!("buy another, #{how}: #{s.name} paid for a package they were to be asked about again") if paid.any? && !may_buy
-    paid.size
-  end
-
-  def say_yes(s, code, yes, how)
-    package = PackageLink.find_by_code(code).package
-    newest = PackagePurchase.where(package: package, payer: s, status: "paid").order(created_at: :desc, id: :desc).first&.id || "none"
-    left = Credits.package_balance(package, s, now: now).minutes
-    fits = newest == yes[:latest_purchase] && left <= yes[:have_minutes].to_i
-    a = nil
-    bought = pressed(s, code, how, may_buy: fits) { a = call(:post, s, "student/package_links/#{code}/buy", yes.compact, note: how) }
-    @met["buy another: #{how}, #{fits ? 'still so' : 'not so any more'}: #{bought.positive? ? 'bought' : a.code || 'answered, nothing bought'}"] += 1
-  end
-
-  def say_yes_twice(s, code, yes)
-    n = pressed(s, code, "yes twice at once", may_buy: true) { at_once(*[ -> { call(:post, s, "student/package_links/#{code}/buy", yes.compact, note: "YES TWICE") } ] * 2) }
-    @met["buy another: yes twice at once: #{n} bought"] += 1
-  end
-
-  # A yes from a page that was left open, some of them after the same package was bought on another page.
-  def do_old_yes
-    y = pick(@yeses) or return
-    @yeses.delete(y)
-    s = y[:student]
-    link = PackageLink.find_by_code(y[:code])
-    return if @gone[s.id] || @gone[link.coach_profile.user_id]
-    add_card(s) unless card?(s)
-    if chance(0.6)
-      code = call(:post, s, "student/coaches/#{link.coach_profile.slug}/packages/#{link.package_id}/pick")["code"]
-      again = code && call(:post, s, "student/package_links/#{code}/buy", y[:yes].compact, note: "MEANWHILE")
-      drain
-      # Bought on another page a while ago: not within the ten minutes that answer any second press.
-      return @yeses << y.merge(bought: true) if again&.ok? && !y[:bought]
-    end
-    say_yes(s, y[:code], y[:yes], y[:bought] ? "an old yes after buying" : "an old yes")
-  end
-
   def report
     taught = Lesson.where(id: @no_card).group(:status).count
     owed = UnpaidCharge.where(lesson_id: @no_card).group(:reason).count
     puts "LANDING no card in the stop: #{@no_card.size} lessons #{taught}, owed #{owed}; money still here paid #{STILL_HERE.to_h}"
-    @met.sort.each { |what, n| puts "LANDING #{n} x #{what}" }
     super
   end
 end

@@ -115,12 +115,14 @@ module World
     Answer.new(500, { "error" => { "code" => "database_failed" } }).tap { log(user, "#{verb} #{path}", _1) }
   end
 
+  def password_of(_user) = "sim-password-1"
+
   def call!(verb, user, path, params = nil, note: nil)
     Thread.current[:db_hit] = false
     s = session(user)
     token = (@tokens ||= {})[user.id]
     unless token
-      s.post "/api/v1/sessions", params: { email: user.email, password: "sim-password-1" }, as: :json
+      s.post "/api/v1/sessions", params: { email: user.email, password: password_of(user) }, as: :json
       token = @tokens[user.id] = JSON.parse(s.response.body)["token"]
     end
     headers = { "Authorization" => "Bearer #{token}", "Accept" => "application/json" }

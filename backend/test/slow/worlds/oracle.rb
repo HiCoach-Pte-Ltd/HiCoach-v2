@@ -478,7 +478,10 @@ module Oracle
       batch = CreditBatch.find(b)
       next if CreditUse.where(credit_batch_id: CreditBatch.where(lesson_id: l.id, source: "coach_cancelled").select(:id)).where.not(status: "returned").exists?
       has = CreditUse.where(lesson_id: l.id).where.not(status: "returned").sum(:minutes)
-      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes.positive? && batch.paid_back_minutes.zero?
+      # Not the minutes that came back as credit of their own, for this or another lesson the coach cancelled (Settle.past_minutes).
+      came_back = CreditBatch.of(payer_id: batch.payer_id, coach_profile_id: batch.coach_profile_id, sport_id: batch.sport_id)
+                             .where(source: "coach_cancelled", kept_from_id: Packages::Kept.purchase_id(batch)).sum(:minutes)
+      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes - came_back >= m && batch.paid_back_minutes.zero?
     end
   end
 
@@ -531,7 +534,8 @@ module Oracle
       next if b.source == "coach_cancelled" && b.lesson.status != "cancelled"
       wrong!("credit #{b.id} (#{b.source}) is #{b.minutes} min, and its lesson was #{b.lesson.duration_minutes}") if b.minutes > b.lesson.duration_minutes
     end
-    on_again = CreditBatch.where(source: "coach_cancelled", lesson_id: Lesson.where.not(status: "cancelled").select(:id))
+    # Nor is money taken early a gift, when the lesson is on again and other credit pays for it: that hour is still paid for.
+    on_again = CreditBatch.where(source: %w[coach_cancelled taken_early], lesson_id: Lesson.where.not(status: "cancelled").select(:id))
     CreditBatch.where.not(lesson_id: nil).where.not(id: on_again.select(:id)).group(:lesson_id).having("SUM(minutes - paid_back_minutes) > 0").sum("minutes - paid_back_minutes").each do |id, m|
       l = Lesson.find(id)
       wrong!("#{name_of(l)} gave back #{m} min in all, more than it lasted: #{CreditBatch.where(lesson_id: id).pluck(:source, :minutes, :paid_back_minutes)}") if m > l.duration_minutes
@@ -666,7 +670,7 @@ module Oracle
     html = %w[/admin/payouts /admin/unpaid_lessons /admin/disputes /admin/disagreements /admin/promo_codes].each { admin_get(_1) }
     @students.sample(6, random: @r).each do |s|
       next if @gone[s.id]
-      %w[student/home student/card student/packages student/lessons/history student/lessons].each { |p| a = call(:get, s, p); wrong!("#{p} answered #{a.status} #{a.code} to #{s.name}") unless a.ok? }
+      %w[student/home student/card student/packages student/lessons/history student/lessons].each { |p| a = call(:get, s, p); wrong!("#{p} answered #{a.status} #{a.code} to #{s.name}") unless a.ok? || a.code == "parent_needed" }
       year = Admin::Students::Page.new(User.find(s.id), now: now).spent_cents rescue (wrong!("the staff page of #{s.name}: #{$!.class} #{$!.message[0, 100]}"); next)
       mine = @bank.book.values.select { |b| b.customer == customer(s) && b.taken_at }
       next if @outage_ends > now - 2.hours || mine.any? { _1.taken_at > now - 2.hours }

@@ -57,10 +57,16 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
   goes back as money once the coach is gone (M246). The credit for weather comes
   once, when its lesson is paid
 - what staff read before they press "Charge it after all" against what the lesson then has
+- nobody owes for a lesson their working card was never asked for. Some lessons with a distance charge paid early are missed
+  by the coach and charged after all, once the student has bought more credit
+- `asks.rb`: nobody is asked for a card twice in one day for the same lesson, or with a card that works, and nobody who needs
+  one is forgotten. Credit that ends soon is told once, and emailed only when it came from the old app. One yes to
+  "Buy another?" never pays for two packages, nor does a yes from an old page
 - the wallet, Home, Earnings, the statements and the staff's pages against each other
 - nothing waits for ever, nobody pays twice, and no job or page failed
 - `first_month` also: nothing is held, taken, owed or used up for a lesson the old app had charged, and each student's
-  credit is what the old app had
+  credit is what the old app had. Parents take over the sign-ins of children, some by pressing twice at once: the
+  lessons, credit, cards and payments stay the same, and the old email and password no longer open the account
 
 ## Reading the end
 
