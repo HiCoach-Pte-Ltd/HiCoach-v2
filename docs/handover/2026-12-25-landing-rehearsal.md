@@ -27,9 +27,14 @@ Two answers have a condition: Q20 (#1558) waits until his bookkeeper has seen th
    - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;
    - before #1888 and #1892, an hour whose money went back to the card pays for the lesson once more if it is put on again;
    - before #1891, a refund that wasn't sent after all counts as sent: HiCoach bears what the bank takes, and the student reads that the money is going back;
-   - before #1898, a refund for a bank's enquiry comes off the coach, although HiCoach still held that money.
+   - before #1898, a refund for a bank's enquiry comes off the coach, although HiCoach still held that money;
+   - before #1681, the wait after a coach's bank account changed is gone: the payout goes to the new account a Sunday early;
+   - before #1695, a student who read "HiCoach gives the money back" is off staff's list for Stripe, so nobody sends it, and a lesson that is on again after a holiday is charged nothing. Copy staff's list first;
+   - before #1877, a student who read "until 10 pm" can lose the lesson at the next run. Nothing is charged. Only while an approval is open after a stop of the cards;
+   - before #1708, a dispute that ends meanwhile leaves HiCoach's fee wrong on the coach's yearly statement, also after coming forward again.
 
-   #1596 needs none. The other drafts weren't tried for this.
+   One may go back past these (tried, but for the last two): #1785, #1703, #1725, #1853, #1890, #1893, #1889, #1596, and #1558, where money of that time can count in a later month on the Month page; #1735 and #1905 (read only).
+   Today's rules are then back for as long as the older version runs. The other drafts weren't tried for this.
 8. The page of #1558 (Q20) counts every kind of money that moves. Whatever moves money and comes after it needs a line there (`MoneyMove`).
    Known limit, left as it is (the lead, 25 Dec): a dispute that HiCoach first hears of once it is won is on neither month, and nothing says so. Wallets and the total are right.
    To do it later: the morning comparison (`CompareBooks`) names a line that the page hasn't counted. When #1558 is opened again for another reason, it gets a `shortcut:` comment.
