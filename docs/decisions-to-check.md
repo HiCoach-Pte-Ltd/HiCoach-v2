@@ -28,11 +28,11 @@ also covers the two repairs of the website (#1362 and #1354, both live) and the 
 
 **Answered on 25 Dec 2026.** At 5:08 pm Joshua wrote "Put them all in". That is a yes to the recommended answer of every change that was ready and waited for him, and all of them are in. Two small ones went in with them: the lines they need once they are
 in together (#1950), and a repair of a rare sum in a class, where staff record two refunds for one enquiry of the bank (#1949). Later that day these followed: the second parts of Q74 (#1954) and Wording 1 (#1953), two repairs of rare sums (#1947 and #1952), and clearer words for staff about money
-that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, under "Money decisions of 23 Dec". It isn't a yes to these:
+that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, and a fourth of 26 Dec is M266, under "Money decisions of 23 Dec". It isn't a yes to these:
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95 and D110 to D114 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95 and D110 to D115 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -49,7 +49,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 (#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901, #1953), Wording 2 (#1902). Every change that was written after your answers is in.
 
-**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and four drafts of 25 Dec: M60 (#2000), M263 (#1997), M264 (#1995) and M265 (#2006).
+**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and five drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006) and D115 (#2012).
 
 **All in before the opening.** Nine of these changes can't safely be undone by starting an older version once somebody has used them. All nine went in on 25 Dec, before the opening, so nobody has used them yet.
 `docs/deploy/bad-days.md` names the oldest version that may still be started again. A trial that day started an older version on each one's data, and this is what went wrong:
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 41 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 42 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -154,6 +154,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D112 | Staff type a refund of the old app far above the lesson's price. Ask first? | Yes, ask |
 | D113 | "Your next payouts go to the new account." Say "withdrawals", as the rest of the coach app does? | Yes |
 | D114 | "Hi Tan" for Tan Wei Ming. Which name does HiCoach say? | The whole name, except in reviews and on a locked phone |
+| D115 | Two short sentences before somebody books for the first time? | Both |
 
 **Matters of taste.** Write only the numbers you want changed.
 
@@ -1097,6 +1098,8 @@ All of these are merged, except where it says "not merged yet".
   held had gone back. Now it knows that S$7.50 of it is still Sarah's, and Daniel has S$34.70 and not S$29.70.
 - **M261. "Charge it after all" when a part had gone back for the distance** (#1947, repaired on 25 Dec). Very rare. Sarah's S$50 pays for a part of her hour at S$80, with S$10 for the distance that is then not needed. Her own 30 min of credit pays the other half. Daniel doesn't come:
   S$10 goes back to her card, S$40 becomes 30 min of credit, and her own 30 min go to another lesson. Then HiCoach decides for Daniel. Her card was charged S$30.67 where S$40 was owed, and HiCoach bore S$9.33, or S$29.33 with S$30 for the distance. Now it is S$40. Daniel earned on S$80 either way.
+- **M266. HiCoach makes up a part, the refund then fails, and staff make it again for the bank** (#2010, repaired on 26 Dec). Very rare. Staff sent Sarah S$80 back by mistake, where S$40 was meant, and HiCoach paid Daniel S$40 for it. The
+  refund to the card then failed, and staff made it at Airwallex for an enquiry of the bank. Sarah has S$80, so S$80 comes off Daniel, as for any such enquiry. Until now only S$40 did: he kept S$36.12, where the rule leaves S$3.88 below zero.
 
 Still open, and on the page where you tap:
 
@@ -3825,6 +3828,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S629. A top student's long name** (#1986, #1993). It takes two lines before "…", on Home and in Earnings.
 - **S630. Sharing, with large text** (#1991). WhatsApp, Messages, Mail and More stand two by two.
 - **S631. A name with a comma** (#1999, not in yet). The short name of "Tan, Wei Ming" is "Tan", without the comma.
+- **S632. A lesson link opens the card form by itself** (#2011). On hicoach.app a student without a card pressed "Add a card to accept" and then "Add a card" once more. The second press is gone. "Accept" stays a press of its own, after the
+  card is saved. In the app nothing changes, because the card form would cover the whole screen.
 
 ### Seen on 24 Dec, and left for now
 
@@ -4070,6 +4075,9 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   "withdrawal". I recommend "Your next withdrawals go to the new account." Nothing else would change. It is on the page where you tap.
 - **D114. The first word of a name isn't always the first name.** HiCoach greets Tan Wei Ming with "Hi Tan", which is the family name. When a child and the parent who pays are both Tan, the coach of a group class reads "Tan cancelled late,
   and Tan pays S$40." Recommended: the whole name everywhere, except in reviews and on a locked phone, where it stays short for privacy. Other ways: ask each person "What should we call you?", or leave it. It is on the page where you tap.
+- **D115. Two short sentences before somebody books for the first time.** You asked for fewer words on the booking screens on 11 Dec, so this is yours. A new student reads two things late or never. (1) "Lessons are paid with a card issued
+  in Singapore." Today they read that only when they add the card, after signing in and picking a time. It would stand on the booking page and on a lesson link, only for somebody who isn't signed in. (2) "If it can't be held, the lesson is
+  cancelled." A lesson link says "S$80 is held on your card 6 days before the lesson", and not what happens when the card says no. Recommended: both. Other ways: only the first, or neither. Built, waits for your yes: #2012.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
