@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en-SG">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -31,6 +31,8 @@
     which is what `SafeArea` is for.
   -->
   <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <!-- For the start below; the app then sets its own. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -45,8 +47,73 @@
 
   <title>HiCoach</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* The start, until the app has drawn its first screen: the logo on Paper, as on the phones
+       (launch_background.xml). Colours are docs/brand.md's tokens. */
+    #start {
+      --paper: #F6FAF8; --ink: #0B1311; --grey: #5D6B65; --line: #DDE6E1;
+      --emerald500: #09C07A; --emerald600: #009C63; --emerald700: #007D53;
+      position: fixed; inset: 0; z-index: 1; box-sizing: border-box; padding: 24px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+      background: var(--paper); color: var(--grey); font: 16px/24px system-ui, sans-serif; text-align: center;
+    }
+    #start svg { width: 200px; }
+    #start p { margin: 0; max-width: 20em; }
+    #start [hidden] { display: none; }
+    #start-ring {
+      width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%;
+      border: 4px solid var(--line); border-top-color: var(--emerald700); animation: start-turn 1s linear infinite;
+    }
+    @keyframes start-turn { to { transform: rotate(1turn); } }
+    @media (prefers-reduced-motion: reduce) { #start-ring { animation: none; } }
+    #start button {
+      min-height: 48px; padding: 0 24px; border: 0; border-radius: 13px; cursor: pointer;
+      background: var(--emerald500); color: var(--ink); font: 600 16px/24px system-ui, sans-serif;
+    }
+    #start button:active { background: var(--emerald600); }
+    #start button:focus-visible { outline: 2px solid var(--emerald700); outline-offset: 2px; }
+  </style>
 </head>
 <body>
+  <div id="start">
+    <svg viewBox="22 14 466 68" role="img" aria-label="HiCoach">
+      <g fill="#09C07A"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g>
+      <!-- "HiCoach" in Sora 700, as an outline: the font isn't here yet. -->
+      <path fill="#0B1311" transform="translate(133.3 79) scale(.8333)" d="M55.4 0V-73H71.8V0ZM8.2 0V-73H24.6V0ZM21.7 -29.5V-43.9H58.3V-29.5ZM86.9 0V-54.8H102.9V0ZM79.6 -43V-54.8H102.9V-43ZM93.1 -60.2Q88.6 -60.2 86.4 -62.6Q84.3 -64.9 84.3 -68.5Q84.3 -72.2 86.4 -74.6Q88.6 -76.9 93.1 -76.9Q97.6 -76.9 99.8 -74.6Q101.9 -72.2 101.9 -68.5Q101.9 -64.9 99.8 -62.6Q97.6 -60.2 93.1 -60.2ZM149.1 1.9Q139.2 1.9 132.1 -1.5Q125 -5 120.5 -10.7Q116 -16.3 113.8 -22.9Q111.7 -29.4 111.7 -35.6V-37.8Q111.7 -44.6 113.9 -51.2Q116.1 -57.9 120.7 -63.3Q125.2 -68.7 132.2 -72Q139.1 -75.2 148.6 -75.2Q158.5 -75.2 166.1 -71.5Q173.7 -67.8 178.2 -61.2Q182.8 -54.7 183.6 -45.9H167.1Q166.4 -50.3 163.9 -53.4Q161.4 -56.5 157.4 -58.2Q153.5 -59.9 148.6 -59.9Q143.7 -59.9 139.9 -58.2Q136.1 -56.5 133.6 -53.4Q131 -50.3 129.7 -46.1Q128.3 -41.8 128.3 -36.6Q128.3 -31.5 129.7 -27.2Q131 -23 133.7 -19.9Q136.3 -16.7 140.2 -15.1Q144.1 -13.4 149.1 -13.4Q156.7 -13.4 162 -17.1Q167.2 -20.8 168.3 -27.3H184.7Q183.8 -19.3 179.4 -12.7Q174.9 -6 167.2 -2Q159.6 1.9 149.1 1.9ZM218.4 1.9Q211.2 1.9 205.6 -0.3Q200 -2.6 196.2 -6.5Q192.3 -10.4 190.3 -15.4Q188.3 -20.5 188.3 -26.1V-28.4Q188.3 -34.1 190.4 -39.2Q192.4 -44.4 196.4 -48.3Q200.3 -52.2 205.9 -54.5Q211.5 -56.7 218.4 -56.7Q225.5 -56.7 231.1 -54.5Q236.6 -52.2 240.5 -48.3Q244.4 -44.4 246.5 -39.2Q248.6 -34.1 248.6 -28.4V-26.1Q248.6 -20.5 246.6 -15.4Q244.6 -10.4 240.8 -6.5Q236.9 -2.6 231.3 -0.3Q225.7 1.9 218.4 1.9ZM218.4 -11.6Q223.1 -11.6 226.2 -13.6Q229.3 -15.6 231 -19.2Q232.6 -22.8 232.6 -27.2Q232.6 -31.9 230.9 -35.5Q229.2 -39 226.1 -41.1Q222.9 -43.2 218.4 -43.2Q214 -43.2 210.8 -41.1Q207.6 -39 206 -35.5Q204.3 -31.9 204.3 -27.2Q204.3 -22.8 205.9 -19.2Q207.5 -15.6 210.7 -13.6Q213.9 -11.6 218.4 -11.6ZM289.9 0V-16.2H287.2V-33.8Q287.2 -38 285.2 -40.1Q283.2 -42.2 278.8 -42.2Q276.6 -42.2 273 -42.1Q269.4 -42 265.6 -41.8Q261.8 -41.6 258.7 -41.4V-54.9Q261 -55.1 264.1 -55.3Q267.2 -55.5 270.5 -55.6Q273.8 -55.7 276.7 -55.7Q285.1 -55.7 290.9 -53.3Q296.6 -50.9 299.6 -46.1Q302.6 -41.2 302.6 -33.6V0ZM272.4 1.4Q266.5 1.4 262.1 -0.7Q257.6 -2.8 255.1 -6.8Q252.6 -10.7 252.6 -16.2Q252.6 -22.2 255.7 -26.1Q258.8 -29.9 264.4 -31.8Q270 -33.6 277.3 -33.6H289V-24.7H277.2Q273 -24.7 270.8 -22.7Q268.5 -20.6 268.5 -17.1Q268.5 -13.8 270.8 -11.8Q273 -9.7 277.2 -9.7Q279.9 -9.7 282 -10.7Q284.2 -11.6 285.6 -13.9Q287 -16.2 287.2 -20.3L291 -16.3Q290.5 -10.6 288.2 -6.7Q286 -2.8 282.1 -0.7Q278.1 1.4 272.4 1.4ZM337.8 1.9Q330.7 1.9 325.4 -0.5Q320.2 -2.8 316.7 -6.8Q313.2 -10.8 311.5 -15.9Q309.8 -20.9 309.8 -26.3V-28.2Q309.8 -33.8 311.6 -39Q313.4 -44.1 316.9 -48.1Q320.4 -52.1 325.6 -54.4Q330.9 -56.7 337.7 -56.7Q345.1 -56.7 350.8 -53.9Q356.5 -51 359.9 -45.9Q363.3 -40.8 363.7 -34.2H348Q347.6 -37.9 345 -40.5Q342.5 -43 337.7 -43Q333.7 -43 331 -41Q328.4 -39 327.1 -35.5Q325.8 -32 325.8 -27.2Q325.8 -22.8 327 -19.2Q328.2 -15.7 330.9 -13.8Q333.5 -11.8 337.8 -11.8Q341 -11.8 343.2 -13Q345.5 -14.1 346.9 -16.1Q348.2 -18.2 348.5 -20.9H364.1Q363.8 -14.1 360.3 -9Q356.8 -3.8 351 -1Q345.2 1.9 337.8 1.9ZM371.3 0V-73H387.3V-30.9H384.9Q384.9 -39.2 387 -44.9Q389.1 -50.6 393.2 -53.5Q397.3 -56.5 403.5 -56.5H404.2Q413.3 -56.5 418.1 -50Q422.9 -43.6 422.9 -31.2V0H406.9V-32.2Q406.9 -36.7 404.2 -39.5Q401.6 -42.2 397.3 -42.2Q392.8 -42.2 390.1 -39.3Q387.3 -36.4 387.3 -31.6V0Z"/>
+    </svg>
+    <div id="start-ring" role="status" aria-label="Loading"></div>
+    <p id="start-line" role="status"></p>
+    <button id="start-again" type="button" hidden>Try again</button>
+  </div>
+  <script>
+    // Several megabytes come before the app can draw: half a minute on a weak signal. When a file doesn't arrive,
+    // nothing more happens by itself, so the page says so.
+    (function () {
+      var start = document.getElementById("start"), line = document.getElementById("start-line");
+      var again = document.getElementById("start-again");
+      var slow = setTimeout(function () {
+        line.textContent = "Still trying to reach HiCoach. Your signal may be weak.";
+      }, 5000);
+      function failed(event) {
+        // A script of ours that didn't come, or the drawing engine that didn't. Not Google's, nor an error inside the app.
+        if (event.type === "error" && !(event.target.src || "").startsWith(location.origin)) return;
+        clearTimeout(slow);
+        document.getElementById("start-ring").hidden = true;
+        line.textContent = "Couldn't open HiCoach. Check your connection and try again.";
+        again.hidden = false;
+      }
+      again.addEventListener("click", function () { location.reload(); });
+      addEventListener("error", failed, true);
+      addEventListener("unhandledrejection", failed);
+      addEventListener("flutter-first-frame", function () {
+        clearTimeout(slow);
+        removeEventListener("error", failed, true);
+        removeEventListener("unhandledrejection", failed);
+        start.remove();
+      }, { once: true });
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
