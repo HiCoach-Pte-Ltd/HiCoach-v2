@@ -416,8 +416,7 @@ module Oracle
     off_at = p.coach_profile.removed_at
     return got if off_at.nil? || off_at > now - 75.minutes || p.card_disputes.any? || @outage_ends > now - 1.hour || total.zero?
 
-    # One that came back only after the removal stays credit, for staff to settle.
-    hours = CreditBatch.where(kept_from_id: p.id, added_at: ..off_at).includes(credit_uses: { lesson: :cancellation }).to_a
+    hours = CreditBatch.where(kept_from_id: p.id).includes(credit_uses: { lesson: :cancellation }).to_a
     return got if hours.flat_map(&:credit_uses).any? { _1.status == "reserved" || _1.updated_at > now - 75.minutes }
 
     left = hours.map do |b|

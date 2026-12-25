@@ -12,6 +12,7 @@ module LateHolidays
     super
     start_story if chance(0.25)
     missed_on_expired_credit
+    remove_a_coach if now.to_date >= @start.to_date + 9 && live_coaches.any? { missed_on_the_last_day(_1).positive? }
     try(:coach_disagree) if chance(0.2)
     try(:decide) if chance(0.2)
     (@stories ||= []).each { |s| tell(s) if chance(0.3) }
@@ -87,10 +88,19 @@ module LateHolidays
   # HiCoach removes the coach with the most of such hours, taught and not (M246). The students disagree about the taught ones
   # first, and once the coach is gone staff decide for every other one of those students.
   def remove_a_coach
-    c = live_coaches.max_by { |x| [ taught_with_one(x).size, came_back_with(x).sum(&:left_minutes), x.id ] } or return
+    return if @gone.value?(:removed)
+
+    c = live_coaches.max_by { |x| [ missed_on_the_last_day(x), taught_with_one(x).size, came_back_with(x).sum(&:left_minutes), x.id ] } or return
     taught_with_one(c).each { |l| call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "Nobody came." }) }
     staff("remove a coach") { Admin::CoachRemovals.remove(c, reason: "Asked", by: @staff, now: now); @gone[c.user_id] = :removed }
     Disagreement.undecided.where(lesson_id: taught_with_one(c, asked: true).map(&:id)).order(:created_at, :id).each_slice(2) { |d, _| for_the_student(d) }
+  end
+
+  # Reports nobody has answered yet, about lessons whose credit runs out today or did: the hour comes back once the coach is gone
+  # (M246, second part).
+  def missed_on_the_last_day(coach)
+    NoShowReport.waiting.joins(lesson: { credit_uses: :credit_batch }).where(lessons: { coach_profile_id: coach.id }, credit_uses: { status: %w[reserved used] })
+                .where(credit_batches: { source: "package", expires_on: ..now.to_date }).distinct.count
   end
 
   def for_the_student(d)
