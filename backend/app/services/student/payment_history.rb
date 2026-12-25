@@ -128,7 +128,7 @@ module Student
       refunds = paid.card_refunds.filter_map do |refund|
         # What HiCoach refunded instead for the bank's enquiry has its own row.
         cents = refund.without_enquiry_cents
-        next if cents.zero?
+        next if cents.zero? || refund.bank_gave_all?
 
         said = if refund.settled_by_hand? then "#{Copy.money(cents)} was settled another way"
         elsif refund.failed? && refund.waits_for_bank? then "#{Copy.money(cents)} #{CardRefund.not_sent([ refund ])}"

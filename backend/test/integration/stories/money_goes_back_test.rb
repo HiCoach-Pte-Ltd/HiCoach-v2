@@ -321,11 +321,16 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
             "Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       assert_equal [ why, false ], staff_read_of_refund
       assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
-      assert_equal "S$80 charged to your card, S$40 couldn't be sent back, S$80 taken back by the bank", student_payment
+      assert_equal "S$80 charged to your card, S$80 taken back by the bank", student_payment
+      rows = Student::PaymentHistory.new(users(:sarah_koh)).months.flat_map(&:rows).map { [ _1.lines.last, _1.amount ] }
+      assert_equal [ "Taken back by your bank", "-S$80" ], rows.first
+      assert_not_includes rows.flatten.join, "couldn't be sent back"
       given = "Your bank gave you back the S$80 you paid, so the S$40 isn't sent as well."
       assert_equal "HiCoach looked into it. #{given}", student_lesson.dig("disagreement", "line")
       other = Disagreements::Page.new(Lesson.find(CardRefund.sole.lesson.id), side: "student", viewer: users(:lisa), now: Time.current).line
       assert_equal "HiCoach looked into it. S$40 couldn't be sent back to Sarah's card.", other, "the other parent"
+      assert_equal "HiCoach looked into it. Sarah's bank gave back the S$80, so the S$40 isn't sent as well. It is off your wallet already.",
+                   coach_lesson.dig("disagreement", "line")
       told = Notification.where(kind: "refund_failed").sole
       assert_equal "Your lesson on Thu 17 Dec, 10:00 am: #{given}", told.body
       books_agree(t("2026-12-17 14:00"))
