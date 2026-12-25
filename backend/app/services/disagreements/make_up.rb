@@ -40,20 +40,21 @@ module Disagreements
                                source: SOURCE, amount_cents: cents, earned_at: @now)
         end
       end
-      tell(lesson, cents)
+      tell(subject, cents)
       @disagreement
     end
 
     private
 
     # A fault here doesn't undo the payment.
-    def tell(lesson, cents)
-      coach = lesson.coach_profile.user
+    def tell(subject, cents)
+      coach = subject.coach_profile.user
       return if Identity::Access.refused_now?(coach)
 
-      Notify.record(user: coach, kind: "lesson_paid_later", lesson: lesson,
-                    data: { made_up: true, starts_at: lesson.starts_at.in_time_zone.iso8601, amount_cents: cents,
-                            learner_name: lesson.learner.name, payer_name: lesson.payer.name })
+      group_class = @disagreement.group_class_place&.group_class
+      Notify.record(user: coach, kind: "lesson_paid_later", lesson: @disagreement.lesson,
+                    data: { made_up: true, starts_at: subject.starts_at.in_time_zone.iso8601, amount_cents: cents,
+                            learner_name: subject.learner.name, payer_name: subject.payer.name, title: group_class&.shown_title }.compact)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { coach_not_told_made_up: "Disagreement #{@disagreement.id}" })
     end

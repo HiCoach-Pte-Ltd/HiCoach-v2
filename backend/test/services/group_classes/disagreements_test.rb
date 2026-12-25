@@ -851,6 +851,9 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
                    [ entry.amount_cents, entry.group_class_place, entry.lesson, Coach::Wallet.new(coach, now: now).title(entry) ]
       assert_equal [ 5000 ], CardRefund.pluck(:amount_cents)
       assert_equal "S$25 was paid to Daniel for this already.", refused { make_up("25") }
+      notice = Notification.where(kind: "lesson_paid_later").sole
+      assert_equal [ coach.user, "HiCoach has paid you" ], [ notice.user, notice.title ]
+      assert_match(/\AToo much was given back for Chloe's place in .+ on .+\. HiCoach has paid you S\$25 for it\.\z/, notice.body)
     end
   end
 
