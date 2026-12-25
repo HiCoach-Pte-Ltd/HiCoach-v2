@@ -158,8 +158,7 @@ module Coach
       end
     end
 
-    # The payer has no card, because it didn't move from the old app or because none was needed until staff made the
-    # lesson longer: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
+    # The payer has no card: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
     # lesson link then.
     def waits_for_card?
       @lesson.lost_hold.nil? && Payments::CardGrace.waits_for_card?(@lesson) && !Series::WeekAsLink.for?(@lesson)

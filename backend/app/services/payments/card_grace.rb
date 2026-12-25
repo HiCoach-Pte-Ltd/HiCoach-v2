@@ -1,7 +1,9 @@
 module Payments
   # Cards that don't transfer (spec, "Cards that don't transfer", Decided): a student moved from the old
   # app whose card didn't move, or who has no Airwallex customer at all (Joshua, 21 Dec 2026), has no
-  # card when a lesson's hold falls due. However long after the move that is (Joshua, M133; it was 2 weeks):
+  # card when a lesson's hold falls due. However long after the move that is (Joshua, M133; it was 2 weeks), and the same
+  # for somebody who joined here and has no card left (M133's second part, waits for Joshua), whose lesson is cancelled
+  # without one just as well:
   #
   # - The lesson isn't cancelled at once: CardHoldsJob already waits for the hold's deadline when there
   #   is no card, and cancels it then (24 hours before, or when free cancellation ends if earlier).
@@ -44,11 +46,8 @@ module Payments
       ends.present? && now < ends
     end
 
-    def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
-
-    # Whether the lesson's payer is asked for a card: they were moved and have none, or have none for a lesson that staff
-    # made longer than its credit.
-    def self.waits_for_card?(lesson) = PlaceHold.card_for(lesson.payer).nil? && (lesson.payer.moved_from_v1? || !MadeLonger.at(lesson).nil?)
+    # Whether the lesson's payer is asked for a card: they have none, and the lesson is cancelled for it (not PlaceHold.left_alone?).
+    def self.waits_for_card?(lesson) = PlaceHold.card_for(lesson.payer).nil? && !PlaceHold.left_alone?(lesson)
 
     # Whether a card that came over from the old app was declined for this lesson in the 2 weeks.
     def self.moved_card_failed?(lesson)
@@ -60,8 +59,8 @@ module Payments
     # Whether a card came over from the old app, and it is still the 2 weeks.
     def self.moved_card?(card, now) = on?(now) && V1Import.exists?(v2_table: "payment_cards", v2_id: card.id)
 
-    # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks a moved
-    # person about each once its hold is due. One that credit pays for in full isn't here.
+    # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks
+    # about each once its hold is due. One that credit pays for in full isn't here.
     # shortcut: every booked lesson is read, fine for the night of the move; don't use it for a page.
     def self.without_card(now)
       cards = Hash.new { |known, payer| known[payer] = PlaceHold.card_for(payer) }
@@ -194,16 +193,15 @@ module Payments
     # it (credit that came since can pay for all of it), and the payer still has no card and was told about the lesson,
     # or was told about another and will be about this one at the next 10 am.
     # Not a lesson that lost its hold: it stays on unless the coach calls it off (LostHold).
-    # One query for the reminders; the payers' cards are read per payer.
+    # One query for the reminders; only the lessons of somebody who was told are read further.
     def self.missing_ids(lessons, now:)
       upcoming = lessons.select { _1.status == "confirmed" && _1.starts_at > now && _1.payer_id }
       return Set.new if upcoming.empty?
 
       told = Notification.where(kind: KIND, user_id: upcoming.map(&:payer_id).uniq).select(:user_id, :lesson_id, :data).group_by(&:user_id)
-      no_card = Hash.new { |known, payer| known[payer] = no_card?(payer) }
       upcoming.select do |lesson|
         notices = told[lesson.payer_id] or next
-        no_card[lesson.payer] && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
+        waits_for_card?(lesson) && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
           (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now)) && LostHold.payment_for(lesson).nil?
       end.to_set(&:id)
     end
