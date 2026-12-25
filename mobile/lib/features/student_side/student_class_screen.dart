@@ -582,7 +582,7 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
   bool _sending = false;
   String? _refusal;
 
-  Future<void> _send(String scope) async {
+  Future<void> _send(String scope, String? shownCost) async {
     if (_sending) return;
     setState(() {
       _sending = true;
@@ -598,7 +598,7 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       final answer = await keepUntilDone(
         context,
         provider,
-        () => groupClass.leave(widget.learner.id, scope),
+        () => groupClass.leave(widget.learner.id, scope, shownCost),
       );
       if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router, page);
@@ -673,7 +673,9 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
             if (_refusal case final refusal?) StudentRefusal(refusal),
             for (final choice in learner.choices)
               OutlinedButton(
-                onPressed: ready ? () => _send(choice.scope) : null,
+                onPressed: ready
+                    ? () => _send(choice.scope, choice.shownCost)
+                    : null,
                 style: dangerButtonStyle(c, ready: ready),
                 child: Text(choice.label, textAlign: TextAlign.center),
               ),
@@ -777,10 +779,8 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         for (final _ in _children) null,
         for (final c in typed) c.year,
       ],
-      if (widget.step.oneWeek.isNotEmpty) ...{
-        'one_week': widget.step.oneWeek,
-        'one_week_class': widget.step.oneWeekClass,
-      },
+      if (widget.step.oneWeek.isNotEmpty) 'one_week': widget.step.oneWeek,
+      'one_week_class': ?widget.step.oneWeekClass,
     };
   }
 

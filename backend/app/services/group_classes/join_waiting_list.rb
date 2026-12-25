@@ -23,6 +23,8 @@ module GroupClasses
       CoachLock.with(@coach) do
         @class.reload
         check
+        # The page was about another week, which has started: its list isn't this one's.
+        refuse("class_closed") if @one_week_class.present? && @one_week_class != @class.id
         refuse("class_list_closed") unless WaitingList.gives?(@class, @now)
 
         there = self.class.in_ids(@class) + WaitingList.waits(@class).pluck(:learner_id)

@@ -974,7 +974,12 @@ class ClassLearner {
       choices = jsonList(
         j,
         'choices',
-        (c) => (scope: jsonString(c, 'scope'), label: jsonString(c, 'label')),
+        (c) => (
+          scope: jsonString(c, 'scope'),
+          label: jsonString(c, 'label'),
+          // Not sent by a server from before 26 Dec 2026.
+          shownCost: c['shown_cost'] as String?,
+        ),
       ),
       keep = jsonString(j, 'keep'),
       line = jsonString(j, 'line');
@@ -993,8 +998,9 @@ class ClassLearner {
   final String? cost;
 
   /// "Yes, cancel the place", or for a weekly class "Just this class" and
-  /// "The entire series"; [scope] goes back as it came.
-  final List<({String scope, String label})> choices;
+  /// "The entire series"; `scope` and `shownCost` go back as they came: when
+  /// what it costs has changed since, nothing is cancelled.
+  final List<({String scope, String label, String? shownCost})> choices;
 
   /// "Keep the place".
   final String keep;
@@ -1055,8 +1061,9 @@ class ClassJoinStep {
   /// as `one_week`, so joining never gives, or costs, more than was read.
   final List<String> oneWeek;
 
-  /// The class [lines] speak of, sent back with [oneWeek]: once it has started,
-  /// the join is refused rather than made for the week after.
+  /// The class [lines] speak of, sent back: once it has started, joining for
+  /// that week only, or its waiting list, is refused rather than made for the
+  /// week after.
   final String? oneWeekClass;
 
   /// "Add to the class", "Join the waiting list".

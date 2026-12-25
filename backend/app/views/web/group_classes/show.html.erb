@@ -56,10 +56,12 @@
       <%= form_with url: "/g/#{@group_class.shared_code}/wait_way", method: :post do %>
         <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
         <%= hidden_field_tag :way, row.other_way, id: nil %>
+        <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
         <button type="submit" class="web-button web-button-secondary"><%= row.other_button %></button>
       <% end %>
       <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
         <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+        <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
         <button type="submit" class="web-button web-button-secondary"><%= row.button %></button>
       <% end %>
     </div>
@@ -231,7 +233,8 @@
       </div>
       <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
         <%= hidden_field_tag :learner_id, learner.id, id: nil %>
-        <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
+        <%= hidden_field_tag :class_id, @group_class.id, id: nil %>
+        <% learner.choices.each do |scope, _| %><%= hidden_field_tag "shown_cost[#{scope}]", learner.shown_cost[scope], id: nil %><% end %>
         <% learner.choices.each do |scope, label| %>
           <button type="submit" name="scope" value="<%= scope %>" class="web-button web-button-danger"><%= label %></button>
         <% end %>

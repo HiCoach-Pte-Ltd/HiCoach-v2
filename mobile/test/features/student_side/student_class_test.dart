@@ -269,7 +269,11 @@ void main() {
     gate.complete();
     await t.pumpAndSettle();
 
-    expect(_sent(app, 'leave'), {'learner_id': _chloe, 'scope': 'this_class'});
+    expect(_sent(app, 'leave'), {
+      'learner_id': _chloe,
+      'scope': 'this_class',
+      'shown_cost': '0',
+    });
     expect(find.text(_cancelled), findsOneWidget);
     expect(_at(app), Routes.studentHome);
     // Home is read again.
@@ -383,11 +387,15 @@ void main() {
                       'Do you want to cancel just this class, or the entire '
                       'series?',
                   'note':
-                      'Just this class is Wed 16 Dec. The entire series is '
-                      'every Wednesday from then on.',
+                      'Just this class is Wed 16 Dec, 8:00 am. The entire '
+                      'series is every Wednesday from then on.',
                   'choices': [
                     {'scope': 'this_class', 'label': 'Just this class'},
-                    {'scope': 'every_week', 'label': 'The entire series'},
+                    {
+                      'scope': 'every_week',
+                      'label': 'The entire series',
+                      'shown_cost': '6000',
+                    },
                   ],
                 }),
               ],
@@ -407,16 +415,20 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text(
-        'Just this class is Wed 16 Dec. The entire series is every Wednesday '
-        'from then on.',
+      find.words(
+        'Just this class is Wed 16 Dec, 8:00 am. The entire series is every '
+        'Wednesday from then on.',
       ),
       findsOneWidget,
     );
     expect(find.text('Just this class'), findsOneWidget);
     await t.tap(find.text('The entire series'));
     await t.pumpAndSettle();
-    expect(_sent(app, 'leave'), {'learner_id': _chloe, 'scope': 'every_week'});
+    expect(_sent(app, 'leave'), {
+      'learner_id': _chloe,
+      'scope': 'every_week',
+      'shown_cost': '6000',
+    });
     expect(
       find.text('The entire series is cancelled. Daniel has been told.'),
       findsOneWidget,
@@ -885,6 +897,7 @@ void main() {
         'myself': false,
         'child_names': ['Chloe', 'Ethan'],
         'child_birth_years': [null, 2025],
+        'one_week_class': _id,
       });
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.words(joined), findsOneWidget);
@@ -946,6 +959,7 @@ void main() {
         'myself': false,
         'child_names': ['Ethan'],
         'child_birth_years': [null],
+        'one_week_class': _id,
       });
       semantics.dispose();
     });
@@ -1536,6 +1550,7 @@ void main() {
           'myself': true,
           'child_names': <Object>[],
           'child_birth_years': <Object>[],
+          'one_week_class': _id,
         });
         expect(find.text('Your place is booked'), findsOneWidget);
       });

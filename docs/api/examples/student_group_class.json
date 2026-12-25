@@ -51,7 +51,7 @@
       "question": "Cancel Chloe's place in this class?",
       "note": null,
       "cost": null,
-      "choices": [ { "scope": "this_class", "label": "Yes, cancel the place" } ],
+      "choices": [ { "scope": "this_class", "label": "Yes, cancel the place", "shown_cost": "0" } ],
       "keep": "Keep the place",
       "line": "You aren't charged for cancelling. Daniel is told."
     }

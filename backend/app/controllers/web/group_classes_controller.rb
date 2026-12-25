@@ -9,6 +9,7 @@ module Web
     limit_open_pages
 
     before_action :find_class
+    before_action :find_shown_class, only: %i[leave wait wait_way stop_waiting], if: :current_user
     before_action -> { ask_for_number(page_path) }
     before_action :turn_away
 
@@ -45,20 +46,21 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/leave {learner_id, scope}: scope this_class, or every_week for a weekly class. This, wait, wait_way
+    # POST /g/:code/leave {learner_id, scope, class_id, shown_cost: {scope => cost}}: scope this_class, or every_week for a
+    # weekly class. Sent again, nothing more is given up or charged, and it says that it is cancelled already. wait, wait_way
     # and stop_waiting sent again say what they said the first time, as in the app (Api::V1::Student::GroupClassesController).
     def leave
       return redirect_to(page_path) unless current_user
 
-      leave = GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current)
-      left = leave.call
-      # What cancelling late costs is on the page itself (Page#late_lines), and so is until when someone
-      # who leaves a class they paid a month of keeps their place (Page#month_lines).
-      flash[:left_notice] = leave.notice(left)
-      redirect_to page_path
+      shown_cost = params[:shown_cost]
+      leave = GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current,
+                                                                  shown_cost: (shown_cost[params[:scope].to_s] if shown_cost.respond_to?(:permit)))
+      say_left(leave, leave.call)
     rescue Requests::Refused => e
       left = leave.given_up
-      left ? flash[:left_notice] = leave.notice(left) : flash[:leave_error] = e.message
+      return say_left(leave, left, already: true) if left
+
+      flash[:leave_error] = e.message
       redirect_to page_path
     end
 
@@ -127,6 +129,15 @@ module Web
       flash[:who_sent] = { "myself" => params[:myself].present?, "children" => ticked, "names" => names, "years" => years }
     end
 
+    # What cancelling late costs is on the class's page itself (Page#late_lines), and so is until when someone who leaves a
+    # class they paid a month of keeps their place (Page#month_lines). The page that opens now can be another week's.
+    def say_left(leave, left, already: false)
+      day = @group_class.starts_at.in_time_zone.to_date.iso8601
+      shown = GroupClasses::Linked.find(params[:code], current_user, week: day, now: Time.current)
+      flash[:left_notice] = leave.notice(left, shown: shown, already: already)
+      redirect_to page_path
+    end
+
     # The bank wants to approve the payment with the student: that page, which then finishes joining.
     def joined(result)
       return redirect_to(page_path) unless result.status == :needs_approval
@@ -149,8 +160,25 @@ module Web
       @group_class = GroupClasses::Linked.find(params[:code], current_user, week: params[:week], now: now)
       return not_found unless @group_class
 
+      find_week
+    end
+
+    def find_week
       series = @group_class.group_class_series
-      @week = @group_class if series && @group_class != series.class_to_show(now)
+      @week = @group_class if series && @group_class != series.class_to_show(Time.current)
+    end
+
+    # A press about a place is about the class the page showed, whatever became of it since: never the next week. A page
+    # from before its forms named the class is opened again, for the person to see which day it is.
+    def find_shown_class
+      shown = GroupClasses::Linked.shown(params[:code], text_param(:class_id))
+      unless shown
+        flash[:leave_error] = Copy.refusal("class_page_old")
+        return redirect_to(page_path)
+      end
+
+      @group_class = shown
+      find_week
     end
 
     # Said when ?week= names a week they have no place in (an email's link, once the place was given up), or one that was

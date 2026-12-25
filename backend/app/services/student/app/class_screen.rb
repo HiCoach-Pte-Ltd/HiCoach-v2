@@ -93,7 +93,7 @@ module Student
 
         @page.my_learners.reject(&:monthly).map do |learner|
           { id: learner.id, name: learner.name, button: learner.button, question: learner.question, note: learner.note, cost: learner.cost,
-            choices: learner.choices.map { |scope, label| { scope: scope, label: label } }, keep: @page.keep_button(learner),
+            choices: learner.choices.map { |scope, label| { scope: scope, label: label, shown_cost: learner.shown_cost[scope] } }, keep: @page.keep_button(learner),
             line: @page.leave_line(learner) }
         end
       end
@@ -138,7 +138,7 @@ module Student
         { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: [ *@page.wait_lines, *paying_with ],
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
-          one_week: [], one_week_class: nil, # only joining the class has these, but the app reads both steps alike
+          one_week: [], one_week_class: @class.id, # the app reads both steps alike; only joining has the first
           button: GroupClasses::Page::WAIT_BUTTON, blocked: (blocked(nil) if @page.owes?) }
       end
 

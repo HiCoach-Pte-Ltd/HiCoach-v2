@@ -273,9 +273,17 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
         .get('$_classes/${key.id}', query: {'week': ?key.week}),
   );
 
-  /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
-  Future<ClassAnswer> leave(String learnerId, String scope) =>
-      _send('$_path/leave', {'learner_id': learnerId, 'scope': scope});
+  /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`),
+  /// at [shownCost], what the class said that costs.
+  Future<ClassAnswer> leave(
+    String learnerId,
+    String scope,
+    String? shownCost,
+  ) => _send('$_path/leave', {
+    'learner_id': learnerId,
+    'scope': scope,
+    'shown_cost': ?shownCost,
+  });
 
   /// Takes [learnerId] off the waiting list.
   Future<ClassAnswer> stopWaiting(String learnerId) =>

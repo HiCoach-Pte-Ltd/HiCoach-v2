@@ -327,7 +327,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     GroupClasses::Cancel.new(coach, series.group_classes.find_by!(starts_at: t("2026-12-23 08:00")), scope: "all_later", reason: "other", now: now).call
     last = page(first.reload, :marcus)
     mine = last.my_learners.sole
-    assert_equal [ "Cancel your place on Wed 16 Dec?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ], [ mine.question, mine.note, mine.choices ]
+    assert_equal [ "Cancel your place on Wed 16 Dec, 8:00 am?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ], [ mine.question, mine.note, mine.choices ]
     assert_equal "Wed 16 Dec is the last class.", page(first, :priya).weekly_line
   end
 
@@ -650,7 +650,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     join(first, :marcus)
     learner = page(first, :marcus).my_learners.sole
     assert_equal [ "Do you want to cancel just this class, or the entire series?",
-                   "Just this class is Wed 16 Dec. The entire series is every Wednesday from then on.",
+                   "Just this class is Wed 16 Dec, 8:00 am. The entire series is every Wednesday from then on.",
                    [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ],
                  [ learner.question, learner.note, learner.choices ]
 
