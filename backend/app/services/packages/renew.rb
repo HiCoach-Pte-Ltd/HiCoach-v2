@@ -26,6 +26,7 @@ module Packages
   #   credit was taken, not used.
   #
   # - Nothing while HiCoach is closed for a short while (Paused): the next hour's run takes it up.
+  # - Nothing while staff have automatic renewal off (RenewalSwitch): the student is told what credit is left (stays_off).
   #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
   # less, and when the coach accepts a request that took some of it (RenewPackageJob);
@@ -50,10 +51,14 @@ module Packages
 
     # What the student hears with an hour left: that it renews (nil), or one of these that stops it.
     SAID_BEFORE = [ nil, "price_changed", "shorter_credit", "no_card" ].freeze
+    # Why nothing renews while staff have it off.
+    OFF = "renewals_off".freeze
 
     # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
-    # still bookable, and its payment not back with the payer's bank (nothing renews then).
+    # still bookable, and its payment not back with the payer's bank (nothing renews then). None while staff have it off.
     def self.switchable?(purchase, now:)
+      return false unless RenewalSwitch.on?
+
       batch = purchase.credit_batch
       purchase.paid? && purchase.renewed_at.nil? && purchase.package.on_sale? && batch.present? &&
         batch.expires_on >= Credits.today(now) && purchase.card_disputes.none?(&:money_taken?)
@@ -110,6 +115,12 @@ module Packages
       end
     end
 
+    # How many packages renew once their credit is used up, if staff have it on (Admin::RenewalSwitchesController).
+    def self.chosen_count(now:)
+      PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).joins(:credit_batch)
+                     .where(credit_batches: { expires_on: Credits.today(now).. }).where.not(id: last_hour(now).select(:package_purchase_id)).count
+    end
+
     # CreditBatch#left_minutes is NOTICE_MINUTES or less, asked of the database.
     def self.last_hour(now)
       CreditBatch.where(expires_on: Credits.today(now)..).where(<<~SQL.squish, NOTICE_MINUTES)
@@ -124,8 +135,8 @@ module Packages
     # the student hears it didn't renew, with a link to buy it: only once Airwallex has cancelled the payment, so what
     # they then buy is never paid twice. Until it has, nothing is said and it is asked again an hour later. One that
     # Airwallex's own message ended first is among those that failed in the last day.
-    # After LIMIT a hold Airwallex wouldn't take is let go in place of tried again. One Airwallex can't be asked about by
-    # then is reported to staff every hour, and stays: whether its money was taken isn't known, so nobody pays again. The
+    # After LIMIT, or once staff turned renewals off, a hold Airwallex wouldn't take is let go in place of tried again.
+    # One Airwallex can't be asked about by then is reported to staff every hour, and stays: whether its money was taken isn't known, so nobody pays again. The
     # student is told once that it is being looked into (tell_waiting).
     def self.cut_short(now:)
       renewals = PackagePurchase.where.not(renewed_from_id: nil).where(created_at: ..(now - 10.minutes))
@@ -154,6 +165,7 @@ module Packages
     # Nothing at all while the student's account, or the coach's, is switched off (Identity::Access):
     # no card is charged, and nobody is told of a renewal that can't happen.
     def call
+      return stays_off unless RenewalSwitch.on?
       return if Paused.on?
 
       batch = @purchase.credit_batch
@@ -170,7 +182,7 @@ module Packages
       if renewal.status == "starting"
         late = renewal.created_at < @now - LIMIT
         # "none": a hold is for no price anybody pressed, so it is let go (Buy.settle).
-        Buy.give_up(renewal, renewal.failure_code || NOT_FINISHED, now: @now, pressed_cents: ("none" if late))
+        Buy.give_up(renewal, renewal.failure_code || NOT_FINISHED, now: @now, pressed_cents: ("none" if late || !RenewalSwitch.on?))
         tell_staff(renewal) if late && !renewal.paid?
       end
       return if renewal.paid? || NOTHING_TO_TELL.include?(renewal.failure_code)
@@ -289,7 +301,9 @@ module Packages
     private
 
     # The checks call makes before anything else, so the line price_now_cents backs is never said where call does nothing.
-    def renewable?(batch)
+    def renewable?(batch) = RenewalSwitch.on? && usable?(batch)
+
+    def usable?(batch)
       return false if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
       # Its credit is gone because the payer's bank took its payment back, not because it was used
       # (Chargeback): no card is charged for another.
@@ -316,12 +330,30 @@ module Packages
       tell("package_renews_soon", price_cents: package.price_cents, reason: reason, **weeks)
     end
 
+    # Staff have renewals off. In its last hour a package that was to renew stops for good, so its buyer is never told this
+    # and charged all the same once it is on again. They are told what credit is left; so is, once, who has an hour left
+    # of a package that didn't renew anyway, as nobody was offered the box.
+    # shortcut: the hourly run looks only at those that were to renew, so one of the others isn't told if its own job is
+    # lost. Widen Renew.sweep if that is seen.
+    def stays_off
+      batch = @purchase.credit_batch
+      return unless @purchase.paid? && @purchase.renewed_at.nil? && usable?(batch) && batch.left_minutes <= NOTICE_MINUTES
+
+      mine = PackagePurchase.where(id: @purchase.id, renewed_at: nil)
+      stopped = mine.where(auto_renew: true)
+      stopped = stopped.or(mine.where(renew_notice_at: nil)) if batch.left_minutes.positive?
+      return if stopped.update_all(auto_renew: false, renew_notice_at: @now, updated_at: @now).zero?
+
+      tell("package_renews_soon", price_cents: package.price_cents, reason: OFF, minutes_left: batch.left_minutes,
+                                  coach_slug: (@purchase.coach_profile.slug if package.on_sale?))
+    end
+
     # The new purchase is made in the same lock, so under_way? never misses it.
     def renew
       reason = renewal = nil
       CoachLock.with(@purchase.coach_profile) do
         @purchase.reload
-        next unless @purchase.auto_renew && @purchase.renewed_at.nil?
+        next unless @purchase.auto_renew && @purchase.renewed_at.nil? && RenewalSwitch.uncached { RenewalSwitch.on? }
 
         @purchase.update!(renewed_at: @now)
         reason = why_not

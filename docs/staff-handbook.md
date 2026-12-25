@@ -95,6 +95,7 @@ the people to ask.
 | Mark whether a class was held, and what a coach told HiCoach about the weather | |
 | Record the refund for a bank's enquiry, or end the enquiry | Read disputes and their evidence |
 | Close HiCoach, and open it again | |
+| Let packages renew by themselves, or stop it | |
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | Make a copy of somebody's data | |
@@ -704,6 +705,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
 | **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
+| **Renewals** | Whether a package renews by itself once its last hour is booked. It starts off. While it is off, nobody is offered it and nothing renews: with an hour of credit left a student is told that, and where to buy the package again. "Turn it on" asks what Airwallex agreed to, and when. | Airwallex's written agreement is needed first, and turn it on only when Joshua asks for it: students' cards are charged from then on. People who approve payouts can press it. The page says how many packages would renew. Packages bought or used up while it was off don't. |
 | **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 

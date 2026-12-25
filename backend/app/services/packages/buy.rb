@@ -68,7 +68,8 @@ module Packages
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
 
-    # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
+    # auto_renew: the student left "Renew automatically" checked (Renew); never kept while staff have it off, as no page
+    # shows the box then. promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
     # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
@@ -78,7 +79,7 @@ module Packages
       @link = link
       @user = user
       @now = now
-      @auto_renew = auto_renew
+      @auto_renew = auto_renew && RenewalSwitch.on?
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
       @have = have_minutes.to_s[/\A\d+\z/]&.to_i

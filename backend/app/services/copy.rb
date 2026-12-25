@@ -304,6 +304,7 @@ module Copy
     "package_stopped_sent_back" => "This payment was stopped because the package was about to renew by itself. It gave you no credit, and it is going back to you in full.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
+    "package_renew_off" => "Packages don't renew automatically at the moment, so nothing was changed.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",

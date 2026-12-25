@@ -55,6 +55,7 @@
           <%= bar_link owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path, on: "unpaid_lessons" %>
           <%= bar_link disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path, on: "disputes" %>
           <%= bar_link disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path, on: "disagreements" %>
+          <%= bar_link "Renewals", admin_renewal_switches_path, on: "renewal_switches" %>
           <%= bar_link "Close HiCoach", admin_pauses_path, on: "pauses" %>
           <%= bar_link failing.zero? ? "Timed work" : "Timed work (#{failing})", admin_timed_work_path, on: "timed_work" %>
           <%= bar_link "Staff", admin_staff_index_path, on: "staff" %>

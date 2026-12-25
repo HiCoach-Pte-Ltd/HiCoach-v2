@@ -28,10 +28,12 @@ module Packages
     # renews now (RenewPackageJob), so shown_cents, what the button said is paid now, has to be what it would take:
     # else nothing is turned on and the refusal says the price (a page read before the credit was used up, or before
     # the price changed). One already on stays as it is, so a second tap asks for no second renewal.
-    # Not while the coach's account is shut: nothing renews then, and SwitchedOff.sweep would turn it off again
-    # within a minute. Returns what the next package takes from the card now, in cents, for notice; or nil.
+    # Not while staff have renewals off (RenewalSwitch), nor while the coach's account is shut: nothing renews then, and
+    # SwitchedOff.sweep would turn it off again within a minute. Returns what the next package takes from the card now, in cents, for notice; or nil.
     # Raises Requests::Refused.
     def self.on(purchase, user, now:, shown_cents:)
+      raise Requests::Refused.new("package_renew_closed", Copy.refusal("package_renew_off")) unless RenewalSwitch.on?
+
       price = Renew.new(purchase, now: now).price_now_cents
       return price if with_renewals(purchase).last.auto_renew
       Identity::Access.check_coach!(purchase.coach_profile)
