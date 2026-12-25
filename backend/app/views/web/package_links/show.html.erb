@@ -65,6 +65,9 @@
       <div class="web-box">
         <%= render "another" if @asking %>
         <% if @page.paynow? %>
+          <% if (bought_lately = @page.bought_lately_line(asking: @asking)) %>
+            <p class="web-money"><%= bought_lately %></p>
+          <% end %>
           <p class="web-money"><%= @page.paynow_renewal_line %></p>
           <%= render "paynow", page: @page %>
         <% end %>
@@ -121,6 +124,9 @@
               <span class="web-hint" id="package-promo-hint"><%= @page.promo_hint %></span>
             </div>
           </details>
+        <% end %>
+        <% if (bought_lately = @page.bought_lately_line(asking: @asking)) %>
+          <p class="web-money"><%= bought_lately %></p>
         <% end %>
         <% if (renews_too = @page.renews_too_line(asking: @asking)) %>
           <p class="web-money"><%= renews_too %></p>

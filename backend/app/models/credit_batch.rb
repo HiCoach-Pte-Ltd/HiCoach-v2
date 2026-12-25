@@ -66,6 +66,11 @@ class CreditBatch < ApplicationRecord
   # The minutes lessons hold or have used.
   def booked_minutes = credit_uses.reject(&:returned?).sum(&:minutes)
 
+  # A lesson the coach hasn't accepted yet holds some of it.
+  def waiting_for_coach?
+    credit_uses.where(status: "reserved").joins(:lesson).exists?(lessons: { status: "waiting_for_coach" })
+  end
+
   # The minutes still free to book with.
   def left_minutes
     [ minutes - taken_minutes, 0 ].max

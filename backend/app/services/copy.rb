@@ -706,7 +706,7 @@ module Copy
   # they have of it in all, in minutes; lessons booked already can take all of it.
   def self.package_just_bought(paid, left:)
     how = paid.renewed_from_id ? "This package just renewed by itself" : "You just bought this package"
-    credit = left.positive? ? "you have #{duration(left)} of it left" : "lessons you have booked use all of its credit"
+    credit = left.positive? ? "you have #{duration(left)} of it left" : lessons_use_all(paid)
     "#{how}, at #{time(paid.paid_at)}, and #{credit}. Are you sure you want to buy another? Nothing has been taken."
   end
 
@@ -721,11 +721,17 @@ module Copy
   def self.package_have_some(left, now:) = "#{package_left(left, now: now)} Nothing has been taken."
 
   # The same question from a page opened before they paid, when lessons use all of that credit. paid: the newest purchase.
-  def self.package_all_booked(paid, now:)
+  def self.package_all_booked(paid, now:) = "#{package_booked_up(paid, now: now)} Nothing has been taken."
+
+  # That, as the package's page says it.
+  def self.package_booked_up(paid, now:)
     how = paid.renewed_from_id ? "This package renewed by itself" : "You bought this package"
     at = paid.paid_at.in_time_zone
-    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and lessons you have booked use all of its credit. Nothing has been taken."
+    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and #{lessons_use_all(paid)}."
   end
+
+  # Of a package with none left: lessons hold all of it, booked, or asked for while the coach hasn't answered.
+  def self.lessons_use_all(paid) = "lessons you have booked#{" or asked for" if paid.credit_batch&.waiting_for_coach?} use all of its credit"
 
   # "9:20 am", Singapore time.
   def self.time(time)
