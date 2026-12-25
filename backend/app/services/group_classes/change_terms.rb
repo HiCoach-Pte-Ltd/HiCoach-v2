@@ -85,7 +85,7 @@ module GroupClasses
     def lines(off, before, lower_from)
       new = [ (@series.price_line(lower_from, @series.rates, before) if lower_from), @series.change_line ].compact
       new = [ "Nothing changes: the price and the place stay as they are." ] if new.empty?
-      [ (off_line(off) if off), *new, *@series.held_lines(weeks, but: true) { |date| before if lower_from && date < lower_from } ].compact
+      [ (OFF_LINE if off), *new, *@series.held_lines(weeks, but: true) { |date| before if lower_from && date < lower_from } ].compact
     end
 
     # Once each, whoever pays, however many children they have in it. first: the day of the first class it changes; someone
@@ -114,13 +114,15 @@ module GroupClasses
       moved = made.select { |week| PLACE.any? { week.saved_change_to_attribute?(_1) } }
       seats = @series.members.confirmed.select { _1.there_on?(first) } + GroupClassPlace.confirmed.where(group_class: moved).to_a
       rates_on = made.to_h { [ _1.starts_at.in_time_zone.to_date, _1.rates ] }
-      lines = [ (off_line(off) if off), @series.place_line || "The place stays as it is.",
+      lines = [ (OFF_LINE if off), @series.place_line || "The place stays as it is.",
                 *@series.held_lines(made, but: true) { rates_on[_1] } ].compact
       OtherParents.tell_of_class("place", @group_class, seats.uniq(&:learner_id).map { OtherParents.place(@group_class, learner: _1.learner, payer: _1.payer) },
                                  told: payers, lines: lines, called_off: @series.place_line.nil? || nil)
     end
 
-    def off_line(off) = "The change from #{Copy.day(@series.first_class_from(off))} we told you about is off."
+    # Without its day: the first class of the change can be another one by now, when a week was cancelled since.
+    OFF_LINE = "The change we told you about is off.".freeze
+    private_constant :OFF_LINE
 
     def planned
       %i[next_on next_rates next_location_name next_place_id next_location_detail].index_with { @series.public_send(_1) }.compact

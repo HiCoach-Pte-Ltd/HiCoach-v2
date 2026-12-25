@@ -55,8 +55,12 @@ class GroupClassSeries < ApplicationRecord
     terms
   end
 
-  # The first class that a change from that date is for.
-  def first_class_from(date) = [ date, starts_on ].max.then { |day| (day..(day + 6)).find { _1.cwday == weekday } }
+  # The first class that a change from that date is for: not a week that was cancelled or that the coach is away in, so nobody
+  # is given a day with no class.
+  def first_class_from(date)
+    first = [ date, starts_on ].max.then { |day| (day..(day + 6)).find { _1.cwday == weekday } }
+    first.step(first + Holidays::LONGEST + 1.week, 7).find { !off_on?(_1) } || first
+  end
 
   # "each student pays S$60 with 1 in the class or S$50 with 2", by class size as on the class's page.
   def price_words(by_size)
@@ -151,6 +155,12 @@ class GroupClassSeries < ApplicationRecord
 
   # The coach's holiday that this week's class falls in, or nil.
   def coach_away_on(date) = CoachHoliday.overlapping(coach_profile_id, starts_at_on(date), starts_at_on(date) + duration_minutes.minutes)
+
+  # Whether that week has no class. A week made already says so itself; one not made yet is skipped while the coach is away.
+  def off_on?(date)
+    made = group_classes.where(starts_at: date.in_time_zone.all_day).pluck(:status)
+    made.any? ? made.exclude?("open") : coach_away_on(date).present?
+  end
 
   # The week's class a student opening the link sees: the next one to come, or the last one made.
   def class_to_show(now)

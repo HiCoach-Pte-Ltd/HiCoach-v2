@@ -49,6 +49,19 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal [ 6000, 6000, 6000, 7000 ], prices
   end
 
+  # The first day is Wed 30 Dec, which Daniel is away on; Wed 6 Jan he cancelled.
+  test "a change names the first day there is a class, not a week the coach is away in or cancelled" do
+    @series.group_classes.order(:starts_at).third.destroy!
+    CoachHoliday.create!(coach_profile: coach, starts_on: "2026-12-28", ends_on: "2027-01-01")
+    change(rates: rates(7000, 7000))
+    assert_match(/\AFrom Wed 6 Jan each student pays S\$70\. Until then/, lines.sole)
+
+    @series.group_classes.order(:starts_at).last.update!(status: "cancelled", cancelled_reason: "coach", cancelled_at: now)
+    assert_match(/\AFrom Wed 13 Jan each student pays S\$70\. Until then/, @series.reload.change_line)
+    change(rates: rates(6000, 5000))
+    assert_equal "The change we told you about is off.", lines.first
+  end
+
   test "a lower price is for the next class nobody's money is held for" do
     place = @first.places.first
     CardPayment.create!(group_class_place: place, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 6000, status: "held")
@@ -75,7 +88,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     change(at: later, rates: rates(6000, 5000))
 
     assert_equal [ 6000, 6000, 7000, 6000 ], prices
-    assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are.", HELD ], lines
+    assert_equal [ "The change we told you about is off.", "Nothing changes: the price and the place stay as they are.", HELD ], lines
     page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
     assert_equal "This price is for Wed 30 Dec only: it is the one it had when money was held for it. " \
                  "On other Wednesdays each student pays S$60 with 1 in the class or S$50 with 2.", page.(third)
@@ -104,7 +117,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     kallang, bishan = "Kallang Tennis Centre", "Bishan Sports Hall"
     change(at: later, location_name: kallang)
     assert_equal [ kallang, kallang, bishan, kallang ], places
-    assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are.", "But #{kept}" ], lines
+    assert_equal [ "The change we told you about is off.", "Nothing changes: the price and the place stay as they are.", "But #{kept}" ], lines
     assert_equal "Clinic with Daniel: the change is off", Emails::Urgent.message(told.last).subject
     page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
     assert_equal "This place is for Wed 30 Dec only: it is the one it had when money was held for it. On other Wednesdays the class is at #{kallang}.", page.(third)
@@ -132,7 +145,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
 
     assert_equal [ 6000, 6000, 7000, 6000 ], prices
     planned = "From Wed 13 Jan each student pays S$75. Until then each student pays S$60 with 1 in the class or S$50 with 2."
-    assert_equal [ "The change from Wed 30 Dec we told you about is off.", planned, HELD ], lines
+    assert_equal [ "The change we told you about is off.", planned, HELD ], lines
     assert_equal "This price is for Wed 30 Dec only: it is the one it had when money was held for it. #{planned}",
                  GroupClasses::Page.new(third.reload, users(:lisa), now: later).change_line
   end
@@ -142,7 +155,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     change(at: t("2026-12-25 09:00"), rates: rates(4000, 4000))
 
     assert_equal [ 6000, 6000, 7000, 4000 ], prices
-    assert_equal [ "The change from Wed 30 Dec we told you about is off.",
+    assert_equal [ "The change we told you about is off.",
                    "From Wed 6 Jan each student pays S$40. Until then each student pays S$60 with 1 in the class or S$50 with 2.", HELD ], lines
   end
 
@@ -213,7 +226,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     day_later = t("2026-12-13 09:00")
     [ 7500, 4000, 6000 ].each { |price| assert_empty(told_tom { change(at: day_later, location_name: "Bishan Sports Hall", rates: rates(price, 4000)) }) }
     assert_equal [ [ "Chloe's class: the change is off",
-                     "#{has} The change from Wed 30 Dec we told you about is off. The place stays as it is." ] ],
+                     "#{has} The change we told you about is off. The place stays as it is." ] ],
                  told_tom { change(location_name: "Kallang Tennis Centre") }
   end
 
@@ -265,7 +278,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     change(rates: rates(6000, 5000))
 
     assert_equal [ 6000 ] * 4, prices
-    assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are." ], lines
+    assert_equal [ "The change we told you about is off.", "Nothing changes: the price and the place stay as they are." ], lines
     assert_no_difference(-> { told.count }) { change(rates: rates(6000, 5000)) }
   end
 
