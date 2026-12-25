@@ -21,7 +21,7 @@ Decided 7 Dec 2026: everything in the spec is built before cutover, except what 
 
 **In short.** Nearly everything in the spec is built and tested. Every change that Joshua said yes to is in, but two that need something more
 of his: P54 (#1550) three details, and Q20 (#1558) his bookkeeper. In the night of 25 Dec he said yes to #1963, #1990, #1995, #1997, #2000, #2006 and #2033,
-of which #1963, #2006 and #2033 are in and the rest are being put in. Seven finished changes wait for a yes of his: #2012, #2028, #2044, #2046, #2058, #2059 and #2067. #2057 is built and being repaired. The order is in the newest hand-over, `docs/handover/2026-12-25-build-loop-handover.md`, section 4.
+and all are in. Seven finished changes wait for a yes of his: #2012, #2028, #2044, #2046, #2058, #2059 and #2067. #2057 is built and being repaired. The order is in the newest hand-over, `docs/handover/2026-12-25-build-loop-handover.md`, section 4.
 
 No one uses v2 yet, and no try of the app on a real phone is recorded. What is left is mostly trying it for real, the live server, the move
 from the old app, and Joshua's answers.
@@ -229,8 +229,7 @@ Each line was held against the code on 24 Dec 2026. Those about credit and class
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
   again every minute, and no card is held or charged for it.
-- Nothing in the admin panel pays back or ends one student's unused credit: a question below. #2000, a draft,
-  lets a person give it up when they close their account. Money for a class place can't be given
+- Nothing in the admin panel pays back or ends one student's unused credit. A person gives it up when they close their account (#2000). Money for a class place can't be given
   back there once the 48 hours are over, as a lesson's can.
 - Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
@@ -544,16 +543,17 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
   148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
   149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
-  150. D101 to D124: twenty-four more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
+  150. D101 to D127: twenty-seven more small things, seen on 25 and 26 Dec. #2033, codes and notices while Airwallex is silent: **Answered on 25 Dec 2026: Yes.**
   151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
   152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
-  153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. **Answered on 25 Dec 2026: Yes, #2000, being put in.**
-  154. M264: should a student read the coach's weather rule before booking? Recommended: only when the coach chose "Whole lesson". **Answered on 25 Dec 2026: Yes, only then, #1995, being put in.**
+  153. M60, again (money): a student with unused credit wants to close their account: may they give the credit up? Apple's rule is that nobody should have to write to anybody to delete an account. Recommended: yes, by typing a word; nothing is paid back, and the coach gets what he would get if the credit had expired unused. **Answered on 25 Dec 2026: Yes, #2000, and it is in.**
+  154. M264: should a student read the coach's weather rule before booking? Recommended: only when the coach chose "Whole lesson". **Answered on 25 Dec 2026: Yes, only then, #1995, and it is in.**
   155. Q94: eight more small changes to his message before the move? Recommended: yes, all eight.
   156. Q95: could coaches connect a Google or other calendar in the old app? No recommendation: only he can say.
   157. M265 (money): staff send back too much for a place in a group class: does HiCoach make it up to the coach? Recommended: yes, as for a lesson (M140). **Answered on 25 Dec 2026: Yes, #2006.**
   158. M267 (money): may somebody who approves payouts take "Settled" back when it was the wrong line? Recommended: yes. Built, waits for his yes: #2046.
   159. M268 (money): staff mark the wrong person as paid, or the wrong class as held: what do they do? Recommended: tell him the same day; the handbook says so (#2046).
+  160. M269 (money): does "Approve and send" send a failed payout again to a bank account that the coach hasn't changed? Recommended: no, it waits; "Send again now" stays. Not built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
