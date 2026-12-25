@@ -129,6 +129,9 @@ class CardDispute < ApplicationRecord
 
   def needs_answer? = status == "REQUIRES_RESPONSE"
 
+  # Airwallex still waits for an answer, but its day is over: the bank decides without one. It stays open, and in the menu's number, until Airwallex says how it ended.
+  def answer_missed? = needs_answer? && respond_by.present? && respond_by.past?
+
   # An enquiry (RFI, PRE_CHARGEBACK) nobody answered in time isn't over: Airwallex says the bank will most probably go on
   # and take the money. Staff can end one (ended_by_hand?).
   def over? = ENDED_STATUSES.include?(status) || (status == "EXPIRED" && TAKEN_STAGES.include?(stage)) || ended_by_hand?
@@ -164,7 +167,11 @@ class CardDispute < ApplicationRecord
   # Where it stands, in words, for HiCoach's staff.
   def standing
     case status
-    when "REQUIRES_RESPONSE" then stage == "RFI" ? "The bank is asking for information" : "Needs HiCoach's answer"
+    when "REQUIRES_RESPONSE"
+      if answer_missed? then "HiCoach didn't answer in time"
+      elsif stage == "RFI" then "The bank is asking for information"
+      else "Needs HiCoach's answer"
+      end
     when "CHALLENGED" then ended_by_hand? ? "Answered" : "Answered, waiting for the bank"
     when "PENDING_CLOSURE" then "Airwallex is reviewing it"
     when "PENDING_DECISION" then "The card network is deciding"
