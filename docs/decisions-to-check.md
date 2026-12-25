@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, un
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, Q86 and D110 to D112 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, Q86 and D110 to D113 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -144,6 +144,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Q80 | Somebody from the old app has no name and no WhatsApp number yet. Which is asked first? | The name first, as built |
 | D111 | "Accept" on a lesson card in a chat opens the lesson, where it is pressed once more | Leave it |
 | D112 | Staff type a refund of the old app far above the lesson's price. Ask first? | Yes, ask |
+| D113 | "Your next payouts go to the new account." Say "withdrawals", as the rest of the coach app does? | Yes |
 
 **Matters of taste.** Write only the numbers you want changed.
 
@@ -3767,6 +3768,14 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   everywhere, so a second press doesn't send a second email. HiCoach can't see whether a browser is still signed in, so somebody who has signed out by themself since can still get one. The words are mine too.
 - **S621. When staff settle a refund by hand and write more than was left of it** (#1960). Part of it may have gone back already, when HiCoach accepted the bank's enquiry. The higher sum is accepted, and the student reads
   the sum that staff wrote. The box asks staff to leave out what was already refunded.
+- **S622. One name for one thing in the coach app** (#1961, #1964, #1970). A coach's own money is a "withdrawal", not a "payout" (D113 is the one sentence left). A lesson every week is a "weekly lesson", not a
+  "series". Settings says "Distance charge", as the prices do, not "Distance surcharges".
+- **S623. Why time you were paid for counts as lost** (#1969). When weather stops a lesson the coach is paid in full, and Earnings counts the rest of the lesson as lost, because the coach teaches it again for no new pay.
+  Both screens now say so. The sums are the same.
+- **S624. A new coach's steps** (#1971). The order is sport, rate, weekly hours, photo and video, inviting students: the photo came before the rate. Home names the same first step twice, not two different ones. A step
+  the coach skips isn't offered again until the app is opened again, and "See all steps" shows them all.
+- **S625. A coach without a video can finish** (#1971). The photo is enough. The step says "Photo added. You can add a video at any time."
+- **S626. The days in a row of boxes, with large text** (#1972). They all have one text size. The first day of a new month, "1 Jan", is still smaller.
 
 ### Seen on 24 Dec, and left for now
 
@@ -4008,6 +4017,8 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   before that. Recommended: leave it, so that she sees the price before she says yes.
 - **D112. "Given back" with a sum far above the lesson's price.** Staff gave S$80 back in Stripe and type 800 by mistake. HiCoach writes down S$800. No money moves, but the lesson's page is wrong until somebody presses "Not given back after all".
   Recommended: HiCoach asks first when the sum is far above the price.
+- **D113. "Your next payouts go to the new account."** The coach reads this before replacing their bank account. You decided the sentence on 9 Dec. Since #1961 everything else a coach reads about their own money says
+  "withdrawal". I recommend "Your next withdrawals go to the new account." Nothing else would change. This one isn't on the page where you tap yet.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
