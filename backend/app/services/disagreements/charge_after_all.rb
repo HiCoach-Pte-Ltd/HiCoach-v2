@@ -113,25 +113,22 @@ module Disagreements
     # shortcut: a few small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       @as_charged ||= begin
-        # Read as booked again, never saved: called off, it has no trip, and money whose distance charge went back to the card
-        # would seem to pay for all of it.
-        lesson = Lesson.find(@lesson.id).tap { _1.status = "confirmed" if _1.status == "cancelled" }
-        uses = lesson.credit_uses
-        kept = (uses.reject(&:returned?) + Credits::Settle.back_with(uses, Credits::Settle.kept(lesson), now: @now)).map { [ _1.credit_batch, _1.minutes ] }
-        open = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: @now).to_a
-        paid = Payments::TakenEarly.comes_back(lesson, now: @now)
-        wanted = paid ? Payments::TakenEarly.credit_beside(paid, lesson, now: @now) : Credits::Settle.wanted_minutes(lesson)
+        uses = @lesson.credit_uses
+        kept = (uses.reject(&:returned?) + Credits::Settle.back_with(uses, Credits::Settle.kept(@lesson), now: @now)).map { [ _1.credit_batch, _1.minutes ] }
+        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).to_a
+        paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
+        wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)
         # Freed for this lesson once it is booked again (TakenEarly.take_back). Here only as it is read, never saved.
-        freed = Payments::TakenEarly.credit_instead(lesson, now: @now)
+        freed = Payments::TakenEarly.credit_instead(@lesson, now: @now)
         open.each { _1.lesson_id = nil if _1 == freed }
         own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
-        shares = kept + Credits::Settle.shares(lesson, others, wanted - kept.sum(&:last))
+        shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
         @its_payment = paid if shares.sum(&:last) >= wanted
         shares += own.map { [ _1, _1.left_minutes ] } unless @its_payment
         early = shares.filter_map do |batch, minutes|
-          Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == lesson.id
+          Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
         end
-        Lessons::Payment.new(lesson, now: @now, credit: shares.sum(&:last), early: early)
+        Lessons::Payment.new(@lesson, now: @now, credit: shares.sum(&:last), early: early)
       end
     end
   end

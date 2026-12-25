@@ -289,7 +289,17 @@ module Payments
 
     # The money that pays for this lesson again once it is booked again (take_back), or nil. Both parts of a lesson can
     # have been taken early: the first is its credit (split) and the second its payment.
-    def self.comes_back(lesson, now:) = still_credit(lesson).find { enough_again?(_1, lesson, now: now) }
+    def self.comes_back(lesson, now:)
+      booked = booked_again(lesson)
+      still_credit(lesson).find { enough_again?(_1, booked, now: now) }
+    end
+
+    # The lesson as it is once it is booked again, never saved. Called off, it has no trip, and money whose distance charge
+    # went back to the card would seem to pay for all of it.
+    def self.booked_again(lesson)
+      lesson.status == "cancelled" ? Lesson.find(lesson.id).tap { _1.status = "confirmed" } : lesson
+    end
+    private_class_method :booked_again
 
     # Whether such money still pays for all it paid for. Other credit the lesson has set aside since doesn't count: it goes
     # back to the payer once this money is the lesson's again.
@@ -303,7 +313,8 @@ module Payments
     # The credit that pays for the lesson booked again in place of the money: its distance charge has gone back to the card,
     # and the lesson has a trip again. It pays as any credit does (split), and the card pays for the distance. Or nil.
     def self.credit_instead(lesson, now:)
-      payment = still_credit(lesson).find { _1.left_over_payment&.card_refund_id && too_little?(_1, lesson, now: now) }
+      booked = booked_again(lesson)
+      payment = still_credit(lesson).find { _1.left_over_payment&.card_refund_id && too_little?(_1, booked, now: now) }
       PackagePurchase.find_by!(card_payment_id: payment.id).credit_batch if payment
     end
 
