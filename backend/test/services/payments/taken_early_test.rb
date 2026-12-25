@@ -2420,6 +2420,16 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 0, [ 1000 ] ], [ other.reload.reserved_credit_minutes, @bank.captured.map(&:last) ]
   end
 
+  test "charged after all with an hour of other credit since: that hour or the early money's pays for the lesson, and the card is asked for the trip" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    charge_after_all(says: "S$90") do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    end
+    assert_equal [ "completed", [ 1000 ], 60, false ],
+                 [ lesson.status, @bank.captured.map(&:last), CreditUse.where(lesson: lesson, status: "used").sum(:minutes), UnpaidCharge.exists?(lesson: lesson) ]
+  end
+
   # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.
   def half_by_credit(**attributes)
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2027-06-30")
