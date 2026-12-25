@@ -21,8 +21,7 @@ module Admin
       @decided_count = Disagreement.where.not(decided_at: nil).count
       decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
       @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
-      # For lessons only: a place in a class has nothing to make up from here (M140).
-      @came_off = Disagreements::MakeUp.came_off(@decided.filter_map(&:lesson_id))
+      @came_off = Disagreements::MakeUp.came_off(@decided)
       @failed = CardRefund.waiting_for_staff.includes(:left_over_payment, disagreement: :lesson, class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                                       package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
                                                       card_payment: { left_over_payment: {}, card_disputes: :coach_earnings,
@@ -77,7 +76,7 @@ module Admin
       disagreement = Disagreement.find(params[:id])
       Disagreements::MakeUp.new(disagreement, by: current_staff, now: Time.current).call(amount: text_param(:amount), reason: text_param(:reason))
       redirect_to admin_disagreements_path(anchor: "decided"),
-                  notice: "HiCoach paid #{Copy.money(disagreement.made_up_cents)} into #{disagreement.lesson.coach_profile.user.name}'s wallet."
+                  notice: "HiCoach paid #{Copy.money(disagreement.made_up_cents)} into #{disagreement.subject.coach_profile.user.name}'s wallet."
     rescue Refused => e
       show_again(e.message, field: e.field)
     end
