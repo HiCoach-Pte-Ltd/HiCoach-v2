@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 
 // Another time for a skipped week (piece A9, 4), opened from its card on
 // Lessons, on the API's example answers (docs/api/examples/
@@ -158,7 +159,7 @@ void main() {
       'Note for Daniel (optional)',
       'Back to your lessons',
     ]) {
-      expect(find.text(words), findsOneWidget, reason: words);
+      expect(find.words(words), findsOneWidget, reason: words);
     }
     expect(
       _top(t, find.text('Suggested')),

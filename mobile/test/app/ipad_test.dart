@@ -13,6 +13,7 @@ import '../support/coach_screens.dart';
 import '../support/fake_api.dart';
 import '../support/parse_example.dart';
 import '../support/student_screens.dart';
+import '../support/find_words.dart';
 
 /// An 11-inch iPad either way up, and half of it beside another app.
 const _upright = Size(820, 1180);
@@ -42,7 +43,7 @@ Future<void> _turn(WidgetTester t, Size to) async {
 
 int _lines(WidgetTester t, String text) {
   final words = t.renderObject<RenderParagraph>(
-    find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    find.descendant(of: find.words(text), matching: find.byType(RichText)),
   );
   return {
     for (final box in words.getBoxesForSelection(

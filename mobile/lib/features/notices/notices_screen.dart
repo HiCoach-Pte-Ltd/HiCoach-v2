@@ -5,6 +5,7 @@ import '../../app/push_opening.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -212,7 +213,7 @@ class _NoticeRow extends StatelessWidget {
                         ],
                       ),
                     HcWholeWords(
-                      notice.body,
+                      SgFormat.wholeTimes(notice.body),
                       style: HiCoachText.label.copyWith(
                         color: unread ? c.ink : c.grey,
                       ),

@@ -155,7 +155,7 @@ void main() {
     // Next changes the page under the button: its new title is told, here the
     // sample answer's.
     await _tap(t, 'Next');
-    expect(readAloud(t), contains('(told) Wed 16 Dec, 7:00 am, heading'));
+    expect(readAloud(t), contains('(told) Wed 16 Dec, 7:00\u00A0am, heading'));
   });
 
   _hear('cancelling: another reason tells who is charged', (t) async {

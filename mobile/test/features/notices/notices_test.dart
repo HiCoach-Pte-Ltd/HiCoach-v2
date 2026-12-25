@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/notices/notices.dart';
@@ -262,7 +263,7 @@ void main() {
         expect(words.evaluate().map((e) => (e.widget as Text).data).toList(), [
           row['title'],
           row['when'],
-          row['body'],
+          SgFormat.wholeTimes(row['body'] as String),
         ]);
       }
       // Three unread: the two coach rows at the top and the student row.
