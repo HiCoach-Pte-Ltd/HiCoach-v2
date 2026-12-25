@@ -4,13 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/features/insights/earnings_models.dart';
 import 'package:hi_coach/features/insights/lost_card.dart';
 import 'package:hi_coach/features/insights/top_students_card.dart';
-import 'package:material_ui/material_ui.dart' show IconButton, Size, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show IconButton, Size, Text, ValueKey;
 
 import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
 import '../home/home_screen_test.dart' show home, saturdayMorning;
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 const _path = '/api/v1/coach/earnings';
 
@@ -406,6 +408,32 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, find.text('Pie'));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets("a year of lost lessons: the months under the bars don't touch "
+      'on a small phone with very large text', (t) async {
+    t.view.physicalSize = const Size(320, 9000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.runAsync(loadAppFonts);
+    await open(t, earningsApp());
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    await t.pumpAndSettle();
+    final labels = [
+      for (final e
+          in find
+              .descendant(
+                of: find.byKey(const ValueKey('lost-bars')),
+                matching: find.byType(Text),
+              )
+              .evaluate())
+        t.getRect(find.byWidget(e.widget)),
+    ];
+    expect(labels.length, greaterThan(1));
+    for (var i = 1; i < labels.length; i++) {
+      expect(labels[i].left - labels[i - 1].right, greaterThan(4));
+    }
   });
 
   testWidgets('on a computer it has two columns beside the menu', (t) async {

@@ -1141,7 +1141,7 @@ class _SetupCard extends ConsumerWidget {
   );
 }
 
-class _Today extends StatelessWidget {
+class _Today extends ConsumerWidget {
   const _Today({
     required this.lessons,
     required this.groupClasses,
@@ -1172,7 +1172,7 @@ class _Today extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
@@ -1251,8 +1251,11 @@ class _Today extends StatelessWidget {
             title: toBook.title,
             text: '',
             actionLabel: setupStepAction(toBook.step),
-            onAction: () =>
-                context.push(setupStepRoute(toBook.step) ?? Routes.setup),
+            onAction: () => openSetupStep(
+              context,
+              toBook.step,
+              onSkipped: ref.read(skippedStepsProvider.notifier).add,
+            ),
           )
         else if (items.isEmpty)
           HcEmptyStateCard(

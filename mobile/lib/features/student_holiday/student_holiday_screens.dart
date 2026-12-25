@@ -31,19 +31,30 @@ import 'student_holiday_controller.dart';
 import 'student_holiday_models.dart';
 
 /// The coach's students for the picker, matching [query] (any case) when it
-/// isn't empty. One row per student, whoever pays.
+/// isn't empty. One row per student, whoever pays, by the student's own name:
+/// the API lists them by who pays, which is not the name in large here. With
+/// them, the line that says when that isn't everybody.
 final _studentsProvider = FutureProvider.autoDispose
-    .family<List<StudentOption>, String>(retry: (_, _) => null, (
-      ref,
-      query,
-    ) async {
-      final json = await findStudents(ref.read(apiClientProvider), query);
-      final seen = <String>{};
-      return [
-        for (final s in StudentOption.listFromJson(json))
-          if (seen.add(s.learnerId)) s,
-      ];
-    });
+    .family<({List<StudentOption> students, String? rest}), String>(
+      retry: (_, _) => null,
+      (ref, query) async {
+        final json = await findStudents(ref.read(apiClientProvider), query);
+        final seen = <String>{};
+        final students =
+            [
+              for (final s in StudentOption.listFromJson(json))
+                if (seen.add(s.learnerId)) s,
+            ]..sort(
+              (a, b) => a.learnerName.toLowerCase().compareTo(
+                b.learnerName.toLowerCase(),
+              ),
+            );
+        return (
+          students: students,
+          rest: notEverybodyLine(json, shown: students.length),
+        );
+      },
+    );
 
 const _pagePadding = EdgeInsets.fromLTRB(
   HiCoachShape.space20,
@@ -176,7 +187,7 @@ class _Students extends ConsumerWidget {
         text: e is ApiError ? e.message : "Couldn't load your students.",
         onRetry: () => ref.invalidate(_studentsProvider(query)),
       ),
-      data: (list) => list.isEmpty
+      data: (found) => found.students.isEmpty
           ? query.isEmpty
                 ? const HcEmptyStateCard(
                     title: 'No students yet',
@@ -191,19 +202,27 @@ class _Students extends ConsumerWidget {
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                   )
-          : HcList(
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space8,
               children: [
-                for (final s in list)
-                  HcListRow(
-                    lead: HcAvatar(name: s.learnerName, photoUrl: null),
-                    title: s.learnerName,
-                    sub: s.forChild ? 'Booked by ${s.name}' : null,
-                    trailing: Icon(
-                      Symbols.chevron_right_rounded,
-                      color: c.grey,
-                    ),
-                    onTap: () => onPick(s),
-                  ),
+                HcList(
+                  children: [
+                    for (final s in found.students)
+                      HcListRow(
+                        lead: HcAvatar(name: s.learnerName, photoUrl: null),
+                        title: s.learnerName,
+                        sub: s.forChild ? 'Booked by ${s.name}' : s.line,
+                        trailing: Icon(
+                          Symbols.chevron_right_rounded,
+                          color: c.grey,
+                        ),
+                        onTap: () => onPick(s),
+                      ),
+                  ],
+                ),
+                if (found.rest case final rest?)
+                  Text(rest, style: HiCoachText.label.copyWith(color: c.grey)),
               ],
             ),
     );
