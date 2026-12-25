@@ -230,7 +230,8 @@ module Payments
       asked = payment.card_disputes.select { _1.refunded_cents.positive? }
       return 0 if asked.empty?
 
-      since = asked.map(&:refund_recorded_at).min
+      # The first recording: refund_recorded_at is the last.
+      since = asked.map { _1.refunds_recorded.first.first }.min
       gave = payment.earned_refunds.select { _1.failed? && !_1.over_class_cost? && (_1.settled_at.nil? || _1.settled_at >= since) }
       [ asked.sum(&:stands_in_cents) - gave.sum(&:amount_cents), 0 ].max
     end

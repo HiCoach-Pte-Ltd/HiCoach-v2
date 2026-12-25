@@ -71,6 +71,16 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
     travel 1.hour
   end
 
+  # Sarah reports the class, and staff give back 15 minutes of it, S$12.50 off the coach. That refund fails too.
+  def staff_gave_back
+    place = payment.group_class_place
+    Disagreements::Write.new(place, user: sarah, side: "student", text: "It ended early.", now: Time.current).call
+    choice = Disagreements::Decide.choices(place.reload.disagreement, now: Time.current).find { |label, _| label.start_with?("Give back 15 min") }.last
+    Disagreements::Decide.new(place.disagreement, choice: choice, decision: "It ended early.", by: @staff, now: Time.current).call
+    3.times { CardRefundsJob.perform_now }
+    CardRefund.where.not(amount_cents: 3000).sole.tap { assert_equal [ 1250, "failed", 3470 ], [ _1.amount_cents, _1.status, coach_has ] }
+  end
+
   # Of what HiCoach held: what it refunded for enquiries, and what the bank took.
   def refunded = Payments::Chargeback.enquiries_from_held(payment)
   def bank_took = LeftOverPayment.find(payment.left_over_payment.id).bank_took_cents
@@ -137,6 +147,23 @@ class PaymentsHeldMoneyAndEnquiriesTest < ActiveSupport::TestCase
       class_with_30_held(asked: cents)
       refunded_for_enquiry(cents)
       assert_equal left, coach_has
+    end
+  end
+
+  # What is recorded first stands in for the S$12.50 that is off the coach already, then for the S$30 HiCoach holds. Staff settle
+  # the S$12.50 only after that, and record S$5 more for the same enquiry: it doesn't count as settled before the first.
+  # What is recorded first => what the coach has after the S$5, and what HiCoach still holds of the S$30.
+  { 2000 => [ 3470, 1750 ], 3000 => [ 3470, 750 ] }.each do |first, (left, held)|
+    test "a class: #{first} cents recorded, then the S$12.50 settled, then S$5 more recorded: the S$12.50 still counts first" do
+      class_with_30_held(asked: 8000)
+      gave = staff_gave_back
+      refunded_for_enquiry(first, asked: 8000)
+      assert_equal 3470, coach_has
+      travel 1.hour
+      Payments::SendRefund.by_hand!(gave, note: "In the refund for the bank.", hicoach_paid_cents: 1250, by: @staff, now: Time.current)
+      travel 1.hour
+      refunded_for_enquiry(500, asked: 8000)
+      assert_equal [ left, held ], [ coach_has, Payments::Chargeback.left_of_held(payment) ]
     end
   end
 
