@@ -807,6 +807,22 @@ module Disagreements
       end
     end
 
+    test "charged after all once the lost answer's S$80 is back on the card: her credit is the lesson's at once, and nothing else can take it first" do
+      with_payments do |fake|
+        miss_and_find_out(fake)
+        2.times { class_runs("2026-12-16 00:15") }
+        fake.refund_becomes(CardRefund.sole.airwallex_id, "SETTLED")
+        class_runs("2026-12-16 00:30")
+        give_credit(sarah, 60)
+        disagree(side: "coach", at: "2026-12-16 08:00")
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+        run_jobs(t("2026-12-16 10:05"))
+        assert_equal [ 60, 0 ], [ lesson.reload.reserved_credit_minutes, card_is_down(fake) ]
+      end
+    end
+
     test "staff settled it by hand before it went back: it isn't sent on top of that" do
       with_payments do |fake|
         miss_and_find_out(fake)

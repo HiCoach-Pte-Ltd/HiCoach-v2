@@ -420,6 +420,26 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/doesn't come back as credit\. HiCoach has settled the S\$10 distance charge in it\. 1 credit refunded, 1 left\.\z/, page.intro)
   end
 
+  # Her credit paid for the lesson and the card only for the trip, which nobody made: nobody earned that money.
+  test "cancelled late with only the distance charge taken: what HiCoach refunded of it for the bank's enquiry is recorded, and nothing comes off Daniel" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12).sport, source: "waiver", minutes: 60,
+                        added_at: Time.current, expires_on: "2027-06-30")
+    Credits::TopUp.call(lesson)
+    payment = taken(of: lesson.reload)
+    @bank.captured << [ payment.intent_id, 1000 ]
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "RFI", status: "ACCEPTED", amount_cents: 500)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel(at: lesson.starts_at - 2.hours)
+    jobs
+    assert_left_over 1000, LeftOverPayment::DISTANCE
+    refund = @bank.refund_in_web_app(payment.intent_id, 500)
+    before = earnings
+    staff = User.create!(name: "Staff", email: "payouts@hicoach.app")
+    StaffMember.create!(email: staff.email, user: staff, approves_payouts: true)
+    Payments::Chargeback.new("dst_1", now: Time.current).record_refund([ refund ], by: staff)
+    assert_equal [ 500, 500, before ], [ CardDispute.sole.refunded_cents, LeftOverPayment.sole.enquiry_took_cents, earnings ]
+  end
+
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
     taken
     other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
@@ -2483,7 +2503,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   end
 
   # Called off because the coach didn't come, and charged after all: what the button says is what she then pays.
-  def charge_after_all(says:)
+  def charge_after_all(says:, then_run: true)
     travel_to lesson.starts_at + 30.minutes
     NoShows::Report.new(sarah, lesson, now: Time.current).call
     NoShows::Answer.new(lesson.reload, agree: true, now: Time.current).call
@@ -2492,7 +2512,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     travel_to lesson.ends_at + 1.day
     assert_equal "Charge it after all: #{says}, from Sarah's credit first, then the card", Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).label
     CoachLock.with(daniel) { Disagreements::ChargeAfterAll.new(lesson.reload, now: Time.current).call }
-    jobs
+    jobs if then_run
     lesson.reload
   end
 
@@ -2533,6 +2553,16 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
       assert_equal [ 60, [ 1000 ], 1 ], [ lesson.reserved_credit_minutes, @bank.captured.map(&:last), CardRefund.count ]
       assert_equal 0, CreditBatch.where(payer: sarah).sum(&:left_minutes)
     end
+  end
+
+  test "charged after all, the credit her early money became is the lesson's from that moment: another booking can't take it before the card is asked" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    charge_after_all(says: "S$90", then_run: false)
+    assert_equal 60, lesson.reserved_credit_minutes
+    other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.ends_at + 3.days)
+    jobs
+    assert_equal [ 0, [ 1000 ] ], [ other.reload.reserved_credit_minutes, @bank.captured.map(&:last) ]
   end
 
   # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.

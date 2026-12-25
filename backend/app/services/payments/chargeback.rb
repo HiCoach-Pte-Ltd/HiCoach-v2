@@ -439,8 +439,7 @@ module Payments
       payment = dispute.card_payment
       return true if payment&.paid_for_nothing?
 
-      payment&.taken_early_at.present? && dispute.coach_earnings.none? &&
-        (payment.status == "credited" || CoachEarning.about(payment.subject).where(source: %w[lesson_charge cancellation_charge class_charge]).none?)
+      payment&.taken_early_at.present? && dispute.coach_earnings.none? && payment.status != "charged"
     end
 
     # While the lesson is ahead nothing is settled by hand: once it is charged, the next look at the dispute (DisputesJob)
