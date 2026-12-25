@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, Q86, Q94, Q95, Q96, D69 and D110 to D126 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, Q86, Q94, Q95, Q96, D69 and D110 to D127 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 53 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 55 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -124,6 +124,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
 | M267 | Staff press "Settled" on the wrong line. May somebody who approves payouts take it back? | Yes |
 | M268 | Staff mark the wrong person's lesson as paid, or the wrong class as held. What do they do? | Tell you the same day, and the handbook says so |
+| M269 | A payout failed because the bank account is closed, and the coach hasn't changed it. Does "Approve and send" send it there again? | No, it waits for the new account |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -168,6 +169,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D124 | Put the long text about the Verified Coach mark behind a tap? | Yes |
 | D125 | Count group classes in "Lost this month" too? | Yes |
 | D126 | May a coach move a group class to another day or time? | Yes, after the opening |
+| D127 | Shall three staff pages start with what staff look for? | Yes |
 | D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
@@ -1133,6 +1135,8 @@ Still open, and on the page where you tap:
   she owed for that lesson is marked as paid to HiCoach: the same money could then go out twice. Then staff tell you. Built, and waits for your yes (#2046).
 - **M268. The wrong person marked as paid, or the wrong class as held.** "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach" and "It was held" can't be undone, and the student or the coach is told at once. The handbook
   says so, but not what to do then. Recommended: staff tell you the same day, with both names and the lesson's day, and you decide what to pay or ask for. No new button. The line for the handbook is in #2046 too.
+- **M269. A failed payout goes out again with the rest.** Daniel's S$1,171.20 failed, because his bank account is closed. He was told, and hasn't changed it yet. On Payouts the row says "The coach hasn't changed their bank account since, so it may fail again." When staff press "Approve and send" for the Sunday list,
+  this one goes to the same closed account once more. Recommended: no, the list leaves it out until he has changed the account. An approver can still press "Send again now" beside it, for a payout that failed for another reason. Other way: as today, and staff press "Hold back" when they don't want it sent. Not built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -4182,6 +4186,7 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   is counted. Recommended: count them too, S$213.90 for that month: what the students in the class would have paid, after HiCoach's fee, when the weather or the coach cancels or stops it. It is only a figure, and no money moves. Other way: leave the sentence. Not built.
 - **D126. A coach moves a group class to another time.** Kumar's class is on Wednesdays at 5 pm, and from April he can only come at 6 pm. He can change its price and place, but not its day or time: he cancels it, makes a new one and sends the link again, and every student joins again. Recommended: yes, but
   after the opening, because it touches money that is held already. Everybody in it is told, keeps the place and may leave free. How long they may, and what happens to the held money, are questions for then. Other way: it stays cancel and make a new one. Not built.
+- **D127. The order on three staff pages.** On a coach's page, Disagreements and Staff, what staff open the page for stands further down. Recommended: put it first, and say "this student" after the title, where the page repeats the name now. Only the order and a few words change. Other way: leave it. Not built.
 - **#2033. Codes and notices while Airwallex is silent.** HiCoach asks Airwallex every 5 minutes about each lesson to charge and each card to hold. When Airwallex gives no answer, these questions pile up, and sign-in codes and notices wait
   behind them: in a test with 80 lessons and 60 cards, over 28 minutes. With this change a code takes 2 seconds. What it costs: after such a silence a card can be held or charged up to 25 minutes later than today. No amount
   changes. **Answered on 25 Dec 2026: yes, and it is in.**
