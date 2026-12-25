@@ -1317,6 +1317,7 @@ The old app's students under 18 who have their own login (question Q16): the log
   - An email that already has a HiCoach account is refused, and only after its code was typed, so nobody finds out who has an account. A parent who has their own account, or who takes over the logins of two children, uses another email or asks HiCoach. Two accounts aren't put together.
   - A parent who made the old login themselves with the child's birthday may type the email it has. They confirm it with a code too, and sign in with the new password.
   - No code goes to the address of an account that was closed or switched off, as for every email.
+  - When the login is closed, switched off or signed out everywhere as the parent presses "Continue", nothing changes, and the parent reads why, or "You've been signed out, so nothing was changed. Sign in again."
 - Until a parent has answered, the server gives the login nothing else: every page of hicoach.app shows the question and the app's API refuses. Signing in and out, "Forgot password?" and the reminder emails' own page still work. Recommended: Claude's choice, 24 Dec 2026.
 - Some are a parent who typed the child's birthday. They answer the same question, and can change the child's name under "Your children".
 - Staff help anyone who says no: the question has "Message HiCoach", and the student's page in the admin panel has "They are 18 or over", which stops the question; the Staff page keeps who pressed it. "Sign out" is the other way out.

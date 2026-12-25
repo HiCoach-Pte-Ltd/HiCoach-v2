@@ -348,6 +348,31 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "signed out everywhere as the parent presses: the page and the app say so, and nothing changed" do
+    redeem = EmailCodes.method(:redeem)
+    # Staff or another phone are in between: the request is on its way, the login isn't locked yet.
+    signs_out = lambda do |email, code, purpose:|
+      Identity::SignOutEverywhere.call(User.find(lisa.id), now: Time.current) if purpose == Identity::ParentTakesOver::PURPOSE
+      redeem.call(email, code, purpose: purpose)
+    end
+    sign_in_on_the_web
+    code = code_to
+    EmailCodes.stub(:redeem, signs_out) { answer(code) }
+    follow_redirect!
+    assert_select ".web-sign-in"
+    assert_select "[role=alert]", Identity::ParentTakesOver::SIGNED_OUT
+
+    travel 2.minutes
+    phone = auth(:lisa)
+    code = code_to(phone: phone)
+    EmailCodes.stub(:redeem, signs_out) { answer_in_the_app(code, phone) }
+    assert_response :forbidden
+    assert_equal Identity::ParentTakesOver::SIGNED_OUT, response.parsed_body.dig("error", "message")
+    get "/api/v1/me", headers: phone
+    assert_response :unauthorized
+    assert_equal [ "Lisa Moh", true ], lisa.reload.slice(:name, :parent_needed).values
+  end
+
   test "a student moved without a name is called the student" do
     lisa.update!(name: "lisa.moh", name_needed: true)
     phone = auth(:lisa)

@@ -93,26 +93,29 @@ class Identity::ParentTakesOverLocksTest < ActiveSupport::TestCase
     end
   end
 
-  { closed_at: "closed", switched_off_at: "switched off" }.each do |column, how|
-    test "the account is #{how} in that moment: it stays as it was, and nobody is told that it is the parent's" do
-      shut = Queue.new
+  { "closed" => [ Identity::Access::CLOSED, ->(user) { Identity::Access.shut!(user, :closed_at, now: Time.current) } ],
+    "switched off" => [ Identity::Access::SWITCHED_OFF, ->(user) { Identity::Access.shut!(user, :switched_off_at, now: Time.current) } ],
+    "signed out everywhere" => [ Identity::ParentTakesOver::SIGNED_OUT, ->(user) { Identity::Access.sign_out_everywhere!(user, now: Time.current) } ]
+  }.each do |how, (said, change)|
+    test "the account is #{how} in that moment: it stays as it was, and the parent is told" do
+      done = Queue.new
       go = gate
-      shutting = on_its_own_connection do
+      other = on_its_own_connection do
         user = User.find(@user.id)
         user.with_lock("FOR NO KEY UPDATE") do
-          Identity::Access.shut!(user, column, now: Time.current)
-          shut << true
+          change.call(user)
+          done << true
           go.pop
         end
       end
-      assert shut.pop(timeout: 5), "the account was never #{how}"
-      notice = :none_yet
-      parent = on_its_own_connection { notice = take_over }
+      assert done.pop(timeout: 5), "the account was never #{how}"
+      refused = nil
+      parent = on_its_own_connection { refused = (take_over; nil) rescue refused = $! }
       wait_until("the parent waits") { waiting.positive? }
       go << true
-      assert_equal [ :done, :done ], [ shutting, parent ].map { _1.join(15)&.value }
+      assert_equal [ :done, :done ], [ other, parent ].map { _1.join(15)&.value }
 
-      assert_nil notice
+      assert_equal [ Identity::Access::Refused, said ], [ refused.class, refused&.message ]
       assert_equal [ OLD, "Tom Lock", true, [ "student" ] ], @user.reload.slice(:email, :name, :parent_needed, :roles).values
       assert_not SecurityEvent.exists?(user_id: @user.id, way: "parent")
     end

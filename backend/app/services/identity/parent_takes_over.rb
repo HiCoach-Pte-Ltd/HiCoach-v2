@@ -20,6 +20,9 @@ module Identity
     # Said to an app that asks for anything else first.
     FIRST = "A parent takes this account over before anything else. Open HiCoach again to do that.".freeze
 
+    # Every sign-in ended in the same moment.
+    SIGNED_OUT = "You've been signed out, so nothing was changed. Sign in again.".freeze
+
     # What the question says, or nil when there is nothing to ask.
     def self.question(user)
       return unless user.parent_needed
@@ -57,8 +60,9 @@ module Identity
     # email, code: the parent's own, and the code sent to it. name: the parent's. adult: they ticked it. password: the
     # parent's new one. place: for the security log (SecurityEvent::PLACES). The answer is what to tell the parent, who is
     # signed out now, or nil when there was nothing to take over. Refused: parent_tick, invalid_name, invalid_password,
-    # invalid_code, email_taken. The code is tried last, so only a code that is right and an email that is taken cost one.
+    # invalid_code, email_taken; Access::Refused when the sign-in it came from has ended meanwhile. The code is tried last, so only a code that is right and an email that is taken cost one.
     def self.call(user, email:, code:, name:, adult:, password:, place:)
+      signed_in = user.sign_ins_ended_at
       return unless user.reload.parent_needed
       raise Requests::Refused.new("parent_tick", TICK_IT) unless adult
 
@@ -77,8 +81,11 @@ module Identity
         # Not a code for a Google or Apple sign-in: SignInCode.finish locks the login first, and with nothing kept to link
         # that code opens nothing any more.
         EmailCode.where(email: EmailCodes.normal(user.email), purpose: PasswordReset::PURPOSE).delete_all
-        # Closed or switched off in the same moment: it changes hands no more.
-        next if !user.lock!.parent_needed || Access.refused?(user)
+        next unless user.lock!.parent_needed
+
+        # Closed, switched off or signed out everywhere in the same moment: whoever pressed may not have the account now.
+        Access.check!(user)
+        raise Access::Refused, SIGNED_OUT unless user.sign_ins_ended_at == signed_in
         raise Requests::Refused.new("email_taken", TAKEN) if Access.found.where.not(id: user.id).exists?(email: email)
 
         was = { email: user.email, name: user.name_needed ? LessonLinks::Create::NEW_STUDENT : user.name, sample: Emails.sample?(user) }
