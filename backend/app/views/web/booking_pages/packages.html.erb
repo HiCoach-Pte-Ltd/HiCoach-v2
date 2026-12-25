@@ -12,14 +12,16 @@
       **(listed ? { line: @offered.line } : {}) %>
 
 <div class="web-detail">
-  <%# A refused pick says why; a stopped login has the same sentence below, once. %>
-  <% if flash[:package_error] && state != :stopped %>
+  <%# A refused pick says why; a stopped login, and a closed HiCoach, have it below, once. %>
+  <% if flash[:package_error] && !%i[stopped closed].include?(state) %>
     <p class="web-error" role="alert"><%= flash[:package_error] %></p>
   <% end %>
 
   <% if state == :stopped %>
     <p class="web-error" role="alert"><%= @offered.line %></p>
     <%= render "web/shared/message_hicoach" %>
+  <% elsif state == :closed %>
+    <div class="web-empty"><p class="web-empty-text" role="status"><%= @offered.line %></p></div>
   <% elsif state == :none %>
     <%# No dead end: what the coach does offer, and Message below. %>
     <div class="web-empty"><p class="web-empty-text"><%= @offered.line %></p></div>

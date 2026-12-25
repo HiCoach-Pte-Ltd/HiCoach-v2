@@ -32,9 +32,9 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
 
   Future<void> _stop(PromoStop words, PromoCode code) async {
     final messenger = ScaffoldMessenger.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
         title: HcDialogWords(code.code),
         content: HcDialogWords(words.line),

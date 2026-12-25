@@ -27,8 +27,8 @@
         <% to_pay = Payouts::List.waiting_count(Time.current) %>
         <%# With what the old app took to give back by hand, for its first 14 days: nothing records that it is done. %>
         <% owed = StaffWork.unpaid_count %>
-        <% disputed = CardDispute.needing_answer.count %>
-        <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count + Weather::AskTheCoach.to_ask(Time.current).count %>
+        <% disputed = StaffWork.disputes_count %>
+        <% disagreed = StaffWork.disagreements_count %>
         <% failing = Admin::TimedWork.failing(now: Time.current).count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>

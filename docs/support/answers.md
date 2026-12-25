@@ -13,7 +13,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 - **Never ask for** a password, a code from an email, a card number or a bank account number.
 - **Don't tell somebody whether an email is known to HiCoach** unless you are sure that it is theirs.
 - These answers are about lessons. For a group class, open its page in the app first: it shows its own last day to cancel for free. "My coach didn't
-  show up" and "Report weather" are on a class too. "Report" is there after the class only for somebody who reported during it that the coach didn't come.
+  show up" and "Report weather" are on a class too. "Report" is there for 48 hours after the class, but not while a report by another student, or one of rain, still waits for the coach.
 - Taps are for the app. Students find Home, Lessons, Messages and Account at the bottom. A coach finds Settings behind the round
   picture at the top left of Home.
 
@@ -25,6 +25,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Sign in with email, Forgot password?, Email me a code.
 - **You look first:** **Students** or **Coaches**. Their page says "Signs in with Google", "Apple" or "password", and "used Google in the old app" for somebody who hasn't signed in with it here yet. Then [section 9](../staff-handbook.md#9-someone-cant-sign-in), which has every message they can read.
+- **It asks for a parent?** The old app says that they are under 18. Section 9 says what the parent does, and what you press when it is wrong.
 - **Waits for Joshua:** somebody who has no password and can no longer use their Google or Apple account.
 
 ### 2. I pressed Google or Apple and it wants a code. No code came.
@@ -54,8 +55,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 > Not every saved card could move from the old app. Please open Account, then "Your card", and see if yours is there. If it isn't, tap "Add a card". Nothing is taken when you add it, and the card must be issued in Singapore. If you have lessons booked that are paid by card, please add it soon, because a lesson can be cancelled when there is no card for it.
 
 - **They tap:** Account, Your card, Add a card.
-- **You look first:** "Credit and cards" on their page: a card "In use", or "No card saved".
-- **Good to know:** single lessons that credit pays for in full need no card. A card is still needed when credit covers only a part, for a distance charge, a weekly lesson, a group class, and with a promo code.
+- **You look first:** "Credit and cards" on their page: a card "In use", or "No card saved". Did they never use the old app? Leave out the first sentence.
+- **Good to know:** single lessons that credit pays for in full need no card. A card is still needed when credit covers only a part, for a distance charge, a weekly lesson, a group class, and with a promo code. Somebody without one is asked every day, in the app and by email, from 6 days before a lesson or class that needs it.
 
 ### 6. Are my old lessons still there?
 
@@ -197,7 +198,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Home, Book.
 - **You look first:** "Credit and cards" on their page. "Extend" gives more time, up to 4 weeks for illness or a coach who was away. More than that, or another reason, is Joshua's to give. It can't be undone, and doesn't work once the credit has ended.
-- **Good to know:** 14 days before the last day HiCoach tells them once, in the app and on the phone, how many hours aren't booked yet. Credit that has fewer days left when it comes is told of within the hour, but only from 10 am to 8 pm. After "Extend" they are told again before the new last day.
+- **Good to know:** 14 days before the last day HiCoach tells them once, in the app and on the phone, how many hours aren't booked yet. Credit that has fewer days left when it comes is told of within the hour, but only from 10 am to 8 pm. For credit moved from the old app one email goes too, unless the notice reached their phone or they stopped reminder emails. After "Extend" they are told again before the new last day.
 - **Never promise:** money back for unused hours. Credit can't be refunded. The one exception is a coach who has left HiCoach: then HiCoach sends the money for the unused hours back without being asked. If they insist, ask Joshua.
 
 ### 24. Why was my lesson cancelled?
@@ -262,6 +263,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 - A report about a person or a chat: [section 8](../staff-handbook.md#8-someone-reports-a-chat-a-profile-or-a-review). It comes before every other message. How fast staff act on one **waits for Joshua**, so don't name a time.
 
 ## How this was checked
+
+Read again on 25 Dec 2026 against the code of that day: the reminder about a missing card, the email about moved credit, and the question for a parent were added, and when "Report" is on a class was corrected.
 
 Read again on 24 Dec 2026 against the code and not on a screen: the times and limits, when a card is needed, credit, and the names of the buttons.
 Corrected then: when a card is needed, Account's "Payments", "Find a coach" on Home, the notice before credit ends, that only the booking

@@ -50,7 +50,11 @@ module Push
       # "Nothing is charged.", as a notice about one lesson says it (Words#message). days: only the lessons on these, for a
       # holiday that was changed: the others were told of before.
       def holiday_money(body, days: nil)
-        holiday_lessons(days).reduce(body) { |words, lesson| Payments::TakenEarly.said(words, lesson) }
+        holiday_lessons(days).reduce(body) do |words, lesson|
+          next Payments::TakenEarly.said(words, lesson) unless lesson.old_app_money_back?
+
+          "#{words} #{Copy.old_app_money_back("#{named(lesson.learner.name).upcase_first} lesson on #{Copy.day(lesson.starts_at)}")}"
+        end
       end
 
       # Their lessons the holiday cancelled; none once it is removed.

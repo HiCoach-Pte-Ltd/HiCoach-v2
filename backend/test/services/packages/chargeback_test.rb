@@ -767,6 +767,119 @@ module Packages
       ENV.delete("AIRWALLEX_WEBHOOK_SECRET")
     end
 
+    test "a lesson cancelled while the bank has the money: the coach reads where its credit went, and once HiCoach wins, that it is back" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      coach_reads = -> { Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call[:payment].values_at(:line, :credit_left) }
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      assert_equal [ "Sarah's 1 h of credit didn't come back, because the bank took back the payment for it", nil ], coach_reads.call
+
+      dispute(purchase, "CHARGEBACK", "WON", at: now + 1.day)
+      assert_equal 600, balance
+      # Nothing was left right after the cancellation, but this hour can be booked with again: what is left now is said instead.
+      assert_equal [ "1 credit refunded", "Sarah has 10 h of tennis credit left, expires 30 Nov 2027" ], coach_reads.call
+      dispute(purchase, "CHARGEBACK", "LOST", at: now + 2.days)
+      assert_equal [ "Sarah's 1 h of credit didn't come back, because the bank took back the payment for it", nil ], coach_reads.call
+    end
+
+    test "cancelled while the bank has the money of half its credit: the coach reads what came back and what didn't" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      CreditUse.where(lesson: booked).sole.update!(minutes: 30)
+      give_credit(sarah, 30, expires_on: Date.new(2027, 6, 1)).credit_uses.create!(lesson: booked, minutes: 30, status: "reserved")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      assert_equal "0.5 credits refunded, 0.5 left, the other 30 min didn't come back, because the bank took back the payment for it",
+                   Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call[:payment][:line]
+    end
+
+    test "cancelled while the bank has the money of half its credit, and the other half has expired: the coach reads both" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      CreditUse.where(lesson: booked).sole.update!(minutes: 30)
+      give_credit(sarah, 30, expires_on: Date.new(2026, 12, 11)).credit_uses.create!(lesson: booked, minutes: 30, status: "reserved")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      assert_equal "Sarah's 30 min of credit has expired, the other 30 min didn't come back, because the bank took back the payment for it",
+                   Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call[:payment][:line]
+    end
+
+    test "disputed and won after the lesson was cancelled: what was left right after the cancellation is still true" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      travel_to now
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", at: now + 1.day)
+      dispute(purchase, "CHARGEBACK", "WON", at: now + 2.days)
+      assert_equal "1 credit refunded, 10 left", Coach::LessonDetails.new(daniel, Lesson.find(booked.id), now: Time.current).call[:payment][:line]
+    end
+
+    # The line above a cancelled lesson's rows, its Payment row and what History says, as someone reads them now.
+    def reads(lesson, user = sarah)
+      lesson = Lesson.find(lesson.id)
+      payment = Student::PaymentLine.new(lesson, user)
+      [ Student::LessonPage.new(lesson, user, now: Time.current).intro, payment.call, payment.short ]
+    end
+
+    test "a lesson cancelled while the bank has the money: who paid reads where the credit is, and once HiCoach wins, that it is back" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      gone = "Your 1 h of unused credit can't be booked: your bank took back the payment for the package."
+      assert_equal "You cancelled this lesson on Sat 12 Dec. Nothing is charged. #{gone}", reads(booked).first
+
+      # Once the lesson's time is past, the page has a Payment row, and that says it.
+      travel_to t("2026-12-20 11:01")
+      assert_equal [ "You cancelled this lesson on Sat 12 Dec. Nothing is charged.", "Nothing charged. #{gone}", "Cancelled" ], reads(booked)
+
+      # Nothing was left right after the cancellation, but this hour can be booked with again.
+      dispute(purchase, "CHARGEBACK", "WON", at: t("2026-12-21 09:00"))
+      assert_equal 600, balance
+      assert_equal [ "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded.", "1 credit refunded", "Cancelled. 1 credit refunded" ], reads(booked)
+    end
+
+    test "the other parent reads no more about the bank or the credit of who paid than before" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      had = [ "Sarah cancelled this lesson on Sat 12 Dec. Nothing is charged.", "Nothing charged", "Cancelled" ]
+      assert_equal had, reads(booked, users(:priya))
+      travel_to t("2026-12-20 11:01")
+      assert_equal had, reads(booked, users(:priya))
+      dispute(purchase, "CHARGEBACK", "WON", at: t("2026-12-21 09:00"))
+      assert_equal [ "Sarah cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 of Sarah's credits refunded.", "1 of Sarah's credits refunded",
+                     "Cancelled. 1 of Sarah's credits refunded" ], reads(booked, users(:priya))
+    end
+
+    test "cancelled while the bank has the money of half its credit: who paid reads what came back and what didn't" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      CreditUse.where(lesson: booked).sole.update!(minutes: 30)
+      give_credit(sarah, 30, expires_on: Date.new(2027, 6, 1)).credit_uses.create!(lesson: booked, minutes: 30, status: "reserved")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      gone = "Your 30 min of unused credit can't be booked: your bank took back the payment for the package."
+      assert_equal "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 0.5 credits refunded, 0.5 left. #{gone}", reads(booked).first
+      travel_to t("2026-12-20 11:01")
+      assert_equal [ "0.5 credits refunded, 0.5 left. #{gone}", "Cancelled. 0.5 credits refunded, 0.5 left" ], reads(booked).drop(1)
+      dispute(purchase, "CHARGEBACK", "WON", at: t("2026-12-21 09:00"))
+      assert_equal [ "1 credit refunded", "Cancelled. 1 credit refunded" ], reads(booked).drop(1)
+    end
+
+    test "disputed and won after the lesson was cancelled: who paid still reads what was left right after it" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      travel_to now
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", at: now + 1.day)
+      dispute(purchase, "CHARGEBACK", "WON", at: now + 2.days)
+      assert_equal [ "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 10 left.", "1 credit refunded, 10 left",
+                     "Cancelled. 1 credit refunded, 10 left" ], reads(booked)
+    end
+
     test "the cancel page promises no credit the dispute takes as it comes free" do
       purchase = buy
       booked = book("2026-12-20 10:00")

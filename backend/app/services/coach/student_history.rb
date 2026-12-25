@@ -91,7 +91,8 @@ module Coach
       when "coach", "coach_holiday" then "Cancelled by you"
       when "coach_no_show" then "You didn't show up"
       when "failed_hold", "series_cancelled"
-        if cancellation.not_approved? then "Payment not approved in time"
+        if cancellation.approval_shut? then "Payment couldn't be approved while HiCoach was closed"
+        elsif cancellation.not_approved? then "Payment not approved in time"
         elsif cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
         else "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
         end

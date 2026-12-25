@@ -6,6 +6,7 @@ module Web
   # (SkippedWeeks::Ask.made_before).
   class SkippedWeeksController < BaseController
     self.tab = :lessons
+    self.form_comes_back = %w[create]
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(week_path) }
@@ -19,6 +20,7 @@ module Web
 
     # POST /home/weeks/:id {times: [ISO 8601], note, shown_cents}
     def create
+      refuse_closed!
       note = text_param(:note)
       sent(::SkippedWeeks::Ask.new(current_user, @week, times: times, note: note, shown_cents: params[:shown_cents], now: Time.current).call)
     rescue ::Requests::Refused => e

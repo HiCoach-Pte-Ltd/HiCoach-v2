@@ -39,11 +39,19 @@ module Payments
     def approved_line(payment) = early_line || super
 
     # Someone joining has no place until every place they join with is approved, and the class can fill up meanwhile.
+    # They have until finish_by, or until the class starts. Past it, until ClassPaymentsJob has let them go, no time is said.
     def deadline_line
-      return super unless reason == :join
-      return "You have the places once you have approved them all. They aren't kept for you until then." if joining.many?
+      # Let go since the page began to read: there is nothing to say.
+      return super unless reason == :join && (places = joining.to_a).any?
 
-      "You have the place once you approve it. It isn't kept for you until then."
+      by = [ GroupClasses::Join.finish_by(places), occasion.starts_at ].min
+      by = (Copy.until_time(by, asked_at: @now) if by > @now)
+      if places.many?
+        return "You have the places once you have approved them all. They aren't kept for you until then." \
+               "#{" Approve them all by #{by}, or you don't get the places." if by}"
+      end
+
+      "You have the place once you approve it. It isn't kept for you until then.#{" Approve it by #{by}, or you don't get the place." if by}"
     end
 
     def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
