@@ -66,6 +66,21 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The trip charge is by card whatever credit covers, but only for a trip that happens (Lessons::Payment#surcharge_cents).
+  test "with credit for the lesson and a distance charge, it says before the start that only the credit is used" do
+    lesson.update!(reserved_credit_minutes: 60, surcharge_cents: 800)
+    with_payments do
+      as_lisa("2026-12-12 10:00") do
+        get "#{lesson_path}/weather"
+        assert_includes response.body, "The lesson&#39;s credit is still used, and the whole 1 h comes back"
+      end
+      as_lisa("2026-12-12 11:25") do
+        get "#{lesson_path}/weather"
+        assert_includes response.body, "The lesson is still charged, and the time not played comes back", "the trip happened"
+      end
+    end
+  end
+
   test "during the lesson, Lisa picks when weather stopped play" do
     as_lisa("2026-12-12 11:25") do
       get "#{lesson_path}/weather"

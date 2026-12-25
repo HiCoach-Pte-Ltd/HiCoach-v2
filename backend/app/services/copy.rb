@@ -409,6 +409,12 @@ module Copy
   # The same for one of two parents (P53).
   def self.child_still_paid_for(name) = "You pay for a lesson or class of #{name}'s that is still to come. Once nothing is left to come, you can remove #{name}."
 
+  # The coach chooses about a student who cancelled a class late, after somebody else took the place.
+  def self.late_place_taken(name, payer)
+    name, payer = first_name(name), first_name(payer)
+    "There's nothing to choose any more: somebody took #{name}'s place, so #{payer} pays nothing for it."
+  end
+
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."
 
