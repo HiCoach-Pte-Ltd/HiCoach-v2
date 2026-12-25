@@ -6,7 +6,11 @@ class PaidBackMailer < ApplicationMailer
     messages = notifications.map { Push::Words.for(_1) }
     user = notifications.first.user
     @hi = Copy.hi(user.name)
-    @lines = messages.map(&:body)
+    # Two packages alike: said once, or it reads like one email line sent twice.
+    @lines = messages.map(&:body).tally.flat_map do |line, times|
+      other = times == 2 ? "package like it, for the same amount again" : "#{times - 1} packages like it, for the same amount each"
+      times == 1 ? [ line ] : [ line, "The same goes for your other #{other}." ]
+    end
     mail(to: user.email, subject: messages.first.title)
   end
 end

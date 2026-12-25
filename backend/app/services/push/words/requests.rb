@@ -30,7 +30,7 @@ module Push
         if series
           return [ "#{whose.upcase_first} weekly lesson is booked",
                    "#{coach_first} booked #{whose} weekly lesson, #{Prices::Lines.series_when(series)} from #{Copy.day(@lesson.starts_at)}. " \
-                   "It is paid with your credit, and by card once the credit runs out. #{free}", "/my/lessons/#{@lesson.id}" ]
+                   "#{free} It is paid with your credit, and by card once the credit runs out.", "/my/lessons/#{@lesson.id}" ]
         end
         [ "#{whose.upcase_first} lesson is booked",
           "#{coach_first} booked #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}, paid with your credit. #{free}",
@@ -73,7 +73,7 @@ module Push
         return unless @lesson
 
         again, address = pick_again("another", @lesson.starts_at)
-        [ "#{noun_asked.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{noun_asked} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
+        [ not_booked(@lesson.starts_at), "#{coach_first} couldn't take #{whose} #{noun_asked} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
@@ -90,6 +90,9 @@ module Push
         [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. #{again}", address ]
       end
 
+      # A locked phone shows little more than the title, so it says which day: "Lesson on Tue 15 Dec not booked".
+      def not_booked(starts_at) = "#{noun_asked.upcase_first} on #{Copy.day(starts_at)} not booked"
+
       # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
       def request_expired
         return unless coach_profile
@@ -98,7 +101,7 @@ module Push
         weekly = series && !@lesson
         what = weekly ? asked_for_weekly : noun_asked
         time = weekly ? "from #{Copy.day(at('starts_at'))}" : "on #{Copy.day_time(at('starts_at'))}"
-        [ "#{what.upcase_first} not booked",
+        [ weekly ? "#{what.upcase_first} not booked" : not_booked(at("starts_at")),
           "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. #{again}", address ]
       end
 
@@ -161,27 +164,29 @@ module Push
                                       ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" "), lesson_screen ]
       end
 
+      def stays_on(starts_at) = "Lesson stays on #{Copy.day(starts_at)}"
+
       def reschedule_declined
         return unless @lesson
 
         request = answered("declined")
-        [ "Lesson not moved", "#{answerer(request)} declined the new time, so #{answered_ref(request)} stays on " \
-                              "#{Copy.day_time(@lesson.starts_at)}.", lesson_screen ]
+        [ stays_on(@lesson.starts_at), "#{answerer(request)} declined the new time, so #{answered_ref(request)} stays on " \
+          "#{Copy.day_time(@lesson.starts_at)}.", lesson_screen ]
       end
 
       def reschedule_lapsed
         return unless @lesson
 
-        [ "Lesson not moved", "#{answerer(nil)} didn't answer in time, so #{answered_ref(nil)} stays on " \
-                              "#{Copy.day_time(at('lesson_starts_at'))}.", lesson_screen ]
+        [ stays_on(at("lesson_starts_at")), "#{answerer(nil)} didn't answer in time, so #{answered_ref(nil)} stays on " \
+          "#{Copy.day_time(at('lesson_starts_at'))}.", lesson_screen ]
       end
 
       # The coach's own request to move a lesson, given up when the coach accepted someone else for that time.
       def reschedule_withdrawn
         return unless @lesson
 
-        [ "Lesson not moved", "#{coach_first} can't move #{whose} lesson to #{Copy.day_time(at('starts_at'))} any more, so it stays on " \
-                              "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
+        [ stays_on(@lesson.starts_at), "#{coach_first} can't move #{whose} lesson to #{Copy.day_time(at('starts_at'))} any more, so it stays on " \
+          "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
       end
 
       # The latest request to move this lesson that was answered so.
@@ -253,7 +258,7 @@ module Push
         first = at("starts_at")
         what = @data["weekly"] ? "Your weekly lesson with #{coach_first}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, isn't booked." \
           : "Your lesson with #{coach_first} on #{Copy.day_time(first)} isn't booked."
-        [ "Lesson not booked", "#{what} #{@data.fetch('line')}", "/my/packages" ]
+        [ @data["weekly"] ? "Weekly lesson not booked" : "Lesson on #{Copy.day(first)} not booked", "#{what} #{@data.fetch('line')}", "/my/packages" ]
       end
 
       # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).

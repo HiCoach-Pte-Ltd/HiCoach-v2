@@ -242,7 +242,7 @@ void main() {
               ? jsonReply(
                   200,
                   _changed(
-                    'The lesson stays at Sat 12 Dec, 11:00 am. Daniel has '
+                    'The lesson stays on Sat 12 Dec, 11:00 am. Daniel has '
                     'been told.',
                   ),
                 )
@@ -346,7 +346,7 @@ void main() {
               ? jsonReply(
                   200,
                   _changed(
-                    'Your request is taken back. The lesson stays at Sat 19 '
+                    'Your request is taken back. The lesson stays on Sat 19 '
                     'Dec, 11:00 am.',
                   ),
                 )

@@ -74,13 +74,13 @@ module Coach
       Copy.day_time(starts_at)
     end
 
-    # Under the picker: "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at
+    # Under the picker: "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays on
     # Sat 12 Dec, 11:00 am." A learner who pays for themselves: "... Until Priya accepts, the lesson
-    # stays at Sun 13 Dec, 8:00 am."
+    # stays on Sun 13 Dec, 8:00 am."
     def self.pending(lesson)
       payer = Copy.first_name(lesson.payer.name)
       whose = lesson.learner.user_id == lesson.payer_id ? "the lesson" : "#{Copy.first_name(lesson.learner.name)}'s lesson"
-      Copy.sentences("#{payer} gets the new time to accept. Until #{payer} accepts, #{whose} stays at #{Copy.day_time(lesson.starts_at)}.")
+      Copy.sentences("#{payer} gets the new time to accept. Until #{payer} accepts, #{whose} stays on #{Copy.day_time(lesson.starts_at)}.")
     end
 
     # After each day in the picker's heading ("Sun 13 Dec · 1-hour lessons"): "1-hour lessons",

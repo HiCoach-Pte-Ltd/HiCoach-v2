@@ -39,7 +39,9 @@ class PaidBackMailerTest < ActionMailer::TestCase
     assert_equal [ sarah.email ], mail.to
     assert_equal "Daniel is no longer on HiCoach", mail.subject
     [ mail.text_part, mail.html_part ].each do |part|
-      assert_equal 2, CGI.unescapeHTML(part.body.to_s).scan("S$915.12 is going back to the card you paid with").size
+      text = CGI.unescapeHTML(part.body.to_s)
+      assert_equal 1, text.scan("S$915.12 is going back to the card you paid with").size
+      assert_includes text, "The same goes for your other package like it, for the same amount again."
     end
     assert notices.all?(&:emailed_at)
   end

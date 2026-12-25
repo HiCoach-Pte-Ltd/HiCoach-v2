@@ -97,7 +97,7 @@ module Student
 
     # The sentences under the title.
     def intro_lines
-      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free.",
+      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays on #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free.",
                late_line, card_first_line ].compact unless series_change?
 
       [ (ChangeLines.period(@lesson, @until_on) if @scope == "until"),
@@ -158,7 +158,7 @@ module Student
     # What the lesson's page says once the request is sent.
     def self.sent_notice(lesson)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      "#{coach} has your request. Until #{coach} accepts, the lesson stays at #{Copy.day_time(lesson.starts_at)}."
+      "#{coach} has your request. Until #{coach} accepts, the lesson stays on #{Copy.day_time(lesson.starts_at)}."
     end
 
     private
