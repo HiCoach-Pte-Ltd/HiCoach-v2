@@ -92,8 +92,7 @@ the approver asks Joshua first.
 cancelled late, and not charged", and the button reads "HiCoach pays Daniel". Don't wait the 7 days, because no card can be charged while the
 account is off. The other points and the limit stay the same.
 
-**Afterwards.** Pressed on **Unpaid**, HiCoach tells the coach that they are paid now. Pressed on the student's page it tells nobody, so write to the coach: "HiCoach has
-paid you for the lesson on [day]." The student isn't told either way. Keep asking the student. After
+**Afterwards.** HiCoach tells the coach that they are paid now. The student isn't told. Keep asking the student. After
 30 days, give it to Joshua. Never switch an account off only because money is owed: it can't book already.
 
 ## 3. What gets an account switched off

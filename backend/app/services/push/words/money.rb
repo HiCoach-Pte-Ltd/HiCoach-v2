@@ -91,8 +91,13 @@ module Push
           owed_for_screen ]
       end
 
-      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered").
+      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered"), or makes up
+      # what went back by mistake ("made_up": Disagreements::MakeUp).
       def lesson_paid_later
+        if @data["made_up"]
+          return [ "HiCoach has paid you", "Too much was given back for #{owed_for}. HiCoach has paid you #{Copy.money(@data.fetch('amount_cents'))} for it.", owed_for_screen ]
+        end
+
         payer = Copy.first_name(@data.fetch("payer_name")).upcase_first
         return [ "HiCoach has paid you", "#{payer} hasn't paid for #{owed_for} yet. HiCoach has paid you for it.", owed_for_screen ] if @data["covered"]
 

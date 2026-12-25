@@ -156,6 +156,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
                    "Your earnings for this lesson don't change." ], waiver[:options].last[:lines]
   end
 
+  test "before giving credit back to somebody whose account is shut, the coach reads that it can't be booked with" do
+    lines = -> { details(:james_wong_cancelled).dig(:cancellation, :waiver, :options).map { _1[:lines].last }.uniq }
+    james = lessons(:james_wong_cancelled).payer
+    james.update!(closed_at: now)
+    assert_equal [ "James's account is closed, so credit you give back here can't be booked with." ], lines.call
+    james.update!(closed_at: nil, switched_off_at: now)
+    assert_equal [ "James's account is switched off, so credit you give back here can't be booked with until the account is on again." ], lines.call
+  end
+
   test "James Wong's cancellation: who, when, the window and the payment" do
     c = details(:james_wong_cancelled)[:cancellation]
     assert_equal [ "student", "2026-12-12T08:30:00+08:00", "student", true, 24 ],

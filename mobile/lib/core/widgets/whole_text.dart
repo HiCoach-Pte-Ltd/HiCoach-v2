@@ -115,6 +115,13 @@ class HcWholeWords extends StatelessWidget {
     unicode: true,
   );
 
+  /// Where a line may break: at a space, or after a hyphen inside a name. "11:00 am"
+  /// may not (SgFormat.wholeTimes).
+  static final _breaks = RegExp(
+    r'[^\S\u00A0]+|(?<=[\p{L}\p{M}\p{N}]-)(?=\p{L})',
+    unicode: true,
+  );
+
   final String text;
 
   /// What differs from the style around it: nothing for a button's words.
@@ -143,7 +150,7 @@ class HcWholeWords extends StatelessWidget {
     final style = DefaultTextStyle.of(context).style.merge(this.style);
     // What may break has no say in the size.
     final words = text
-        .split(RegExp(r'\s+'))
+        .split(_breaks)
         .where(
           (word) =>
               word.length <= longest &&
