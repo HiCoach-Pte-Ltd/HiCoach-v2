@@ -51,16 +51,18 @@ with the question in their title: P54, Q20, and twelve choices about looks (#168
 
 ## Next, in order
 
-1. A test build on a real iPhone and Android phone, and the tries below.
-2. Joshua's answers: the short list is at the top of `docs/decisions-to-check.md`.
-3. The live server (`docs/deploy/live.md`) and the saved cards, which take about 4 weeks of waiting
-   (`docs/deploy/joshua-steps.md`, section Q). The cards can start first.
-4. A rehearsal of the whole night on the empty live server.
-5. The store release (`docs/deploy/joshua-steps.md`, section O), then the night itself (`docs/deploy/cutover.md`).
+The whole order, with who does each step and what it needs, is the table at the top of `docs/deploy/joshua-steps.md`. In short:
+
+1. Joshua's emails to other companies, because they take longest: the saved cards wait about 4 weeks (section Q there), and Airwallex's written yes (J).
+2. The test build on a real iPhone and Android phone, with the tries below. Joshua's answers: the short list is at the top of `docs/decisions-to-check.md`.
+3. The live server, with its jobs off (`docs/deploy/live.md`, steps 1 to 4), once Airwallex has approved the real account.
+4. A rehearsal of the night on the empty live server.
+5. The jobs on, and one real card and one real payout.
+6. The app to both stores, held there (`docs/deploy/joshua-steps.md`, section O), then the night itself (`docs/deploy/cutover.md`).
 
 ## Things only Joshua can do
 
-The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is the section there.
+The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is the section there. This is a selection, and not in order: the table there has all of them.
 
 | What | Section | Needed for |
 | --- | --- | --- |
