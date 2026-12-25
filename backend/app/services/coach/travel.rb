@@ -17,7 +17,7 @@ module Coach
     # run up Google's bill.
     MOST_PAIRS = 40
     # Google measures 10,000 trips a month for free. Travel stops here, for all coaches together, and
-    # leaves the rest to the distance charges.
+    # leaves the rest to the distance charges. What a login asks for past its own share isn't in it.
     FREE_REQUESTS = 8_000
 
     Measured = Data.define(:stop, :metres, :seconds, :cents, :taught_seconds)
@@ -32,7 +32,7 @@ module Coach
 
     # {hourly, distance, note, credit}; hourly and distance are nil when no trip can be measured.
     # Raises Trips::Unavailable when Google can't be asked, and Trips::NoneLeft when its free requests
-    # for the month are used.
+    # for the month, or the coach's share of them, are used.
     def call
       { hourly: (hourly if measured.any?), distance: (distance if measured.any?), note: note, credit: CREDIT }
     end
@@ -107,7 +107,7 @@ module Coach
 
     # { [from, to] => Trips::Route, or nil when there is no route } for the trips made most often.
     def routes
-      @routes ||= trips.empty? ? {} : Trips.routes(trips.map(&:last).tally.sort_by { |_, times| -times }.first(MOST_PAIRS).map(&:first), free_only: FREE_REQUESTS)
+      @routes ||= trips.empty? ? {} : Trips.routes(trips.map(&:last).tally.sort_by { |_, times| -times }.first(MOST_PAIRS).map(&:first), by: @coach.user, free_only: FREE_REQUESTS)
     end
 
     def measured

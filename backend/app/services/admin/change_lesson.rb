@@ -126,7 +126,7 @@ module Admin
       raise Refused.new("Pick this lesson, or this and later lessons.", field: :scope) unless SCOPES.include?(@scope)
 
       # Before the coach's lock: picking the place can mean asking Google.
-      pick = Places::Chosen.read(coach, @ticket, now: @now, session: @session, tiers: @lesson.surcharge_tiers) if @ticket
+      pick = Places::Chosen.read(coach, @ticket, by: nil, now: @now, session: @session, tiers: @lesson.surcharge_tiers) if @ticket
 
       change = CoachLock.with(coach) do
         @lesson.reload
