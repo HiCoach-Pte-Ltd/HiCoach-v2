@@ -61,4 +61,20 @@ class AdminEnquiryAndHeldMoneyTest < ActionDispatch::IntegrationTest
     assert_includes reads(admin_disagreements_path), "HiCoach refunded S$5 of this payment for the bank's enquiry, and S$5 of that is from this refund. " \
                                                      "S$5 of the S$10 is still Sarah's, so settle that by hand."
   end
+
+  test "HiCoach made up S$30 of a refund of S$40 that then failed: only S$10 of it is off the wallet already, and S$30 comes off for the enquiry" do
+    lesson = @payment.lesson
+    at = Time.current
+    disagreement = Disagreement.create!(lesson: lesson, side: "student", opened_by: sarah, opened_at: at, reason: "He came late.", decided_at: at, decided_by: users(:nina),
+                                        outcome: "refunded", refunded_minutes: 27, refunded_cents: 4000,
+                                        made_up_cents: 3000, made_up_reason: "S$10 was meant.", made_up_at: at, made_up_by: users(:nina))
+    @payment.card_refunds.create!(disagreement: disagreement, amount_cents: 4000, status: "failed", failure_reason: "closed", airwallex_id: "rfd_1")
+    [ [ "refund", -4000 ], [ "refund_made_up", 3000 ] ].each { |source, cents| CoachEarning.create!(coach_profile: daniel, lesson: lesson, source: source, amount_cents: cents, earned_at: at) }
+    earned = -> { CoachEarning.where(lesson: lesson).sum(:amount_cents) }
+    assert_equal 7612 - 1000, earned.call
+    assert_includes record(4000), "HiCoach's own refund didn't go through, but S$10 of it is off the wallet already."
+    assert_equal 7612 - 4000, earned.call
+    assert_includes reads(admin_disputes_path), "S$30 of it off the coach's wallet"
+    assert_includes reads(admin_disagreements_path), "S$40 can't be sent from here: Sarah could get it twice."
+  end
 end

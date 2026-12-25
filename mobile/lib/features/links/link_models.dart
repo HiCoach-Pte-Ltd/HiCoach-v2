@@ -311,12 +311,17 @@ class BookingPage {
     required this.shown,
     required this.message,
     this.toBook,
+    this.findCoachLine,
   });
 
   final String slug;
   final String url;
   final String shown;
   final String message;
+
+  /// That strangers find the coach in Find a coach, and where to turn it
+  /// off. Null while they can't, and from an older server.
+  final String? findCoachLine;
 
   /// What is missing before students can book here, or null when they can.
   final ToBook? toBook;
@@ -327,6 +332,7 @@ class BookingPage {
     shown: jsonString(j, 'shown'),
     message: jsonString(j, 'message'),
     toBook: ToBook.maybe(j),
+    findCoachLine: j['find_coach_line'] as String?,
   );
 }
 

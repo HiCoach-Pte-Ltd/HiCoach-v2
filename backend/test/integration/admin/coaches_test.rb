@@ -241,6 +241,8 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_equal "coaches/#{coach.id}/video.mp4", coach.reload.video_key
     get "/admin/coaches/#{coach.id}"
     assert_select "form[action$='/media/video'] input[name=seen][value='#{coach.video_key}']"
+    assert_equal [ "Remove Daniel Reyes's photo? It can't be undone. The coach can upload another.",
+                   "Remove Daniel Reyes's video? It can't be undone. The coach can upload another." ], css_select("#media form").pluck("data-ask")
 
     delete "/admin/coaches/#{coach.id}/media/video"
     assert_redirected_to "/admin/coaches/#{coach.id}#media"

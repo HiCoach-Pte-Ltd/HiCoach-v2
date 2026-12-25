@@ -145,6 +145,9 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
       sign_in_approver
       get admin_unpaid_lessons_path
       assert_select "#ask ~ div button", /It was held|It wasn't held/
+      assert_equal [ "Daniel Reyes says the class on Wed 16 Dec 2026, 8:00 am was held? Its students are charged S$60 each, and Daniel Reyes is paid as usual. It can't be undone.",
+                     "Daniel Reyes says the class on Wed 16 Dec 2026, 8:00 am wasn't held? It is cancelled, nobody is charged, and the students and Daniel Reyes are told. It can't be undone." ],
+                   css_select("#ask ~ div form").pluck("data-ask")
       post was_held_admin_group_class_path(group_class), params: { held: "maybe" }
       assert_response :bad_request
       post was_held_admin_group_class_path(group_class), params: { held: "no" }
@@ -269,8 +272,9 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     body = page
     [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "the bank took back the payment for the package",
       "Mark Sarah Koh's S$366.04 as paid to HiCoach? Daniel Reyes was paid already.",
-      "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual.",
-      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
+      "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual. It can't be undone.",
+      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? #{lisa.name} still owes S$80. It can't be undone.",
+      "Mark #{lisa.name}'s S$80 as paid to Daniel Reyes in person? HiCoach pays Daniel Reyes nothing for it and takes no fee. It can't be undone." ].each { assert_includes body, _1 }
     assert_not_includes body, "S$74", "what S$80 brings at the fee in force now"
 
     post cover_admin_unpaid_lesson_path(lesson_owed)
@@ -392,7 +396,24 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     question = -> { page; css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").attr("data-ask").value }
     assert_includes question.call, "S$80 is still owed for this lesson. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again."
     owed.update!(paid_at: Time.current)
-    assert_not_includes question.call, "still owed"
+    assert_equal "Mark #{lisa.name}'s S$10 as settled? This moves no money: do it once you have dealt with it. It can't be undone.", question.call
+  end
+
+  test "money whose sum changed after the page was opened isn't settled, and the page says the sum now" do
+    left = left_over
+    sign_in_approver
+    page
+    button = "form[action='#{settle_admin_left_over_payment_path(left)}'] input[name=cents]"
+    older = css_select(button).sole["value"]
+    # Settled while the bank had S$3 of it, which came back.
+    left.settle(by: users(:nina))
+    left.list_again(300)
+    post settle_admin_left_over_payment_path(left), params: { cents: older }
+    assert_equal "Nothing was done: this money changed after you opened the page. S$3 is to settle now, not S$10.", flash[:alert]
+    assert_not left.reload.settled?
+    page
+    post settle_admin_left_over_payment_path(left), params: { cents: css_select(button).sole["value"] }
+    assert_equal "#{lisa.name}'s S$3 is marked as settled.", flash[:notice]
   end
 
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do

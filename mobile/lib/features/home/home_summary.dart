@@ -17,6 +17,7 @@ class HomeSummary {
     required this.walletCents,
     this.pendingCents = 0,
     this.canWithdraw = false,
+    this.failedLine,
     required this.withdrawBy,
     required this.paidOn,
     required this.monthName,
@@ -63,6 +64,11 @@ class HomeSummary {
 
   /// False when there is nothing to withdraw, so Home drops its prompt.
   final bool canWithdraw;
+
+  /// "S$228.36 couldn't be paid: check your bank account." while a withdrawal
+  /// waits for the coach to put the account right; null otherwise, and from an
+  /// older backend.
+  final String? failedLine;
   final DateTime withdrawBy;
 
   /// The Sunday pay day, as midnight UTC of that date.
@@ -130,6 +136,7 @@ class HomeSummary {
       pendingCents: _signedCents(money, 'pending_cents'),
       canWithdraw: _bool(money, 'can_withdraw'),
       withdrawBy: _instant(money, 'withdraw_by'),
+      failedLine: money['failed_line'] as String?,
       paidOn: _date(money, 'paid_on'),
       monthName: _string(month, 'name'),
       earnedCents: _optCents(month, 'earned_cents'),
@@ -192,6 +199,7 @@ class HomeStudents {
             TopStudent(
               name: _string(s, 'name'),
               earnedCents: _cents(s, 'earned_cents'),
+              note: s.containsKey('note') ? _optString(s, 'note') : null,
             )
           else
             throw FormatException('a student must be an object, got $s'),
@@ -210,10 +218,13 @@ class HomeStudents {
 /// One student in the ranking, with what the coach earned from their lessons
 /// this month, after HiCoach's fee.
 class TopStudent {
-  const TopStudent({required this.name, required this.earnedCents});
+  const TopStudent({required this.name, required this.earnedCents, this.note});
 
   final String name;
   final int earnedCents;
+
+  /// "Last lesson Sat 5 Dec", only when another in the ranking has the name.
+  final String? note;
 }
 
 // Strict readers: a missing key or a wrong type is a FormatException.

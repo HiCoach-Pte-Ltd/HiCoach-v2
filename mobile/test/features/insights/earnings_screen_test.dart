@@ -398,6 +398,17 @@ void main() {
     takesTwoLines();
   });
 
+  testPhone('two of one name say when their last lesson was, in the bars and '
+      'in the pie', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List).first as Map)['note'] = 'Last lesson Sat 5 Dec';
+    await open(t, earningsApp(page: page));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+    await tap(t, find.text('Pie'));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+  });
+
   testPhone('the pie draws for a name that starts with an emoji', (t) async {
     final page = earnings();
     final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];

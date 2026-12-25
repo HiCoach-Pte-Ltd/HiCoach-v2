@@ -251,8 +251,11 @@ module Push
       [ "Pick #{which} time on #{coach_first}'s booking page.", booking_page(wanted) ]
     end
 
-    # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
-    def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"
+    # What the coach is told one of their people is called, on a phone that may be locked.
+    def short(name) = user.coach_profile.short_name(name)
+
+    # "the lesson with Marcus" for the coach, "your lesson" or "Chloe's lesson" for the family.
+    def lesson_ref = coach? ? "the lesson with #{short(learner.name)}" : "#{whose} lesson"
 
     # In a coach's notice that names a parent: "Chloe's lesson", as they can have several children with the coach. "the
     # lesson" when the student has their own login, and so is the one named.
@@ -292,7 +295,7 @@ module Push
         answer_screen(@lesson.status == "waiting_for_coach") ]
     end
 
-    # "Marcus Tan asked for weekly lessons, Saturdays at 9:00 am, from Sat 19 Dec.", or "asked for a weekly group
+    # "Marcus asked for weekly lessons, Saturdays at 9:00 am, from Sat 19 Dec.", or "asked for a weekly group
     # class of up to 4, Saturdays at ...".
     def series_requested
       first = Time.zone.parse(@data.fetch("starts_at"))
@@ -307,12 +310,12 @@ module Push
         "from #{Copy.day(first)}.", address ]
     end
 
-    # "Lisa Moh asked for a lesson for Chloe": who asked, and whose it is when that is someone else.
+    # "Lisa asked for a lesson for Chloe": who asked, and whose it is when that is someone else.
     def asked_for(what, record, asker)
       learner = record.learner
-      return "#{learner.name} asked for #{what}" if asker.nil? || learner.user_id == asker.id
+      return "#{short(learner.name)} asked for #{what}" if asker.nil? || learner.user_id == asker.id
 
-      "#{asker.name} asked for #{what} for #{Copy.first_name(learner.name)}"
+      "#{short(asker.name)} asked for #{what} for #{short(learner.name)}"
     end
 
     def reschedule_requested
@@ -424,10 +427,10 @@ module Push
 
     def lesson_hold_failed
       why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
-      line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
+      line = "#{why}, so the lesson with #{short(@lesson.learner.name)} on #{Copy.day_time(@lesson.starts_at)} " \
              "is cancelled. #{money_of_lost(payer)}"
       line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
-      [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
+      [ "Lesson on #{Copy.day(@lesson.starts_at)} is cancelled", line, "/lessons/#{@lesson.id}" ]
     end
 
     def class_place_lost
@@ -452,7 +455,7 @@ module Push
         "/classes/#{@data.fetch('group_class_id')}" ]
     end
 
-    # "Rain near Farrer Park Tennis Centre in the last hour", "Before your 9:00 am lesson with Marcus Tan.":
+    # "Rain near Farrer Park Tennis Centre in the last hour", "Before your 9:00 am lesson with Marcus.":
     # the rain card's words (Rain::Notices.open_for).
     def rain_before_lesson
       event = @lesson || group_class or return

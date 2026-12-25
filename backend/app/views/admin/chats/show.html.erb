@@ -50,7 +50,8 @@
   <% end %>
 </section>
 
-<%= form_with url: admin_chat_messages_path(@chat), method: :post, class: "admin-reply", id: "latest" do %>
+<%= form_with url: admin_chat_messages_path(@chat), method: :post, class: "admin-reply", id: "latest",
+              data: { ask: "Send this as HiCoach? #{@coach.name} and #{@chat.person.name} both read it, and it can't be taken back." } do %>
   <%= press_field %>
   <label class="admin-field">
     <span class="admin-label">Send a message as HiCoach</span>

@@ -35,7 +35,7 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
                    [ "iPhone", "2.0.0 (41)", "Allowed", "Sat 12 Dec 2026, 8:00 am" ] ], cells("#phones")
     assert_equal [ [ "Sat 12 Dec 2026, 8:50 am", "Rain in the last hour", "Rain near Farrer Park Tennis Centre in the last hourBefore your 9:00 am lesson with Marcus Tan.",
                      "Failed404 UNREGISTERED Requested entity was not found. That phone is no longer signed in." ],
-                   [ "Sat 12 Dec 2026, 8:45 am", "Booking requestAlarm", "Booking requestPriya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.",
+                   [ "Sat 12 Dec 2026, 8:45 am", "Booking requestAlarm", "Booking requestPriya asked for a lesson on Tue 15 Dec, 6:00 pm.",
                      "Sentprojects/fake/messages/1" ] ],
                  cells("#pushes")
     assert_not_includes response.body, iphone.token
@@ -149,6 +149,12 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
 
     travel_to(t("2026-12-13 10:00")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
     assert_equal "Next daily briefing: Sun 13 Dec 2026, 8:00 pm, saying “Tomorrow: 1 lesson, at 7:00 pm”.", section.at_css("#next-briefing").text.squish
+
+    # Word for word what the phone gets, with what it says of a lesson that has no place.
+    Lesson.where(coach_profile: coach_profiles(:daniel), starts_at: t("2026-12-14 19:00")).sole.update!(location_name: nil)
+    travel_to(t("2026-12-13 10:00")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+    assert_equal "Next daily briefing: Sun 13 Dec 2026, 8:00 pm, saying “Tomorrow: 1 lesson, at 7:00 pm. No place agreed yet.”.",
+                 section.at_css("#next-briefing").text.squish
 
     travel_to(t("2026-12-13 20:00")) { Reminders::Briefing.new(now: Time.current).call }
     travel_to(t("2026-12-13 20:30")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }

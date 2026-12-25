@@ -59,7 +59,7 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     by_coach = cancel(lesson("2026-11-14 09:00", status: "cancelled"), "coach", by: users(:daniel))
     other = cancel(lesson("2026-11-07 09:00", status: "cancelled"), "no_answer_from_student", by: nil)
     declined = lesson("2026-10-31 09:00", status: "declined")
-    assert_equal [ "Rained off", "Cancelled by Lisa", "Cancelled by you", "Nobody accepted this lesson before it ended", "Declined" ],
+    assert_equal [ "Cancelled for weather", "Cancelled by Lisa", "Cancelled by you", "Nobody accepted this lesson before it ended", "Declined" ],
                  [ rain, by_lisa, by_coach, other, declined ].map { outcome(_1) }
   end
 
@@ -148,7 +148,7 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     missed = group_class("2026-11-03 09:00")
     NoShowReport.create!(group_class_place: place(missed), reported_by: users(:lisa), reported_at: missed.starts_at + 15.minutes, status: "accepted")
     assert_equal "You didn't show up", history(ethan)[:lessons].first[:outcome]
-    { "weather" => "Rained off", "coach" => "Cancelled by you", "holiday" => "Cancelled by you", "too_few" => "Too few students" }.each_with_index do |(reason, words), i|
+    { "weather" => "Cancelled for weather", "coach" => "Cancelled by you", "holiday" => "Cancelled by you", "too_few" => "Too few students" }.each_with_index do |(reason, words), i|
       assert_equal words, says.(group_class("2026-11-0#{i + 4} 09:00", status: "cancelled", cancelled_reason: reason)), reason
     end
     assert_nil says.(group_class("2026-11-09 09:00"), status: "cancelled"), "given up free"

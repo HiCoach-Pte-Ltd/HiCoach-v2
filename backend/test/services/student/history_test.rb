@@ -278,14 +278,14 @@ module Student
       travel_to t("2026-12-15 11:01")
       assert_equal [ "Daniel didn't show up", true ], [ item(lesson).cost, item(lesson).cost_under? ]
       cancellation.update!(reason: "failed_hold")
-      assert_equal [ "Your payment couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
-      assert_equal "Sarah's payment couldn't be held", cost(lesson.reload, users(:lisa))
+      assert_equal [ "Cancelled. Your payment couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      assert_equal "Cancelled. Sarah's payment couldn't be held", cost(lesson.reload, users(:lisa))
       cancellation.update!(detail: "not_approved")
-      assert_equal [ "You didn't approve the payment", "Sarah didn't approve the payment" ], [ cost(lesson.reload, sarah), cost(lesson, users(:lisa)) ]
+      assert_equal [ "Cancelled. You didn't approve the payment", "Cancelled. Sarah didn't approve the payment" ], [ cost(lesson.reload, sarah), cost(lesson, users(:lisa)) ]
       cancellation.update!(detail: "approval_shut")
-      assert_equal "The payment couldn't be approved while HiCoach was closed", cost(lesson.reload, sarah)
+      assert_equal "Cancelled. The payment couldn't be approved while HiCoach was closed", cost(lesson.reload, sarah)
       cancellation.update!(detail: "out_of_reach")
-      assert_equal "HiCoach couldn't reach the bank", cost(lesson.reload, sarah)
+      assert_equal "Cancelled. HiCoach couldn't reach the bank", cost(lesson.reload, sarah)
     end
 
     test "a request taken back, declined, or inside a holiday was never a lesson" do

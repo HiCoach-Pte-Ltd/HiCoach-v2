@@ -13,8 +13,10 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
@@ -207,6 +209,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               if (lesson.notice case final notice?) StudentNotice(notice),
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
+              ?singaporeTimeLine(ref),
               // The button opens the app's approval screen, under the last
               // alert, as hicoach.app has one under each. It is the Emerald
               // button only while the screen has no other: the calendar
@@ -611,10 +614,15 @@ class StudentPageBand extends StatelessWidget {
     this.when,
     this.about,
     this.back = Routes.studentLessons,
+    this.told = false,
   });
 
   final Widget? status;
   final String? when;
+
+  /// A screen reader says [when] by itself as it changes, where it is the
+  /// answer to a button lower down: "Your package is bought".
+  final bool told;
   final String? about;
 
   /// Where Back goes when there is nothing to pop to.
@@ -657,10 +665,12 @@ class StudentPageBand extends StatelessWidget {
           if (when case final heading?) ...[
             const SizedBox(height: HiCoachShape.space8),
             Semantics(
-              header: true,
-              child: HcWholeWords(
-                SgFormat.wholeTimes(heading),
-                style: HiCoachText.title1.copyWith(color: c.paper),
+              liveRegion: told,
+              child: HcPageName(
+                child: HcWholeWords(
+                  SgFormat.wholeTimes(heading),
+                  style: HiCoachText.title1.copyWith(color: c.paper),
+                ),
               ),
             ),
           ],

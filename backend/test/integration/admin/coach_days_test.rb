@@ -131,6 +131,9 @@ class AdminCoachDaysTest < ActionDispatch::IntegrationTest
     assert_select "#close-day option", "Sun 20 Dec: 1 lesson"
     assert_select "#close-day option", text: /21 Dec/, count: 0
     assert_select "#close-day form[data-ask] input[name=reason][required]", count: 1
+    # {date} is the line picked: "Sat 19 Dec: 2 lessons" (admin/shared/_ask).
+    assert_equal "Close this day for Daniel Reyes?\n\n{date}\n\nWhat is booked is cancelled and the students are told at once. Not every lesson comes back if the day is opened again.",
+                 css_select("#close-day form").sole["data-ask"]
     users(:daniel).update!(switched_off_at: t(NOW))
     travel_to(t(NOW)) { get admin_coach_path(coach) }
     assert_select "#close-day", count: 0

@@ -156,7 +156,7 @@ void main() {
       r'S$76.12 earned',
       'Cancelled by Lisa',
       r'S$76.12 late cancel',
-      'Rained off',
+      'Cancelled for weather',
     ]) {
       expect(find.text(outcome), findsOneWidget);
     }
@@ -224,7 +224,7 @@ void main() {
       '2',
     );
     expect(find.text('Cancelled by you'), findsOneWidget);
-    expect(find.text('Rained off'), findsOneWidget);
+    expect(find.text('Cancelled for weather'), findsOneWidget);
     expect(find.text('Show more'), findsNothing);
   });
 
@@ -322,8 +322,8 @@ void main() {
 
   testPhone('tapping a history row opens the lesson', (t) async {
     final app = await openChloe(t);
-    await t.ensureVisible(find.text('Rained off'));
-    await t.tap(find.text('Rained off'));
+    await t.ensureVisible(find.text('Cancelled for weather'));
+    await t.tap(find.text('Cancelled for weather'));
     await t.pumpAndSettle();
     expect(path(app), '/lessons/9a1c3e5f-7b2d-4e6f-8a0c-1d3e5f7a9b04');
   });
@@ -637,16 +637,18 @@ void main() {
     await t.tap(find.text('Show more'));
     await t.pumpAndSettle();
     expect(find.text('Cancelled by you'), findsOneWidget);
-    await t.ensureVisible(find.text('Rained off'));
-    await t.tap(find.text('Rained off'));
+    await t.ensureVisible(find.text('Cancelled for weather'));
+    await t.tap(find.text('Cancelled for weather'));
     await t.pumpAndSettle();
     expect(path(app), startsWith('/lessons/'));
     for (final row in history['lessons'] as List) {
-      if ((row as Map)['outcome'] == 'Rained off') row['outcome'] = 'Waived';
+      if ((row as Map)['outcome'] == 'Cancelled for weather') {
+        row['outcome'] = 'Waived';
+      }
     }
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
-    expect(find.text('Rained off'), findsNothing);
+    expect(find.text('Cancelled for weather'), findsNothing);
     expect(find.text('Waived'), findsOneWidget);
     expect(find.text('Cancelled by you'), findsOneWidget);
   });
@@ -678,7 +680,7 @@ void main() {
     await t.tap(find.text('Show more'));
     await t.pumpAndSettle();
     expect(find.text('Show more'), findsNothing);
-    expect(find.text('Rained off'), findsOneWidget);
+    expect(find.text('Cancelled for weather'), findsOneWidget);
   });
 
   testPhone('a save with no connection keeps the text', (t) async {

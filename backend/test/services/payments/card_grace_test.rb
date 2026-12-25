@@ -36,7 +36,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     told = Notification.where(lesson: booked, kind: "lesson_hold_failed").index_by(&:user)
     assert_equal "You have no card saved, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. " \
                  "Add a card, then book again.", told[sarah].body
-    assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
+    assert_equal "Sarah has no card saved, so the lesson with Sarah on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
     with_payments do
       note = -> { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 11:00")).call.dig(:payment, :note) }
@@ -84,17 +84,17 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
   end
 
   test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
-    note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
+    read = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call[:payment].values_at(:line, :note) }
     moved
     with_payments do
       # Before the hold is due, once it is, and with a customer at Airwallex but still no card.
-      without = "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled."
-      assert_equal without, note.call(t("2026-12-08 09:00"))
-      assert_equal without, note.call(now)
+      without = [ "S$80 to pay", "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled." ]
+      assert_equal without, read.call(t("2026-12-08 09:00"))
+      assert_equal without, read.call(now)
       sarah.update!(airwallex_customer_id: "cus_sarah")
-      assert_equal without, note.call(now)
+      assert_equal without, read.call(now)
       give_card(sarah)
-      assert_match(/\AThe card isn't held yet\./, note.call(now))
+      assert_match(/\AThe card isn't held yet\./, read.call(now).last)
     end
   end
 
@@ -766,7 +766,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal "Add your card to pay for your lesson on Sun 13 Dec", notice.title
       assert_equal "Your card didn't move over from the old HiCoach app, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
                    "The lesson goes ahead. Add your card now, and S$80 is taken when it ends.", notice.body
-      assert_equal "Sarah has no card saved yet. #{goes_ahead}", note.dig(:payment, :note)
+      assert_equal [ "S$80 to pay", "Sarah has no card saved yet. #{goes_ahead}" ], note[:payment].values_at(:line, :note)
       assert_equal "Remind Sarah Koh to add a card. #{goes_ahead}", note[:card_missing_line]
       assert_equal "This lesson isn't paid for yet. It goes ahead. Add your card in Account, Your card, and S$80 is taken when it ends.",
                    student_page.add_card_line

@@ -259,8 +259,7 @@ class _Band extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                Semantics(
-                  header: true,
+                HcPageName(
                   child: HcWholeWords(
                     screen.title,
                     style: HiCoachText.title2.copyWith(color: c.paper),

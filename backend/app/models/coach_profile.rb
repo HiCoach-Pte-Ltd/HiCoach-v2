@@ -105,6 +105,13 @@ class CoachProfile < ApplicationRecord
     list.one? && sport_id.blank? ? list.first : list.find { _1.id == sport_id.to_s }
   end
 
+  # What a notice to the coach calls a student or a parent, as others can read it on a locked phone: "Priya". The whole
+  # name when another student, parent or person asking for a lesson has the same first name (Family.first_name is a family's).
+  def short_name(name)
+    first = Copy.first_name(name)
+    (people_names - [ name ]).any? { Copy.first_name(_1) == first } ? name : first
+  end
+
   # What HiCoach staff have checked (Admin::Verification): the ID and a coaching certificate, or the ID.
   # Coach::Badge says it to students.
   def verified? = verified_at.present?
@@ -138,6 +145,13 @@ class CoachProfile < ApplicationRecord
   def video_link = (Coach::Media.link(video_key) if video_key && !Identity::Access.closed?(user))
 
   private
+
+  # Read once for each coach loaded, as a page of notices asks for many.
+  def people_names
+    @people_names ||= [ CoachStudent, Lesson.waiting_for_coach, RecurringSeries.where(status: "waiting_for_coach") ].flat_map do |people|
+      people.where(coach_profile: self).joins(:learner, :payer).pluck("learners.name", "users.name")
+    end.flatten.uniq
+  end
 
   def keep_trips_start = trip_starts.create!(place: trips_start_place, started_at: Time.current)
 

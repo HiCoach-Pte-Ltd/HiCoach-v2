@@ -590,6 +590,24 @@ void main() {
       },
     );
 
+    testPhone('paid from another screen at the same moment: read again too', (
+      t,
+    ) async {
+      const sentence =
+          'That payment may or may not have gone through. Look at Your card in a minute before you try again.';
+      final app = _app(
+        card: _declined,
+        reply: (o) => o.path == '$_card/pay'
+            ? _refusal(409, 'payment_let_go', sentence)
+            : null,
+      );
+      await _open(t, app);
+      final reads = _count(app, 'GET', _card);
+      await _tap(t, _filled(_payNow));
+      expect(find.text(sentence), findsOneWidget);
+      expect(_count(app, 'GET', _card), reads + 1);
+    });
+
     for (final (status, code, sentence) in [
       (409, 'cards_off', "Cards can't be added here yet."),
       (
@@ -1067,6 +1085,13 @@ void main() {
       ),
       (
         409,
+        'payment_let_go',
+        'That payment may or may not have gone through. Look at Your card in a '
+            'minute before you try again.',
+        _approval,
+      ),
+      (
+        409,
         'card_not_singapore',
         'HiCoach only takes cards issued in Singapore. Use a card from a '
             'Singapore bank.',
@@ -1126,6 +1151,7 @@ void main() {
         // Nothing (more) to approve: the screen is read again.
         final gone = const {
           'nothing_to_approve',
+          'payment_let_go',
           'class_full',
           'class_closed',
           'money_taken',

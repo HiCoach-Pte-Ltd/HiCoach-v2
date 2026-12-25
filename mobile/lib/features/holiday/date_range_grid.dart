@@ -89,8 +89,10 @@ class DateRangeGrid extends StatelessWidget {
               // Flexible: large text draws the month smaller rather than
               // pushing the arrows off the edge or splitting "December".
               Flexible(
+                // Said when the arrows change it.
                 child: Semantics(
                   header: true,
+                  liveRegion: true,
                   child: HcWholeText(
                     '${_months[month.month - 1]} ${month.year}',
                     alignment: Alignment.center,

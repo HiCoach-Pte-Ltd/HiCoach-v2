@@ -381,8 +381,7 @@ class _Band extends StatelessWidget {
             ),
           ),
           if (title case final title?)
-            Semantics(
-              header: true,
+            HcPageName(
               child: HcWholeWords(
                 SgFormat.wholeTimes(title),
                 style: HiCoachText.title2.copyWith(color: c.paper),
