@@ -38,7 +38,8 @@ module Coach
     MOVED_CREDIT = "Credit from the old app adds nothing to your wallet.".freeze
     MOVED_CREDIT_SAID_FOR = 30.days
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
-    BANK_FAILED = "Couldn't be paid: check your bank account, and HiCoach will send it again".freeze
+    BANK_CHECK = "couldn't be paid: check your bank account".freeze
+    BANK_FAILED = "#{BANK_CHECK.upcase_first}, and HiCoach will send it again".freeze
 
     # True when the coach must add a bank account before withdrawing.
     def self.bank_account_needed?(coach)
@@ -130,7 +131,7 @@ module Coach
     def standing(withdrawal)
       case withdrawal.status
       when "paid" then "Paid on #{Copy.past_day(withdrawal.paid_on, @now)}"
-      when "sending" then "On its way to your bank"
+      when "sending" then "On its way to your #{sent_to(withdrawal)}"
       when "failed"
         return BANK_FAILED unless new_account?(withdrawal)
         return "Couldn't be paid. It is on hold while HiCoach checks it" if withdrawal.held?
@@ -276,10 +277,17 @@ module Coach
       { amount_cents: waiting.sum(&:amount_cents), paid_on: waiting.map { _1.pay_on(account) }.max.iso8601, line: lines.join(" ") }
     end
 
+    # What the bank turned away while the coach has the account to put right, for Home: "S$228.36 couldn't be paid:
+    # check your bank account." nil when there is none.
+    public def failed_line
+      failed = @coach.withdrawals.unpaid.where(status: "failed").reject { new_account?(_1) }
+      "#{Copy.money(failed.sum(&:amount_cents))} #{BANK_CHECK}." if failed.any?
+    end
+
     # [order, its Sunday, words] for one that isn't paid yet.
     def stands(withdrawal)
-      if withdrawal.status == "failed" && !new_account?(withdrawal) then [ 0, "", "couldn't be paid: check your bank account" ]
-      elsif withdrawal.status == "sending" then [ 1, "", "is on its way to your bank" ]
+      if withdrawal.status == "failed" && !new_account?(withdrawal) then [ 0, "", BANK_CHECK ]
+      elsif withdrawal.status == "sending" then [ 1, "", "is on its way to your #{sent_to(withdrawal)}" ]
       elsif withdrawal.held? then [ 4, "", "is on hold while HiCoach checks it" ]
       elsif to_be_paid?(withdrawal)
         [ 2, withdrawal.pay_on(account).iso8601, "is to be paid on #{Copy.day(withdrawal.pay_on(account))}" ]
@@ -292,6 +300,13 @@ module Coach
     # before the first Sunday of an account that was changed.
     def to_be_paid?(withdrawal)
       withdrawal.status == "failed" ? account&.waits?(@now) : withdrawal.status == "requested" && withdrawal.pay_on(account) >= @now.to_date
+    end
+
+    # The account is named once the coach has another one now, whose line stands beside it: this money still goes to the old one.
+    # Not always the latest payout: an earlier one that seemed to have failed can be the one that was made (Payouts::Outcome).
+    def sent_to(withdrawal)
+      payout = withdrawal.payouts.reject(&:failed?).max_by(&:created_at)
+      payout && account && payout.recipient_id != account.recipient_id ? payout.bank_line : "bank"
     end
 
     # Whether the coach's bank account is another than the one a failed withdrawal was sent to.

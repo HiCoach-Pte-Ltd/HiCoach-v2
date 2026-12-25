@@ -12,7 +12,7 @@
       student who hasn't accepted yet closes with all its weeks.</p>
     <p class="admin-hint"><%= coach.user.name %> isn't told. They find the day under their holidays and can take it away there, but not every lesson comes back.</p>
     <%= form_with url: admin_coach_closed_day_path(coach), method: :post, class: "admin-inline-form",
-                  data: { ask: "Close this day for #{coach.user.name}? Its lessons are cancelled and the students are told at once." } do %>
+                  data: { ask: "Close this day for #{coach.user.name}?\n\n{date}\n\nWhat is booked is cancelled and the students are told at once. Not every lesson comes back if the day is opened again." } do %>
       <label class="admin-field">
         <span class="admin-label">Which day?</span>
         <select name="date">

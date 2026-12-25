@@ -36,6 +36,7 @@ module Emails
     # What changed it has its own notice.
     def self.old_news?(notification)
       return false unless KINDS.include?(notification.kind)
+      return true unless Emails.theirs?(notification)
 
       lesson = notification.lesson
       case notification.kind

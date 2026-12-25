@@ -9,6 +9,7 @@
   <% if flash[:error] %>
     <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
+  <%= render "web/shared/singapore_time" %>
   <div class="web-lines"><p><%= @page.intro(lessons: "the Lessons tab", phone: told_on_phone?) %></p></div>
   <% if @page.other_times_query %>
     <a class="web-button" href="/<%= @page.coach.slug %>?<%= @page.other_times_query %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>

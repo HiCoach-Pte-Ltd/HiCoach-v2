@@ -26,7 +26,7 @@ module Identity
         text = CGI.unescapeHTML(part.body.to_s).squish
         assert_includes text, "Hi Sarah,"
         assert_includes text, "Nobody has signed in to your HiCoach account for 3 years, so it will be closed on 11 Jan 2027."
-        assert_includes text, "https://hicoach.app/sign-in"
+        assert_match(%r{There is nothing else to do\..{0,90}https://hicoach\.app/sign-in.*If you don't sign in}, text)
         assert_includes text, "Chat messages are deleted 2 years after they were sent."
       end
 

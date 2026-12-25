@@ -30,7 +30,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Your "Put them all in" of 24 and 25 Dec settled most. Still open, and first: Q3, Q33, Live 4, Live 5, P38, P41, Q71, "First morning", the email test (V2), and Q75 and Q76 for the night. **Send whoever runs the old app two messages now:** the one under Q76, and "Number 1, to send" in [S](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18). **Then read the texts to approve** on the page "HiCoach decisions explained": none goes on hicoach.app before you have read its words, and rows 13 and 20 wait for them | Rows 12 to 15, 20 and 26 | 15 minutes, and the texts | Claude, who builds what you chose. Whoever runs the old app | Nothing | All three |
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
-| 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Nothing | Website |
+| 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Claude, who has to mend it first (25 Dec) | Website |
 | 10 | [**C2**](#c2-six-checks-on-airwallexs-test-site-in-one-command-5-minutes-on-a-computer), then [**Z**](#z-keep-personal-links-out-of-the-test-sites-log-2-minutes-once): two pastes on the test site | Knowing that nobody is charged twice | 7 minutes | Nothing | Nothing | Live |
 | 11 | [**E**](#e-google-calendar-20-minutes-then-googles-review), items 1 and 2: Google Calendar on the test site | Trying it, also in row 12 | 20 minutes | Nothing | Nothing | Test, live |
 | 12 | [**A**](#a-a-test-build-on-your-phones-about-an-hour): the test build on your phones. **It is built and waiting (build 28).** "The try over the old app" comes first | You find what is wrong before Apple and Google do | 1 hour | Nothing: the build is done | Q3: without it Apple can hold the iPhone build | Test |
@@ -43,7 +43,7 @@ On a phone, tap a letter to jump to its step, and swipe the table sideways to se
 | 17 | [live.md](live.md), steps 5 to 8: hicoach.app moves, jobs on. Then [**W**](#w-switch-paynow-on-for-hicoachapp-10-minutes-after-livemd-step-6), PayNow | Row 20 | 55 minutes | About 40 minutes in all | Rows 2 (Airwallex's answers to emails 1 to 3), 3, 10 and 16 (with its people emptied again), and the list of offensive words you approved (Q1). From here on a real card can be charged: [before-anybody-pays.md](before-anybody-pays.md) | Live |
 | 18 | [**S**](#s-what-only-a-trial-can-answer-during-the-rehearsal-row-16-and-after-it-row-18), tries 4 to 7: the jobs, going back a version, one real card, one real payout | Knowing that cards and payouts work before the night | 1 hour, over some days | The payout: the Sunday after a test lesson | Row 17 | Live |
 | 19 | [**R**](#r-coaches-photos-and-videos-a-read-only-key-to-v1s-storage-20-minutes-a-week-or-more-before-the-night): the coaches' photos and videos | Coaches don't add them again | 20 minutes | Nothing | Row 15, and a rehearsal copy with the import run on it | Move |
-| 20 | [**O**](#o-the-store-release-of-v2-about-1-hour-of-forms-then-the-stores-reviews): send the app to both stores, and hold the release | The night | 1 hour | **Apple: half within 24 hours, 9 out of 10 within 48. Google: up to 7 days, sometimes longer** | Rows 2, 5, 6 (P38), 7, 12, 14 and 17, and the words you agreed to on 24 Dec (Q23 and P39) on hicoach.app. They aren't there yet: they wait until you have read them (row 6). Row 13 too, if crash reports go into this first version | Live |
+| 20 | [**O**](#o-the-store-release-of-v2-about-1-hour-of-forms-then-the-stores-reviews): send the app to both stores, and hold the release | The night | 1 hour | **Apple: half within 24 hours, 9 out of 10 within 48. Google: up to 7 days, sometimes longer** | Rows 2, 5, 6 (P38), 7, 12, 14 and 17, and try 6 of row 18: a real coach shows in Find a coach only after it ([before-anybody-pays.md](before-anybody-pays.md), 2). Is try 6 late? Send the app anyway: the notes tell the reviewers that Find a coach can be empty. Also the words you agreed to on 24 Dec (Q23 and P39) on hicoach.app. They aren't there yet: they wait until you have read them (row 6). Row 13 too, if crash reports go into this first version | Live |
 | 21 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), step 5: put Airwallex's list of cards in | Who gets which message in row 24 | 15 minutes | Nothing | Airwallex's list (row 1), and row 15. Do it after any `live remove`, which deletes the list | Move |
 | 22 | [**Q**](#q-move-the-saved-cards-from-stripe-to-airwallex-30-minutes-of-yours-then-about-4-weeks-of-waiting), step 6, **3 weeks before the night you have in mind**: ask for a second copy of the cards. When its list is back, row 21 again | Cards added since the first copy move too | 15 minutes | Stripe 10 days, then Airwallex's weekly batch | Row 1 | Move |
 | | **The week before the night** | | | | | |
@@ -480,6 +480,18 @@ Look first whether Codemagic has minutes left (the end of this step).
    4. On the phone, open the link, accept, and follow it to Google Play. Press **Install** or **Update**. The test version
       can take some minutes to show. If Play offers only **Open**, wait and look again.
 6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
+7. **Listen to a booking once (5 minutes, with the next build: in build 28 some buttons and prices are still read badly).** Only a real phone says how a
+   blind person hears HiCoach. Use the iPhone.
+   1. Open HiCoach, signed in as Lisa (`lisa.moh@example.sg`, the sample people's password).
+   2. Turn the reader on: hold the side button and say "Turn on VoiceOver". Without Siri: **Settings → Accessibility → VoiceOver**.
+      The phone now works in another way: one tap reads a thing out, and two quick taps anywhere press it. Three fingers scroll.
+   3. Book a lesson with Daniel. Listen to how it says the length ("1 h"), the price ("S$80") and the time ("7:00 am").
+   4. Turn it off again: hold the side button and say "Turn off VoiceOver", or go back to that page in Settings.
+   - Good: "one hour", "80 Singapore dollars" or "S 80 dollars". Bad: "one H", or a price you wouldn't understand.
+     Send Claude what it said, word for word. **Why not Claude:** it has no phone.
+8. **Read HiCoach once in the sun (2 minutes, D118).** At a court around noon, with the phone at the brightness you normally use, open
+   Schedule as Daniel. Can you read the small grey words, such as the places? Send Claude "yes" or "no" for each phone. **Why
+   not Claude:** by its sums the grey gets hard to read in bright sun, but only a real screen can show it.
 
 **The try over the old app (15 minutes)**
 
@@ -656,7 +668,8 @@ everything back. Ask them first, because it wipes what they did.
 
 ### T. Put the website's repairs on hicoach.app (2 minutes)
 
-**Start here:** open <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/pull/670>. That is step 1.
+**Start here:** tell Claude "mend #670". On 25 Dec 2026 its button can't be pressed: it clashes with two other repairs of the website that went in on 24 Dec
+(#1354 and #1362). Once Claude says that it is mended, go on with step 1.
 
 You decided this on 23 Dec 2026. It is yours because pressing the button changes the live website. The repairs: a button that was
 hidden on tablets, the picture that shows when a link is shared, and answers that no longer matched the rules.
@@ -933,7 +946,7 @@ When an answer comes, paste it to Claude without the account ID. If Airwallex as
 [B](#b-let-somebody-outside-try-the-test-site-20-minutes-when-somebody-asks).
 
 **The review may ask about the website.** Airwallex's [own list](https://www.airwallex.com/docs/payments/payment-methods/payment-method-onboarding-requirement)
-wants a refund policy, an address and a phone number on it. On 25 Dec 2026 hicoach.app had none of the three. The words are written and wait for your yes. Only
+wants a refund policy, an address and a phone number on it. On 25 Dec 2026 hicoach.app had none of the three. The words Claude sent you in chat on 25 Dec wait for your yes. Only
 you know the registered address. Tell Claude if Airwallex asks.
 
 ### U. The real Airwallex key: which boxes to tick (10 minutes, just before `live.md` asks for it)
@@ -990,7 +1003,8 @@ review or in a staged rollout, people are told to update to a version they can't
 4. In the box you want, type the oldest version still allowed into **Oldest version allowed**, as the store
    shows it: numbers and dots only, for example `2.1.0`. It is not the build number. Version 2.1.0 itself
    keeps working; 2.0.9 and older must update.
-5. Press **Save**, then **OK** on the question that pops up.
+5. Press **Save**. The question that pops up says how many phones are stopped until they update. If that is nearly all of them, press **Cancel**
+   and look first whether the store has the newer version for everyone. Otherwise press **OK**.
 6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
    older version in the list. It takes effect at once: a phone is told the next time the app is opened. Someone who is
    typing, booking or paying finishes that first, and is told the time after.
@@ -1191,8 +1205,8 @@ Cover the address and phone number on a screenshot before you send it.
 
 **The order**
 
-1. The store build: you have it already if you did `live.md`, step 6. If not, tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.0, above
-   the old app's 1.1.3. Claude raises it for every later release (`releases.md`, "Each store release").
+1. The store build: you have it already if you did `live.md`, step 6. If not, tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.1, above
+   the old app's 1.1.3 and the test build's 2.0.0. Claude raises it for every later release (`releases.md`, "Each store release").
    **Then ask Claude to look at the first Play build**, before 15 Feb 2027. From that day, by Google's announcement of 9 Dec 2026, an app with more than
    10 MB of Android code must have at least 25% of it optimised, and keep within limits for memory. This comes from a search extract, and HiCoach's size wasn't measured.
 2. **Turn on Managed publishing before you change anything else on Google Play.** Play Console → HiCoach → **Publishing overview** →
@@ -1211,9 +1225,12 @@ Cover the address and phone number on a screenshot before you send it.
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:
-   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: paste each field from
-     `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself. If the left column has no 2.0.0, press **+** beside
-     **iOS App**, type `2.0.0` and press **Create**.
+   - App Store Connect → HiCoach → the 2.0.1 version → **App Review Information**: paste each field from
+     `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself. If the left column has no 2.0.1, press **+** beside
+     **iOS App**, type `2.0.1` and press **Create**.
+     **If you already made a 2.0.0 there, don't make a second one:** open it, find the box **Version** on that page, change `2.0.0` to
+     `2.0.1` and press **Save**. What you typed on the page stays. (From memory: Apple's help pages don't describe it, so if the box can't
+     be changed, send Claude a screenshot.) On Google Play there is nothing to rename: it reads the version from the app.
    - Play Console (after step 2) → HiCoach → **Monitor and improve → Policy and programs → App content → App access**: the same file,
      "Google: App access".
 4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): tick what
@@ -1237,7 +1254,7 @@ Cover the address and phone number on a screenshot before you send it.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
    `store/pictures/`, a folder for each size, made from the app in a browser with made-up people. Compare them with your
    phone before you send them. Ask Claude for new ones after a change to a screen they show.
-   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: the folders `iphone-6.3-inch`,
+   - App Store Connect → the 2.0.1 version → **Previews and Screenshots**: the folders `iphone-6.3-inch`,
      `iphone-6.9-inch` and `ipad-13-inch`. From April 2027 Apple also asks for iPhone Duo pictures with apps built with its
      newest tools.
    - Play Console → **Grow users → Store presence → Main store listing**: `android-phone`, `android-tablet` (in both the 7-inch and
@@ -1254,7 +1271,7 @@ Cover the address and phone number on a screenshot before you send it.
      again. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
 
    Then:
-   - App Store Connect → HiCoach → the 2.0.0 version. Under **Build**, choose the build from item 1. Under **App Store Version
+   - App Store Connect → HiCoach → the 2.0.1 version. Under **Build**, choose the build from item 1. Under **App Store Version
      Release**, choose **Manually release this version**, or Apple releases it by itself. Then **Add for Review** and **Submit for
      Review**. What you should see: "Waiting for Review".
    - Play Console → HiCoach: check that **Managed publishing** is on (step 2). Then **Test and release → Testing → Internal testing** → the

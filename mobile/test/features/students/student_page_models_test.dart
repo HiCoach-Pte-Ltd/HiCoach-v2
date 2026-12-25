@@ -20,7 +20,7 @@ void main() {
       r'S$76.12 earned',
       'Cancelled by Lisa',
       r'S$76.12 late cancel',
-      'Rained off',
+      'Cancelled for weather',
     ]);
     final first = page.history.first;
     expect(first.startsAt, DateTime.utc(2026, 12, 8, 8));

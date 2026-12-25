@@ -3,7 +3,7 @@
     and a button (<id>-start), whose data say what it reads while the form opens (busy) and once it is finished (done),
     where the form is started and its result checked (path/setup and path), and where the page goes afterwards
     when the server names nowhere (return; the same page when there is none), and what the page says is paid
-    (shown-cents), sent back each time so that nothing else is.
+    (shown-cents), sent back each time so that nothing else is, and whether the form opens by itself (opens).
     sorry: said when the form can't be opened. failed: when it fails without saying why. options: this form's own. %>
 <%= render "web/shared/send_script" %>
 <p class="web-sr" id="<%= id %>-status" role="status"></p>
@@ -163,7 +163,8 @@
     window.addEventListener("pageshow", function (event) {
       if (event.persisted && button.disabled && !ask) window.location.reload();
     });
-    // A booking that waits for its card opens the form by itself, and what is asked for and held stays in sight.
-    if (ask) open(false);
+    // A booking that waits for its card opens the form by itself, and what is asked for and held stays in sight. So does
+    // a lesson, class or package link that needs one (opens).
+    if (ask || button.hasAttribute("data-opens")) open(false);
   })();
 </script>

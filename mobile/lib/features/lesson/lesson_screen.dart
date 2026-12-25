@@ -22,7 +22,9 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
@@ -234,6 +236,7 @@ class _Body extends ConsumerWidget {
       spacing: HiCoachShape.space16,
       children: [
         if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
+        ?singaporeTimeLine(ref),
         if (details.link != null)
           _LinkWaiting(
             link: details.link!,
@@ -975,13 +978,18 @@ class _Facts extends StatelessWidget {
             onTap: onAskAboutRain,
           ),
         if (cancellation != null)
-          HcListRow(
-            icon: card.expired
-                ? Symbols.timer_off_rounded
-                : Symbols.cancel_rounded,
-            caption: card.expired ? 'Expired' : 'Cancelled',
-            title: _cancelledLine(cancellation),
-            sub: _cancelledSub(cancellation),
+          // Said when the cancel sheet closes over it, as the one row it is.
+          MergeSemantics(
+            child: HcTold(
+              child: HcListRow(
+                icon: card.expired
+                    ? Symbols.timer_off_rounded
+                    : Symbols.cancel_rounded,
+                caption: card.expired ? 'Expired' : 'Cancelled',
+                title: _cancelledLine(cancellation),
+                sub: _cancelledSub(cancellation),
+              ),
+            ),
           ),
         if (weather != null)
           HcListRow(

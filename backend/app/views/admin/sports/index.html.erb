@@ -21,7 +21,7 @@
           <% others = @sports.reject { _1.id == sport.id } %>
           <% if others.any? %>
             <%= form_with url: merge_admin_sport_path(sport), method: :post, class: "admin-row-form",
-                          data: { ask: "Merge #{sport.name} into {into_id}? #{sport.name} will be gone." } do %>
+                          data: { ask: "Merge #{sport.name} into {into_id}? #{sport.name} will be gone. It can't be undone." } do %>
               <select name="into_id" aria-label="Merge <%= sport.name %> into">
                 <% others.each do |other| %><option value="<%= other.id %>"><%= other.name %></option><% end %>
               </select>
