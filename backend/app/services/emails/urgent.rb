@@ -232,8 +232,19 @@ module Emails
       lines = [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged." ]
       lines << "It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
       lines << again
+      lines << other_weeks if @data["other_weeks"]
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
                   button: button, url: WebAddress.url("account/card"))
+    end
+
+    # One week of a weekly lesson is lost, and nobody should think that all of them are. By the series' own day: this
+    # lesson can have been moved off it.
+    def other_weeks
+      stay = "The other #{Copy.weekday_plural(@lesson.recurring_series.weekday)} stay booked"
+      if @data["other_weeks"] == "card" && @data["card_failed"] then "#{stay}. Add a new card so they can go ahead."
+      elsif @data["other_weeks"] == "card" && @data["no_card"] then "#{stay}, and need a card too."
+      else "#{stay}."
+      end
     end
 
     # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
