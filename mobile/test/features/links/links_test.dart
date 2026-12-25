@@ -1799,30 +1799,35 @@ void main() {
       );
     });
 
-    testPhone('the first student added finishes the step on the set-up path', (
-      t,
-    ) async {
-      var invited = false;
+    testPhone('the first student added shows Send on WhatsApp, and sending '
+        'finishes the step on the set-up path', (t) async {
+      var added = false;
+      var sent = false;
       final setup =
           deepCopy(readExample('coach_setup')) as Map<String, dynamic>;
       final app = linksApp(
+        overrides: [sharingProvider.overrideWithValue(FakeSharing())],
         reply: (o) => switch ((o.method, o.path)) {
           ('GET', '/api/v1/coach/setup') => jsonReply(200, {
             ...setup,
-            if (invited) ...{
+            if (sent) ...{
               'label': '6 of 6 done',
               'done_count': 6,
               'complete': true,
               'next_step': null,
             },
           }),
-          ('GET', '/api/v1/coach/invited_students') when !invited => jsonReply(
+          ('GET', '/api/v1/coach/invited_students') when !added => jsonReply(
             200,
             {...inviteJson(), 'students': <Object?>[]},
           ),
           ('POST', '/api/v1/coach/invited_students') => () {
-            invited = true;
+            added = true;
             return jsonReply(201, inviteJson());
+          }(),
+          ('POST', '/api/v1/coach/invited_students/s1/sent') => () {
+            sent = true;
+            return jsonReply(200, inviteJson(sent: true));
           }(),
           _ => null,
         },
@@ -1832,6 +1837,14 @@ void main() {
       await typeIn(t, 'Name', 'Marcus Tan');
       await typeIn(t, 'Mobile', '9123 4567');
       await tapText(t, 'Add student');
+      await t.pumpAndSettle();
+      final send = find.text('Send on WhatsApp').hitTestable();
+      expect(send, findsOneWidget);
+
+      await tapText(t, 'Done');
+      expect(find.text('6 of 6 done'), findsNothing);
+      await tapText(t, 'Invite your students');
+      await tapText(t, 'Send on WhatsApp');
       await tapText(t, 'Done');
       expect(find.text('6 of 6 done'), findsOneWidget);
       expect(find.text('Go to Home'), findsOneWidget);
