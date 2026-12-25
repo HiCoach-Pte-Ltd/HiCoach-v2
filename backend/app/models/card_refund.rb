@@ -108,12 +108,13 @@ class CardRefund < ApplicationRecord
   end
 
   # Why these refunds of one payment didn't go, to follow "S$40", in the words the student and the coach read; nil when
-  # none failed. to: "your card".
-  def self.not_sent(refunds, to: nil)
+  # none failed. to: "your card". for_payer: false for the payer's child's other parent, who reads nothing about their bank.
+  def self.not_sent(refunds, to: nil, for_payer: true)
     failed, held = refunds.select(&:failed?), refunds.select(&:waits_for_bank?)
     waiting = failed.reject(&:settled_by_hand?)
     to &&= " to #{to}"
-    if held.any? && (failed - held).empty? then "goes back#{to} once the bank has finished looking into this payment"
+    if held.any? && (failed - held).empty? && !for_payer then "isn't sent#{to || ' back'} yet"
+    elsif held.any? && (failed - held).empty? then "goes back#{to} once the bank has finished looking into this payment"
     elsif failed.empty? then nil
     elsif waiting.empty? then "was settled another way"
     elsif waiting.all?(&:back_by_hand?) then "isn't sent#{to} #{FOR_NOW}"
