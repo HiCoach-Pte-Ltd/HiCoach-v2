@@ -74,7 +74,7 @@ module Reschedules
       marcus_sundays
       e = assert_raises(Requests::Refused) { Answer.new(req, by: users(:lisa), accept: true, now: now).call }
       assert_equal "held_by_series", e.code
-      assert_match "Marcus Tan's weekly lesson on Sundays holds this time.", e.message
+      assert_match "Marcus Tan's weekly lesson holds this time.", e.message
       assert_equal [ "waiting", 0, t("2026-12-12 11:00") ], [ req.reload.status, SeriesPeriod.count, lessons(:chloe_today).reload.starts_at ]
     end
 
