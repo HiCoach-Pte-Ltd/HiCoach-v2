@@ -185,7 +185,8 @@ module Oracle
     left = [ d.refunded_minutes - CreditBatch.where(lesson_id: l.id).where.not(source: "decision").sum(:minutes) - (l.duration_minutes - uses.sum(&:minutes)), 0 ].max
     got = back.sum(&:amount_cents)
     # A package that the bank asks about, or has the money of, is passed over: its minutes come back as credit (seed 3303).
-    asked = uses.select { _1.credit_batch.package_purchase&.card_disputes&.any? }
+    # Not one whose dispute came after the decision (seed 7501).
+    asked = uses.select { |use| use.credit_batch.package_purchase&.card_disputes&.any? { _1.created_at <= d.decided_at } }
     due = [ uses, uses - asked ].map { worth_to_coach(_1, left, d) }
     # Rounded down three times: the price of an hour, what the coach got for this lesson, and the part that goes back (seed 4102).
     cents = uses.sum { 2 + Rational(_1.minutes, 60) }
