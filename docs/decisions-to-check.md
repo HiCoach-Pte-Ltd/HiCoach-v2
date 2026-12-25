@@ -1081,8 +1081,8 @@ All of these are merged, except where it says "not merged yet".
   coach. Until now HiCoach bore that S$7.50 by mistake. Staff can now also write that they paid S$7.50. Before, only the full S$12.50 was accepted.
 - **M260. The same class, when more is refunded after staff settled the S$12.50** (#1949, repaired on 25 Dec). S$30 is recorded for the enquiry, staff mark the S$12.50 as settled, and then S$5 more is recorded. HiCoach then thought that all of the S$30 it
   held had gone back. Now it knows that S$7.50 of it is still Sarah's, and Daniel has S$34.70 and not S$29.70.
-- **M261. "Charge it after all" when a part had gone back for the distance** (#1947, repaired on 25 Dec). Very rare. Sarah's S$50 pays for a part of her hour at S$80, with S$10 for the distance that is then not needed. Daniel doesn't come: S$10 goes back to her card and
-  S$40 becomes 30 min of credit. Then HiCoach decides for Daniel. Her card was charged S$30.67 where S$40 was owed, and HiCoach bore S$9.33. Now it is S$40. Daniel earned on S$80 either way.
+- **M261. "Charge it after all" when a part had gone back for the distance** (#1947, repaired on 25 Dec). Very rare. Sarah's S$50 pays for a part of her hour at S$80, with S$10 for the distance that is then not needed. Her own 30 min of credit pays the other half. Daniel doesn't come:
+  S$10 goes back to her card, S$40 becomes 30 min of credit, and her own 30 min go to another lesson. Then HiCoach decides for Daniel. Her card was charged S$30.67 where S$40 was owed, and HiCoach bore S$9.33, or S$29.33 with S$30 for the distance. Now it is S$40. Daniel earned on S$80 either way.
 
 ## Money questions that were left open
 
