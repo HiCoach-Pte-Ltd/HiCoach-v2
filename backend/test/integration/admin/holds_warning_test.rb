@@ -30,6 +30,19 @@ class AdminHoldsWarningTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # While Airwallex gives no answer and many lessons wait, one check can take over half an hour: the jobs run.
+  test "while a check is going and takes long, the line says so, and why" do
+    sign_in_staff
+    with_payments do
+      checked("2026-12-12 08:40")
+      JobsHealth.stub(:slow?, ->(job) { job == CardHoldsJob }) do
+        assert_nil warning_on_a_page(at: "2026-12-12 09:09")
+        assert_equal "Card holds last checked 33 min ago. The check is running now but takes long, usually because Airwallex doesn't answer: " \
+                     "lessons may go unheld until it does.", warning_on_a_page(at: "2026-12-12 09:13")
+      end
+    end
+  end
+
   test "with payments off there are no holds to check, so no warning" do
     sign_in_staff
     assert_nil warning_on_a_page

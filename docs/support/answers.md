@@ -190,6 +190,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Home, Your packages, Turn off.
 - **You look first:** "Payments" and "Credit and cards" on their page: when it renewed, and whether the new hours are used.
+- **Take care:** paste this only when "renewed by itself" stands beside the package in "Payments". No package renews until somebody turns **Renewals** on in the panel, and it starts off.
+- **They ask why it didn't renew?** "Packages don't renew automatically at the moment, and nothing was charged. You can buy the same package again on your coach's page."
 - **Waits for Joshua:** giving money back for a renewed package. Don't promise it.
 
 ### 23. My credit is about to end. Can I have more time, or my money back?
