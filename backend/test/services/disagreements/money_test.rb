@@ -763,7 +763,24 @@ module Disagreements
     def students_words = [ students_page.no_show_money, students_page.payment_line ]
     def lessons_earning = CoachEarning.where(lesson: lesson).sum(:amount_cents)
 
-    test "money taken for a lesson whose answer was lost, and then nobody answers the no-show report: staff have it on their list" do
+    def class_runs(at)
+      travel_to t(at)
+      [ ClassPaymentsJob, CardRefundsJob ].each(&:perform_now)
+    end
+
+    # The holds check has asked Airwallex, so HiCoach knows of the S$80; it hasn't gone back yet.
+    def miss_and_find_out(fake, **, &)
+      miss_after_a_lost_answer(fake, **, &).tap { 2.times { |n| run_jobs(t("2026-12-16 00:05") + (5 * n).minutes) } }
+    end
+
+    def refund_turned_down(fake)
+      fake.refund_becomes(CardRefund.sole.airwallex_id, "FAILED", failure_reason: "closed")
+    end
+
+    # What the card paid in all, less what is back on it.
+    def card_is_down(fake) = fake.captured.sum(&:last) - fake.refunds.values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
+
+    test "money taken for a lesson whose answer was lost, and then nobody answers the no-show report: it goes back to the card, once" do
       with_payments do |fake|
         hold = miss_after_a_lost_answer(fake)
         checking = "HiCoach is still checking the payment."
@@ -774,20 +791,62 @@ module Disagreements
         2.times { |n| run_jobs(t("2026-12-16 00:05") + (5 * n).minutes) }
         left = LeftOverPayment.sole
         assert_equal [ hold, 8000, LeftOverPayment::ASKED_FOR, nil ], [ left.card_payment, left.amount_cents, left.why, left.settled_at ]
-        assert_equal "released", hold.reload.status
-        assert_equal [ 0, 0, 0, false ], [ credit_left, lessons_earning, CardRefund.count, UnpaidCharge.exists? ]
-        assert_equal [ checking, checking.delete_suffix(".") ], students_words
-        assert_equal checking.delete_suffix("."), coach_payment.first
+        back = "The S$80 already taken from your card goes back to it."
+        assert_equal [ back, back.delete_suffix(".") ], students_words
 
-        # Staff gave it back by hand, say: HiCoach doesn't know how, so nothing is said about the card.
-        left.update!(settled_at: Time.current, settled_by: staff)
-        assert_equal [ "", nil ], [ students_words.first, students_words.last.presence ]
+        2.times { class_runs("2026-12-16 00:15") }
+        assert_equal [ [ 8000 ], "returned", 0 ], [ fake.refunds.values.map { _1[:amount_cents] }, hold.reload.status, card_is_down(fake) ]
+        assert_equal [ 0, 0, false ], [ credit_left, lessons_earning, UnpaidCharge.exists? ]
+        assert_equal back, students_words.first
+        assert_equal "S$80 charged to your card, S$80 is going back", students_words.last
+        assert_equal "Nothing charged to Sarah's card", coach_payment.first
+
+        fake.refund_becomes(CardRefund.sole.airwallex_id, "SETTLED")
+        class_runs("2026-12-16 00:30")
+        assert_equal [ "The S$80 already taken from your card went back to it.", "S$80 charged to your card, S$80 went back" ], students_words
       end
     end
 
-    # Who took it => what is on staff's list. In both, HiCoach asked for S$80 of the S$160 held.
+    test "staff settled it by hand before it went back: it isn't sent on top of that" do
+      with_payments do |fake|
+        miss_and_find_out(fake)
+        LeftOverPayment.sole.settle(by: staff)
+        class_runs("2026-12-16 00:15")
+        assert_equal 0, CardRefund.count
+      end
+    end
+
+    test "it isn't sent back while her bank deals with it, and is once HiCoach has won" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        fake.dispute_becomes("dst_1", intent_id: hold.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000, respond_by: 5.days.from_now)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        class_runs("2026-12-16 00:15")
+        assert_equal [ 0, "released" ], [ CardRefund.count, hold.reload.status ]
+        assert_match(/bank is dealing with the S\$80 already taken/, ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note)
+
+        fake.dispute_becomes("dst_1", intent_id: hold.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        class_runs("2026-12-16 00:20")
+        assert_equal [ [ 8000 ], "returned" ], [ fake.refunds.values.map { _1[:amount_cents] }, hold.reload.status ]
+      end
+    end
+
+    test "her bank took the S$80 back for good: staff read to mark it settled first, and then the card can be charged" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        fake.dispute_becomes("dst_1", intent_id: hold.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        note = -> { ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note }
+        assert_match(/bank has decided about the S\$80 .+ Mark it settled there first\.\z/, note.call)
+        LeftOverPayment.sole.settle(by: staff)
+        assert_nil note.call
+      end
+    end
+
+    # Who took it => what goes back.
     { "Airwallex took all S$160 before HiCoach asked" => 16_000, "HiCoach's own try took S$80" => 8000 }.each do |what, cents|
-      test "the lesson was made shorter after S$160 was held, and #{what}: staff's list has #{Copy.money(cents)}" do
+      test "the lesson was made shorter after S$160 was held, and #{what}: #{Copy.money(cents)} goes back" do
         with_payments do |fake|
           hold = miss_after_a_lost_answer(fake, taken: cents == 8000, shorter: true) do
             assert_equal 16_000, _1.amount_cents
@@ -796,8 +855,9 @@ module Disagreements
           2.times { |n| run_jobs(t("2026-12-16 00:05") + (5 * n).minutes) }
           assert_equal [ hold.id, cents, LeftOverPayment::ASKED_FOR ], LeftOverPayment.sole.values_at(:card_payment_id, :amount_cents, :why)
           assert_equal [ "released", cents ], [ hold.reload.status, hold.taken_cents ]
-          assert_match(/\A#{Regexp.escape(Copy.money(cents))} was taken from the card/, ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note)
-          assert_equal [ 0, 0, 0 ], [ credit_left, lessons_earning, CardRefund.count ]
+          fake.captured << [ hold.intent_id, cents ] if cents == 16_000
+          class_runs("2026-12-16 00:15")
+          assert_equal [ [ cents ], 0, 0 ], [ fake.refunds.values.map { _1[:amount_cents] }, credit_left, lessons_earning ]
         end
       end
     end
@@ -819,27 +879,145 @@ module Disagreements
       end
     end
 
-    test "a lesson whose money staff still have to settle can't be charged after all, as the card would pay twice; settled, it can" do
+    test "before HiCoach knows whether the S$80 was taken, the lesson can't be charged after all" do
       with_payments do |fake|
-        hold = miss_after_a_lost_answer(fake)
+        miss_after_a_lost_answer(fake)
         disagree(side: "coach", at: "2026-12-16 08:00")
         said = "HiCoach asked the card for S$80 for this lesson and the answer was lost, so it can't be charged after all yet: the card could pay twice. " \
-               "If the money was taken, it is on the Unpaid page within minutes. Settle it there first."
-        on_the_list = "S$80 was taken from the card for this lesson, so it can't be charged after all yet: the card would pay twice. " \
-                      "That money is on the Unpaid page. Settle it there first."
-        # Before the holds check has asked Airwallex, and once the money is on staff's list.
-        [ said, on_the_list ].each do |said|
-          assert_equal said, ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note
-          assert_not choices.key?("charged")
-          assert_equal(said, refused { decide("charged", at: "2026-12-16 09:00") })
-          run_jobs(t("2026-12-16 09:05"))
-        end
+               "HiCoach asks again within minutes. Try again then."
+        assert_equal said, ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current).note
+        assert_not choices.key?("charged")
+        assert_equal(said, refused { decide("charged", at: "2026-12-16 09:00") })
+      end
+    end
 
-        LeftOverPayment.sole.update!(settled_at: Time.current, settled_by: staff)
-        decide("charged", at: "2026-12-16 10:00")
-        run_jobs(t("2026-12-16 10:05"))
-        assert_equal [ "completed", "released", [ 8000, 8000 ], 7612 ],
-                     [ lesson.reload.status, hold.reload.status, fake.captured.map(&:last), lessons_earning ]
+    test "Daniel was there, and the S$80 is still at HiCoach: it pays for the lesson, and nothing is charged again or goes back" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        disagree(side: "coach", at: "2026-12-16 00:11")
+        assert_equal "Charge it after all: S$80, from the S$80 already taken from Sarah's card", choices["charged"]
+        decide("charged", at: "2026-12-16 00:12")
+        2.times { |n| run_jobs(t("2026-12-16 00:15") + n.minutes) }
+        class_runs("2026-12-16 00:20")
+        assert_equal [ "completed", "charged", 8000, 7612 ], [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning ]
+        assert_equal [ 1, 0, 0 ], [ fake.captured.size, CardRefund.count, LeftOverPayment.count ]
+        assert_equal "S$80 charged to your card", students_words.last
+      end
+    end
+
+    # Credit that is free by then is left for her other lessons: the S$80 is already taken.
+    { 60 => "an hour", 30 => "half an hour" }.each do |free, what|
+      test "Daniel was there and she has #{what} of credit too: the S$80 not yet sent back pays all of it, and she keeps the credit" do
+        with_payments do |fake|
+          hold = miss_and_find_out(fake)
+          batch = give_credit(sarah, free)
+          disagree(side: "coach", at: "2026-12-16 00:11")
+          assert_equal "Charge it after all: S$80, from the S$80 already taken from Sarah's card", choices["charged"]
+          decide("charged", at: "2026-12-16 00:12")
+          2.times { |n| run_jobs(t("2026-12-16 00:15") + n.minutes) }
+          class_runs("2026-12-16 00:20")
+          assert_equal [ "completed", "charged", 8000, 7612 ], [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning ]
+          assert_equal [ free, 0, 0, 0 ], [ batch.reload.left_minutes, UnpaidCharge.count, CardRefund.count, LeftOverPayment.count ]
+        end
+      end
+    end
+
+    test "S$160 was taken for the S$80 lesson and Daniel was there: S$80 pays for it, and the rest is on staff's list" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake, taken: false, shorter: true) { fake.intent_becomes(_1.intent_id, "SUCCEEDED") }
+        disagree(side: "coach", at: "2026-12-16 00:11")
+        assert_equal "Charge it after all: S$80, from the S$160 already taken from Sarah's card", choices["charged"]
+        decide("charged", at: "2026-12-16 00:12")
+        run_jobs(t("2026-12-16 00:15"))
+        left = LeftOverPayment.sole
+        assert_equal [ "charged", 7612, [], 8000, LeftOverPayment::ALL_HELD, nil ],
+                     [ hold.reload.status, lessons_earning, fake.captured, left.amount_cents, left.why, left.card_refund_id ]
+      end
+    end
+
+    # What had become of the S$80 by the time staff decide.
+    [ "is on its way back", "has gone back" ].each do |what|
+      test "Daniel was there, and the S$80 #{what}: the card pays the lesson, so Sarah is down S$80 once" do
+        with_payments do |fake|
+          hold = miss_and_find_out(fake)
+          class_runs("2026-12-16 00:15")
+          if what == "has gone back"
+            fake.refund_becomes(CardRefund.sole.airwallex_id, "SETTLED")
+            class_runs("2026-12-16 00:20")
+          end
+          disagree(side: "coach", at: "2026-12-16 08:00")
+          assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
+          decide("charged", at: "2026-12-16 09:00")
+          2.times { |n| run_jobs(t("2026-12-16 09:05") + n.minutes) }
+          class_runs("2026-12-16 09:10")
+          assert_equal [ "completed", "returned", 8000, 7612 ], [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning ]
+          assert_equal [ 8000, 8000 ], fake.captured.map(&:last)
+        end
+      end
+    end
+
+    test "the refund was turned down before staff decide: the S$80 pays for the lesson, and the refund is on nobody's list any more" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        class_runs("2026-12-16 00:15")
+        refund_turned_down(fake)
+        class_runs("2026-12-16 00:20")
+        assert_equal 1, CardRefund.waiting_for_staff.count
+        disagree(side: "coach", at: "2026-12-16 08:00")
+        assert_equal "Charge it after all: S$80, from the S$80 already taken from Sarah's card", choices["charged"]
+        decide("charged", at: "2026-12-16 09:00")
+        2.times { |n| run_jobs(t("2026-12-16 09:05") + n.minutes) }
+        class_runs("2026-12-16 09:10")
+        assert_equal [ "completed", "charged", 8000, 7612, 1 ],
+                     [ lesson.reload.status, hold.reload.status, card_is_down(fake), lessons_earning, fake.captured.size ]
+        assert_equal [ "dropped", 0 ], [ CardRefund.sole.status, CardRefund.waiting_for_staff.count ]
+        assert_equal "S$80 charged to your card", students_words.last
+        assert_equal "That refund isn't waiting to be sent again.", refused { Payments::SendRefund.again!(CardRefund.sole, by: staff) }
+      end
+    end
+
+    test "the refund is turned down after staff decide, and her card says no: the S$80 pays what she owes" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        class_runs("2026-12-16 00:15")
+        disagree(side: "coach", at: "2026-12-16 08:00")
+        decide("charged", at: "2026-12-16 09:00")
+        fake.decline_with = "insufficient_funds"
+        2.times { |n| run_jobs(t("2026-12-16 09:05") + n.minutes) }
+        assert_equal 8000, UnpaidCharge.find_by!(lesson: lesson).amount_cents
+        refund_turned_down(fake)
+        class_runs("2026-12-16 09:10")
+        2.times { |n| class_runs("2026-12-16 09:1#{5 + n}") }
+        run_jobs(t("2026-12-16 09:20"))
+        assert UnpaidCharge.find_by!(lesson: lesson).paid?
+        assert_equal [ "charged", 8000, 7612, 1 ], [ hold.reload.status, card_is_down(fake), lessons_earning, fake.captured.size ]
+      end
+    end
+
+    test "the refund is turned down once the card has paid the lesson: it waits for staff to send it again" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        class_runs("2026-12-16 00:15")
+        disagree(side: "coach", at: "2026-12-16 08:00")
+        decide("charged", at: "2026-12-16 09:00")
+        run_jobs(t("2026-12-16 09:05"))
+        refund_turned_down(fake)
+        2.times { |n| class_runs("2026-12-16 09:1#{n}") }
+        assert_equal [ "returned", 1, 7612 ], [ hold.reload.status, CardRefund.waiting_for_staff.count, lessons_earning ]
+        Payments::SendRefund.again!(CardRefund.sole, by: staff)
+        class_runs("2026-12-16 09:20")
+        assert_equal 8000, card_is_down(fake)
+      end
+    end
+
+    test "somebody gave the S$80 back in Airwallex's web app: it doesn't pay for the lesson, and the card does" do
+      with_payments do |fake|
+        hold = miss_and_find_out(fake)
+        fake.refund_in_web_app(hold.intent_id, 8000)
+        disagree(side: "coach", at: "2026-12-16 00:11")
+        decide("charged", at: "2026-12-16 00:12")
+        2.times { |n| run_jobs(t("2026-12-16 00:15") + n.minutes) }
+        assert_equal [ 8000, 7612 ], [ card_is_down(fake), lessons_earning ]
       end
     end
 

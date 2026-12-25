@@ -163,7 +163,11 @@ module Payments
       beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone_cents(payment)
     end
 
-    def self.gone_cents(payment) = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+    # Read afresh: money that was to go back can have come to pay since this side read it (StillHere).
+    def self.gone_cents(payment)
+      left = LeftOverPayment.uncached { payment.reload_left_over_payment }
+      left&.card_refund_id ? left.amount_cents : 0
+    end
     private_class_method :gone_cents
 
     # How the lesson is paid beside the payer's own credit: what it reserves, or, for a lesson link they are accepting, what

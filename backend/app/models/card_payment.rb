@@ -15,7 +15,8 @@
 # - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit,
 #   which pays the coach as it is used (its PackagePurchase).
 # - returned: the money, charged_cents, was taken where it was only to be held, for a place in a class that then had
-#   nothing to pay, and goes back to the card (Payments::PlaceMoneyBack).
+#   nothing to pay, or by a charge whose answer was lost, for a lesson that was then cancelled free. It goes back to the card
+#   (Payments::PlaceMoneyBack), or pays after all if it is still here (Payments::StillHere).
 #
 # taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
 # the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
@@ -30,7 +31,8 @@ class CardPayment < ApplicationRecord
   belongs_to :payer, class_name: "User"
   belongs_to :payment_card
   has_many :card_disputes, dependent: :destroy
-  has_many :card_refunds, dependent: :destroy
+  has_many :card_refunds, -> { where.not(status: "dropped") }
+  has_many :all_card_refunds, class_name: "CardRefund", dependent: :destroy
   has_one :left_over_payment, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }

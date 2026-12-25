@@ -15,11 +15,13 @@
 #   settled_note: what they checked at Airwallex; hicoach_paid_cents: how much of it the student got from HiCoach;
 #   the bank's money covers the rest). It stays failed, since the card never got it from here, but is
 #   never sent again and waits for nobody. Marking it moves no money.
+# - dropped: it failed, and its money then paid for the lesson or place after all (Payments::StillHere). It is no refund any
+#   more, so a payment's card_refunds leave it out; only the comparison with Airwallex's list (Payments::CompareBooks) reads it.
 #
 # by_hand_cents: how much of what went back at Airwallex without HiCoach this refund already takes into account
 # (Payments::RefundedByHand). It isn't sent once Airwallex shows more.
 class CardRefund < ApplicationRecord
-  STATUSES = %w[starting sent done failed].freeze
+  STATUSES = %w[starting sent done failed dropped].freeze
 
   # In the failure_reason of one that wasn't sent because money went back at Airwallex by hand (Payments::SendRefund).
   BACK_BY_HAND = "of this payment was given back at Airwallex by hand".freeze
@@ -51,7 +53,7 @@ class CardRefund < ApplicationRecord
   scope :failed, -> { where(status: "failed") }
   scope :waiting_for_staff, -> { failed.where(settled_at: nil) }
   # Those the payer hasn't got back yet, as far as HiCoach knows: under way, or waiting for staff.
-  scope :unfinished, -> { where.not(status: "done").where(settled_at: nil) }
+  scope :unfinished, -> { where.not(status: %w[done dropped]).where(settled_at: nil) }
   scope :settled_by_hand, -> { where.not(settled_at: nil) }
 
   def keep_money_lines(late: false)
@@ -132,7 +134,7 @@ class CardRefund < ApplicationRecord
   end
 
   # What Airwallex's list can call each try that failed: its own id and the request_id it was asked for with.
-  def failed_tries = earlier_ids.each_slice(2).to_a + (failed? ? [ [ airwallex_id, request_id ] ] : [])
+  def failed_tries = earlier_ids.each_slice(2).to_a + (%w[failed dropped].include?(status) ? [ [ airwallex_id, request_id ] ] : [])
 
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id
