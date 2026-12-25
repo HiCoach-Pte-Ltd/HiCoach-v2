@@ -785,6 +785,7 @@ module Packages
         jobs
         assert_equal [ 120, 40_216 - kept ], [ purchase.credit_batch.reload.paid_back_minutes, sent.sum(&:last) ]
         assert_equal kept, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+        assert_equal [ 60 ], PayBack.left_out(daniel, now: Time.current).map(&:last), "staff read of the hour"
       end
     end
 
