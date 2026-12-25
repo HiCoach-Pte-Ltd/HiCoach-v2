@@ -840,7 +840,7 @@ goes in the admin panel's address, `/admin/lessons/` and then the id. Copy the l
   give credit back for it in v2, also when the student already has the money back. The ids are the ones where that is still possible. Look each one up
   in v1's record and in Stripe. If the student already got the money, tell the coach not to give credit for it.
 
-**"finished lessons that weren't paid in v1"** (Q90, waits for Joshua): how many, what they come to by v1's prices, for how many a payment
+**"finished lessons that weren't paid in v1"** (Q90): how many, what they come to by v1's prices, for how many a payment
 failed, and for how many v1 has no payment at all (they may have paid another way). HiCoach asks nobody for this money and
 stops nobody from booking. The line under it gives the page of the admin panel with the student, the coach, the day and the amount of each: the names
 are there and not in the check, because Google keeps what the check prints. They can wait until the morning. Settle each as you do in the old app. A lesson stays

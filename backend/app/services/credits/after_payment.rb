@@ -5,7 +5,7 @@ module Credits
   # - Not paid: what the card should have paid is owed (UnpaidCharge), whether or not HiCoach has paid the coach
   #   meanwhile. Or it isn't yet, but no money is held any more for a lesson that will be charged: its hold was lost
   #   close to it (LostHold), it came from the old app with no time for one (Payments::CardGrace), or it was cancelled
-  #   while staff had stopped the cards (Payments::WithoutCard; waits for Joshua, M251).
+  #   while staff had stopped the cards (Payments::WithoutCard; M251).
   # - Paid: by card, outside the app as staff mark it, or with a renewed package's credit. The credit is added then,
   #   once, and lasts 52 weeks from that day.
   # - Credit given while the money was held, before the card failed after all, is taken back, but not what booked

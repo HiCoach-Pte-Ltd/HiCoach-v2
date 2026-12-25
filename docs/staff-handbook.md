@@ -305,9 +305,8 @@ again", then opens the page again after a few minutes. Still there? Read the new
 Joshua the student's name, the amount and the reason. For a decided report or a package the student was told that it didn't go through, and is told once
 the money has gone.
 **Paid by PayNow more than 90 days ago?** Airwallex doesn't send that back as a rule, but HiCoach asks. Wait until the
-page says "Airwallex refused this": before that the student could get the money twice. Then tell Joshua: how it is sent
-isn't decided yet (Q15). The student has read that HiCoach is finding out.
-[A proposal](staff-rules.md#4-a-refund-that-cant-go-back-to-the-card) for how they are paid then waits for him.
+page says "Airwallex refused this": before that the student could get the money twice. Then follow
+[the rule for a refund that can't go back to the card](staff-rules.md#4-a-refund-that-cant-go-back-to-the-card): Joshua sends it by PayNow. The student has read that HiCoach is finding out.
 There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
@@ -335,9 +334,8 @@ paid out. **If the bank takes the money after all, HiCoach can lose it.**
 another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
 left to do.
 
-**Not settled:** how to judge a case, for example how many minutes late is worth how much, and how long to wait for the other side (Q15). That is Joshua's.
-Until he writes a rule, look at how the last ones were decided, further down the page.
-[A proposal](staff-rules.md#1-how-to-judge-a-disagreement) waits for him.
+**How to judge a case,** and how long to wait for the other side: [the rule](staff-rules.md#1-how-to-judge-a-disagreement).
+**Not settled:** what goes back when the student reported it during the lesson and nothing shows who is right (Q15). Ask Joshua.
 
 ## 6. A lesson wasn't paid for
 
@@ -363,8 +361,8 @@ the coach to pass it on to HiCoach, and press "Paid to HiCoach" once it is in th
 
 **Can't be undone:** any of the three.
 
-**Not settled:** when HiCoach pays for a student who doesn't (Q15). Ask Joshua each time.
-[A proposal](staff-rules.md#2-when-hicoach-pays-the-coach-for-a-student-who-doesnt) waits for him.
+**When HiCoach pays for a student who doesn't:** [the rule](staff-rules.md#2-when-hicoach-pays-the-coach-for-a-student-who-doesnt).
+**Not settled:** how much HiCoach may pay in a month, and for one student (Q15). Until Joshua gives the two amounts, ask him each time.
 
 **The same class or lesson is also under "Money taken that paid for nothing".** Its money was taken from the card
 already. If that money is to pay for it, press "Paid to HiCoach" first: HiCoach uses it, and only what is over stays on the
@@ -485,8 +483,7 @@ is charged, and credit goes back. It gives no penalty points. Any staff member c
 make sure that the message is real. What to write is in [A day at the desk](staff-day.md#im-ill-and-cant-teach). Points that a coach got for cancelling by themselves
 while ill are another matter: ask Joshua (Q77).
 
-**Not settled:** what earns a warning and what gets an account switched off (Q15). Ask Joshua.
-[A proposal](staff-rules.md#3-what-gets-an-account-switched-off) waits for him.
+**What earns a warning, and what gets an account switched off:** [the rule](staff-rules.md#3-what-gets-an-account-switched-off).
 
 ## 9. Someone can't sign in
 
@@ -531,7 +528,7 @@ They do it themselves, signed in. There is no button for staff.
 
 **What they hear.** The screen says what is deleted before they confirm. Payments and lesson records are kept, as
 the law asks. How long for each is in [the retention policy](data-retention.md). Then one email says that the account is
-closed, and to write to hello@hicoach.app if it wasn't them (Q82, waits for Joshua). If somebody writes that, ask Joshua.
+closed, and to write to hello@hicoach.app if it wasn't them. If somebody writes that, ask Joshua.
 
 **Can't be undone.** A closed account can't be opened again, by them or by you. They can sign in with Google or Apple and
 the same email: that starts a new account with nothing in it. You then find two with that email, and the old one says "Closed".
@@ -737,7 +734,7 @@ They get an email about it from 6 days before, and another each day. So does any
 2. Go through [section 9](#9-someone-cant-sign-in).
 3. An empty account, made after the move, means they came in with another email. They sign out and use the old one. A code
    goes to the old email, so they must be able to read it.
-   (Waits for Joshua's yes, P49.) If they want to keep the new email, somebody who approves payouts opens the page of the
+   If they want to keep the new email, somebody who approves payouts opens the page of the
    account **with** the lessons, "Move to the email they use now", types the new email and presses **Send the code**. The
    student signs in with the new email on hicoach.app/account/earlier and types the code from the old inbox. Then press
    **Move**, and tell them. The account keeps its lessons, credit and card, and the empty one is closed. It can't be
@@ -768,17 +765,19 @@ coaches" on that parent's page names the others, after "Also a parent".
 |---|---|
 | "The other parent cancelled my lesson" | Each parent of a child may cancel or move every lesson of that child. The lesson's History says who did it. The one who booked it pays, also for a late cancellation by the other. |
 | "Take the other parent off my child" | The parent who sent the "Add another parent" link can do it: Account, "Your children", "Remove ... as a parent". Lessons the removed parent booked stay theirs, and they still see them. |
-| The same, from the parent who joined with the link | They can't do it themselves. Once P53 is live (waits for Joshua's yes) you can, on the parent's page: under the child, "Remove this parent", with a reason. Only the parent link goes; lessons they booked stay theirs, and they are told. Until then, tell Joshua. |
-| "I want to leave this child" | Account, "Your children", "Remove". Once P53 is live (waits for Joshua's yes) this works as soon as they pay for nothing of that child's still to come, even if they paid for lessons that are over or have unused credit; a lesson still ahead, a weekly lesson or a class place still holds them. While anything still to come holds them, tell Joshua. |
-| "Where and when is the lesson?" | Don't tell them, also when they say it is their child. A parent who is linked to the child sees it in the app. What you may say to anybody else isn't settled (Q15). |
+| The same, from the parent who joined with the link | They can't do it themselves. You can, on the parent's page: under the child, "Remove this parent", with a reason. Only the parent link goes; lessons they booked stay theirs, and they are told. Ask Joshua first: see below. |
+| "I want to leave this child" | Account, "Your children", "Remove". This works as soon as they pay for nothing of that child's still to come, even if they paid for lessons that are over or have unused credit; a lesson still ahead, a weekly lesson or a class place still holds them. While anything still to come holds them, tell Joshua. |
+| "Where and when is the lesson?" | Don't tell them, also when they say it is their child. A parent who is linked to the child sees it in the app. Somebody who can't sign in gets nothing until there are [two proofs](staff-rules.md#5-someone-who-cant-sign-in-asks-where-a-childs-lesson-is). |
 
-**When you remove a parent (P53, waits for Joshua's yes).** The removed parent is told at once, so tell the person asking before you do it.
+**When you remove a parent.** The removed parent is told at once, so tell the person asking before you do it.
 The form on a page removes the *other* parent of that child, not the person whose page you are on. "Lessons stay theirs" means they go on
 seeing the day, time and place of everything still to come, a weekly lesson too; if that is a danger, the other parent can cancel it and book
 again. Someone who joined through the removed parent's link stays a parent and still sees everything, so look under "Also a parent" who
 else is one and take them off too if you must. A child must keep at least one
-parent who can still sign in, so you can't take off the last one, or one whose only co-parent has closed or been switched off. What proof to
-ask for first waits for Joshua.
+parent who can still sign in, so you can't take off the last one, or one whose only co-parent has closed or been switched off.
+
+**Not settled, ask Joshua each time, before you press it (P53):** which proof to ask for first, who of the staff may do it, and how long the
+note about the proof is kept.
 
 **Don't take a side,** and don't tell one parent what the other booked, wrote or asked. Don't switch an account off for it: that cancels the
 child's lessons with every coach. A court order, a threat, or a child who may be in danger: call Joshua at once.

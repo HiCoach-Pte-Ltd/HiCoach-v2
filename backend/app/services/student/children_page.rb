@@ -57,7 +57,7 @@ module Student
       end
     end
 
-    # With another parent, only what they pay for that is still to come keeps the child (question P53, waits for Joshua).
+    # With another parent, only what they pay for that is still to come keeps the child (P53).
     def kept_line(child)
       return Copy.child_still_paid_for(child.name) if child.parents.any?
 
@@ -87,7 +87,7 @@ module Student
 
       # A co-parent who paid for one of the child's lessons keeps the child on their list after they
       # stop being a parent (they still see and pay for what they booked), so say what really happens
-      # rather than that the child comes off their list (question P53, waits for Joshua).
+      # rather than that the child comes off their list (P53).
       if Children.pays_for?(@user, child)
         [ "You stop being #{child.name}'s parent: you can no longer book for #{child.name} or see the lessons and classes #{child.name}'s other parents book.",
           "The lessons and class places you paid for stay on your pages, so #{child.name} stays on your list." ]
