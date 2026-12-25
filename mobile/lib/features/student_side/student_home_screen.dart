@@ -262,7 +262,7 @@ class _Coach extends StatelessWidget {
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
                       for (final line in coach.creditLines)
-                        Text(
+                        HcWholeWords(
                           line,
                           style: HiCoachText.label.copyWith(color: c.grey),
                         ),
