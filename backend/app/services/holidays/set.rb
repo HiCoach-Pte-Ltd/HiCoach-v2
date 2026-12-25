@@ -16,11 +16,13 @@ module Holidays
   # its students are told (GroupClasses::Close, reason holiday; nobody is charged). A class follows
   # the lesson rules: one with a student in it that is less than 24 hours away gets a point too.
   class Set
-    def initialize(coach_profile, starts_on:, ends_on:, now:)
+    # points: false when staff close a day for a coach who can't (Admin::CoachDays): no penalty point.
+    def initialize(coach_profile, starts_on:, ends_on:, now:, points: true)
       @coach = coach_profile
       @starts_on = starts_on
       @ends_on = ends_on
       @now = now
+      @points = points
     end
 
     # The review as it was before setting, with done: the Holiday-done card.
@@ -32,7 +34,7 @@ module Holidays
 
         children = Set.children(preview.items, @coach)
         payers = preview.student_rows.map(&:payer).uniq
-        classes = Set.apply(preview, holiday, now: @now, payers: payers)
+        classes = Set.apply(preview, holiday, now: @now, payers: payers, points: @points)
         payers.each { tell(_1, preview.student_rows, holiday, classes[_1.id]) }
         OtherParents.tell("cancelled", children)
         review.merge(done: preview.done)
@@ -45,7 +47,7 @@ module Holidays
     # change of dates adds. Run it inside the coach's lock, with holiday.set_at the 24-hour rule's clock.
     # payers: those the caller tells. Returns what it tells them of their group classes too, by their id, so one
     # holiday is one notice; anyone else in a class is told of the class (GroupClasses::Close).
-    def self.apply(preview, holiday, now:, payers:)
+    def self.apply(preview, holiday, now:, payers:, points: true)
       coach_user = holiday.coach_profile.user
       preview.declined_requests.each do |request|
         if request.is_a?(RescheduleRequest) then ::Reschedules::Answer.decline!(request, by: coach_user, now: now)
@@ -53,9 +55,9 @@ module Holidays
         end
       end
       preview.lapsed_proposals.each { _1.update!(status: "lapsed", updated_at: now) }
-      preview.items.each { skip_or_cancel(_1, holiday, now) }
+      preview.items.each { skip_or_cancel(_1, holiday, now, points) }
       preview.unclaimed_links.each { LessonLinks::Withdraw.call(_1, now: now) }
-      late = preview.late_classes
+      late = points ? preview.late_classes : []
       told = {}
       GroupClasses::Close.call(preview.classes, reason: "holiday", now: now) { |payer, data| told[payer.id] = data if payers.include?(payer) }
       late.each do
@@ -75,11 +77,11 @@ module Holidays
 
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
     # no series cancels the same way, so the rules are one.
-    def self.skip_or_cancel(item, holiday, now)
+    def self.skip_or_cancel(item, holiday, now, points)
       if item.series
-        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, tell: false, now: now)
+        Series::SkipWeek.call(item.series, usual_starts_at: item.usual_starts_at, reason: "holiday", holiday: holiday, tell: false, points: points, now: now)
       else
-        Series::SkipWeek.cancel(item.lesson, holiday: holiday, now: now)
+        Series::SkipWeek.cancel(item.lesson, holiday: holiday, points: points, now: now)
       end
     end
     private_class_method :skip_or_cancel
