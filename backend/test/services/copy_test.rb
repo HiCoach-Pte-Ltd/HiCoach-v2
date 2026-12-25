@@ -41,6 +41,11 @@ class CopyTest < ActiveSupport::TestCase
     assert_equal [ "Priya", "Chloe" ], [ Copy.first_name("Priya Lim"), Copy.first_name("Chloe") ]
   end
 
+  test "a comma after the first word is left out" do
+    assert_equal [ "Tan", "Mrs Lee", nil ], [ "Tan, Wei Ming", "Mrs Lee, Hui Min", nil ].map { Copy.first_name(_1) }
+    assert_equal({ "Tan, Wei Ming" => "Tan, Wei Ming", "Tan Jia Hao" => "Tan Jia Hao" }, Copy.line_names([ "Tan, Wei Ming", "Tan Jia Hao" ]))
+  end
+
   # An older person's name is often typed the way they are called.
   test "a title keeps the name after it" do
     assert_equal [ "Mrs Lee", "mr. Ong", "Mdm Goh", "Mr", "Drew" ],
