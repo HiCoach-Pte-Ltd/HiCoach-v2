@@ -154,7 +154,7 @@ The full list is in `docs/roadmap.md`, "Not tried for real yet", with a page of 
 ## 8. What later work must carry
 
 - **After every later money change:** the whole suites on that commit, and each simulated world with two new seeds (`backend/test/slow/worlds/README.md`).
-- **The oldest version that may be started again** is #1891 (`f43a50159a`). Older ones charge or pay wrongly on today's database (`docs/deploy/bad-days.md`).
+- **The oldest version that may be started again** is #2000 (`3d1bce099d`). Older ones charge or pay wrongly on today's database (`docs/deploy/bad-days.md`).
 - **Ten database changes went in** since the hand-over of 24 Dec (#1850). A release does them by itself.
 - **The live server's jobs stay off** while the old app's data is on it for a rehearsal. They would charge cards and write to real people.
 - **The repository is public** until Joshua makes it private: no names, keys or details of the old app.

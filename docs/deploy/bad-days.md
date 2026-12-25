@@ -204,10 +204,13 @@ minutes the old web server runs on the new database, and no jobs run at all. The
 - **What you see.** An "Error report:" email within a minute, then at most one an hour. `/up` can stay green, so open Home, a coach's page and
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
-  back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `f43a50159a` (pull request #1891, 25 Dec 2026), on the test site too. The
+  back a version (`live.md`, "Going back to the version before"). The database stays as it is. **Never run its steps backwards** (`db:rollback`,
+  `db:migrate:down`): that throws away what was written since. Credit that somebody gave up by closing their account, for example, would count as credit again.
+- **The oldest version that may be started again** on a newer database is `3d1bce099d` (pull request #2000, 25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1997, packages renew by themselves although staff have that switched off: the card of whoever had it on is charged;
+  - before #2000, credit that somebody gave up by closing their account counts as credit again: it goes back to their card if its coach is removed;
   - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;
   - before #1888 and #1892, an hour whose money went back to the card pays for the lesson once more if it is put on again;
   - before #1891, a refund that wasn't sent after all counts as sent: HiCoach bears what the bank takes, and the student reads that the money is
