@@ -900,12 +900,17 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                     onRequestChanged: () =>
                                         _readDetails(screen),
                                     onPromoTyped: () => _promoTyped(screen),
+                                    promoRefusal: _details?.promoRefusal,
                                   ),
                                   _MoneyLine(
                                     // What the code typed does, then the money
-                                    // line, as hicoach.app joins them.
+                                    // line, as hicoach.app joins them. Why it
+                                    // can't be used is said under its box
+                                    // while the row is open.
                                     line: [
-                                      ?_details?.promoLine,
+                                      if (_details?.promoRefusal == null ||
+                                          form.open != BookingRow.promo)
+                                        ?_details?.promoLine,
                                       _details?.moneyLine ?? screen.moneyLine,
                                     ].join(' '),
                                     failed: _detailsFailed,

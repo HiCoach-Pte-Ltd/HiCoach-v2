@@ -98,12 +98,12 @@ module Student
     # The sentences under the title.
     def intro_lines
       return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free.",
-               late_line ].compact unless series_change?
+               late_line, card_first_line ].compact unless series_change?
 
       [ (ChangeLines.period(@lesson, @until_on) if @scope == "until"),
         "Pick the new time for #{Copy.day(@lesson.starts_at)}'s lesson: the later ones move with it. #{coach_first_name} accepts it, or declines.",
         "Until #{coach_first_name} accepts, the lessons stay on #{weekly_time}. Moving a lesson is free.",
-        late_line ].compact
+        late_line, card_first_line ].compact
     end
 
     # One time only: the form shows round buttons instead of tick boxes.
@@ -163,11 +163,11 @@ module Student
 
     private
 
-    # Read off the times shown.
-    def late_line
-      starts = days.flat_map(&:slots).map { Time.zone.iso8601(_1.value) }
-      LateNewTime.line(@lesson, @user, starts, accepts: "#{coach_first_name} accepts", now: @now)
-    end
+    # Both read off the times shown.
+    def late_line = LateNewTime.line(@lesson, @user, starts, accepts: "#{coach_first_name} accepts", now: @now)
+    def card_first_line = CardFirst.line(@lesson, @user, times_shown, accepts: "#{coach_first_name} accepts", now: @now)
+    def starts = days.flat_map(&:slots).map { Time.zone.iso8601(_1.value) }
+    def times_shown = starts.map { RescheduleRequest::OfferedTime.new(_1, _1 + @lesson.duration_minutes.minutes) }
 
     def limit = @coach.reschedule_times_limit
     def today = @now.in_time_zone.to_date

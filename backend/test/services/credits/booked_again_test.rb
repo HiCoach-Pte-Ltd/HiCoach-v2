@@ -264,4 +264,196 @@ class CreditsBookedAgainTest < ActiveSupport::TestCase
     holiday_off
     assert_equal [ 0, 8000 ], [ @lesson.reload.reserved_credit_minutes, card ]
   end
+
+  # The package's last day is today. Another lesson takes 150 of its 180 minutes while Chloe's is off, so 30 are left of her hour.
+  def half_gone
+    batch.update!(expires_on: Date.new(2026, 12, 12))
+    holiday
+    @other = create_confirmed(learner: :chloe, starts_at: t("2026-12-29 13:00"), ends_at: t("2026-12-29 15:30"), payer: lisa).reload
+    assert_equal [ 150, 30 ], [ @other.reserved_credit_minutes, batch.left_minutes ]
+    travel_to t("2026-12-13 09:00")
+    jobs
+  end
+
+  # Of the package, each cent goes to Daniel once.
+  def assert_package_paid_once
+    travel_to @other.ends_at + 1.minute
+    jobs
+    assert_equal 22_936, earned.sum(&:last)
+  end
+
+  test "another lesson took part of the hour before its last day: what is left pays its part, and the card the rest" do
+    half_gone
+    assert_equal [ [ "package_credit_expired", 3_822 ] ], earned
+    holiday_off
+    assert_equal [ 30, 4000, 0 ], [ @lesson.reload.reserved_credit_minutes, card, batch.left_minutes ]
+    assert_match(/is back on\. Your 30 min of credit pays for part of it, and S\$40 is charged to your card when it ends\.\z/, off_line)
+    says = Coach::LessonCard.call(Lesson.find(@lesson.id), money: true)
+    assert_equal [ "Paid with 30 min of credit, then by card", "You earn S$37.56", "Paid to your wallet on Sun 13 Dec" ],
+                 [ says.dig(:credit, :part_line), says.dig(:money, :line), coach_line ]
+    ends
+    assert_equal [ [ "charged", 4000 ] ], CardPayment.where(lesson: @lesson).pluck(:status, :charged_cents)
+    assert_equal [ [ "lesson_charge", 3_756 ] ], CoachEarning.where(lesson: @lesson).pluck(:source, :amount_cents)
+    assert_equal [ [ "package_credit_expired", 3_822 ] ], earned
+    assert_equal 150, @other.reload.reserved_credit_minutes
+    assert_package_paid_once
+  end
+
+  test "a second holiday after the last day: the 30 minutes go to a later booked lesson (M158), and count once" do
+    half_gone
+    holiday_off
+    jobs
+    assert_equal [ 30, 4000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+    travel 1.hour
+    holiday
+    jobs
+    later = CreditUse.joins(:credit_batch).find_by!(credit_batches: { source: Credits::KEPT_SOURCE, lesson_id: @lesson.id }, status: "reserved")
+    assert_equal 30, later.minutes
+    assert_not_includes [ @lesson.id, @other.id ], later.lesson_id
+    holiday_off
+    assert_equal [ 0, 8000, 30 ], [ @lesson.reload.reserved_credit_minutes, card, later.reload.minutes ]
+    ends
+    assert_equal 8000, CardPayment.where(lesson: @lesson, status: "charged").sum(:charged_cents)
+    assert_package_paid_once
+  end
+
+  test "made longer once it is on again: the card pays for the longer part too" do
+    half_gone
+    holiday_off
+    @lesson.reload.update!(ends_at: @lesson.starts_at + 90.minutes)
+    assert_equal [ 30, 8000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+    ends
+    assert_equal 8000, CardPayment.where(lesson: @lesson, status: "charged").sum(:charged_cents)
+    assert_package_paid_once
+  end
+
+  test "a package paid upfront: the coach has its money already, and gets only the card's part" do
+    @purchase.update!(payout: "upfront")
+    Packages::Earn.bought(@purchase, now: Time.current)
+    half_gone
+    holiday_off
+    ends
+    assert_equal [ [ "package_upfront", 22_936 ] ], earned
+    assert_equal [ [ "lesson_charge", 3_756 ] ], CoachEarning.where(lesson: @lesson).pluck(:source, :amount_cents)
+  end
+
+  test "what was left was paid back to the card in the meantime, as when the coach is removed: none of it comes back" do
+    half_gone
+    batch.update!(paid_back_minutes: 30)
+    holiday_off
+    assert_equal [ 0, 8000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+  end
+
+  test "no card for the rest: the lesson is cancelled, as any other with a rest and no card" do
+    PaymentCard.where(user: lisa).destroy_all
+    half_gone
+    holiday_off
+    assert_equal [ 30, 4000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+    # An ordinary half hour of credit for a lesson of an hour, booked at the same moment.
+    good = give_credit(lisa, 30)
+    ordinary = create_confirmed(learner: :chloe, starts_at: @lesson.starts_at + 3.hours, ends_at: @lesson.starts_at + 4.hours, payer: lisa).reload
+    assert_equal [ 30, 0 ], [ ordinary.reserved_credit_minutes, good.reload.left_minutes ]
+    ends
+    travel_to ordinary.ends_at + 1.minute
+    jobs
+    [ @lesson, ordinary ].each do |lesson|
+      assert_equal [ "cancelled", "failed_hold", nil, 0 ],
+                   [ lesson.reload.status, lesson.cancellation&.reason, lesson.unpaid_charge, lesson.card_payments.count ]
+    end
+  end
+
+  # The credit's last day is today. A lesson that took all three hours while Chloe's was off is cancelled by Daniel after it,
+  # so they come back for 4 weeks (M158), and other lessons take them.
+  def given_to_others
+    batch.update!(expires_on: Date.new(2026, 12, 12))
+    holiday
+    second = book_for_chloe("2026-12-29 13:00", 3.hours)
+    assert_equal [ 180, 0 ], [ second.reserved_credit_minutes, batch.left_minutes ]
+    travel_to t("2026-12-13 09:00")
+    Lessons::CancelByCoach.new(daniel, second, reason: "other", scope: "this_lesson", now: Time.current).call
+    jobs
+    kept = CreditBatch.find_by!(lesson: second, source: Credits::KEPT_SOURCE)
+    book_for_chloe("2026-12-30 13:00", kept.left_minutes.minutes) if kept.left_minutes.positive?
+    assert_equal [ 180, 0 ], [ kept.reload.minutes, kept.left_minutes ]
+  end
+
+  def book_for_chloe(at, length) = create_confirmed(learner: :chloe, starts_at: t(at), ends_at: t(at) + length, payer: lisa).reload
+
+  test "the hour came back with another lesson and went to others: the card pays for this one, and Lisa reads it" do
+    given_to_others
+    holiday_off
+    assert_match(/is back on\. S\$80 is charged to your card when it ends\.\z/, off_line)
+    assert_equal [ 0, 8000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+    ends
+    assert_equal 8000, CardPayment.where(lesson: @lesson, status: "charged").sum(:charged_cents)
+    assert_equal 22_936, earned.sum(&:last)
+  end
+
+  # The lesson's own hour, taken by another in time, or the hour that came back with another.
+  { "its own hour was taken" => false, "the hour came back with another lesson" => true }.each do |title, came_back|
+    test "#{title}, and no card: the lesson is cancelled, as any other that a card must pay" do
+      if came_back then given_to_others
+      else
+        batch.update!(expires_on: Date.new(2026, 12, 12))
+        holiday
+        book_for_chloe("2026-12-29 13:00", 3.hours)
+        travel_to t("2026-12-13 09:00")
+      end
+      PaymentCard.where(user: lisa).destroy_all
+      holiday_off
+      ends
+      assert_equal [ "cancelled", "failed_hold", nil, 0 ],
+                   [ @lesson.reload.status, @lesson.cancellation&.reason, @lesson.unpaid_charge, @lesson.card_payments.count ]
+    end
+  end
+
+  test "of a lesson of 2 hours, 1 hour came back with another lesson: no minute is there twice, and none is lost" do
+    @lesson.update!(ends_at: @lesson.starts_at + 2.hours)
+    CreditUse.find_by!(lesson: @lesson, credit_batch: batch).update!(minutes: 120)
+    @lesson.update_columns(reserved_credit_minutes: 120)
+    batch.update!(expires_on: Date.new(2026, 12, 12))
+    holiday
+    other = book_for_chloe("2026-12-29 13:00", 1.hour)
+    assert_equal [ 60, 120 ], [ other.reserved_credit_minutes, batch.left_minutes ]
+    travel_to t("2026-12-13 09:00")
+    Lessons::CancelByCoach.new(daniel, other, reason: "other", scope: "this_lesson", now: Time.current).call
+    holiday_off
+    assert_equal [ 120, 0 ], [ @lesson.reload.reserved_credit_minutes, card ]
+    held = CreditUse.where(status: "reserved", lesson: Lesson.where(payer: lisa)).sum(:minutes)
+    free = CreditBatch.where(payer: lisa).bookable(Credits.today(Time.current)).sum(&:left_minutes)
+    assert_equal 180, held + free
+  end
+
+  test "of a lesson's 2 hours, 1 came back with another lesson and is used: the other hour pays its part, and the card the rest" do
+    @lesson.update!(ends_at: @lesson.starts_at + 2.hours)
+    CreditUse.find_by!(lesson: @lesson, credit_batch: batch).update!(minutes: 120)
+    @lesson.update_columns(reserved_credit_minutes: 120)
+    batch.update!(expires_on: Date.new(2026, 12, 12))
+    holiday
+    other = book_for_chloe("2026-12-29 13:00", 2.hours)
+    travel_to t("2026-12-13 09:00")
+    Lessons::CancelByCoach.new(daniel, other, reason: "other", scope: "this_lesson", now: Time.current).call
+    jobs
+    kept = CreditBatch.find_by!(lesson: other, source: Credits::KEPT_SOURCE)
+    book_for_chloe("2026-12-30 13:00", kept.left_minutes.minutes) if kept.left_minutes.positive?
+    assert_equal [ 120, 0 ], [ kept.reload.minutes, kept.left_minutes ]
+    holiday_off
+    assert_equal [ 60, 8000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+    jobs
+    assert_equal [ 60, 8000 ], [ @lesson.reload.reserved_credit_minutes, card ]
+  end
+
+  test "a promo code pays what the credit leaves: on again, the lesson takes back what it had and no more of the other credit" do
+    CreditUse.find_by!(lesson: @lesson, credit_batch: batch).update!(minutes: 30)
+    @lesson.update_columns(reserved_credit_minutes: 30, promo_code_id: PromoCode.create!(code: "FORTY", coach_profile: daniel, amount_off_cents: 4000).id)
+    assert_equal 0, card
+    batch.update!(expires_on: Date.new(2026, 12, 12))
+    holiday
+    book_for_chloe("2026-12-29 13:00", 165.minutes)
+    assert_equal 15, batch.left_minutes
+    travel_to t("2026-12-13 09:00")
+    good = give_credit(lisa, 600)
+    holiday_off
+    assert_equal [ 30, 0, 15 ], [ @lesson.reload.reserved_credit_minutes, card, CreditUse.find_by!(lesson: @lesson, credit_batch: good).minutes ]
+  end
 end

@@ -344,6 +344,8 @@ void main() {
     expect(find.text('Choose your bank.'), findsOneWidget);
     expect(find.text('Type your account number.'), findsOneWidget);
     expect(find.text('Type the name on the account.'), findsOneWidget);
+    // A screen reader hears the first, the bank list's.
+    expect(t.takeAnnouncements().map((a) => a.message), ['Choose your bank.']);
     expect(app.requestsTo('PUT', _bankAccount), isEmpty);
 
     // Choosing a bank clears its message.

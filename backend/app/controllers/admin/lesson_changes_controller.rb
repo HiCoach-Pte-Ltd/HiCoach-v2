@@ -6,17 +6,18 @@ module Admin
     # GET /lessons/:lesson_id/change
     def new = show_form
 
-    # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason, seen}
+    # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason, seen, known}
     def create
       ChangeLesson.call(lesson, by: current_staff, now: Time.current, reason: text_param(:reason), scope: params[:scope],
                                 starts_at: new_start, minutes: params[:minutes].presence&.to_i,
                                 place_ticket: params[:place_ticket], place_session: params[:place_session],
-                                location_detail: text_param(:location_detail), seen: text_param(:seen))
+                                location_detail: text_param(:location_detail), seen: text_param(:seen), known: text_param(:known))
       redirect_to student_page || admin_lesson_path(lesson), notice: "The lesson is changed. #{told}"
     rescue Refused, ::Requests::Refused => e
       # The form comes back as it was typed: a time that is taken is one box to change, not five.
       flash.now[:alert] = e.message
       flash.now[:refused] = refused(e.try(:field))
+      @known = e.try(:known)
       @found = nil
       show_form(status: :unprocessable_entity)
     end

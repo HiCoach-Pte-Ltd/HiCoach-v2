@@ -362,7 +362,7 @@ module Acts
   end
 
   def do_disagree
-    l = chance(0.75) ? someone(recent(46)) : someone(lessons.where(status: "cancelled").where("ends_at > ?", now - 40.hours).joins(:cancellation).where(cancellations: { reason: %w[weather coach] })) or return
+    l = chance(0.75) ? someone(recent(46)) : someone(lessons.where(status: "cancelled").where.not(payer_id: nil).where("ends_at > ?", now - 40.hours).joins(:cancellation).where(cancellations: { reason: %w[weather coach] })) or return
     call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "It wasn't a full lesson." })
   end
 
@@ -387,15 +387,26 @@ module Acts
     p = about.card_payments.find_by(status: "charged")
     return refund_by_hand(d, p) if p && chance(0.25) && !@facts[:by_hand].key?(about.id)
     return if p && @bank.unrecorded.any? { |_, r| r[:intent_id] == p.intent_id } # staff record an enquiry's refund first
+    # The clock stands still here. What a class didn't cost goes back before staff can decide, never in the same moment (CardRefund#over_class_cost?).
+    return if d.group_class_place_id && p&.card_refunds&.any? { _1.created_at >= now }
     back = by_hand_cents(about.id)
     choices = @bank.quietly { Disagreements::Decide.choices(d, now: now, back: Disagreements::GiveBack.for(about, now: now, by_hand_cents: back)) }.map(&:last)
     c = pick(choices)
     c = "charged" if choices.include?("charged") && chance(0.7)
     @facts[:nobody_books][d.id] = true if @gone[about.coach_profile.user_id]
     pays = pick(%w[coach hicoach]) if back.positive?
-    staff("decide #{c[/\A[a-z]+/]}") do
+    said = Disagreements::ChargeAfterAll.for(about, now: now).send(:as_charged).credit_minutes if c == "charged" && about.is_a?(Lesson) && about.payer_id
+    done = staff("decide #{c[/\A[a-z]+/]}") do
       Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now, by_hand_cents: back, by_hand_paid_by: pays).call
       @facts[:by_hand][about.id].merge!(pays: pays, at: now) if pays
+      true
+    end
+    # What staff read before they press is what happens. While the hold is still there, decided within minutes of the report, the
+    # next run takes the credit.
+    if said && done
+      (@facts[:charged_after_all] ||= []) << said
+      has = CreditUse.where(lesson_id: about.id, status: %w[reserved used]).sum(:minutes)
+      wrong!("#{name_of(about)}: \"Charge it after all\" reckoned with #{said} min of credit, and the lesson has #{has}") if has != said && about.card_payments.reload.none?(&:held?)
     end
     note("disagreement on #{about.id}#{' (class place)' if d.group_class_place_id}: #{c}")
   end
