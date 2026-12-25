@@ -39,7 +39,7 @@ module Student
           pay_path: "#{PATH}/#{@link.display_code}/pay" }
       end
 
-      # Asked before they pay for a package they still have credit of (Packages::Buy::HAVE_SOME): with yes, POST the same
+      # Asked before they pay for a package they still have credit of or just bought (Packages::Buy::HAVE_SOME): with yes, POST the same
       # again with have_minutes and latest_purchase as they are here.
       def another
         { title: PackageLinks::Page::ANOTHER, line: @page.have_line, button: @page.another_button,

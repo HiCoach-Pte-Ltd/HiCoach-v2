@@ -8,6 +8,8 @@ module Student
       REPEAT_LABEL = "Repeat every week".freeze
       # The button for a lesson to pay for: hicoach.app's card page, which the app opens as its own "Your card" (piece A5).
       CARD_BUTTONS = { owes: "Your card" }.freeze
+      # Under the promo code's box: a time is always picked by then, unlike on hicoach.app's page.
+      PROMO_HINT = "What it takes off shows above the button.".freeze
 
       # The booking screen for one coach at one length.
       def self.screen(page)
@@ -192,7 +194,7 @@ module Student
       def self.promo(page)
         return unless page.promo_row?
 
-        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: page.promo_hint, max: page.promo_max }
+        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: PROMO_HINT, max: page.promo_max }
       end
 
       def self.day(day)

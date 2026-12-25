@@ -104,6 +104,8 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_disagreements_path
     assert_select "nav a", text: "Disagreements (1)"
+    assert_emails(1) { perform_enqueued_jobs { StaffWorkJob.perform_now } }
+    assert_includes ActionMailer::Base.deliveries.last.text_part.decoded, "1 student asked to cancel a class for the weather, and the coach never answered: ask the coach. Open the list: #{WebAddress.base}/admin/disagreements"
     assert_select "#ask", text: "Ask the coach: did the weather stop this class?"
     assert_select "form[action=?]", admin_class_weather_answers_path, count: 0
     post admin_class_weather_answers_path, params: { place_id: place.id, rained: "no" }

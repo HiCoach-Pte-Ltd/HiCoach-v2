@@ -200,9 +200,13 @@ module PackageLinks
     # Credit of this package they haven't booked or asked for: they are asked before they pay for another
     # (Packages::Buy::HAVE_SOME).
     def have_some? = !@user.nil? && state == :open && pays? && left.minutes.positive?
-    # What Pay asks about: that, or all of it booked since the page was opened (Packages::Buy#refuse_all_booked).
-    def ask_another? = have_some? || (state == :open && pays? && !all_booked.nil?)
-    def have_line = left.minutes.positive? ? Copy.package_have_some(left, now: @now) : Copy.package_all_booked(all_booked, now: @now)
+    # What Pay asks about: that, one they just bought, or all of it booked since the page was opened (Packages::Buy#ask_first).
+    def ask_another? = have_some? || (state == :open && pays? && !(just_paid || all_booked).nil?)
+    def have_line
+      return Copy.package_just_bought(just_paid, left: left.minutes) if just_paid
+
+      left.minutes.positive? ? Copy.package_have_some(left, now: @now) : Copy.package_all_booked(all_booked, now: @now)
+    end
     def have_minutes = left.minutes
     # Sent back with every press (Packages::Buy.latest_purchase); nil when nobody is signed in.
     def latest_purchase = @user && (@latest_purchase ||= Packages::Buy.latest_purchase(@package, @user))
@@ -210,6 +214,7 @@ module PackageLinks
     def another_button = charges? ? "Buy another for #{Copy.money(quote.due_cents)}" : "Get another"
 
     private def all_booked = @all_booked ||= (Packages::Buy.all_booked(@package, @user) if @user)
+    private def just_paid = @just_paid ||= (Packages::Buy.just_paid(@link, @user, now: @now) if @user)
     private def left = @left ||= Credits.package_balance(@package, @user, now: @now)
 
     private def already_have_line

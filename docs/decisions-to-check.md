@@ -202,6 +202,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
 | M142's side question: HiCoach's code paid part of a lesson, and the hour comes back as credit | 25 Dec | "Yes, the code stays used" | The code stays used (#1897). It also does when the coach didn't come, and when the hour runs out unused |
 | Buying a package twice (M256, M257, M258) | 25 Dec | "I want to prevent people from double buying credits as much as possible", and then "Yes, put M256, M257 and M258 in" | HiCoach asks before a package is bought again while credit of it is left, and on a page from before the last purchase (#1914, #1916, #1918) |
+| Pay again for a package just bought, or just renewed (M219, M256) | 25 Dec | "Actually, maybe instead of making a timeout for one minute, we can just have a pop-up that says you just bought a package, and are you sure you want to buy another?", and then "put it in once the checks pass" | No wait any more. For 10 minutes Pay asks: "You just bought this package, at 9:00 am, and you have 10 h of it left. Are you sure you want to buy another? Nothing has been taken." The sentence and the 10 minutes are Claude's choice |
 | Q87, a parent takes over the sign-in of a student under 18 | 25 Dec | "I'll take your recommendation for all these parts" | It moves to an email of the parent's own (#1896) |
 | Q88, one email about moved credit that ends soon | 25 Dec | The same message | One email, only for moved credit (#1894) |
 | M133, a reminder for everybody without a card, 6 days before a lesson or a class | 25 Dec | The same message | Everybody is asked, also for a place in a group class (#1895, #1908) |
@@ -282,7 +283,7 @@ Money:
 | M175 | A disagreement gives an hour back as credit, but that coach has left HiCoach: pay it back as money? | Yes |
 | M177 | A refund of S$40 was made by hand at Airwallex: does it come off the coach's wallet? | Staff say so each time |
 | M218 | A payment for a package is still open, and the student pays for the same package through a second link: must the first be finished before? | Yes |
-| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | 10 minutes |
+| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | Answered: no wait, a pop-up asks first |
 | M220 | A parent buys a package and their child, who has a login, buys the same one: two payments, two packages. All right? | Yes |
 | M144 | A student owns the same package twice and buys it again by hand: does only one of the two stop renewing? | No: both stop, as built |
 | M153 | The bank takes money on 30 December for a lesson on 2 January: which year does staff's "Spent this year" count it in? | The day the bank took it |
@@ -1551,6 +1552,7 @@ All of these are merged, except where it says "not merged yet".
   - Refuse it for 10 minutes: nothing is taken, and she reads that the package has just renewed and from when she can buy it a second time.
   - As today.
   Recommended: refuse it, as after a purchase (M219). **Answered on 25 Dec: yes (#1914).** A page that stayed open for longer than 10 minutes still buys.
+  **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
 - **M257. "Buy", with unused credit of the same package left.** Joshua wrote on 25 Dec: "I want to prevent people from double buying credits as much as possible". Ann has 6 hours left with Daniel, opens the
   package's page again and presses "Buy". Today S$190 is taken at once.
   - Ask first: nothing is taken. She reads that she still has 6 hours and until when, and a second press buys another. There is no time limit, so it also covers a page that was left open for an hour.
@@ -1595,7 +1597,7 @@ All of these are merged, except where it says "not merged yet".
   - As today: it is charged.
   Recommended: refuse it for 10 minutes. It is in (#1553). It covers a payment made by hand. A package that has just renewed by itself is M256. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
   answer got lost on its way.
-  It counts for each sign-in: a parent who wants the same package twice, for two children, waits 10 minutes too.
+  **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
 - **M220. A parent and a child each buy the same package.** Both have a login of their own, and each pays. That makes two payments and two packages of 10
   hours. Recommended: right so, because two people each decided. Nothing is changed.
 - **M221. One payment, taken back by the bank in two parts.** Sarah bought a package of S$90 and has 1 hour of it left, worth S$80. Her bank takes S$50 back,
@@ -3708,6 +3710,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   "Everyone pays S$80. There is no travel fee for this lesson." (that line as you asked on 25 Dec). It doesn't say whose card it was.
 - **S609. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
   and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
+- **S611. The numbers staff see each morning** (#1926). When HiCoach accepted a bank's enquiry, the dispute stays with the open ones and counts in "Disputes (1)" until its refund is recorded. If no refund was made, an approver presses "No refund was made" (until now only for a removed coach). If the coach is removed after that, HiCoach asks once more before the last payout. The morning email
+  now names those refunds, and the students who asked to cancel a class for the weather and got no answer from the coach.
 
 ### Seen on 24 Dec, and left for now
 
