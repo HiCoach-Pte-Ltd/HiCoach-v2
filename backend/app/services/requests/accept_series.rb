@@ -187,7 +187,7 @@ module Requests
       data = { starts_at: first&.starts_at&.iso8601, skipped_dates: skipped.map { _1.to_date.iso8601 } }
       if ending
         data.merge!(last_at: ending.last_at.iso8601, lessons: ending.lessons, class_from: ending.class_from&.iso8601,
-                    line: Copy.series_ends("Your weekly lesson", ending, whose: "#{Copy.first_name(@coach.user.name)}'s"))
+                    line: Copy.series_ends("#{Emails.whose(@series.learner, @series.payer).upcase_first} weekly lesson", ending, whose: "#{Copy.first_name(@coach.user.name)}'s"))
       end
       Notify.record(user: @series.payer, kind: "series_accepted", series: @series, data: data)
     end

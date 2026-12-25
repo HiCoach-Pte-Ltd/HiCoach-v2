@@ -108,7 +108,8 @@ module Emails
       else not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space."
       end
       lines << again if again && !taken
-      button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
+      # Nothing is wrong with a card that money was taken from.
+      button, path = not_the_card || taken ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
 

@@ -156,7 +156,7 @@ module Push
         request = answered("accepted")
         moved = request ? moved_time(request) : Copy.day_time(at("starts_at"))
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
-        [ "Lesson moved", [ "#{answerer(request)} accepted the new time for #{answered_ref(request)}: #{moved}.",
+        [ "Lesson moved to #{Copy.day(request ? request.new_starts_at : at('starts_at'))}", [ "#{answerer(request)} accepted the new time for #{answered_ref(request)}: #{moved}.",
                             ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" "), lesson_screen ]
       end
 

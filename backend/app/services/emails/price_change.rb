@@ -96,7 +96,7 @@ module Emails
       rate = Prices::Lines.rate(data.fetch("rate_cents"))
       off = "The rise to #{Prices::Lines.rate(data['cancelled_rate_cents'])} we told you about is off." if data["cancelled_rate_cents"]
       case notice.kind
-      when "rate_rise_for_new_bookings" then "Lessons you've already booked or asked for keep their price."
+      when "rate_rise_for_new_bookings" then "#{@notices.one? ? 'Lessons' : 'Other lessons'} you've already booked or asked for keep their price."
       when "price_rise"
         [ off, "#{weekly(notice).upcase_first} goes up from #{Prices::Lines.rate(data.fetch('previous_rate_cents'))} to #{rate} " \
                "from #{date(data.fetch('starts_on'))}." ].compact.join(" ")
