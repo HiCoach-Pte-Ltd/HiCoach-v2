@@ -555,6 +555,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   159. M268 (money): staff mark the wrong person as paid, or the wrong class as held: what do they do? Recommended: tell him the same day; the handbook says so (#2046).
   160. M269 (money): does "Approve and send" send a failed payout again to a bank account that the coach hasn't changed? Recommended: no, it waits; "Send again now" stays. Not built.
   161. M270 (money): the student reports rain, the coach says no, and staff believe the student: what goes back? Recommended: money to the card for the time not played, off the coach, as the button does today. Not decided.
+  162. M271 (money): a student gave up credit by closing, and staff remove the coach later: does the money for those hours go back too? Recommended: yes, as today. Nothing to build.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270, M271, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 57 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 58 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -126,6 +126,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M268 | Staff mark the wrong person's lesson as paid, or the wrong class as held. What do they do? | Tell you the same day, and the handbook says so |
 | M269 | A payout failed because the bank account is closed, and the coach hasn't changed it. Does "Approve and send" send it there again? | No, it waits for the new account |
 | M270 | The student reports rain, the coach says that it didn't rain, and staff believe the student. What goes back? | Money to the card for the time not played, off the coach, as the button does today |
+| M271 | A student gave up credit by closing their account. Later staff remove that coach and pay the students back. Does the money for the given-up hours go back too? | Yes, as today |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -1141,6 +1142,8 @@ Still open, and on the page where you tap:
   this one goes to the same closed account once more. Recommended: no, the list leaves it out until he has changed the account. An approver can still press "Send again now" beside it, for a payout that failed for another reason. Other way: as today, and staff press "Hold back" when they don't want it sent. Not built.
 - **M270. Staff believe a student who reported rain.** Priya pays S$80 by card for an hour with Daniel. She reports that rain stopped the last 30 minutes, and Daniel says that it didn't rain. Staff read both sides and believe her. Had Daniel agreed, she would have 30 minutes of credit, and he would keep his S$76.12.
   Recommended: as the button on Disagreements does today: S$40 goes back to her card and comes off Daniel's wallet, so he keeps S$36.12. The staff rules then get a row that says so. Other way: 30 minutes of credit for her, and Daniel keeps S$76.12, as if he had agreed. That needs a new button. Not decided, so the staff rules say nothing about it yet.
+- **M271. Credit that was given up, and the coach is removed later.** Lisa closes her account and reads that she loses her unused hours with Aaron and that nothing is paid back. Before the credit's last day staff remove Aaron, to pay his other students back. Today Lisa gets the money for her hours too, S$229.36 in one example.
+  When her package was "Paid upfront" it comes off Aaron's wallet. Recommended: keep it, so that every student of a removed coach is treated the same. She gets more than she was told, never less, and there is nothing to build. Other way: given up stays given up, and nothing goes back to her.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
