@@ -88,11 +88,15 @@ module Packages
 
     # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
     # page which says so differs from a press that says nothing.
-    def self.latest_purchase(package, payer) = newest(package, payer)&.id || "none"
-    def self.newest(package, payer) = PackagePurchase.paid.where(package: package, payer: payer).order(:paid_at, :created_at, :id).last
+    def self.latest_purchase(package, payer) = newest_first(package, payer).first&.id || "none"
+    def self.newest_first(package, payer)
+      PackagePurchase.paid.where(package: package, payer: payer).order(paid_at: :desc, created_at: :desc, id: :desc)
+    end
 
-    # That purchase, when lessons use all of its credit and its money hasn't gone back; else nil.
-    def self.all_booked(package, payer) = newest(package, payer).then { _1 if _1&.credit_batch&.left_minutes == 0 && money_kept?(_1) }
+    # Their newest purchase whose money hasn't gone back, when lessons use all of its credit; else nil.
+    def self.all_booked(package, payer)
+      newest_first(package, payer).find { money_kept?(_1) }.then { _1 if _1&.credit_batch&.left_minutes == 0 }
+    end
     def self.money_kept?(paid) = paid.card_refunds.none? && paid.card_disputes.none?(&:money_taken?)
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
@@ -520,7 +524,9 @@ module Packages
     def refuse_all_booked
       return if @latest.nil? || @latest == self.class.latest_purchase(@link.package, @user)
 
-      paid = self.class.all_booked(@link.package, @user) or return
+      paid = self.class.all_booked(@link.package, @user)
+      return if paid.nil? || paid.id == @latest
+
       raise ::Requests::Refused.new(HAVE_SOME, Copy.package_all_booked(paid, now: @now))
     end
 

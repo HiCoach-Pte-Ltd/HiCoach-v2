@@ -232,5 +232,23 @@ module Packages
         assert_equal 2, fake.captured.size
       end
     end
+
+    test "the money of the newer one went back since: an older page is asked about the one she kept, a page that knew that one isn't" do
+      with_payments do |fake|
+        old = opened(link)
+        kept = first
+        knew = opened(link)
+        book(20, 2)
+        newer = seen(knew).call
+        CardRefund.create!(package_purchase: newer, amount_cents: 19_000, status: "sent", request_id: SecureRandom.uuid)
+        newer.credit_batch.destroy!
+        travel 1.day
+        assert_equal "You bought this package on Sat 12 Dec at 8:45 am, #{ALL_BOOKED}", refused { seen(old).call }.last
+        assert_equal kept.id, knew
+        assert_equal 2, fake.captured.size
+        seen(knew).call
+        assert_equal 3, fake.captured.size
+      end
+    end
   end
 end
