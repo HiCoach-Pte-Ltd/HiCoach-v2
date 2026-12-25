@@ -219,7 +219,8 @@ class ClosedOffersNothingRefusedTest < ActionDispatch::IntegrationTest
       assert_equal [ false ] * 3, offered.call
       assert_includes page(list), PackageLinks::Offered::CLOSED_LINE
       assert_equal [ PackageLinks::Offered::CLOSED_LINE, nil, nil ], screen("#{app}/packages").values_at("line", "book_button", "help")
-      refused "#{list}/#{package.id}"
+      assert_no_difference("PackageLink.count") { post "#{list}/#{package.id}" }
+      assert_redirected_to list
 
       pause.update!(ended_at: Time.current)
       assert_equal [ true ] * 3, offered.call

@@ -164,7 +164,9 @@ module Payments
           "The hold on your card is let go within a few minutes, and the payment is held again on #{Copy.day(held_again_at)}."
       end
 
-      "Payment for #{when_line} approved. #{money} is held on your card, not taken."
+      # A lesson link still has to be accepted: that press uses this hold, and without it the hold is let go (CardHoldsJob).
+      [ "Payment for #{when_line} approved. #{money} is held on your card, not taken.",
+        ("Nothing is booked until you accept." if @lesson.status == "waiting_for_student") ].compact.join(" ")
     end
 
     # Another lesson of theirs the bank wants to approve as well: lessons asked for together each have a payment
@@ -255,7 +257,7 @@ module Payments
 
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @user).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link

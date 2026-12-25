@@ -293,9 +293,7 @@ module Packages
 
     # shortcut: checked outside the coach lock, so a coach declining in the same second as the
     # renewal still renews it (the credit stays usable). Move it into the lock in renew if seen.
-    def waiting_for_coach?(batch)
-      batch.credit_uses.where(status: "reserved").joins(:lesson).exists?(lessons: { status: "waiting_for_coach" })
-    end
+    def waiting_for_coach?(batch) = batch.waiting_for_coach?
 
     def tell_soon
       reason = why_not

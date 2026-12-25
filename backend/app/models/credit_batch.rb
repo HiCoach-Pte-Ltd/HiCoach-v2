@@ -17,7 +17,8 @@
 # and went back to the payer as money (Packages::PayBack): they can't be booked with any more. Unused
 # credit taken while the payer's bank has the package's money counts there too, until the dispute is
 # won or dropped (Packages::Chargeback), and so does unused credit given back for a lesson whose own payment the bank
-# has (Payments::CreditGivenBack).
+# has (Payments::CreditGivenBack). money_back_minutes: of an hour that came back for 4 weeks, how much of paid_back_minutes
+# went back as money, for good, whatever the bank does since (Packages::Kept).
 class CreditBatch < ApplicationRecord
   SOURCES = %w[package weather waiver refund decision moved taken_early coach_cancelled].freeze
 
@@ -57,11 +58,19 @@ class CreditBatch < ApplicationRecord
   # Bought in a package, with a purchase on record.
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
+  # Credit the student had in the old app.
+  def moved? = source == "moved"
+
   # The minutes lessons have reserved or used, and those paid back as money.
   def taken_minutes = booked_minutes + paid_back_minutes
 
   # The minutes lessons hold or have used.
   def booked_minutes = credit_uses.reject(&:returned?).sum(&:minutes)
+
+  # A lesson the coach hasn't accepted yet holds some of it.
+  def waiting_for_coach?
+    credit_uses.where(status: "reserved").joins(:lesson).exists?(lessons: { status: "waiting_for_coach" })
+  end
 
   # The minutes still free to book with.
   def left_minutes

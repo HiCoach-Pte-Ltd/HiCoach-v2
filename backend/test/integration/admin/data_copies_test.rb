@@ -105,6 +105,15 @@ class AdminDataCopiesTest < ActionDispatch::IntegrationTest
     assert_equal daniel, StaffAction.last.coach_profile
   end
 
+  test "a coach's copy says that a class which is over has ended" do
+    sign_in_approver
+    [ 2.days.ago, 2.days.from_now ].each do |start|
+      GroupClass.create!(coach_profile: daniel, sport: sports(:tennis), starts_at: start.beginning_of_hour, ends_at: start.beginning_of_hour + 1.hour, capacity: 4, min_students: 1,
+                         location_name: "Kallang")
+    end
+    assert_equal %w[Open Ended], rows(copy_of(daniel.user), "Lessons you taught").select { _1.second == "Tennis, group class" }.map(&:last)
+  end
+
   test "a lesson cancelled because an account was switched off says that HiCoach cancelled it, in both copies" do
     sign_in_approver
     lesson = create_confirmed(learner: :chloe, payer: lisa, status: "cancelled", starts_at: t("2026-12-09 10:00"), ends_at: t("2026-12-09 11:00"))

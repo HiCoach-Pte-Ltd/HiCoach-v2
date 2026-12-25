@@ -172,14 +172,14 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
       made = paid_early(link(for_sarah: for_sarah, starts_at: t("2026-12-17 #{for_sarah ? 12 : 10}:00").iso8601))
       travel_to made.first_lesson.ends_at + 1.minute
       # The timer hasn't come yet.
-      assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. The S$80 already taken from the card comes back as 1 h of credit.",
+      assert_equal "It wasn't accepted before the lesson's end. Ask Daniel for a new link. The S$80 already taken from the card comes back as 1 h of credit.",
                    page(made).intro
       3.times { LessonLinks::Expire.new(now: now).call }
       # That the link was sent is told once, as it was made: nothing about accepting it comes now, nor could its push still go.
       sent = Notification.where(user: sarah, kind: "lesson_link_sent")
       assert_equal (for_sarah ? [ [ t("2026-12-12 08:45"), true ] ] : []), sent.map { [ _1.created_at, Push::Words.for(_1).expires_at < now ] }
       assert_equal [ NOT_BOOKED.sub("10:00 am", for_sarah ? "12:00 pm" : "10:00 am") ], told.map(&:second)
-      assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. #{CAME_BACK}", page(made).intro
+      assert_equal "It wasn't accepted before the lesson's end. Ask Daniel for a new link. #{CAME_BACK}", page(made).intro
       assert_equal 60, credit
       travel_to t("2026-12-12 08:45")
     end
@@ -202,7 +202,7 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     made = paid_early(link)
     Requests::AcceptBooking.new(daniel, create_request(learner: :marcus, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00")), now: now).call
     assert_told_once
-    assert_equal "This time was taken before it was confirmed. Pick a new time on Daniel's booking page. #{CAME_BACK}", page(made).intro
+    assert_equal "This time was taken before it was accepted. Pick a new time on Daniel's booking page. #{CAME_BACK}", page(made).intro
   end
 
   test "a link sent to Sarah: the notice that Daniel took it back, or that the time is taken, says it, so there is no second one" do

@@ -628,7 +628,7 @@ named, and the night ran again from the import. Every number passed. Opening the
 Twenty people have booked and paid, and then a fault shows. The old app is no way out: it knows none of those lessons or payments.
 
 1. **Close HiCoach** (admin panel). At once nobody can book, buy, save a card or make an account, in the app or on hicoach.app. They read
-   "HiCoach is closed for a short while", and still see, move and cancel what is booked. Leave "Nobody can sign in either" unticked, or
+   "HiCoach is closed for a short while", and still see, move and cancel what is booked, and save a card for it when it needs one. Leave "Nobody can sign in either" unticked, or
    people can't get in to cancel. Tick "Hold and charge no card" only when the amounts are wrong. Otherwise leave holds and charges going: a
    lesson with no hold is not safely paid, and one whose card then says no within a day of it is cancelled. A package payment already under way is still taken. hicoach.app says on every page
    that it is closed. The app says it only when somebody presses a button: put a line on top of it too (**App versions**).
@@ -839,6 +839,12 @@ goes in the admin panel's address, `/admin/lessons/` and then the id. Copy the l
 - **"moved lessons whose payment in v1 can't be told":** for example one the old app refunded. For 2 weeks after the lesson its coach can still
   give credit back for it in v2, also when the student already has the money back. The ids are the ones where that is still possible. Look each one up
   in v1's record and in Stripe. If the student already got the money, tell the coach not to give credit for it.
+
+**"finished lessons that weren't paid in v1"** (Q90, waits for Joshua): how many, what they come to by v1's prices, for how many a payment
+failed, and for how many v1 has no payment at all (they may have paid another way). HiCoach asks nobody for this money and
+stops nobody from booking. The line under it gives the page of the admin panel with the student, the coach, the day and the amount of each: the names
+are there and not in the check, because Google keeps what the check prints. They can wait until the morning. Settle each as you do in the old app. A lesson stays
+on the page after that, because HiCoach can't see it. Ids listed with "no price in v1" are on the page too, at the coach's price, and need nothing.
 
 **"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
 listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the

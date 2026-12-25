@@ -1044,7 +1044,7 @@ void main() {
         'Daniel has been told. See you on Wed 16 Dec, 8:00 am.',
       ]),
       'closed at its end': _closed('This link has closed', [
-        "It wasn't confirmed before the lesson's end. Ask Daniel for a new "
+        "It wasn't accepted before the lesson's end. Ask Daniel for a new "
             'link.',
       ]),
       'taken back by the coach': _closed('Daniel cancelled this lesson', [

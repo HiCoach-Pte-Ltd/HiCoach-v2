@@ -567,10 +567,18 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       : _details?.shownCents;
 
   Future<bool?> _askWeekly(
-    ({String question, List<String> lines, String yesLabel, String noLabel})
+    ({
+      String question,
+      List<String> lines,
+      String yesLabel,
+      String noLabel,
+      bool firstTime,
+    })
     weekly,
   ) => showLessonSheet<bool>(context, (sheet) {
     final c = sheet.colors;
+    final green = !weekly.firstTime;
+    String label(bool yes) => yes ? weekly.yesLabel : weekly.noLabel;
     final picked = form.picked;
     return SafeArea(
       child: SingleChildScrollView(
@@ -613,12 +621,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
             ],
             const SizedBox(height: HiCoachShape.space8),
             FilledButton(
-              onPressed: () => Navigator.of(sheet).pop(true),
-              child: HcWholeWords(weekly.yesLabel, textAlign: TextAlign.center),
+              onPressed: () => Navigator.of(sheet).pop(green),
+              child: HcWholeWords(label(green), textAlign: TextAlign.center),
             ),
             OutlinedButton(
-              onPressed: () => Navigator.of(sheet).pop(false),
-              child: HcWholeWords(weekly.noLabel, textAlign: TextAlign.center),
+              onPressed: () => Navigator.of(sheet).pop(!green),
+              child: HcWholeWords(label(!green), textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -904,9 +912,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                   ),
                                   _MoneyLine(
                                     // What the code typed does, then the money
-                                    // line, as hicoach.app joins them.
+                                    // line, as hicoach.app joins them. Why it
+                                    // can't be used is said under its box
+                                    // while the row is open.
                                     line: [
-                                      ?_details?.promoLine,
+                                      if (_details?.promoRefusal == null ||
+                                          form.open != BookingRow.promo)
+                                        ?_details?.promoLine,
                                       _details?.moneyLine ?? screen.moneyLine,
                                     ].join(' '),
                                     failed: _detailsFailed,

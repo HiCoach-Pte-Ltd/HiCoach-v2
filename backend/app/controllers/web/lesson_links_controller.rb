@@ -3,6 +3,7 @@ module Web
   # price, signing in, and accepting or declining; once answered, the booking details or why it closed.
   class LessonLinksController < BaseController
     self.tab = :lessons
+    self.form_comes_back = %w[confirm]
     limit_open_pages
 
     before_action :find_link
@@ -32,6 +33,7 @@ module Web
     def confirm
       return redirect_to(page_path) unless current_user
 
+      refuse_closed!
       result = LessonLinks::Confirm.new(@link, current_user, now: Time.current,
                                         learner_name: text_param(:learner_name), birth_year: params[:birth_year],
                                         location_name: text_param(:location_name),
@@ -43,7 +45,7 @@ module Web
       redirect_to page_path
     rescue Requests::Refused => e
       # Sent again (a double tap): the page says it is booked, or that the time was taken, as the first time.
-      return redirect_to(page_path) if e.code == "link_closed" && %i[confirmed taken].include?(page_now.state)
+      return redirect_to(page_path) if [ "link_closed", Paused::CODE ].include?(e.code) && %i[confirmed taken].include?(page_now.state)
 
       flash[:confirm_error] = e.message
       keep_typed

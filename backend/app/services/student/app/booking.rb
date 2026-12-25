@@ -8,6 +8,8 @@ module Student
       REPEAT_LABEL = "Repeat every week".freeze
       # The button for a lesson to pay for: hicoach.app's card page, which the app opens as its own "Your card" (piece A5).
       CARD_BUTTONS = { owes: "Your card" }.freeze
+      # Under the promo code's box: a time is always picked by then, unlike on hicoach.app's page.
+      PROMO_HINT = "What it takes off shows above the button.".freeze
 
       # The booking screen for one coach at one length.
       def self.screen(page)
@@ -91,7 +93,7 @@ module Student
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
-                     .merge(shown_cents: book.weekly_lesson_cents) unless repeat || custom) }
+                     .merge(shown_cents: book.weekly_lesson_cents, first_time: page.first_time?) unless repeat || custom) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
@@ -192,7 +194,7 @@ module Student
       def self.promo(page)
         return unless page.promo_row?
 
-        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: page.promo_hint, max: page.promo_max }
+        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: PROMO_HINT, max: page.promo_max }
       end
 
       def self.day(day)
@@ -211,7 +213,7 @@ module Student
       # phone app": asked about a weekly lesson), or "Make this a weekly class?" for a group class, which has no
       # price of its own. price: nil then, and when the line about credit names it.
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
-      # cancelled free any more.
+      # cancelled free any more. first_time, beside it: the app's green button is then no_label (question D89).
       def self.weekly(page, runs, noun, price, money_lines, late)
         weeks = Requests::Book.once_a_week(runs)
         { question: weeks.one? ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",

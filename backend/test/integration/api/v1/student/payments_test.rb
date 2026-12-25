@@ -390,7 +390,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       headers = auth(:lisa)
       post "#{path(lesson)}/setup", headers: headers
       assert_response :conflict
-      assert_equal [ "card_needed", "Add a card before you confirm." ], error
+      assert_equal [ "card_needed", "Add a card first." ], error
 
       give_card(lisa)
       fake.down = true

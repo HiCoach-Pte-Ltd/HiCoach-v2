@@ -35,6 +35,7 @@ class Sim
     @counts, @tries = Hash.new(0), Hash.new(0)
     @wrong, @seen, @gone, @facts, @disputes, @approving, @held_messages = [], {}, {}, { late: {}, covered: {}, off: {}, lowered: {}, class_rain: {}, nobody_books: {}, by_hand: {}, won: {}, has_at: {} }, [], [], []
     @recipients, @classes, @taught_without_card, @credit_as_money, @bank_took_credit, @paid_early, @class_decided, @from_held = {}, {}, Set.new, Set.new, Set.new, {}, {}, {}
+    @kept_money, @kept_decided = {}, Set.new
     @outage_ends = Time.at(0)
     out = ENV.fetch("OUT", "#{APP}/tmp/worlds")
     FileUtils.mkdir_p(out)
@@ -163,6 +164,7 @@ require_relative "meet" if ENV["MEET"]
 require_relative "move" if ENV["MOVE"]
 require_relative "real_size" if ENV["REAL"]
 require_relative "holidays" if ENV["LATE_HOLIDAYS"]
+require_relative "asks"
 
 module AdminSignIn
   def self.call(s, staff)

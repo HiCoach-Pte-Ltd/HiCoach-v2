@@ -1215,9 +1215,7 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'summer10');
       expect(
-        find.text(
-          'What it takes off shows above the button once you pick a time.',
-        ),
+        find.text('What it takes off shows above the button.'),
         findsOneWidget,
       );
       // In capitals as typed: in the box and on the row.
@@ -1253,7 +1251,13 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'nosuch');
       await pause(t);
+      // Once: under its box while the row is open, else with the money line.
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.text(_held), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text(unknown), findsNothing);
       expect(find.text('$unknown $_held'), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
       expect(find.text(unknown), findsOneWidget);
 
       // One that works: nothing under its box.
@@ -1493,6 +1497,26 @@ void main() {
       await _ask(t);
       await _tapToSend(t, 'Repeat every week');
       expect(_lastBody(app)['repeat'], true);
+    });
+
+    testPhone('the first time with a coach "Just this lesson" is the green '
+        'button, and after that "Repeat every week"', (t) async {
+      for (final (first, green, other) in [
+        (true, 'Just this lesson', 'Repeat every week'),
+        (false, 'Repeat every week', 'Just this lesson'),
+        (null, 'Repeat every week', 'Just this lesson'), // an older server
+      ]) {
+        final details = _details(weekly: true);
+        details['weekly'] = {...details['weekly'] as Map, 'first_time': first};
+        final app = await _book(t, _app(details: details));
+        await _toDetails(t);
+        await _ask(t);
+        expect(find.widgetWithText(FilledButton, green), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, other), findsOneWidget);
+        await _tapToSend(t, green);
+        expect(_lastBody(app)['repeat'], green == 'Repeat every week');
+        await t.pumpWidget(const SizedBox());
+      }
     });
 
     // The times say "at S$80 a lesson", which leaves the distance charge out.

@@ -4,6 +4,10 @@ module Disagreements
   # booked again and then charged like any other lesson: CardChargesJob does it within 5 minutes of
   # its end, credit first, then the card, and a card that says no leaves it unpaid.
   class ChargeAfterAll
+    # Of a lesson the old app was paid for, before the decision.
+    OLD_APP = "The student was told that HiCoach gives back what the old app took for this lesson. Check in Stripe first whether it went back: " \
+              "if it did and the lesson went ahead after all, nobody pays for it.".freeze
+
     # For a lesson, or for a student's place in a group class.
     def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassChargeAfterAll : self).new(subject, now: now)
 
@@ -45,6 +49,7 @@ module Disagreements
     # pays, never off what credit pays (spec, "Promo codes", rule 3). Credit that is money taken early for this lesson
     # was paid by card after the code, so it counts as that.
     def label
+      return "It went ahead after all: nobody pays for it, #{Copy.money(given_back.amount_cents)} was given back" if given_back
       return "It went ahead after all: nothing more to pay, it was paid for in the old app" if @lesson.paid_in_old_app
 
       payment = as_charged
@@ -78,6 +83,11 @@ module Disagreements
     # What charging it does then, for staff before they pick it; nil when the card is charged as usual.
     def note
       return money_waiting if no_show? && money_waiting
+      if open? && given_back
+        return "What the old app took for this lesson, #{Copy.money(given_back.amount_cents)}, was given back in Stripe on #{Copy.day(given_back.given_back_at)}. " \
+               "If it went ahead after all, nobody pays for it."
+      end
+      return OLD_APP if open? && @lesson.is_a?(Lesson) && @lesson.paid_in_old_app
       return unless open? && (cents = not_charged_cents)
 
       shut = "#{payer_name}'s account is #{Identity::Access.shut_how(payer)}, so"
@@ -118,6 +128,7 @@ module Disagreements
       @here = Payments::StillHere.payment(@lesson)
     end
 
+    def given_back = (@lesson.old_app_given_back if @lesson.is_a?(Lesson))
     def payer = @lesson.payer
     def payer_name = Copy.first_name(payer.name)
     def coach_name = Copy.first_name(@lesson.coach_profile.user.name)
@@ -133,7 +144,8 @@ module Disagreements
     def as_charged
       @as_charged ||= begin
         uses = @lesson.credit_uses
-        kept = (uses.reject(&:returned?) + Credits::Settle.back_with(uses, Credits::Settle.kept(@lesson), now: @now)).map { [ _1.credit_batch, _1.minutes ] }
+        back = Credits::Settle.back_with(uses, Credits::Settle.kept(@lesson), now: @now)
+        kept = (uses.reject(&:returned?).map { [ _1, _1.minutes ] } + back).map { |use, minutes| [ use.credit_batch, minutes ] }
         open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).to_a
         paid = Payments::TakenEarly.comes_back(@lesson, now: @now) || here
         wanted = paid ? Payments::TakenEarly.credit_beside(paid, @lesson, now: @now) : Credits::Settle.wanted_minutes(@lesson)

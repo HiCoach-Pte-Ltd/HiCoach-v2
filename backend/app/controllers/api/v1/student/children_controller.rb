@@ -35,7 +35,7 @@ module Api
         # DELETE /api/v1/student/children/:id
         def destroy
           ::Children.remove(current_user, @child)
-          answer(::Student::ChildrenPage.removed_notice(@child))
+          answer(::Student::ChildrenPage.removed_notice(current_user, @child))
         end
 
         # POST /api/v1/student/children/:id/parent_link: "Add another parent", the link to send (the one still

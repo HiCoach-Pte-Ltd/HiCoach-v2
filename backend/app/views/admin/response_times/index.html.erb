@@ -1,5 +1,5 @@
 <% content_for :title, "Response times" %>
-<% labels = { bookings: "Coach answers a booking", links: "Student confirms a lesson link",
+<% labels = { bookings: "Coach answers a booking", links: "Student accepts a lesson link",
               moves: "Answer to a request to move a lesson", cancellations: "Other side sees a cancellation" } %>
 <% missed = { bookings: "expired", links: "expired", moves: "lapsed", cancellations: "not seen yet" } %>
 <% words = ->(seconds) { seconds ? Admin::ResponseClock.words(seconds) : "–" } %>

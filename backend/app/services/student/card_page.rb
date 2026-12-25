@@ -60,11 +60,12 @@ module Student
     # what is still owed at once. If Airwallex can't be reached for that just now the card is still saved, and
     # the page goes on saying what is owed. Sent again, the same card is answered and nothing is paid twice.
     # shown_cents: what the page said is owed, as pay takes it: when that changed, the card is kept and pays nothing.
+    # While staff have stopped the cards (Paused) it pays nothing: what is owed stays on the page.
     # Returns Saved: the PaymentCard, and what became of what was owed. Raises Requests::Refused (card_not_saved,
     # card_not_singapore) or Payments::Unavailable.
     def self.save(user, intent_id:, now:, shown_cents: nil)
       card = Payments::SaveCard.new(user, intent_id: intent_id, now: now).call
-      Saved.new(card: card, paid: pay(user, now: now, shown_cents: shown_cents))
+      Saved.new(card: card, paid: Paused.stops_paying?(user) ? NOTHING_OWED : pay(user, now: now, shown_cents: shown_cents))
     rescue Payments::Unavailable => e
       raise unless card
 
@@ -134,7 +135,7 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
-    # The same for someone who has no card here, moved from the old app or not, or a moved one that was declined, and a
+    # The same for someone who has no card here, or a moved one that was declined, and a
     # lesson booked that is cancelled without one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else
     # until the lesson was gone. Before it comes one that goes ahead and that nothing has paid for yet, in the first 2 days
     # after the move (CardGrace.goes_ahead_unpaid). Recommended: Claude's choice, 24 Dec 2026.
@@ -188,6 +189,9 @@ module Student
       # HiCoach another way (Payments::Unpaid.pay).
       @by_card = @owed.reject(&:for_package?)
     end
+
+    # Whether something they have booked still waits for its hold on a card.
+    def to_hold? = lessons_to_hold? || class_places_to_hold?
 
     def expired? = @expired
     # A card Pay now can try.
@@ -303,7 +307,7 @@ module Student
     def facts_line
       return @card ? CHANGE_LATER : ADD_LATER if saving_stopped?
 
-      [ ("Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
+      [ (late_line || "Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
         ("To take this card off, add another in its place or close your account." if @card) ].compact.join(" ")
     end
 
@@ -311,6 +315,16 @@ module Student
 
     def paying_stopped? = Paused.stops_paying?(@user)
     def saving_stopped? = Paused.stops_saving?(@user)
+
+    # What the next run of the jobs takes for a lesson cancelled while the cards were stopped, or nil: it isn't owed
+    # yet, and a card added meanwhile pays it (Payments::WithoutCard; Recommended: Claude's choice, 25 Dec 2026).
+    def late_line
+      late = Payments::Charge.still_to_charge(now: @now, payer_id: @user.id, id: Payments::WithoutCard.cancelled.select(:id))
+      return if late.empty?
+
+      "#{Copy.money(late.sum { Lessons::Payment.new(_1, now: @now).card_cents })} for " \
+        "#{late.one? ? 'a cancelled lesson' : "#{late.size} cancelled lessons"} is still to be taken from your card."
+    end
 
     # Booked, still to come and with no hold yet.
     def lessons_to_hold? = Payments::CardStopped.lessons_to_hold(@user, @now).any?
