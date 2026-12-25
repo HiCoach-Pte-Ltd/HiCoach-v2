@@ -3925,10 +3925,10 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S681. The app in a browser while it starts** (#2086). It was a blank page, about 20 seconds the first time on a slow connection. It shows the logo and a loading circle at once, says so when the signal is weak, and offers "Try again" when a part doesn't arrive. The wait itself is as long as before. A photo or video whose last answer was lost is read again.
 - **S682. Credit that ended unused** (#2087) stands in Payments on its last day: "2 credits expired unused, from 4 hours of tennis bought on Wed 20 Jan", S$0. No amount changes.
 - **S683. Two texts say what happens to the money** (#2089). An agreed rain report adds "S$60 is charged to your card when the lesson ends." The email about a closed account adds "Your unused credit ended with it: 8 h 30 min of tennis credit with Daniel Reyes. Nothing is paid back." No amount changes.
-- **S685. The keyboard gets out of the Place box** (#2090). Tab goes through the last places to the next box. Before, a coach with only a keyboard couldn't send a lesson link.
 - **S686. A closed coach whose students gave up their credit** (#2091). Their page for staff no longer offers "Remove coach and pay students back": nobody is owed anything, and pressing it would have sent money.
 - **S687. "Refund didn't go through"** (#2092) tells whoever paid: "HiCoach sorts that out."
 - **S688. After "the coach didn't show up"** (#2093). The history that staff read says who settled it: the coach, or HiCoach because nobody answered in time. The coach's button "Student didn't show up" goes once HiCoach gave money back for a report that the coach had denied.
+- **S689. A closed coach's page for staff** (#2096) names the same sum that removing the coach really sends, and how much of it is for credit that students gave up.
 
 ### Seen on 24 Dec, and left for now
 
