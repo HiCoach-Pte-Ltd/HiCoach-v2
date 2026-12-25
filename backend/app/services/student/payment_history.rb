@@ -59,7 +59,7 @@ module Student
 
     private
 
-    def rows = @rows ||= [ *card, *packages, *class_months, *direct, *credit_used, *credit_back ].sort_by { [ _1.at, _1.title, _1.cents ] }.reverse
+    def rows = @rows ||= [ *card, *packages, *class_months, *direct, *credit_used, *credit_back, *credit_expired ].sort_by { [ _1.at, _1.title, _1.cents ] }.reverse
 
     # A lesson and a place in a class, with what their words read.
     LESSON = [ :sport, :learner, { coach_profile: :user } ].freeze
@@ -188,6 +188,18 @@ module Student
       CreditBatch.where(payer: @user).where.not(lesson_id: nil).includes(lesson: LESSON).map do |batch|
         about = subject(batch.lesson)
         row(batch.added_at, about, [ about[:when], Credits::Said.refunded(batch.minutes) ], 0, nil, "Refund: ")
+      end
+    end
+
+    # Credit nobody booked by its last day: S$0, on that day, or it would be gone from Home without a word.
+    def credit_expired
+      CreditBatch.where(payer: @user, expires_on: ...Date.current).not_used_up
+                 .includes(:sport, :credit_uses, coach_profile: :user, package_purchase: :sport).filter_map do |batch|
+        next unless batch.left_minutes.positive?
+
+        at = batch.expires_on.end_of_day
+        row(at, { title: "#{batch.sport.name} credit with #{coach(batch)}" },
+            [ "#{Credits::Said.expired(batch.left_minutes)}, #{from(batch, at)}" ], 0, nil)
       end
     end
 
