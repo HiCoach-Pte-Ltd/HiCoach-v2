@@ -81,7 +81,7 @@
       <div class="web-notes">
         <div class="web-notes-item web-class-note">
           <p class="web-notes-label">What each student pays</p>
-          <% [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
+          <% [ *@page.price_lines, @page.change_line, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line, @page.weather_rule_line ].compact.each do |line| %>
             <p><%= line %></p>
           <% end %>
         </div>

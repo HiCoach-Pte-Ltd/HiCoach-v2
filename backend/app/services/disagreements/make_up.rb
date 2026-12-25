@@ -3,7 +3,7 @@ module Disagreements
   # makes up the S$40 to the coach from its own money (M140), for a place in a group class too (M265). What the student has stays with them.
   #
   # Once for a disagreement, never more than came off the wallet for it, and with a reason that staff read on the
-  # Disagreements page. Nothing goes to or from the card.
+  # Disagreements page. Nothing goes to or from the card. The coach is told; the student isn't.
   class MakeUp
     SOURCE = "refund_made_up".freeze
 
@@ -40,10 +40,24 @@ module Disagreements
                                source: SOURCE, amount_cents: cents, earned_at: @now)
         end
       end
+      tell(subject, cents)
       @disagreement
     end
 
     private
+
+    # A fault here doesn't undo the payment.
+    def tell(subject, cents)
+      coach = subject.coach_profile.user
+      return if Identity::Access.refused_now?(coach)
+
+      group_class = @disagreement.group_class_place&.group_class
+      Notify.record(user: coach, kind: "lesson_paid_later", lesson: @disagreement.lesson,
+                    data: { made_up: true, starts_at: subject.starts_at.in_time_zone.iso8601, amount_cents: cents,
+                            learner_name: subject.learner.name, payer_name: subject.payer.name, title: group_class&.shown_title }.compact)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { coach_not_told_made_up: "Disagreement #{@disagreement.id}" })
+    end
 
     def cents_of(amount)
       match = /\A(\d{1,5})(?:\.(\d{2}))?\z/.match(amount.to_s.strip)

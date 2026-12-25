@@ -5,6 +5,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -101,7 +102,7 @@ class _Paid extends StatelessWidget {
         Text(payment.day, style: HiCoachText.startTime.copyWith(color: c.ink)),
         Text(payment.title, style: label),
         for (final line in [?payment.who, ...payment.lines])
-          Text(line, style: label.copyWith(color: c.grey)),
+          Text(SgFormat.wholeTimes(line), style: label.copyWith(color: c.grey)),
       ],
     );
     final amount = Text(payment.amount, style: label);

@@ -176,6 +176,9 @@ module GroupClasses
       "#{"You aren't charged for cancelling. " unless learner.cost || learner.monthly}#{coach_first_name} is told."
     end
 
+    # Under that: that a class weather stops is paid in full, for a coach who counts it so.
+    def weather_rule_line = (Weather.booking_line(@group_class.weather_step_minutes, @series ? "a class" : "the class") if cancel_line)
+
     # Under the prices while the class can be joined or left: until when cancelling is free, or that
     # it no longer is. Nil while payments are off, and once it is late in a full class for someone not in it:
     # a place from the waiting list is free to cancel for an hour even then (wait_lines).

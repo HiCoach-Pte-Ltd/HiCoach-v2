@@ -14,6 +14,7 @@ import '../support/fake_api.dart';
 import '../support/fake_push.dart';
 import '../support/parse_example.dart';
 import 'student_screens_follow_test.dart' show awayAndBack, settle;
+import '../support/find_words.dart';
 
 // A student's screens are read again when something changed elsewhere
 // (student_screens_follow_test.dart), and someone half way through booking,
@@ -202,8 +203,8 @@ void main() {
         find.text('$gone Pick another time, or go on with the rest.'),
         findsOneWidget,
       );
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsNothing);
-      expect(find.text('Sun 13 Dec, 5:00 pm'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsNothing);
+      expect(find.words('Sun 13 Dec, 5:00 pm'), findsOneWidget);
       await _tapText(t, '7:00 am');
       expect(find.text('Daniel is busy then.'), findsOneWidget);
       await _tapText(t, 'Next');
@@ -296,7 +297,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(r'S$90 each'), findsOneWidget);
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsOneWidget);
     });
 
     _testPhone('a custom time taken meanwhile goes back to the custom time', (
@@ -333,7 +334,7 @@ void main() {
       expect(find.text(gone), findsOneWidget);
       expect(find.text('Daniel has nothing on then.'), findsOneWidget);
       await _tap(t, find.byTooltip('Back'));
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsNothing);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsNothing);
     });
 
     _testPhone('a card being added for it: nothing is read under the form, '

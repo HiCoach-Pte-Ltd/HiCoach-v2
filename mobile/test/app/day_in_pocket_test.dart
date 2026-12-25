@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_api.dart';
 import '../support/parse_example.dart';
+import '../support/find_words.dart';
 
 // An app left open for a day (docs/requirements.md, "What is on screen
 // follows"): what it shows stays true over midnight, over the start of a
@@ -108,11 +109,11 @@ void main() {
 
   testWidgets('in view, "Tomorrow" becomes "Today" at midnight', (t) async {
     final app = await open(t, 'student', Routes.studentLesson('l1'));
-    expect(find.textContaining('Tomorrow, 11:00 am'), findsWidgets);
+    expect(find.textContaining('Tomorrow, 11:00\u00A0am'), findsWidgets);
     app.adapter.requests.clear();
     await minutes(t, 11);
-    expect(find.textContaining('Today, 11:00 am'), findsWidgets);
-    expect(find.textContaining('Tomorrow, 11:00 am'), findsNothing);
+    expect(find.textContaining('Today, 11:00\u00A0am'), findsWidgets);
+    expect(find.textContaining('Tomorrow, 11:00\u00A0am'), findsNothing);
     // Four times an hour: the lesson, and the bell's number.
     await minutes(t, 49);
     expect(app.adapter.requests, hasLength(8));
@@ -125,8 +126,8 @@ void main() {
     await minutes(t, 9 * 60);
     offline = true;
     await comeBack(t);
-    expect(find.textContaining('Tomorrow, 11:00 am'), findsWidgets);
-    expect(find.text('Last updated Fri 11 Dec, 11:50 pm'), findsOneWidget);
+    expect(find.textContaining('Tomorrow, 11:00\u00A0am'), findsWidgets);
+    expect(find.words('Last updated Fri 11 Dec, 11:50 pm'), findsOneWidget);
     await minutes(t, 5);
     expect(find.byType(LastUpdatedStrip), findsOneWidget);
 
@@ -134,7 +135,7 @@ void main() {
     await t.pump(const Duration(seconds: 20));
     await t.pumpAndSettle();
     expect(find.byType(LastUpdatedStrip), findsNothing);
-    expect(find.textContaining('Today, 11:00 am'), findsWidgets);
+    expect(find.textContaining('Today, 11:00\u00A0am'), findsWidgets);
     app.adapter.requests.clear();
     await t.pump(const Duration(minutes: 2));
     expect(app.adapter.requests, isEmpty, reason: 'it is up to date');
@@ -156,6 +157,6 @@ void main() {
     hide(t);
     offline = true;
     await comeBack(t);
-    expect(find.text('Last updated 11:50 pm'), findsOneWidget);
+    expect(find.words('Last updated 11:50 pm'), findsOneWidget);
   });
 }
