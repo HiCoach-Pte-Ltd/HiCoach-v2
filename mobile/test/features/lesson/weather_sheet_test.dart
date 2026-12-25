@@ -196,8 +196,8 @@ void main() {
     expect(app.requestsTo('GET', '/api/v1/coach/home').length, greaterThan(1));
   });
 
-  testPhone('before the start the sheet offers "Cancel for weather", which '
-      'opens the cancel sheet with Weather chosen', (t) async {
+  testPhone('on an older page the sheet still offers "Cancel for weather", '
+      'which opens the cancel sheet with Weather chosen', (t) async {
     final example0 = example('coach_weather_options')
       ..['stop_times'] = <Object>[]
       ..['before_start'] = {
@@ -238,6 +238,42 @@ void main() {
         .single
         .queryParameters;
     expect(q, {'reason': 'weather', 'scope': 'this_lesson'});
+  });
+
+  testPhone('before the start, "Weather cancellation" goes straight to the '
+      'cancel sheet with Weather chosen, once weather can cancel', (t) async {
+    Future<TestApp> tapped({required bool offered}) async {
+      final app = await pumpLesson(
+        t,
+        now: DateTime.utc(2026, 12, 12, 0, 30), // 8:30 am in Singapore
+        change: (j) {
+          marcus(j);
+          if (!offered) {
+            (j['cancel'] as Map)['reasons'] = {
+              'this_lesson': ['student_asked', 'other'],
+            };
+          }
+        },
+      );
+      await t.tap(find.text('Weather cancellation'));
+      await t.pumpAndSettle();
+      return app;
+    }
+
+    final app = await tapped(offered: true);
+    expect(find.text('Why are you cancelling?'), findsOneWidget);
+    expect(
+      t.widget<Text>(find.text('Weather')).style?.fontWeight,
+      FontWeight.w600,
+    );
+    const options = '/api/v1/coach/lessons/$marcusId/weather_options';
+    expect(app.requestsTo('GET', options), isEmpty);
+
+    // Too early: the sheet that says from when.
+    await t.pumpWidget(const SizedBox());
+    final early = await tapped(offered: false);
+    expect(find.text('Why are you cancelling?'), findsNothing);
+    expect(early.requestsTo('GET', options), isNotEmpty);
   });
 
   testPhone(

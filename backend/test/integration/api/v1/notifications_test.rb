@@ -217,7 +217,7 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
 
     item = list["notifications"].sole
     # It still says what it said when it was sent.
-    assert_equal [ "Lesson cancelled", "/home", "coach" ], item.values_at("title", "address", "side")
+    assert_equal [ "Lesson on Sat 19 Dec is cancelled", "/home", "coach" ], item.values_at("title", "address", "side")
     assert_match "couldn't be held, so the lesson with Chloe on Sat 19 Dec, 9:00 am", item["body"]
   end
 
