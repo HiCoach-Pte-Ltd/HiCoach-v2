@@ -10,6 +10,8 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/empty_state_card.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/features/chat/chat_controller.dart'
+    show chatPeopleProvider;
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Focus, ListView, OutlinedButton, RichText, TextField, ValueKey;
@@ -1407,6 +1409,40 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', _chats), isEmpty);
     expect(find.text('Great, see you at 11.'), findsOneWidget);
+  });
+
+  testPhone('two people with one name are told apart, and a list cut short '
+      'says so', (t) async {
+    Map<String, Object?> wei(String id, String line) => {
+      'id': id,
+      'name': 'Tan Wei Ming',
+      'line': line,
+      'conversation_id': null,
+    };
+    var more = true;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {
+          'people': [
+            wei('p-1', 'Last lesson Tue 8 Dec'),
+            wei('p-2', 'No lessons yet'),
+          ],
+          'more': more,
+        }),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    expect(find.text('Last lesson Tue 8 Dec'), findsOneWidget);
+    expect(find.text('No lessons yet'), findsOneWidget);
+    const rest = 'Showing 2 people. Search by name to find the rest.';
+    expect(find.text(rest), findsOneWidget);
+
+    more = false;
+    app.container.invalidate(chatPeopleProvider(''));
+    await t.pumpAndSettle();
+    expect(find.text(rest), findsNothing);
   });
 
   // Issue 255: a person found by typing opened nothing when tapped.

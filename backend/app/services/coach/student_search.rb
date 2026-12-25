@@ -6,7 +6,8 @@ module Coach
   # never lose them to the limit. Someone whose account is closed or switched off isn't here, as a lesson
   # sent to them is refused (Identity::Access.check_student!). With for_lesson, New lesson's list, neither is a
   # parent another parent removed, for that child (Children.acting); a package can still be sent to them. A child whose birth year is known carries the age they reach this
-  # year, learner_age "9 this year" (spec, "Parents and children", 9 Dec 2026).
+  # year, learner_age "9 this year" (spec, "Parents and children", 9 Dec 2026). Two with the same name say when their last
+  # lesson was (SameName). more: whether there are others than the ones listed.
   class StudentSearch
     LIMIT = 50
 
@@ -23,7 +24,8 @@ module Coach
       pairs = Children.acting(pairs) if @for_lesson
       pairs = pairs.select { _1.payer_id.to_s == @payer_id } if @payer_id
       pairs = pairs.select { |pair| [ pair.learner.name, pair.payer.name ].any? { _1.downcase.include?(@query) } } if @query.present?
-      { students: pairs.map { entry(_1) }.sort_by { [ _1[:name].downcase, _1[:learner_name].downcase ] }.first(LIMIT) }
+      rows = SameName.tell_apart(pairs.map { entry(_1) }, @coach, by: :learner_id, now: @now) { _1.values_at(:name, :learner_name, :for_child) }
+      { students: rows.sort_by { [ _1[:name].downcase, _1[:learner_name].downcase ] }.first(LIMIT), more: rows.size > LIMIT }
     end
 
     private
