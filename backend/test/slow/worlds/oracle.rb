@@ -431,7 +431,10 @@ module Oracle
       batch = CreditBatch.find(b)
       next if CreditUse.where(credit_batch_id: CreditBatch.where(lesson_id: l.id, source: "coach_cancelled").select(:id)).where.not(status: "returned").exists?
       has = CreditUse.where(lesson_id: l.id).where.not(status: "returned").sum(:minutes)
-      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes.positive? && batch.paid_back_minutes.zero?
+      # Not the minutes that came back as credit of their own, for this or another lesson the coach cancelled (Settle.past_minutes).
+      came_back = CreditBatch.of(payer_id: batch.payer_id, coach_profile_id: batch.coach_profile_id, sport_id: batch.sport_id)
+                             .where(source: "coach_cancelled", kept_from_id: Packages::Kept.purchase_id(batch)).sum(:minutes)
+      wrong!("#{name_of(l)} is on again without the #{m} min of credit it was booked with (it has #{has}; #{batch.left_minutes} left past the last day)") if has < [ m, l.duration_minutes ].min && batch.left_minutes - came_back >= m && batch.paid_back_minutes.zero?
     end
   end
 
