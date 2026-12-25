@@ -6,7 +6,7 @@ never a pull request and never goes into `main` as it is. It is the answer sheet
 
 A draft lands only when Joshua has said yes to its question, and its head is the one below or was read again since.
 
-On 25 Dec, 04:00 UTC, a reader was still looking at the app and web side of #1916 (M257) and #1918 (M258), the last two rows. The server side of #1916 was called safe.
+Readers called every head below safe, #1916 (M257) and #1918 (M258) last, on 25 Dec, 04:18 UTC.
 Already in `main`: M242 (#1781), M243 (#1887) and P57 (#1903).
 
 ## The steps
