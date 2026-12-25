@@ -22,7 +22,7 @@ module Student
       private
 
       def month(month)
-        { name: month.name, total_line: month.total_line, ways_line: month.ways_line,
+        { name: month.name, total_line: month.total_line, ways_line: month.ways_line, names_line: month.names_line,
           payments: month.rows.map { { day: _1.day, title: _1.title, who: _1.who, lines: _1.lines, amount: _1.amount } } }
       end
     end

@@ -46,6 +46,29 @@ void main() {
     h.dispose();
   });
 
+  testWidgets('two people paid for: how much for each, under the total', (
+    t,
+  ) async {
+    final month =
+        ((_payments()['months'] as List<dynamic>).first as Map<String, dynamic>)
+          ..['names_line'] = 'Ben S\$30, Chloe S\$50, Packages S\$705';
+    final app = studentAppWith(
+      (o) => o.path == _path
+          ? jsonReply(
+              200,
+              _payments({
+                'months': [month],
+              }),
+            )
+          : null,
+    );
+    await openStudent(t, app, Routes.studentPayments);
+    expect(
+      find.text('Ben S\$30, Chloe S\$50, Packages S\$705'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('another year opens from the bottom, and leads back', (t) async {
     final app = studentAppWith(
       (o) => o.path == _path && o.queryParameters['year'] == 2025

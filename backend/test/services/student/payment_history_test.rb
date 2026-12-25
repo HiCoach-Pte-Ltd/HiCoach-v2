@@ -87,6 +87,27 @@ module Student
       assert_equal [ "Paid directly to HiCoach", "Paid directly to Daniel", "PayNow", "Visa ending 4242" ], month.rows.map { _1.lines.last }
     end
 
+    test "with two people paid for, a line says how much for each, with packages by themselves, and adds up" do
+      ben = learners(:chloe).dup.tap { _1.update!(name: "Ben Moh") }
+      charge(lesson("2026-12-08 09:00"), 8000, "2026-12-08 10:00")
+      assert_nil page.months.sole.names_line, "one person"
+      package(75_000, "2026-12-09 09:00", paynow: true)
+      assert_nil page.months.sole.names_line, "one person and a package"
+      refund(charge(lesson("2026-12-10 09:00").tap { _1.update!(learner: ben) }, 5000, "2026-12-10 10:00"), 2000, "2026-12-11 09:00")
+      month = page.months.sole
+      assert_equal [ "Total S$860", "Ben S$30, Chloe S$80, Packages S$750" ], [ month.total_line, month.names_line ]
+
+      # Two with one first name are said by their whole names.
+      ben.update!(name: "Chloe Tan")
+      learners(:chloe).update!(name: "Chloe Moh")
+      assert_equal "Chloe Moh S$80, Chloe Tan S$30, Packages S$750", page.months.sole.names_line
+      # A month apart has no line of its own unless it has two people too.
+      charge(lesson("2026-11-10 09:00").tap { _1.update!(learner: ben) }, 5000, "2026-11-10 10:00")
+      assert_nil page.months.last.names_line
+      ben.update!(name: LessonLinks::Create::NEW_STUDENT)
+      assert_nil page.months.first.names_line
+    end
+
     test "credit used is S$0 and says what paid for it, and so is credit given back" do
       bought = package(75_000, "2026-12-01 09:00")
       batch = give_credit(lisa, 600, source: "package", package_purchase: bought)

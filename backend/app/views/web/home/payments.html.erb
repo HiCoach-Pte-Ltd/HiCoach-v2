@@ -23,6 +23,7 @@
       <section class="web-section" aria-labelledby="paid-<%= index %>">
         <h2 class="web-section-label" id="paid-<%= index %>"><%= month.name %></h2>
         <p class="web-paid-total"><%= month.total_line %></p>
+        <% if month.names_line %><p class="web-hint"><%= month.names_line %></p><% end %>
         <% if month.ways_line %><p class="web-hint"><%= month.ways_line %></p><% end %>
         <ul class="web-rows-list">
           <% month.rows.each do |row| %>
