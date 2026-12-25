@@ -123,7 +123,7 @@ module Web
     # The page opens next at the bank's approval step, with the code and the "Renew automatically" box as sent.
     def approve_next
       flash[:package_approve] = "1"
-      flash[:package_have] = params[:have_minutes]
+      flash[:package_have] = params[:have_minutes]&.to_s
       keep_choices
     end
 

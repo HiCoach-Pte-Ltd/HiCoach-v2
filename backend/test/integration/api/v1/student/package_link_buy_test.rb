@@ -125,6 +125,10 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
         assert_equal [ "package_have_some", "You still have 7 h of this package. It expires on 11 Dec 2027. Nothing has been taken.", nil ], error
         assert_equal [ "Buy another?", "Buy another for S$955", 420 ], body["error"]["another"].values_at("title", "button", "have_minutes")
       end
+      [ [ 420 ], { a: 420 }, true, "much" ].each do |unreadable|
+        send_buy({ have_minutes: unreadable })
+        assert_equal [ 409, "package_have_some" ], [ response.status, error.first ], "#{unreadable.inspect} is no yes"
+      end
       assert_equal [ [ bought.intent_id ], [] ], [ fake.captured.map(&:first), purchases.to_a ]
 
       send_buy({ auto_renew: false, shown_cents: 95_500, have_minutes: 420 })

@@ -116,7 +116,7 @@ module Api
           when "card_needed", "payment_owed" then WebAddress.url(page.card_page.delete_prefix("/"))
           when "card_needs_approval"
             kept = { approve: 1, auto_renew: auto_renew? ? 1 : 0, promo_code: text_param(:promo_code).presence,
-                     have_minutes: params[:have_minutes].presence&.to_i }.compact
+                     have_minutes: params[:have_minutes].presence&.then { _1.to_s.to_i } }.compact
             WebAddress.url("p/#{@link.display_code}?#{kept.to_query}")
           end
           approve = ::Student::App::PackageLinkScreen.new(page).approve if code == "card_needs_approval"

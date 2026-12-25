@@ -81,7 +81,7 @@ module Packages
       @auto_renew = auto_renew
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
-      @have = have_minutes.to_i
+      @have = have_minutes.to_s.to_i
     end
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
