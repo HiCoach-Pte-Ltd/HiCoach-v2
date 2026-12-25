@@ -43,7 +43,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 **Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
 (#1658), Q81 (#1681), M241 (#1735), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679), M133 (second part) (#1895), M133 (third part) (#1908),
-M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893), M256 (#1914),
+M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893), M256 (#1914), M257 (#1916),
 Q82 (#1907), Q87 (#1896), Q88 (#1894), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
 
 An answered question that isn't in the first list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
@@ -51,10 +51,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 78 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 79 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M244, M246 with a second part, M247, M250, M251, M255, M256, M257, M133 (third part), Q87 to Q92, D91 to D99, the second question about M114 and Q38, and "First morning".
+- New since the last list: M244, M246 with a second part, M247, M250, M251, M255 to M258, M133 (third part), Q87 to Q92, D91 to D99, the second question about M114 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -119,6 +119,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | M232 | The credit for the rain is used, and the lesson itself was never paid. May staff let go of the rest? | Yes, staff decide |
 | M256 | A package has just renewed by itself, and the student presses "Buy" on a page that was still open. Refuse that for 10 minutes? | Yes, for 10 minutes |
 | M257 | A student presses "Buy" and still has unused credit of the same package. Ask first? | Yes, ask first |
+| M258 | She presses "Pay" on a page from before her last purchase of that package, and all of that credit is booked. Ask first? | Yes, ask first |
 | Q85 | HiCoach is closed for a short while. May a student save a card for a lesson that is already booked? | Yes, but only for something already booked |
 | M237 | A bank takes a whole payment back, and one hour is paid again afterwards. What does the coach's yearly statement say? | Show what was really kept |
 | Q20 | A page with each month's figures, and a file for your bookkeeper? | Yes, after asking my bookkeeper |
@@ -205,7 +206,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M242, the distance charge for somebody else on a lesson link | 25 Dec | "the coach should be able to decide this", and then "Yes I meant M242, the coach decides" | The coach decides. A switch in "Edit details", on to begin with (#1781) |
 | M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
 | M142's side question: HiCoach's code paid part of a lesson, and the hour comes back as credit | 25 Dec | "Yes, the code stays used" | The code stays used (#1897). It also does when the coach didn't come, and when the hour runs out unused |
-| Buying a package twice | 25 Dec | "I want to prevent people from double buying credits as much as possible" | M256 and M257 are written for this. Both wait for his yes by name |
+| Buying a package twice | 25 Dec | "I want to prevent people from double buying credits as much as possible" | M256 and M257 are written for this, and M258 is being written. All three wait for his yes by name. More than 700 other ways of pressing twice were tried: one payment each time |
 | P57, what a child's other parent reads about the payer's bank | 25 Dec | "For P57 take the recommended." | Only that the payer's card was charged (#1903) |
 | "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 | "Put them all in": every question that still stood with a recommendation, the two website repairs and the finished changes | 24 Dec, 12:04 pm | "Put them all in" | The recommended answer stands, and each finished change goes in once it was read again and is green. Not answered by this: the questions under "Still yours to answer" near the top. The answers one by one are below |
@@ -1555,7 +1556,13 @@ All of these are merged, except where it says "not merged yet".
   package's page again and presses "Buy". Today S$190 is taken at once.
   - Ask first: nothing is taken. She reads that she still has 6 hours and until when, and a second press buys another. There is no time limit, so it also covers a page that was left open for an hour.
   - As today.
-  Recommended: ask first. When all her credit is booked, nothing is asked. A parent and a child may still each buy (M220). Being written.
+  Recommended: ask first. When all her credit is booked, nothing is asked. A parent and a child may still each buy (M220). Written (#1916).
+  An old "Buy another" asks again once there is a newer purchase or renewal of that package. An older test build can't ask. There she reads that she still has credit, and can buy another only on hicoach.app.
+- **M258. "Pay" on an old page, when all of that credit is booked.** Ann opens the page of a 2-hour package (S$150) on her laptop, and buys it on her phone. Two booked lessons use both hours. Half an hour later she
+  presses "Pay" on the laptop, where the page is still open from before.
+  - Ask first: she reads "You bought this package at 9:00 am, and your lessons use all of it. Buy another?" Nothing is taken until she says yes. A page that she has just opened asks nothing.
+  - As today: S$150 is taken again, S$300 in all, and she has 2 more hours.
+  Recommended: ask first. Being written, on top of M257.
 - **M247. The cards were stopped over a lesson's deadline (Q29), and afterwards the bank wants an approval.** Lisa's S$80 lesson is on Thursday at 7 pm. You stop the cards on Tuesday, before HiCoach has tried
   hers, and let them go on Wednesday at 8 pm, an hour after the deadline. Her bank wants her to approve the payment.
   - She gets until 12 hours before the lesson, here Thursday, 7 am, as when Airwallex can't be reached (M155).
