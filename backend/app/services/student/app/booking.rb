@@ -70,7 +70,7 @@ module Student
 
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
-      # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
+      # time, for one another weekly lesson or class has in later weeks, or while the request would be refused). promo_line is what a promo code typed would take off, or
       # why it can't be used (null with no code, or no time picked); promo_refusal is that sentence only when it can't.
       # shown_cents is what the card pays as this says it, which the app sends back with the request; the weekly
       # question has its own, for a yes. card_line and steps are
@@ -93,7 +93,7 @@ module Student
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
-                     .merge(shown_cents: book.weekly_lesson_cents, first_time: page.first_time?) unless repeat || custom) }
+                     .merge(shown_cents: book.weekly_lesson_cents, first_time: page.first_time?) unless repeat || custom || book.weekly_taken) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
