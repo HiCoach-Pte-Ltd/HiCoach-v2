@@ -480,6 +480,15 @@ Look first whether Codemagic has minutes left (the end of this step).
    4. On the phone, open the link, accept, and follow it to Google Play. Press **Install** or **Update**. The test version
       can take some minutes to show. If Play offers only **Open**, wait and look again.
 6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
+7. **Listen to a booking once (5 minutes, with the next build: in build 28 some buttons and prices are still read badly).** Only a real phone says how a
+   blind person hears HiCoach. Use the iPhone.
+   1. Open HiCoach, signed in as Lisa (`lisa.moh@example.sg`, the sample people's password).
+   2. Turn the reader on: hold the side button and say "Turn on VoiceOver". Without Siri: **Settings → Accessibility → VoiceOver**.
+      The phone now works in another way: one tap reads a thing out, and two quick taps anywhere press it. Three fingers scroll.
+   3. Book a lesson with Daniel. Listen to how it says the length ("1 h"), the price ("S$80") and the time ("7:00 am").
+   4. Turn it off again: hold the side button and say "Turn off VoiceOver", or go back to that page in Settings.
+   - Good: "one hour", "80 Singapore dollars" or "S 80 dollars". Bad: "one H", or a price you wouldn't understand.
+     Send Claude what it said, word for word. **Why not Claude:** it has no phone.
 
 **The try over the old app (15 minutes)**
 

@@ -608,10 +608,15 @@ class StudentPageBand extends StatelessWidget {
     this.when,
     this.about,
     this.back = Routes.studentLessons,
+    this.told = false,
   });
 
   final Widget? status;
   final String? when;
+
+  /// A screen reader says [when] by itself as it changes, where it is the
+  /// answer to a button lower down: "Your package is bought".
+  final bool told;
   final String? about;
 
   /// Where Back goes when there is nothing to pop to.
@@ -653,10 +658,13 @@ class StudentPageBand extends StatelessWidget {
           ),
           if (when case final heading?) ...[
             const SizedBox(height: HiCoachShape.space8),
-            HcPageName(
-              child: HcWholeWords(
-                heading,
-                style: HiCoachText.title1.copyWith(color: c.paper),
+            Semantics(
+              liveRegion: told,
+              child: HcPageName(
+                child: HcWholeWords(
+                  heading,
+                  style: HiCoachText.title1.copyWith(color: c.paper),
+                ),
               ),
             ),
           ],
