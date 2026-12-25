@@ -22,6 +22,8 @@ import 'package:material_ui/material_ui.dart'
 import 'package:hi_coach/core/widgets/typed_text.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/small_large.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/parse_example.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
@@ -930,6 +932,31 @@ void main() {
           ],
         });
       }
+    });
+
+    testPhone('the days to copy to have one text size on a small phone with '
+        'text at 200%', (t) async {
+      await t.runAsync(loadAppFonts);
+      await open(t, setupApp(), Routes.setupHours);
+      await t.tap(find.text('Tue'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('hours-also-3')));
+      await smallPhoneLargeText(t);
+      final heights = {
+        for (final day in [1, 3, 4, 5, 6, 7])
+          (t
+                      .getRect(
+                        find.descendant(
+                          of: find.byKey(ValueKey('hours-also-$day')),
+                          matching: find.byType(Text),
+                          skipOffstage: false,
+                        ),
+                      )
+                      .height *
+                  10)
+              .round(),
+      };
+      expect(heights, hasLength(1));
     });
 
     testPhone('the hours of one day can be set for the days ticked only', (
