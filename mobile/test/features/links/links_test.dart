@@ -1454,6 +1454,37 @@ void main() {
       expect(find.text('Serve practice'), findsOneWidget);
     });
 
+    // A new coach's first lesson, 25 Dec 2026: "You" looked picked when
+    // nobody had said, so neither the coach nor the student booked a court.
+    testPhone('who books the court is nobody until one is picked', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['court_booker'] = null;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method == 'PATCH' ? jsonReply(200, lesson) : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      final court = find.byType(HcSegmentedControl);
+      expect(t.widget<HcSegmentedControl>(court).selectedIndex, isNull);
+      expect(find.text('Not decided yet.'), findsOneWidget);
+
+      await tapText(t, 'You');
+      expect(find.text('Not decided yet.'), findsNothing);
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
+        'scope': 'this_lesson',
+        'court_booker': 'coach',
+      });
+    });
+
     testPhone('a note rewritten since on another phone is shown under what was '
         'typed, and only then replaced', (t) async {
       final lesson =
