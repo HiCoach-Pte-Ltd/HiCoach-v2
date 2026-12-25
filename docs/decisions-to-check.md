@@ -27,7 +27,8 @@ also covers the two repairs of the website (#1362 and #1354, both live) and the 
 #1141, #1142, #1327, #1236, #1471, #1465 and #1581.
 
 **Answered on 25 Dec 2026.** At 5:08 pm Joshua wrote "Put them all in". That is a yes to the recommended answer of every change that was ready and waited for him, and all of them are in. Two small ones went in with them: the lines they need once they are
-in together (#1950), and a repair of a rare sum in a class, where staff record two refunds for one enquiry of the bank (#1949). It isn't a yes to these:
+in together (#1950), and a repair of a rare sum in a class, where staff record two refunds for one enquiry of the bank (#1949). Later that day these followed: the second parts of Q74 (#1954) and Wording 1 (#1953), two repairs of rare sums (#1947 and #1952), and clearer words for staff about money
+that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, under "Money decisions of 23 Dec". It isn't a yes to these:
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
@@ -35,18 +36,18 @@ in together (#1950), and a repair of a rare sum in a class, where staff record t
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
-**In already (146, with each part counted by itself):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
+**In already:** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
 (#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
 (#1546), M149 (#1108), M150 (#1109, #1277), M153 (#1536), M155 (#1442), M156 (#1180), M157 part 1 (#1129), M157 part 2 (#1832), M158 part 1 (#1217),
 M158 part 2 (#1237), M159 (#1292, #1824), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M169 (#1592), M170 (#1429), M171 (#1430), M172 (#1319),
 M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#1560), M212 (#1566), M213 (#1646), M214 (#1584), M216 (#1539), M219
-(#1553), M221 (#1534), M222 (#1672), M225 (#1609), M226 (#1657), M227 (#1818), M231 (#1777), M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725) with its second part (#1853), M240, both parts (#1891), M241 (#1735), M242 (#1781), M243 (#1887), M244, second part (#1889), M246 with M249 (#1888) and its second part (#1892), M247 (#1877), M250 with M245 (#1898), M251 (#1890), M255 (#1893), M256 (#1914), M257 (#1916), M258 (#1918), P1 with M211 (#1337), P2 (#1803), P20 (#993), P21
+(#1553), M221 (#1534), M222 (#1672), M225 (#1609), M226 (#1657), M227 (#1818), M231 (#1777), M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725) with its second part (#1853), M240, both parts (#1891), with staff's words (#1948), M241 (#1735), M242 (#1781), M243 (#1887), M244, second part (#1889), M246 with M249 (#1888) and its second part (#1892), M247 (#1877), M250 with M245 (#1898), and staff's words (#1948), M251 (#1890), M255 (#1893), M256 (#1914), M257 (#1916), M258 (#1918), P1 with M211 (#1337), P2 (#1803), P20 (#993), P21
 (#1036), P22 (#1027), P23 (#1151), P24 (#1041), P25 (#1045), P29 (#1053), P30 (#1216), P31 (#1588), P33 (#1815), P34 (#1173), P37 (#1270), P40
 (#1336), P44 with P55 (#1827), P45 (#1544), P47 (#1540), P48 (#1392), P49 (#1596), P51 (#1391), P53 (#1565), P56 (#1823), P57 (#1903), Q13 (#1529), Q14 (#1583), Q15 (#1538), Q16 (#964), Q17 (#1707), Q18
 (#1063), Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139) with its second part (#1729), Q28 with P28 (#1165), Q29 (#1148), Q37 (#1201), Q40 (#1559), Q44 (#1731),
 Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q58 (#1537), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
 (#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
-S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902). Every change that was written after your answers is in.
+S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901, #1953), Wording 2 (#1902). Every change that was written after your answers is in.
 
 **Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, only the twelve choices about looks (#1685) wait as well.
 
@@ -232,7 +233,7 @@ Where a sentence further down still says "until you answer" or lists choices for
 | D79 to D82 (#1679) | Four small things in the staff panel | All four |
 | D89 (#1899) | The green button after "Book now" for a first lesson with a coach | "Just this lesson" |
 | D95 (#1900) | "Charged in full", while another report still waits | "unless another report is still open" is added |
-| Wording 1 (#1901) | Booking page: also say "S$80 is paid by card."? | Yes |
+| Wording 1 (#1901, #1953) | Booking page: also say "S$80 is paid by card."? | Yes, and on the booked lesson's own page |
 | Wording 2 (#1902) | Also say "Buy it before Daniel accepts, and it takes the place of the renewal."? | Yes |
 
 **"All as recommended", and then "Put them all in": the answers one by one (24 Dec 2026)**
@@ -1065,6 +1066,23 @@ All of these are merged, except where it says "not merged yet".
 - **M254. A connection to the database that is lost in the middle of a save** (#1880). Every charge, refund and payout is saved as one whole. If the connection
   was lost at one exact moment, what came afterwards could have been saved piece by piece. No place in HiCoach lost or doubled money this way. A draft
   did: it paid a coach S$76.12 twice for one lesson of S$80, and it never went in. Now nothing more is saved after such a loss, and the next run does the whole step again.
+
+- **M259. Two refunds that failed, and staff paid a part by hand** (#1952, repaired on 25 Dec). Very rare. S$80 was taken from Sarah for a class that cost S$50. HiCoach still holds the other S$30, and staff gave back S$12.50 of the
+  class, off Daniel's wallet. Neither reached her card. The bank asks about the payment, and staff record S$5 that was refunded for it. So S$7.50 of the S$12.50 is still Sarah's, and staff pay her that. Then more is refunded for the same enquiry.
+
+  | Recorded later | Still to pay Sarah: before | Now | Daniel has: before | Now |
+  |---|---|---|---|---|
+  | S$10 | S$27.50 | S$20 | S$34.70 | S$34.70 |
+  | S$20 | S$17.50 | S$10 | S$34.70 | S$34.70 |
+  | S$30 | S$7.50 | nothing | S$34.70 | S$34.70 |
+  | S$37.50 | nothing | nothing | S$34.70 | **S$27.20** |
+
+  Before, HiCoach asked staff to pay Sarah S$7.50 that she had already. **In the last row the coach now pays S$7.50 more.** That is your answer to M250 and no new rule: the S$30 that HiCoach holds pays first, and what is refunded beyond it comes off the
+  coach. Until now HiCoach bore that S$7.50 by mistake. Staff can now also write that they paid S$7.50. Before, only the full S$12.50 was accepted.
+- **M260. The same class, when more is refunded after staff settled the S$12.50** (#1949, repaired on 25 Dec). S$30 is recorded for the enquiry, staff mark the S$12.50 as settled, and then S$5 more is recorded. HiCoach then thought that all of the S$30 it
+  held had gone back. Now it knows that S$7.50 of it is still Sarah's, and Daniel has S$34.70 and not S$29.70.
+- **M261. "Charge it after all" when a part had gone back for the distance** (#1947, repaired on 25 Dec). Very rare. Sarah's S$50 pays for a part of her hour at S$80, with S$10 for the distance that is then not needed. Daniel doesn't come: S$10 goes back to her card and
+  S$40 becomes 30 min of credit. Then HiCoach decides for Daniel. Her card was charged S$30.67 where S$40 was owed, and HiCoach bore S$9.33. Now it is S$40. Daniel earned on S$80 either way.
 
 ## Money questions that were left open
 
@@ -1937,7 +1955,7 @@ All of these are merged, except where it says "not merged yet".
   - No, as today: she locks or erases the phone herself. By itself, the app signs out 30 days after she last signed in on it.
   Recommended: yes. Staff first make sure that it is really her. **Answered on 25 Dec: yes (#1624).**
   One question beside it: shall HiCoach also email her "You were signed out of HiCoach on every phone"? Recommended: yes, because the real owner should hear it when
-  somebody else asked. **Answered on 25 Dec: yes, with the button (#1954).** S620 says when none goes.
+  somebody else asked. **Answered on 25 Dec: yes, with the button (#1954).** S620 says when none goes. The email gives hello@hicoach.app: D106 names it too.
   For a coach there is one more thing: the busy times from his Apple Calendar stop until he signs in again, so students can book over them. He is told that.
 - **Q82. An email when an account is closed.** Lisa closes her account. The screen says so, and nothing else reaches her.
   - Yes: one email says that the account is closed, and where to write if it wasn't her.
@@ -3970,7 +3988,7 @@ D101 to D110 were seen on 25 Dec. They aren't on the page where you tap, and "Al
   stays as it is." Recommended: a choice for staff, "Given back in Stripe", and both read that the money went back.
 - **D105. A new password while signing in is closed.** Lisa types the code and a new password. It is saved, but she reads only "HiCoach is closed for a short while. You can sign in again once it is open." The email
   "Your HiCoach password was changed" tells her. Recommended: leave it. It happens only in the hours when staff have shut signing in too.
-- **D106. hello@hicoach.app twice in one short email,** in two emails: "Your HiCoach account was closed" (Q82, #1907) and "Your HiCoach account is closed" (S107, #1571). Once in the text, and once at the foot,
+- **D106. hello@hicoach.app twice in one short email,** in three emails: "Your HiCoach account was closed" (Q82, #1907), "Your HiCoach account is closed" (S107, #1571) and "You were signed out of HiCoach on every phone" (Q74, #1954). Once in the text, and once at the foot,
   as in every email. Recommended: leave it. The first says what to write about.
 - **D107. The last day of credit is said in four ways:** "Use it by 11 Dec 2027" before buying, "It expires on 8 Dec 2027", "1 h of tennis credit until 8 Dec", and "Credit you haven't used or booked by 11 Dec 2027 is lost".
   All are right. Recommended: "expires on" everywhere, after the opening.

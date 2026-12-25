@@ -312,9 +312,13 @@ The page says why, and what to do once the dispute is over. **While a dispute is
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
 way?" under the refund, writes what they checked at Airwallex, and answers whether the student got this money from HiCoach:
-"Yes, HiCoach paid it", or "No, the bank's money covers it". With Yes, check the amount in the box first: only what HiCoach paid. Look before you press: if the bank takes the payment, a student
+"Yes, HiCoach paid it", or "No, the bank's money covers it". With Yes, check the amount in the box first: only what you really paid the student by hand. Look before you press: if the bank takes the payment, a student
 who got it from HiCoach too has it twice and is asked for that amount, and one who didn't isn't. It leaves the list,
 and HiCoach never sends it. **Can't be undone.**
+**Is a refund for the bank's enquiry recorded on this payment?** It can cover the refund that failed, or a part of it. The page can say so, for example "S$7.50 of the S$12.50 is still Sarah's, so settle that by hand", and
+the box is filled in with what is left to pay: here 7.50. Pay that, leave 7.50 in the box and press "Yes, HiCoach paid it". Did you really pay more? Write what you paid. The page takes no less than what is left.
+Record the enquiry's refund on **Disputes** before you mark anything here: HiCoach counts only what was recorded by then.
+**Does the box say 0.00?** The enquiry's refund covers all of it. Pay nothing, and press "No, the refund for the bank's enquiry covers it".
 **The student can still get the money twice here.** HiCoach can't see what you gave back by hand. If the enquiry becomes a
 dispute after that and the bank takes the payment, a student who paid S$80 has S$160. So ask Airwallex first whether the enquiry is
 over, and give nothing back before they say so. Did it become a dispute after you gave the money back? **Disputes** then says "S$80 was
