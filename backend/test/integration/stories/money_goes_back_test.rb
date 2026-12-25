@@ -325,7 +325,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       given = "Your bank gave you back the S$80 you paid, so the S$40 isn't sent as well."
       assert_equal "HiCoach looked into it. #{given}", student_lesson.dig("disagreement", "line")
       other = Disagreements::Page.new(Lesson.find(CardRefund.sole.lesson.id), side: "student", viewer: users(:lisa), now: Time.current).line
-      assert_equal "HiCoach looked into it. Sarah's bank gave them back the S$80 they paid, so the S$40 isn't sent as well.", other, "the other parent"
+      assert_equal "HiCoach looked into it. S$40 couldn't be sent back to Sarah's card.", other, "the other parent"
       told = Notification.where(kind: "refund_failed").sole
       assert_equal "Your lesson on Thu 17 Dec, 10:00 am: #{given}", told.body
       books_agree(t("2026-12-17 14:00"))
@@ -460,6 +460,10 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         CardRefundsJob.perform_now
       end
       assert_equal "S$80 charged to your card, S$80 goes back once the bank has finished looking into this payment", student_payment
+      # The other parent reads nothing about Sarah's bank (P57).
+      about = Lesson.find(CardRefund.sole.lesson.id)
+      assert_equal [ "S$80 charged to Sarah's card, S$80 isn't sent back yet", "HiCoach looked into it. S$80 isn't sent to Sarah's card yet." ],
+                   [ Student::PaymentLine.new(about, users(:lisa)).call, Disagreements::Page.new(about, side: "student", viewer: users(:lisa), now: Time.current).line ]
       assert_equal "Sarah's bank is asking about this payment. S$80 goes back to Sarah's card once the bank has finished. It is off your wallet already, for Sarah.",
                    coach_lesson.dig("payment", "note")
       history = Student::PaymentHistory.new(sarah).months.to_s
