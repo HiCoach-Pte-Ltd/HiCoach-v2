@@ -81,7 +81,7 @@ module Student
         disputes = purchase.card_disputes.select { ::Packages::Chargeback.taking?(_1) }
         return 0 if disputes.empty?
 
-        batch.kept_from ? batch.paid_back_minutes : disputes.sum(&:credit_minutes)
+        batch.kept_from ? ::Packages::Kept.bank_minutes(batch) : disputes.sum(&:credit_minutes)
       end
 
       # api_path: POST it to turn auto-renew off or on; nil while a card is needed first, which web_url adds.
