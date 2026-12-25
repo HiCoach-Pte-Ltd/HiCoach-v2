@@ -602,6 +602,7 @@ void main() {
       await _typeAndClose(t, 'CLOSE');
 
       expect(find.text(changed), findsOneWidget);
+      expect(t.widget<TextField>(_word).controller!.text, isEmpty);
       expect(app.requestsTo('GET', _studentPath), hasLength(2));
       expect(app.container.read(sessionControllerProvider), isA<SignedIn>());
     });

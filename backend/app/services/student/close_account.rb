@@ -26,8 +26,9 @@ module Student
     LESSONS = "/my/lessons".freeze
     HOURS = Disagreements::HOURS
 
-    # A person who closed their account holds unused credit: it reached them after closing. They
-    # can't book with it, and nothing pays it back. Reported every hour until staff have settled it.
+    # A person who closed their account holds unused credit: it reached them after closing, or its coach's
+    # account was off when they closed. They can't book with it, and nothing pays it back. Reported every hour until staff
+    # have settled it.
     class CreditLeft < StandardError; end
 
     # Something only staff can settle for a student or parent who closed their account, in staff's words.

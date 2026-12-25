@@ -526,7 +526,7 @@ They do it themselves, signed in. There is no button for staff.
 
 1. In the app, a student or parent opens Account, and a coach opens Settings. "Close your account" is at the bottom.
    A student can also do it at hicoach.app, on Account.
-2. If something is in the way, the screen names it: unused credit, a booked lesson, money owed, a lesson from the
+2. If something is in the way, the screen names it: a booked lesson, money owed, a lesson from the
    last 48 hours, or a report that isn't decided. Help them finish that, then they try again.
 3. They type the word it asks for and confirm.
 

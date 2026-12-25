@@ -84,6 +84,8 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
           bringIntoView(() => _box.currentContext);
         } else {
           _error = refusalMessage(e);
+          // The sentence asks for the word again, once they have read.
+          if (code == 'close_credit_changed') _word.clear();
         }
       });
       // Something became outstanding, or the unused credit is not what was
