@@ -442,7 +442,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "from a lesson link the card form opens by itself, unless a card is saved, something is owed or nobody is signed in" do
+  test "from a lesson, class or package link the card form opens by itself, unless a card is saved, something is owed or nobody is signed in" do
     opens = lambda do |path|
       get "/account/card", params: { return_to: path }
       assert_response :ok
@@ -452,7 +452,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         assert_not opens.("/l/K7QM4-XP2RD")
         sign_in_lisa
-        assert_equal [ true, false, false, false ], [ "/l/K7QM4-XP2RD", "/g/K7QM4-XP2RD", "/home", "https://elsewhere.example/l/K7QM4" ].map(&opens)
+        assert_equal [ true, true, true, false, false ], [ "/l/K7QM4-XP2RD", "/g/K7QM4-XP2RD?week=2026-12-16", "/p/K7QM4-XP2RD", "/home", "https://elsewhere.example/l/K7QM4" ].map(&opens)
         card = give_card(lisa)
         assert_not opens.("/l/K7QM4-XP2RD"), "she has a card"
         card.update!(expiry_year: 2025)
