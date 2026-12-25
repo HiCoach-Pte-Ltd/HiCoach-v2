@@ -247,6 +247,26 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "she bought it minutes ago and presses Pay on a page just opened: it asks in those words, and Buy another buys at once" do
+    with_paynow do |fake|
+      at_sample_time do
+        bought_yesterday
+        travel_to PackagePurchase.paid.sole.paid_at + 2.minutes
+        post "#{path}/buy", params: { auto_renew: "0", latest_purchase: yes[:latest_purchase] }
+        assert_redirected_to "#{path}#buy"
+        follow_redirect!
+        assert_select "#buy [role=alert]", /Buy another\?\s+You just bought this package, at .*, and you have 10 h of it left\. Are you sure you want to buy another\? Nothing has been taken\./
+        assert_select "#buy a.web-keep", "Not now"
+        form = %w[have_minutes latest_purchase].index_with { |name| css_select("#buy input[name=#{name}]").sole["value"] }
+        assert_equal 1, fake.captured.size
+
+        post "#{path}/buy", params: { auto_renew: "0", **form }
+        assert_redirected_to path
+        assert_equal 2, fake.captured.size
+      end
+    end
+  end
+
   test "a page left open since before she bought it asks first when her lessons use all of it, and the page then buys (M258)" do
     with_paynow do |fake|
       at_sample_time do

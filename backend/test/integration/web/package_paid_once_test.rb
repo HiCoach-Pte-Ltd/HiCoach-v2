@@ -244,17 +244,15 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     assert_equal 2, @bank.captured.size
   end
 
-  test "bought and answered, but her phone may never have shown it: the other link is refused for 10 minutes, then buys a second one" do
+  test "bought and answered, but her phone may never have shown it: the other link asks first, and her yes buys a second one" do
     travel_to t("2027-01-05 09:00:30")
     buy(phone, @two)
-    already = "You have it already: you bought this package at 9:00 am, and the credit is in your account. Nothing more is taken. " \
-              "If you want it a second time, press again from 9:11 am."
-    travel_to t("2027-01-05 09:10:29")
-    refused = [ buy_another(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup", **yes_another(@one.package, @ann)) ].map { _1["error"].values_at("code", "message") }
-    assert_equal [ [ "package_just_bought", already ] ] * 2, refused
+    travel 1.minute
+    asked = [ buy(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup") ].map { _1["error"].values_at("code", "message") }
+    assert_equal [ [ "package_have_some", "You just bought this package, at 9:00 am, and you have 10 h of it left. " \
+                                          "Are you sure you want to buy another? Nothing has been taken." ] ] * 2, asked
     assert_equal [ 1, 10, 1 ], [ @bank.captured.size, hours, purchases.count ]
 
-    travel_to t("2027-01-05 09:11:00")
     buy_another(phone, @one)
     assert_equal [ [ 95_500, 95_500 ], 20, 2 ], [ @bank.captured.map(&:last), hours, told_mia ]
   end
@@ -280,17 +278,16 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     assert_equal [ 16_000, 16_000 ], @bank.captured.map(&:last)
 
     travel 1.minute
-    already = "You have it already: this package renewed by itself at 9:20 am, and the credit is in your account. Nothing more is taken. " \
-              "If you want it a second time, press again from 9:31 am."
+    asks = "This package just renewed by itself, at 9:20 am, and you have 2 h of it left. Are you sure you want to buy another? Nothing has been taken."
     page = "/p/#{open.display_code}"
-    assert_equal [ [ "package_just_bought", already ] ] * 2,
+    assert_equal [ [ "package_have_some", asks ] ] * 2,
                  [ buy(phone, open), send_to(phone, "package_links/#{open.display_code}/setup") ].map { _1["error"].values_at("code", "message") }
     web = browser
     web.post "#{page}/buy"
     web.get page
-    assert_includes CGI.unescapeHTML(web.response.body), already
+    assert_includes CGI.unescapeHTML(web.response.body), asks
     web.post "#{page}/setup", as: :json
-    assert_equal already, web.response.parsed_body["error"]
+    assert_equal asks, web.response.parsed_body["error"]
     assert_equal 2, @bank.captured.size
   end
 
@@ -309,7 +306,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     press = ->(link) { assert_raises(Requests::Refused) { Packages::Buy.new(PackageLink.find(link.id), ann, now: pressed).call }.code }
     codes = []
     as_the_card_is_held(-> { RenewPackageJob.perform_now(first.id) }, -> { codes = links.map(&press) })
-    assert_equal [ [ "package_renewing" ] * 2, [ "package_just_bought" ] * 2 ], [ codes, links.map(&press) ]
+    assert_equal [ [ "package_renewing" ] * 2, [ "package_have_some" ] * 2 ], [ codes, links.map(&press) ]
     assert_one_more_paid
   end
 

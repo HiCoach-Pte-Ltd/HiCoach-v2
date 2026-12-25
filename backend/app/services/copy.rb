@@ -702,14 +702,12 @@ module Copy
     rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
   end
 
-  # The same package pressed again within minutes of paying for it (Packages::Buy::AGAIN_AFTER). The time to press again is
-  # the next whole minute, so it is never a few seconds too early. credit_left: lessons booked already can take all of it.
-  # renewed: it was paid by its renewal, not by hand.
-  def self.package_just_bought(paid_at, again_at:, credit_left:, renewed: false)
-    where = credit_left ? "the credit is in your account" : "lessons you have booked use all of its credit"
-    how = renewed ? "this package renewed by itself" : "you bought this package"
-    "You have it already: #{how} at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
-      "If you want it a second time, press again from #{time(again_at + 1.minute)}."
+  # Asked when they press Pay for a package they paid for, or that renewed, minutes ago (Packages::Buy.just_paid). left: what
+  # they have of it in all, in minutes; lessons booked already can take all of it.
+  def self.package_just_bought(paid, left:)
+    how = paid.renewed_from_id ? "This package just renewed by itself" : "You just bought this package"
+    credit = left.positive? ? "you have #{duration(left)} of it left" : "lessons you have booked use all of its credit"
+    "#{how}, at #{time(paid.paid_at)}, and #{credit}. Are you sure you want to buy another? Nothing has been taken."
   end
 
   # "You still have 7 h of this package. It expires on 8 Dec 2027.", or "1 h of it expires on 1 Oct." when only part of it

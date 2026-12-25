@@ -61,10 +61,9 @@ module Packages
 
     # --- Her booked lessons take it all at once, and her phone never shows that she paid (M219) --------------
 
-    def press_again_at(time)
-      travel_to t(time)
-      assert_raises(Requests::Refused) { by_hand.call }
-    end
+    # Pay on a page she has open: no yes to anything yet.
+    def pay(service = Buy, link: new_link) = service.new(link, sarah, now: Time.current)
+    def asked(&) = assert_raises(Requests::Refused, &).then { [ _1.code, _1.message ] }
 
     test "lessons booked before take the whole package, so it renews at once: the other link takes no third S$190" do
       with_payments do |fake|
@@ -73,13 +72,10 @@ module Packages
         perform_enqueued_jobs { by_hand.call }
         assert_equal [ [ 19_000, 19_000 ], 120 ], [ fake.captured.map(&:last), lesson.credit_uses.sum(:minutes) ]
 
-        refused = press_again_at("2026-12-12 09:02")
-        assert_equal "package_just_bought", refused.code
-        assert_equal "You have it already: you bought this package at 9:00 am, and lessons you have booked use all of its credit. Nothing more is taken. " \
-                     "If you want it a second time, press again from 9:11 am.", refused.message
+        travel 2.minutes
+        assert_equal [ "package_have_some", "This package just renewed by itself, at 9:00 am, and you have 2 h of it left. " \
+                                            "Are you sure you want to buy another? Nothing has been taken." ], asked { pay.call }
         assert_equal 2, fake.captured.size
-
-        travel_to t("2026-12-12 09:11")
         by_hand.call
         assert_equal 3, fake.captured.size
       end
@@ -113,24 +109,21 @@ module Packages
     end
 
     # Every way to pay, on the page she had open.
-    def presses = [ -> { by_hand.call }, -> { by_hand.start }, -> { by_hand(PayNow).start } ]
+    def presses = [ -> { pay.call }, -> { pay.start }, -> { pay(PayNow).start } ]
 
-    test "it renewed a minute ago: her card, the bank's form and PayNow take nothing for 10 minutes, and she reads that it renewed" do
+    test "it renewed minutes ago: her card, the bank's form and PayNow take nothing before she says yes, and she reads that it renewed" do
       with_paynow do |fake|
         renewal = renewed_at_nine(fake)
         [ "2026-12-12 09:01", "2026-12-12 09:10:20" ].each do |time|
           travel_to t(time)
           presses.each do |press|
-            refused = assert_raises(Requests::Refused, &press)
-            assert_equal [ "package_just_bought",
-                           "You have it already: this package renewed by itself at 9:00 am, and the credit is in your account. Nothing more is taken. " \
-                           "If you want it a second time, press again from 9:11 am." ], [ refused.code, refused.message ]
+            assert_equal [ "package_have_some", "This package just renewed by itself, at 9:00 am, and you have 2 h of it left. " \
+                                                "Are you sure you want to buy another? Nothing has been taken." ], asked(&press)
           end
         end
         assert_equal [ [ renewal.intent_id, 19_000 ] ], fake.captured
         assert_equal 2, PackagePurchase.where(payer: sarah).count, "no try was begun"
 
-        travel_to t("2026-12-12 09:11")
         by_hand.call
         assert_equal [ 19_000, 19_000 ], fake.captured.map(&:last), "she wants it a second time"
       end
@@ -173,7 +166,8 @@ module Packages
         assert_equal [ second, first.reload.renewal ].map { [ _1.intent_id, 19_000 ] }, fake.captured
         sent = PackageLink.find_by_code(told("package_renewal_needs_approval").sole.data["link_url"].split("/").last)
 
-        assert_equal "package_just_bought", assert_raises(Requests::Refused) { by_hand.call }.code, "any other link"
+        assert_match "just renewed by itself", asked { pay.call }.last, "any other link"
+        assert_match "You still have 2 h of this package.", asked { pay(link: sent).call }.last, "on this one it is only about what she has"
         assert_predicate by_hand(link: sent).call, :paid?
         assert_equal 3, fake.captured.size
       end
@@ -185,7 +179,7 @@ module Packages
         link = new_link
         Notify.record(user: sarah, kind: "package_renewal_needs_approval", data: { purchase_id: renewal.renewed_from_id, link_url: link.url })
         travel 1.minute
-        assert_equal "package_just_bought", assert_raises(Requests::Refused) { by_hand(link: link).call }.code
+        assert_match "just renewed by itself", asked { pay(link: link).call }.last
         assert_equal 1, fake.captured.size
       end
     end
