@@ -327,7 +327,19 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
-          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since" ].each { assert_includes body, _1.sub("&#39;", "'") }
+          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since",
+          "Ask Daniel to change the bank account in Wallet, in the app." ].each { assert_includes body, _1.sub("&#39;", "'") }
+        number = daniel.user.whatsapp_number
+        daniel.user.update!(whatsapp_number: nil)
+        page
+        assert_select "a[href^='https://wa.me/']", 0
+        daniel.user.update!(whatsapp_number: "+12025550143")
+        page
+        assert_select "a[href='https://wa.me/12025550143']", "Open WhatsApp"
+        # Somebody who can't sign in can't change it.
+        daniel.user.update!(switched_off_at: t(SUNDAY))
+        assert_not_includes page, "Ask Daniel to change"
+        daniel.user.update!(switched_off_at: nil, whatsapp_number: number)
       end
 
       # The coach puts their bank account right. It waits for the first Sunday of the new one, and then staff send it again.
