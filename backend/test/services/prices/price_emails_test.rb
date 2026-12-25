@@ -96,7 +96,7 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     text = words(email(change(9000, applies_to: "some_series", series_ids: [ ravi.id ]), :ravi_nair))
     assert_includes text, "Your weekly lesson on Mondays at 7:00 pm goes up"
     assert_includes text, "Daniel has kept Sarah's weekly lesson on Thursdays at 6:00 pm at S$80 an hour."
-    assert_includes text, "Lessons you've already booked or asked for keep their price."
+    assert_includes text, "Daniel has kept Sarah's weekly lesson on Thursdays at 6:00 pm at S$80 an hour. Other lessons you've already booked or asked for keep their price."
   end
 
   test "a rise called off is emailed, one email a person" do

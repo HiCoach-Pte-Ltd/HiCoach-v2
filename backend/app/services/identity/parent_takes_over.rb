@@ -60,7 +60,8 @@ module Identity
     # email, code: the parent's own, and the code sent to it. name: the parent's. adult: they ticked it. password: the
     # parent's new one. place: for the security log (SecurityEvent::PLACES). The answer is what to tell the parent, who is
     # signed out now, or nil when there was nothing to take over. Refused: parent_tick, invalid_name, invalid_password,
-    # invalid_code, email_taken; Access::Refused when the sign-in it came from has ended meanwhile. The code is tried last, so only a code that is right and an email that is taken cost one.
+    # invalid_code, email_taken; Access::Refused when the sign-in it came from has ended meanwhile. The code is tried last, so only a code
+    # that is right and an email that is taken cost one. The old password typed again leaves the code good, five times at most.
     def self.call(user, email:, code:, name:, adult:, password:, place:)
       signed_in = user.sign_ins_ended_at
       return unless user.reload.parent_needed
@@ -68,11 +69,14 @@ module Identity
 
       name = User.given_name(name)
       PasswordReset.check_new!(password.to_s)
-      raise PasswordReset::Refused.new("invalid_password", SAME) if user.password_set? && user.valid_password?(password.to_s)
 
       email = EmailCodes.normal(email)
-      # Before the lock's transaction: a wrong try has to stay counted (EmailCodes).
-      raise PasswordReset::Refused.new("invalid_code", EmailCodes::WRONG) unless EmailCodes.redeem(email, code.to_s, purpose: PURPOSE)
+      # Before the lock's transaction: a wrong try has to stay counted (EmailCodes). The old password is looked at once the
+      # code is right.
+      same = false
+      right = EmailCodes.redeem(email, code.to_s, purpose: PURPOSE) { !(same = user.password_set? && user.valid_password?(password.to_s)) }
+      raise PasswordReset::Refused.new("invalid_password", SAME) if same
+      raise PasswordReset::Refused.new("invalid_code", EmailCodes::WRONG) unless right
 
       was = nil
       notice = User.transaction do

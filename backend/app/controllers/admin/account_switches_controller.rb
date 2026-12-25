@@ -6,11 +6,13 @@ module Admin
     # trying; the Account card says what is left).
     LEFT = "Some of its bookings couldn't be cancelled just now. HiCoach keeps trying; look again in a few minutes.".freeze
 
-    # POST /admin/accounts/:account_id/switch {reason}
+    # POST /admin/accounts/:account_id/switch {reason, booked}: booked is what the page said is cancelled
     def create
       act do
+        booked = SwitchedOff::Booked.new(user, now: Time.current)
+        booked.refuse_more_than!(text_param(:booked))
         AccountSwitches.off(user, reason: text_param(:reason), by: current_staff, now: Time.current)
-        off = "#{user.name}'s account is switched off."
+        off = [ "#{user.name}'s account is switched off.", booked.done_line ].compact.join(" ")
         SwitchedOff::Booked.new(user, now: Time.current).left_line ? { alert: "#{off} #{LEFT}" } : { notice: off }
       end
     end

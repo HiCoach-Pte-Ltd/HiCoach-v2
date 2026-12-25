@@ -412,4 +412,16 @@ class WebPageScriptsTest < BrowserTest
     next_page { click_button GroupClasses::Page::WAIT_BUTTON }
     assert_equal 1, times_sent("POST #{page}/wait")
   end
+
+  test "the booking page and a lesson's page say whose time it is, once, and only away from Singapore's time" do
+    signed_in(lisa)
+    [ BOOKING, "/home/lessons/#{lessons(:chloe_today).id}" ].each do |path|
+      { "Europe/London" => 1, "Australia/Sydney" => 1, "Asia/Singapore" => 0, "Australia/Perth" => 0 }.each do |zone, times|
+        page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+        open_page(path)
+        assert_text "Daniel"
+        assert_selector "main p", text: "Times are Singapore time.", exact_text: true, count: times
+      end
+    end
+  end
 end

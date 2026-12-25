@@ -25,7 +25,9 @@ import '../../core/widgets/page_foot.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/told.dart';
 import '../../core/widgets/typed_text.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -869,6 +871,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                   ? _steps(screen).length - 1
                                   : 1,
                             ),
+                          if (screen != null && screen.open)
+                            ?singaporeTimeLine(ref),
                           ...screen == null
                               ? [
                                   StudentNotLoaded(
@@ -1147,9 +1151,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
-          Text(
-            screen.lengthLabel,
-            style: HiCoachText.label.copyWith(color: c.ink),
+          Semantics(
+            header: true,
+            child: Text(
+              screen.lengthLabel,
+              style: HiCoachText.label.copyWith(color: c.ink),
+            ),
           ),
           HcSegmentedControl(
             segments: [for (final l in screen.lengths) HcSegment(l.label)],
@@ -1399,10 +1406,13 @@ class _Band extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                HcPageName(
-                  child: HcWholeWords(
-                    title,
-                    style: HiCoachText.title1.copyWith(color: c.paper),
+                // Said as Next opens the step: no new page opens.
+                HcTold(
+                  child: HcPageName(
+                    child: HcWholeWords(
+                      title,
+                      style: HiCoachText.title1.copyWith(color: c.paper),
+                    ),
                   ),
                 ),
                 if (line case final line?)

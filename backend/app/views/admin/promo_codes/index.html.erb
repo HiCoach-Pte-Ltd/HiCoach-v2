@@ -10,7 +10,12 @@
 </details>
 
 <% if @approver %>
-  <%= form_with url: admin_promo_codes_path, method: :post, class: "admin-inline-form" do %>
+  <%= form_with url: admin_promo_codes_path, method: :post, class: "admin-inline-form",
+                data: { ask: "Save {code}? It works at once, and HiCoach pays the discount.\n\n{kind}: {value}\nOn a weekly lesson: {weekly}\n" \
+                             "Number of weeks (only for a set number): {weeks|none}\n" \
+                             "Coaches: {coaches|every coach}\nMost uses: {max_uses|no limit}\nLast day: {ends_on|no last day}\n" \
+                             "Check the sports, days and times on the form too.\n\n" \
+                             "You can stop it. The word {code} can't be used for another HiCoach code after that." } do %>
     <label class="admin-field">
       <span class="admin-label">Code (4 to 20 letters and digits)</span>
       <input type="text" name="code" required maxlength="20" autocomplete="off" placeholder="SUMMER10" value="<%= params[:code] %>">
@@ -96,7 +101,7 @@
           <td class="admin-actions">
             <% if @approver && !over?(code) %>
               <%= button_to "Stop", admin_promo_code_path(code), method: :delete, class: "admin-link-button admin-danger",
-                            form: { data: { ask: "Stop #{code.code}? It stays on lessons already booked with it." } } %>
+                            form: { data: { ask: "Stop #{code.code}? It stays on lessons already booked with it, and it can't be started again." } } %>
             <% end %>
           </td>
         </tr>

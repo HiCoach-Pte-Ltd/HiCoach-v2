@@ -185,7 +185,7 @@ class _Band extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: HcWholeWords(
                         firstName == null ? 'Hi' : 'Hi $firstName',
                         style: HiCoachText.title1.copyWith(color: c.paper),
                       ),

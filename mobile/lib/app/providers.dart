@@ -151,6 +151,13 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 /// Tests pin the time here.
 final phoneClockProvider = Provider<DateTime Function()>((_) => DateTime.now);
 
+/// How far the phone's own time zone is from UTC now, for the line that says
+/// whose time a page's times are (singapore_time_line.dart).
+final phoneOffsetProvider = Provider<Duration Function()>(
+  (_) =>
+      () => DateTime.now().timeZoneOffset,
+);
+
 /// The current instant. Screens read "now" from here (and convert with
 /// `SgFormat.toSingapore`): the phone's clock, put right by the server's when
 /// it is set wrong, so "Today" is today.
