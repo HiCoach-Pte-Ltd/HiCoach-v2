@@ -318,7 +318,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       post "#{page}/move", params: { scope: "until", until_on: "2027-01-02", times: [ "2026-12-20T09:00:00+08:00", "2026-12-20T10:00:00+08:00" ] }
       assert_redirected_to page
       follow_redirect!
-      assert_includes response.body, "A change to a series offers one new time. To offer several, move this lesson only."
+      assert_includes response.body, "A change to a weekly lesson offers one new time. To offer several, move this lesson only."
       assert_equal 0, RescheduleRequest.where(lesson: lesson).count
     end
   end

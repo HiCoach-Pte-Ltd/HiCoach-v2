@@ -287,13 +287,13 @@ module Coach
       assert_empty codes
 
       withdrawal.update!(held_at: now, held_by: users(:nina), held_reason: "Checking the bank account")
-      assert_equal [ "A payout of S$76.12 is on hold while HiCoach checks it.", "You can close once HiCoach has released it." ], item("payout")
+      assert_equal [ "A withdrawal of S$76.12 is on hold while HiCoach checks it.", "You can close once HiCoach has released it." ], item("payout")
       assert_nil address("payout")
       assert_not_closed
 
       withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil, status: "failed")
-      assert_equal [ "A payout of S$76.12 couldn't be paid.",
-                     "Settings, Bank account. Check the account, and close once the payout has been sent again." ], item("payout")
+      assert_equal [ "A withdrawal of S$76.12 couldn't be paid.",
+                     "Settings, Bank account. Check the account, and close once the withdrawal has been sent again." ], item("payout")
       assert_equal "/settings/bank-account", address("payout")
       assert_not_closed
     end

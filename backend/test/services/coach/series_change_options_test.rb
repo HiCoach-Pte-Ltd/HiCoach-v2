@@ -39,7 +39,7 @@ module Coach
 
     test "a time held by another series is not offered for all later" do
       slots = change_options(:chloe_jan_2, scope: "all_later", from: "2027-01-04")[:days].first[:slots]
-      assert_equal [ "series", "Ravi Nair's series", nil ],
+      assert_equal [ "series", "Ravi Nair's weekly lesson", nil ],
                    slots.find { _1[:starts_at] == "2027-01-04T19:00:00+08:00" }.values_at(:state, :line, :button)   # not created yet
     end
 
@@ -86,7 +86,7 @@ module Coach
     test "a series change waiting on another lesson of the series: the picker refuses, naming the series (review 6)" do
       Reschedules::Propose.new(coach, lessons(:chloe_today), starts_at: t("2026-12-13 09:00"), scope: "all_later", now: now).call
       e = assert_raises(::Requests::Refused) { change_options(:chloe_dec_19, scope: "all_later", from: nil) }
-      assert_equal [ "reschedule_waiting", "A change to Chloe's series is already waiting for an answer." ], [ e.code, e.message ]
+      assert_equal [ "reschedule_waiting", "A change to Chloe's weekly lesson is already waiting for an answer." ], [ e.code, e.message ]
       e = assert_raises(::Requests::Refused) { week_options(:chloe_dec_19, date: "2027-01-02", starts_at: "2026-12-20T09:00:00+08:00") }
       assert_equal "reschedule_waiting", e.code
     end
@@ -104,7 +104,7 @@ module Coach
 
     test "the until date must be one of the series' next 26 dates; a one-off lesson has no series change" do
       e = assert_raises(::Requests::Refused) { change_options(:chloe_today, scope: "until", until_on: "2027-01-03") }
-      assert_equal [ "invalid_date", "That date isn't one of the series' weeks." ], [ e.code, e.message ]
+      assert_equal [ "invalid_date", "That date isn't one of the weekly lesson's weeks." ], [ e.code, e.message ]
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { change_options(:chloe_today, scope: "until") }.code
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { change_options(:chloe_today, scope: "until", until_on: "2026-12-12") }.code
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { change_options(:chloe_today, scope: "until", until_on: "2027-06-19") }.code

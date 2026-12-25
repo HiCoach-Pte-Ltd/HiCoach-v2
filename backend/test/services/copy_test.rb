@@ -103,9 +103,9 @@ class CopyTest < ActiveSupport::TestCase
   end
 
   test "the held-time refusal names the learner and the series' weekday" do
-    assert_equal "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first.",
+    assert_equal "Ravi Nair's weekly lesson on Mondays holds this time. Move or cancel that week's lesson first.",
                  Copy.held_by_series(recurring_series(:ravi_mondays))
-    assert_equal "Chloe's Saturday series holds this time. Move or cancel that week's lesson first.",
+    assert_equal "Chloe's weekly lesson on Saturdays holds this time. Move or cancel that week's lesson first.",
                  Copy.held_by_series(recurring_series(:chloe_saturdays))
   end
 
