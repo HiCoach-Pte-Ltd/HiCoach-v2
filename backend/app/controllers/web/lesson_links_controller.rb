@@ -23,6 +23,7 @@ module Web
       keep_typed
       LessonLinks::ChoosePlace.new(@link, current_user, now: Time.current, ticket: params[:ticket],
                                    session: params[:session]).call
+      flash[:place_picked] = true
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:place_error] = e.message
