@@ -76,7 +76,8 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     get "/admin/staff"
     assert_includes response.body, "You aren't one of them."
     rules = css_select("#approvers + ul").text.squish
-    [ "pay a coach from HiCoach's money", "Mark whether a class was held", "Record the refund for a bank's enquiry, or end the enquiry",
+    [ "pay a coach from HiCoach's money", "Mark whether a class was held, and what a coach told HiCoach about the weather", "left-over payments",
+      "Record the refund for a bank's enquiry, or end the enquiry",
       "Make a copy of somebody's data", "Close and open HiCoach", "switch off another approver's account" ].each { assert_includes rules, _1 }
     assert_not_includes response.body, "Let them approve"
     post "/admin/staff/#{lee.id}/approver"
