@@ -3855,6 +3855,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S648. Limits that stop misuse** (#2024). A coach can ask for places 100 times a minute and 1,500 times a day, far more than anybody needs. A link that stops reminders works as long as the account keeps the email address it was sent to.
   Somebody who types their old password as the new one has used one of the emailed code's five tries.
 - **S649. One name for one thing** (#2025). Credit is said in credits everywhere, a lesson the weather ended is "Cancelled for weather" or "Cancelled or stopped by weather", and phone messages are "notifications".
+- **S650. A computer whose clock is wrong** (#2035). The coach app in a browser goes by HiCoach's time as well, as it already did on a phone (S575). With the clock a day behind it showed yesterday as "Today".
 
 ### Seen on 24 Dec, and left for now
 
