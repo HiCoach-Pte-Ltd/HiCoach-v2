@@ -929,6 +929,10 @@ what each answer unlocks. **Why you:** they ask about your account, in your name
 When an answer comes, paste it to Claude without the account ID. If Airwallex asks to try HiCoach with a coach's and a student's sign-in, that is
 [B](#b-let-somebody-outside-try-the-test-site-20-minutes-when-somebody-asks).
 
+**The review may ask about the website.** Airwallex's [own list](https://www.airwallex.com/docs/payments/payment-methods/payment-method-onboarding-requirement)
+wants a refund policy, an address and a phone number on it. On 25 Dec 2026 hicoach.app had none of the three. The words are written and wait for your yes. Only
+you know the registered address. Tell Claude if Airwallex asks.
+
 ### U. The real Airwallex key: which boxes to tick (10 minutes, just before `live.md` asks for it)
 
 **Why you:** your sign-in at Airwallex, and nobody else may see the key. Airwallex no longer makes keys that may do everything. A new key can do only what you tick, so a forgotten box stops part of

@@ -104,6 +104,17 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     assert_equal "S$120 in the last 12 months", result[:total_line]
   end
 
+  test "beside the average months the line names the months it counts, and one month alone is no average" do
+    earn(40_000, "2026-10-03 11:00")
+    earn(50_000, "2026-11-07 11:00")
+    on = ->(from, count, at) { Coach::EarningsTrend.new(coach, months: count.times.map { Date.new(2026, from, 1) >> _1 }, now: t(at)).call }
+
+    assert_equal [ 45_000, "S$450 a month on average, Oct to Nov" ], on.(10, 3, "2026-12-12 08:45").values_at(:average_cents, :average_line)
+    assert_equal "S$225 a month on average, Oct 2026 to Jan 2027", on.(10, 5, "2027-02-12 08:45")[:average_line]
+    assert_equal [ nil, nil ], on.(11, 2, "2026-12-12 08:45").values_at(:average_cents, :average_line)
+    assert_equal [ nil, nil ], on.(12, 1, "2026-12-12 08:45").values_at(:average_cents, :average_line)
+  end
+
   test "a period that isn't offered falls back to 12 months" do
     earn(12_000, "2026-11-05 11:00")
     assert_equal "12m", trend("2019")[:period]
