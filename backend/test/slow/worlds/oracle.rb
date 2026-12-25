@@ -134,12 +134,23 @@ module Oracle
     taken_by_bank = by["chargeback"].to_i + by["chargeback_returned"].to_i
     should = l.card_payments.select { _1.status == "charged" }.sum { off_for_dispute(_1) }
     # A refund and a chargeback of the same payment: the coach bears no more than was charged in all.
-    low = [ should, paid - asked_back ].min
+    low = [ should, paid - asked_back + made_up(l, who) ].min
     wrong!("#{who}: the bank took #{should} of #{paid}, #{asked_back} was refunded, and the coach lost #{-taken_by_bank}, not #{low}") if -taken_by_bank != low && !(l.card_payments.any? { |p| p.card_disputes.any? { _1.stood_in_cents.positive? } })
     d = l.disagreement
     if d&.outcome == "refunded" && d.refunded_minutes.to_i == l.duration_minutes && paid.positive? && refunds.sum(&:amount_cents) + (@facts[:by_hand].dig(l.id, :pays) ? by_hand : 0) != paid
       wrong!("#{who}: the whole lesson was given back, #{paid} was paid and #{asked_back} went back (used credit #{d.credit_taken_back_minutes})") unless CreditBatch.where(lesson_id: l.id).exists?
     end
+  end
+
+  # What HiCoach made up to the coach of a refund that was too much (M140, M265): once, never more than came off for it. If the
+  # bank then takes the payment, the coach ends as if the right amount had gone back.
+  def made_up(about, who)
+    typed = about.disagreement&.made_up_cents.to_i
+    rows = CoachEarning.where(about.is_a?(Lesson) ? { lesson_id: about.id } : { group_class_place_id: about.id })
+    got = rows.where(source: "refund_made_up").pluck(:amount_cents)
+    off = -rows.where(source: "refund").sum(:amount_cents)
+    wrong!("#{who}: staff made up #{typed} of #{off} that came off, and the coach got #{got}") if got != [ typed ].reject(&:zero?) || typed > off
+    typed
   end
 
   # What a dispute of this payment takes off the coach: not what HiCoach still held when the bank took the money (M148), or
@@ -292,7 +303,7 @@ module Oracle
       lost = -CoachEarning.where(card_dispute_id: p.card_payments.flat_map { |x| x.card_disputes.map(&:id) }).sum(:amount_cents)
       should = p.card_payments.select { _1.status == "charged" }.sum { off_for_dispute(_1) }
       gave = -CoachEarning.where(group_class_place_id: p.id, source: "refund").sum(:amount_cents)
-      low = [ should, [ taken - gave, 0 ].max ].min
+      low = [ should, [ taken - gave + made_up(p, name), 0 ].max ].min
       wrong!("#{name}: the bank took #{should} of #{taken} that is the coach's, #{gave} was given back, and the coach lost #{lost}, not #{low}") if lost != low && p.card_payments.none? { |x| x.card_disputes.any? { _1.stood_in_cents.positive? } }
     end
     # The class waits for one whose payer is switched off; the others are charged meanwhile, which is compared above (seed 405).
@@ -766,6 +777,8 @@ module Oracle
     @errors.all.reject! { |e| (id = e.inspect[/LessonNotHeld: Lesson (\S+) is on/, 1]) && (Lesson.find(id).status != "confirmed" || CardPayment.exists?(lesson_id: id, status: "held") || Lesson.find(id).then { _1.reserved_credit_minutes >= _1.duration_minutes } || @jobs_off) }
     @errors.all.reject! { |e| @jobs_off && e.inspect.include?("StuckMoneyJob::Stuck") }
     @errors.all.reject! { |e| ENV["JOBS_OFF"] && e.inspect.include?("a package renewal wasn't finished in a day") }
+    # Credit a coach gave back to somebody who had closed their account by then: staff are told, and settle it by hand.
+    @errors.all.reject! { |e| (id = e.inspect[/CloseAccount::CreditLeft.*User (\h{8}-[\h-]{27})/m, 1]) && CreditBatch.where(payer_id: id, given_up_at: nil).exists?([ "added_at > ?", User.find(id).closed_at ]) }
     # With REFUND_LATE the bank takes weeks over some refunds, and staff are told of those as they should be.
     @errors.all.reject! { |e| ENV["REFUND_LATE"] && e.inspect.match?(/Money that has stopped moving: \d+ refunds?\\?"/) }
     # Told at 9:13 am of lessons only, and all of them are settled by the evening: a late payment was on its way.
