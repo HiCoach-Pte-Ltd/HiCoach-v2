@@ -145,6 +145,9 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
       sign_in_approver
       get admin_unpaid_lessons_path
       assert_select "#ask ~ div button", /It was held|It wasn't held/
+      assert_equal [ "Daniel Reyes says the class on Wed 16 Dec 2026, 8:00 am was held? Its students are charged S$60 each, and Daniel Reyes is paid as usual. It can't be undone.",
+                     "Daniel Reyes says the class on Wed 16 Dec 2026, 8:00 am wasn't held? It is cancelled, nobody is charged, and the students and Daniel Reyes are told. It can't be undone." ],
+                   css_select("#ask ~ div form").pluck("data-ask")
       post was_held_admin_group_class_path(group_class), params: { held: "maybe" }
       assert_response :bad_request
       post was_held_admin_group_class_path(group_class), params: { held: "no" }
@@ -269,8 +272,9 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     body = page
     [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "the bank took back the payment for the package",
       "Mark Sarah Koh's S$366.04 as paid to HiCoach? Daniel Reyes was paid already.",
-      "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual.",
-      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
+      "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual. It can't be undone.",
+      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? #{lisa.name} still owes S$80. It can't be undone.",
+      "Mark #{lisa.name}'s S$80 as paid to Daniel Reyes in person? HiCoach pays Daniel Reyes nothing for it and takes no fee. It can't be undone." ].each { assert_includes body, _1 }
     assert_not_includes body, "S$74", "what S$80 brings at the fee in force now"
 
     post cover_admin_unpaid_lesson_path(lesson_owed)
@@ -392,7 +396,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     question = -> { page; css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").attr("data-ask").value }
     assert_includes question.call, "S$80 is still owed for this lesson. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again."
     owed.update!(paid_at: Time.current)
-    assert_not_includes question.call, "still owed"
+    assert_equal "Mark #{lisa.name}'s S$10 as settled? This moves no money: do it once you have dealt with it.", question.call
   end
 
   test "money whose sum changed after the page was opened isn't settled, and the page says the sum now" do
@@ -410,6 +414,50 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     page
     post settle_admin_left_over_payment_path(left), params: { cents: css_select(button).sole["value"] }
     assert_equal "#{lisa.name}'s S$3 is marked as settled.", flash[:notice]
+  end
+
+  test "an approver takes back \"Settled\": the money is to settle again, and the Staff page keeps who did what" do
+    travel_to t("2026-12-12 08:45")
+    left = left_over
+    sign_in_approver
+    post settle_admin_left_over_payment_path(left)
+    page
+    row = css_select("div[aria-label='Settled by hand'] tbody tr").text.squish
+    [ lisa.name, "Daniel Reyes", "S$10", "Sam Staff, Sat 12 Dec 2026, 8:45 am" ].each { assert_includes row, _1 }
+    assert_equal "Put Lisa Moh's S$10 back on the list to settle? Only if they haven't got it back. This moves no money by itself.",
+                 css_select("div[aria-label='Settled by hand'] form").sole["data-ask"]
+
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    assert_no_difference(-> { CardRefund.count }) { delete settle_admin_left_over_payment_path(left) }
+    assert_equal "Lisa Moh's S$10 is to settle again.", flash[:notice]
+    assert_equal [ left ], LeftOverPayment.open.to_a
+    assert_equal 1000, left.reload.held_at(Time.current + 1.minute)
+    assert_equal "Took back \"Settled\" on Lisa Moh's S$10, marked by Sam Staff on Sat 12 Dec 2026, 8:45 am", StaffAction.sole.words
+    page
+    assert_select "div[aria-label='Settled by hand']", 0
+
+    delete settle_admin_left_over_payment_path(left)
+    assert_equal "This isn't settled any more.", flash[:alert]
+    assert_equal 1, StaffAction.count
+  end
+
+  test "\"Settled\" isn't taken back by staff who don't approve payouts, nor once the bank has asked about the payment" do
+    left = left_over
+    left.settle(by: users(:nina))
+    sign_in_staff
+    page
+    assert_select "div[aria-label='Settled by hand'] form", 0
+    delete settle_admin_left_over_payment_path(left)
+    assert_equal "Only staff named to approve payouts can mark this.", flash[:alert]
+
+    sign_in_approver
+    CardDispute.create!(airwallex_id: "dst_0", card_payment: left.card_payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100, opened_at: Time.current)
+    page
+    assert_select "div[aria-label='Settled by hand'] form", 0
+    delete settle_admin_left_over_payment_path(left)
+    assert_equal "Lisa Moh's bank has asked about this payment, so \"Settled\" can't be taken back here. Tell Joshua.", flash[:alert]
+    assert left.reload.settled?
+    assert_empty StaffAction.all
   end
 
   test "a colleague who marks the same money later reads who settled it and when, not that they did" do

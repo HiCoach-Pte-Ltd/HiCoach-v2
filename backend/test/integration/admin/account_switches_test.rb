@@ -391,7 +391,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_student_path(lisa)
     assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
-    assert_select "section#account form[data-ask*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
+    assert_select "section#account form[data-ask*=?]", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged. What is cancelled doesn't come back.", count: 1
     assert_not_includes page, "charged as usual"
     assert_includes page, "Anyone on the other side of a cancelled lesson is told in the app."
     get admin_student_path(users(:james_wong))

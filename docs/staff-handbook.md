@@ -368,7 +368,7 @@ an approver presses "Paid to HiCoach" on the same line. The coach isn't paid twi
 Tell the student to pay HiCoach now, and not the coach. Did they give the coach the money all the same? Then the coach has it twice: ask
 the coach to pass it on to HiCoach, and press "Paid to HiCoach" once it is in the bank account.
 
-**Can't be undone:** any of the three.
+**Can't be undone:** any of the three. Pressed it for the wrong person? Tell Joshua the same day, with both names and the lesson's day.
 
 **When HiCoach pays for a student who doesn't:** [the rule](staff-rules.md#2-when-hicoach-pays-the-coach-for-a-student-who-doesnt).
 **Not settled:** how much HiCoach may pay in a month, and for one student (Q15). Until Joshua gives the two amounts, ask him each time.
@@ -381,7 +381,7 @@ list. Then settle the rest. If you have sent all of it back, press "Settled": th
 **Ask the coach: was this class held?** This list is on the page only after HiCoach's jobs were off for a while. The class had
 fewer students than it needs, and HiCoach couldn't cancel it in time. Ask the coach in WhatsApp, then an approver presses "It was held"
 (its students are charged, the coach is paid) or "It wasn't held" (nobody is charged, and HiCoach tells the students and the coach).
-Nothing is taken until then. It can't be undone. A disagreement about the class can be decided only after it.
+Nothing is taken until then. It can't be undone: pressed the wrong one? Tell Joshua the same day. A disagreement about the class can be decided only after it.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 then they were cancelled without a charge: "Why" says how, for example "Cancelled by the coach". The student is told that HiCoach gives it back. Joshua refunds the payment in Stripe, and checks the amount
@@ -398,7 +398,7 @@ took all that was held for it), what the two payments of a lesson made longer co
 for a lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson
 HiCoach charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says
 which. Ask Joshua what to do with it, settle it with the student, and only then press "Settled". The button moves no
-money. A distance charge for a trip nobody made, or for a place that was changed since,
+money. Pressed on the wrong line, an approver takes it back with "Not settled after all", under "Settled by hand" at the end of the page. A distance charge for a trip nobody made, or for a place that was changed since,
 goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
 Money taken early for a place in a class pays for the place. It is on this list only when the place or the class is
 cancelled, or costs nothing, and leaves it by itself: it goes back to the card. So does the money for the lesson the
