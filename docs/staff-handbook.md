@@ -68,7 +68,8 @@ that HiCoach paid the coach for until the student pays too, and a dispute that s
 that Joshua has it, the same hour. One that says "Airwallex and HiCoach differ" can wait until later that day.
 
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.", or "Card holds haven't been checked yet") means
-HiCoach's timed work has stopped, or that it waits long for Airwallex. Tell Joshua at once. You can't fix it from the panel.
+HiCoach's timed work has stopped. Does it also say "The check is running now but takes long"? Then HiCoach works, and Airwallex is slow or doesn't answer.
+Tell Joshua at once in both cases, because lessons may go unheld. You can't fix it from the panel.
 
 **A number behind "Timed work"** means something has failed for 3 hours or more: a lesson that couldn't be held or
 charged, a refund or a payout that couldn't be sent, or a bank dispute that Airwallex says nothing about. Open the page and send Joshua its name and the times the same day.

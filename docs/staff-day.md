@@ -18,7 +18,7 @@ button is missing, the page in the panel says whom to ask.
 Sign in to the admin panel with your @hicoach.app Google account. The links at the top carry a number when something waits, for example
 "Disputes (1)". On a phone they are behind "Menu", which carries all of them added up. Take them in this order.
 
-**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else. You can't fix it.
+**A red line at the top, such as "Card holds last checked 30 min ago: lessons may go unheld."?** Tell Joshua at once, before anything else, with the words of the line. You can't fix it.
 
 **A line at the top about lessons cancelled "because Airwallex couldn't be reached"?** Press **See which**. Those students and coaches have been told, and nothing was charged. Help anyone who writes to book again.
 

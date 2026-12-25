@@ -40,7 +40,8 @@ and something serious is wrong".
 
 - **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
   day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
-  With many lessons waiting, the red line about card holds can stand on the admin pages too, though the jobs run: `/up/jobs` says which it is.
+  With about 90 lessons or more waiting for a hold, a red line stands on the admin pages too: "Card holds last checked 33 min ago. The check is running now but takes long, usually because Airwallex
+  doesn't answer". There is nothing to do for it. In the first 5 minutes after the jobs stop it can say so as well: `/up/jobs` has the last word.
 - **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex
   gives no answer at all and many wait, holds and charges are tried again within half an hour. When it is back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
