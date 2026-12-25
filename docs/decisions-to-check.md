@@ -4164,7 +4164,8 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   before she accepts Mei reads S$18.28 for the part by card and S$68.94 for the credit: S$87.22. When she accepts, the package renews and its new credit pays those 15 minutes, as you decided on 12 Dec. Credit is worth less an hour than the card
   price, so Mei gets S$86.15, S$1.07 less. With a big discount it can be more. Recommended: under the amount she reads "or a little less if Priya's package renews first". No amount changes. Other way: leave it. Not built. It can't happen while packages don't renew by themselves (M263).
 - **D124. The long text about the Verified Coach mark.** A coach without the mark reads this in Settings, and on a package while "Paid upfront" is closed to them: "Message us on WhatsApp. We look at your ID and coaching certificate on a short video call.
-  Please don't send pictures of your ID." Recommended: only "Get the Verified Coach mark" stands there, and a tap opens the text with its button. Other way: leave it open, so that nobody misses it. Not built.
+  Please don't send pictures of your ID." Recommended: under "Get the Verified Coach mark" stands one short line, "How HiCoach checks you", and on a package the same link.
+  A tap opens a small sheet with the whole text, unchanged, and the button "Message HiCoach". Other way: leave it open, so that nobody misses it. Not built.
 - **#2033. Codes and notices while Airwallex is silent.** HiCoach asks Airwallex every 5 minutes about each lesson to charge and each card to hold. When Airwallex gives no answer, these questions pile up, and sign-in codes and notices wait
   behind them: in a test with 80 lessons and 60 cards, over 28 minutes. With this change a code takes 2 seconds. What it costs: after such a silence a card can be held or charged up to 25 minutes later than today. No amount
   changes. **Answered on 25 Dec 2026: yes, and it is in.**
