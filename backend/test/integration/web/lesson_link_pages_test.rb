@@ -177,6 +177,23 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the place changed since the page was opened: nothing is booked, and the page says so with the new place" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+      get path
+      shown = -> { css_select("#link-confirm input[name=shown]").first["value"] }
+      old = shown.call
+      @link.lesson.update!(location_name: "Bishan Sports Hall")
+      post "#{path}/confirm", params: { shown: old }
+      follow_redirect!
+      assert_select ".web-error", text: "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again."
+      assert_includes response.body, "Bishan Sports Hall"
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+      post "#{path}/confirm", params: { shown: shown.call }
+      assert_equal "confirmed", @link.lesson.reload.status
+    end
+  end
+
   test "someone with a lesson that isn't paid for can't confirm until it is paid" do
     give_card(users(:lisa))
     old = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed",

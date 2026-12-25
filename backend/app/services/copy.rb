@@ -315,6 +315,7 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
+    "link_does_other" => "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
     "book_price_changed" => "The price changed. Check the new price and try again.",
@@ -341,6 +342,11 @@ module Copy
 
   # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
   def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
+
+  # shown_changed, for a lesson moved since the cancel sheet was opened.
+  def self.moved_since(starts_at)
+    "This lesson was moved to #{day_time(starts_at)}, so nothing is cancelled yet. Check it and press again."
+  end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
