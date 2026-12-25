@@ -117,7 +117,7 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | Q79 | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
 | M236 | A lesson booked with credit comes back after a holiday, and half of that hour is spent. Does the other half still pay? | Yes, for half of the lesson |
 | M232 | The credit for the rain is used, and the lesson itself was never paid. May staff let go of the rest? | Yes, staff decide |
-| M256 | A package has just renewed by itself, and the student presses "Buy" on a page that was still open. Refuse that for 10 minutes? | Yes, for 10 minutes |
+| M256 | A package has just renewed by itself, and the student presses "Buy" on a page that was still open. Refuse that for 10 minutes? | Answered: no wait, a pop-up asks first |
 | M257 | A student presses "Buy" and still has unused credit of the same package. Ask first? | Yes, ask first |
 | M258 | She presses "Pay" on a page from before her last purchase of that package, and all of that credit is booked. Ask first? | Yes, ask first |
 | Q85 | HiCoach is closed for a short while. May a student save a card for a lesson that is already booked? | Yes, but only for something already booked |
@@ -207,6 +207,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
 | M142's side question: HiCoach's code paid part of a lesson, and the hour comes back as credit | 25 Dec | "Yes, the code stays used" | The code stays used (#1897). It also does when the coach didn't come, and when the hour runs out unused |
 | Buying a package twice | 25 Dec | "I want to prevent people from double buying credits as much as possible" | M256 and M257 are written for this, and M258 is being written. All three wait for his yes by name. More than 700 other ways of pressing twice were tried: one payment each time |
+| Pay again for a package just bought, or just renewed (M219, M256) | 25 Dec | "Actually, maybe instead of making a timeout for one minute, we can just have a pop-up that says you just bought a package, and are you sure you want to buy another?", and then "put it in once the checks pass" | No wait any more. For 10 minutes Pay asks: "You just bought this package, at 9:00 am, and you have 10 h of it left. Are you sure you want to buy another? Nothing has been taken." The sentence and the 10 minutes are Claude's choice |
 | P57, what a child's other parent reads about the payer's bank | 25 Dec | "For P57 take the recommended." | Only that the payer's card was charged (#1903) |
 | "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 | "Put them all in": every question that still stood with a recommendation, the two website repairs and the finished changes | 24 Dec, 12:04 pm | "Put them all in" | The recommended answer stands, and each finished change goes in once it was read again and is green. Not answered by this: the questions under "Still yours to answer" near the top. The answers one by one are below |
@@ -283,7 +284,7 @@ Money:
 | M175 | A disagreement gives an hour back as credit, but that coach has left HiCoach: pay it back as money? | Yes |
 | M177 | A refund of S$40 was made by hand at Airwallex: does it come off the coach's wallet? | Staff say so each time |
 | M218 | A payment for a package is still open, and the student pays for the same package through a second link: must the first be finished before? | Yes |
-| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | 10 minutes |
+| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | Answered: no wait, a pop-up asks first |
 | M220 | A parent buys a package and their child, who has a login, buys the same one: two payments, two packages. All right? | Yes |
 | M144 | A student owns the same package twice and buys it again by hand: does only one of the two stop renewing? | No: both stop, as built |
 | M153 | The bank takes money on 30 December for a lesson on 2 January: which year does staff's "Spent this year" count it in? | The day the bank took it |
@@ -1552,6 +1553,7 @@ All of these are merged, except where it says "not merged yet".
   - Refuse it for 10 minutes: nothing is taken, and she reads that the package has just renewed and from when she can buy it a second time.
   - As today.
   Recommended: refuse it, as after a purchase (M219). Written (#1914). A page that stayed open for longer than 10 minutes still buys.
+  **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
 - **M257. "Buy", with unused credit of the same package left.** Joshua wrote on 25 Dec: "I want to prevent people from double buying credits as much as possible". Ann has 6 hours left with Daniel, opens the
   package's page again and presses "Buy". Today S$190 is taken at once.
   - Ask first: nothing is taken. She reads that she still has 6 hours and until when, and a second press buys another. There is no time limit, so it also covers a page that was left open for an hour.
@@ -1596,7 +1598,7 @@ All of these are merged, except where it says "not merged yet".
   - As today: it is charged.
   Recommended: refuse it for 10 minutes. It is in (#1553). It covers a payment made by hand. A package that has just renewed by itself is M256. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
   answer got lost on its way.
-  It counts for each sign-in: a parent who wants the same package twice, for two children, waits 10 minutes too.
+  **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
 - **M220. A parent and a child each buy the same package.** Both have a login of their own, and each pays. That makes two payments and two packages of 10
   hours. Recommended: right so, because two people each decided. Nothing is changed.
 - **M221. One payment, taken back by the bank in two parts.** Sarah bought a package of S$90 and has 1 hour of it left, worth S$80. Her bank takes S$50 back,
