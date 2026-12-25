@@ -39,4 +39,12 @@ void main() {
     expect(await drawn(t, 'See you then $laugh'), 32);
     expect(t.getSize(find.byType(Text)).height, greaterThan(100));
   });
+
+  testWidgets('a sentence in Chinese, which has no spaces, keeps its size; a '
+      'name stays whole', (t) async {
+    expect(await drawn(t, '好的，谢谢教练！星期六见。'), 32);
+    expect(t.getSize(find.byType(Text)).height, greaterThan(60));
+    expect(await drawn(t, 'See you then 好的，谢谢教练！星期六见。'), 32);
+    expect(await drawn(t, '司马相如林美玲'), lessThan(32));
+  });
 }
