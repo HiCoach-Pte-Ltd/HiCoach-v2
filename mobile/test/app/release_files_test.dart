@@ -137,6 +137,18 @@ exit 1
     }
     expect((await run({'API_BASE_URL': 'http://x'})).exitCode, 1);
 
+    // Apple's return address is on the server that the build talks to.
+    const back = '/api/v1/sessions/apple/callback';
+    final sameServer = await run({
+      'APPLE_REDIRECT_URI': 'https://api.example.invalid$back',
+    });
+    expect(sameServer.exitCode, 0, reason: '${sameServer.stderr}');
+    final otherServer = await run({
+      'APPLE_REDIRECT_URI': 'https://test.example.invalid$back',
+    });
+    expect(otherServer.exitCode, 1);
+    expect(otherServer.stderr, contains('APPLE_REDIRECT_URI must be'));
+
     final noGoogle = await run({
       'GOOGLE_CLIENT_ID': '',
       'GOOGLE_IOS_CLIENT_ID': '',
