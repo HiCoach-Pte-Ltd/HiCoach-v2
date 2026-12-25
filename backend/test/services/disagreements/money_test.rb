@@ -455,7 +455,7 @@ module Disagreements
         disagree
         decide("refunded-60")
         assert_equal [ 8000, 0 ], [ refund.amount_cents, credit_left ]
-        assert_includes line("student"), "The 30 min of credit given back for this lesson earlier is taken back."
+        %w[student coach].each { assert_includes line(_1), "HiCoach takes back the 0.5 credits refunded for this lesson earlier." }
         # Daniel can't give it again.
         assert_nil CreditRefund.for(lesson.reload, now: Time.current)
       end
