@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
 import '../layout/wide_layout.dart';
 import '../models/lesson_card.dart';
+import 'one_height.dart';
 import 'package_progress.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
@@ -108,8 +109,7 @@ class HcLessonCard extends StatelessWidget {
         : (c.paper2, over ? c.grey : c.ink, c.grey);
     final large = HcLayout.largeTextOf(context);
     // Beside the lesson the time block is as tall as it.
-    Widget oneHeight(Widget card) =>
-        large ? card : IntrinsicHeight(child: card);
+    Widget oneHeight(Widget card) => large ? card : HcOneHeight(child: card);
 
     return HcPressable(
       onTap: onTap,
