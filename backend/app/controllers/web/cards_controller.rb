@@ -30,6 +30,8 @@ module Web
 
       Student::CardPage.find_lost_on_opening(current_user, now: Time.current)
       @page = Student::CardPage.new(current_user, now: Time.current)
+      # They pressed "Add a card to accept", "to join" or "to buy" already. Not over something to pay, or a message about the card they have.
+      @opens_form = @return_to.to_s.start_with?("/l/", "/g/", "/p/") && !@page.usable? && @page.owed.none? && flash[:card_error].blank?
     end
 
     # POST /account/card/setup: what Airwallex's card form needs to start; or saved, when a card added before was

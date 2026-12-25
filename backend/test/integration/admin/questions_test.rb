@@ -8,10 +8,14 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
 
   setup { sign_in_staff }
 
-  test "the oldest version is asked about with the version typed, and otherwise when none is" do
+  test "the oldest version is asked about with the version typed and the phones it stops, and otherwise when none is" do
+    { lisa: "2.0.0 (41)", priya: "2.0.0 (42)", daniel: "2.1.0 (50)" }.each { |who, version| give_phone(users(who), platform: "ios").update!(app_version: version) }
     get "/admin/app_versions"
     form = css_select("form[action='/admin/app_versions/ios']").sole
-    assert_equal "Change the oldest version allowed for iPhones to {version}? Older phones must update before they can use HiCoach.", form["data-ask"]
+    assert_equal "Change the oldest version allowed for iPhones to {version}?\n\niPhones signed in now: 3\nWith {version} or newer: [newer]\n" \
+                 "Stopped until they update: [older]\n\nPress OK only if {version} is in the App Store for everyone.", form["data-ask"]
+    assert_equal({ "2.1.0" => 1, "2.0.0" => 2 }, JSON.parse(form["data-phones"]))
+    assert_includes css_select("form[action='/admin/app_versions/android']").sole["data-ask"], "is in Google Play for everyone."
     assert_equal "Let iPhones on every version use HiCoach?", form["data-ask-empty"]
     assert_boxes_named
   end

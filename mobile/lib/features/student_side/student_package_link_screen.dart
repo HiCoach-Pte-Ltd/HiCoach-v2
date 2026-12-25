@@ -372,6 +372,7 @@ class _StudentPackageLinkScreenState
         when: page?.title,
         about: page?.intro,
         back: Routes.studentHome,
+        told: true,
       ),
       children: page == null
           ? [

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_143000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1287,6 +1287,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_143000) do
     t.index ["removed_by_id"], name: "index_penalty_points_on_removed_by_id"
   end
 
+  create_table "place_request_counts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.date "month", null: false
+    t.string "kind", null: false
+    t.integer "requests", default: 0, null: false
+    t.index ["month", "kind"], name: "index_place_request_counts_on_month_and_kind", unique: true
+  end
+
   create_table "places", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "google_place_id", null: false
     t.string "address"
@@ -1574,7 +1581,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_143000) do
   create_table "route_request_counts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.date "month", null: false
     t.integer "requests", default: 0, null: false
+    t.integer "beyond_shares", default: 0, null: false
     t.index ["month"], name: "index_route_request_counts_on_month", unique: true
+  end
+
+  create_table "route_request_shares", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.date "month", null: false
+    t.integer "requests", default: 0, null: false
+    t.index ["user_id", "month"], name: "index_route_request_shares_on_user_id_and_month", unique: true
   end
 
   create_table "security_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2080,6 +2095,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_143000) do
   add_foreign_key "reviews", "coach_profiles"
   add_foreign_key "reviews", "users", column: "author_id"
   add_foreign_key "reviews", "users", column: "hidden_by_id"
+  add_foreign_key "route_request_shares", "users", on_delete: :cascade
   add_foreign_key "security_events", "users"
   add_foreign_key "series_periods", "recurring_series"
   add_foreign_key "series_periods", "reschedule_requests"

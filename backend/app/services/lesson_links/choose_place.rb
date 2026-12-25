@@ -25,7 +25,7 @@ module LessonLinks
     def call
       check
       # Google is asked outside the coach's lock: it can take seconds.
-      pick = Places::Chosen.read(@coach, @ticket, now: @now, session: @session, tiers: @link.first_lesson.surcharge_tiers)
+      pick = Places::Chosen.read(@coach, @ticket, by: @user, now: @now, session: @session, tiers: @link.first_lesson.surcharge_tiers)
       CoachLock.with(@coach) do
         @link.reload
         check

@@ -296,8 +296,10 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal "17:00", monday.call.starts_to_book.first.first.strftime("%H:%M")
     assert_not outside.call
 
-    at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/monday", headers: auth(:new_coach) }
-    assert_response :unprocessable_entity
+    [ "monday", "9" * 200 ].each do |date|
+      at_sample_time { delete "/api/v1/coach/weekly_hours/other_dates/#{date}", headers: auth(:new_coach) }
+      assert_response :unprocessable_entity
+    end
   end
 
   test "hours that touch are saved as one, so a lesson across the join can be booked" do
@@ -468,6 +470,23 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     coach_profiles(:new_coach).update!(photo_url: nil, video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_equal [ "5 of 6 done", "photo_video", "Add your photo" ], [ *body.values_at("label", "next_step"), body["steps"][4]["line"] ]
+  end
+
+  test "a student only added to the Invite list doesn't finish the Invite step; sending does" do
+    ben = coach_profiles(:new_coach)
+    invite = lambda do
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      body["steps"][5].values_at("line", "done")
+    end
+    assert_equal [ "Share your booking page", false ], invite.call
+    rachel = ben.invited_students.create!(name: "Rachel Lee", mobile: "81239876")
+    assert_equal [ "1 student added, not sent yet", false ], invite.call
+    ben.invited_students.create!(name: "Ann Lee", mobile: "81239877")
+    assert_equal [ "2 students added, not sent yet", false ], invite.call
+
+    post "/api/v1/coach/invited_students/#{rachel.id}/sent", headers: auth(:new_coach)
+    assert_response :ok
+    assert_equal [ "Share your booking page", true ], invite.call
   end
 
   test "a coach who moved from the old app is told what is still to do, their bank account too, and isn't welcomed as new" do

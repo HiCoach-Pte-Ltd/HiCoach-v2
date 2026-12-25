@@ -54,6 +54,13 @@ module Admin
       group_class.ends_at > now ? "Under way" : "Ended"
     end
 
+    # ", Airwallex says: insufficient funds", or nothing when it gave no reason. A foreign card is HiCoach's own no.
+    def self.airwallex_says(code)
+      return ", not issued in Singapore, so HiCoach doesn't take it" if code == Payments::Sync::NOT_SINGAPORE
+
+      ", Airwallex says: #{code.tr('_', ' ')}" if code.present?
+    end
+
     # Why a charge isn't paid: the payer's own words for it (UnpaidCharge#why), and for a card that was
     # declined Airwallex's word too, which staff can look up there.
     def self.unpaid(charge)
@@ -62,7 +69,7 @@ module Admin
 
       words = charge.why.sub(/\Ayour /, "the ")
       declined = charge.why == UnpaidCharge::DECLINED && charge.reason != "declined"
-      declined ? "#{words}, Airwallex says: #{charge.reason.tr('_', ' ')}" : words
+      declined ? "#{words}#{airwallex_says(charge.reason)}" : words
     end
   end
 end

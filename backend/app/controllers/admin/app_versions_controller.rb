@@ -10,7 +10,7 @@ module Admin
       set = OldestAppVersion.includes(:changed_by).index_by(&:platform)
       notices = AppNotice.includes(:written_by).index_by(&:platform)
       @platforms = ::AppVersion::STORES.map do |platform, store|
-        { platform: platform, phones: store[:phones], oldest: set[platform], notice: notices[platform],
+        { platform: platform, phones: store[:phones], store: store[:store], oldest: set[platform], notice: notices[platform],
           in_use: ::AppVersion.in_use(platform).sort.reverse }
       end
     end
