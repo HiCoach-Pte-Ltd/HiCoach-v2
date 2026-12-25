@@ -1238,7 +1238,7 @@ a.web-time { text-decoration: none; }
 .web-kid summary:focus-visible { outline-offset: -2px; }
 .web-kid-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .web-kid-name { font-weight: 600; overflow-wrap: anywhere; }
-.web-kid-name .web-child-age { margin-left: var(--space-1); white-space: nowrap; }
+.web-kid-name .web-child-age { display: inline-block; margin-left: var(--space-1); }
 /* A holiday's dates lead its row, in Sora as the app's times are (brand, "Numbers lead"). */
 .web-holiday-dates { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
 .web-kid-line { color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere; }

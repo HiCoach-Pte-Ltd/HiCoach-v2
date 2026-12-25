@@ -632,7 +632,7 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
         daniel_moves(FURTHER, charge: answer)
         assert_equal({ label: "Charge S$30 for the distance", line: "This place has a S$30 distance charge.",
                        on_line: "#{KEEPS_80} Anyone else who accepts pays S$110.",
-                       off_line: "Everyone pays S$80, and you get nothing for the trip." }, choice)
+                       off_line: "Everyone pays S$80. There is no travel fee for this lesson." }, choice)
       end
     end
   end

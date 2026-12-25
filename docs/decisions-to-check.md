@@ -3707,7 +3707,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S607. When the coach is asked about the distance charge on a lesson link** (#1781, your answer to M242). Only when somebody's card was already charged for a link anybody can accept, and only when the new place
   costs more. The switch starts on, as every other link charges it. An app that is too old to have the switch charges it too.
 - **S608. The words of that switch** (#1781). "Charge S$30 for the distance". On: "Someone's card was already charged for this lesson, so they keep their price of S$80. Anyone else who accepts pays S$110." Off:
-  "Everyone pays S$80, and you get nothing for the trip." It doesn't say whose card it was.
+  "Everyone pays S$80. There is no travel fee for this lesson." (that line as you asked on 25 Dec). It doesn't say whose card it was.
 - **S609. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
   and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
 

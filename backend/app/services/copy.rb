@@ -530,7 +530,7 @@ module Copy
                "Anyone else who accepts pays #{money(lesson.price_cents + cents)}.",
       off_line: if keeps_cents != was_cents then "Someone's card was already charged for this lesson, so they keep their price of #{money(keeps_cents)}. " \
                                                  "Anyone else who accepts pays #{money(was_cents)}: #{stays}."
-                elsif lesson.surcharge_cents.zero? then "Everyone pays #{money(was_cents)}, and you get nothing for the trip."
+                elsif lesson.surcharge_cents.zero? then "Everyone pays #{money(was_cents)}. There is no travel fee for this lesson."
                 else "Everyone pays #{money(was_cents)}: #{stays}."
                 end }
   end
