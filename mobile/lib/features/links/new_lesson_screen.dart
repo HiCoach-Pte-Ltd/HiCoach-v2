@@ -792,7 +792,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             Text(
               widget.chatId == null
                   ? 'Next, choose where to send it, such as WhatsApp.'
-                  : 'It appears in the chat as a card they confirm from.',
+                  : 'It appears in the chat as a card they can accept.',
               textAlign: TextAlign.center,
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
@@ -837,7 +837,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             subtitle: chosen == null
                 ? (widget.chatId == null
                       ? 'No account yet. They add their name when they open the link.'
-                      : 'They add the name when they confirm.')
+                      : 'They add the name when they accept.')
                 : (widget.chatId != null && chosen.forChild
                       ? chosen.learnerAge
                       : chosen.detail),
@@ -871,8 +871,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               ),
               subtitle: Text(
                 _forChild
-                    ? 'On: the parent confirms and pays.'
-                    : 'Off: the student confirms and pays.',
+                    ? 'On: the parent accepts and pays.'
+                    : 'Off: the student accepts and pays.',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
             ),
@@ -968,7 +968,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           subtitle: chatId == null
               ? 'Anyone not on your list yet, even if you invited them. '
                     'They add their name when they open the link.'
-              : 'They add the name when they confirm.',
+              : 'They add the name when they accept.',
           selected: false,
           icon: Symbols.person_add_rounded,
           onTap: () => setState(() {
@@ -1179,9 +1179,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
-              ? 'The student sees the price before they confirm.'
+              ? 'The student sees the price before they accept.'
               : check.confirm?.priceNote ??
-                    '${sentenceCase(_who)} sees the price before confirming.',
+                    '${sentenceCase(_who)} sees the price before accepting.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)

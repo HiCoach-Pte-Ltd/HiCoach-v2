@@ -110,12 +110,13 @@ class CardChargesJob < ApplicationJob
   # Records what a charge that didn't go through leaves owed. With no card left to try (payment is
   # nil), only a lesson its payer once had a hold for, must be paid for though the move left it no time for a hold
   # (Payments::CardGrace), that staff made longer than its credit, that HiCoach decided is charged after all, or that was
-  # taught because nothing cancelled it in time (missed_by_holds_check?), is owed for: any other was booked before payments
-  # were on.
+  # taught, or cancelled late in a stop of the cards, because nothing cancelled it in time (missed_by_holds_check?,
+  # Payments::WithoutCard), is owed for: any other was booked before payments were on.
   def owe(lesson, payment, now)
     return if payment&.status == "charged"
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
-              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson) && !missed_by_holds_check?(lesson)
+              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson) && !missed_by_holds_check?(lesson) &&
+              !Payments::WithoutCard.cancelled_late.exists?(lesson.id)
 
     # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
     CoachLock.with(lesson.coach_profile) { Payments::Unpaid.record(lesson, payment, now: now) }
@@ -124,10 +125,9 @@ class CardChargesJob < ApplicationJob
   # Taught with no card to charge, though CardHoldsJob cancels such a lesson 24 hours before: the jobs were off from then
   # until it started. Whose lessons those are is that job's rule (place). A week that would have gone out as a link isn't
   # owed: its payer was never asked to accept it (Series::WeekAsLink).
-  # Nor one that started while staff had stopped the cards: whether that is owed waits for Joshua (M239; Payments::WithoutCard).
+  # The same when staff had stopped the cards from then until it started (waits for Joshua, M239).
   def missed_by_holds_check?(lesson)
-    lesson.status == "completed" && (lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1?) && !Series::WeekAsLink.for?(lesson) &&
-      !Payments::WithoutCard.stopped_at_start?(lesson)
+    lesson.status == "completed" && (lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1?) && !Series::WeekAsLink.for?(lesson)
   end
 
   def held_once?(lesson) = lesson.card_payments.where(payer_id: lesson.payer_id).where.not(held_at: nil).exists?

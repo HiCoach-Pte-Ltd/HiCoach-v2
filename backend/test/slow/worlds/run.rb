@@ -163,6 +163,7 @@ require_relative "meet" if ENV["MEET"]
 require_relative "move" if ENV["MOVE"]
 require_relative "real_size" if ENV["REAL"]
 require_relative "holidays" if ENV["LATE_HOLIDAYS"]
+require_relative "asks"
 
 module AdminSignIn
   def self.call(s, staff)

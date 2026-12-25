@@ -2,9 +2,23 @@
 <h1 class="admin-title">Staff</h1>
 <p class="admin-hint">Only the people here can sign in, with their @<%= StaffMember.domain %> Google account.
   Removing someone signs them out at their next click.</p>
-<p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts, decide disagreements, give a lesson's
-  money back, send a failed refund again or settle it by hand, settle unpaid lessons, remove a coach, make or stop promo codes,
-  change the fee, end a bank's enquiry, make a copy of somebody's data and switch off another approver's account. One of them can name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
+<section class="admin-card" aria-labelledby="approvers">
+  <h2 class="admin-subtitle" id="approvers">What only the people marked "Approves payouts" can do</h2>
+  <ul class="admin-list">
+    <li>Send the Sunday payouts</li>
+    <li>Decide disagreements, and give a lesson's money back</li>
+    <li>Send a failed refund again, or settle it by hand</li>
+    <li>Settle unpaid lessons and left-over payments, and pay a coach from HiCoach's money</li>
+    <li>Mark whether a class was held, and what a coach told HiCoach about the weather</li>
+    <li>Record the refund for a bank's enquiry, or end the enquiry</li>
+    <li>Change the fee, and make or stop promo codes</li>
+    <li>Remove a coach, and switch off another approver's account</li>
+    <li>Make a copy of somebody's data</li>
+    <li>Close and open HiCoach</li>
+    <li>Name another approver, or take it away</li>
+  </ul>
+  <% unless @approver %><p class="admin-hint">You aren't one of them.</p><% end %>
+</section>
 
 <%= form_with url: admin_staff_index_path, method: :post, class: "admin-inline-form" do %>
   <label class="admin-field">

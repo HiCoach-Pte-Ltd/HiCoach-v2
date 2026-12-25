@@ -42,7 +42,8 @@ Rails.application.routes.draw do
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
         # A parent takes over the login of one of the old app's students under 18 (Identity::ParentTakesOver).
-        post :parent
+        post :parent, to: "parent_takeovers#finish"
+        post "parent/code", to: "parent_takeovers#create"
       end
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
@@ -448,6 +449,7 @@ Rails.application.routes.draw do
         post "/", action: :search, on: :collection
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
         resources :penalty_points, only: %i[create destroy]
+        resource :closed_day, only: :create, controller: "coach_days"
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
         # Removing the coach, with students' unused package credit paid back (Admin::CoachRemovals).
@@ -492,15 +494,22 @@ Rails.application.routes.draw do
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
+        # Opening it with the email of the student's second, empty account.
+        resource :old_account, only: %i[create update destroy]
         # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
         delete :parent_question, on: :member
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
         resource :switch, only: %i[create destroy], controller: "account_switches" do
+          post :sign_out
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
           post :name
+        end
+        # Staff take a parent off a child (question P53, waits for Joshua).
+        resources :children, only: [] do
+          resource :parent_removal, only: :create, controller: "parent_removals"
         end
         # The copy of their data somebody asked for.
         resource :data_copy, only: :create
@@ -621,9 +630,15 @@ Rails.application.routes.draw do
     # "Your name": asked of a login moved without one, and changed later from Account.
     get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
-    post "account/parent", to: "accounts#parent"
+    post "account/parent", to: "parent_takeovers#finish"
+    post "account/parent/code", to: "parent_takeovers#create"
+    delete "account/parent/code", to: "parent_takeovers#destroy"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
+    # The code from the email of the student's first account (Admin::OldAccounts).
+    get "account/earlier", to: "old_accounts#edit", as: :old_account_page
+    post "account/earlier", to: "old_accounts#finish"
+    post "account/earlier/code", to: "old_accounts#create"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"

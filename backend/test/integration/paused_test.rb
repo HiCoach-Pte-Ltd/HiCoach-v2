@@ -52,7 +52,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/devices" => %w[create destroy],
     "api/v1/google_calendars" => %w[finish],
     "api/v1/live_tickets" => %w[create],
-    "api/v1/me" => %w[parent update],
+    "api/v1/me" => %w[update],
     "api/v1/notification_settings" => %w[update],
     "api/v1/notifications" => %w[read],
     "api/v1/password_resets" => %w[create finish],
@@ -60,6 +60,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/places" => %w[create index],
     "api/v1/sessions" => %w[apple create destroy destroy_all google],
     "api/v1/sign_in_codes" => %w[create finish],
+    "api/v1/parent_takeovers" => %w[create finish],
     "api/v1/student/account_closures" => %w[create],
     "api/v1/student/bookings" => %w[place],
     "api/v1/student/calendars" => %w[connect destroy],
@@ -84,7 +85,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/student/weather_reports" => %w[create],
     "api/v1/student/weekly_requests" => %w[take_back],
     "web/account_closures" => %w[create],
-    "web/accounts" => %w[name parent update_whatsapp whatsapp_number],
+    "web/accounts" => %w[name update_whatsapp whatsapp_number],
     "web/booking_pages" => %w[keep place],
     "web/calendars" => %w[connect disconnect turn_off],
     "web/cards" => %w[create],
@@ -103,6 +104,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/lesson_moves" => %w[create take_back],
     "web/lesson_requests" => %w[accept decline],
     "web/no_shows" => %w[create take_back],
+    "web/old_accounts" => %w[create finish],
     "web/package_links" => %w[card pay promo],
     "web/package_renewals" => %w[off],
     "web/parent_links" => %w[join],
@@ -114,6 +116,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/reviews" => %w[destroy save],
     "web/sessions" => %w[apple create destroy google],
     "web/sign_in_codes" => %w[create destroy finish],
+    "web/parent_takeovers" => %w[create destroy finish],
     "web/sign_outs" => %w[create],
     "web/weather_reports" => %w[create]
   }.freeze
@@ -152,18 +155,16 @@ class PausedTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/student/home", headers: headers
     assert_response :ok
+
+    Pause.standing.sole.update!(cards_stopped: true)
+    post "/api/v1/student/card/pay", headers: headers, as: :json
+    assert_equal({ "code" => "hicoach_closed", "message" => Paused::PAY_LINE }, response.parsed_body["error"])
   end
 
-  test "on hicoach.app a booking is refused on a page, a card in the form's own answer, and every page says it is closed" do
+  test "on hicoach.app a card is refused in the form's own answer, and every page says it is closed" do
     with_payments do |fake|
       web_sign_in
       close
-      assert_no_difference "Lesson.count" do
-        post "/#{coach_profiles(:daniel).slug}/book", params: { starts: [ "2026-12-15T10:00:00+08:00" ] }
-      end
-      assert_response :service_unavailable
-      assert_select "h1", "HiCoach is closed for a short while"
-
       post "/account/card/setup", as: :json
       assert_response :service_unavailable
       assert_equal Paused::LINE, response.parsed_body["error"]
@@ -178,6 +179,97 @@ class PausedTest < ActionDispatch::IntegrationTest
       post "/account/card/setup", as: :json
       assert_response :ok
       assert fake
+    end
+  end
+
+  # Saves a card as the page does: the form's setup, Airwallex's form, then the answer.
+  def save_card(fake)
+    post "/account/card/setup", as: :json
+    assert_response :ok
+    intent = response.parsed_body.fetch("intent_id")
+    fake.complete_setup(intent)
+    post "/account/card", params: { intent_id: intent, shown_cents: 8000 }, as: :json
+    assert_response :ok
+  end
+
+  # A lesson of Sarah's on Tue 15 Dec at 10 am, and nothing to pay it with.
+  def booked_without_card
+    users(:sarah_koh).update!(password: "correct-horse")
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+  end
+
+  test "a lesson booked before still gets its card: it can be saved, in the app too, and is held by the next run" do
+    lesson = booked_without_card
+    travel_to t("2026-12-12 08:45")
+    with_payments do |fake|
+      web_sign_in(users(:sarah_koh))
+      headers = auth(:sarah_koh)
+      close
+      get "/home"
+      assert_select ".web-closed", Paused::CARD_BANNER
+      get "/account/card"
+      assert_select "#card-start", "Add a card"
+      post "/api/v1/student/card/setup", headers: headers, as: :json
+      assert_response :ok
+      save_card(fake)
+      assert_empty lesson.card_payments
+      CardHoldsJob.perform_now
+      assert_equal "held", lesson.card_payments.sole.status
+
+      # Nothing waits for a card any more.
+      get "/account/card"
+      assert_select "#card-start", 0
+      post "/account/card/setup", as: :json
+      assert_response :service_unavailable
+      get "/home"
+      assert_select ".web-closed", Paused::BANNER
+    end
+  end
+
+  test "a card for a place in a class can be saved too, and not for a lesson that is only asked for" do
+    sarah = users(:sarah_koh)
+    lesson = booked_without_card
+    lesson.update!(status: "waiting_for_coach")
+    travel_to t("2026-12-12 08:45")
+    with_payments do
+      web_sign_in(sarah)
+      close
+      post "/account/card/setup", as: :json
+      assert_response :service_unavailable
+
+      group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), title: "Clinic", capacity: 4, min_students: 1,
+                                       starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), location_name: "Kallang")
+      group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+      post "/account/card/setup", as: :json
+      assert_response :ok
+    end
+  end
+
+  test "with the cards stopped a saved card holds and pays nothing, the lesson outlives its deadline, and is held once they go on" do
+    sarah = users(:sarah_koh)
+    lesson = booked_without_card
+    taught = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: taught, payer: sarah, amount_cents: 8000, reason: "no_card")
+    travel_to t("2026-12-14 09:00")
+    with_payments do |fake|
+      web_sign_in(sarah)
+      pause = close(cards_stopped: true)
+      get "/account/card"
+      assert_no_match "taken from the card you add", response.body
+      save_card(fake)
+      get "/account/card"
+      assert_select "#card-owed ~ .web-hint", "You can't book another lesson until this is paid. You can pay it once HiCoach is open again."
+      assert_select "form[action='/account/card/pay']", 0
+      travel_to t("2026-12-14 12:00")
+      [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+      assert_equal [ "confirmed", false, [], [] ], [ lesson.reload.status, owed.reload.paid?, fake.held, fake.captured ].map { _1.respond_to?(:to_a) ? _1.to_a : _1 }
+
+      pause.update!(ended_at: Time.current)
+      2.times { CardHoldsJob.perform_now }
+      assert_equal [ "confirmed", [ "held" ] ], [ lesson.reload.status, lesson.card_payments.pluck(:status) ]
+      assert_not owed.reload.paid?, "it is paid by Pay now, as always"
+      get "/account/card"
+      assert_select "form[action='/account/card/pay'] button", "Pay S$80 now"
     end
   end
 
@@ -197,6 +289,12 @@ class PausedTest < ActionDispatch::IntegrationTest
         pause.update!(cards_stopped: true)
         post "/account/pay/#{lesson.id}/setup", as: :json
         assert_response :service_unavailable
+        assert_equal Paused::PAY_LINE, response.parsed_body["error"]
+
+        post "/account/card/pay"
+        assert_response :service_unavailable
+        assert_select "h1", "HiCoach is closed for a short while"
+        assert_select ".web-head-line", "Nothing was paid. Try again later."
 
         fake.approve(intent)
         post "/account/pay/#{lesson.id}", params: { intent_id: intent }, as: :json

@@ -353,7 +353,7 @@ class _AddSheet extends StatelessWidget {
               key: const ValueKey('add-lesson'),
               icon: Symbols.calendar_today_rounded,
               title: 'A lesson',
-              sub: '${sentenceCase(first)} confirms it from the chat',
+              sub: '${sentenceCase(first)} accepts it from the chat',
               onTap: () => Navigator.of(context).pop(_Add.lesson),
             ),
             HcListRow(

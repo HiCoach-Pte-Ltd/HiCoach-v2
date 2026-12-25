@@ -1,9 +1,12 @@
 require "test_helper"
+require "support/no_fee_below_zero"
 
 # Joshua, M141: Airwallex took the money for a place in a class still ahead, where it was only to hold
 # it. It pays for that place, and what the class doesn't cost goes back to the card when it ends. Sums worked by hand:
 # S$80 alone and S$50 each for two, HiCoach's fee 3.6% rounded up and S$1.
 class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
+  include NoFeeBelowZero
+
   setup do
     travel_to t("2026-12-12 08:45")
     give_card(sarah)

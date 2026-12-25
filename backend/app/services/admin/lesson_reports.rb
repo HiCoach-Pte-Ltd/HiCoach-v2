@@ -6,7 +6,7 @@ module Admin
     Row = Data.define(:at, :what, :text)
 
     ANSWERS = { "waiting" => "the coach hasn't answered yet", "declined" => "the coach said no",
-                "withdrawn" => "the student took it back", "closed" => "it was cancelled another way first" }.freeze
+                "withdrawn" => "the student took it back", "closed" => "it was moved, or cancelled another way, first" }.freeze
 
     # How a student's report (NoShowReport, StudentWeatherReport) was answered. One nobody answered in time is
     # accepted with no answered_by.

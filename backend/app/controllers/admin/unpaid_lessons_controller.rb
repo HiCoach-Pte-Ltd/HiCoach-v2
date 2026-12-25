@@ -4,7 +4,7 @@ module Admin
   # Staff named to approve payouts can have HiCoach cover the coach, or mark a lesson paid outside
   # the app (decided 9 Dec 2026); everyone else sees the page. Money taken from a card that paid for
   # nothing is listed here too (LeftOverPayment, LeftOverPaymentsController), and money the old app took
-  # for a lesson whose coach didn't show up, for staff to give back in Stripe. So are classes to ask the coach about
+  # for a lesson that was then cancelled free, for staff to give back in Stripe. So are classes to ask the coach about
   # (GroupClasses::WasHeld).
   class UnpaidLessonsController < BaseController
     PAID_SHOWN = 50

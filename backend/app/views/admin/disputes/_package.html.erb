@@ -41,7 +41,7 @@
         <% uses.each do |use| %>
           <tr>
             <td><%= link_to sg_time(use.lesson.starts_at), admin_lesson_path(use.lesson) %> to <%= use.lesson.ends_at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P") %></td>
-            <td><%= use.lesson.learner.name %></td>
+            <td><%= evidence.student_of(use.lesson) %></td>
             <td><%= Copy.duration(use.lesson.duration_minutes) %></td>
             <td><%= Copy.duration(use.minutes) %></td>
             <td class="admin-text"><%= use.outcome %></td>
