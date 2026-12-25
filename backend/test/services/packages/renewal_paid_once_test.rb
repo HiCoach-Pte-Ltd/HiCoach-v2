@@ -562,7 +562,7 @@ module Packages
         assert_equal "You still have 1 h of this package. It expires on 9 Jan 2027. #{alone}", line.call
         first.update!(auto_renew: true)
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 11:00"), status: "waiting_for_coach")
-        assert_equal "You bought this package at 8:45 am, and lessons you have booked use all of its credit. #{alone}", line.call,
+        assert_equal "You bought this package at 8:45 am, and lessons you have booked or asked for use all of its credit. #{alone}", line.call,
                      "all asked for: the one she buys stands in for it"
         assert_includes Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:renewals).map(&:line),
                         "Your 2 hours of tennis renews automatically. All of its credit is booked or asked for: once Daniel accepts what you asked for, S$190 is taken from your card."

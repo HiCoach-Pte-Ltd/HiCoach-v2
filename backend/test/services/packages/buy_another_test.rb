@@ -272,6 +272,19 @@ module Packages
       end
     end
 
+    test "a lesson the coach hasn't accepted yet: the page and the question say booked or asked for" do
+      with_payments do
+        old = opened(link)
+        press(auto_renew: false).call
+        book(20, 1)
+        book(21, 1, status: "waiting_for_coach")
+        travel 1.hour
+        line = "You bought this package at 8:45 am, and lessons you have booked or asked for use all of its credit."
+        assert_equal line, says
+        assert_equal [ "package_have_some", "#{line} Nothing has been taken." ], refused { seen(old).call }
+      end
+    end
+
     test "the page says that it renewed, and nothing of a purchase whose money went back" do
       with_payments do
         bought = press(auto_renew: true).call

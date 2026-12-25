@@ -729,7 +729,7 @@ module Copy
   def self.package_booked_up(paid, now:)
     how = paid.renewed_from_id ? "This package renewed by itself" : "You bought this package"
     at = paid.paid_at.in_time_zone
-    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and lessons you have booked use all of its credit."
+    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and lessons you have booked#{" or asked for" if paid.credit_batch.waiting_for_coach?} use all of its credit."
   end
 
   # "9:20 am", Singapore time.
