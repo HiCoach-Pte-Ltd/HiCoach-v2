@@ -89,11 +89,26 @@ module Credits
     # The credit the lesson gave when it was cancelled (keep_expired).
     def self.kept(lesson) = CreditBatch.where(lesson_id: lesson.id, source: Credits::KEPT_SOURCE).to_a
 
-    # Of still_booked, what the lesson has again: not what another lesson has taken from the credit it gave.
+    # Of still_booked, what the lesson has again: not what another lesson has taken from the credit it gave, nor what
+    # came back as credit of its own because the coach cancelled another lesson that had it since (keep_expired).
     def self.back_with(uses, kept, now:)
       taken = kept.select { _1.booked_minutes.positive? }.map(&:kept_from_id)
-      still_booked(uses, now: now).reject { taken.include?(Packages::Kept.purchase_id(_1.credit_batch)) }
+      still_booked(uses, now: now).group_by { Packages::Kept.purchase_id(_1.credit_batch) }.except(*taken).flat_map do |purchase_id, past|
+        room = past_minutes(past.first.credit_batch, purchase_id, except: kept, now: now)
+        past.select { _1.minutes <= room && (room -= _1.minutes) }
+      end
     end
+
+    # The minutes past their last day, of one package or of all credit given back, that nobody holds and that didn't come
+    # back as credit of its own.
+    # shortcut: credit given back is counted together, so some that ran out unused can hide an hour that came back; count
+    # it per batch if that is ever seen.
+    def self.past_minutes(batch, purchase_id, except:, now:)
+      all = CreditBatch.of(payer_id: batch.payer_id, coach_profile_id: batch.coach_profile_id, sport_id: batch.sport_id)
+                       .where.not(id: except.map(&:id)).includes(:credit_uses).select { Packages::Kept.purchase_id(_1) == purchase_id }
+      all.select { _1.expires_on < Credits.today(now) }.sum(&:left_minutes) - all.select { _1.source == Credits::KEPT_SOURCE }.sum(&:minutes)
+    end
+    private_class_method :past_minutes
 
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
     # because it says so from then on ("1 credit used, 9 left"; Credits::Said) and later changes must not move it. It is
@@ -113,10 +128,12 @@ module Credits
       end
     end
 
-    def initialize(lesson, now:, at_the_end: false)
+    # deciding: HiCoach decides now what goes back for the lesson (Disagreements::GiveBack).
+    def initialize(lesson, now:, at_the_end: false, deciding: false)
       @lesson = lesson
       @now = now
       @at_the_end = at_the_end
+      @deciding = deciding
     end
 
     def call
@@ -245,10 +262,11 @@ module Credits
       @lesson.update_columns(reserved_credit_minutes: Lesson.where(id: @lesson.id).pick(:reserved_credit_minutes))
     end
 
-    # Money taken early has its own part of the lesson, and credit the rest (wanted_minutes).
+    # Money taken early has its own part of the lesson, and credit the rest (wanted_minutes). What has become credit, or went
+    # back to the card, isn't paying for it: a lesson charged after all (Disagreements::ChargeAfterAll) has its credit at once.
     def card_is_paying?
       @lesson.ends_at <= @now && Payments::TakenEarly.waiting(@lesson).nil? &&
-        CardPayment.where(lesson_id: @lesson.id).where.not(status: %w[failed released]).exists?
+        CardPayment.where(lesson_id: @lesson.id).where.not(status: %w[failed released credited returned]).exists?
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,
@@ -293,6 +311,10 @@ module Credits
     def give_back
       decided = Disagreement.find_by(lesson_id: @lesson.id, outcome: "refunded")
       grant("decision", decided.refunded_credit_minutes, decided.decided_at) if decided
+      # What was given before is taken back once, as it is decided. What other lessons had of it then came off the decision, so
+      # it stays the payer's, also when such a lesson is cancelled and it comes free.
+      return if decided && !@deciding
+
       given = decided ? [] : [ cancellation, weather_report ].compact
       grant("weather", weather_minutes(given), weather_added_at(given))
       grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)

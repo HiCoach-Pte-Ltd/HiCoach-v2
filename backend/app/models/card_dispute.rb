@@ -73,7 +73,18 @@ class CardDispute < ApplicationRecord
 
   # Whether a removed coach's last payout waits for it (Coach::RemovedPayout): not once the bank has the money for good,
   # which is off the wallet, or staff said that there is no refund.
-  def refund_awaited? = refund_to_record? && no_refund_at.nil? && !(over? && money_taken?)
+  def refund_awaited? = refund_to_record? && !no_refund_said? && !(over? && money_taken?)
+
+  # Said before the coach was removed, it is asked again: once the last payout has left, nothing can come off the coach.
+  def no_refund_said? = no_refund_at.present? && !coach_profile.removed_at&.after?(no_refund_at)
+
+  # Those over, or going on, whose refund staff can record now and haven't: they still wait for staff (StaffWork). Recording
+  # one, or saying that none was made, ends it.
+  def self.refund_waiting
+    where.not(card_payment_id: nil).where(refund_recorded_at: nil).where.not(status: "REQUIRES_RESPONSE")
+         .where("enquiry_accepted OR (stage = 'RFI' AND card_disputes.status = 'ACCEPTED')").includes(card_payment: [ :lesson, :group_class_place ])
+         .select { _1.refund_awaited? && Payments::Chargeback.not_yet(_1).nil? }
+  end
 
   # What of refunded_cents was off the coach already, for a refund of HiCoach's own that failed and that it stands in for
   # (stood_in_cents, set as staff record it). Nothing any more once that one turns out to have gone through.

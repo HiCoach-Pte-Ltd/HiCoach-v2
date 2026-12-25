@@ -1,10 +1,13 @@
 require "test_helper"
+require "support/no_fee_below_zero"
 
 # HiCoach decides for the student about a lesson that credit paid for, and the coach has left, so nobody can use credit
 # with them: what a package paid for goes back as money (M175). Sarah Koh bought Daniel's 3 hours of tennis for S$419.26:
 # HiCoach's fee is S$17.10, so Daniel gets S$402.16, S$134.05 an hour, and 1 cent more with the last hour.
 module Disagreements
   class CoachLeftTest < ActiveJob::TestCase
+    include NoFeeBelowZero
+
     def sarah = users(:sarah_koh)
     def daniel = coach_profiles(:daniel)
     def lesson = @lesson.reload

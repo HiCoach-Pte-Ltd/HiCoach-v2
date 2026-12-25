@@ -52,7 +52,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/devices" => %w[create destroy],
     "api/v1/google_calendars" => %w[finish],
     "api/v1/live_tickets" => %w[create],
-    "api/v1/me" => %w[parent update],
+    "api/v1/me" => %w[update],
     "api/v1/notification_settings" => %w[update],
     "api/v1/notifications" => %w[read],
     "api/v1/password_resets" => %w[create finish],
@@ -60,6 +60,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/places" => %w[create index],
     "api/v1/sessions" => %w[apple create destroy destroy_all google],
     "api/v1/sign_in_codes" => %w[create finish],
+    "api/v1/parent_takeovers" => %w[create finish],
     "api/v1/student/account_closures" => %w[create],
     "api/v1/student/bookings" => %w[place],
     "api/v1/student/calendars" => %w[connect destroy],
@@ -84,7 +85,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/student/weather_reports" => %w[create],
     "api/v1/student/weekly_requests" => %w[take_back],
     "web/account_closures" => %w[create],
-    "web/accounts" => %w[name parent update_whatsapp whatsapp_number],
+    "web/accounts" => %w[name update_whatsapp whatsapp_number],
     "web/booking_pages" => %w[keep place],
     "web/calendars" => %w[connect disconnect turn_off],
     "web/cards" => %w[create],
@@ -115,6 +116,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "web/reviews" => %w[destroy save],
     "web/sessions" => %w[apple create destroy google],
     "web/sign_in_codes" => %w[create destroy finish],
+    "web/parent_takeovers" => %w[create destroy finish],
     "web/sign_outs" => %w[create],
     "web/weather_reports" => %w[create]
   }.freeze

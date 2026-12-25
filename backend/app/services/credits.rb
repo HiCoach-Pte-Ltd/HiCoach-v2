@@ -44,6 +44,11 @@ module Credits
     balance_of(open_batches(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id, now: now))
   end
 
+  # What is left to book with of this package, however often the payer bought it.
+  def self.package_balance(package, payer, now:)
+    balance_of(with_some_left(CreditBatch.where(payer: payer, package_purchase: PackagePurchase.paid.where(package: package)), now))
+  end
+
   # The balance of batches already read, as open_batches gives them.
   def self.balance_of(batches)
     first_day = batches.first&.expires_on
@@ -171,6 +176,27 @@ module Credits
   # Whether this credit is taken as it comes free: its package's whole payment is with the payer's bank. A dispute of
   # part of the payment takes no credit (Packages::Chargeback).
   def self.taken_by_bank?(use) = use.credit_batch.package_purchase&.card_disputes&.any? { Packages::Chargeback.taking?(_1) }
+
+  # Of the credit a lesson cancelled free gave up on that day, the uses the payer's bank has taken with the payment for it.
+  def self.uses_with_bank(lesson, on:) = lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on >= on && taken_by_bank?(_1) }
+
+  # For who paid: "Your 1 h of unused credit can't be booked: your bank took back the payment for the package.", as Your
+  # packages says it (Student::App::PackagesScreen). Nil when the bank has none of the lesson's credit.
+  def self.bank_line(lesson)
+    return unless lesson.cancellation && Settle.gone_back?(lesson)
+
+    uses = uses_with_bank(lesson, on: today(lesson.cancellation.cancelled_at))
+    paid_for = uses.all? { _1.credit_batch.package_purchase.package? } ? "the package" : "it"
+    "Your #{Copy.duration(uses.sum(&:minutes))} of unused credit can't be booked: your bank took back the payment for #{paid_for}." if uses.any?
+  end
+
+  # What the payer could book with right after a lesson that gave so many minutes back. Nil when that is less than those
+  # minutes: the bank had the package's payment then and took them, and has given them back since (Packages::Chargeback).
+  # shortcut: with other credit left then, "3 left" still leaves them out; keep when a dispute gave back to say it there.
+  def self.left_then(lesson, back_minutes)
+    left = lesson.credit_left_minutes
+    left unless left && left < back_minutes
+  end
 
   def self.taken_once_free?(use)
     batch = use.credit_batch

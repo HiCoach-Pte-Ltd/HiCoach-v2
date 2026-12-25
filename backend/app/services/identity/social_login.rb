@@ -95,8 +95,13 @@ module Identity
 
         # v1 kept this uid for this account and the email is the account's: nothing more is asked.
         yield user if block_given? && user[kept_column] != uid
-        Access.check!(user)
-        user.update!(uid_column => uid)
+        found_by = user.email
+        user.with_lock do
+          # A parent took the login over in the same moment (ParentTakesOver): it isn't this sign-in's any more.
+          raise InvalidToken, "the account's email was changed in the same moment" unless user.email == found_by
+          Access.check!(user)
+          user.update!(uid_column => uid)
+        end
         return user
       end
 

@@ -671,6 +671,9 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                      "Each lesson is free to cancel until 24 hours before." ], details.dig("weekly", "lines")
       wrong = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "nosuch" })
       assert_equal [ "NOSUCH isn't a code we know. Check the spelling.", "Daniel has to accept first. S$80 is held on your card, not taken. #{FREE}" ], wrong.values_at("promo_line", "money_line")
+      assert_equal [ nil, wrong["promo_line"] ], [ details, wrong ].map { _1.fetch("promo_refusal") }, "a code that works isn't refused"
+      a_class = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "summer 10", class_size: "4" })
+      assert_equal [ Copy.refusal("promo_class") ] * 2, a_class.values_at("promo_line", "promo_refusal")
       assert_equal 2, wrong.dig("weekly", "lines").size, "a code that can't be used isn't in the question"
 
       send_it(times: [ WEDNESDAY ], learner_id: learners(:chloe).id, promo_code: "nosuch")
@@ -690,7 +693,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil ask.fetch("promo"), "no code of Daniel's"
     code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     assert_equal({ "row" => "Promo code", "unset" => "Add", "label" => "Promo code",
-                   "hint" => "What it takes off shows above the button once you pick a time.", "max" => 40 }, ask["promo"])
+                   "hint" => "What it takes off shows above the button.", "max" => 40 }, ask["promo"])
     code.update!(stopped_at: Time.current)
     assert_nil ask.fetch("promo"), "a stopped code"
   end

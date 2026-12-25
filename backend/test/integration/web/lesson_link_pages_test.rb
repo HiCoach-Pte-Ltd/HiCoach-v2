@@ -253,9 +253,16 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post pay_path, params: { intent_id: intent }, as: :json
         assert_response :ok
 
+        # Back on the link: the bank has approved, and the lesson still has to be accepted.
+        get path
+        assert_select ".web-notice[role=status]", /\APayment for .+ approved\. S\$\d+ is held on your card, not taken\. Nothing is booked until you accept\.\z/
+        assert_select "form[action='#{path}/confirm'] button", "Accept"
+        assert_equal "waiting_for_student", @link.lesson.reload.status
+
         post "#{path}/confirm"
         get path
       end
+      assert_select ".web-notice", 0
       assert_includes response.body, "Your lesson is booked"
       assert_equal "confirmed", @link.lesson.reload.status
       assert_equal %w[held released], @link.lesson.card_payments.pluck(:status).sort
