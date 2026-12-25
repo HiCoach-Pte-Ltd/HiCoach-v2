@@ -3718,6 +3718,9 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   "lessons you have booked or asked for". It is information only: Pay works as before.
 - **S611. The numbers staff see each morning** (#1926). When HiCoach accepted a bank's enquiry, the dispute stays with the open ones and counts in "Disputes (1)" until its refund is recorded. If no refund was made, an approver presses "No refund was made" (until now only for a removed coach). If the coach is removed after that, HiCoach asks once more before the last payout. The morning email
   now names those refunds, and the students who asked to cancel a class for the weather and got no answer from the coach.
+- **S614. Payouts, when all are sent.** The page says "Airwallex has S$5,000 available. Nothing to send." It also said "This list comes to S$0 for 0 payouts."
+- **S615. "Let these people in" on Close HiCoach.** An email no account has is still let in, but the page now names it, so a typing mistake is seen: "No account has lissa@example.com. Check the spelling, unless they are about to join with it."
+- **S616. The Staff page.** What only the people who approve payouts can do is a list, no longer one long sentence.
 
 ### Seen on 24 Dec, and left for now
 

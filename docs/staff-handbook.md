@@ -88,12 +88,12 @@ the people to ask.
 | Send the Sunday payouts, or a failed one again | Hold a payout back, and release it |
 | Decide a disagreement, send a failed refund again | Read disagreements, and the files each side sent |
 | Give a lesson's money back after the 48 hours | |
-| Settle a lesson that wasn't paid for | Switch an account off or on, stop a student booking |
+| Settle a lesson that wasn't paid for, or a left-over payment | Switch an account off or on, stop a student booking |
 | Remove a coach and pay the students back | Give or take away a badge, add or remove a penalty point |
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Pay a coach from HiCoach's money | |
-| Mark whether a class was held | |
+| Mark whether a class was held, and what a coach told HiCoach about the weather | |
 | Record the refund for a bank's enquiry, or end the enquiry | Read disputes and their evidence |
 | Close HiCoach, and open it again | |
 | Switch off another approver's account | |
