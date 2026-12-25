@@ -1084,6 +1084,13 @@ void main() {
       ),
       (
         409,
+        'payment_let_go',
+        'That payment may or may not have gone through. Look at Your card in a '
+            'minute before you try again.',
+        _approval,
+      ),
+      (
+        409,
         'card_not_singapore',
         'HiCoach only takes cards issued in Singapore. Use a card from a '
             'Singapore bank.',
@@ -1143,6 +1150,7 @@ void main() {
         // Nothing (more) to approve: the screen is read again.
         final gone = const {
           'nothing_to_approve',
+          'payment_let_go',
           'class_full',
           'class_closed',
           'money_taken',

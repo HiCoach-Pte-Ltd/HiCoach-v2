@@ -235,7 +235,7 @@ module Copy
     "book_payment_owed" => "#{OWES} Pay it on Your card, then book.",
     "payment_owed" => "#{OWES} Pay it on Your card, then accept again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
-    # Pressed on two screens at once, and the other one's payment took over (Student::CardPage.pay).
+    # Pressed on two screens at once, and the other one's payment took over (Student::CardPage.pay, Payments::Approval#finish).
     "payment_let_go" => "That payment may or may not have gone through. Look at Your card in a minute before you try again.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
