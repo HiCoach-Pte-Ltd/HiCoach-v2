@@ -155,6 +155,16 @@ class WebPageScriptsTest < BrowserTest
     assert_equal "", find("#chat-text").value
   end
 
+  test "a chat message that went is said, and the box has the focus for the next one" do
+    signed_in(lisa)
+    open_page("/chat/daniel-reyes")
+    assert_equal "", page.evaluate_script("document.getElementById('chat-arrived').textContent")
+    find("#chat-text").fill_in with: "See you at 5"
+    next_page { find(".web-chat-send").click }
+    wait_until("Sent") { page.evaluate_script("document.getElementById('chat-arrived').textContent") == "Sent" }
+    assert_equal "chat-text", page.evaluate_script("document.activeElement.id")
+  end
+
   test "the price went up while the page was open: the PayNow button takes nothing, and the page opens again with the new price" do
     lisa_with_a_card
     with_paynow do |fake|
@@ -403,14 +413,29 @@ class WebPageScriptsTest < BrowserTest
     assert_equal 1, times_sent("POST #{page}/wait")
   end
 
-  test "the weather rule beside the money is a lesson's, and a class's once one is picked" do
+  test "the booking page and a lesson's page say whose time it is, once, and only away from Singapore's time" do
+    signed_in(lisa)
+    [ BOOKING, "/home/lessons/#{lessons(:chloe_today).id}" ].each do |path|
+      { "Europe/London" => 1, "Australia/Sydney" => 1, "Asia/Singapore" => 0, "Australia/Perth" => 0 }.each do |zone, times|
+        page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+        open_page(path)
+        assert_text "Daniel"
+        assert_selector "main p", text: "Times are Singapore time.", exact_text: true, count: times
+      end
+    end
+  end
+
+  test "the weather rule beside the money is only a coach's who counts the whole lesson, and a class's once one is picked" do
     CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000 })
     signed_in(lisa)
     open_page(BOOKING)
-    assert_text "If weather stops a lesson, time played rounds up to the next 15 minutes and the rest comes back as credit."
+    assert_no_selector "[data-weather-for]", visible: :all
+    daniel.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    open_page(BOOKING)
+    assert_text "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
     assert_no_text "If weather stops a class"
     find("#book-class-size", visible: :all).select("A group class of up to 2")
-    assert_text "If weather stops a class, you pay for the time played, rounded up to the next 15 minutes."
+    assert_text "If weather stops a class once it has started, the whole class counts as played, so the price stays the same."
     assert_no_text "If weather stops a lesson"
   end
 end

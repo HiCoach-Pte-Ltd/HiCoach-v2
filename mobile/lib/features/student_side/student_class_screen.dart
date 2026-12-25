@@ -13,6 +13,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -227,6 +228,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                     child: Text(fixButtonFor(url, code: refusal.code)),
                   ),
               ],
+              ?singaporeTimeLine(ref),
               for (final line in page.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
               for (final report in page.takeBackNoShow)

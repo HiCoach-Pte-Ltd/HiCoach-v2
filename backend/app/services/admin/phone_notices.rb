@@ -80,7 +80,7 @@ module Admin
       evening = now.in_time_zone.hour >= Reminders::Briefing::UNTIL || sent == tonight ? tonight + 1.day : tonight
       date = evening.to_date + 1
       items = Reminders::Briefing.items(coach_profile, date)
-      NextBriefing.new(at: [ evening, now ].max, date: date, says: (Reminders::Briefing.line(items, date, now: evening) if items.any?),
+      NextBriefing.new(at: [ evening, now ].max, date: date, says: (Reminders::Briefing.body(items, date, now: evening) if items.any?),
                        off: !coach_profile.daily_briefing)
     end
 

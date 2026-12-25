@@ -1,0 +1,7 @@
+<%# On a page that says until when something is free: whose time that is, only for a phone or computer that isn't on
+    Singapore's time now (the app's singaporeTimeLine). Shown as the page is read, so nothing moves; without JavaScript
+    it stays away. %>
+<p class="web-hint" hidden>Times are Singapore time.</p>
+<script>
+  if (new Date().getTimezoneOffset() !== -480) document.currentScript.previousElementSibling.hidden = false;
+</script>

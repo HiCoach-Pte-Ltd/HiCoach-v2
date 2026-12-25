@@ -287,6 +287,8 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
 }
 fieldset.admin-field { border: 0; margin: 0; padding: 0; }
 fieldset.admin-field legend { padding: 0; }
+/* Two answers under each other ("Yes, HiCoach paid it"): 12px apart, so that a thumb doesn't hit the wrong one. */
+fieldset.admin-field .admin-button + .admin-button { margin-top: var(--space-2); }
 fieldset.admin-field label { display: flex; align-items: center; min-height: 32px; }
 /* Tick boxes in a form of boxes side by side (a promo code's sports) take a line of their own, so the boxes beside them stay level. */
 .admin-inline-form > fieldset.admin-field { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; column-gap: var(--space-5); }
@@ -323,4 +325,13 @@ fieldset.admin-field label { display: flex; align-items: center; min-height: 32p
   /* Paper can't scroll sideways: the lessons table fits the page. */
   .admin-evidence-lessons { min-width: 0; }
   .admin-message { break-inside: avoid; }
+}
+
+/* A computer's own contrast colours take every fill away (web.css): the page that is open wears its "selected"
+   colours, and the main button has an edge. */
+@media (forced-colors: active) {
+  .admin-nav a.is-current, .admin-tabs a.is-current { forced-color-adjust: none; background: Highlight; border-color: Highlight; color: HighlightText; }
+  .admin-tabs a:not(.is-current) { border-bottom: 0; }
+  .admin-button { border: 1px solid; }
+  .admin-button:disabled { border-color: GrayText; color: GrayText; }
 }

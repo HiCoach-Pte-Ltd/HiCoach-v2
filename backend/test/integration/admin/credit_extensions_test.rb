@@ -55,8 +55,10 @@ class AdminCreditExtensionsTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_student_path(lisa, anchor: "money")
     assert_equal "Write why the credit is extended.", flash[:alert]
 
-    extend_it("not a date")
-    assert_equal "Pick the new last day.", flash[:alert]
+    [ "not a date", "9" * 200 ].each do |typed|
+      extend_it(typed)
+      assert_equal "Pick the new last day.", flash[:alert]
+    end
 
     extend_it("2028-01-01")
     assert_equal "Pick a day no later than Sun 12 Dec 2027.", flash[:alert]

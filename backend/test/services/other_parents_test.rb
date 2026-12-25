@@ -59,7 +59,7 @@ class OtherParentsTest < ActiveSupport::TestCase
 
   test "Tom asked to move it, or cancelled it himself: nothing twice" do
     request = Reschedules::Ask.new(tom, dec_19, times: [ t("2026-12-13 09:00") ], now: now).call
-    assert_equal([ "Lesson moved" ], told { Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: now).call }.map(&:first))
+    assert_equal([ "Lesson moved to Sun 13 Dec" ], told { Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: now).call }.map(&:first))
     assert_empty(told { Lessons::CancelByStudent.new(tom, dec_19.reload, scope: "this_lesson", now: now).call })
   end
 

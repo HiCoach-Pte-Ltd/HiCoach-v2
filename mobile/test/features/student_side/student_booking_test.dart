@@ -890,27 +890,33 @@ void main() {
       expect(find.text(_held), findsNothing);
     });
 
-    testPhone("the coach's weather rule stands under the money line, a class's "
-        'once the server says so', (t) async {
+    testPhone('a coach who counts the whole lesson: their weather rule stands '
+        "under the money line, a class's once the server says so; no other "
+        'coach has it', (t) async {
+      const lesson =
+          'If weather stops a lesson once it has started, the whole lesson '
+          'counts as played, so no credit comes back.';
       const aClass =
-          'If weather stops a class, you pay for the time played, rounded up to '
-          'the next 15 minutes.';
-      final lesson = _example('booking_details')['weather_line'] as String;
+          'If weather stops a class once it has started, the whole class '
+          'counts as played, so the price stays the same.';
+      String? said;
       await _book(
         t,
         _app(
-          reply: (o) =>
-              o.path == '$_booking/details' &&
-                  o.queryParameters['repeat'] == 'true'
-              ? jsonReply(200, _details()..['weather_line'] = aClass)
+          reply: (o) => o.path == '$_booking/details'
+              ? jsonReply(200, _details()..['weather_line'] = said)
               : null,
         ),
       );
       await _toDetails(t);
+      expect(find.textContaining('If weather'), findsNothing);
+      said = lesson;
+      await _tapText(t, 'Repeat every week');
       expect(
         t.getTopLeft(find.text(lesson)).dy,
         greaterThan(t.getTopLeft(find.text(_held)).dy),
       );
+      said = aClass;
       await _tapText(t, 'Repeat every week');
       expect(find.text(aClass), findsOneWidget);
       expect(find.text(lesson), findsNothing);

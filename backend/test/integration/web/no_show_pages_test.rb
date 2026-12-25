@@ -57,6 +57,18 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
     assert_equal "withdrawn", lesson.no_show_report.status
   end
 
+  test "a lesson that ends near midnight can be reported: Daniel has an hour after its end to answer" do
+    lesson.update!(starts_at: t("2026-12-12 22:30"), ends_at: t("2026-12-12 23:30"))
+    as_lisa("2026-12-12 22:45") do
+      get "#{lesson_path}/no-show"
+      assert_response :ok
+      assert_includes response.body, "can answer until Sun 13 Dec, 12:30 am. If Daniel agrees"
+      post "#{lesson_path}/no-show"
+      follow_redirect!
+      assert_includes response.body, "Daniel can answer until Sun 13 Dec, 12:30 am."
+    end
+  end
+
   test "after the lesson's end the button says Daniel did come" do
     NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
     as_lisa("2026-12-12 12:30") { get lesson_path }

@@ -37,22 +37,15 @@ module Weather
     "Time played rounds up to the next #{step_minutes} minutes."
   end
 
-  # The same for the student or parent, before they book (spec, "Weather"). what: "the lesson", "a lesson" or "a class". A
-  # stopped lesson gives credit for the rest; a class gives none, so less is paid for it. pays: "Lisa pays"
-  # to the parent who doesn't.
-  def self.booking_line(step_minutes, what, pays: "you pay")
-    noun = what.split.last
-    # Stopped before it starts, none of it counts, also by the whole-lesson rule.
-    if step_minutes == WeatherReport::WHOLE_LESSON
-      outcome = noun == "class" ? "the price stays the same" : "no credit comes back"
-      return "If weather stops #{what} once it has started, the whole #{noun} counts as played, so #{outcome}."
-    end
+  # For the student or parent before they book (Decided, Joshua, 25 Dec 2026, M264): only where the coach counts the
+  # whole lesson, nil otherwise. what: "the lesson", "a lesson" or "a class". Stopped before it starts, none of it
+  # counts, also by this rule. A class gives no credit back: less is paid for one that is cut short.
+  def self.booking_line(step_minutes, what)
+    return unless step_minutes == WeatherReport::WHOLE_LESSON
 
-    step = step_minutes == 60 ? "hour" : "#{step_minutes} minutes"
-    rule = if noun == "class" then "#{pays} for the time played, rounded up to the next #{step}"
-    else "time played rounds up to the next #{step} and the rest comes back as credit"
-    end
-    "If weather stops #{what}, #{rule}."
+    noun = what.split.last
+    outcome = noun == "class" ? "the price stays the same" : "no credit comes back"
+    "If weather stops #{what} once it has started, the whole #{noun} counts as played, so #{outcome}."
   end
 
   # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report. A

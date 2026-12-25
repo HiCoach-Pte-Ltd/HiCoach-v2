@@ -370,6 +370,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(%w[RFI EXPIRED])
       CardRefundsJob.perform_now
       get "/admin/disputes"
+      assert_match(/\AEnd the bank's enquiry about [^?]+'s S\$80\? .* HiCoach can lose it\. It can't be undone\.\z/, css_select("form[action$='end_enquiry']").sole["data-ask"])
       end_it = ->(note) { post css_select("form[action$='end_enquiry']").first["action"], params: { note: note }; follow_redirect! }
       money = -> { [ CoachEarning.sum(:amount_cents), CreditBatch.count, @airwallex.refunds.size ] }
       before = money.call
@@ -705,6 +706,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       refund_in_web_app(4000)
       get "/admin/disputes/#{CardDispute.sole.id}/refunds"
       assert_select ".admin-hint", /S\$40 is recorded already\./
+      assert_match(/\ARecord what you ticked as refunded to [^?]+ for the bank's enquiry about S\$80\? What comes off [^.]+'s wallet is on this page\. It can't be undone\.\z/,
+                   css_select("form[action$='record_refund']").sole["data-ask"])
       record_refund
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
       assert_equal fee, hicoach_keeps(@airwallex)

@@ -128,9 +128,11 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
 
   test "a new rate refuses a start too soon, a class that isn't the coach's and an unknown way to apply it" do
     at_sample_time do
-      change_rate(9000, applies_to: "all_series", starts_on: "2026-12-26")
-      assert_response :unprocessable_entity
-      assert_equal [ "rise_date", "Pick a start from Sun 27 Dec, at least 14 days after your students are told." ], [ error_code, error_message ]
+      [ "2026-12-26", "9" * 200 ].each do |day|
+        change_rate(9000, applies_to: "all_series", starts_on: day)
+        assert_response :unprocessable_entity
+        assert_equal [ "rise_date", "Pick a start from Sun 27 Dec, at least 14 days after your students are told." ], [ error_code, error_message ]
+      end
 
       change_rate(9000, applies_to: "some_series", series_ids: [ recurring_series(:sarah_koh_wednesdays).id ])
       assert_equal [ 422, "price_series" ], [ response.status, error_code ]

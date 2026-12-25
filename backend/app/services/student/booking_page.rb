@@ -229,7 +229,8 @@ module Student
         ("Rescheduling is always free, if #{coach_first_name} accepts the new time." if Reschedules::Ask.taken_by?(@coach)), weather_line ].compact
     end
 
-    # The coach's weather rule, which a lesson or class keeps as it was when it was booked.
+    # The coach's weather rule where they count the whole lesson, which a lesson or class keeps as it was when it was
+    # booked; nil for every other coach.
     def weather_line(noun = "lesson") = Weather.booking_line(@coach.weather_step_minutes, "a #{noun}")
 
     # Whether a student can start a group class with the coach (spec, "A student starts a class"): the coach

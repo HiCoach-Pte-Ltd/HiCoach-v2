@@ -380,6 +380,45 @@ void main() {
     expect(pie, findsOneWidget);
   });
 
+  testPhone('a long name takes a second line, in the bars and in the pie', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    const long = 'Muhammad Hafizuddin bin Abdul Rahman Al-Khatib';
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List)[1] as Map)['name'] = long;
+    await open(t, earningsApp(page: page));
+    void takesTwoLines() => expect(
+      t.getSize(find.text(long)).height,
+      2 * t.getSize(find.text('Lisa Moh')).height,
+    );
+    takesTwoLines();
+    await tap(t, find.text('Pie'));
+    takesTwoLines();
+  });
+
+  testPhone('two of one name say when their last lesson was, in the bars and '
+      'in the pie', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List).first as Map)['note'] = 'Last lesson Sat 5 Dec';
+    await open(t, earningsApp(page: page));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+    await tap(t, find.text('Pie'));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+  });
+
+  testPhone('the pie draws for a name that starts with an emoji', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List)[0] as Map)['name'] = '🎾 Kai';
+    await open(t, earningsApp(page: page));
+    await tap(t, find.text('Pie'));
+    expect(t.takeException(), isNull);
+    expect(find.text('🎾 Kai'), findsOneWidget);
+  });
+
   testPhone('a coach with nothing earned', (t) async {
     await open(t, earningsApp(page: nothingYet()));
     expect(find.text('No earnings yet'), findsOneWidget);

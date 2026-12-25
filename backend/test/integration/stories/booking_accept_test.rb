@@ -92,9 +92,9 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
 
         # 2. Daniel is told: a phone notice, the notice in his list, and the request in his coach app.
         travel_to(t("2026-12-12 08:50")) do
-          assert_equal [ [ "Booking request", "Lisa Moh asked for a lesson for Chloe on Wed 16 Dec, 9:00 am.", "/schedule?show=requests" ] ],
+          assert_equal [ [ "Booking request", "Lisa asked for a lesson for Chloe on Wed 16 Dec, 9:00 am.", "/schedule?show=requests" ] ],
                        pushed(push, users(:daniel))
-          assert_equal [ [ "Booking request", "Lisa Moh asked for a lesson for Chloe on Wed 16 Dec, 9:00 am.", "coach" ] ], notices(daniel_headers)
+          assert_equal [ [ "Booking request", "Lisa asked for a lesson for Chloe on Wed 16 Dec, 9:00 am.", "coach" ] ], notices(daniel_headers)
 
           get "/api/v1/coach/requests", headers: daniel_headers
           assert_response :ok

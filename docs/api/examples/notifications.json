@@ -5,7 +5,7 @@
       "recorded_at": "2026-12-12T08:40:00+08:00",
       "when": "8:40 am",
       "title": "Booking request",
-      "body": "Priya Lim asked for a lesson on Sun 13 Dec, 8:00 am.",
+      "body": "Priya asked for a lesson on Sun 13 Dec, 8:00 am.",
       "address": "/schedule?show=requests",
       "side": "coach",
       "read": false

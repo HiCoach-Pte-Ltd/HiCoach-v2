@@ -32,7 +32,8 @@ module Admin
     # What it may have, and what becomes of it: closing ends it, or it goes with the account's own record.
     LEFT = %w[allowlisted_jwts.user_id push_devices.user_id push_messages.user_id notifications.user_id reminders.user_id security_events.user_id
               apple_links.user_id payment_cards.user_id favourites.user_id calendar_connections.user_id calendar_busy_blocks.user_id
-              account_switches.user_id group_class_hidings.learner_id learners.user_id account_joins.first_id account_joins.second_id].freeze
+              account_switches.user_id group_class_hidings.learner_id learners.user_id account_joins.first_id account_joins.second_id
+              route_request_shares.user_id].freeze
 
     def self.start!(first, email:, by:, now:)
       approver!(by)

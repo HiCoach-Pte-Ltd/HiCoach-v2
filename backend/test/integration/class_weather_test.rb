@@ -114,6 +114,9 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     sign_in_approver
     get admin_disagreements_path
     assert_select "form[action=?]", admin_class_weather_answers_path, count: 2
+    css_select("form[action='#{admin_class_weather_answers_path}']").pluck("data-ask").each do |question|
+      assert_match(/\ADaniel Reyes says .*the class on Wed 16 Dec 2026, 8:00 am .* It can't be undone\.\z/, question)
+    end
     post admin_class_weather_answers_path, params: { place_id: place.id, rained: "no" }
     follow_redirect!
     assert_select ".admin-flash", text: /is marked as played\. Its students are charged within 5 minutes\./

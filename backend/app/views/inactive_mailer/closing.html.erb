@@ -4,4 +4,7 @@
     <p style="margin: 0 0 16px;"><%= line %></p>
   <% end %>
   <p style="margin: 0 0 16px;"><%= link_to @url, @url, style: "color: #0B1311;" %></p>
+  <% @after.each do |line| %>
+    <p style="margin: 0 0 16px;"><%= line %></p>
+  <% end %>
 </div>

@@ -26,6 +26,8 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
   end
   teardown { Payments.gateway = nil }
 
+  CANCELLED = "This cancelled 11 upcoming lessons, ended 3 weekly lessons, and closed 3 requests or lesson links still waiting for an answer.".freeze
+
   test "signed out, removing asks to sign in and changes nothing" do
     post path, params: { reason: "Gone" }
     assert_redirected_to admin_sign_in_path
@@ -49,6 +51,18 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_empty CardRefund.all
   end
 
+  test "a lesson booked after the page was opened: nobody is removed, and the answer says what is booked now" do
+    sign_in_approver
+    get admin_coach_path(coach)
+    older = css_select("section#removal input[name=booked]").sole["value"]
+    create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 16:00"), ends_at: t("2026-12-15 17:00"))
+    post path, params: { reason: "Stopped answering students", booked: older }
+    assert_equal "Nothing was done: more is booked than when you opened this page. This cancels 12 upcoming lessons, ends 3 weekly lessons, and closes 3 requests or lesson links " \
+                 "still waiting for an answer. Nothing is charged. Check it below, then press again.", flash[:alert]
+    assert_nil coach.reload.removed_at
+    assert_not Identity::Access.refused?(coach.user)
+  end
+
   test "an approver removes Daniel: the account is off, Sarah's money goes back once, and the page says where it stands" do
     sam = sign_in_approver
     get admin_coach_path(coach)
@@ -64,7 +78,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
 
     perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Stopped answering students" } }
     assert_redirected_to admin_coach_path(coach, anchor: "removal")
-    assert_equal "Daniel Reyes is removed. S$915.12 is going back to 1 student.", flash[:notice]
+    assert_equal "Daniel Reyes is removed. #{CANCELLED} S$915.12 is going back to 1 student.", flash[:notice]
     assert Identity::Access.refused?(coach.user.reload)
     assert_equal [ [ @purchase.intent_id, 91_512 ] ], @fake.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
     assert_equal [ [ "removed", sam, "Stopped answering students" ] ],
@@ -119,7 +133,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     sign_in_approver
     CardDispute.create!(package_purchase: @purchase, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 95_500, opened_at: Time.current)
     post path, params: { reason: "Left" }
-    assert_equal "Daniel Reyes is removed. S$915.12 is going back to 1 student. S$915.12 of it isn't sent yet, because of a dispute with the bank: see below.",
+    assert_equal "Daniel Reyes is removed. #{CANCELLED} S$915.12 is going back to 1 student. S$915.12 of it isn't sent yet, because of a dispute with the bank: see below.",
                  flash[:notice]
   end
 
@@ -132,7 +146,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_includes page.squish, wait
 
     post path, params: { reason: "Left" }
-    assert_equal "Daniel Reyes is removed. S$915.12 is due to 1 student. #{wait}", flash[:notice]
+    assert_equal "Daniel Reyes is removed. #{CANCELLED} S$915.12 is due to 1 student. #{wait}", flash[:notice]
     # Airwallex can still make it: whoever paid Sarah by bank transfer now would have paid twice.
     assert_equal "starting", CardRefund.sole.status
     [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|

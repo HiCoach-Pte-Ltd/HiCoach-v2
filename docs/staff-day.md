@@ -3,7 +3,7 @@
 For whoever answers WhatsApp on 9737 5966. Keep this page open. It has three parts: [the morning](#1-the-morning),
 [what people ask](#2-what-people-ask) and [what you never do](#3-what-you-never-do).
 
-Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 30 questions.
+Two other pages hold the rest. [The answers to paste](support/answers.md) has a first reply for 35 questions.
 [The staff handbook](staff-handbook.md) has every job in the panel, step by step. When a page in the panel says something else than
 this one, the panel is right: tell Joshua.
 
@@ -87,6 +87,11 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 | [I get no notifications](#i-get-no-notifications) | You |
 | [Delete my account](#delete-my-account) | You |
 | [Somebody behaved badly](#somebody-behaved-badly) | You, or Joshua at once |
+| [My bank account in the app is wrong (a coach)](support/answers.md#31-my-bank-account-in-the-app-is-wrong) | You, Joshua if money went to it |
+| [Can you verify me? (a coach)](support/answers.md#32-can-you-verify-me) | You |
+| [My lesson is at the wrong time](support/answers.md#33-my-lesson-is-at-the-wrong-time) | You, Joshua if the old app had another time |
+| [I get no emails](support/answers.md#34-i-get-no-emails-from-hicoach) | You, Joshua if several people say so |
+| [I asked my bank for my money back](support/answers.md#35-i-asked-my-bank-for-my-money-back) | You, and Joshua the same day |
 
 ### I didn't get my code
 
@@ -158,9 +163,12 @@ they tried every email: some old accounts didn't move. Send him the emails.
 | The lessons are there | "I can see your lessons. The next one is on [day and time] with [coach]. Please open Lessons. Past ones are under History." |
 | Weekly lessons, but only for 4 weeks | "Weekly lessons are booked 4 weeks ahead. Later ones appear week by week." |
 | The parent's name, not the child's | "The old app had no children, so old lessons carry your name. For new ones, add your child under Account, 'Your children'." |
+| "Not paid in the old app" beside a lesson | The old app has no payment for it. HiCoach doesn't ask for the money, and they can book. Don't bring it up. Do they ask? "Thank you. I'm asking about it and will write to you again." |
 | Nothing | See [My account is empty](#my-account-is-empty). |
 
-**To Joshua:** one lesson is missing and the others are there. Send him the coach, the day and the time.
+**A coach writes this?** Their page has no list of lessons. Press "Their lessons" at the top of it: the lesson that was made last is first.
+
+**To Joshua:** one lesson is missing and the others are there, or they ask about "Not paid in the old app". Send him the coach, the day and the time.
 
 ### My credit is gone
 
@@ -173,6 +181,7 @@ with what became of the hours. The days are under **Upcoming lessons** and **Pas
 | Hours left, with a last day | "You have [hours] left with [coach], until [last day]. You see it on Home, under your coach's name." |
 | "10 h package" with only 3 h left | "[Hours left] are left. The other hours paid for your lessons, or are kept for the ones you've booked: [days]." The lessons say "1 h of credit". |
 | "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." Leave the second sentence out when "Last day" is over: that hour doesn't come back when the student cancels. When the coach cancels or doesn't come, it does, for 4 weeks. |
+| The same, "Moved from the old app", and they say that they booked those lessons on a card | "Your credit from the old app pays for these lessons now, so your card isn't charged for the hours it covers." |
 | "1 h used by lessons" | "Your credit paid for these lessons: [days]." |
 | "2 h ended, not used" | "Your credit with [coach] could be used until [last day], so it has ended." |
 | "taken when their bank took the payment back" | "Your bank has taken back the payment for this package, so its unused hours can't be booked." |
@@ -295,6 +304,8 @@ place": [section 13](staff-handbook.md#13-a-lesson-must-be-moved-for-them). Both
 |---|---|
 | "Didn't go through: not taken", and nothing under Owed | "Nothing was taken. Please ask your bank, or use another card under Account, 'Your card'." |
 | The same, and an amount under **Owed** | "Your card didn't pay for your lesson on [day]. Please open Home, tap 'See what's owed', and use a card that works. You can book again after that." |
+| "Didn't go through: not taken" for a lesson more than a day away that still says "Confirmed" (in the first 2 weeks, with a card from the old app) | "Your card was declined for your lesson on [day]. Please add another card under Account, 'Your card', at least 24 hours before the lesson, or it is cancelled. With some coaches it must be earlier: our email about it says by when." |
+| The same, for a lesson that came over from the old app and starts in the first 2 days after the move | "Your card was declined for your lesson on [day]. The lesson goes ahead. Please add another card under Account, 'Your card', to pay for it." |
 | "Waiting for the bank's approval, not taken" | "Your bank wants you to approve this payment. Please open the lesson in HiCoach and follow what it says." |
 
 Don't pass on the words after "Airwallex says". Their bank explains it. **To an approver:** they want to pay in another way.
@@ -320,7 +331,12 @@ Don't pass on the words after "Airwallex says". Their bank explains it. **To an 
 **Look:** **Payments** on their page. "What for" names each lesson, class or package.
 **First reply:** [answer 17](support/answers.md#17-why-was-i-charged).
 
-**Paste:** "This is your [lesson on day, or package] with [coach], paid with your card ending [last 4 digits]."
+| The panel shows | Paste |
+|---|---|
+| "Taken" | "This is your [lesson on day, or package] with [coach], paid with your card ending [last 4 digits]." |
+| "Held, not taken", for a lesson | "Nothing was taken. S$[amount] is held on your card for your lesson on [day]. It is taken when the lesson ends, and let go if you cancel in time." |
+
+HiCoach holds the money from 6 days before a lesson. On the first day after the move it does so for many people at once.
 
 **Was it before the move?** The old app took it, and the panel never shows that. **Paste:** "That day was before the new app, so I can't see that payment here. I'm asking about it and will write to you again."
 Send Joshua the day, the amount and the last 4 digits: he looks in Stripe.
@@ -388,7 +404,8 @@ A coach. **Look:** **Earnings** on their page on **Coaches**: "Available to with
 | Only "Pending" | "This money becomes available 48 hours after each lesson ends." |
 | "To be paid on Sun [day]" | "It is paid on Sunday, [day]." |
 | "On its way to your bank" | "It is on its way. Your bank can take some days." |
-| "Couldn't be paid: check your bank account" | "Your bank didn't take the payout. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
+| "On its way to your [bank] account ending [digits]" | "This one was sent before you changed your bank account, so it goes to the old one. The next one goes to the new account." |
+| "Couldn't be paid: check your bank account" | "Your bank didn't take the withdrawal. Your money is safe. Please check your bank account in Settings, 'Bank account'." |
 | "Couldn't be paid. HiCoach will send it again, to your new bank account" | "Thank you for changing your bank account. We'll send it again, to the new one." With a day behind it: "... to the new one, on Sunday, [day]." |
 | "Waiting for HiCoach's approval", or "On hold while HiCoach checks it" | "Thank you. I'm asking about it and will write to you again." |
 
@@ -402,10 +419,11 @@ A coach. **Look:** one of the lessons they mean, on **Lessons**, **Money**.
 | The panel shows | Paste |
 |---|---|
 | "Paid with credit: 1 h, from the old app" | "This lesson was paid with credit from the old app. That credit adds nothing to the new wallet." |
+| "Paid in the old app" | "This lesson was paid in the old app, so it adds nothing to the new wallet." |
 | "Owed" | "The student's card didn't pay for this lesson yet. It is added to your wallet once they have paid." |
 | "Coach's earning" with an amount | "This lesson added [amount] to your wallet, after HiCoach's fee." |
 
-**To Joshua:** a coach who says that the old app never paid them for those hours. Don't argue and don't promise.
+**To Joshua:** a coach who says that the old app never paid them for those hours, or for a lesson that says "Paid in the old app". Don't argue and don't promise.
 
 ### Students can't find me
 

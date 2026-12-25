@@ -94,7 +94,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     mails = emails(to: coach.user) { Payments::HoldFailed.new(lesson, now: Time.current).call }
 
     assert_equal [ "Marcus Tan's lesson on Mon 14 Dec is cancelled" ], mails.map(&:subject)
-    assert_equal "Hi Daniel, Marcus has no card saved, so the lesson with Marcus Tan on Mon 14 Dec, 10:00 am is cancelled. Nothing was charged.",
+    assert_equal "Hi Daniel, Marcus has no card saved, so the lesson with Marcus on Mon 14 Dec, 10:00 am is cancelled. Nothing was charged.",
                  words(mails.first)[/\AHi.*?charged\./]
     assert_not_includes mails.first.html_part.body.to_s, "<a href=\"\""
     to_marcus = ActionMailer::Base.deliveries.select { _1.to == [ users(:marcus).email ] }
@@ -314,7 +314,23 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     make_class("2026-12-15")
     holiday("2026-12-14", "2026-12-15")
     Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-14"), now: Time.current).call
-    assert_includes words(emails { perform_enqueued_jobs(only: SendEmailJob) }.sole), "Beginners' clinic is cancelled on Tue 15 Dec, 8:00 am."
+    mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.sole
+    assert_equal "A class with Daniel is cancelled", mail.subject
+    assert_includes words(mail), "Beginners' clinic is cancelled on Tue 15 Dec, 8:00 am."
+  end
+
+  test "a holiday taken away, and a lesson that was back on cancelled before the email left: it counts only what is on" do
+    emails { holiday("2026-12-14", "2026-12-22") }
+    travel 1.minute
+    change_holiday
+    first, second = Lesson.where(payer: ravi, status: "confirmed", starts_at: t("2026-12-14 00:00")..t("2026-12-22 00:00")).order(:starts_at).to_a
+    cancel(second)
+    mail = emails { perform_enqueued_jobs(only: SendEmailJob) }.find { _1.subject.include?("holiday is off") }
+    assert_includes words(mail), "Your lesson on Mon 14 Dec, 7:00 pm is back on. Your 1 h of credit pays for it."
+
+    notice = Notification.find_by!(user: ravi, kind: "coach_holiday_removed")
+    cancel(first)
+    assert_nil Emails::Cancelled.message([ notice ]), "none of them is on"
   end
 
   test "a holiday that takes none of someone's lessons, and weeks skipped for another reason, send nothing" do

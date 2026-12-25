@@ -32,6 +32,41 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_equal "HiCoach is open already.", flash[:alert]
   end
 
+  test "a page from before a colleague closed, changed or opened HiCoach changes nothing, and says how it is now" do
+    travel_to t("2026-12-14 12:00")
+    sign_in_approver
+    get "/admin/pauses"
+    older = css_select("form.admin-stack-form").sole["action"]
+    post older, params: { reason: "Wrong amounts", cards_stopped: "1", let_in: "lisa@example.com" }
+    standing = Pause.standing.sole
+
+    sign_in_approver("kim@hicoach.app", name: "Kim Staff")
+    post older, params: { reason: "Something is wrong" }
+    follow_redirect!
+    now = "Nothing was done: Sam Staff changed this on Mon 14 Dec 2026, 12:00 pm, after you opened it. HiCoach is closed now. What is shut: Anything new, card holds and charges."
+    assert_select "[data-refused]", text: now
+    assert_equal standing, Pause.standing.sole
+    assert_select "input[name=cards_stopped][checked]"
+    assert_select "textarea[name=reason]", "Wrong amounts"
+    # The form now is another one for the page's script, which puts back what was typed in the same form.
+    form, open = css_select("form.admin-stack-form").sole["action"], css_select("form.button_to[action='/admin/pauses/standing'] input[name=seen]").sole["value"]
+    assert_not_equal older, form
+
+    travel_to t("2026-12-14 12:05")
+    post form, params: { reason: "Wrong amounts", cards_stopped: "1", sign_in_shut: "1" }
+    delete "/admin/pauses/standing", params: { seen: open }
+    assert_match(/Kim Staff changed this on Mon 14 Dec 2026, 12:05 pm.* What is shut: Anything new, signing in, card holds and charges\.\z/, flash[:alert])
+    assert Paused.cards_stopped?
+
+    get "/admin/pauses"
+    form = css_select("form.admin-stack-form").sole["action"]
+    delete "/admin/pauses/standing", params: { seen: Pause.standing.sole.id }
+    assert_not Paused.on?
+    post form, params: { reason: "Wrong amounts" }
+    assert_equal "Nothing was done: Kim Staff changed this on Mon 14 Dec 2026, 12:05 pm, after you opened it. HiCoach is open now.", flash[:alert]
+    assert_not Paused.on?
+  end
+
   test "an email no account has is named and still let in" do
     sam = sign_in_approver
     users(:james_wu).update!(closed_at: Time.current)

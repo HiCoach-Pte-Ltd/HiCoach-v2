@@ -14,13 +14,11 @@ class WeatherTest < ActiveSupport::TestCase
     assert_equal 90, Weather.played_minutes(l, stopped_at: t("2026-12-12 14:25"), step_minutes: 60)
   end
 
-  test "what a student reads of the coach's rule before booking, for a lesson and for a class, as the sums are done" do
-    assert_equal "If weather stops the lesson, time played rounds up to the next 20 minutes and the rest comes back as credit.", Weather.booking_line(20, "the lesson")
-    assert_equal "If weather stops a lesson, time played rounds up to the next hour and the rest comes back as credit.", Weather.booking_line(60, "a lesson")
-    assert_equal "If weather stops a class, you pay for the time played, rounded up to the next 30 minutes.", Weather.booking_line(30, "a class")
+  test "before booking, a student reads the coach's rule only where the whole lesson counts, for a lesson and for a class" do
     whole = WeatherReport::WHOLE_LESSON
     assert_equal "If weather stops the lesson once it has started, the whole lesson counts as played, so no credit comes back.", Weather.booking_line(whole, "the lesson")
-    assert_equal "If weather stops the class once it has started, the whole class counts as played, so the price stays the same.", Weather.booking_line(whole, "the class")
+    assert_equal "If weather stops a class once it has started, the whole class counts as played, so the price stays the same.", Weather.booking_line(whole, "a class")
+    [ 15, 20, 30, 60 ].each { |step| assert_nil Weather.booking_line(step, "a lesson"), step }
   end
 
   test "with the whole-lesson choice any stop counts the whole lesson, and every time can still be reported" do

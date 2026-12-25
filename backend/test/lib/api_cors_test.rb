@@ -42,6 +42,13 @@ class ApiCorsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a listed origin may read the time on an answer, for a computer whose clock is wrong" do
+    with_origins(ORIGIN) do
+      assert_equal "Date", call[1]["access-control-expose-headers"]
+      assert_nil call(origin: "https://evil.example")[1]["access-control-expose-headers"]
+    end
+  end
+
   test "the preflight of a listed origin allows the methods and the Authorization header" do
     with_origins(ORIGIN) do
       status, headers, = call(method: "OPTIONS", preflight: true)

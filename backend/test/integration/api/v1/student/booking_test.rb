@@ -473,8 +473,10 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000, "3" => 5000 })
     assert_equal "A group class needs a place, so your friends know where to go.", ask.dig("place", "class_hint")
 
-    assert_equal "If weather stops a lesson, time played rounds up to the next 15 minutes and the rest comes back as credit.", ask["weather_line"]
+    assert_nil ask["weather_line"]
+    assert_nil ask("/details", params: { times: [ WEDNESDAY ] }).fetch("weather_line")
     daniel.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    assert_equal "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back.", ask["weather_line"]
     assert_equal "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back.", ask("/details", params: { times: [ WEDNESDAY ] })["weather_line"]
 
     details = ask("/details", params: { times: [ WEDNESDAY ], class_size: "3" })
