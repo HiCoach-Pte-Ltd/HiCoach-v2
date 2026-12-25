@@ -73,6 +73,9 @@
         <% end %>
         <p class="web-money"><%= @page.card_line %></p>
         <a class="web-button<%= " web-button-secondary" if @page.paynow? %>" href="<%= @page.card_page %>"><%= PackageLinks::Page::ADD_CARD_BUTTON %></a>
+        <% if @asking %>
+          <a class="web-keep" href="<%= page_with(@page.promo_code, auto_renew: @auto_renew) %>"><%= Payments::PageBand::NOT_NOW %></a>
+        <% end %>
       </div>
     <% else %>
       <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>

@@ -53,15 +53,15 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
    you" have none. The number is what is to be sent now, with what somebody held back, and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
    and [section 3](#3-a-payout-failed)).
-4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
+4. **Disagreements**: first the refunds that didn't go through, then what is to be decided, and coaches to ask about the weather
    ([section 5](#5-the-two-disagree-about-a-lesson)).
 5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
 6. **Chats**, "Not answering", with time left: students who wait for a coach's reply. It never has a number ([section 18](#18-the-other-pages)).
 
-Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, disagreements, refunds that didn't go through,
-payouts to approve and Unpaid, when there are any (not a dispute that says "Too late"). A dispute with an "Answer by" day is also emailed within about 15 minutes.
+Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, refunds of an enquiry to record, disagreements, refunds that can be sent now or didn't go through,
+classes where a coach must be asked about the weather, payouts to approve and Unpaid, when there are any (not a dispute that says "Too late"). A dispute with an "Answer by" day is also emailed within about 15 minutes.
 
-A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Three kinds stay, whatever you did: the old
+A case leaves the number once it is dealt with, a dispute once Airwallex has your answer, and an enquiry you accepted once its refund is recorded. Three kinds stay, whatever you did: the old
 app's lessons under "To give back by hand" for 14 days, a lesson that HiCoach paid the coach for until the student pays too, and a dispute
 that says "Too late" until the bank decides.
 
@@ -407,7 +407,7 @@ package, the unused hours are taken from the student, and they owe HiCoach for t
 was paid in one payment, nothing is taken and the coach is still paid: wait until the dispute is over, then tell Joshua. The page
 follows Airwallex by itself.
 
-**"Isn't sent yet: look here again in 10 minutes."** HiCoach gave money back just before the bank took the payment. Settle nothing
+**"… that HiCoach gave back isn't sent yet: look here again in 10 minutes"** HiCoach gave money back just before the bank took the payment. Settle nothing
 yet: the page says soon whether that money left.
 
 **You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
@@ -415,8 +415,9 @@ refund the student, so look there, and refund it there if it isn't done. Once Ai
 approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
 those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
 again: tell Joshua. A package or a month of a weekly class has no button: tell Joshua. If the money was taken before the
-lesson, record the refund after the lesson. A removed coach isn't paid what is left until you record the refund, or press
-**No refund was made** after you have looked in Airwallex.
+lesson, record the refund after the lesson. Until you record the refund, or press **No refund was made** after you have
+looked in Airwallex, it counts in the number beside **Disputes**, and a removed coach isn't paid what is left.
+If the coach is removed after you pressed it, look in Airwallex and press it again.
 
 **"This money paid for nothing."** The disputed money is on **Unpaid** as well. Answer the bank by its day all the same. Don't
 give the money back while the dispute is open, or the student can get it twice: **Unpaid** has no "Settled" button for it until the dispute is over, and says so. An
@@ -478,6 +479,9 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
 | "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow." | Five codes were asked for. You can't lift this. |
 | The code isn't accepted | Only the newest code works, for 15 minutes, and 5 wrong tries end it. Ask for a new one. |
+| "HiCoach is closed for a short while. You can sign in again once it is open." | Staff closed HiCoach: see **Close HiCoach** in [section 18](#18-the-other-pages). They try again once it is open. |
+| "This becomes a parent's account" | The old app says that they are under 18, so a parent takes the account over at the first sign-in: with the parent's own email, the code sent to it, their name and a new password. The parent signs in with that from then on, and nothing of the child's opens the account any more. An email that already has a HiCoach account is refused: the parent uses another one. Is the birth date in the old app wrong, and are they 18 or over? Press "They are 18 or over" on their page. The Staff page keeps who pressed it. |
+| It worked before, and now neither their password nor Google or Apple does | "A parent took the account over" under **Sign-ins** says why, and the page then has the parent's name and email. The parent signs in. |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.
@@ -582,7 +586,7 @@ the code and its limit with Joshua first.
    them there is no limit to how many lessons.
 3. Save it, then try it on a coach's page before you share it.
 
-It works on lessons booked from a coach's page, once for each login. It doesn't work on packages, lesson links or
+It works on lessons booked from a coach's page, once for each login. It counts as used also when the lesson was cancelled and its money came back as credit. It doesn't work on packages, lesson links or
 group classes.
 
 **To end it,** press "Stop". Nobody new can use it. Lessons already booked with it keep the discount.
@@ -680,7 +684,7 @@ on **Students** first, with the email they used in the old app.
 
 Without a card, a lesson to pay by card is cancelled 24 hours before it starts, or earlier with a coach whose free
 cancelling ends earlier, and nothing is charged. A lesson that starts within 48 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
-They get an email about it, and another each day.
+They get an email about it from 6 days before, and another each day. So does anybody else without a card, also for a place in a class: that is given up at the same times, or at 7 pm the evening before if that is earlier.
 
 **"Where is my credit?"**
 

@@ -58,8 +58,8 @@ and something serious is wrong".
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 6). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
   something in the next 12 hours rings in the night. So start them at once, at any hour.
-- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
-  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with no card to pay for it: the
+  student then owes it. A class that should have been cancelled waits on the **Unpaid** page until staff ask the coach whether it was held (`cutover.md`, "The jobs off for longer").
 
 ## The data is gone or wrong, and HiCoach must go back to an earlier time
 
@@ -156,8 +156,10 @@ card in the lost hours isn't sent again: the page says how much already went bac
 To put such a lesson right before it is charged: ask the coach to cancel it with the reason **I'm not able to make it**. The student then pays nothing. ("The student asked to cancel" would
 charge a late one.) Less than 24 hours before the lesson the coach gets a penalty point for it: take it away on the coach's page in the admin panel.
 
-**Not decided yet:** Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). Recommended: HiCoach pays it, neither the student nor
-the coach.
+Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). HiCoach pays it, neither the student nor
+the coach (M223, your answer of 24 Dec).
+
+A coach gave a lesson that was booked in the lost hours? The student gets the money back, and HiCoach pays the coach by hand, once they say that they gave it (Q70, the same day).
 
 ## The site or the database is down
 
