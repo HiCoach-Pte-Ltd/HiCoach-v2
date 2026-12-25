@@ -455,6 +455,40 @@ void main() {
       });
     });
 
+    testPhone('Accept with no place asks for one; once it is picked, that line '
+        'is gone', (t) async {
+      const line = 'Pick the place from the suggestions.';
+      await _open(
+        t,
+        _app(
+          reply: (o) =>
+              placesReply(o) ??
+              switch ((o.method, o.path)) {
+                ('GET', _path) => jsonReply(200, _asking(search: true)),
+                ('POST', '$_path/place') => jsonReply(200, {
+                  'lesson_link': _asking(search: true, picked: true),
+                }),
+                ('POST', '$_path/accept') => jsonReply(422, {
+                  'error': {
+                    'code': 'place_pick',
+                    'message': line,
+                    'details': <String, dynamic>{},
+                  },
+                }),
+                _ => null,
+              },
+        ),
+      );
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      await typeIn(t, 'Where would you like the lesson?', 'kall');
+      await pause(t);
+      await tapText(t, 'Kallang Tennis Centre');
+      expect(find.text(line), findsNothing);
+    });
+
     testPhone('another place typed over the picked one and not picked: Accept '
         'waits', (t) async {
       final app = await _open(
