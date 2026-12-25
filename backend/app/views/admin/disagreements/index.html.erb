@@ -64,7 +64,7 @@
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        elsif place then place_refund_again_admin_disagreements_path(refund.id)
                                        elsif left then refund_again_admin_left_over_payment_path(left)
-                                       else refund_again_admin_disagreement_path(subject.disagreement)
+                                       else refund_again_admin_disagreement_path(subject.disagreement, refund_id: refund.id)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>
       <% if @approver && Payments::Chargeback.can_settle?(refund) %>

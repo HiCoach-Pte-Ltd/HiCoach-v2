@@ -317,18 +317,43 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       CardRefundsJob.perform_now
       text = page
       [ "Disagreements (1)", "Refunds that didn't go through", "S$40 to Lisa Moh's card", "Send it again" ].each { assert_includes text, _1 }
-      assert_asks refund_again_admin_disagreement_path(disagreement), "Send S$40 back to Lisa Moh's card again? It can't be taken back."
+      again = refund_again_admin_disagreement_path(disagreement, refund_id: CardRefund.sole.id)
+      assert_asks again, "Send S$40 back to Lisa Moh's card again? It can't be taken back."
       fake.refuse_refund = false
+      # A page from before the button named its refund.
       post refund_again_admin_disagreement_path(disagreement)
+      assert_equal "This page was out of date, so nothing is sent. Check the amount and press again.", flash[:alert]
+      assert CardRefund.sole.failed?
+      post again
       follow_redirect!
       assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
       CardRefundsJob.perform_now
-      assert_not_waiting refund_again_admin_disagreement_path(disagreement)
+      assert_not_waiting again
       assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow", hicoach_paid: "yes", paid: "40"
       CardRefundsJob.perform_now
       assert_equal 4000, fake.refunds.values.sole[:amount_cents]
       assert_not_includes page, "Refunds that didn't go through"
     end
+  end
+
+  test "two refunds of one lesson that didn't go through: each button sends its own, also when it is pressed twice" do
+    disagreement
+    card = give_card(users(:lisa))
+    lesson.update!(status: "completed")
+    disagreement.update!(outcome: "refunded", decision: "Both photos show 11:30.", decided_by: users(:priya), decided_at: Time.current, refunded_cents: 5000,
+                         refunded_credit_minutes: 0, refunded_minutes: 30)
+    first, second = [ 3000, 2000 ].map do |cents|
+      payment = lesson.card_payments.create!(payer: users(:lisa), payment_card: card, intent_id: "int_#{cents}", amount_cents: cents, status: "charged", settled_at: Time.current)
+      payment.card_refunds.create!(amount_cents: cents, status: "failed", failure_reason: "The card is closed.")
+    end
+    sign_in_approver
+    page
+    again = [ first, second ].map { refund_again_admin_disagreement_path(disagreement, refund_id: _1.id) }
+    assert_asks again.last, "Send S$20 back to Lisa Moh's card again? It can't be taken back."
+    2.times { post again.last }
+    assert_equal [ true, false ], [ first, second ].map { _1.reload.failed? }
+    page
+    assert_asks again.first, "Send S$30 back to Lisa Moh's card again? It can't be taken back."
   end
 
   test "a refund that the bank's enquiry paid a part of: staff read and write only what was still the student's, and who paid what" do
@@ -390,7 +415,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       done = Lesson.find(lesson.id)
       money = Coach::LessonCardMoney.new(done, Lessons::Payment.new(done, now: Time.current), now: Time.current).call
       assert_equal [ :not_back, 8000 ], [ money.note, money.note_cents ]
-      post refund_again_admin_disagreement_path(disagreement)
+      post refund_again_admin_disagreement_path(disagreement, refund_id: CardRefund.waiting_for_staff.sole.id)
       follow_redirect!
       assert_includes CGI.unescapeHTML(response.body), "S$60 is being sent back to the card again."
       CardRefundsJob.perform_now

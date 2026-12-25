@@ -178,7 +178,7 @@ class ClassDisagreementTest < ActionDispatch::IntegrationTest
       follow_redirect!
       [ "for the class with Daniel Reyes on Wed 16 Dec 2026, 8:00 am", "Send it again", "Group class", "S$50 to the card" ].each { assert_includes text.squish, _1 }
       fake.refuse_refund = false
-      post refund_again_admin_disagreement_path(place.disagreement)
+      post refund_again_admin_disagreement_path(place.disagreement, refund_id: CardRefund.sole.id)
       CardRefundsJob.perform_now
       assert_equal [ 5000 ], fake.refunds.values.map { _1[:amount_cents] }
       get admin_group_class_path(@class)
