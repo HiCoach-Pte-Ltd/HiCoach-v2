@@ -6,7 +6,7 @@ module Admin
       batch = CreditBatch.includes(:payer, :sport, coach_profile: :user).find(params[:credit_batch_id])
       to = begin
         Date.iso8601(params[:expires_on].to_s)
-      rescue Date::Error
+      rescue ArgumentError
         nil
       end
       ExtendCredit.call(batch, to: to, reason: text_param(:reason), by: current_staff, now: Time.current)

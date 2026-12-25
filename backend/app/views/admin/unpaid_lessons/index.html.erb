@@ -19,10 +19,10 @@
           <td><%= each %></td>
           <td class="admin-actions">
             <% if @approver %>
-              <% yes = "#{coach.name} says the class was held? Its students are charged #{each} each, and #{coach.name} is paid as usual." %>
+              <% yes = "#{coach.name} says the class on #{sg_time(group_class.starts_at)} was held? Its students are charged #{each} each, and #{coach.name} is paid as usual. It can't be undone." %>
               <%= button_to "It was held", was_held_admin_group_class_path(group_class), params: { held: "yes" }, class: "admin-link-button",
                             form_class: "admin-row-form", form: { data: { ask: yes } } %>
-              <% no = "#{coach.name} says the class wasn't held? It is cancelled, nobody is charged, and the students and #{coach.name} are told." %>
+              <% no = "#{coach.name} says the class on #{sg_time(group_class.starts_at)} wasn't held? It is cancelled, nobody is charged, and the students and #{coach.name} are told. It can't be undone." %>
               <%= button_to "It wasn't held", was_held_admin_group_class_path(group_class), params: { held: "no" }, class: "admin-link-button",
                             form_class: "admin-row-form", form: { data: { ask: no } } %>
             <% end %>
@@ -54,7 +54,8 @@
           <td class="admin-actions">
             <% if @approver %>
               <%= form_with url: admin_old_app_refunds_path, method: :post, class: "admin-row-form",
-                            data: { ask: "Mark this as given back to #{lesson.payer.name}? This moves no money: do it once you have refunded it in Stripe." } do %>
+                            data: { ask: "Mark S${amount} as given back to #{lesson.payer.name}? This moves no money: do it once you have refunded it in Stripe.",
+                                    ask_other: "The lesson was #{Copy.money(lesson.price_cents)}, and you typed another amount." } do %>
                 <input type="hidden" name="lesson_id" value="<%= lesson.id %>">
                 <label>
                   <span class="admin-muted">Given back, in S$</span>
@@ -107,14 +108,14 @@
           <td class="admin-actions">
             <% if @approver %>
               <% to_hicoach = "Mark #{charge.payer.name}'s #{owed} as paid to HiCoach? " +
-                              (coach_paid ? "#{coach} was paid already." : "#{coach} is paid #{earning} as usual.") %>
+                              (coach_paid ? "#{coach} was paid already." : "#{coach} is paid #{earning} as usual.") + " It can't be undone." %>
               <%= button_to "Paid to HiCoach", paid_admin_unpaid_lesson_path(charge), params: { to: "hicoach" }, class: "admin-link-button",
                             form_class: "admin-row-form", form: { data: { ask: to_hicoach } } %>
               <% unless coach_paid %>
-                <% to_coach = "Mark #{charge.payer.name}'s #{owed} as paid to #{coach} in person? HiCoach pays #{coach} nothing for it and takes no fee." %>
+                <% to_coach = "Mark #{charge.payer.name}'s #{owed} as paid to #{coach} in person? HiCoach pays #{coach} nothing for it and takes no fee. It can't be undone." %>
                 <%= button_to "Paid the coach directly", paid_admin_unpaid_lesson_path(charge), params: { to: "coach" }, class: "admin-link-button",
                               form_class: "admin-row-form", form: { data: { ask: to_coach } } %>
-                <% cover = "Pay #{coach} #{earning} from HiCoach for this #{charge.noun}? #{charge.payer.name} still owes #{owed}." %>
+                <% cover = "Pay #{coach} #{earning} from HiCoach for this #{charge.noun}? #{charge.payer.name} still owes #{owed}. It can't be undone." %>
                 <%= button_to "HiCoach pays the coach", cover_admin_unpaid_lesson_path(charge), class: "admin-link-button",
                               form_class: "admin-row-form", form: { data: { ask: cover } } %>
               <% end %>
@@ -153,10 +154,10 @@
             <% if (why_not = left.why_not_settle) %>
               <%= why_not %>
             <% elsif @approver %>
-              <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.still_cents)} as settled? This moves no money: do it once you have dealt with it." %>
+              <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.still_cents)} as settled? This moves no money: do it once you have dealt with it. It can't be undone." %>
               <% owed = payment.subject.unpaid_charge %>
               <% ask += " #{Copy.money(owed.amount_cents)} is still owed for this #{payment.noun}. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again." if owed && !owed.paid? %>
-              <%= button_to "Settled", settle_admin_left_over_payment_path(left), class: "admin-link-button",
+              <%= button_to "Settled", settle_admin_left_over_payment_path(left), params: { cents: left.still_cents }, class: "admin-link-button",
                             form_class: "admin-row-form", form: { data: { ask: ask } } %>
             <% end %>
           </td>

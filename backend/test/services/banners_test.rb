@@ -53,7 +53,7 @@ class BannersTest < ActiveSupport::TestCase
 
   test "both days are needed, and the last can't be before the first" do
     assert_equal "Pick the first day.", refused(starts_on: "")
-    assert_equal "Pick the last day.", refused(ends_on: "31/12/2026")
+    [ "31/12/2026", "9" * 200 ].each { |typed| assert_equal "Pick the last day.", refused(ends_on: typed) }
     assert_equal "The last day can't be before the first day.", refused(starts_on: "2026-12-21", ends_on: "2026-12-20")
     assert put_up(starts_on: "2026-12-20", ends_on: "2026-12-20"), "one day is fine"
   end

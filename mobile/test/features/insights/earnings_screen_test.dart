@@ -4,13 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/features/insights/earnings_models.dart';
 import 'package:hi_coach/features/insights/lost_card.dart';
 import 'package:hi_coach/features/insights/top_students_card.dart';
-import 'package:material_ui/material_ui.dart' show IconButton, Size, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show IconButton, Size, Text, ValueKey;
 
 import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
 import '../home/home_screen_test.dart' show home, saturdayMorning;
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 const _path = '/api/v1/coach/earnings';
 
@@ -249,7 +251,7 @@ void main() {
     expect(find.text(r'S$1,598.52'), findsOneWidget);
     expect(find.text(r'S$380.60 more expected'), findsOneWidget);
     expect(find.text('of open hours taken'), findsOneWidget);
-    expect(find.text('Average month'), findsOneWidget);
+    expect(find.text('Average of full months'), findsOneWidget);
     expect(find.text('23.5'), findsOneWidget);
     expect(find.text(r'January looks like S$1,944'), findsOneWidget);
     expect(find.text('Marcus is away for part of January.'), findsOneWidget);
@@ -378,6 +380,45 @@ void main() {
     expect(pie, findsOneWidget);
   });
 
+  testPhone('a long name takes a second line, in the bars and in the pie', (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    const long = 'Muhammad Hafizuddin bin Abdul Rahman Al-Khatib';
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List)[1] as Map)['name'] = long;
+    await open(t, earningsApp(page: page));
+    void takesTwoLines() => expect(
+      t.getSize(find.text(long)).height,
+      2 * t.getSize(find.text('Lisa Moh')).height,
+    );
+    takesTwoLines();
+    await tap(t, find.text('Pie'));
+    takesTwoLines();
+  });
+
+  testPhone('two of one name say when their last lesson was, in the bars and '
+      'in the pie', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List).first as Map)['note'] = 'Last lesson Sat 5 Dec';
+    await open(t, earningsApp(page: page));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+    await tap(t, find.text('Pie'));
+    expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+  });
+
+  testPhone('the pie draws for a name that starts with an emoji', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List)[0] as Map)['name'] = '🎾 Kai';
+    await open(t, earningsApp(page: page));
+    await tap(t, find.text('Pie'));
+    expect(t.takeException(), isNull);
+    expect(find.text('🎾 Kai'), findsOneWidget);
+  });
+
   testPhone('a coach with nothing earned', (t) async {
     await open(t, earningsApp(page: nothingYet()));
     expect(find.text('No earnings yet'), findsOneWidget);
@@ -406,6 +447,61 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, find.text('Pie'));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('with large text each average keeps the months it counts beside '
+      'it', (t) async {
+    t.view.physicalSize = const Size(320, 6000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(t, earningsApp());
+    final last3 = find.text('Last 3');
+    final all11 = find.text('All 11');
+    // Once for "Earned" and once for "Hours taught".
+    expect(last3, findsNWidgets(2));
+    expect(all11, findsNWidgets(2));
+    // Beside its months, or right under them, and before the next.
+    final tops = [
+      for (final text in [
+        last3.first,
+        find.text(r'S$1,667'),
+        all11.first,
+        find.text(r'S$1,377'),
+      ])
+        t.getTopLeft(text).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(tops[2], greaterThan(tops[1]));
+    expect(find.bySemanticsLabel(RegExp(r'^Earned, All 11: ')), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets("a year of lost lessons: the months under the bars don't touch "
+      'on a small phone with very large text', (t) async {
+    t.view.physicalSize = const Size(320, 9000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.runAsync(loadAppFonts);
+    await open(t, earningsApp());
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    await t.pumpAndSettle();
+    final labels = [
+      for (final e
+          in find
+              .descendant(
+                of: find.byKey(const ValueKey('lost-bars')),
+                matching: find.byType(Text),
+              )
+              .evaluate())
+        t.getRect(find.byWidget(e.widget)),
+    ];
+    expect(labels.length, greaterThan(1));
+    for (var i = 1; i < labels.length; i++) {
+      expect(labels[i].left - labels[i - 1].right, greaterThan(4));
+    }
   });
 
   testWidgets('on a computer it has two columns beside the menu', (t) async {

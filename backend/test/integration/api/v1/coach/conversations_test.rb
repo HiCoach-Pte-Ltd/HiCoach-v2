@@ -274,6 +274,50 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert Chat::People.new(daniel).include?(stranger)
   end
 
+  test "two people with the same name say when their last lesson was, on New message and where a student is picked" do
+    first, second = 2.times.map { |i| User.create!(email: "wei#{i}@example.sg", name: i.zero? ? "Tan Wei Ming" : "tan wei ming", roles: %w[student]) }
+    learners = [ first, second ].map do |person|
+      Learner.create!(user: person, name: person.name).tap { daniel.coach_students.create!(payer: person, learner: _1, joined_on: "2026-12-01") }
+    end
+    lines = lambda do
+      [ get_at("/api/v1/coach/conversations/people", query: "wei ming")["people"].to_h { [ _1["id"], _1["line"] ] },
+        get_at("/api/v1/coach/students", query: "wei ming")["students"].to_h { [ _1["payer_id"], _1["line"] ] } ].uniq.sole
+    end
+    assert_equal({ first.id => "No lessons yet", second.id => "No lessons yet" }, lines.call)
+
+    lessons(:chloe_today).dup.tap do |lesson|
+      lesson.update!(recurring_series: nil, series_usual_starts_at: nil, payer: first, learner: learners.first, status: "completed", starts_at: t("2026-12-08 11:00"), ends_at: t("2026-12-08 12:00"))
+    end
+    assert_equal({ first.id => "Last lesson Tue 8 Dec", second.id => "No lessons yet" }, lines.call)
+
+    second.update!(name: "Tan Wei Ling")
+    learners.last.update!(name: "Tan Wei Ling")
+    assert_equal({ first.id => nil }, lines.call)
+  end
+
+  test "two parents with the same name, and a child of the same first name, are told apart too" do
+    2.times do |i|
+      parent = User.create!(email: "mei#{i}@example.sg", name: "Lim Mei", roles: %w[parent])
+      daniel.coach_students.create!(payer: parent, learner: Learner.create!(name: "Ella").tap { GuardianLink.create!(parent: parent, learner: _1) }, joined_on: "2026-12-01")
+    end
+    assert_equal [ "Parent of Ella · no lessons yet" ], get_at("/api/v1/coach/conversations/people", query: "lim mei")["people"].map { _1["line"] }.uniq
+    assert_equal [ "Parent of Ella · no lessons yet" ], get_at("/api/v1/coach/students", query: "lim mei")["students"].map { _1["line"] }.uniq
+  end
+
+  test "a list of people cut short says that there are more" do
+    asked = { "/api/v1/coach/conversations/people" => "people", "/api/v1/coach/students" => "students" }
+    asked.each_key { assert_equal false, get_at(_1)["more"] }
+    51.times do |i|
+      person = User.create!(email: "many#{i}@example.sg", name: "Many #{i}", roles: %w[student])
+      daniel.coach_students.create!(payer: person, learner: Learner.create!(user: person, name: person.name), joined_on: "2026-12-01")
+    end
+    asked.each do |path, list|
+      body = get_at(path, query: "many")
+      assert_equal [ 50, true ], [ body[list].size, body["more"] ]
+      assert_equal [ 1, false ], get_at(path, query: "many 50").then { [ _1[list].size, _1["more"] ] }
+    end
+  end
+
   test "the chats need a coach" do
     get "/api/v1/coach/conversations"
     assert_response :unauthorized

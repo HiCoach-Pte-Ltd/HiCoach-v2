@@ -72,6 +72,9 @@ module Reschedules
           next
         end
         ::Requests::Answering.refuse_if_late!(@request.answer_by, @now)
+        if @by == coach_user
+          NoticeList.answered(lesson.coach_profile, "reschedule_requested", lesson, since: @request.created_at, now: @now)
+        end
         pick_time!(lesson) if @accept
 
         was = lesson.starts_at

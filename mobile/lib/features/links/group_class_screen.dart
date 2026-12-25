@@ -16,6 +16,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/student_report.dart' show StudentReportBox;
@@ -180,7 +181,9 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
               ),
             )
           : CircularProgressIndicator(color: c.emerald700),
+      spacing: HiCoachShape.space16,
       children: [
+        if (details != null) ?singaporeTimeLine(ref),
         if (details != null)
           _Body(
             details: details,
@@ -639,7 +642,7 @@ class _StudentRow extends StatelessWidget {
         children: [
           if (student.unpaidLine case final line?)
             HcLabelAndValue(
-              label: Text(
+              label: HcWholeWords(
                 student.label,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
@@ -649,7 +652,7 @@ class _StudentRow extends StatelessWidget {
               ),
             )
           else
-            Text(
+            HcWholeWords(
               student.label,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),

@@ -676,6 +676,26 @@ void main() {
     expect(find.text('S\$76.12 pending'), findsOneWidget);
   });
 
+  testPhone('a withdrawal the bank turned away is on Home, and opens Wallet', (
+    t,
+  ) async {
+    const line = 'S\$228.36 couldn\'t be paid: check your bank account.';
+    await appWith(
+      home({
+        'money.wallet_cents': 0,
+        'money.can_withdraw': false,
+        'money.failed_line': line,
+      }),
+    ).pump(t);
+    expect(find.text(line), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Withdraw'), findsNothing);
+    final check = find.widgetWithText(TextButton, 'Check');
+    expect(t.getSize(check).height, greaterThanOrEqualTo(44));
+    await t.tap(check);
+    await t.pumpAndSettle();
+    expect(find.text('Balance'), findsOneWidget); // the Wallet tab
+  });
+
   testPhone('the Invite pill has a 44px tap target', (t) async {
     await appWith(home()).pump(t);
     final size = t.getSize(find.bySemanticsLabel('Invite').first);
@@ -870,6 +890,50 @@ void main() {
       CrownMetal.iron,
       CrownMetal.iron,
     ];
+
+    testPhone('a long name takes a second line before it is cut', (t) async {
+      const long = 'Chan Zhi Hao Benjamin Alexander Christopher';
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {'name': 'Alex Tan', 'earned_cents': 30448},
+              {'name': long, 'earned_cents': 22836},
+            ],
+          ),
+        }),
+      ).pump(t);
+      double height(String name) => t.getSize(find.text(name).last).height;
+      expect(height(long), height('Alex Tan') * 2);
+    });
+
+    testPhone('two of one name say when their last lesson was', (t) async {
+      final handle = t.ensureSemantics();
+      await appWith(
+        home({
+          'students': card(
+            top: [
+              {
+                'name': 'Chloe',
+                'earned_cents': 30448,
+                'note': 'Last lesson Sat 5 Dec',
+              },
+              {
+                'name': 'Chloe',
+                'earned_cents': 22836,
+                'note': 'Last lesson Wed 9 Dec',
+              },
+            ],
+          ),
+        }),
+      ).pump(t);
+      expect(find.text('Last lesson Sat 5 Dec'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('2nd, Chloe, Last lesson Wed 9 Dec, S\$228.36'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
 
     testPhone('the top five are a leaderboard; a tie shares its place', (
       t,
@@ -1333,7 +1397,15 @@ void main() {
       await t.tap(find.text('Set your hours'));
       await t.pumpAndSettle();
       expect(find.text('Weekly hours'), findsOneWidget);
-      expect(find.text('Skip'), findsOneWidget);
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      // "Get set up" had the rate next, and still has it; then not the hours.
+      await t.tap(find.text('Rate and packages'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Weekly hours'), findsNothing);
+      expect(find.text('Photo and showcase video'), findsOneWidget);
     });
 
     testPhone('with hours but no rate, Today asks for the rate: students '

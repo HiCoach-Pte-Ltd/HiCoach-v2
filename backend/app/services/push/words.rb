@@ -427,7 +427,7 @@ module Push
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
              "is cancelled. #{money_of_lost(payer)}"
       line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
-      [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
+      [ "Lesson on #{Copy.day(@lesson.starts_at)} is cancelled", line, "/lessons/#{@lesson.id}" ]
     end
 
     def class_place_lost

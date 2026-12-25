@@ -56,7 +56,7 @@ module Reviews
       initial(first)
     end
 
-    def self.initial(word) = "#{(word[/\p{L}/] || word[0]).upcase}."
+    def self.initial(word) = "#{Copy.initial(word).upcase}."
 
     def self.changed(time, now)
       day = time.in_time_zone.to_date

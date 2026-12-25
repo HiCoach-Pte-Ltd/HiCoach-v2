@@ -59,13 +59,13 @@ module Student
 
     private
 
-    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your payment couldn't be held".
+    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "cancelled. Your payment couldn't be held".
     def cancelled_words
       return "#{coach_name} didn't show up" if missed_class?
 
       case (@subject.cancellation&.reason if lesson?)
       when "coach_no_show" then "#{coach_name} didn't show up"
-      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
+      when "failed_hold", "series_cancelled" then "cancelled. #{(not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held").upcase_first}"
       else "cancelled"
       end
     end
@@ -258,9 +258,9 @@ module Student
     # What is or was owed. A payment of the card's settled it, unless its money went back (Payments::PlaceMoneyBack).
     def unpaid = (@subject.unpaid_charge if charged.nil? || charged.status == "returned")
 
-    # "S$40 couldn't be sent back", for each reason, less what HiCoach refunded instead for the bank's enquiry.
+    # "S$40 couldn't be sent back", for each reason, the oldest refund first, less what HiCoach refunded instead for the bank's enquiry.
     def not_sent(failed)
-      failed.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
+      failed.sort_by { [ _1.created_at, _1.id ] }.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
         sum = those.sum(&:without_enquiry_cents)
         "#{Copy.money(sum)} #{why}" if sum.positive?
       end

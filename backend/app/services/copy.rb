@@ -235,6 +235,8 @@ module Copy
     "book_payment_owed" => "#{OWES} Pay it on Your card, then book.",
     "payment_owed" => "#{OWES} Pay it on Your card, then accept again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
+    # Pressed on two screens at once, and the other one's payment took over (Student::CardPage.pay, Payments::Approval#finish).
+    "payment_let_go" => "That payment may or may not have gone through. Look at Your card in a minute before you try again.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
@@ -257,9 +259,11 @@ module Copy
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute. This didn't use up your look for the month.",
     "travel_none_left" => "HiCoach has used its free look-ups on Google Maps for this month. Try again next month.",
+    "travel_share_used" => "You've used your share of HiCoach's look-ups on Google Maps for this month. Try again next month.",
     "travel_used" => "You've already worked out your travel this month.",
     "place_not_found" => "That place couldn't be found. Search for it again.",
     "slow_down" => "That's a lot at once. Wait a minute, then try again.",
+    "slow_down_today" => "That's a lot of places for one day. Try again tomorrow, or write to hello@hicoach.app.",
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
@@ -836,13 +840,14 @@ module Copy
   # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
   # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
   # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min", and an emoji in front is passed over: "Mia"
-  # from "👧 Mia" (short_name.dart does the same).
+  # from "👧 Mia". The comma of "Tan, Wei Ming" is left out: "Tan" (short_name.dart does the same).
   def self.first_name(name)
     return "the student" if name == LessonLinks::Create::NEW_STUDENT
 
     words = name.to_s.split
     words = words.drop_while { !_1.match?(/\p{L}/) }.presence || words
-    words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
+    short = words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
+    short&.delete_suffix(",")
   end
 
   # The letter in the circle of someone with no photo: the first letter with the signs that belong to it, "மீ" from

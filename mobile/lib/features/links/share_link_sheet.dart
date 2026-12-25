@@ -53,6 +53,35 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
       if (mounted) setState(() => _notOpened = !opened);
     }
 
+    final targets = [
+      _ShareTarget(
+        icon: Symbols.chat_bubble_rounded,
+        label: 'WhatsApp',
+        onTap: () => open(ShareLinks.whatsapp(share.message)),
+      ),
+      _ShareTarget(
+        icon: Symbols.sms_rounded,
+        label: 'Messages',
+        onTap: () => open(ShareLinks.sms(share.message)),
+      ),
+      _ShareTarget(
+        icon: Symbols.mail_rounded,
+        label: 'Mail',
+        onTap: () => open(ShareLinks.mail(share.heading, share.message)),
+      ),
+      Builder(
+        builder: (button) => _ShareTarget(
+          icon: Symbols.ios_share_rounded,
+          label: 'More',
+          onTap: () => sharing.share(
+            share.message,
+            origin: placeOf(button),
+            subject: share.heading,
+          ),
+        ),
+      ),
+    ];
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -103,37 +132,12 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
                 ),
               ],
             ),
-            Row(
-              children: [
-                _ShareTarget(
-                  icon: Symbols.chat_bubble_rounded,
-                  label: 'WhatsApp',
-                  onTap: () => open(ShareLinks.whatsapp(share.message)),
-                ),
-                _ShareTarget(
-                  icon: Symbols.sms_rounded,
-                  label: 'Messages',
-                  onTap: () => open(ShareLinks.sms(share.message)),
-                ),
-                _ShareTarget(
-                  icon: Symbols.mail_rounded,
-                  label: 'Mail',
-                  onTap: () =>
-                      open(ShareLinks.mail(share.heading, share.message)),
-                ),
-                Builder(
-                  builder: (button) => _ShareTarget(
-                    icon: Symbols.ios_share_rounded,
-                    label: 'More',
-                    onTap: () => sharing.share(
-                      share.message,
-                      origin: placeOf(button),
-                      subject: share.heading,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            // Four across, or two by two once the text is too large for that.
+            if (HcLayout.crowdedOf(context)) ...[
+              Row(children: targets.sublist(0, 2)),
+              Row(children: targets.sublist(2)),
+            ] else
+              Row(children: targets),
             if (_notOpened)
               const HcRefusal("Couldn't open that app. Copy the link instead."),
             FilledButton(
@@ -239,7 +243,7 @@ class _ShareTarget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Each target takes a quarter of the row, so four fit a narrow phone.
+    // Each takes an equal part of its row, so four fit a narrow phone.
     return Expanded(
       child: HcTapSemantics(
         button: true,

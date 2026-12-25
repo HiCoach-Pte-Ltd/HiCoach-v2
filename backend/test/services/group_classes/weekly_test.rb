@@ -106,7 +106,7 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
   end
 
   test "an end date before the first class, or one that is no date, is refused" do
-    [ "2026-12-15", "next year" ].each do |ends_on|
+    [ "2026-12-15", "next year", "9" * 200 ].each do |ends_on|
       error = assert_raises(Requests::Refused) { make_weekly(ends_on: ends_on) }
       assert_equal [ "class_ends_on", 422 ], [ error.code, error.http_status ]
     end
@@ -181,6 +181,12 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     recurring_series(:sarah_koh_wednesdays).dup.tap do |series|
       series.update!({ learner: learners(:marcus), payer: users(:marcus), status: "waiting_for_coach", created_at: now }.merge(attributes))
     end
+  end
+
+  test "a parent reads whose weekly lesson stops for the class" do
+    make_weekly(starts_at: "2027-03-10T19:30:00+08:00", duration_minutes: 60)
+    Requests::AcceptSeries.new(coach, weekly_request(learner: learners(:chloe), payer: users(:lisa)), now: now).call
+    assert_match(/\AChloe's weekly lesson runs from Wed 16 Dec to Wed 3 Mar/, Notification.find_by!(user: users(:lisa), kind: "series_accepted").data["line"])
   end
 
   test "a weekly lesson request can't be accepted at a weekly class's time: refused, naming the class" do

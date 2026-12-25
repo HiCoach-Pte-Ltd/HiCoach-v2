@@ -159,4 +159,24 @@ class EmailsMovedTest < ActiveSupport::TestCase
       assert_equal [ "Your lesson on Mon 14 Dec is cancelled" ], emails { after_the_pushes }.map(&:subject)
     end
   end
+
+  test "the email about a child's lesson goes to the parents the child has as it leaves" do
+    alex = users(:alex)
+    chloe = lessons(:chloe_dec_19)
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), alex, now: Time.current)
+    chloe.update!(location_name: "Kallang")
+    [ alex, users(:lisa) ].each do |parent|
+      Notify.record(user: parent, kind: "lesson_place_changed", lesson: chloe,
+                    data: { starts_at: chloe.starts_at.iso8601, lessons: 1, coach_name: "Daniel Reyes", location_name: "Kallang" })
+      Notify.record(user: parent, kind: "lesson_booked_by_coach", lesson: chloe,
+                    data: { starts_at: chloe.starts_at.iso8601, ends_at: chloe.ends_at.iso8601, free_until: chloe.free_to_cancel_until.iso8601 })
+    end
+    ParentLinks.remove(users(:lisa), learners(:chloe), alex.id)
+    chloe.update!(location_name: "Bishan")
+
+    perform_enqueued_jobs(only: SendEmailJob)
+    sent = ActionMailer::Base.deliveries.group_by { _1.to.sole }
+    assert_equal 2, sent.fetch(users(:lisa).email).size
+    assert_nil sent[alex.email]
+  end
 end

@@ -183,6 +183,7 @@ module Payments
 
       id = "rfd_test_#{@count += 1}"
       @refunds[id] = { intent_id: intent_id, amount_cents: amount_cents, request_id: request_id, state: "RECEIVED", failure_reason: nil }
+      @made[id] = Time.current
       raise Unavailable, "the answer was lost" if lose_answer
 
       refund(id)
@@ -203,7 +204,14 @@ module Payments
     def refunds_of(intent_id)
       check!
       @refunds.select { |_, made| made[:intent_id] == intent_id }.map do |id, made|
-        RefundMade.new(refund: refund(id), request_id: made[:request_id], amount_cents: made[:amount_cents], made_at: made[:made_at])
+        RefundMade.new(refund: refund(id), request_id: made[:request_id], amount_cents: made[:amount_cents], made_at: made[:made_at], intent_id: intent_id)
+      end
+    end
+
+    def refunds_made(from:)
+      check!
+      @refunds.select { |id, _| @made[id]&.>=(from) }.map do |id, made|
+        RefundMade.new(refund: refund(id), request_id: made[:request_id], amount_cents: made[:amount_cents], made_at: @made[id], intent_id: made[:intent_id])
       end
     end
 

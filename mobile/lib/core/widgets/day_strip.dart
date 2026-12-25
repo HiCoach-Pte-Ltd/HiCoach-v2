@@ -8,6 +8,55 @@ import 'pressable.dart';
 import 'status_chip.dart' show HcDashedBorderPainter;
 import 'whole_text.dart';
 
+/// "Mon" to "Sun" over the seven columns of a calendar, all in one text size:
+/// at very large text, the size at which the widest still keeps off the next.
+/// Left out for screen readers, whose days say their own.
+class HcWeekdayHeads extends StatelessWidget {
+  const HcWeekdayHeads({super.key})
+    : _names = const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  /// "M" to "S", for columns too narrow for "Mon".
+  const HcWeekdayHeads.letters({super.key})
+    : _names = const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  final List<String> _names;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = HiCoachText.caption.copyWith(color: context.colors.grey);
+    Widget row([TextScaler? scaler]) => Row(
+      children: [
+        for (final name in _names)
+          Expanded(
+            child: Text(
+              name,
+              textAlign: TextAlign.center,
+              textScaler: scaler,
+              style: style,
+            ),
+          ),
+      ],
+    );
+    return ExcludeSemantics(
+      child: HcLayout.largeTextOf(context)
+          ? LayoutBuilder(
+              builder: (context, box) => row(
+                scalerToFit(
+                  context,
+                  _names,
+                  drawnStyle(
+                    context,
+                    DefaultTextStyle.of(context).style.merge(style),
+                  ),
+                  box.maxWidth / _names.length - HiCoachShape.space4,
+                ),
+              ),
+            )
+          : row(),
+    );
+  }
+}
+
 /// One day of the [HcDayStrip].
 class HcDayStripDay {
   const HcDayStripDay({

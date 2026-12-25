@@ -260,7 +260,7 @@ Rails.application.routes.draw do
         resources :reviews, only: :index, format: false do
           post :report, on: :member
         end
-        resources :withdrawals, only: :create, format: false
+        resources :withdrawals, only: %i[index create], format: false
         # The coach closes their own account (Identity::CloseAccount).
         resource :account_closure, only: %i[show create], format: false
         resource :bank_account, only: %i[show update], format: false

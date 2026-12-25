@@ -469,9 +469,11 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       # The link in the email about that week, opened later.
       get week_path
       assert_select ".web-notice", text: gone
-      get "#{weekly_path}?week=nonsense"
-      assert_response :ok
-      assert_select ".web-notice", count: 0
+      [ "nonsense", "9" * 200 ].each do |week|
+        get weekly_path, params: { week: week }
+        assert_response :ok
+        assert_select ".web-notice", count: 0
+      end
     end
   end
 

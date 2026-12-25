@@ -4,7 +4,8 @@
 <h1 class="admin-title">Which refund was for the bank's enquiry?</h1>
 <p class="admin-hint"><%= @dispute.payer.name %>'s bank asked about <%= Copy.money(@dispute.amount_cents) %> paid to <%= coach %>, and HiCoach
   accepted. HiCoach didn't send these refunds of that payment itself, and it can't tell what each was for.<%= " #{Copy.money(@dispute.refunded_cents)} is recorded already." if @dispute.refunded_cents.positive? %></p>
-<%= form_with url: record_refund_admin_dispute_path(@dispute), method: :post, class: "admin-stack-form" do %>
+<%= form_with url: record_refund_admin_dispute_path(@dispute), method: :post, class: "admin-stack-form",
+              data: { ask: "Record what you ticked as refunded to #{@dispute.payer.name} for the bank's enquiry about #{Copy.money(@dispute.amount_cents)}? What comes off #{coach}'s wallet is on this page. It can't be undone." } do %>
   <fieldset class="admin-field">
     <legend class="admin-label">Tick only what was refunded for the enquiry</legend>
     <% @refunds.each do |made| %>
@@ -18,8 +19,9 @@
     <p class="admin-hint">HiCoach still holds <%= Copy.money(held) %> of this payment. That pays first, and only what is more comes off the wallet.
       Don't give that part to <%= Copy.first_name(@dispute.payer.name) %> again.</p>
   <% end %>
-  <%# What a class didn't cost is held, and was never off the wallet, also when its refund didn't go through. %>
-  <% if (stands_in = Payments::Chargeback.to_stand_in_for(@dispute.card_payment) - (@dispute.card_payment.group_class_place ? held : 0)).positive? %>
+  <%# What a class didn't cost is held, and was never off the wallet, also when its refund didn't go through. What HiCoach
+      made up to the coach isn't off it any more. %>
+  <% if (stands_in = Payments::Chargeback.to_stand_in_for(@dispute.card_payment) - (@dispute.card_payment.group_class_place ? held : 0) - Payments::Chargeback.made_up(@dispute.card_payment)).positive? %>
     <p class="admin-hint">HiCoach's own refund didn't go through, but <%= Copy.money(stands_in) %> of it is off the wallet already. That much isn't
       taken a second time for a refund made after it was decided.</p>
   <% end %>

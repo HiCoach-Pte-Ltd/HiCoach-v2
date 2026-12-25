@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:material_ui/material_ui.dart';
@@ -154,6 +155,52 @@ void main() {
     };
     expect(heights(names), hasLength(1));
     expect(heights([for (var i = 7; i < 14; i++) '$i']), hasLength(1));
+  });
+
+  testWidgets("a calendar's weekday names share one size and don't touch at "
+      '320 px and 2x text', (t) async {
+    await t.runAsync(loadAppFonts);
+    await t.pumpWidget(
+      wrap(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(child: SizedBox(width: 262, child: HcWeekdayHeads())),
+        ),
+      ),
+    );
+    final words = t.renderObjectList<RenderParagraph>(find.byType(RichText));
+    expect(words, hasLength(7));
+    expect({for (final w in words) w.textScaler.scale(12)}, hasLength(1));
+    for (final w in words) {
+      expect(
+        w.size.width - w.getMaxIntrinsicWidth(double.infinity),
+        greaterThan(3),
+      );
+    }
+    expect(brokenWords(t), isEmpty);
+  });
+
+  testWidgets('its letters keep apart over the squares of "Busy and empty '
+      'hours" at 320 px and 2x text', (t) async {
+    await t.runAsync(loadAppFonts);
+    await t.pumpWidget(
+      wrap(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(width: 166, child: HcWeekdayHeads.letters()),
+          ),
+        ),
+      ),
+    );
+    for (final w in t.renderObjectList<RenderParagraph>(
+      find.byType(RichText),
+    )) {
+      expect(
+        w.size.width - w.getMaxIntrinsicWidth(double.infinity),
+        greaterThan(3),
+      );
+    }
   });
 
   testWidgets('a tap picks a day; a day off cannot be picked', (t) async {

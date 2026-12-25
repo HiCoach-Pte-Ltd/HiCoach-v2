@@ -27,7 +27,8 @@ class StudentOption {
   /// The age a child reaches this year, "9 this year"; null when not known.
   final String? learnerAge;
 
-  /// "Parent of Chloe", or null when the learner pays.
+  /// "Parent of Chloe", or null when the learner pays. When two of the coach's
+  /// students have the same name it says when their last lesson was too.
   final String? line;
   final bool forChild;
 
@@ -78,6 +79,13 @@ const studentsShown = 8;
 /// Under a search for one of the coach's people that finds nobody. Every such
 /// search looks at the students' names and at those of the parents who pay.
 const noStudentFound = 'No student or parent with that name.';
+
+/// Under a list of people that the API cut short ([json]'s `more`): how many
+/// are on show, of how many isn't said. Null when everybody is there.
+String? notEverybodyLine(Map<String, dynamic> json, {required int shown}) =>
+    json['more'] == true
+    ? 'Showing $shown people. Search by name to find the rest.'
+    : null;
 
 /// What the list of students leaves unsaid: that nobody matches the [name]
 /// typed, or that only the first [studentsShown] of the [found] are on show.
@@ -303,12 +311,17 @@ class BookingPage {
     required this.shown,
     required this.message,
     this.toBook,
+    this.findCoachLine,
   });
 
   final String slug;
   final String url;
   final String shown;
   final String message;
+
+  /// That strangers find the coach in Find a coach, and where to turn it
+  /// off. Null while they can't, and from an older server.
+  final String? findCoachLine;
 
   /// What is missing before students can book here, or null when they can.
   final ToBook? toBook;
@@ -319,6 +332,7 @@ class BookingPage {
     shown: jsonString(j, 'shown'),
     message: jsonString(j, 'message'),
     toBook: ToBook.maybe(j),
+    findCoachLine: j['find_coach_line'] as String?,
   );
 }
 

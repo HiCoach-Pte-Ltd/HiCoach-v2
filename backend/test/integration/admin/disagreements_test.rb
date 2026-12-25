@@ -255,7 +255,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 13:00")
     his = Disagreements::Write.new(lesson.reload, user: users(:daniel), side: "coach", text: "I was there.", now: Time.current).call
     path = decide_admin_disagreement_path(his)
-    question = ->(told) { "{choice}? This is final. #{told}" }
+    question = ->(told) { "Chloe with Daniel Reyes, Sat 12 Dec 2026, 11:00 am\n\n{choice}? This is final. #{told}" }
     with_payments do
       sign_in_approver
       page
@@ -288,7 +288,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       sign_in_approver
       assert_includes page, "Give back 30 min: S$40 to Lisa's card"
       # The question before a final decision names the choice picked.
-      assert_select "form[action=?][data-ask^=?]", decide_admin_disagreement_path(disagreement), "{choice}? This is final."
+      assert_select "form[action=?][data-ask*=?]", decide_admin_disagreement_path(disagreement), "{choice}? This is final."
       post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30." }
       follow_redirect!
       text = CGI.unescapeHTML(response.body)
@@ -631,7 +631,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
                         charged_cents: 8000, intent_id: "int_1", settled_at: t("2026-12-12 12:05"))
     disagreement
     assert_includes page, "look in Airwallex's web app whether somebody already did it there"
-    made = Payments::RefundMade.new(refund: Payments::Refund.of(id: "rfd_web", state: "ACCEPTED"), request_id: "web", amount_cents: 4000, made_at: t("2026-12-12 13:00"))
+    made = Payments::RefundMade.new(refund: Payments::Refund.of(id: "rfd_web", state: "ACCEPTED"), request_id: "web", amount_cents: 4000, made_at: t("2026-12-12 13:00"), intent_id: "int_web")
     with_payments do |fake|
       fake.stub(:refunds_of, [ made ]) do
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows half.", by_hand_cents: "0" }

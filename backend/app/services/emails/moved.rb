@@ -19,6 +19,8 @@ module Emails
 
     # The notice's own words, and for a request what the lesson's page says happens without an answer.
     def self.message(notification)
+      return unless Emails.theirs?(notification)
+
       words = Push::Words.for(notification) or return
 
       more = if notification.kind == "reschedule_proposed"
@@ -33,6 +35,7 @@ module Emails
     # does, or nothing it says is so any more. Read last, it would send someone to the wrong court.
     def self.old_news?(notification)
       return false unless KINDS.include?(notification.kind)
+      return true unless Emails.theirs?(notification)
 
       later = Notification.where(user_id: notification.user_id, lesson_id: notification.lesson_id).where("created_at > ?", notification.created_at)
       return later.exists?(kind: "reschedule_proposed") if notification.kind == "reschedule_proposed"
@@ -80,7 +83,7 @@ module Emails
       told = told(notification)
       return if told.all? { so?(_1, notification, lesson) }
 
-      place = Places.words(lesson.location_name, (lesson.location_detail if Family.member?(notification.user, lesson)))
+      place = Places.words(lesson.location_name, lesson.location_detail)
       charge = "with #{lesson.surcharge_cents.positive? ? "a distance charge of #{Copy.money(lesson.surcharge_cents)}" : 'no distance charge'}" if told.include?(:charge)
       "This has changed again: #{[ "#{Emails.whose(lesson.learner, notification.user)} lesson is now on #{Copy.day_time(lesson.starts_at)}", place ? "at #{place}" : 'with no place set', charge ].compact.join(', ')}."
     end

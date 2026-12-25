@@ -17,6 +17,7 @@ class Wallet {
     required this.notice,
     required this.bankAccount,
     required this.withdrawals,
+    this.withdrawalsNextPage,
     required this.earnings,
   });
 
@@ -61,10 +62,38 @@ class Wallet {
   /// Newest first.
   final List<WalletWithdrawal> withdrawals;
 
+  /// The page with the withdrawals before these; null when there are none.
+  final int? withdrawalsNextPage;
+
   /// The latest, newest first.
   final List<WalletEarning> earnings;
 
   bool get canWithdraw => withdraw.amountCents > 0;
+
+  /// With [older] under the withdrawals shown. One made meanwhile moves the
+  /// rest down one, so a row already shown can come again: it is left out.
+  Wallet withOlder(WithdrawalsPage older) {
+    final shown = {for (final w in withdrawals) w.id};
+    return Wallet(
+      availableCents: availableCents,
+      pendingCents: pendingCents,
+      pending: pending,
+      disagreedLine: disagreedLine,
+      unpaidLine: unpaidLine,
+      withdraw: withdraw,
+      onTheWay: onTheWay,
+      owedLine: owedLine,
+      movedCreditLine: movedCreditLine,
+      notice: notice,
+      bankAccount: bankAccount,
+      withdrawals: [
+        ...withdrawals,
+        ...older.withdrawals.where((w) => !shown.contains(w.id)),
+      ],
+      withdrawalsNextPage: older.nextPage,
+      earnings: earnings,
+    );
+  }
 
   factory Wallet.fromJson(Map<String, dynamic> json) {
     final onTheWay = jsonOptMap(json, 'on_the_way');
@@ -94,9 +123,27 @@ class Wallet {
           ? null
           : WalletBankAccount.fromJson(bankAccount),
       withdrawals: jsonList(json, 'withdrawals', WalletWithdrawal.fromJson),
+      // Newer than the rest: a backend from before it sends none.
+      withdrawalsNextPage: json.containsKey('withdrawals_next_page')
+          ? jsonOptInt(json, 'withdrawals_next_page')
+          : null,
       earnings: jsonList(json, 'earnings', WalletEarning.fromJson),
     );
   }
+}
+
+/// 20 of the coach's withdrawals (`GET /api/v1/coach/withdrawals`).
+class WithdrawalsPage {
+  const WithdrawalsPage({required this.withdrawals, required this.nextPage});
+
+  final List<WalletWithdrawal> withdrawals;
+  final int? nextPage;
+
+  factory WithdrawalsPage.fromJson(Map<String, dynamic> json) =>
+      WithdrawalsPage(
+        withdrawals: jsonList(json, 'withdrawals', WalletWithdrawal.fromJson),
+        nextPage: jsonOptInt(json, 'next_page'),
+      );
 }
 
 /// Where the coach's payouts go, as the Wallet tab shows it.
