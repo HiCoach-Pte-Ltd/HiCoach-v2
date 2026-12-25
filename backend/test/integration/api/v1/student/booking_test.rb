@@ -693,7 +693,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil ask.fetch("promo"), "no code of Daniel's"
     code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     assert_equal({ "row" => "Promo code", "unset" => "Add", "label" => "Promo code",
-                   "hint" => "What it takes off shows above the button once you pick a time.", "max" => 40 }, ask["promo"])
+                   "hint" => "What it takes off shows above the button.", "max" => 40 }, ask["promo"])
     code.update!(stopped_at: Time.current)
     assert_nil ask.fetch("promo"), "a stopped code"
   end
