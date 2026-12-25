@@ -21,14 +21,22 @@ set -E
 
 key() { gcloud secrets versions access latest --secret="$1" --project=hicoach-app; }
 
-# awx GET|POST address [what to send]: Airwallex's answer, also when it says no.
-awx() {
-  local id secret token version=()
+# What a key or a token is sent with: https only, and never on to another address.
+ask() { curl -sS --proto '=https' --max-redirs 0 "$@"; }
+
+sign_in() {
+  local id secret
   id=$(key staging-airwallex-client-id)
   secret=$(key staging-airwallex-api-key)
-  token=$(printf 'x-client-id: %s\nx-api-key: %s\n' "$id" "$secret" | curl -sS -X POST -H @- "$BASE/authentication/login" | jq -er .token)
+  printf 'x-client-id: %s\nx-api-key: %s\n' "$id" "$secret" | ask -X POST -H @- "$BASE/authentication/login" | jq -er .token
+}
+
+# awx GET|POST address [what to send]: Airwallex's answer, also when it says no.
+awx() {
+  local token version=()
+  token=$(sign_in)
   case "$2" in *transfers*) version=(-H 'x-api-version: 2025-06-30') ;; esac
-  printf 'Authorization: Bearer %s\n' "$token" | curl -sS -X "$1" -H @- "${version[@]}" -H 'Content-Type: application/json' ${3:+--data "$3"} "$BASE/$2"
+  printf 'Authorization: Bearer %s\n' "$token" | ask -X "$1" -H @- "${version[@]}" -H 'Content-Type: application/json' ${3:+--data "$3"} "$BASE/$2"
 }
 new() { cat /proc/sys/kernel/random/uuid; }
 at() { date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ; }
@@ -215,6 +223,8 @@ point_8() {
 }
 
 [ $# -gt 0 ] || set -- 1 2 4 5 7 3
+POINT=0
+sign_in > /dev/null 2>&1 || surprise "Airwallex's test site doesn't take the saved test keys. The real account's keys never work there."
 for POINT in "$@"; do
   [[ "$POINT" =~ ^[1-9]$ ]] || surprise "this can only try 1 to 9."
   echo

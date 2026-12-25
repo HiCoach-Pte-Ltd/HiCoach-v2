@@ -11,6 +11,7 @@ class AirwallexTriesScriptTest < ActiveSupport::TestCase
     #!/usr/bin/env ruby
     require "json"
     url = ARGV.find { _1.start_with?("https://") }
+    abort "could go on to another address" if ARGV.include?("-H") && !(ARGV.each_cons(2).include?([ "--max-redirs", "0" ]) && ARGV.each_cons(2).include?([ "--proto", "=https" ]) && (ARGV & %w[-L --location]).empty?)
     said = STDIN.tty? || url.end_with?(".sh") ? "" : STDIN.read
     File.write("#{ENV['FAKE']}/calls", "#{ARGV.join(' ')}\n", mode: "a")
     (puts "echo 'All 6 are right. Nothing more to do.'"; exit) if url.end_with?("airwallex-checks.sh")
@@ -25,7 +26,7 @@ class AirwallexTriesScriptTest < ActiveSupport::TestCase
     pay = all["pay"]
     answer =
       case way
-      when "authentication/login" then abort "no keys" unless said.include?("x-api-key: the-staging-airwallex-api-key"); { "token" => "the-token" }
+      when "authentication/login" then (puts '{"code":"credentials_invalid"}'; exit) if ENV["ODD"] == "a live key"; abort "no keys" unless said.include?("x-api-key: the-staging-airwallex-api-key"); { "token" => "the-token" }
       when "pa/payment_consents" then { "items" => [ { "id" => "cst_1", "customer_id" => "cus_1", "created_at" => "1", "payment_method" => { "type" => "card" } } ] }
       when "pa/payment_intents/create" then pay["int_#{now}"] = { "id" => "int_#{now}", "status" => "NEW", "amount" => sent["amount"], "merchant_order_id" => sent["merchant_order_id"], "created_at" => now }
       when "pa/payment_intents" then { "has_more" => false, "items" => pay.values.select { !url.include?("REQUIRES_CAPTURE") || _1["status"] == "REQUIRES_CAPTURE" } }
@@ -93,6 +94,14 @@ class AirwallexTriesScriptTest < ActiveSupport::TestCase
     said, well, = run_it(8, 6, 9, held: "int_lesson")
     assert well, said
     assert_includes said, "ALL RIGHT: 8 6 9."
+  end
+
+  test "with keys the test site doesn't take, such as the real account's, nothing is tried" do
+    said, well, calls, = run_it(odd: "a live key")
+    assert_not well
+    assert_match(/STOPPED at number 0: Airwallex's test site doesn't take the saved test keys/, said)
+    assert_equal 1, calls.lines.size
+    assert_no_match(/the-staging/, said + calls)
   end
 
   { "takes all" => [ 5, "wasn't taken" ], "refunds while open" => [ 4, "made a refund while the bank's dispute was open" ], "no time" => [ 4, "something HiCoach needs is missing" ],
