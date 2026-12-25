@@ -82,7 +82,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
                  body.values_at("id", "when", "about", "who").push(body.dig("coach", "first_name"))
     assert_equal [ "Ask Daniel to cancel for the weather?", true, [], "Ask to cancel", "Back to the lesson" ],
                  body.values_at("title", "before_start", "choices", "button", "back_label")
-    assert_equal [ "If Daniel agrees, the lesson is cancelled for the weather. It is still charged, and the whole 1 h comes back as " \
+    assert_equal [ "If Daniel agrees, the lesson is cancelled for the weather. The lesson's credit is still used, and the whole 1 h comes back as " \
                    "credit for booked or new lessons with Daniel.",
                    "Daniel can agree or say no until 1:00 pm. If Daniel doesn't answer by then, your report is accepted." ], body["intro_lines"]
 
@@ -101,7 +101,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_matches_example "student_weather.json", body
     assert_equal [ "When did weather stop play?", false, "Report weather" ], body.values_at("title", "before_start", "button")
-    assert_equal "The lesson is still charged, and the time not played comes back as credit for booked or new lessons with Daniel.", body["intro_lines"].first
+    assert_equal "The lesson's credit is still used, and the time not played comes back as credit for booked or new lessons with Daniel.", body["intro_lines"].first
     assert_equal [ [ "2026-12-12T11:00:00+08:00", "11:00 am · 1 h back" ], [ "2026-12-12T11:05:00+08:00", "11:05 am · 45 min back" ],
                    [ "2026-12-12T11:20:00+08:00", "11:20 am · 30 min back" ], [ "2026-12-12T11:25:00+08:00", "11:25 am · 30 min back" ] ],
                  body["choices"].values_at(0, 1, 4, 5).map { _1.values_at("value", "label") }
@@ -146,7 +146,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     get "/api/v1/coach/lessons/#{lesson.id}", headers: auth(:daniel)
     assert_equal [ "2026-12-12T11:20:00+08:00", "Lisa Moh",
-                   "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back." ],
+                   "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back. Your earnings for this lesson don't change." ],
                  body["student_weather"].values_at("stopped_at", "reported_by", "line")
     assert_includes body["actions"], "agree_weather"
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/agree", headers: auth(:daniel), as: :json

@@ -343,8 +343,8 @@ module Coach
 
     # A student's weather report waiting for the coach (spec, 10 Dec 2026): what agreeing does, and
     # until when the coach can answer. "Lisa reported that weather stopped play at 10:20 am: 30 min
-    # played. If you agree, Lisa gets 30 min of credit back." Before the start: "Lisa asks you to
-    # cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit
+    # played. If you agree, Lisa gets 30 min of credit back. Your earnings for this lesson don't change."
+    # Before the start: "Lisa asks you to cancel for the weather. If you agree, the lesson is cancelled and Lisa gets 1 h of credit
     # back, as when you cancel for weather." Agreed to once it has started, the lesson isn't cancelled: none of it
     # counts as played (Weather::AnswerStudentReport).
     def self.student_weather(report, payer:, now:)
@@ -352,8 +352,8 @@ module Coach
       who = Copy.first_name(report.reported_by.name)
       free = Cancellations::Rules.free?(lesson)
       if report.before_start? && now >= lesson.starts_at
-        back = free ? "" : ", and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back"
-        "#{who} asked before the lesson to cancel it for the weather. If you agree, none of it counts as played#{back}."
+        line = "#{who} asked before the lesson to cancel it for the weather. If you agree, none of it counts as played"
+        free ? "#{line}." : "#{line}, and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back. #{EARNINGS_UNCHANGED}"
       elsif report.before_start?
         back = free ? "" : " and #{payer} gets #{Copy.credits(lesson.duration_minutes)} back, as when you cancel for weather"
         "#{who} asks you to cancel for the weather. If you agree, the lesson is cancelled#{back}."
@@ -362,7 +362,7 @@ module Coach
         back = free ? 0 : lesson.duration_minutes - played
         line = "#{who} reported that weather stopped play at #{Copy.time(report.stopped_at)}" \
                "#{Weather.played_words(played, lesson.duration_minutes - played)}"
-        back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back." : line
+        back.positive? ? "#{line} If you agree, #{payer} gets #{Copy.credits(back)} back. #{EARNINGS_UNCHANGED}" : line
       end
     end
 
