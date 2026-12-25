@@ -66,11 +66,11 @@ class CoachMediaApiTest < ActionDispatch::IntegrationTest
     assert_equal [ first, second ], @store.deleted
   end
 
-  test "the set-up step needs a photo and a video" do
+  test "the set-up step needs a photo, and a video only if the coach wants one" do
     upload("photo", "image/jpeg", 1_000)
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     step = body["steps"].find { _1["key"] == "photo_video" }
-    assert_equal [ "Add your showcase video", false ], step.values_at("line", "done")
+    assert_equal [ "Photo added. You can add a video at any time.", true ], step.values_at("line", "done")
 
     key = upload("video", "video/quicktime", 90_000_000)
     assert_equal({ "url" => "https://storage.example.test/#{key}?expires_in=21600", "content_type" => "video/quicktime" }, body["video"])
