@@ -3,6 +3,8 @@ require "test_helper"
 # A lesson link that leaves the place to the student (spec, "Money taken early"): Airwallex took the money for the place she
 # picked, and she then picks another with another distance charge. Accepting takes one press, the money pays its part of the
 # lesson, the card pays the rest, and every cent is the coach's, HiCoach's fee or on staff's Unpaid page.
+# Or the coach moves it: whoever paid keeps the price, and anyone else pays for the place there is now, unless the coach says
+# not to charge the distance.
 # Daniel's hour is S$80, with S$10 for a place 5 km or more away and S$30 from 10 km. Sat 12 Dec 2026, 8:45 am.
 class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
   NEAR = 3_000
@@ -411,5 +413,414 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     assert_select "input[name=shown_cents][value='1000']"
     with_places { post "#{path}/confirm", params: { learner_name: "Sarah Koh", shown_cents: "1000" } }
     assert_equal "confirmed", lesson.status
+  end
+
+  # --- Daniel moves the lesson himself, on a link anybody can accept (M242) ---------------------------------------------
+
+  def lisa = users(:lisa)
+  def lisas = LessonLinks::Page.new(link, lisa, now: now)
+  def farrer = Place.find_or_create_by!(google_place_id: "ChIJfarrer02", address: "Rutland Rd, Singapore")
+  def moved_to(place, name) = ActionController::Parameters.new(location_name: name, place_id: place.id, scope: "this_lesson")
+
+  # What the edit sheet says first, then the move. charge: the coach's answer, nil when the app sends none. meanwhile: what
+  # happens between the two.
+  def daniel_moves(metres, name = "Farrer Park Tennis Centre", charge: nil, meanwhile: nil)
+    with_places do
+      with_trips do |trips|
+        trips.default = metres
+        params = moved_to(farrer, name)
+        @said = Lessons::EditDetails.new(daniel, lesson, params, now: now).place_charge
+        meanwhile&.call
+        params.merge!(shown: { place_charge: @said[:seen] })
+        params[:charge_distance] = charge unless charge.nil?
+        Lessons::EditDetails.new(daniel, lesson, params, now: now).call
+        @said[:line]
+      end
+    end
+  end
+
+  def choice = @said[:choice]
+
+  def lisa_accepts(shown: lisas.shown_cents)
+    with_places { LessonLinks::Confirm.new(link, lisa, now: now, learner_name: "Lisa Moh", shown_cents: shown).call.status }
+  end
+
+  def price(page) = page.rows.to_h.fetch("Price")
+
+  test "Daniel moves a link further away while Sarah's S$80 waits: Lisa reads S$110 and pays it, and Daniel gets S$105.04" do
+    make
+    paid_early
+    give_card(lisa)
+    seen = lisas.shown_cents
+    assert_equal "This place has a S$30 distance charge. When you save, the lesson link shows the new price.", daniel_moves(FURTHER)
+    assert_equal [ 3000, 10 ], [ lesson.surcharge_cents, lesson.surcharge_km ]
+    assert_equal [ 11_000, 10_504 ], Coach::LessonMoney.for(lesson, now: now).values_at(:card_cents, :coach_receives_cents)
+
+    assert_equal [ "S$110", 11_000 ], [ price(lisas), lisas.shown_cents ]
+    assert_match(/S\$80 for the lesson and a S\$30 distance charge, because the place is 10 km or more/, lisas.surcharge_line)
+    assert_equal "link_price_changed", assert_raises(Requests::Refused) { lisa_accepts(shown: seen) }.code
+    assert_equal :confirmed, lisa_accepts
+    finish
+
+    assert_equal [ 3000, 11_000, 10_504 ], [ lesson.surcharge_cents, CardPayment.find_by!(lesson: lesson, payer: lisa).charged_cents, earned ]
+    assert_equal [ [ 60, 60 ] ], CreditBatch.where(payer: sarah, source: "taken_early").map { [ _1.minutes, _1.left_minutes ] }
+    assert_empty left_over
+  end
+
+  test "Sarah, who paid, reads S$80 on the same link, accepts it and nothing more is taken" do
+    make
+    paid_early
+    daniel_moves(FURTHER)
+    assert_equal [ "S$80", nil, 0 ], [ price(page), page.surcharge_line, more_to_pay ]
+    assert_equal "S$80 was already taken from your card. It pays for this lesson once you accept.", spoken
+    assert_equal :confirmed, accept
+    assert_equal [ 0, nil ], [ lesson.surcharge_cents, lesson.surcharge_km ]
+    finish
+    assert_every_cent 8000
+  end
+
+  test "moved twice: Lisa pays for the last place, and Sarah still what she had agreed" do
+    { "Lisa" => -> { [ price(lisas), lisa_accepts, "S$90" ] }, "Sarah" => -> { [ price(page), accept, "S$80" ] } }.each_value do |accepts|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        give_card(lisa)
+        make
+        paid_early
+        daniel_moves(FURTHER)
+        assert_equal "This place has a S$10 distance charge. It was S$30. When you save, the lesson link shows the new price.", daniel_moves(FAR, "Farrer Park, court 2")
+        read, status, right = accepts.call
+        assert_equal [ right, :confirmed ], [ read, status ]
+        finish
+        assert_equal right, Copy.money(CardPayment.where(lesson: lesson, status: "charged").sole.charged_cents)
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "moved nearer: Lisa pays S$80; Sarah's S$110 pays for the lesson as she had agreed it, and she reads why" do
+    [ true, false ].each do |by_lisa|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        give_card(lisa)
+        make
+        pick FURTHER
+        paid_early
+        assert_equal "There is no distance charge any more. It was S$30. When you save, the lesson link shows the new price.", daniel_moves(NEAR)
+        if by_lisa
+          assert_equal [ "S$80", nil, :confirmed ], [ price(lisas), lisas.surcharge_line, lisa_accepts ]
+          finish
+          assert_equal [ 8000, coach_gets(8000) ], [ CardPayment.find_by!(lesson: lesson, payer: lisa).charged_cents, earned ]
+          assert_equal [ [ 3000, LeftOverPayment::OTHER_PLACE ] ], left_over
+          assert_goes_back 3000
+        else
+          assert_equal "S$110", price(page)
+          assert_equal "The price is S$80 for the lesson and a S$30 distance charge, as it was when your card paid: the place changed since. It isn't charged if the lesson is cancelled.", page.surcharge_line
+          assert_equal :confirmed, accept
+          finish
+          assert_every_cent 11_000
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "Daniel moves it, and then Sarah picks a place herself: she pays what that place costs, as before" do
+    make
+    pick NEAR
+    paid_early
+    daniel_moves(FURTHER)
+    assert_equal "S$80", price(page)
+    pick FAR
+    assert_equal [ "S$90", 1000 ], [ price(page), page.shown_cents ]
+    assert_equal :confirmed, accept
+    finish
+    assert_every_cent 8000, 1000
+  end
+
+  test "Sarah had picked a S$10 place after paying, and Daniel moves it to one with S$30: the card pays the S$10, also when it said no first" do
+    make
+    pick NEAR
+    paid_early
+    pick FAR
+    daniel_moves(FURTHER)
+    assert_equal [ "S$90", 1000 ], [ price(page), page.shown_cents ]
+    @bank.decline_with = "insufficient_funds"
+    assert_equal "card_declined", assert_raises(Requests::Refused) { accept }.code
+    @bank.decline_with = nil
+    travel 1.minute
+    assert_equal [ "S$90", 1000, 3000 ], [ price(page), page.shown_cents, lesson.surcharge_cents ]
+    assert_equal :confirmed, accept
+    finish
+    assert_every_cent 8000, 1000
+  end
+
+  test "Lisa's card says no: the link stays at S$110 for her, and Sarah's hour of credit pays for the S$80 she had agreed" do
+    make
+    paid_early
+    give_card(lisa)
+    daniel_moves(FURTHER)
+    @bank.decline_with = "insufficient_funds"
+    assert_equal "card_declined", assert_raises(Requests::Refused) { lisa_accepts }.code
+    @bank.decline_with = nil
+    assert_equal [ "S$110", "S$80" ], [ price(lisas), price(page) ]
+    assert_equal [ 0, :confirmed ], [ page.shown_cents, accept ]
+    finish
+    assert_every_cent 8000
+  end
+
+  test "a weekly link: Lisa reads what the first lesson costs and what each later one does, and Sarah's money pays for the first" do
+    { "Lisa" => 11_000, "Sarah" => 8000 }.each do |who, first|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        give_card(lisa)
+        make(repeats: true)
+        paid_early
+        daniel_moves(FURTHER)
+        assert_equal [ "S$110 for the first lesson, then S$80 a lesson", "S$80 a lesson" ], [ price(lisas), price(page) ]
+        assert_equal :confirmed, who == "Lisa" ? lisa_accepts : accept
+        assert_equal who == "Lisa" ? "S$110 for the first lesson, then S$80 a lesson" : "S$80 a lesson", price(who == "Lisa" ? lisas : page)
+        finish
+        assert_equal first, CardPayment.where(lesson: lesson, status: "charged").sole.charged_cents
+        later = lesson.recurring_series.lessons.where(status: "confirmed").order(:starts_at).first
+        assert_equal [ 0, 8000 ], [ later.surcharge_cents, Lessons::Payment.new(later, now: now).card_cents ]
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "a weekly link whose second lesson alone was moved says what that one costs" do
+    make(repeats: true)
+    give_card(lisa)
+    pick NEAR, lisa
+    second = lesson.recurring_series.lessons.order(:starts_at).second
+    with_places do
+      with_trips do |trips|
+        trips.default = FURTHER
+        Lessons::EditDetails.new(daniel, second, moved_to(farrer, "Farrer Park Tennis Centre"), now: now).call
+      end
+    end
+    assert_equal [ "S$80 a lesson, S$110 on #{Copy.day(second.starts_at)}", 8000 ], [ price(lisas), lisas.shown_cents ]
+    assert_equal :confirmed, lisa_accepts
+    assert_equal 11_000, Lessons::Payment.new(second.reload, now: now).card_cents
+  end
+
+  # --- Daniel decides whether anyone else pays the new charge (M242) -----------------------------------------------------
+
+  KEEPS_80 = "Someone's card was already charged for this lesson, so they keep their price of S$80.".freeze
+
+  # The same start twice, once accepted by Lisa and once by Sarah, whose card was charged early: what each reads and pays, and
+  # what Daniel gets.
+  def accepted_by(**expected)
+    expected.each do |who, (reads, pays, gets)|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        give_card(lisa)
+        yield
+        assert_equal [ who, reads, :confirmed ], [ who, *(who == :lisa ? [ price(lisas), lisa_accepts ] : [ price(page), accept ]) ]
+        finish
+        assert_equal [ who, pays, gets ], [ who, CardPayment.where(lesson: lesson, payer: who == :lisa ? lisa : sarah).sum(:charged_cents), earned ]
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "Daniel charges the distance, or his app is too old to ask: Lisa pays S$110 and Sarah, who paid already, S$80" do
+    [ true, nil ].each do |answer|
+      accepted_by(lisa: [ "S$110", 11_000, 10_504 ], sarah: [ "S$80", 8000, 7612 ]) do
+        make
+        paid_early
+        daniel_moves(FURTHER, charge: answer)
+        assert_equal({ label: "Charge S$30 for the distance", line: "This place has a S$30 distance charge.",
+                       on_line: "#{KEEPS_80} Anyone else who accepts pays S$110.",
+                       off_line: "Everyone pays S$80, and you get nothing for the trip." }, choice)
+      end
+    end
+  end
+
+  test "Daniel doesn't charge the distance: the place is the new one, both pay S$80, and he gets S$76.12" do
+    accepted_by(lisa: [ "S$80", 8000, 7612 ], sarah: [ "S$80", 8000, 7612 ]) do
+      make
+      paid_early
+      daniel_moves(FURTHER, charge: false)
+      assert_equal [ "Farrer Park Tennis Centre", farrer.id, 0 ], [ lesson.location_name, lesson.place_id, lesson.surcharge_cents ]
+      assert_equal [ 8000, 7612 ], Coach::LessonMoney.for(lesson, now: now).values_at(:card_cents, :coach_receives_cents)
+    end
+  end
+
+  test "from S$10 to S$30, not charged: the S$10 stays for everyone" do
+    accepted_by(lisa: [ "S$90", 9000, 8576 ], sarah: [ "S$90", 9000, 8576 ]) do
+      make
+      pick FAR
+      paid_early
+      daniel_moves(FURTHER, charge: false)
+      assert_equal "This place has a S$30 distance charge. It was S$10.", choice[:line]
+      assert_equal [ "Someone's card was already charged for this lesson, so they keep their price of S$90. Anyone else who accepts pays S$110.",
+                     "Everyone pays S$90: the distance charge stays S$10." ], choice.values_at(:on_line, :off_line)
+    end
+  end
+
+  test "moved twice: charged S$10 and then not S$30, and the other way round" do
+    accepted_by(lisa: [ "S$90", 9000, 8576 ], sarah: [ "S$80", 8000, 7612 ]) do
+      make
+      paid_early
+      daniel_moves(FAR, charge: true)
+      daniel_moves(FURTHER, "Farrer Park, court 2", charge: false)
+      assert_equal "#{KEEPS_80} Anyone else who accepts pays S$90: the distance charge stays S$10.", choice[:off_line]
+    end
+    accepted_by(lisa: [ "S$110", 11_000, 10_504 ], sarah: [ "S$80", 8000, 7612 ]) do
+      make
+      paid_early
+      daniel_moves(FAR, charge: false)
+      daniel_moves(FURTHER, "Farrer Park, court 2", charge: true)
+      assert_equal "This place has a S$30 distance charge.", choice[:line]
+    end
+  end
+
+  test "from S$30 to S$40: S$120 for Lisa when it is charged, S$110 for both when it isn't" do
+    daniel.update!(surcharge_tiers: [ { "km" => 10, "cents" => 3000 }, { "km" => 15, "cents" => 4000 } ])
+    { true => [ "S$120", 12_000, 11_468 ], false => [ "S$110", 11_000, 10_504 ] }.each do |answer, lisas_end|
+      accepted_by(lisa: lisas_end, sarah: [ "S$110", 11_000, 10_504 ]) do
+        make
+        pick FURTHER
+        paid_early
+        daniel_moves(16_000, charge: answer)
+        assert_equal "Charge S$40 for the distance", choice[:label]
+      end
+    end
+  end
+
+  test "a weekly link, not charged: every lesson stays S$80" do
+    accepted_by(lisa: [ "S$80 a lesson", 8000, 7612 ], sarah: [ "S$80 a lesson", 8000, 7612 ]) do
+      make(repeats: true)
+      paid_early
+      daniel_moves(FURTHER, charge: false)
+      assert choice
+    end
+  end
+
+  test "not charged, and then the student picks another place: it costs what that place costs, for whoever accepts" do
+    accepted_by(lisa: [ "S$90", 9000, 8576 ], sarah: [ "S$90", 9000, 7612 + 864 ]) do
+      make
+      paid_early
+      daniel_moves(FURTHER, charge: false)
+      pick FAR
+    end
+  end
+
+  # P57: she reads whose card paid, and nothing of what the bank or staff do with it.
+  test "Sarah paid and accepts a moved lesson: nothing of her money is over, for her or for another parent, whatever Daniel chose" do
+    [ [ FAR, FURTHER, true, 90 ], [ FAR, FURTHER, false, 90 ], [ FURTHER, NEAR, true, 110 ] ].each do |from, to, answer, sum|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        make
+        pick from
+        paid_early
+        daniel_moves(to, charge: answer)
+        accept
+        reads = ->(user) { Student::LessonPage.new(lesson, user, now: now).intro }
+        assert reads.(sarah).end_with?("S$#{sum} was already taken from your card. It pays for this lesson, and nothing more is taken. You book the court."), reads.(sarah)
+        assert reads.(users(:priya)).end_with?("S$#{sum} was already taken from Sarah's card. It pays for this lesson, and nothing more is taken."), reads.(users(:priya))
+        finish
+        assert_equal [ "S$#{sum} charged to your card", "S$#{sum} charged to Sarah's card" ], [ sarah, users(:priya) ].map { Student::PaymentLine.new(lesson, _1).call }
+        assert_empty left_over
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "nothing to choose: nobody paid yet, a nearer or equal place, a link for one person, a booked lesson, and an answer is then ignored" do
+    { "nobody paid" => [ -> { make }, FURTHER, 3000 ],
+      "nearer" => [ -> { make; pick FURTHER; paid_early }, FAR, 1000 ],
+      "the same" => [ -> { make; pick FURTHER; paid_early }, FURTHER, 3000 ],
+      "for Sarah alone" => [ -> { make(for_sarah: true); paid_early }, FURTHER, 0 ],
+      "accepted by Sarah" => [ -> { make; pick NEAR; paid_early; accept }, FURTHER, 0 ],
+      "accepted by Lisa" => [ -> { make; pick NEAR; paid_early; lisa_accepts }, FURTHER, 3000 ] }.each do |what, (start, metres, cents)|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        give_card(lisa)
+        start.call
+        daniel_moves(metres, charge: false)
+        assert_equal [ what, nil, cents ], [ what, choice, lesson.surcharge_cents ]
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  # What Daniel read isn't so any more, so nothing is saved: he looks again. An app that doesn't say what it showed is
+  # answered as before.
+  test "between the look and the save Lisa accepts, or the money comes or goes: nothing is saved, and the next look says how it is" do
+    { "Lisa accepts" => [ -> { paid_early }, -> { lisa_accepts }, "This place has a S$30 distance charge. When you save, Lisa is told and pays it by card." ],
+      "Sarah accepts" => [ -> { paid_early }, -> { accept }, nil ],
+      "Sarah's money becomes credit" => [ -> { paid_early }, -> { Payments::TakenEarly.let_go(CardPayment.find_by!(payer: sarah, lesson: lesson), now: now) },
+                                          "This place has a S$30 distance charge. When you save, the lesson link shows the new price." ],
+      "Sarah's money comes" => [ -> { }, -> { paid_early }, "This place has a S$30 distance charge. When you save, the lesson link shows the new price." ] }.each do |what, (start, meanwhile, line)|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        give_card(lisa)
+        make
+        pick NEAR
+        start.call
+        refused = assert_raises(Requests::Refused) { daniel_moves(FURTHER, charge: false, meanwhile: meanwhile) }
+        assert_equal [ what, "place_charge_changed", 409 ], [ what, refused.code, refused.http_status ]
+        assert_equal [ what, 0, nil ], [ what, lesson.surcharge_cents, (lesson.place_id if lesson.place_id == farrer.id) ]
+        daniel_moves(FURTHER, charge: false)
+        assert_equal [ what, line ], [ what, @said[:line] ]
+        assert_equal what == "Sarah's money comes", choice.present?
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "the coach's app: the look says the choice, the save takes the answer, and one that isn't true or false is refused" do
+    make
+    paid_early
+    place = { location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson" }
+    ask = lambda do |verb, path, **more|
+      public_send(verb, "/api/v1/coach/lessons/#{lesson.id}#{path}", params: { **place, **more }, headers: auth(:daniel), as: :json)
+      response.parsed_body
+    end
+    with_places do
+      with_trips do |trips|
+        trips.default = FURTHER
+        said = ask.(:post, "/place_charge")
+        assert_matches_example "coach_place_charge_choice.json", said
+        assert_equal "This place has a S$30 distance charge. When you save, the lesson link shows the new price.", said["line"]
+        [ "false", nil, 0, "no" ].each do |wrong|
+          assert_equal "charge_distance", ask.(:patch, "", charge_distance: wrong).dig("error", "code")
+          assert_response :unprocessable_entity
+        end
+        assert_equal "place_charge_changed", ask.(:patch, "", charge_distance: false, shown: { place_charge: "older" }).dig("error", "code")
+        assert_response :conflict
+        assert_nil lesson.place_id
+        ask.(:patch, "", charge_distance: false, shown: { place_charge: said["seen"] })
+        assert_response :ok
+        assert_equal [ farrer.id, 0 ], [ lesson.place_id, lesson.surcharge_cents ]
+      end
+    end
+  end
+
+  test "hicoach.app and the app say it to each of them, and the coach's lesson shows the new charge" do
+    make
+    paid_early
+    give_card(lisa)
+    daniel_moves(FURTHER)
+    [ lisa, sarah ].each { _1.update!(password: "correct-horse") }
+    path = "/l/#{@made.display_code}"
+    { lisa: [ "S$110", 11_000 ], sarah_koh: [ "S$80", nil ] }.each do |who, (money, cents)|
+      get "/api/v1/student/lesson_links/#{@made.display_code}", headers: auth(who)
+      app = response.parsed_body
+      assert_equal money, app["rows"].find { _1["label"] == "Price" }["value"]
+      assert_equal cents, app.dig("accept", "shown_cents") if cents
+    end
+    get "/api/v1/coach/lessons/#{lesson.id}", headers: auth(:daniel)
+    assert_includes response.body, "S$30 · 10 km or more from where your trips start"
+
+    { lisa: "S$110", sarah_koh: "S$80" }.each do |who, money|
+      reset!
+      post "/auth/password", params: { email: users(who).email, password: "correct-horse", return_to: path }
+      get path
+      assert_select "dd", text: money
+      assert_select "input[name=shown_cents][value='11000']", who == :lisa ? 1 : 0
+    end
   end
 end

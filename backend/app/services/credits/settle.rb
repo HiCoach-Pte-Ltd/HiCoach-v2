@@ -128,10 +128,12 @@ module Credits
       end
     end
 
-    def initialize(lesson, now:, at_the_end: false)
+    # deciding: HiCoach decides now what goes back for the lesson (Disagreements::GiveBack).
+    def initialize(lesson, now:, at_the_end: false, deciding: false)
       @lesson = lesson
       @now = now
       @at_the_end = at_the_end
+      @deciding = deciding
     end
 
     def call
@@ -308,6 +310,10 @@ module Credits
     def give_back
       decided = Disagreement.find_by(lesson_id: @lesson.id, outcome: "refunded")
       grant("decision", decided.refunded_credit_minutes, decided.decided_at) if decided
+      # What was given before is taken back once, as it is decided. What other lessons had of it then came off the decision, so
+      # it stays the payer's, also when such a lesson is cancelled and it comes free.
+      return if decided && !@deciding
+
       given = decided ? [] : [ cancellation, weather_report ].compact
       grant("weather", weather_minutes(given), weather_added_at(given))
       grant("waiver", given.sum { _1.waived_minutes.to_i }, given.filter_map(&:waived_at).min)
