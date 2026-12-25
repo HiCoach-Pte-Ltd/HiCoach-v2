@@ -4,7 +4,8 @@ require "test_helper"
 # 3): the credit pays first, and the card is held only for the rest.
 module LessonLinks
   class CreditTest < ActiveSupport::TestCase
-    FREE = "Free to cancel until 24 hours before.".freeze
+    WEATHER = "If weather stops the lesson, time played rounds up to the next 15 minutes and the rest comes back as credit.".freeze
+    FREE = "Free to cancel until 24 hours before. #{WEATHER}".freeze
 
     def now = t("2026-12-12 08:45")
     def coach = coach_profiles(:daniel)
@@ -116,7 +117,7 @@ module LessonLinks
       with_payments do
         assert page(link).card_needed?
         assert_equal "Your credit with Daniel is used first. Lessons your credit doesn't cover are held on your card " \
-                     "6 days before they start and charged when they end. This test site only takes test cards. #{FREE}", page(link).payment_line
+                     "6 days before they start and charged when they end. This test site only takes test cards. #{FREE.sub('the lesson', 'a lesson')}", page(link).payment_line
         assert_equal "card_needed", refusal_code { confirm(link) }
       end
     end
@@ -151,7 +152,7 @@ module LessonLinks
 
     # Spec, "Simpler booking screens": the booking page's sentences, before the student accepts.
     test "a lesson past its free cancelling says it is paid for even if cancelled, whoever pays and however" do
-      late = "This lesson is less than 24 hours away: once you accept, you pay for it even if you cancel."
+      late = "This lesson is less than 24 hours away: once you accept, you pay for it even if you cancel. #{WEATHER}"
       link = make_link
       near = t("2026-12-15 18:00")
       with_payments do
@@ -175,6 +176,16 @@ module LessonLinks
       end
     end
 
+    test "the coach's weather rule is the one the lesson was sent with" do
+      coach.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+      link = make_link
+      coach.update!(weather_step_minutes: 30)
+      with_payments do
+        assert page(link).payment_line.end_with?("If weather stops the lesson, the whole lesson counts as played, so no credit comes back.")
+        assert_includes page(make_link(starts_at: "2026-12-17T09:00:00+08:00")).payment_line, "time played rounds up to the next 30 minutes and the rest comes back as credit."
+      end
+    end
+
     test "a coach whose free cancelling ends the night before" do
       coach.update!(cancellation_night_before_minute: 20 * 60)
       link = make_link
@@ -190,7 +201,7 @@ module LessonLinks
       with_payments do
         assert page(link, at: t("2026-12-16 18:00")).payment_line.end_with?(
           "The first lesson is less than 24 hours away: once you accept, you pay for it even if you cancel. " \
-          "Later ones are free to cancel until 24 hours before."
+          "Later ones are free to cancel until 24 hours before. #{WEATHER.sub('the lesson', 'a lesson')}"
         )
       end
     end

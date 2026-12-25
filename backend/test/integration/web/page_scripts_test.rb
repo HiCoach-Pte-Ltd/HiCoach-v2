@@ -402,4 +402,15 @@ class WebPageScriptsTest < BrowserTest
     next_page { click_button GroupClasses::Page::WAIT_BUTTON }
     assert_equal 1, times_sent("POST #{page}/wait")
   end
+
+  test "the weather rule beside the money is a lesson's, and a class's once one is picked" do
+    CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000 })
+    signed_in(lisa)
+    open_page(BOOKING)
+    assert_text "If weather stops a lesson, time played rounds up to the next 15 minutes and the rest comes back as credit."
+    assert_no_text "If weather stops a class"
+    find("#book-class-size", visible: :all).select("A group class of up to 2")
+    assert_text "If weather stops a class, you pay for the time played, rounded up to the next 15 minutes."
+    assert_no_text "If weather stops a lesson"
+  end
 end

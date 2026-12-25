@@ -890,6 +890,32 @@ void main() {
       expect(find.text(_held), findsNothing);
     });
 
+    testPhone("the coach's weather rule stands under the money line, a class's "
+        'once the server says so', (t) async {
+      const aClass =
+          'If weather stops a class, you pay for the time played, rounded up to '
+          'the next 15 minutes.';
+      final lesson = _example('booking_details')['weather_line'] as String;
+      await _book(
+        t,
+        _app(
+          reply: (o) =>
+              o.path == '$_booking/details' &&
+                  o.queryParameters['repeat'] == 'true'
+              ? jsonReply(200, _details()..['weather_line'] = aClass)
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      expect(
+        t.getTopLeft(find.text(lesson)).dy,
+        greaterThan(t.getTopLeft(find.text(_held)).dy),
+      );
+      await _tapText(t, 'Repeat every week');
+      expect(find.text(aClass), findsOneWidget);
+      expect(find.text(lesson), findsNothing);
+    });
+
     testPhone('who it is for is asked about too: their holidays are not '
         'counted in what a weekly lesson renews', (t) async {
       final app = await _book(t, _app());

@@ -52,7 +52,8 @@
         "2 students: S$60 each",
         "You pay the price for the number of students in the class when it starts.",
         "This class needs at least 2 students. If fewer have joined by 8 pm the night before, it is cancelled and nobody is charged.",
-        "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
+        "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place.",
+        "If weather stops the class, you pay for the time played, rounded up to the next 15 minutes."
       ]
     },
     {

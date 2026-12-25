@@ -417,7 +417,8 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       get path(group_class), headers: headers
       assert_equal [ "Beginners' clinic with Daniel Reyes.",
                      "Chloe is in the class as soon as a place opens and it's their turn, and it's charged to Lisa's card like any class." ], body["lines"]
-      assert_includes body["notes"].first["lines"].last, "After that Lisa pays for the place."
+      assert_includes body["notes"].first["lines"][-2], "After that Lisa pays for the place."
+      assert_equal "If weather stops the class, Lisa pays for the time played, rounded up to the next 15 minutes.", body["notes"].first["lines"].last
 
       answers = Array.new(2) do
         send_way(group_class, chloe, "tell", headers: headers)

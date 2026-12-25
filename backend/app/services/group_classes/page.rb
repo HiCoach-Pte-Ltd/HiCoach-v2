@@ -176,13 +176,25 @@ module GroupClasses
       "#{"You aren't charged for cancelling. " unless learner.cost || learner.monthly}#{coach_first_name} is told."
     end
 
+    # Under that: what is paid when weather stops the class. A month paid before monthly payments were taken out isn't
+    # given back for it.
+    def weather_rule_line
+      return unless cancel_line
+      return "A paid month isn't refunded for weather." if my_members.any?(&:pays_monthly) || my_places.any?(&:monthly)
+
+      Weather.booking_line(@group_class.weather_step_minutes, @series ? "a class" : "the class", pays: class_payer ? "#{class_payer} pays" : "you pay")
+    end
+
+    # The other parent's first name when they pay for the family's places, or nil.
+    private def class_payer = other_payer(my_places.presence || my_members.presence || my_waits.select(&:automatic?))
+
     # Under the prices while the class can be joined or left: until when cancelling is free, or that
     # it no longer is. Nil while payments are off, and once it is late in a full class for someone not in it:
     # a place from the waiting list is free to cancel for an hour even then (wait_lines).
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       closes_at = @group_class.cancellation_window_closes_at
-      other = other_payer(my_places.presence || my_members.presence || my_waits.select(&:automatic?))
+      other = class_payer
       if @series
         pays = other ? "#{other} pays" : "you pay"
         return "You can cancel a week for free until #{window_line} its class. After that #{pays} for that week's place.#{late_week_line if @now > closes_at}"
