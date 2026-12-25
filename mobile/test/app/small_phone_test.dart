@@ -11,6 +11,7 @@ import '../features/students/students_screen_test.dart' show loadAppFonts;
 import '../support/coach_screens.dart';
 import '../support/controls.dart';
 import '../support/fake_api.dart';
+import '../support/parse_example.dart';
 import '../support/student_screens.dart';
 import '../support/word_split.dart';
 
@@ -174,6 +175,24 @@ void main() {
       h.dispose();
     });
   }
+
+  testAt("a long name on a student's Home stays whole", _tall, 2, (t) async {
+    await t.runAsync(loadAppFonts);
+    final home = readExample('student_home') as Map<String, dynamic>;
+    (home['next_lesson'] as Map)['title'] = 'Tennis with Ananthapadmanabha';
+    final user = userJson(sides: ['student'])..['name'] = 'Muhammad Nur';
+    final app = studentAppWith(
+      (o) => switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': user}),
+        '/api/v1/student/home' => jsonReply(200, home),
+        _ => null,
+      },
+    );
+    await openStudent(t, app, Routes.studentHome);
+    expect(find.text('Hi Muhammad'), findsOneWidget);
+    expect(find.text('Tennis with Ananthapadmanabha'), findsOneWidget);
+    expect(brokenWords(t), isEmpty);
+  });
 
   // The pages before someone is in, and those a new login is asked first.
   for (final (name, user, route) in [

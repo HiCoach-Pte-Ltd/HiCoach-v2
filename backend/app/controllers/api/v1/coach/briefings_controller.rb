@@ -31,7 +31,7 @@ module Api
           record = item.record
           { kind: item.kind, id: record.id, starts_at: ::Coach::LessonCard.iso(record.starts_at), ends_at: ::Coach::LessonCard.iso(record.ends_at),
             time: Copy.times(record.starts_at, record.ends_at), name: item.kind == "lesson" ? record.learner.name : record.shown_title,
-            place: Places.line(record) }
+            place: Places.line(record) || (Places::NONE_YET if item.kind == "lesson") }
         end
       end
     end
