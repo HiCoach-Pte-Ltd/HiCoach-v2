@@ -1,4 +1,3 @@
-import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -489,7 +488,7 @@ class BookingDetailsStep extends StatelessWidget {
 
 /// The promo code's box, in capitals as typed, with the row's hint under it;
 /// a lesson's and a package's. [refusal] is why the code typed can't be used,
-/// said under the box, brought into view over the keyboard and read out.
+/// said under the box and brought into view over the keyboard.
 class PromoCodeField extends StatefulWidget {
   const PromoCodeField({
     super.key,
@@ -526,19 +525,7 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
   }
 
   void _show() {
-    final refusal = widget.refusal;
-    if (refusal == null) return;
-    bringIntoView(() => _box.currentContext);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Where announcing doesn't work (Android), the box's error is a live
-      // region of its own; on an iPhone nothing would read it out.
-      if (!mounted || !MediaQuery.supportsAnnounceOf(context)) return;
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        refusal,
-        TextDirection.ltr,
-      );
-    });
+    if (widget.refusal != null) bringIntoView(() => _box.currentContext);
   }
 
   @override
