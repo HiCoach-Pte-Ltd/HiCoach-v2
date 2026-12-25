@@ -239,6 +239,24 @@ void main() {
       expect(body.containsKey('location_detail'), isFalse);
     });
 
+    testPhone('Enter twice on a suggestion asks for the place once', (t) async {
+      final app = await open(
+        t,
+        linksApp(reply: (o) => placesReply(o) ?? linkMade(o)),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Kall');
+      await pause(t);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('place-picked')), findsOneWidget);
+      expect(app.requestsTo('POST', placesPath), hasLength(1));
+    });
+
     testPhone('Tab goes from the box through the last places to the next box, '
         'and Enter picks one', (t) async {
       final app = await open(
