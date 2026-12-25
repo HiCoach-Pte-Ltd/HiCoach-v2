@@ -7,7 +7,14 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:hi_coach/features/payments/wallet_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show AlertDialog, FilledButton, Material, SizedBox, TextButton, ValueKey;
+    show
+        AlertDialog,
+        FilledButton,
+        Material,
+        SizedBox,
+        SnackBar,
+        TextButton,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -139,6 +146,7 @@ void main() {
         'disagreed_line',
         'unpaid_line',
         'moved_credit_line',
+        'withdrawals_next_page',
       }.contains(key),
     )) {
       final json = _example('coach_wallet')..remove(key);
@@ -180,6 +188,64 @@ void main() {
     expect(find.text('Sun 6 Dec'), findsOneWidget);
     // The tab bar stays.
     expect(find.text('Home'), findsOneWidget);
+    // Every withdrawal is on the screen.
+    expect(find.text('Show more'), findsNothing);
+  });
+
+  testPhone('Show more adds older withdrawals, each once, until the first', (
+    t,
+  ) async {
+    Map<String, dynamic> row(int day) => {
+      'id': 'w$day',
+      'amount_cents': 10000 + day,
+      'status': 'paid',
+      'requested_at': '2026-11-01T10:00:00+08:00',
+      'paid_on': '2026-11-08',
+      'line': 'Paid on day $day',
+    };
+    final first = _example('coach_wallet')
+      ..['withdrawals'] = [row(5), row(4)]
+      ..['withdrawals_next_page'] = 2;
+    var fails = true;
+    final app = walletApp(
+      replies: {
+        ('GET', _wallet): (_) => jsonReply(200, first),
+        ('GET', _withdrawals): (o) {
+          if (fails) return errorReply(500, 'server_error');
+          return o.queryParameters['page'] == '2'
+              ? jsonReply(200, {
+                  'withdrawals': [row(4), row(3)],
+                  'next_page': 3,
+                })
+              : jsonReply(200, {
+                  'withdrawals': [row(2)],
+                  'next_page': null,
+                });
+        },
+      },
+    );
+    await openWallet(t, app);
+    final more = find.byKey(const ValueKey('withdrawals-more'));
+    Future<void> tapMore() async {
+      await t.tap(more);
+      await t.pumpAndSettle();
+    }
+
+    // What is shown stays when more can't be read, and it can be tried again.
+    await tapMore();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Paid on day 4'), findsOneWidget);
+
+    fails = false;
+    await tapMore();
+    await tapMore();
+    expect(more, findsNothing);
+    final tops = [
+      for (final day in [5, 4, 3, 2])
+        t.getTopLeft(find.text('Paid on day $day')).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(find.text('Latest earnings'), findsOneWidget);
   });
 
   testPhone('withdrawing asks first, then shows the money on its way', (
