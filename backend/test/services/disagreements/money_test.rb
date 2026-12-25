@@ -530,6 +530,155 @@ module Disagreements
       end
     end
 
+    # M232: rain stopped it after 30 minutes, the card said no, and Sarah has used the 30 minutes of rain credit.
+    def rained_off_unpaid(fake, used: 30, **attributes)
+      book(**attributes)
+      travel_to t("2026-12-15 10:35")
+      Weather::Report.new(daniel, lesson, stopped_at: t("2026-12-15 10:30"), now: Time.current).call
+      if used.positive?
+        create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 10:00") + used.minutes)
+      end
+      fake.decline_with = "issuer_declined"
+      travel_to t("2026-12-15 11:01")
+      CardChargesJob.perform_now
+      fake.decline_with = nil
+      disagree
+      lesson.reload.unpaid_charge
+    end
+
+    test "an unpaid lesson with its rain credit used: S$40 is let go, S$40 stays owed, and the card pays that once" do
+      with_payments do |fake|
+        before = wallet_cents
+        owed = rained_off_unpaid(fake)
+        assert_equal [ 8000, 0 ], [ owed.amount_cents, credit_left ]
+        assert_equal "Give back 1 h (all of it): Sarah no longer owes S$40 and still owes S$40", choices["refunded-60"]
+        assert_nil choices["refunded-30"]
+        decide("refunded-60")
+        assert_match(/decided already/, refused { decide("refunded-60") })
+
+        assert_equal [ 4000, nil ], owed.reload.then { [ _1.amount_cents, _1.paid_at ] }
+        assert UnpaidCharge.owing_by?(sarah)
+        assert_equal [ before, 0 ], [ wallet_cents, credit_left ]
+        assert_equal "HiCoach looked into it. You no longer owe S$40 of this lesson. S$40 is still to pay.", line("student")
+        assert_equal "HiCoach looked into it. Sarah no longer owes S$40 of this lesson. S$40 is still to pay.", line("coach")
+
+        owed_line = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.find { _1.label == "Owed" }
+        assert_match(/\AS\$40 \(.+\), after S\$40 was let go when HiCoach decided a disagreement\z/, owed_line.value)
+
+        2.times { Payments::Unpaid.pay(sarah, now: Time.current) }
+        assert_equal [ 4000 ], fake.captured.map { _1.is_a?(Hash) ? _1[:amount_cents] : Array(_1).last }
+        assert_equal 4000, lesson.card_payments.find_by!(status: "charged").charged_cents
+        assert_not UnpaidCharge.owing_by?(sarah)
+        assert_equal before + lesson.fee.coach_receives_cents(4000), wallet_cents
+        assert_equal "HiCoach looked into it. You no longer owe S$40 of this lesson.", line("student")
+      end
+    end
+
+    # The lesson booked with the credit is cancelled after the decision, a day before its window or inside it.
+    def cancel_what_it_booked(at)
+      travel_to t(at)
+      booked = Lesson.find_by!(payer: sarah, starts_at: t("2026-12-22 10:00"))
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: Time.current).call
+    end
+
+    { "in time, so the credit is theirs again, once" => [ "2026-12-20 10:00", 30 ], "too late, so it is used up" => [ "2026-12-22 08:00", 0 ] }.each do |how, (at, free)|
+      test "after the decision the lesson booked with the used credit is cancelled #{how}: what stays owed is still owed" do
+        with_payments do |fake|
+          owed = rained_off_unpaid(fake)
+          decide("refunded-60")
+          cancel_what_it_booked(at)
+          assert_equal [ free, 4000, nil ], [ credit_left, *owed.reload.then { [ _1.amount_cents, _1.paid_at ] } ]
+
+          Payments::Unpaid.pay(sarah, now: Time.current)
+          assert_equal [ free, 4000 ], [ credit_left, lesson.reload.card_payments.find_by!(status: "charged").charged_cents ]
+          assert_not UnpaidCharge.owing_by?(sarah)
+        end
+      end
+    end
+
+    test "after the distance charge went back, the used hour comes free again as credit and no more money goes back" do
+      with_payments do
+        teach(surcharge_cents: 1000, surcharge_km: 5)
+        use_what_came_back(60)
+        disagree
+        decide("refunded-60")
+        cancel_what_it_booked("2026-12-20 10:00")
+        assert_equal [ 60, 1000 ], [ credit_left, refund.amount_cents ]
+      end
+    end
+
+    test "with part of the rain credit used, the rest of it is taken back and only the used part stays owed" do
+      with_payments do |fake|
+        owed = rained_off_unpaid(fake, used: 15)
+        # The lesson isn't paid, so what they hadn't used of it is taken back already (Credits::AfterPayment).
+        assert_equal 0, credit_left
+        decide("refunded-60")
+        assert_equal [ 2000, 6000, 0 ], [ owed.reload.amount_cents, lesson.reload.let_go_cents, credit_left ]
+      end
+    end
+
+    test "with a promo code and a distance charge: the used half after the code stays owed, the distance charge goes" do
+      with_payments do |fake|
+        code = PromoCode.create!(code: "HALF50", coach_profile: daniel, percent_off: 50)
+        owed = rained_off_unpaid(fake, promo_code: code, surcharge_cents: 1000, surcharge_km: 5)
+        assert_equal 5000, owed.amount_cents
+        decide("refunded-60")
+        assert_equal [ 2000, 3000 ], [ owed.reload.amount_cents, lesson.reload.let_go_cents ]
+        assert_equal 2000, Lessons::Payment.new(lesson, now: Time.current).card_cents
+      end
+    end
+
+    test "HiCoach had paid Daniel for it: only his part of the S$40 comes off, and his year counts S$40" do
+      with_payments do |fake|
+        before = wallet_cents
+        owed = rained_off_unpaid(fake)
+        Payments::Unpaid.cover(owed, by: staff, now: Time.current)
+        decide("refunded-60")
+        half = lesson.fee.coach_receives_cents(4000)
+        assert_equal before + half, wallet_cents
+        assert_includes line("coach"), "comes off your wallet."
+        assert_no_match(/The other/, line("coach"))
+        paid = -> { CoachEarning.where(lesson: lesson).sum { Coach::IncomeStatement.new(daniel, now: t("2027-01-31 10:00"), year: 2026).send(:paid_for, _1) } }
+        assert_equal 4000, paid.call
+        # Sarah pays the rest: it is HiCoach's, and Daniel isn't paid twice.
+        Payments::Unpaid.pay(sarah, now: Time.current)
+        assert_equal [ before + half, 4000 ], [ wallet_cents, paid.call ]
+      end
+    end
+
+    test "HiCoach pays Daniel only after the S$40 was let go: his year counts S$40, before and after Sarah pays" do
+      with_payments do |fake|
+        owed = rained_off_unpaid(fake)
+        decide("refunded-60")
+        Payments::Unpaid.cover(owed.reload, by: staff, now: Time.current)
+        year = -> { CoachEarning.where(lesson: lesson).map { |it| [ Coach::IncomeStatement.new(daniel, now: t("2027-01-31 10:00"), year: 2026).send(:paid_for, it), it.amount_cents ] } }
+        assert_equal [ [ 4000, 3756 ] ], year.call
+        Payments::Unpaid.pay(sarah, now: Time.current)
+        assert_equal [ [ 4000, 3756 ] ], year.call
+      end
+    end
+
+    test "Sarah's card is paying the S$80 while staff decide: refused, and nothing is let go" do
+      with_payments do |fake|
+        owed = rained_off_unpaid(fake)
+        payment = lesson.card_payments.order(:created_at).last
+        CardPayment.where(id: payment.id).update_all(status: "held", held_at: Time.current)
+        assert_raises(Admin::Refused) { decide("refunded-60") }
+        assert_equal [ 8000, 0, false ], [ owed.reload.amount_cents, lesson.reload.let_go_cents, @disagreement.reload.decided? ]
+      end
+    end
+
+    test "a renewed package's credit leaves the S$40 to the card" do
+      with_payments do |fake|
+        owed = rained_off_unpaid(fake)
+        decide("refunded-60")
+        batch = give_credit(sarah, 60)
+        purchase = Struct.new(:credit_batch, :payer_id, :coach_profile_id, :sport_id).new(batch, sarah.id, daniel.id, lesson.sport_id)
+        assert_empty Packages::PayOwed.call(purchase, now: Time.current)
+        assert_equal 4000, owed.reload.amount_cents
+      end
+    end
+
     # Sarah reports that Daniel didn't show up, and he doesn't answer by midnight.
     def miss(credit: 0)
       book(credit: credit)
