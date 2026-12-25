@@ -28,7 +28,7 @@ module SentAgain
     yield
     assert_equal rows, every_row, "the second press wrote something"
     again = page_landed_on
-    assert_equal first.map { _1.to_s.sub(except, "") }, again.map(&:to_s)
+    assert_equal(*[ first, again ].map { |page| page.map { _1.to_s.sub(except, "") } })
     first
   end
 

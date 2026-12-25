@@ -127,6 +127,8 @@ module Copy
     "class_over" => "This class is over or was cancelled, so it can't be changed now.",
     "class_change_too_late" => "The class ends before then, so no class would have the new price or place.",
     "class_no_place" => "You don't have a place in this class.",
+    # A press on a weekly class's page that doesn't say which week it was about.
+    "class_page_old" => "This page was out of date, so nothing is changed. Check the day of the class and press again.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
     "class_reason" => "That isn't a reason a class can be cancelled for.",

@@ -14,15 +14,20 @@ module GroupClasses
   # when another parent did it (class_left_by_parent, or class_late_charge for one given up late). A one-off class with
   # nobody left in it holds no time again. The student who started a class cancels it for everyone
   # (GiveUp), and with every_week the whole weekly class. The student can join again while the class is open.
-  # Refused: class_started (started, or not open), class_scope, class_no_place.
+  # The page and the app send back what they said it costs (shown_cost), as for a lesson (Lessons::CancelByStudent): when
+  # that has changed since, nothing is given up.
+  # Refused: class_started (started, or not open), class_scope, class_no_place, cancel_cost_changed.
   class Leave
     SCOPES = %w[this_class every_week].freeze
 
-    def initialize(group_class, user, learner_id:, scope:, now:)
+    # shown_cost: Page::MyLearner#shown_cost for this scope; nil from an app build that doesn't send it, and then nothing is
+    # compared.
+    def initialize(group_class, user, learner_id:, scope:, now:, shown_cost: nil)
       @class = group_class
       @user = user
       @learner_id = learner_id.to_s
       @scope = scope.to_s.presence || "this_class"
+      @shown_cost = shown_cost.to_s.presence
       @now = now
       @coach = group_class.coach_profile
       @series = group_class.group_class_series
@@ -41,6 +46,7 @@ module GroupClasses
         end
         refuse("class_no_place") if places.empty? && member.nil?
         next stop(member) if member&.pays_monthly
+        refuse("cancel_cost_changed") if @shown_cost && @shown_cost != LateCancel.shown_cost(places, now: @now)
 
         GiveUp.call(places, now: @now, by: @user, whole: (@series if @scope == "every_week" && @learner_id == @series.started_by_id))
         member&.update!(status: "cancelled", cancelled_at: @now)
@@ -68,17 +74,20 @@ module GroupClasses
     end
 
     # What the student is told once it is done, on hicoach.app and in the app: "The place is cancelled. Daniel
-    # has been told." The second sentence is left out when the class's page, which shows under it, says it
-    # already: the family still has a place. left: the places call gave up. page_shown: whether that page comes up;
-    # the app closes it when the family has no place left.
-    def notice(left, page_shown: true)
+    # has been told.", and for one week of a weekly class "The place on Wed 23 Dec is cancelled." The second sentence is
+    # left out when the class's page, which shows under it, says it already: the family still has a place. left: the
+    # places call gave up. shown: the class whose page comes up, on hicoach.app maybe another week's; nil when the app
+    # closes it, as the family has no place left. What a late one costs is on its own page, so it is said here when that
+    # one doesn't come up. already: it was given up before this press, which changed nothing.
+    def notice(left, shown: @class, already: false)
       what =
         if @learner_id == @class.started_by_id then started_class_notice(left)
-        elsif @scope == "every_week" then "The entire series is cancelled."
-        else "The place is cancelled."
+        elsif @scope == "every_week" then "The entire series is cancelled#{' already' if already}."
+        else "The place#{" on #{Copy.day(@class.starts_at)}" if @series} is cancelled#{' already' if already}."
         end
-      said = page_shown ? Page.new(@class, @user, now: @now).then { "#{_1.intro} #{_1.money_back_line}" } : ""
-      [ what, *[ "#{Copy.first_name(@coach.user.name)} has been told.", Payments::PlaceMoneyBack.line(left, @user) ].compact.reject { said.include?(_1) } ].join(" ")
+      said = shown ? Page.new(shown, @user, now: @now).then { "#{_1.intro} #{_1.money_back_line}" } : ""
+      late = Page.new(@class, @user, now: @now).late_lines unless shown == @class
+      [ what, *late, *[ "#{Copy.first_name(@coach.user.name)} has been told.", Payments::PlaceMoneyBack.line(left, @user) ].compact.reject { said.include?(_1) } ].join(" ")
     end
 
     private

@@ -213,7 +213,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       everyone_reads spent: 57_000, ahead: 6000, held: 6000
 
       # Chloe leaves the class in time: what was held is let go, not taken.
-      on_the_web(weekly) { post "#{weekly}/leave", params: { learner_id: @chloe.id, scope: "every_week" } }
+      on_the_web(weekly) { post "#{weekly}/leave", params: { learner_id: @chloe.id, scope: "every_week", class_id: @class.group_class_series.class_to_show(Time.current).id } }
       jobs
       everyone_reads spent: 57_000, ahead: 6000
       after_lesson "2027-01-17 11:06"

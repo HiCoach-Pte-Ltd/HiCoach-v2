@@ -93,7 +93,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_includes body.dig("notes", 0, "lines"), "You pay the price for the number of students in the class when it starts."
     assert_equal [ "Bring a racket." ], body.dig("notes", 1, "lines")
     assert_equal [ { "id" => chloe.id, "name" => "Chloe", "button" => "Cancel Chloe's place", "question" => "Cancel Chloe's place in this class?",
-                     "note" => nil, "cost" => nil, "choices" => [ { "scope" => "this_class", "label" => "Yes, cancel the place" } ],
+                     "note" => nil, "cost" => nil, "choices" => [ { "scope" => "this_class", "label" => "Yes, cancel the place", "shown_cost" => "0" } ],
                      "keep" => "Keep the place", "line" => "You aren't charged for cancelling. Daniel is told." } ], body["learners"]
     assert_equal({ "join" => "Add to the class", "wait" => nil, "message" => "Message Daniel", "coach_page" => "Daniel's page", "booking_page" => nil }, body["buttons"])
     shown = group_class.url.delete_prefix("https://")
@@ -240,12 +240,12 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     join(first)
     leave(first)
     # The screen under the notice says it.
-    assert_equal "The place is cancelled.", body["notice"]
+    assert_equal "The place on Wed 16 Dec is cancelled.", body["notice"]
     screen = body["group_class"]
     assert_equal "joined", screen["state"]
     assert_includes screen["lines"].first, "Daniel has been told."
     assert_includes screen["lines"].first, "Chloe has cancelled Wed 16 Dec and keeps the other weeks."
-    assert_equal [ "Cancel the entire series?", [ { "scope" => "every_week", "label" => "Yes, cancel the entire series" } ] ],
+    assert_equal [ "Cancel the entire series?", [ { "scope" => "every_week", "label" => "Yes, cancel the entire series", "shown_cost" => "0" } ] ],
                  screen["learners"].first.values_at("question", "choices")
     assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
 
@@ -255,6 +255,15 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
                  [ body["rows"].second.values_at("label", "value"), body["web_url"] ]
     assert_equal [ "Do you want to cancel just this class, or the entire series?", %w[this_class every_week] ],
                  [ body.dig("learners", 0, "question"), body.dig("learners", 0, "choices").pluck("scope") ]
+
+    # The link's code opens whichever week is next, so nothing is given up by it.
+    [ [ "leave", { scope: "this_class" } ], [ "stop_waiting", {} ], [ "wait_way", { way: "tell" } ] ].each do |action, sent|
+      post "/api/v1/student/group_classes/#{series.display_code}/#{action}", params: { learner_id: chloe.id, week: "2026-12-16", **sent },
+                                                                         headers: auth(:lisa), as: :json
+      assert_response :conflict
+      assert_equal "class_page_old", body.dig("error", "code")
+    end
+    assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
 
     2.times do
       leave(first, scope: "every_week")

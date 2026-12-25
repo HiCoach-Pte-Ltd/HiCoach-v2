@@ -8,6 +8,9 @@ module Api
       # card, paying what is owed and the bank's approval carry web_url, hicoach.app's page for it, which the app opens
       # as its own screen (piece A5).
       class GroupClassesController < StudentController
+        # About a place the family has, or had: the class is the one its id names.
+        GIVES_UP = %w[leave stop_waiting wait_way].freeze
+
         before_action :find_class
 
         # GET /api/v1/student/group_classes/:id {week}
@@ -40,7 +43,8 @@ module Api
         def wait
           now = Time.current
           joining = ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
-                                                        child_names: params[:child_names], child_birth_years: params[:child_birth_years])
+                                                        child_names: params[:child_names], child_birth_years: params[:child_birth_years],
+                                                        one_week_class: text_param(:one_week_class))
           joining.call
           ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
           answer(nil)
@@ -52,7 +56,8 @@ module Api
         # weekly class. Sent again for a place the family gave up already (a double tap, or an answer lost on a bad
         # connection), it answers as the first time did: nothing more is charged and the coach isn't told again.
         def leave
-          leave = ::GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current)
+          leave = ::GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope],
+                                                                         shown_cost: text_param(:shown_cost), now: Time.current)
           answer(left_notice(leave, leave.call))
         rescue ::Requests::Refused => e
           left = leave.given_up
@@ -92,8 +97,10 @@ module Api
         # coach hid from this login says only that it is no longer available, as its link does on hicoach.app.
         def find_class
           now = Time.current
-          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: now, had: %w[leave stop_waiting wait_way].include?(action_name))
+          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: now, had: GIVES_UP.include?(action_name))
           return if @group_class
+          # A weekly class's code opens whichever week is next, so giving something up takes that week's own id.
+          return render_error(:conflict, "class_page_old", Copy.refusal("class_page_old")) if GIVES_UP.include?(action_name) && GroupClassSeries.find_by_code(params[:id])
 
           @group_class = ::GroupClasses::Linked.find(params[:id], current_user, week: params[:week], now: now)
           # A notice, or a screen left open, for a class whose place was given up since.
@@ -126,7 +133,7 @@ module Api
 
         def screen = ::Student::App::ClassScreen.new(@group_class.reload, current_user, now: Time.current).call
 
-        def left_notice(leave, left) = leave.notice(left, page_shown: readable?)
+        def left_notice(leave, left) = leave.notice(left, shown: (@group_class if readable?))
 
         def readable? = ::Student::App::ClassScreen.readable?(@group_class, current_user)
 

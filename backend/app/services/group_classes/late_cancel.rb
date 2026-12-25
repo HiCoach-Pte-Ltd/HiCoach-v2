@@ -28,6 +28,10 @@ module GroupClasses
       Price.cents(group_class, group_class.counted, trip: !place.starter? || group_class.surcharge_when_no_trip)
     end
 
+    # What giving up these places now costs altogether, as the page and the app send it back (shown_cost): to compare,
+    # never to show.
+    def self.shown_cost(places, now:) = places.sum { cost_cents(_1, now: now).to_i }.to_s
+
     # Gives up the place, and tells the payer when it costs them (class_late_charge): another parent,
     # or a holiday, may have given it up. free: never charged. by: the login that gave it up, named in the
     # notice when someone else pays; nil for a holiday, whose own notice says who set it. Run it inside the
