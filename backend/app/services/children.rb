@@ -155,7 +155,7 @@ module Children
   # not yet ended, a running weekly series, a confirmed place in a class still to come, or a running
   # weekly class. A lesson they paid for that is already over does not count, nor does unused credit,
   # nor being the coach's student for the child, which every booking makes and nothing ends (question
-  # P53, waits for Joshua; before, anything they had ever paid for kept the child).
+  # P53; before, anything they had ever paid for kept the child).
   def self.owes_ahead?(user, child, now)
     Lesson.where(learner_id: child.id, payer_id: user.id, status: Lesson::OPEN_STATUSES).where("ends_at > ?", now).exists? ||
       RecurringSeries.where(learner_id: child.id, payer_id: user.id, status: SERIES_RUNNING).exists? ||
@@ -168,13 +168,13 @@ module Children
 
   # Another parent who can still act: a shut account (closed or switched off) is left out, so a child
   # with only a shut co-parent left follows the only-parent rule and can't be stranded with nobody
-  # (question P53, waits for Joshua). ParentLinks.parents leaves shut accounts out the same way.
+  # (P53). ParentLinks.parents leaves shut accounts out the same way.
   def self.other_parents?(user, child)
     child.guardian_links.where.not(parent_id: user.id).where.not(parent_id: Identity::Access.shut.select(:id)).exists?
   end
 
   # Another parent whose account isn't closed for good: a switched-off one counts here, because they
-  # may be switched on again (question P53, waits for Joshua). Used when taking a child off a list to
+  # may be switched on again (P53). Used when taking a child off a list to
   # decide whether the child stays for someone else: a switched-off co-parent keeps the child (only
   # this parent's link goes), where a closed one, which never opens again, lets an unused child go.
   def self.other_parents_not_closed?(user, child)

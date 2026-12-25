@@ -163,7 +163,11 @@ module Payments
       beside_credit(payment, lesson, now: now).card_cents > payment.charged_cents - gone_cents(payment)
     end
 
-    def self.gone_cents(payment) = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+    # Read afresh: money that was to go back can have come to pay since this side read it (StillHere).
+    def self.gone_cents(payment)
+      left = LeftOverPayment.uncached { payment.reload_left_over_payment }
+      left&.card_refund_id ? left.amount_cents : 0
+    end
     private_class_method :gone_cents
 
     # How the lesson is paid beside the payer's own credit: what it reserves, or, for a lesson link they are accepting, what
@@ -347,23 +351,24 @@ module Payments
     # The part of a lesson that goes ahead the money pays for (split): the minutes, beside the credit it has, and the cents
     # that are left over. Left over is what this money and the card's rest come to above what the card would pay for a
     # lesson that long from the start: the distance charge the card pays again, when this money's own part of the lesson
-    # costs less than was taken.
+    # costs less than was taken. What has gone back to the card already (gone_cents) pays for nothing here, and is left over too.
     def self.paid_part(payment, lesson, now:)
-      cents = payment.charged_cents
+      gone = gone_cents(payment)
+      cents = payment.charged_cents - gone
       whole = beside_credit(payment, lesson, now: now)
       minutes = lesson.duration_minutes - [ credit_beside(payment, lesson, now: now, trip: false), whole.credit_minutes ].max
       part = Lessons::Payment::Early.new(minutes: minutes, cents: cents, paid_minutes: minutes) if minutes.positive?
       rest = Lessons::Payment.new(lesson, now: now, confirming: payment.payer, credit: whole.credit_minutes + minutes, early: [ *whole.early, *part ])
-      [ minutes, (cents + rest.card_cents - whole.card_cents).clamp(0, cents) ]
+      [ minutes, gone + (cents + rest.card_cents - whole.card_cents).clamp(0, cents) ]
     end
     private_class_method :paid_part
 
     # The credit the lesson uses beside this money: what it reserves now when the card's part is then what was taken,
     # else the least that leaves no more than that for the card. The distance charge is the one that was in the money: a
     # lesson link's place can change after it was taken. trip: false for money that pays for the lesson alone, and none of
-    # its distance charge.
+    # its distance charge: only what hasn't gone back to the card.
     def self.credit_beside(payment, lesson, now:, trip: true)
-      cents = payment.charged_cents
+      cents = payment.charged_cents - (trip ? 0 : gone_cents(payment))
       distance = trip ? payment.surcharge_cents || lesson.surcharge_cents : 0
       # As it was booked: a lesson cancelled since has no trip to charge for, and the money was taken with it.
       card = ->(minutes) { lesson.fee.charge_cents(Lessons::Payment.new(lesson, now: now, credit: minutes).card_lesson_cents + distance) }

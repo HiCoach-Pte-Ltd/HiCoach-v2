@@ -483,7 +483,7 @@ module Student
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
     # hours before." only when something is held at booking; "S$80 is paid by card." when all of it is held later, and
     # "S$160 is paid by card: S$80 of it is held now, not taken." for some of each (total: what the card pays, now and
-    # later; Wording 1, waits for Joshua); else only the cancelling. credit: credit pays for
+    # later; Wording 1); else only the cancelling. credit: credit pays for
     # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
     # free: what it says about cancelling (cancel_line). booked: why the card pays, for someone whose credit is all on
     # lessons they have booked (Agenda#booked_credit_line).

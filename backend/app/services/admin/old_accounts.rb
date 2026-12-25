@@ -9,7 +9,6 @@ module Admin
   #   move!    somebody who approves payouts finishes it. Everything is looked at again first
   #
   # Refused when the second account has anything of its own: that is two histories, and a person decides.
-  # Built as recommended; it waits for Joshua's yes.
   module OldAccounts
     # What makes the second account not empty, as staff read it.
     OWN = {

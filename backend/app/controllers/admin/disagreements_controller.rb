@@ -133,6 +133,13 @@ module Admin
     def charged_words(subject)
       charged = subject.card_payments.select { _1.status == "charged" }.sum(&:charged_cents)
       return "#{Copy.money(charged)} charged to #{subject.payer.name}'s card" if charged.positive?
+      if (taken = CardPayment.for_nothing(subject))
+        left = taken.left_over_payment
+        since = if left.card_refund&.done? then ", and given back"
+        elsif left.settled? || left.card_refund&.settled_by_hand? then ", and settled by hand"
+        end
+        return "#{Copy.money(left.amount_cents)} already taken from #{subject.payer.name}'s card#{since}"
+      end
       if subject.is_a?(Lesson)
         paid = Copy.old_app_paid(subject) and return paid.downcase_first
         return "look in the old app for its payment" if subject.cancellation&.in_old_app?

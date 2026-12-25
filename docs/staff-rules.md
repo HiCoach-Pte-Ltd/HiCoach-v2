@@ -1,7 +1,12 @@
 # Rules for the staff
 
-**Recommended, waits for Joshua.** These are five proposals. He hasn't said yes to any of them. Until he does, do what
-[the staff handbook](staff-handbook.md) says, which for most of this is: ask him. A blank (S$____) is a number that only he can give.
+**Decided, Joshua, 25 Dec 2026 (Q15).** These five rules count from now on. What each button does is in [the staff handbook](staff-handbook.md).
+
+**Still open.** Only Joshua can give these. Ask him each time until they stand here:
+
+- The two amounts in rule 2, written as S$____.
+- Rule 1: what goes back when the student reported it during the lesson and nothing shows who is right.
+- The questions for the lawyer, at the end of this page.
 
 The people in the examples are made up. This page is public: never write a real person's name, number or email in it.
 
@@ -11,11 +16,11 @@ The people in the examples are made up. This page is public: never write a real 
 4. [A refund that can't go back to the card](#4-a-refund-that-cant-go-back-to-the-card)
 5. [Someone who can't sign in asks where a child's lesson is](#5-someone-who-cant-sign-in-asks-where-a-childs-lesson-is)
 
-What each button does is in the handbook. "Approver" means somebody marked "Approves payouts" on the **Staff** page.
+"Approver" means somebody marked "Approves payouts" on the **Staff** page.
 
 ## 1. How to judge a disagreement
 
-**Recommended, waits for Joshua.** An approver decides, on **Disagreements**.
+An approver decides, on **Disagreements**.
 
 **How long to wait.** 3 days, counted from the time after "disagrees" on the page. The coach's pay for the lesson waits meanwhile.
 
@@ -41,10 +46,10 @@ What doesn't count: stars, how long somebody has been with HiCoach, how much the
 | The student didn't come, or came late | "Leave it as it is" |
 | The coach cancelled late "because the student asked", and nothing shows that the student asked | Give back all of it |
 | Cancelled because the coach didn't come, and the facts show that the coach was there | "Charge it after all" |
-| One says yes, the other no, and nothing shows who is right. The student reported it during the lesson | Give back half |
+| One says yes, the other no, and nothing shows who is right. The student reported it during the lesson | **Open: ask Joshua.** Suggested: give back half |
 | The same, but the student said nothing during the lesson | "Leave it as it is" |
 
-Half is only for that one row. If the same two people come back with a second case like it, ask Joshua. A lesson still on **Unpaid**
+Half would be only for that one row. If the same two people come back with a second case like it, ask Joshua. A lesson still on **Unpaid**
 can only be let go whole, so ask him there too when it should be half.
 
 **Example 1.** Lisa pays S$80 for 1 hour with Daniel, 8:00 to 9:00 am. She writes that he came at 8:15. In the chat he wrote at 8:05
@@ -52,7 +57,7 @@ can only be let go whole, so ask him there too when it should be half.
 keeps S$56.12.
 
 **Example 2.** Marcus presses "My coach didn't show up" at 8:20. Daniel answers "I was there". Neither of them has a message or a
-photo. After 3 days, pick "Give back 30 min: S$40 to Marcus's card". Daniel keeps S$36.12.
+photo. After 3 days, ask Joshua, because this case is open. With the suggested half you pick "Give back 30 min: S$40 to Marcus's card", and Daniel keeps S$36.12.
 
 **Lessons paid with credit.** The student gets credit back, not money. The coach keeps the pay for the first lesson, and gets nothing more for the
 lesson that this credit books.
@@ -61,7 +66,7 @@ lesson that this credit books.
 
 ## 2. When HiCoach pays the coach for a student who doesn't
 
-**Recommended, waits for Joshua.** An approver does it, on **Unpaid**, with "HiCoach pays the coach".
+An approver does it, on **Unpaid**, with "HiCoach pays the coach".
 
 The money is HiCoach's own until the student pays, and it may never come back. The student still owes all of it and can't book.
 
@@ -74,7 +79,7 @@ The money is HiCoach's own until the student pays, and it may never come back. T
 - The coach says that the student didn't pay them another way. If the student did, press "Paid the coach directly" instead.
 - This month's total stays within the limit.
 
-**The limit:** S$____ a month for all coaches together, and S$____ for one student. Above either, ask Joshua. The panel doesn't add
+**The limit (open, ask Joshua each time until both amounts stand here):** S$____ a month for all coaches together, and S$____ for one student. Above either, ask Joshua. The panel doesn't add
 this up. Write each payment in a list that all approvers can see: the day, the lesson, the student and the amount paid to the coach.
 
 **Example 1.** Lisa owes S$80 for a lesson with Daniel on 1 December. Staff write on the 2nd and the 5th, and nothing comes. On the 8th
@@ -92,7 +97,7 @@ account is off. The other points and the limit stay the same.
 
 ## 3. What gets an account switched off
 
-**Recommended, waits for Joshua.** Any of the staff can press the button. This says when they may.
+Any of the staff can press the button. This says when they may.
 
 **The steps.** Take the first one that fits, and go to the next only when it happens again within 6 months.
 
@@ -129,7 +134,7 @@ won". His lesson on Friday stays and is charged S$80. With "Switch off the accou
 
 ## 4. A refund that can't go back to the card
 
-**Recommended, waits for Joshua.** For example, the card is closed, or the student paid by PayNow more than 90 days ago.
+For example, the card is closed, or the student paid by PayNow more than 90 days ago.
 The refund is at the top of **Disagreements**, under "Refunds that didn't go through".
 
 **Who pays, and from where.** HiCoach, from its own bank account, by PayNow. Only Joshua sends it. For a lesson the amount is off the coach's wallet
@@ -164,7 +169,7 @@ number for PayNow, and gets the S$25 two days later.
 
 ## 5. Someone who can't sign in asks where a child's lesson is
 
-**Recommended, waits for Joshua.** Tell them nothing about the lesson until you have two proofs. Not the time, not the place, not the coach's name,
+Tell them nothing about the lesson until you have two proofs. Not the time, not the place, not the coach's name,
 and not whether there is a lesson. That is so when it starts in ten minutes, and when they are angry. A parent who may not know
 where the child is would ask in the same way.
 
@@ -199,10 +204,11 @@ above, and nothing more. Don't say that Chloe is known to HiCoach.
 
 ## Questions for Joshua
 
-- The two limits in rule 2.
-- Are 3 days, 7 days, 6 months and 60 days right?
+- The two amounts in rule 2.
 - Rule 1: is half right when nothing shows who is right, or should the lesson stay as it is?
+
+For the lawyer:
+
 - The terms on hicoach.app say nothing about switching an account off, or that HiCoach's decision about a lesson is final. Should they?
-  That is for the lawyer.
 - A copy of an identity card that somebody sends in: may staff keep it, for how long, and how is it deleted? This is about privacy law, so there is no
-  proposal here. It is for the lawyer. Until then: don't ask for one, don't pass it on, and tell Joshua.
+  rule here. Until then: don't ask for one, don't pass it on, and tell Joshua.

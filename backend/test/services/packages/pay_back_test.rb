@@ -767,25 +767,35 @@ module Packages
       end
     end
 
-    # The cent the rounding leaves goes with the last of the credit.
-    { "per_lesson" => 13_406, "upfront" => 13_405 }.each do |payout, kept|
-      test "removed on the credit's last day (#{payout}), a lesson running that doesn't count: its hour is the coach's, an hour booked for later isn't paid back twice" do
-        purchase = buy(at: "2026-11-16 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout)
-        assert_equal Date.new(2026, 12, 14), purchase.credit_batch.expires_on
-        running = book("2026-12-14 08:30")
-        book("2026-12-20 13:00")
-        travel_to t("2026-12-14 08:46")
-        NoShows::Report.new(sarah, running, now: Time.current).call
-        remove(at: t("2026-12-14 08:50"))
-        jobs
-        travel_to t("2026-12-15 00:01")
-        NoShows::AcceptUnanswered.new(now: Time.current).call
-        assert_equal "coach_no_show", running.reload.cancellation.reason
-        travel 1.hour
-        jobs
-        assert_equal [ 120, 40_216 - kept ], [ purchase.credit_batch.reload.paid_back_minutes, sent.sum(&:last) ]
-        assert_equal kept, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
-        assert_equal [ 60 ], PayBack.left_out(daniel, now: Time.current).map(&:last), "staff read of the hour"
+    # Daniel keeps the cent that the rounding leaves in the last hour, "Paid per lesson".
+    { "per_lesson" => 1, "upfront" => 0 }.each do |payout, kept|
+      # emptied: Daniel had taken out all he had before the removal.
+      { "" => 0, ", his wallet empty" => 1 }.each do |name, emptied|
+        test "removed on the credit's last day (#{payout}#{name}), a lesson running that he didn't come to: its hour goes back too, once" do
+          before = wallet
+          purchase = buy(at: "2026-11-16 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout)
+          assert_equal Date.new(2026, 12, 14), purchase.credit_batch.expires_on
+          running = book("2026-12-14 08:30")
+          book("2026-12-20 13:00")
+          travel_to t("2026-12-14 08:46")
+          NoShows::Report.new(sarah, running, now: Time.current).call
+          had = emptied * wallet
+          Withdrawal.create!(coach_profile: daniel, amount_cents: had, requested_at: t("2026-12-11 10:00"), paid_on: Date.new(2026, 12, 13), status: "paid") if had.positive?
+          remove(at: t("2026-12-14 08:50"))
+          jobs
+          travel_to t("2026-12-15 00:01")
+          NoShows::AcceptUnanswered.new(now: Time.current).call
+          assert_equal "coach_no_show", running.reload.cancellation.reason
+          travel 1.hour
+          2.times { jobs }
+          assert_equal [ 120, 40_216 - kept ], [ purchase.credit_batch.reload.paid_back_minutes, sent.sum(&:last) ]
+          assert_equal kept, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+          # What Daniel had taken out before, he owes: HiCoach paid Sarah.
+          assert_equal before + kept - had, wallet
+          assert_empty PayBack.left_out(daniel, now: Time.current)
+          assert_equal [ 60, 13_405 ], told(sarah).order(:created_at).last.data.values_at("minutes", "amount_cents")
+          assert_empty Notification.where(user: sarah).map { _1.body.to_s }.grep(/can't be used: |comes back, to book/)
+        end
       end
     end
 

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# How a coach gets the "Verified Coach" mark (question Q83, waits for Joshua).
+# How a coach gets the "Verified Coach" mark (Q83).
 class Coach::GetCheckedTest < ActiveSupport::TestCase
   setup { @daniel = coach_profiles(:daniel) }
 

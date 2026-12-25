@@ -1,0 +1,13 @@
+<%= @hi %>,
+
+You were signed out of HiCoach on every phone and in every browser on <%= @at %>, Singapore time.
+
+Nothing was cancelled. Sign in again to use HiCoach.
+<% if @calendar_stopped %>
+
+Your Apple Calendar is off too. Until you sign in and turn it on again on your iPhone, students can book over your busy times.
+<% end %>
+
+If you asked for this, there is nothing else to do.
+
+If it wasn't you, tell us at once: write to <%= Emails::HELP %>, or message HiCoach on WhatsApp at <%= WhatsappNumber.hicoach %>.

@@ -1,7 +1,7 @@
 # HiCoach v2 roadmap
 
 What is built, what is left before launch, and what waits on Joshua. Brought up to date on 23 Dec 2026,
-and "Where things stand" and "Known gaps" on 24 Dec.
+"Known gaps" on 24 Dec, and "Where things stand" on 25 Dec.
 
 Everything older is in `docs/roadmap-history.md`: which piece was built when, every feature by slice, each bug that was
 found and fixed, the decisions made for Joshua, and the full account of what was tried and how.
@@ -16,9 +16,10 @@ as an update on the same App Store and Google Play listings (`docs/deploy/cutove
 
 Decided 7 Dec 2026: everything in the spec is built before cutover, except what is under "After launch" on this page.
 
-## Where things stand (24 Dec 2026)
+## Where things stand (25 Dec 2026)
 
-**In short.** Nearly everything in the spec is built and tested, and every change written after Joshua's answers of 24 Dec is in.
+**In short.** Nearly everything in the spec is built and tested, and every change written for Joshua's answers of 24 and 25 Dec is in,
+but two that wait for something of his: P54 (#1550) for three details, and Q20 (#1558) for his bookkeeper.
 The newest hand-over is `docs/handover/2026-12-25-build-loop-handover.md`. No one uses v2 yet, and no try of the app on a real
 phone is recorded. What is left is mostly trying it for real, the live server, the move from the old app, and Joshua's
 answers.
@@ -45,21 +46,23 @@ answers.
 ## Decided on 23 Dec 2026
 
 The youngest age (#1707, #964), rain in a class (#1118) and disagreements about a class place (#937) are built. One is left: the list of
-offensive words (Q1) is built and off, until Joshua has approved the list. Drafts that wait for an answer of his are open pull requests
-with the question in their title.
+offensive words (Q1) is built and off, until Joshua has approved the list. Three changes that wait for him are open pull requests
+with the question in their title: P54, Q20, and twelve choices about looks (#1685).
 
 ## Next, in order
 
-1. A test build on a real iPhone and Android phone, and the tries below.
-2. Joshua's answers: the short list is at the top of `docs/decisions-to-check.md`.
-3. The live server (`docs/deploy/live.md`) and the saved cards, which take about 4 weeks of waiting
-   (`docs/deploy/joshua-steps.md`, section Q). The cards can start first.
-4. A rehearsal of the whole night on the empty live server.
-5. The store release (`docs/deploy/joshua-steps.md`, section O), then the night itself (`docs/deploy/cutover.md`).
+The whole order, with who does each step and what it needs, is the table at the top of `docs/deploy/joshua-steps.md`. In short:
+
+1. Joshua's emails to other companies, because they take longest: the saved cards wait about 4 weeks (section Q there), and Airwallex's written yes (J).
+2. The test build on a real iPhone and Android phone, with the tries below. Joshua's answers: the short list is at the top of `docs/decisions-to-check.md`.
+3. The live server, with its jobs off (`docs/deploy/live.md`, steps 1 to 4), once Airwallex has approved the real account.
+4. A rehearsal of the night on the empty live server.
+5. The jobs on, and one real card and one real payout.
+6. The app to both stores, held there (`docs/deploy/joshua-steps.md`, section O), then the night itself (`docs/deploy/cutover.md`).
 
 ## Things only Joshua can do
 
-The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is the section there.
+The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is the section there. This is a selection, and not in order: the table there has all of them.
 
 | What | Section | Needed for |
 | --- | --- | --- |
@@ -285,7 +288,7 @@ The short list to answer from is at the top of `docs/decisions-to-check.md`. Her
 23 Dec 2026 Joshua's earlier messages were read again. A question he had already answered says "Answered" here, and his
 words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Don't ask those again.
 
-- From the many agents of 23 Dec 2026. On 24 Dec Joshua wrote "Put them all in", which answered most of these. Nothing is changed for the others until you answer; each is told in full in
+- From the many agents of 23 Dec 2026. On 24 Dec, and again on 25 Dec for the changes that were ready, Joshua wrote "Put them all in", which answered most of these. Nothing is changed for the others until you answer; each is told in full in
   `docs/decisions-to-check.md` under its number.
   1. Answered. M200 (money): which month a lesson that ends at midnight on the last day counts in. Recommended: the
      month of the
@@ -364,7 +367,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   43. Answered, 24 Dec: as recommended. P48: shall parents get a "Payments" page, with every charge and refund on its day and a total for each month?
      Today a package they bought is in no list. Recommended: yes.
   44. P49: an old student signs in with a new email and has an empty second account: may staff move the credit over?
-     Recommended: yes, after a code sent to the old email.
+     Recommended: yes, after a code sent to the old email. **Answered on 25 Dec 2026: Yes, after a code, #1596.**
   45. Answered, 24 Dec: as recommended. P50: two students swap their times with each other. Give the coach "Swap with...", which both accept?
      Recommended: yes, after the launch.
   46. Answered, 24 Dec: as recommended. P51: a student whose only coach said no has an empty Home. May it offer "Find a coach"? Recommended: yes, only
@@ -404,9 +407,9 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   63. Answered, 24 Dec: as recommended. M220 (money): a parent buys a package and their child, who has a login, buys the same one: two payments, two
      packages. All right? Recommended: yes.
   64. P53: two parents separate, and nobody can take one of them off a child: may that parent leave, and may staff
-     remove a parent? Recommended: yes to both.
+     remove a parent? Recommended: yes to both. **Answered on 25 Dec 2026: Yes to both, #1565. Which proof, who may do it and how long the note is kept are still open.**
   65. P54: somebody loses the Google account they sign in with, and with it their lessons and credit: may staff change
-     the email? Recommended: yes, after proof.
+     the email? Recommended: yes, after proof. **Answered on 25 Dec 2026: Yes. It waits for three details of his: which proof, whether one person is enough, and how long the record is kept, #1550.**
   66. Answered, 24 Dec: as recommended. P55 (money words): the Wallet says "Paid to your DBS / POSB account" before anything was paid: say "Withdrawals
      go to your ..."? Recommended: yes.
   67. Answered, 24 Dec: as recommended. P56 (money words): a lesson that is over shows S$90 charged and not what the coach got: add "You earned S$85.76
@@ -443,7 +446,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   81. Answered, 24 Dec: as recommended. Q57: any of the staff can give a student's credit a later last day, and no rule says when: set one?
      Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
   82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
-     Recommended: yes, it blocks the day.
+     Recommended: yes, it blocks the day. **Answered on 25 Dec 2026: Yes, #1537.**
   83. Answered, 24 Dec: as recommended. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold? Joshua's rule says a new hold for the new amount.
      Recommended: yes, only S$80 is taken.
   84. Answered, 24 Dec: as recommended. M225 (money): a coach sets a holiday for one student over a class place that is too late to cancel free: charge
@@ -470,48 +473,48 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   99. Answered, 24 Dec: as recommended. M231 (money): the whole hour went back as credit: may staff still give back the S$10 distance charge?
       Recommended: yes, staff decide.
   100. M232 (money): the rain credit is used and the lesson was never paid: may staff let go of the part that the used credit doesn't cover?
-      Recommended: yes, staff decide.
+      Recommended: yes, staff decide. **Answered on 25 Dec 2026: Yes, #1613.**
   101. Q71: may Claude fetch Apple's own logo for "Continue with Apple" from Apple's address? Recommended: yes.
   102. #1245 (money): the faster hourly renewal of packages went in before the answer: keep it? Recommended: yes.
-  103. Q72: "Accept" in place of "Confirm" on a lesson card in a chat? Recommended: yes.
+  103. Q72: "Accept" in place of "Confirm" on a lesson card in a chat? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1662 and #1693.**
   104. Q73: who may start a chat with a coach? Recommended: anyone signed in, as built.
-  105. Q74: somebody who signs in only with Google or Apple loses the phone: may staff sign it out without cancelling a lesson? Recommended: yes.
+  105. Q74: somebody who signs in only with Google or Apple loses the phone: may staff sign it out without cancelling a lesson? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1624.**
   106. M234 (money): staff made the coach pay back S$40 by hand, and HiCoach then wins a dispute about the lesson: S$36.12 or S$76.12 for the coach?
-      Recommended: S$36.12, the staff's decision stands.
+      Recommended: S$36.12, the staff's decision stands. **Answered on 25 Dec 2026: S$36.12, #1785.**
   107. Q75: Claude's login at Amazon ends on 15 Jan 2027, before the night can be: may it work until two weeks after the night? Recommended: yes.
   108. Q76: ask whoever runs the old app to switch on its "Update required" screen on the night? Recommended: yes.
   109. Q77: a coach is ill and cancels the day: may staff take the penalty points off? Recommended: yes, for illness, once in 3 months.
-  110. Q78: staff can't cancel one day for a coach who is in hospital: build a button? Recommended: yes.
-  111. Q79 (credit): rain is reported and then the lesson is moved: does the move close the report? Recommended: yes.
+  110. Q78: staff can't cancel one day for a coach who is in hospital: build a button? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1665.**
+  111. Q79 (credit): rain is reported and then the lesson is moved: does the move close the report? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1658.**
   112. Q80: a moved person has neither a name nor a WhatsApp number: which is asked first? Recommended: the name, as built.
-  113. Q81 (money): the first payout to a replaced bank account waits at least 3 days? Recommended: yes.
-  114. Q82: one email when an account is closed? Recommended: yes.
-  115. M235 (money): a lesson paid in the old app is cancelled in HiCoach before it starts: what does the student get? Recommended: the money back, by hand in Stripe.
-  116. M236 (credit): a lesson comes back after a holiday when half of its credit is spent and the last day has passed: does the other half still pay? Recommended: yes.
-  117. M237 (tax): a bank takes a whole payment back and one hour is paid again: what does the coach's yearly statement say? Recommended: what was really kept.
-  118. Q83 (privacy): how does a coach get the Verified Coach mark? Recommended: a short video call, and no picture of an ID is sent or stored.
+  113. Q81 (money): the first payout to a replaced bank account waits at least 3 days? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1681.**
+  114. Q82: one email when an account is closed? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1907.**
+  115. M235 (money): a lesson paid in the old app is cancelled in HiCoach before it starts: what does the student get? Recommended: the money back, by hand in Stripe. **Answered on 25 Dec 2026: The money back, #1695.**
+  116. M236 (credit): a lesson comes back after a holiday when half of its credit is spent and the last day has passed: does the other half still pay? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1703.**
+  117. M237 (tax): a bank takes a whole payment back and one hour is paid again: what does the coach's yearly statement say? Recommended: what was really kept. **Answered on 25 Dec 2026: What was really kept, #1708.**
+  118. Q83 (privacy): how does a coach get the Verified Coach mark? Recommended: a short video call, and no picture of an ID is sent or stored. **Answered on 25 Dec 2026: A video call, #1730.**
   119. M238 (money): staff marked money taken by a fault as settled: may it still pay for something later? Recommended: no.
-  120. M239 (money): the cards were stopped, and a lesson took place, or was cancelled late, without a card: is it owed? Recommended: yes to both.
-  121. M240 (money): S$80 was taken by a fault for a lesson that is then cancelled free: back to the card? And if the coach was there after all, does it pay for the lesson? The same for a class that is counted again after a refund the bank turned down. Recommended: yes to all.
-  122. M241 (money): a package that the student's booked lessons use up at once: does "Renew automatically" start on or off? Recommended: off.
+  120. M239 (money): the cards were stopped, and a lesson took place, or was cancelled late, without a card: is it owed? Recommended: yes to both. **Answered on 25 Dec 2026: Yes to both, #1725 and #1853.**
+  121. M240 (money): S$80 was taken by a fault for a lesson that is then cancelled free: back to the card? And if the coach was there after all, does it pay for the lesson? The same for a class that is counted again after a refund the bank turned down. Recommended: yes to all. **Answered on 25 Dec 2026: Yes to all, #1891.**
+  122. M241 (money): a package that the student's booked lessons use up at once: does "Renew automatically" start on or off? Recommended: off. **Answered on 25 Dec 2026: Off, #1735.**
   123. Q84 (privacy): how long two small records are kept. Recommended: until the account closes or signs out everywhere, and 1 year.
-  124. Q85: save a card for something already booked while HiCoach is closed for a short while? Recommended: yes.
-  125. Q27, second part: one email to somebody who accepts a lesson link and has no app? Recommended: yes.
+  124. Q85: save a card for something already booked while HiCoach is closed for a short while? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1718.**
+  125. Q27, second part: one email to somebody who accepts a lesson link and has no app? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1729.**
   126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes. **Answered on 25 Dec 2026: Yes, and for a class too, #1895 and #1908.**
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
   129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes. **Answered on 25 Dec 2026: the coach decides, #1781.**
   130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes. **Answered on 25 Dec 2026: Yes, once, #1887.**
-  131. M244 (money): a student reports that the coach missed the class, nobody pays, and then the coach turns out to have been there: does only that student pay? And with rain, only for the time played? Recommended: yes to both.
-  132. M246 (money): an hour came back for 4 weeks, and then the coach leaves: money or credit, when she hasn't used it and when she has? Recommended: money in both cases.
-  133. M247 (money): the cards were stopped over a lesson's deadline, and the bank then wants an approval: until 12 hours before the lesson? Recommended: yes.
-  134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes.
+  131. M244 (money): a student reports that the coach missed the class, nobody pays, and then the coach turns out to have been there: does only that student pay? And with rain, only for the time played? Recommended: yes to both. **Answered on 25 Dec 2026: Yes to the second part, #1889. The first part is still open.**
+  132. M246 (money): an hour came back for 4 weeks, and then the coach leaves: money or credit, when she hasn't used it and when she has? Recommended: money in both cases. **Answered on 25 Dec 2026: Money, also when the hour comes back only after the coach has left, #1888 and #1892.**
+  133. M247 (money): the cards were stopped over a lesson's deadline, and the bank then wants an approval: until 12 hours before the lesson? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1877.**
+  134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1898.**
   135. M114 again, with the true words (money): a lesson that is on while the move runs, and no card came over: may HiCoach ask for the money afterwards? Recommended: yes.
   136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes. **Answered on 25 Dec 2026: Yes, it stays used, #1897.**
   137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1896.**
   138. Q88: one email about moved credit that ends soon? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1894.**
   139. Q89: a sentence for parents in the message before the move? Recommended: yes.
-  140. Q90 (money): lessons whose payment failed in the old app: does the check on the night list them, and you settle them as before? Recommended: yes.
+  140. Q90 (money): lessons whose payment failed in the old app: does the check on the night list them, and you settle them as before? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1905.**
   141. Q91: a parent's moved lessons stay under the parent's own name: fine for the opening? Recommended: yes.
   142. Q92 (privacy): students in a group class see the coach's WhatsApp number too: shall the words say so? Recommended: yes.
   143. Q38: may Claude write the one file in `.github/workflows` that the check of the iPhone app needs? Recommended: yes.
@@ -519,9 +522,11 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   145. The words for the terms, the privacy policy, the website and the list of what is kept: old and new are on the answer page. Also "for our tax and accounting records" in place of "because the law requires it"? Recommended: yes.
   146. D91 to D99: nine matters of taste.
   147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
-  148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid.
-  149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about.
-  150. D101 to D109: nine more matters of taste, seen on 25 Dec.
+  148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid. **Answered on 25 Dec 2026: Yes, #1890.**
+  149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about. **Answered on 25 Dec 2026: No, #1938.**
+  150. D101 to D112: twelve more small things, seen on 25 Dec.
+  151. Q20: a page with each month's figures. **Answered on 25 Dec 2026: Yes, once his bookkeeper has looked at the figures, #1558.**
+  152. Q15: the five rules for the staff (`docs/staff-rules.md`). **Answered on 25 Dec 2026: Yes, #1538.** Still open: the two amounts, whether half goes back when nothing shows who is right, and the lawyer's questions.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

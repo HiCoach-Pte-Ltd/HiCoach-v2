@@ -469,8 +469,8 @@ module Payments
     end
     private_class_method :nothing_bought_note, :went_back
 
-    # The money is on the Unpaid page as well (LeftOverPayment): what staff do there, so that nobody has it twice. For a
-    # place in a class it can go back to the card by itself (PlaceMoneyBack), before the dispute or once HiCoach won.
+    # The money is on the Unpaid page as well (LeftOverPayment): what staff do there, so that nobody has it twice. Most of
+    # it can go back to the card by itself (PlaceMoneyBack), before the dispute or once HiCoach won.
     def self.for_nothing_note(dispute)
       left = dispute.card_payment.left_over_payment
       return "HiCoach has no record that this money was taken, so nothing comes off the coach's wallet: look at the payment in Airwallex's web app" unless left
@@ -480,7 +480,7 @@ module Payments
 
       back = dispute.card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       still = left.still_cents - back
-      if_there = " if it is still there" if left.place_money?
+      if_there = " if it is still there" if left.goes_back_by_itself?
       then_do = if left.settled? then "it was already marked settled on the Unpaid page: check that nobody got it twice"
       elsif !dispute.over? then "wait until the dispute is over, then settle it on the Unpaid page#{if_there}"
       elsif back.zero? then "settle it on the Unpaid page#{if_there}"

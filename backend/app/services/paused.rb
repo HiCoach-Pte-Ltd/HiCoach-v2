@@ -5,7 +5,7 @@
 # - Nothing new starts: no booking, class place, package, saved card or new account (STARTS). Package renewals and
 #   places from a waiting list wait too (Packages::Renew, GroupClasses::GivePlaces).
 # - Whoever pays for something booked that still waits for its hold may save a card, or it would be lost for want of one
-#   (CARD, Student::CardPage#to_hold?; waits for Joshua, Q85). It is held as always: by the next run of the jobs, so not
+#   (CARD, Student::CardPage#to_hold?; Q85). It is held as always: by the next run of the jobs, so not
 #   while cards are stopped. What they owe isn't taken from the new card meanwhile either (stops_paying?).
 # - What is booked goes on: it can be read, moved, cancelled, answered and written about, a payment under way is
 #   finished, and Airwallex's messages are taken in.

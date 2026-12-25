@@ -351,9 +351,8 @@ Do them in this order. After each one, copy what is printed between the two blan
 
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
-   The note "dates to come on which a coach had other hours in v1" has a line for each date whose hours didn't move, with the v2 coach id. To see
-   who it is, open Coaches in the rehearsal site's admin panel, open any coach, and put that id in the address in place of
-   the one that is there.
+   The note "dates to come on which a coach had other hours in v1" has a line for each date whose hours didn't move, with the v2 coach id. Who
+   it is can't be seen here, because nobody can sign in to this site's admin panel. It can in the rehearsal on the live server: `docs/deploy/cutover.md`, "The rehearsal, in clicks", line 8.
 
 6. Whose credit in v1 didn't move. It writes nothing. Do it after step 5 when the check has a note "credit in v1 that didn't move".
 
@@ -515,7 +514,7 @@ Not given:
 | Maps | `GOOGLE_MAPS_API_KEY` | Place search and distances are off. | `backend/app/services/places.rb:67`, `backend/app/services/trips.rb:37` |
 | Weather | `DATA_GOV_SG_API_KEY` | NEA's forecast and rain check need no key, so the code would still try them; the network stops that, see below. | `backend/app/services/rain.rb:55` |
 | Photos and videos | `MEDIA_BUCKET`, `MEDIA_SIGNER` | No file storage. | `backend/app/services/media_store.rb:27` |
-| Push notifications | none exists | Not built in v2 yet. | |
+| Push notifications | `FCM_PROJECT` | No push leaves the server. | `backend/app/services/push.rb:64` |
 | Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb:39` |
 | The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake:12` |
 | Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Staff can't sign in to the admin panel on the rehearsal site yet. | `backend/app/controllers/web/base_controller.rb:85`, `backend/app/controllers/admin/base_controller.rb:59` |

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Staff take a parent off a child (question P53, waits for Joshua): a reason, a record, the removed
+# Staff take a parent off a child (P53): a reason, a record, the removed
 # parent told, the child kept by the others. Only the parent link goes.
 class Admin::ParentRemovalsTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
