@@ -43,8 +43,17 @@ module Identity
     # How it was shut, for a sentence: "Ann's account is switched off".
     def self.shut_how(user) = closed?(user) ? "closed" : "switched off"
 
-    # What a shut account's own person is told.
-    def self.sentence(user) = closed?(user) ? CLOSED : SWITCHED_OFF
+    # What a shut account's own person is told. An account that was joined to their other one (Admin::OldAccounts) wasn't
+    # closed by them: they hear how that one opens, with its email in part.
+    def self.sentence(user)
+      return SWITCHED_OFF unless closed?(user)
+
+      into = AccountJoin.into(user) or return CLOSED
+      ways = [ ("Google" if into.google_uid), ("Apple" if into.apple_uid), ("your password" if into.encrypted_password.present?) ].compact
+      how = ways.any? ? "Sign in with #{ways.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')} there." : "Write to #{Emails::HELP} if you can't get in."
+      forgot = " Press \"Forgot password?\" if you don't know it." if into.encrypted_password.present?
+      "Your lessons and credit are on your account with the email #{OldAccountCode.masked(into.email)} now. #{how}#{forgot}"
+    end
 
     # Every account that is shut now.
     def self.shut = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or)
@@ -54,8 +63,9 @@ module Identity
 
     # The accounts a sign-in can find. Not a closed one: its email stays on its records, and the same person may have
     # started again with it. But one that staff had switched off and HiCoach closed 3 years later (Inactive) is found,
-    # and refused: that person can't start again.
-    def self.found = User.where(closed_at: nil).or(User.where.not(switched_off_at: nil))
+    # and refused: that person can't start again. So is one that was joined to their other account (Admin::OldAccounts):
+    # they hear which way opens that one, and get no new, empty account.
+    def self.found = User.where(closed_at: nil).or(User.where.not(switched_off_at: nil)).or(User.where(id: AccountJoin.pointing.select(:second_id)))
 
     # The account an email signs in to, or nil. An open one comes first.
     def self.by_email(email) = found.order(User.arel_table[:closed_at].asc.nulls_first).find_by(email: email.to_s.strip.downcase)
