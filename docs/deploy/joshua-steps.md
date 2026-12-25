@@ -489,6 +489,9 @@ Look first whether Codemagic has minutes left (the end of this step).
    4. Turn it off again: hold the side button and say "Turn off VoiceOver", or go back to that page in Settings.
    - Good: "one hour", "80 Singapore dollars" or "S 80 dollars". Bad: "one H", or a price you wouldn't understand.
      Send Claude what it said, word for word. **Why not Claude:** it has no phone.
+8. **Read HiCoach once in the sun (2 minutes, D118).** At a court around noon, with the phone at the brightness you normally use, open
+   Schedule as Daniel. Can you read the small grey words, such as the places? Send Claude "yes" or "no" for each phone. **Why
+   not Claude:** by its sums the grey gets hard to read in bright sun, but only a real screen can show it.
 
 **The try over the old app (15 minutes)**
 

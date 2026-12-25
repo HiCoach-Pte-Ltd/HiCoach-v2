@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
@@ -207,6 +208,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               if (lesson.notice case final notice?) StudentNotice(notice),
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
+              ?singaporeTimeLine(ref),
               // The button opens the app's approval screen, under the last
               // alert, as hicoach.app has one under each. It is the Emerald
               // button only while the screen has no other: the calendar
