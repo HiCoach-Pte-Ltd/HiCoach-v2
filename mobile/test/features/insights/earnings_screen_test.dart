@@ -398,6 +398,16 @@ void main() {
     takesTwoLines();
   });
 
+  testPhone('the pie draws for a name that starts with an emoji', (t) async {
+    final page = earnings();
+    final rows = ((page['top_students'] as Map)['earnings'] as Map)['rows'];
+    ((rows as List)[0] as Map)['name'] = '🎾 Kai';
+    await open(t, earningsApp(page: page));
+    await tap(t, find.text('Pie'));
+    expect(t.takeException(), isNull);
+    expect(find.text('🎾 Kai'), findsOneWidget);
+  });
+
   testPhone('a coach with nothing earned', (t) async {
     await open(t, earningsApp(page: nothingYet()));
     expect(find.text('No earnings yet'), findsOneWidget);
