@@ -60,6 +60,34 @@ class Student::ChargeGivenUpTest < ActiveSupport::TestCase
     assert_match(/Nothing was charged to your card\. 1 credit refunded/, intro(rained))
   end
 
+  test "her card had stopped when it was called off: a new one within 30 days still pays, so it isn't said that nothing was charged" do
+    give_card(sarah)
+    travel 1.minute
+    late, rained = lesson, lesson(starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
+    sarah.payment_cards.sole.update!(status: "disabled", replaced_at: Time.current)
+    cancel(late)
+    call_off(rained)
+    [ late, rained ].each { assert_no_match(/othing was charged/, intro(_1)) }
+    travel_to t("2027-01-14 09:00")
+    [ late, rained ].each { assert_match(/othing was charged to your card/, intro(_1)) }
+    travel_to t("2026-12-15 09:00")
+    give_card(sarah)
+    CardChargesJob.perform_now
+    assert_equal [ late.id, rained.id ].sort, CardPayment.where(status: "charged", charged_cents: 8000).pluck(:lesson_id).sort
+  end
+
+  test "her first card came only after it was called off: that card is never charged for it" do
+    booked = lesson
+    cancel(booked)
+    assert_match(/but nothing was charged to your card/, intro(booked))
+    travel 1.day
+    give_card(sarah)
+    CardChargesJob.perform_now
+    assert_match(/but nothing was charged to your card/, intro(booked))
+    assert_empty CardPayment.all
+    assert_empty UnpaidCharge.all
+  end
+
   test "credit the coach gave back for it is still said, and the other parent reads whose card it was" do
     give_card(sarah)
     travel 1.minute
