@@ -25,7 +25,10 @@ module Payments
   # lesson stays until its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for
   # another at once and then daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold,
   # counts_as_declined?). CardHoldsJob tries the card again once a day, in case what was wrong was HiCoach's to put
-  # right or the money is there now. A place in a class keeps its own rule: no class came from the old app.
+  # right or the money is there now. A place in a class keeps its own rule there: a declined card gives it up at once.
+  #
+  # A place in a class whose payer has no card is asked about in the same notice (places; Joshua, M133's
+  # second part for a class): it is given up at its deadline without one (ClassPaymentsJob).
   #
   # Those 2 weeks, for a declined card alone, count from the first row the import wrote (V1Import.minimum(:created_at)).
   # Adding a card stops both the next run: the hold is placed
@@ -109,6 +112,18 @@ module Payments
       end
     end
 
+    # The same for every place in a class whose hold is due and whose payer has no card: { place => what add_by gives }.
+    # Not somebody never set up to pay by card: ClassPaymentsJob leaves their place alone.
+    def self.places(now)
+      no_card = User.where.not(airwallex_customer_id: nil).where.not(id: PaymentCard.active.select(:user_id))
+      CardStopped.places_to_hold(no_card, now).includes(:payer).filter_map { |place|
+        by = ClassHold.deadline(place.group_class)
+        next unless ClassHold.due?(place.group_class, now) && by > now && !Identity::Access.refused_now?(place.payer)
+
+        [ place, { add_by: by.in_time_zone.iso8601, card_ended: (true if place.payer.payment_cards.any?) }.compact ]
+      }.to_h
+    end
+
     # By when a booked lesson needs the card its payer doesn't have (waits_for_card?): said on their own pages
     # whether or not a notice has gone yet (Student::LessonPage, CardPage). So does one whose moved card was declined for
     # it (declined?). Nil when nothing cancels it for that: credit pays, it goes ahead whatever the card does
@@ -130,7 +145,7 @@ module Payments
       card && lesson.card_payments.where(status: "failed", payment_card: card).order(:created_at).first
     end
 
-    # Tells payer about their lessons that need a card (asks: { lesson => pay_now or add_by }), all in one notice: at
+    # Tells payer about their lessons and places that need a card (asks: { lesson => pay_now or add_by }), all in one notice: at
     # once the first time, then on each later day at 10 am. A lesson that comes to need one in between waits for the
     # next of those, unless it is one to pay now or would be cancelled before then or within a day of it. A card that was
     # declined since is said at once too. One at a time for each payer, so that two runs of CardHoldsJob at once tell
@@ -154,9 +169,10 @@ module Payments
       morning && asks.none? { |lesson, ask| (ask[:pay_now] ? lesson.starts_at : Time.zone.parse(ask[:add_by])) <= morning }
     end
 
-    # The lessons a notice asked for a card for.
+    # The lessons and places a notice asked for a card for.
     def self.lesson_ids(notice)
-      notice.data["bookings"]&.filter_map { _1["lesson_id"] } || notice.data["lessons"]&.pluck("id") || [ notice.lesson_id ]
+      asked = notice.data["bookings"] || notice.data["lessons"] || [ { "id" => notice.lesson_id || notice.data["place_id"] } ]
+      asked.filter_map { _1["id"] || _1["lesson_id"] || _1["place_id"] }
     end
 
     def self.daily?(last, now) = now >= next_reminder(last, now)
@@ -172,14 +188,14 @@ module Payments
       last_told.nil? && (ask[:pay_now] || Time.zone.parse(ask[:add_by]) <= next_reminder + 1.day)
     end
 
-    # The notice is kept with the soonest lesson; with several, "lessons" has each one's own ask.
+    # The notice is kept with the soonest lesson or place; with several, "lessons" has each one's own ask.
     def self.tell(payer, asks)
       asks = asks.sort_by { |lesson, _| lesson.starts_at }
-      lesson, ask = asks.first
-      lessons = asks.map { |each, its| { id: each.id, **its } } if asks.many?
-      Notify.record(user: payer, kind: KIND, lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                            coach_name: lesson.coach_profile.user.name, **ask, lessons: lessons }.compact)
+      booking, ask = asks.first
+      lessons = asks.map { |each, its| { (each.is_a?(Lesson) ? :id : :place_id) => each.id, **its } } if asks.many?
+      Notify.about(booking, user: payer, kind: KIND,
+                   data: { starts_at: booking.starts_at.in_time_zone.iso8601, ends_at: booking.ends_at.in_time_zone.iso8601,
+                           coach_name: booking.coach_profile.user.name, **ask, lessons: lessons }.compact)
     end
     private_class_method :remind_if_due, :waits_for_morning?, :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
 
