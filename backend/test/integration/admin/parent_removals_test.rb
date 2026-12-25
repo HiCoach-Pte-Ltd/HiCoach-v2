@@ -1,8 +1,7 @@
 require "test_helper"
 require_relative "admin_test_helper"
 
-# Staff take a parent off a child from the parent's page (Admin::ParentRemovals; question P53, waits
-# for Joshua).
+# Staff take a parent off a child from the parent's page (Admin::ParentRemovals; P53).
 class AdminParentRemovalsTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
 

@@ -189,9 +189,20 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `1798b35918` (pull request #1781, 25 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `<LAST>` (25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;
+  - before #1888 and #1892, an hour whose money went back to the card pays for the lesson once more if it is put on again;
+  - before #1891, a refund that wasn't sent after all counts as sent: HiCoach bears what the bank takes, and the student reads that the money is
+    going back;
+  - before #1898, a refund for a bank's enquiry comes off the coach, although HiCoach still held that money;
+  - before #1681, the wait after a coach's bank account changed is gone: the payout goes to the new account a Sunday early;
+  - before #1695, a student who read "HiCoach gives the money back" is off staff's list for Stripe, so nobody sends it, and a lesson that is on
+    again after a holiday is charged nothing. Copy staff's list first;
+  - before #1877, a student who read "until 10 pm" can lose the lesson at the next run. Nothing is charged. Only while an approval is open after
+    a stop of the cards;
+  - before #1708, a dispute that ends meanwhile leaves HiCoach's fee wrong on the coach's yearly statement, also after coming forward again;
   - before #1781, somebody whose card was charged for a lesson link pays the distance charge of a place the coach picked later;
   - before #1876, a booking whose bank approval was closed with HiCoach can't be saved as ended;
   - before #1148, HiCoach opens again although staff closed it, and nobody is told: people can book and buy, and cards that staff had

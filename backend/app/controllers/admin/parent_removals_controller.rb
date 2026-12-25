@@ -1,6 +1,5 @@
 module Admin
-  # Staff take a parent off a child, from the parent's page (Admin::ParentRemovals; question P53,
-  # waits for Joshua).
+  # Staff take a parent off a child, from the parent's page (Admin::ParentRemovals; P53).
   class ParentRemovalsController < BaseController
     # POST /admin/accounts/:account_id/children/:child_id/parent_removal {parent_id, reason}
     def create
