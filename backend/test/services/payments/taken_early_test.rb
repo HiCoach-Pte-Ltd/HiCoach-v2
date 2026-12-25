@@ -2617,6 +2617,21 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
                  [ lesson.credit_uses.map { [ _1.credit_batch.source, _1.minutes, _1.status ] }, @bank.captured.map(&:last), paid_and_earned ]
   end
 
+  # The place changed while her bank's screen was open, so the lesson has no distance charge, and the money had one.
+  { 1000 => 5000, 3000 => 7000 }.each do |distance, taken|
+    test "the same, and the S$#{distance / 100} distance charge in it went back: only what is still there pays, and the card pays the other half in full" do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2027-06-30")
+      lesson(surcharge_cents: distance, surcharge_km: 12)
+      taken_after(surcharge: 0)
+      assert_equal taken, lesson.card_payments.sole.charged_cents
+      charge_after_all(says: "S$80") do
+        create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.starts_at + 3.days + 30.minutes)
+      end
+      assert_equal [ [ [ "taken_early", 30, "used" ] ], [ 4000 ], [ distance ], [ 8000 + distance, 2 * expected(4000) ] ],
+                   [ lesson.credit_uses.map { [ _1.credit_batch.source, _1.minutes, _1.status ] }, @bank.captured.map(&:last), CardRefund.pluck(:amount_cents), paid_and_earned ]
+    end
+  end
+
   test "the same with a code and new credit since: the money pays its half again, and the button counts the code" do
     half_by_credit(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
     charge_after_all(says: "S$70") do

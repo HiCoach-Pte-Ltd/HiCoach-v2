@@ -93,7 +93,7 @@
       <% @page.children.each do |child| %>
         <% others = @page.other_parents.fetch(child.id, []) %>
         <li><%= child.name %><% if child.birth_year %>, born <%= child.birth_year %><% end %>
-          <%# Staff take a parent off a child (Admin::ParentRemovals; question P53, waits for Joshua). Only
+          <%# Staff take a parent off a child (Admin::ParentRemovals; P53). Only
               the parent link goes; lessons they booked stay theirs, and the child stays the other parents'. %>
           <% if others.any? %>
             <div class="admin-hint">Also a parent:</div>

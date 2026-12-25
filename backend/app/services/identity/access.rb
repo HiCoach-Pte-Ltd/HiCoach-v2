@@ -86,6 +86,18 @@ module Identity
       user.allowlisted_jwts.end_all
     end
 
+    # Whether a phone or browser can be signed in to the account now. A browser's sign-in is only in its cookie, so any since
+    # they were last all ended counts, also one its person has signed out of since. Never ended: any use at all.
+    def self.signed_in?(user)
+      return true if user.allowlisted_jwts.exists?(exp: Time.current..)
+
+      ended_at = user.sign_ins_ended_at
+      return true if user.last_seen_at && (ended_at.nil? || user.last_seen_at > ended_at)
+
+      sign_ins = SecurityEvent.where(user: user, kind: "sign_in")
+      (ended_at ? sign_ins.where("created_at > ?", ended_at) : sign_ins).exists?
+    end
+
     # The same as refused?, read from the database now: one small query, for where money is about to move or a
     # job is about to act for the account. The user in hand may have been loaded before the account
     # was switched off: a job loads its batch first, and a request has the user it signed in with.

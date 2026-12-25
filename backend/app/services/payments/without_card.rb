@@ -2,7 +2,7 @@ module Payments
   # The lessons nobody pays for because staff had stopped the cards (Paused). A lesson whose payer has no card is cancelled
   # at its deadline (PlaceHold.deadline), but that job stood still. When it went ahead it is owed, as when the jobs were off,
   # and so it is when the student cancelled it late or it was called off for weather (cancelled), all once the cards are on
-  # again (CardChargesJob; waits for Joshua, M239 and M251). So lessons has only what that leaves: a week its payer was never
+  # again (CardChargesJob; M239 and M251). So lessons has only what that leaves: a week its payer was never
   # asked to accept, say. Nothing is charged or owed for those and the coach earns nothing: staff are told of each (MoneyWatchJob). A
   # place in a group class is recorded as owed (Unpaid.record_class).
   module WithoutCard
@@ -24,7 +24,7 @@ module Payments
       end.uniq
     end
 
-    # The lessons students cancelled late in such a stop, which they owe with no card too (waits for Joshua, M239, second
+    # The lessons students cancelled late in such a stop, which they owe with no card too (M239, second
     # part), and those called off for weather in it (M251), whose credit waits until then (Credits::AfterPayment). For whoever would have lost the lesson at its deadline: set up to pay by card, or moved from the old app. Not a
     # week its payer was never asked to accept (never_asked), nor one staff were told nothing is owed for (MoneyWatchJob).
     def self.cancelled(since: Charge::LATE_CHARGE_FOR.ago)

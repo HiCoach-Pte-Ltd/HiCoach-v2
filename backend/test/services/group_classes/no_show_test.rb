@@ -182,7 +182,7 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
-  # D95 (waits for Joshua): Marcus's report is still open, so nobody is charged yet. The words are the same when no other
+  # D95: Marcus's report is still open, so nobody is charged yet. The words are the same when no other
   # report waits, so that Lisa doesn't learn of his.
   test "after the coach's no it is charged in full unless another report is still open, until it is charged" do
     with_payments do

@@ -39,17 +39,32 @@ module Admin
     end
 
     # For a lost phone: every sign-in ends, and nothing else changes. A person who signs in with Google or Apple
-    # only has no password to change, which is what ends the sign-ins of the others.
+    # only has no password to change, which is what ends the sign-ins of the others. The person is emailed.
     def self.sign_out(user, by:, now:)
+      emailed = calendar_stopped = false
       user.with_lock("FOR NO KEY UPDATE") do
         raise Refused, "You can't sign yourself out on every phone here. Another staff member can." if user.id == by.id
         raise Refused, "#{user.name}'s account is #{Identity::Access.shut_how(user)}, so it is signed out already." if Identity::Access.refused?(user)
 
+        emailed = emails_sign_out?(user)
+        calendar_stopped = user.coach_profile.present? && user.calendar_connections.iphone.exists?
         Identity::Access.sign_out_everywhere!(user, now: now)
         AccountSwitch.create!(user: user, staff: by, action: "signed_out", created_at: now)
       end
+      email_signed_out(user, now, calendar_stopped) if emailed
       Chat::Live.cut(user)
     end
+
+    # Whether signing them out now emails them: not when nobody has signed in since the last time.
+    def self.emails_sign_out?(user) = Emails.can_reach?(user) && Identity::Access.signed_in?(user)
+
+    # They are signed out already, so a queue that can't take the email stops nothing.
+    def self.email_signed_out(user, at, calendar_stopped)
+      SignedOutMailer.signed_out(user, at, calendar_stopped: calendar_stopped).deliver_later
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { email_not_sent: "User #{user.id}, signed out on every phone" })
+    end
+    private_class_method :email_signed_out
 
     def self.may_switch_off?(user, by:) = !StaffMember.approves_payouts?(user) || StaffMember.approves_payouts?(by)
 
