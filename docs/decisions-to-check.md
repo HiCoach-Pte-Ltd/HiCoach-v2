@@ -2425,11 +2425,13 @@ Still open, and on the page where you tap:
   >
   > 1. Where is the setting, and what is it called? Is there one for iPhone and another for Android?
   > 2. What does it say today?
-  > 3. The new version is 2.0.0 in both stores. What do we have to type so that every older version is asked to update?
+  > 3. The new version is 2.0.1 in both stores. What do we have to type so that every older version is asked to update?
   > 4. How long does it take until a phone shows the screen? Does the app have to be opened again?
   > 5. Does the button on that screen open HiCoach's page in the App Store and on Google Play?
   > 6. Does the screen still show when the old server is switched off?
   > 7. Can you switch it on that night, when I tell you that both stores show the new version? I'll send you the date. If something is wrong, how do we switch it off again?
+
+  Check the number in the stores on the day. If it is another one, tell them that one.
 - **Q68. Money news in the app.** Today a coach isn't told that a lesson is unpaid or was paid later, that your staff hold back a payout, that a withdrawal is
   smaller because of a bank dispute, or that a refund failed. A student isn't told that a second try for a refund worked. Students aren't told that packages
   stop renewing because their coach is switched off.
@@ -3830,6 +3832,10 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S631. A name with a comma** (#1999, not in yet). The short name of "Tan, Wei Ming" is "Tan", without the comma.
 - **S632. A link opens the card form by itself** (#2011, #2016). On hicoach.app a student without a card pressed "Add a card to accept" on a lesson link and then "Add a card" once more. The second press is gone, on a class's page and a package
   link too. "Accept", "Join" and "Buy" stay a press of their own, after the card is saved. In the app nothing changes, because the card form would cover the whole screen.
+- **S633. Raising the oldest app version that may be used** (#2014). Before it is saved, staff read how many phones have that version and how many stop until they update, and that they press OK only when the version is in the store for everyone.
+  The page also says how to undo it: empty the box and press Save.
+- **S634. The first version in the stores is called 2.0.1** (#2015). The test build on your phones is 2.0.0, and two builds with one name can't be told apart, so your phones would never have been asked to update. If another test build is
+  made first, that one is 2.0.1 and the stores' is 2.0.2.
 
 ### Seen on 24 Dec, and left for now
 
