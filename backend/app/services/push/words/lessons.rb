@@ -288,7 +288,14 @@ module Push
 
       # A refund that failed: of a lesson or a place in a class HiCoach decided about, or of a month of a weekly class
       # (Classes) or a package (Money).
+      # Whoever paid has nothing to do then, and reads so (staff find it on Disagreements). Not where the line says already
+      # what comes of the money: the bank has it, or HiCoach checks first.
       def refund_failed
+        title, said, screen = refund_not_sent
+        [ title, (said.include?("couldn't be sent back") ? "#{said} HiCoach sorts that out." : said), screen ] if said
+      end
+
+      def refund_not_sent
         about = @lesson || class_place
         return decided_refund_failed(about) if about
 

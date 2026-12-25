@@ -210,7 +210,8 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
   - before #1997, packages renew by themselves although staff have that switched off: the card of whoever had it on is charged;
-  - before #2000, credit that somebody gave up by closing their account counts as credit again: it goes back to their card if its coach is removed;
+  - before #2000, credit that somebody gave up by closing their account counts as open again: its coach can't close, and a coach who has closed isn't
+    paid what is in their wallet, while staff are told to remove them;
   - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;
   - before #1888 and #1892, an hour whose money went back to the card pays for the lesson once more if it is put on again;
   - before #1891, a refund that wasn't sent after all counts as sent: HiCoach bears what the bank takes, and the student reads that the money is
