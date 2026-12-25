@@ -3768,7 +3768,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   everywhere, so a second press doesn't send a second email. HiCoach can't see whether a browser is still signed in, so somebody who has signed out by themself since can still get one. The words are mine too.
 - **S621. When staff settle a refund by hand and write more than was left of it** (#1960). Part of it may have gone back already, when HiCoach accepted the bank's enquiry. The higher sum is accepted, and the student reads
   the sum that staff wrote. The box asks staff to leave out what was already refunded.
-- **S622. One name for one thing in the coach app** (#1961, #1964, #1970). A coach's own money is a "withdrawal", not a "payout" (D113 is the one sentence left). A lesson every week is a "weekly lesson", not a
+- **S622. One name for one thing in the coach app** (#1961, #1964, #1970). A coach's own money is a "withdrawal", not a "payout" (D113 asks about one sentence; "payout records", in what HiCoach keeps of a closed account, stays). A lesson every week is a "weekly lesson", not a
   "series". Settings says "Distance charge", as the prices do, not "Distance surcharges".
 - **S623. Why time you were paid for counts as lost** (#1969). When weather stops a lesson the coach is paid in full, and Earnings counts the rest of the lesson as lost, because the coach teaches it again for no new pay.
   Both screens now say so. The sums are the same.
@@ -4017,7 +4017,7 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   before that. Recommended: leave it, so that she sees the price before she says yes.
 - **D112. "Given back" with a sum far above the lesson's price.** Staff gave S$80 back in Stripe and type 800 by mistake. HiCoach writes down S$800. No money moves, but the lesson's page is wrong until somebody presses "Not given back after all".
   Recommended: HiCoach asks first when the sum is far above the price.
-- **D113. "Your next payouts go to the new account."** The coach reads this before replacing their bank account. You decided the sentence on 9 Dec. Since #1961 everything else a coach reads about their own money says
+- **D113. "Your next payouts go to the new account."** The coach reads this before replacing their bank account. You decided the sentence on 9 Dec. Since #1961 the wallet and the rest of that screen say
   "withdrawal". I recommend "Your next withdrawals go to the new account." Nothing else would change. This one isn't on the page where you tap yet.
 
 
