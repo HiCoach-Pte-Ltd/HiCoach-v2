@@ -245,7 +245,7 @@ module Student
 
       by = approval.approve_by
       "#{BANK_ASKS} " +
-        (by ? "#{if_it_stays}approve it by #{Copy.day_time(by)}, or the lesson is cancelled.".upcase_first : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
+        (by ? "#{if_it_stays}approve it by #{Copy.day_time(by)}, or the lesson is cancelled.".upcase_first : "Approve it now, so it's paid for when it ends. #{if_it_stays ? "#{if_it_stays}it" : 'The lesson'} goes ahead.")
     end
 
     # A lesson that is cancelled because its payer has no card, or a moved one that was declined
@@ -264,7 +264,7 @@ module Student
 
       declined = ask[:declined]
       money = Copy.money(ask[:amount_cents])
-      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
+      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. #{"#{if_it_stays}it goes ahead.".upcase_first} " \
         "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
     end
 

@@ -5,18 +5,17 @@ module Student
   module CardFirst
     # times: the new times (RescheduleRequest::OfferedTime). accepts: "you accept" or "Daniel accepts". Nil when none is that soon.
     def self.line(lesson, user, times, accepts:, now:)
-      return if user.id != lesson.payer_id || times.empty?
+      return if user.id != lesson.payer_id
 
-      times = times.sort_by(&:starts_at)
-      # The lesson as it would be at one of them, never saved. The soonest says why: what is in its way is in the way of
-      # each other time as soon.
+      times = times.select { _1.starts_at > now }.sort_by(&:starts_at)
+      # The lesson as it would be at one of them, never saved. The soonest says why, or the last: a lesson from the old app
+      # goes ahead without a card at the sooner ones (CardGrace.paid_at_once?).
       moved = Lesson.find(lesson.id)
       at = ->(time) { moved.tap { _1.assign_attributes(starts_at: time.starts_at, ends_at: time.ends_at) } }
       soon = times.select { Payments::PlaceHold.deadline(at.(_1)) <= now }
       return if soon.empty?
 
-      at.(soon.first)
-      why = Payments::TooLateToHold.why(moved, now: now) or return
+      why = [ soon.first, soon.last ].uniq.lazy.filter_map { Payments::TooLateToHold.why(at.(_1), now: now) }.first or return
 
       which = if times.one? then "The new time is"
       elsif soon.size == times.size then "These times are"

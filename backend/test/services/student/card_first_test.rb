@@ -84,6 +84,38 @@ module Student
       end
     end
 
+    test "a time that has passed is left out, and the others are still warned about" do
+      with_payments do
+        request = asked(TONIGHT, "2026-12-13 12:00")
+        read = t("2026-12-12 20:30")
+        assert_equal "The new time is #{NO_CARD}", RequestCard.for(lesson, lisa, now: read).lines.last
+        travel_to(read) { Reschedules::Answer.new(request, by: lisa, accept: true, now: read, starts_at: t("2026-12-13 12:00")).call }
+        hold_cards("2026-12-12 20:35")
+        assert_equal "cancelled", lesson.reload.status
+      end
+    end
+
+    # It came over as booked for the 48 hours after the move from the old app: there it goes ahead without a card.
+    test "a lesson from the old app, moved past its 48 hours, is warned about, and its own line is of the time it has" do
+      @lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"))
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id,
+                       created_at: t("2026-12-10 20:00"), booked_for: lesson.starts_at)
+      with_payments do
+        goes_ahead = "This lesson isn't paid for yet. It goes ahead. Add your card in Account, Your card, and S$80 is taken when it ends."
+        request = asked("2026-12-12 19:00")
+        assert_nil page.request_card.card_first_line, "still inside them"
+        assert_equal goes_ahead, page.add_card_line
+        request.destroy!
+
+        request = asked("2026-12-12 19:00", "2026-12-13 07:00")
+        assert_equal "These times are #{NO_CARD}", page.request_card.lines.last
+        assert_equal goes_ahead.sub("It goes", "If the lesson stays at Sat 12 Dec, 6:00 pm, it goes"), page.add_card_line
+        travel_to(t(NOW)) { Reschedules::Answer.new(request, by: lisa, accept: true, now: t(NOW), starts_at: t("2026-12-13 07:00")).call }
+        hold_cards
+        assert_equal "cancelled", lesson.reload.status
+      end
+    end
+
     test "who asks for such a time reads it before asking and while the coach hasn't answered" do
       line = "too soon to add a card afterwards: once Daniel accepts, the lesson is cancelled. You have no card that works: add one first, in Account, Your card."
       with_payments do
