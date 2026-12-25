@@ -414,9 +414,9 @@ A new chat message (slice 8, piece 5b) is pushed to the other side of the chat, 
 
 A reminder about things waiting on the person's answer (slice 8, piece 6; spec, "Slice 8's choices") is one push for everything due to them at that minute. It is not a notice either. `kind` is `reminder`. The title is "A request is waiting for your answer" or "3 requests are waiting for your answer"; the body names the soonest ("Booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm.", or "The soonest: …"). A coach's has `alarm` `"true"`, `channel` `requests` and `address` `/schedule?show=requests`; a student's or parent's has `alarm` `"false"`, `channel` `reminders` and opens the soonest one: `/my/lessons/<id>` for the coach's request to move a lesson, the link's hicoach.app page (`https://hicoach.app/l/<code>`) for a lesson link.
 
-The student's lesson reminder (slice 8, piece 7) goes a day before free cancelling ends to each person who can cancel the lesson or class place (the payer, each parent of a child), or at 8 pm the evening before when that falls between 10 pm and 8 am. It is not a notice. `kind` is `lesson_reminder`, `alarm` `"false"`, `channel` `reminders`. A lesson's title is "Lesson reminder", its body "Your lesson with Daniel is on Sat 19 Dec, 9:00 am. If you can't make it, cancel in the app by Fri 18 Dec, 9:00 am." ("Chloe's lesson…", "If Chloe can't make it" for a parent), and it opens `/my/lessons/<id>`. A class place's title is "Class reminder", its body "Beginners' clinic with Daniel is on Tue 22 Dec, 9:00 am. If you can't make it, cancel your place in the app by Mon 21 Dec, 9:00 am.", and it opens `/my/classes/<group class id>`.
+The student's lesson reminder (slice 8, piece 7) goes a day before free cancelling ends to each person who can cancel the lesson or class place (the payer, each parent of a child), or at 8 pm the evening before when that falls between 10 pm and 8 am. It is not a notice. `kind` is `lesson_reminder`, `alarm` `"false"`, `channel` `reminders`. A lesson's title is "Lesson reminder", its body "Your lesson with Daniel is on Sat 19 Dec, 9:00 am. If you can't make it, cancel in the app by Fri 18 Dec, 9:00 am." ("Chloe's lesson…", "If Chloe can't make it" for a parent; "No place agreed yet." before "If" when it has no place), and it opens `/my/lessons/<id>`. A class place's title is "Class reminder", its body "Beginners' clinic with Daniel is on Tue 22 Dec, 9:00 am. If you can't make it, cancel your place in the app by Mon 21 Dec, 9:00 am.", and it opens `/my/classes/<group class id>`.
 
-The coach's daily briefing (piece 7) goes at 8 pm to each coach with a confirmed lesson or a group class that will run tomorrow. It is not a notice. `kind` is `briefing`, `alarm` `"true"`, `channel` `reminders`, the title "Daily briefing" and the body "Tomorrow: 4 lessons, the first at 7:00 am" (or "Tomorrow: 2 lessons and 1 group class, the first at 7:00 am", "Tomorrow: 1 lesson, at 7:00 pm"). `address` is `/briefing?date=2026-12-14`, the day it is about, for the briefing screen (`GET /api/v1/coach/briefing` below), which the app has from piece 9 (an older app opens Home). The app passes the push's `body` to that screen, which shows it while the list loads or when it can't be loaded.
+The coach's daily briefing (piece 7) goes at 8 pm to each coach with a confirmed lesson or a group class that will run tomorrow. It is not a notice. `kind` is `briefing`, `alarm` `"true"`, `channel` `reminders`, the title "Daily briefing" and the body "Tomorrow: 4 lessons, the first at 7:00 am" (or "Tomorrow: 2 lessons and 1 group class, the first at 7:00 am", "Tomorrow: 1 lesson, at 7:00 pm"), with "No place agreed yet for the 5:00 pm lesson." after it when a lesson has no place. `address` is `/briefing?date=2026-12-14`, the day it is about, for the briefing screen (`GET /api/v1/coach/briefing` below), which the app has from piece 9 (an older app opens Home). The app passes the push's `body` to that screen, which shows it while the list loads or when it can't be loaded.
 
 ### POST /api/v1/student/profile
 
@@ -821,6 +821,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 | `money.wallet_cents` | What the coach can withdraw now: the Wallet tab's `available_cents`. There is no weekly figure |
 | `money.pending_cents` | Money not yet available: the Wallet tab's `pending_cents` |
 | `money.can_withdraw` | `true` when `wallet_cents` is above zero; Home shows its Withdraw prompt only then |
+| `money.failed_line` | "S$228.36 couldn't be paid: check your bank account." while a withdrawal the bank turned away waits for the coach to change the account; `null` otherwise |
 | `money.withdraw_by` | The coming Saturday 11:59 pm Singapore time (tonight when today is Saturday), ISO 8601 |
 | `money.paid_on` | The Sunday after `withdraw_by`, `YYYY-MM-DD` |
 | `month.name` | English name of the current calendar month (Singapore) |
@@ -1114,7 +1115,7 @@ The daily briefing's list (slice 8, piece 7; spec, "Slice 8's choices"): the sig
 | `starts_at`, `ends_at` | ISO 8601, Singapore time |
 | `time` | "8:00 to 9:00 am" |
 | `name` | The student's name for a lesson ("Priya Lim"), the class's title for a class ("Beginners' clinic", or "Tennis group class") |
-| `place` | Where, with its "Court or meeting point" ("Kallang Tennis Centre · Court 3"); `null` with no place |
+| `place` | Where, with its "Court or meeting point" ("Kallang Tennis Centre · Court 3"); "No place agreed yet" for a lesson with none, `null` for a class with none |
 
 ### POST /api/v1/coach/bookings/:id/accept, POST /api/v1/coach/bookings/:id/decline
 

@@ -36,6 +36,20 @@ class RemindersBriefingTest < ActiveSupport::TestCase
     end
   end
 
+  # Ravi Nair's at 7:00 pm is the fixtures' only lesson that Monday.
+  test "a lesson with no place agreed yet is said" do
+    monday = Date.new(2026, 12, 14)
+    said = -> { Briefing.message(coach, monday, now: t("2026-12-13 20:00")).body }
+    ravi = Briefing.items(coach, monday).sole.record
+    ravi.update_columns(location_name: nil, location_detail: nil)
+    assert_equal "Tomorrow: 1 lesson, at 7:00 pm. No place agreed yet.", said.call
+
+    early = lesson("2026-12-14 07:00")
+    assert_equal "Tomorrow: 2 lessons, the first at 7:00 am. No place agreed yet for the 7:00 pm lesson.", said.call
+    early.update_columns(location_name: nil)
+    assert_equal "Tomorrow: 2 lessons, the first at 7:00 am. No place agreed yet for 2 lessons.", said.call
+  end
+
   test "at 8 pm, one alarm to the coach with tomorrow's count and first time, and only once" do
     phone = give_phone(daniel)
 
