@@ -1126,7 +1126,8 @@ Still open, and on the page where you tap:
   to you each time.
 - **M267. "Settled" on the wrong line.** S$10 was taken from Lisa's card and pays for nothing. It is on the Unpaid page until staff have given it back and press "Settled". A tired helper presses it beside Lisa's name and
   meant Sarah's. Today nothing brings it back: Lisa's S$10 leaves the list, and only the payments on her own page still tell of it. Recommended: yes, somebody who approves payouts may take it back, under "Settled by hand" at the end of the
-  page. No money moves, Lisa's S$10 is on the list again, and the Staff page keeps who did what. Not once her bank has asked about the payment: then staff tell you. Built, and waits for your yes (#2046).
+  page. Lisa's S$10 is on the list again, and the Staff page keeps who did what. Money that goes back to the card by itself, such as for a class place she gave up, is then sent within minutes, and the question says so. Not once her bank has asked about the payment, or once what
+  she owed for that lesson is marked as paid to HiCoach: the same money could then go out twice. Then staff tell you. Built, and waits for your yes (#2046).
 - **M268. The wrong person marked as paid, or the wrong class as held.** "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach" and "It was held" can't be undone, and the student or the coach is told at once. The handbook
   says so, but not what to do then. Recommended: staff tell you the same day, with both names and the lesson's day, and you decide what to pay or ask for. No new button. The line for the handbook is in #2046 too.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
@@ -3874,6 +3875,10 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S649. One name for one thing** (#2025). Credit is said in credits everywhere, a lesson the weather ended is "Cancelled for weather" or "Cancelled or stopped by weather", and phone messages are "notifications".
 - **S650. A computer whose clock is wrong** (#2035). The coach app in a browser goes by HiCoach's time as well, as it already did on a phone (S575). With the clock a day behind it showed yesterday as "Today".
 - **S651. Away from Singapore** (#2039). HiCoach's times are always Singapore's. A phone or computer that isn't on Singapore's time reads "Times are Singapore time." once near the top of Schedule, the booking page, a lesson, a class and a lesson link. In London "Free to cancel until 7:00 am" could be read as 8 hours later than it is. In Singapore nobody sees it.
+- **S652. Questions before a press in the admin panel** (#2043). A button that sends money, or that changes somebody's money, lessons or account for good, asks first. The question names the person, the sum and what can't be undone.
+- **S653. An older page, "Close HiCoach" and "Settled"** (#2045). When a colleague closed or opened HiCoach after staff opened the page, a press changes nothing, and the page says who changed it and when. "Settled" does nothing when the sum changed since.
+- **S654. An older page, switching off an account or removing a coach** (#2047). When more is booked than the page said, nothing is done and the page says how much it is now. Afterwards it says what went: "This cancelled 3 upcoming lessons and ended 1 weekly lesson."
+- **S655. Five clearer questions for staff** (#2047). Saving a promo code shows its limits, or "no limit" and "no last day". "Given back" says so when the sum typed isn't the lesson's price. Moving a coach's sport starts with none picked and says what moves with it. A chat message names both people who read it. Stopping a code can't be undone, and the handbook says so.
 
 ### Seen on 24 Dec, and left for now
 

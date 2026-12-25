@@ -587,7 +587,8 @@ were "verified" in the old app must be checked again. They keep the mark until h
 1. Open the person's page. **Read how many lessons will be cancelled.**
 2. Type why. Only staff read it.
 3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back", or only
-   "Remove coach" when no money goes back.
+   "Remove coach" when no money goes back. If more was booked since you opened the page, nothing is done and the page
+   says how much is booked now. Afterwards it says how much was cancelled.
 
 **What they hear.** The person isn't told by any of the three: write to them in WhatsApp. The people whose lessons
 are cancelled are told in the app. When you switch off a coach's account, a student whose package would have renewed is told that it won't. When a coach is removed, each student is also emailed what goes back.
@@ -626,12 +627,14 @@ the code and its limit with Joshua first.
 1. Open **Promo codes** and fill in the word, the discount and which lessons it works on.
 2. Always fill in "Most uses in total" and "Last day it can be typed". HiCoach pays at most S$80 for each lesson, but without
    them there is no limit to how many lessons.
-3. Save it, then try it on a coach's page before you share it.
+3. Save it. Read the question first: the code works at once, and "no limit" or "no last day" means a box is still empty.
+   Then try it on a coach's page before you share it.
 
 It works on lessons booked from a coach's page, once for each login. It counts as used also when the lesson was cancelled and its money came back as credit. It doesn't work on packages, lesson links or
 group classes.
 
-**To end it,** press "Stop". Nobody new can use it. Lessons already booked with it keep the discount.
+**To end it,** press "Stop". Nobody new can use it. Lessons already booked with it keep the discount. It can't be started again, and its
+word can't be used for another HiCoach code.
 
 **What people hear:** nothing. A code reaches only the people you give it to. A coach's own codes are made by the
 coach, in the app, and the coach pays for those.

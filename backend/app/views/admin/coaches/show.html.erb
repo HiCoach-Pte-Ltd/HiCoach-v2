@@ -200,8 +200,10 @@
               <% if to.empty? %>
                 HiCoach has no other sport yet.
               <% else %>
-                <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form" do %>
-                  <select name="to_sport_id" aria-label="Move <%= listing.sport.name %> to">
+                <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form",
+                              data: { ask: "Move #{user.name}'s #{listing.sport.name} listing to {to_sport_id}? #{moves_with(listing)}" } do %>
+                  <select name="to_sport_id" required aria-label="Move <%= listing.sport.name %> to">
+                    <option value="">Pick a sport</option>
                     <% to.each do |sport| %>
                       <option value="<%= sport.id %>"><%= sport.name %></option>
                     <% end %>
