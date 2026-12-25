@@ -566,7 +566,7 @@ session that runs in the Default environment: the Codemagic token is only there.
 For example Airwallex, which wants a coach's and a student's sign-in while it looks at your application. **Why you:** the password is in your Google
 account, and the email comes from you.
 
-**Only ever the test site.** Its people are made up, no real card is charged there, and nothing on it touches today's HiCoach. Never give anybody the rehearsal
+**Only ever the test site.** The people HiCoach put there are made up, no real card is charged there, and nothing on it touches today's HiCoach. Never give anybody the rehearsal
 copy: it holds the real names of your coaches and students.
 
 **Before you send anything**
@@ -580,6 +580,9 @@ copy: it holds the real names of your coaches and students.
    dots beside the newest version → **View secret value**.
 4. **Try both sign-ins,** in a private window, with the two addresses in the email below. What you should see, both times: a page that asks for a WhatsApp
    number. That is enough. Don't fill in yours, because the people who try it next would see it. Press **Sign out**.
+5. **Look who is there.** Open <https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/explore>. You should see Daniel Reyes and three other made-up coaches: Ethan Goh, Nadia
+   Rahim and Siti Aminah. Anybody can join the test site, and the reload leaves them there. If you see a real person, don't send the email yet, and tell Claude.
+6. **Is row 23 done?** Then the test app has left coach.hicoach.app. Put its new address in the email instead. It stands in the summary of the run from item 2.
 
 **The email.** Copy it, fill in what stands in `[SQUARE BRACKETS]`, and send it only to the person who asked, at the address you know.
 
@@ -588,7 +591,8 @@ Subject: HiCoach: sign-ins to try the test site
 
 Hi [NAME],
 
-Here is HiCoach's test site. Everybody on it is made up, and payments go to your sandbox, so no real money moves.
+Here is HiCoach's test site. The coaches and students we put there are made up, and payments go to
+your sandbox, so no real money moves.
 Please never use a real card or a real bank account on it.
 
 Please use these links in a browser. The HiCoach app in the App Store and on Google Play is our earlier
@@ -599,7 +603,8 @@ The password for both sign-ins: [PASSWORD]
 
 THE STUDENT (a parent, Lisa)
 https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account
-Fill in the email lisa.moh@example.sg and the password, and press "Sign in".
+Press "Sign in with email and password" if the boxes don't show. Fill in the email
+lisa.moh@example.sg and the password, and press "Sign in". Please don't use Google or Apple here.
 
 THE COACH (Daniel)
 https://coach.hicoach.app
