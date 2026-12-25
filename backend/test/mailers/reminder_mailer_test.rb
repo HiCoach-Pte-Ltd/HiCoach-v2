@@ -139,7 +139,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_no_enqueued_emails do
       coach = record("lesson_hold_lost", user: users(:daniel), amount_cents: 8000)
       assert_nil coach.emailed_at
-      record("booking_accepted")
+      record("reschedule_withdrawn", starts_at: "2026-12-13T09:00:00+08:00")
       record("lesson_credit_given", minutes: 30)
     end
   end
@@ -213,6 +213,11 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes words(mail), "Nothing was charged."
     assert_not_includes words(mail), "third time"
     assert_not_includes words(mail), "other weeks"
+
+    GroupClass.where(title: "Beginners' clinic").destroy_all
+    mail, = class_email("class_place_lost", weekly_ended: false, checking: true)
+    assert_includes words(mail), "so the place is given up. HiCoach is still checking the payment. You can join again"
+    assert_not_includes words(mail), "Nothing was charged"
 
     GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_place_lost", weekly_ended: false, taken_cents: 6000)

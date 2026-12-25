@@ -46,7 +46,7 @@
         var form = document.getElementById("place-form");
         var change = document.getElementById("place-change");
 
-        hicoachPlaceSearch({
+        var search = hicoachPlaceSearch({
           input: input, list: document.getElementById("place-list"),
           status: document.getElementById("place-status"), credit: document.getElementById("place-credit"),
           // Saves the place with its distance charge and shows the page again with the price.
@@ -59,12 +59,22 @@
             });
             form.submit();
           },
-          // The box becomes the place, typed, and is sent with the confirm form.
+          // The box becomes the place, typed, and is sent with the confirm form. A place picked before stays.
           onOff: function () {
+            if (change) return;
             input.name = "location_name";
             input.setAttribute("form", "link-confirm");
             input.required = true;
           }
+        });
+        // Text that was typed but not picked isn't the place yet: sent, it would be gone, and a place picked before
+        // would be the one booked. (On the document: the confirm form comes after this script.)
+        document.addEventListener("submit", function (event) {
+          if (event.target.id !== "link-confirm") return;
+          if (change ? !input.value.trim() : search.off()) return;
+          event.preventDefault();
+          search.say("<%= script_text(picked ? "Pick the place from the suggestions, or clear what you typed to keep #{@page.picked_place_name}." : "Type the place, then pick it from the suggestions.") %>");
+          input.focus();
         });
         if (change) {
           change.addEventListener("click", function () {

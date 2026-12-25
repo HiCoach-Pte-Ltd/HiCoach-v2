@@ -39,21 +39,29 @@ module Student
           pay_path: "#{PATH}/#{@link.display_code}/pay" }
       end
 
+      # Asked before they pay for a package they still have credit of or just bought (Packages::Buy::HAVE_SOME): with yes, POST the same
+      # again with have_minutes and latest_purchase as they are here.
+      def another
+        { title: PackageLinks::Page::ANOTHER, line: @page.have_line, button: @page.another_button,
+          not_now_label: Payments::PageBand::NOT_NOW, have_minutes: @page.have_minutes,
+          latest_purchase: @page.latest_purchase }
+      end
+
       private
 
       def open? = @page.state == :open
 
-      # api_path: POST it with {auto_renew, promo_code, shown_cents}; nil while blocked says what comes first.
+      # api_path: POST it with {auto_renew, promo_code, shown_cents, latest_purchase}; nil while blocked says what comes first.
       # shown_cents is the price the button and the lines here were written with, in cents: the app sends it back
       # as it got it, and a press whose figure is no longer the price is refused. paying_with and card_url (its
       # "Change") only while the saved card pays something.
       def buy
         blocked = self.blocked
         card = @page.charges? && !blocked
-        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents,
+        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents, latest_purchase: @page.latest_purchase,
           auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint(told: PackageLinks::Page::TOLD_IN_APP), checked: @page.auto_renew_starts_on? },
           promo: (promo unless blocked),
-          payment_line: [ (@page.renews_too_line unless blocked), @page.payment_line ].compact.join(" "), paying_with: (@page.paying_with if card), card_url: (card_url if card),
+          payment_line: [ *([ @page.bought_lately_line, @page.renews_too_line ] unless blocked), @page.payment_line ].compact.join(" "), paying_with: (@page.paying_with if card), card_url: (card_url if card),
           button: @page.buy_button }
       end
 
@@ -72,6 +80,7 @@ module Student
       def blocked
         if @page.stopped?
           { line: Copy.refusal("account_stopped"), button: WhatsappNumber::MESSAGE_HICOACH, web_url: WhatsappNumber.hicoach_url }
+        elsif @page.paused? then { line: PackageLinks::Page::PAUSED_LINE, button: nil, web_url: nil }
         elsif @page.owes? then { line: PackageLinks::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
         elsif @page.renewing? then { line: @page.renewing_line, button: nil, web_url: nil }
         elsif @page.card_missing? then { line: PackageLinks::Page::CARD_LINE, button: PackageLinks::Page::ADD_CARD_BUTTON, web_url: card_url }

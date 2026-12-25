@@ -107,7 +107,10 @@ class LessonsLowerPriceTest < ActiveSupport::TestCase
     closed.call
     lesson.update!(promo_code: nil, reserved_credit_minutes: 60)
     closed.call
-    lesson.update!(reserved_credit_minutes: 0, paid_in_old_app: true)
+    # The card pays only the distance charge, so a lower price would change nothing for Sarah.
+    lesson.update!(surcharge_cents: 3000)
+    closed.call
+    lesson.update!(surcharge_cents: 0, reserved_credit_minutes: 0, paid_in_old_app: true)
     closed.call
     lesson.update!(paid_in_old_app: false)
     card = give_card(sarah)
@@ -116,6 +119,7 @@ class LessonsLowerPriceTest < ActiveSupport::TestCase
     closed.call
     CardPayment.delete_all
     assert form
+    assert_equal 0, notices.count
   end
 
   test "one week of a weekly lesson: the other weeks keep their price, and a rise for the weekly lesson leaves it alone" do

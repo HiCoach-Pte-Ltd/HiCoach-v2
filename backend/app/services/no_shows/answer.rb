@@ -62,17 +62,17 @@ module NoShows
       GroupClasses::Subscriptions.give_back([ @subject.group_class ], reason: "coach_no_show", now: @now)
       NoShowReport.waiting.where(group_class_place: @subject.group_class.places.where.not(id: @subject.id))
                   .update_all(status: "accepted", answered_at: @now, answered_by_id: @by&.id, updated_at: @now)
+      # Nobody pays, so weather changes nothing: a student's report of it isn't asked about any more, or accepted later.
+      StudentWeatherReport.waiting.where(group_class_place: @subject.group_class.places).update_all(status: "closed", answered_at: @now, updated_at: @now)
     end
 
     # places: whose families are told, or the lesson.
     def answer(report, status, places:)
       report.update!(status: status, answered_at: @now, answered_by: @by)
       places.each do |place|
-        told = StudentHolidays.told_of(place)
-        told |= [ place.payer, place.month_payer ].compact unless lesson?
-        told.each { NoShows.notify(_1, "no_show_#{status}", place, { answered: !@by.nil? }) }
+        StudentHolidays.told_about(place).each { Notify.about(place, user: _1, kind: "no_show_#{status}", data: { answered: !@by.nil? }) }
       end
-      NoShows.notify(coach.user, "no_show_#{status}", @subject, { answered: false }) unless @by
+      Notify.about(@subject, user: coach.user, kind: "no_show_#{status}", data: { answered: false }) unless @by
     end
   end
 end

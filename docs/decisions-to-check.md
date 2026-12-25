@@ -22,38 +22,61 @@ for him.
 ## Start here: what needs your answer
 
 **Answered on 24 Dec 2026.** In the morning Joshua wrote "Yes to p26 and start the test build. All as recommended." At 12:04 pm he wrote "Put them all in". Together
-they settle every question that had a recommendation, except the 52 under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
+they settle every question that had a recommendation, except the ones under "Still yours to answer". Each answer is listed under "Already answered by Joshua". His second message
 also covers the two repairs of the website (#1362 and #1354, both live) and the finished changes that waited for one yes: #1108, #1180, #1109, #1277, #1099,
 #1141, #1142, #1327, #1236, #1471, #1465 and #1581.
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
-**In already (52):** D15, D17 and D19 (#1590), M122 (#1197), M124 (#1258), M135 with M4 (#1126), M145 (#1115), M149 (#1108), M150 (#1109, #1277), M153
-(#1536), M156 (#1180), M158 part 1 (#1217), M168 (#1488), M171 (#1430), M173 (#1572), M181 (#1560), M212 (#1566), M214 (#1584), M216 (#1539), M225
-(#1609), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24 (#1041), P25 (#1045), P29 (#1053), P30 (#1216), P31 (#1588), P34 (#1173), P37 (#1270),
-P40 (#1336), P45 (#1544), P47 (#1540), P51 (#1391), Q13 (#1529), Q14 (#1583), Q17 (#1707), Q18 (#1063), Q21 (#1065), Q22 (#1067), Q24 (#1066), Q28
-with P28 (#1165), Q37 (#1201), Q44 (#1731), Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q59 (#1527), Q60 (#1595),
-Q66 (#1568).
+**In already (109):** D15, D17 and D19 (#1590), M114 with M115 (#1814), M116 (#1199), M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128
+(#1257), M129 (#979), M130 (#1118), M133 (#1198, #1895, #1908), M135 with M4 (#1126), M140 (#1547), M141 (#1134), M142 (#1579) with its side question (#1897), M145 (#1115), M147 (#1159), M148
+(#1546), M149 (#1108), M150 (#1109, #1277), M153 (#1536), M155 (#1442), M156 (#1180), M157 part 1 (#1129), M157 part 2 (#1832), M158 part 1 (#1217),
+M158 part 2 (#1237), M159 (#1292, #1824), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M169 (#1592), M170 (#1429), M171 (#1430), M172 (#1319),
+M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#1560), M212 (#1566), M213 (#1646), M214 (#1584), M216 (#1539), M219
+(#1553), M221 (#1534), M222 (#1672), M225 (#1609), M226 (#1657), M227 (#1818), M231 (#1777), M242 (#1781), M243 (#1887), M256 (#1914), M257 (#1916), M258 (#1918), P1 with M211 (#1337), P2 (#1803), P20 (#993), P21
+(#1036), P22 (#1027), P23 (#1151), P24 (#1041), P25 (#1045), P29 (#1053), P30 (#1216), P31 (#1588), P33 (#1815), P34 (#1173), P37 (#1270), P40
+(#1336), P44 with P55 (#1827), P45 (#1544), P47 (#1540), P48 (#1392), P51 (#1391), P56 (#1823), P57 (#1903), Q13 (#1529), Q14 (#1583), Q16 (#964), Q17 (#1707), Q18
+(#1063), Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148), Q37 (#1201), Q40 (#1559), Q44 (#1731),
+Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
+(#1623), Q87 (#1896), Q88 (#1894). Every change that was written after your answers is in.
 
-**Answered and written, on the way in (41):** M116 (#1199), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118), M133 (#1198), M140
-(#1547), M141 (#1134), M142 (#1579), M147 (#1159), M148 (#1546), M155 (#1442), M157 part 1 (#1129), M158 part 2 (#1237), M159 (#1292), M163 with M164
-(#1303), M166 (#1356), M169 (#1592), M170 (#1429), M172 (#1319), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M213 (#1646), M219 (#1553),
-M221 (#1534), M222 (#1672), M226 (#1657), M231 (#1613), P1 with M211 (#1337), P48 (#1392), Q16 (#964), Q26 (#1130), Q27 (#1139), Q29 (#1148), Q40
-(#1559), Q65 (#1575), Q67 (#1585), Q68 (#1623).
-
-**Written, and waiting for your answer:** M232 (#1613), M234 (#1573), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), P49 (#1596), P53
+**Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
-(#1658), Q81 (#1681), M241 (#1735), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679).
+(#1658), Q81 (#1681), M241 (#1735), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679),
+M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893),
+Q82 (#1907), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
 
-An answered question that is in neither list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
+**Best answered before the opening.** Nine of these can't safely be undone by starting an older version once somebody has used them. Before the opening nobody has, so that is the time to put them in. A trial on
+25 Dec started an older version on each one's data, and this is what went wrong:
+
+| Number | What an older version does |
+|---|---|
+| M232 (#1613) | A student pays for the part of a lesson that staff had let go: S$80 is taken where S$40 is owed |
+| M246, both parts (#1888, #1892) | An hour whose money went back to the card pays for the lesson once more, if that lesson is put on again |
+| M240 (#1891) | A refund that wasn't sent after all counts as sent. HiCoach bears what the bank takes, and the student reads that the money is going back |
+| M250 (#1898) | A refund for a bank's enquiry comes off the coach, although HiCoach still held that money |
+| Q81 (#1681) | A coach's first payout to a new bank account goes out a Sunday early |
+| M235 (#1695) | A student was told "HiCoach gives the money back", but is no longer on staff's list for Stripe, so nobody sends it. A lesson that is on again after a holiday is charged nothing |
+| M247 (#1877) | A student was told "until 10 pm" and can lose the lesson before that. Nothing is charged |
+| M237 (#1708) | HiCoach's fee can stay wrong on a coach's yearly statement |
+
+Q20 (#1558) can be undone, but money that came back meanwhile can count in a later month on its page. Of the others, some were tried and are safe, and some weren't tried. If one of the nine goes in after the opening,
+`docs/deploy/bad-days.md` gets a new "oldest version that may be started again".
+
+An answered question that isn't in the first list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
 
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 46 below that have a recommendation, and nothing else. These have none: M146, Q33, P41, Q3, Live 4, M133 (second part).
-- Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76 and Q71.
-- These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5 and Q45 (a name), and Q15 (what HiCoach may pay for students in a month).
-- Not counted: older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
+- "All as recommended" now covers the 73 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
+- These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
+- New since the last list: M244, M246 with a second part, M247, M250, M251, M255, Q89 to Q93, D91 to D99, the second question about M114 and Q38, and "First morning".
+  M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
+- Not counted, and not on that page: D100, nine small things that can wait, D101 to D110, ten more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
+
+- **The texts to approve** are on the page and not here: the exact words, old and new, for the terms, the privacy policy, the website, the screen where somebody closes the account and `docs/data-retention.md`
+  (P39, P6, Q23, Web 2, P4, Q8, Q9, Q50, Live 8, P2). You said yes to most of what they say, and none of them goes on the website before you have read the words. No lawyer has checked them.
 
 ### Built before you answered
 
@@ -69,62 +92,82 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 
 ### Still yours to answer
 
-**Money and people's safety.** The ones that can cost somebody money, or show something about a person.
+**What the opening waits for.** The server, the stores or the night can't go on without these.
 
 | Number | The question | Recommended |
 |---|---|---|
+| Live 4 | Is US$130 to US$200 a month right, with an alert at US$250? | Yes |
+| Live 5 | Who else gets the alerts when something breaks? | I'll name someone |
+| Q3 | Does HiCoach use only standard encryption? | None: only you can say |
+| Q33 | Has Airwallex approved HiCoach's real account? | None: only you can say |
+| P38 | How fast will your staff act on a report? | Within 24 hours |
+| P41 | Is HiCoach registered with Google for Android phones? | None: only you can say |
+| Q75 | Claude's login at Amazon ends on 15 January, before the night can be. May it work longer? | Yes, until two weeks after the night |
+| Q76 | Will you ask whoever runs the old app to switch on its "Update required" screen that night? | Yes, I send the message |
+| Q15 | Shall Claude draft the rules your staff need? | Yes, the first three |
+| Q83 | How does a coach get the "Verified Coach" mark? | A short video call |
+| First morning | Who does these three jobs from the first morning? | I'll name people |
+| Q71 | May Claude fetch Apple's own logo for "Continue with Apple"? | Yes, open the address |
+
+**Money.** Who pays, and how much. The ones about the move come first.
+
+| Number | The question | Recommended |
+|---|---|---|
+| Q90 | A lesson whose payment failed in the old app: who collects the money? | You do, from a list |
+| M114 (true words) | A lesson that is on while the move runs, and no card came over. Is it all right that HiCoach asks for the money afterwards? | Yes, all right |
+| M235 | A lesson was paid in the old app and is cancelled in HiCoach before it starts. What does the student get? | The money back |
+| M250 | HiCoach still holds S$30 of a payment, and then refunds S$30 because the bank asks. Does it come out of those S$30? | Yes, the S$30 that HiCoach holds |
+| M255 | HiCoach paid the coach for a lesson, the card then paid only half of it, and staff give the whole lesson back. What does the coach keep? | Nothing |
+| M246 | An hour that came back for 4 weeks, and then the coach leaves HiCoach. Money or credit? | Money, in both cases |
+| M246 (second part) | And if the hour only comes back after the coach has left? | Money, as in the first part |
+| M234 | Your staff made the coach pay back S$40, and then HiCoach wins a dispute about the same lesson. What does the coach get? | S$36.12: your staff's decision stands |
+| M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
+| M244 (second part) | And if rain stopped that class halfway? | Only the time that was played |
 | M241 | She buys a package, and her booked lessons already use all of it. Should "Renew automatically" start on or off for her? | Off for her |
+| M239 | You had stopped the cards, and a lesson went ahead without one. Does the student owe it? | Yes, she owes S$80 |
+| M239 (second part) | And does a student owe a lesson that was cancelled late in such a stop? | Yes, he owes S$80 |
+| M251 | And a lesson that the coach called off for the weather in such a stop: does the student owe it? | Yes, S$80, and the hour of credit waits until it is paid |
+| M247 | The cards were stopped over a lesson's deadline, and afterwards her bank wants to ask her. How long does she get? | Until 12 hours before the lesson |
+| M240 | S$80 was taken by a fault, and the lesson is then cancelled free because the coach didn't come. Where does the money go? | Back to her card |
+| M240 (second part) | And if the coach then shows that he was there: does the S$80 that was already taken pay for the lesson? | Yes, it pays for the lesson |
+| M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
+| Q79 | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
+| M236 | A lesson booked with credit comes back after a holiday, and half of that hour is spent. Does the other half still pay? | Yes, for half of the lesson |
+| M232 | The credit for the rain is used, and the lesson itself was never paid. May staff let go of the rest? | Yes, staff decide |
+| Q85 | HiCoach is closed for a short while. May a student save a card for a lesson that is already booked? | Yes, but only for something already booked |
+| M237 | A bank takes a whole payment back, and one hour is paid again afterwards. What does the coach's yearly statement say? | Show what was really kept |
+| Q20 | A page with each month's figures, and a file for your bookkeeper? | Yes, after asking my bookkeeper |
+| M146 | May a coach enter lessons that a student already paid for in cash? | Ask some coaches first |
+| #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
+
+**People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
+
+| Number | The question | Recommended |
+|---|---|---|
+| Q92 | Students in a group class see the coach's WhatsApp number too. Is that all right? | Yes, and the words say so |
+| Q93 | A bank asks about one place in a group class. May the page your staff send it name the other students? | No, only the one it asks about |
 | P53 | Two parents separate. May one leave a child, and may staff remove one? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with. May staff change the email? | Yes, after proof |
 | P49 | Somebody has two accounts by accident. May staff bring them back to the first one? | Yes, after a code |
 | Q81 | A coach replaces the bank account. May the first payout to it wait at least 3 days? | Yes, at least 3 days |
-| M239 | You had stopped the cards, and a lesson went ahead without one. Does the student owe it? | Yes, she owes S$80 |
-| M239 (second part) | And does a student owe a lesson that was cancelled late in such a stop? | Yes, he owes S$80 |
-| M235 | A lesson was paid in the old app and is cancelled in HiCoach before it starts. What does the student get? | The money back |
-| Q79 | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
-| M240 | S$80 was taken by a fault, and the lesson is then cancelled free because the coach didn't come. Where does the money go? | Back to her card |
-| M240 (second part) | And if the coach then shows that he was there: does the S$80 that was already taken pay for the lesson? | Yes, it pays for the lesson |
-| M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
-| M236 | A lesson booked with credit comes back after a holiday, and half of that hour is spent. Does the other half still pay? | Yes, for half of the lesson |
-| M232 | The credit for the rain is used, and the lesson itself was never paid. May staff let go of the rest? | Yes, staff decide |
-| M234 | Your staff made the coach pay back S$40, and then HiCoach wins a dispute about the same lesson. What does the coach get? | S$36.12: your staff's decision stands |
-| M237 | A bank takes a whole payment back, and one hour is paid again afterwards. What does the coach's yearly statement say? | Show what was really kept |
-| M146 | May a coach enter lessons that a student already paid for in cash? | None: only you can say |
-| #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 | Q74 | Somebody signs in only with Google or Apple and loses the phone. May staff sign it out? | Yes, a button on the person's page |
 | S107 | Someone who closed their account tries to sign in | Email them that it is closed |
 | Q82 | An account is closed. Send one email to say so? | Yes, one email |
-| Q83 | How does a coach get the "Verified Coach" mark? | A short video call |
 | Q84 | How long does HiCoach keep two small records? | As I suggest for both |
 | Q86 | When staff switched somebody off and the account is closed 3 years later, does HiCoach keep the id of their Google or Apple sign-in, only to refuse them? | Yes, keep it for this only |
 | Q77 | A coach is ill and cancels the day. Keep the penalty points? | Staff take them off |
 | Q78 | A coach is in hospital and can't cancel. May staff cancel the day for them? | Yes, a button for one day |
 
-**Needed before the opening.** Facts, names and steps that the opening or the stores wait for.
+**How it works and what it says.** Smaller things. Twelve more choices about looks are on a page of their own, with pictures (#1685).
 
 | Number | The question | Recommended |
 |---|---|---|
-| Q33 | Has Airwallex approved HiCoach's real account? | None: only you can say |
-| P41 | Is HiCoach registered with Google for Android phones? | None: only you can say |
-| Q3 | Does HiCoach use only standard encryption? | None: only you can say |
-| Live 4 | Is US$130 to US$200 a month right, with an alert at US$250? | None: only you can say |
-| Live 5 | Who else gets the alerts when something breaks? | I'll name someone |
-| Q75 | Claude's login at Amazon ends on 15 January, before the night can be. May it work longer? | Yes, until two weeks after the night |
-| Q76 | Will you ask whoever runs the old app to switch on its "Update required" screen that night? | Yes, I send the message |
-| P38 | How fast will your staff act on a report? | Within 24 hours |
-| Q45 | Give warnings about libraries a check of their own? | Yes |
-| Q15 | Shall Claude draft the rules your staff need? | Yes, the first three |
-| Q20 | A page with each month's figures, and a file for your bookkeeper? | Yes, after asking my bookkeeper |
-| Q71 | May Claude fetch Apple's own logo for "Continue with Apple"? | Yes, open the address |
+| Q89 | Your message before the move: one sentence for parents of students under 18? | Yes, add it |
+| Q91 | A parent's lessons from the old app stay under the parent's own name. Fine for the opening? | Yes, fine for the opening |
 | Q58 | An all-day event in a coach's own calendar: does it block lessons? | Yes, on both, when marked Busy |
-| Q85 | HiCoach is closed for a short while. May a student save a card for a lesson that is already booked? | Yes, but only for something already booked |
-| M133 (second part) | Somebody joins the new app and has a booked lesson but no card. Ask for one 6 days before, too? | None: only you can say |
 | Q27 (second part) | Also email somebody who accepts a lesson link? | Yes, one email |
-
-**How it looks and what it says.** Nothing waits for them. Twelve more choices about looks are on a page of their own, with pictures (#1685).
-
-| Number | The question | Recommended |
-|---|---|---|
+| Q38 (the file) | The free check that the iPhone app still builds needs one file that Claude may not write here. May it? | Yes, write that one file |
+| Q45 | Give warnings about libraries a check of their own? | Yes |
 | Q72 | "Confirm" or "Accept" on a lesson card in a chat? | Yes, "Accept" on the card too |
 | Q73 | Who may start a chat with a coach? | Anyone signed in, as built |
 | Q80 | Somebody from the old app has no name and no WhatsApp number yet. Which is asked first? | The name first, as built |
@@ -134,7 +177,21 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | D81 | A promo code or a banner that is over still has its red button | Change both |
 | D82 | Staff pages with a long start, and one link twice | Shorten both |
 | Wording 1 | Booking page: also say "S$80 is paid by card."? | Yes, add it |
-| Wording 2 | A package bought by hand before the renewal: also say "This takes the place of the renewal, so you pay once."? | Yes, add it |
+| Wording 2 | A package bought by hand before the renewal: also say "Buy it before Daniel accepts, and it takes the place of the renewal."? | Yes, add it |
+
+**Matters of taste.** Write only the numbers you want changed.
+
+| Number | The question | Recommended |
+|---|---|---|
+| D91 | Very large text: the rain notice covers nearly all of a small phone | Leave it |
+| D92 | iPad: behind an open sheet, only the middle of the page goes dark | Leave it |
+| D93 | iPad: on a page with one box, the button stands far below it | Leave it, as on a phone |
+| D94 | Two children in a class the coach missed: everything comes twice | Leave it |
+| D95 | "Charged in full", while another report still waits | Say "unless another report is still open" |
+| D96 | "4 of 6 joined" stays on a class the coach missed | Leave it |
+| D97 | "Add to the class" is a big green button for somebody who has a place already | Leave it |
+| D98 | "with Daniel" stands under "Daniel Reyes" | Leave it |
+| D99 | Eight small things we saw and left. All right? | Leave all eight |
 
 ## Already answered by Joshua: don't ask again
 
@@ -157,6 +214,16 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
+| M242, the distance charge for somebody else on a lesson link | 25 Dec | "the coach should be able to decide this", and then "Yes I meant M242, the coach decides" | The coach decides. A switch in "Edit details", on to begin with (#1781) |
+| M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
+| M142's side question: HiCoach's code paid part of a lesson, and the hour comes back as credit | 25 Dec | "Yes, the code stays used" | The code stays used (#1897). It also does when the coach didn't come, and when the hour runs out unused |
+| Buying a package twice (M256, M257, M258) | 25 Dec | "I want to prevent people from double buying credits as much as possible", and then "Yes, put M256, M257 and M258 in" | HiCoach asks before a package is bought again while credit of it is left, and on a page from before the last purchase (#1914, #1916, #1918) |
+| Pay again for a package just bought, or just renewed (M219, M256) | 25 Dec | "Actually, maybe instead of making a timeout for one minute, we can just have a pop-up that says you just bought a package, and are you sure you want to buy another?", and then "put it in once the checks pass" | No wait any more. For 10 minutes Pay asks: "You just bought this package, at 9:00 am, and you have 10 h of it left. Are you sure you want to buy another? Nothing has been taken." The sentence and the 10 minutes are Claude's choice |
+| Q87, a parent takes over the sign-in of a student under 18 | 25 Dec | "I'll take your recommendation for all these parts" | It moves to an email of the parent's own (#1896) |
+| Q88, one email about moved credit that ends soon | 25 Dec | The same message | One email, only for moved credit (#1894) |
+| M133, a reminder for everybody without a card, 6 days before a lesson or a class | 25 Dec | The same message | Everybody is asked, also for a place in a group class (#1895, #1908) |
+| P54 and Q20 | 25 Dec | The same message | Yes to both, and each still needs something. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: his bookkeeper looks at the figures first |
+| P57, what a child's other parent reads about the payer's bank | 25 Dec | "For P57 take the recommended." | Only that the payer's card was charged (#1903) |
 | "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
 | "Put them all in": every question that still stood with a recommendation, the two website repairs and the finished changes | 24 Dec, 12:04 pm | "Put them all in" | The recommended answer stands, and each finished change goes in once it was read again and is green. Not answered by this: the questions under "Still yours to answer" near the top. The answers one by one are below |
 
@@ -232,7 +299,7 @@ Money:
 | M175 | A disagreement gives an hour back as credit, but that coach has left HiCoach: pay it back as money? | Yes |
 | M177 | A refund of S$40 was made by hand at Airwallex: does it come off the coach's wallet? | Staff say so each time |
 | M218 | A payment for a package is still open, and the student pays for the same package through a second link: must the first be finished before? | Yes |
-| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | 10 minutes |
+| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | Answered: no wait, a pop-up asks first |
 | M220 | A parent buys a package and their child, who has a login, buys the same one: two payments, two packages. All right? | Yes |
 | M144 | A student owns the same package twice and buys it again by hand: does only one of the two stop renewing? | No: both stop, as built |
 | M153 | The bank takes money on 30 December for a lesson on 2 January: which year does staff's "Spent this year" count it in? | The day the bank took it |
@@ -421,7 +488,7 @@ Each is built as the "Built" line says and can be changed.
 - **M6. A lesson put back on after a free cancellation.** Built: its use counts again, so a "10 uses" code can
   reach 11. The other choice is to take the code off that lesson.
 - **M7. HiCoach's part after a disagreement gives a lesson back.** Built: the coach gives back only what the
-  student was charged and keeps what HiCoach paid. Recommended: take HiCoach's part back in the same share.
+  student was charged and keeps what HiCoach paid. You took "Keep it" on the page, so it stays. (This line recommended the opposite until 25 Dec. On an S$80 lesson with 20% off, the coach keeps S$12.12.)
 - **M8. No limit on what HiCoach pays for one use.** Built: none. A coach at S$1,000 an hour and a 100% HiCoach
   code on a 2-hour lesson costs HiCoach S$1,927. Recommended: a most-HiCoach-pays amount on each code. Until
   it is built, make HiCoach codes an amount off, or a percentage with a small number of uses.
@@ -650,7 +717,7 @@ What is left in the wallet after the students are paid back (small choice 18 of 
   you haven't decided. One of either holds the whole wallet, not only that lesson's money. A bank dispute can
   take months. A dispute that nobody at HiCoach answered in time counts as over, so it doesn't hold the wallet. If
   the bank then takes the money after all, HiCoach carries it. Staff can press "Hold back" on that payout.
-  With #929, which isn't merged yet, this is no longer so for a bank that only asks (an enquiry): see M157.
+  Since #1129 this is no longer so for a bank that only asks (an enquiry): see M157.
 - **M87. A coach who closed their own account** is paid on the next Sunday, as you decided, also when staff
   remove them later to pay a student back.
 - **M88. Credit that isn't paid back.** Built: hours a coach or HiCoach gave for free are not paid back, and the
@@ -771,7 +838,7 @@ on for the test site only, so nothing under M108 touches real money yet.
   Recommended: no point while Daniel still has to choose. Once he has pressed "Teach it" he promised to come, so the point stays then.
   - A smaller change: keep the point, and let the cancel sheet say that "Call it off" costs none.
   - A holiday that Daniel sets over such a lesson gives the point too, and would follow the same answer.
-  It is built and has your yes of 24 Dec (#1560). It covers the holiday too.
+  It is in (#1560). It covers the holiday too.
 
 ### Two that stop a surprise charge (23 Dec)
 
@@ -914,7 +981,10 @@ use 10 hours of tennis at S$955.
   the lesson is 6 days away. Someone whose first lesson is more than 20 days after the move gets no notice and no email. Only Home and
   the lesson's page say it (#1532), and the lesson is cancelled 24 hours before it starts. `v1:check` counts them. The choices: ask everyone who came across, once the
   lesson is 6 days away, however late it is; or your staff write to them. Recommended: ask them all.
-  Second part, still yours: somebody joins the new app and has a booked lesson but no card. Ask for one 6 days before too? No recommendation yet, because nobody has looked at what that person reads today.
+  Second part: somebody who joined in the new app and has no card reads only "Booked", and next that the lesson was cancelled, 24 hours before. The same reminder for them? Recommended: yes. **Answered on 25 Dec: yes (#1895).**
+  Third part: Marcus asks for a S$60 place in a class, his bank stops his card, and then Daniel says yes. He reads only "Your class is booked", and the place is given up 24 hours before, or at 7 pm the
+  evening before if that is earlier. If the class needs two, the other place goes too, and Daniel misses S$113.68. The same reminder for a place? Recommended: yes, with a yes to the second part. **Answered on 25 Dec: yes (#1908).**
+  Second part, still yours: somebody joins the new app and has a booked lesson but no card. Ask for one 6 days before too? Recommended: yes, because without a card the lesson is cancelled at the deadline. Nobody has looked yet at what that person reads today.
 - **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
   timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and
@@ -935,6 +1005,9 @@ use 10 hours of tennis at S$955.
   more is taken. If it hasn't, the new app uses the student's credit or the card that moved (#904).
   With neither, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
+  **Asked again with the true words, 24 Dec 2026.** You answered "staff settle the few by hand", but the sentence above was wrong: it isn't true that nothing is charged and the coach stays unpaid. Lisa's S$80 lesson runs
+  from 1 to 2 am, while we move, and she has no credit and no card in the new app. After the lesson HiCoach asks her for the S$80. She can't book until it is paid, and the coach is paid then. The check on the
+  night names every such lesson (#1814). All right, or do staff settle it, which has to be built? Recommended: all right.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
   can still give credit back for it. The other choice is to refuse it.
 
@@ -976,6 +1049,15 @@ All of these are merged, except where it says "not merged yet".
   taken early for a lesson of S$80, so S$40 more. Before, the lesson could end half paid.
 - **M137. Money for a package that Airwallex holds and never takes** (#951). HiCoach lets it go after one day, tells the
   student and emails staff.
+- **M252. An hour of credit that was there twice** (#1867, repaired on 24 Dec). Daniel's holiday cancels a lesson that Sarah booked with 1 hour of her 3.
+  She books a 3-hour lesson with all of them. After the credit's last day Daniel cancels that one, and its 3 hours come back for 4 weeks (M158). When he
+  then took the holiday away, the first lesson got its hour as well, so Sarah had 4 hours for 3. Now that lesson takes one of the 3 hours that came
+  back. If they are booked by then, it goes on her card, and she reads "S$80 is charged to your card when it ends."
+- **M253. "Charge it after all" named the wrong sum** (#1867, repaired). An hour had come back after a no-show, and Sarah had booked another lesson with it.
+  Staff then read S$0 for the card, and pressing it charged S$80. Now they read S$80 before they press.
+- **M254. A connection to the database that is lost in the middle of a save** (#1880). Every charge, refund and payout is saved as one whole. If the connection
+  was lost at one exact moment, what came afterwards could have been saved piece by piece. No place in HiCoach lost or doubled money this way. A draft
+  did: it paid a coach S$76.12 twice for one lesson of S$80, and it never went in. Now nothing more is saved after such a loss, and the next run does the whole step again.
 
 ## Money questions that were left open
 
@@ -1016,7 +1098,7 @@ All of these are merged, except where it says "not merged yet".
   1. Only the student who reported it pays S$25. The others pay S$50.
   2. The coach's "yes" stops the class for everyone, as when the coach reports the rain. Everyone pays S$25.
   3. Only coaches report rain in a class, as now.
-  Recommended: 2, because the rain was the same for everyone. It is built and has your yes of 24 Dec (#1118).
+  Recommended: 2, because the rain was the same for everyone. It is in (#1118).
   When Daniel doesn't answer: Lisa reports rain before the class, and he says nothing until an hour after it. The class was played in full. If
   his silence counted as a yes, 3 students would pay S$0 in place of S$150, and he would get S$0 in place of S$141.60. So, as built, your staff ask
   him, and nobody is charged until they mark what he says. For a report made during the class his silence does count as a yes, one hour after the class.
@@ -1094,7 +1176,7 @@ All of these are merged, except where it says "not merged yet".
 - **M140. Too much sent back by mistake.** Staff decide a disagreement and send back S$80 where they meant S$40. It can't be
   undone, and the coach's wallet pays all S$80. Shall HiCoach make up the S$40 to the coach? Recommended: yes, because the
   mistake was HiCoach's.
-  It is built and has your yes of 24 Dec (#1547).
+  It is in (#1547).
   Only staff who approve payouts can do it, once for a lesson and with a reason. The coach sees it in the wallet and gets no notice.
 - **M141. Money taken too early for a place in a class that is still ahead.** The bank takes S$81.07 when it should only hold it.
   Today the student has paid, is still asked to approve, and loses the place the day before the class unless staff act.
@@ -1104,7 +1186,7 @@ All of these are merged, except where it says "not merged yet".
   Good to know: sending the rest back is a refund, and Airwallex may charge for one. How much is not known yet. A place that is
   cancelled sends nothing back by itself (M127). A student who gives the place up and takes it again
   pays for it anew, and staff settle the first money. (Until #1626, on 24 Dec, that student lost the place at the deadline.) Here the
-  class's own page says only "Your place is booked", and the payment page says that the money was taken. It is written and is being checked (#1134). Given up in time and taken again: the first S$80
+  class's own page says only "Your place is booked", and the payment page says that the money was taken. It is in (#1134). Given up in time and taken again: the first S$80
   stays with staff and a second S$80 is held, until staff give the first back.
   Until you answer, somebody whose money was taken early for such a class reads that there is nothing to approve, and still loses the place at the deadline without a warning.
 - **M142. HiCoach's own code, and an hour of credit.** A lesson costs S$87, HiCoach's code pays S$80 and the card S$7. The S$7 is
@@ -1114,8 +1196,9 @@ All of these are merged, except where it says "not merged yet".
   banks take the money early in 1 of 100 approvals, about 1 lesson in 30,000. That is worked out from made-up lessons.
   One question beside it. When the lesson was cancelled in time, the student gets the code back as well as the hour. So HiCoach could pay S$77.12 for each of two
   lessons, S$154.24 for one use of a code. Shall the code stay used then? Recommended: yes. The student loses nothing, because the hour comes back and HiCoach pays its part when it is taught.
-  If you say nothing about it, the code comes back, as today.
-  It is built and has your yes of 24 Dec (#1579). Claude's choice in it: when the hour runs out unused, the coach gets the S$5.74 and HiCoach adds nothing.
+  The same when the coach cancels, sets a holiday or doesn't come. One exception: when staff remove the coach, no hour is left to her, so the code comes back.
+  **Joshua said on 25 Dec: "Yes, the code stays used".** It is in (#1897). The code also stays used when the hour runs out unused, though HiCoach then paid nothing.
+  It is in (#1579). Claude's choice in it: when the hour runs out unused, the coach gets the S$5.74 and HiCoach adds nothing.
 - **M145. Weather credit for a lesson that isn't paid.** Rain stops a lesson and the student's card fails, so S$80 is still owed.
   The hour comes back as credit at once, and can go to a lesson already booked. Recommended: the credit waits until the
   S$80 is paid. "Give credit back" waits already for a lesson that was taught, but not after a late cancellation or rain; it
@@ -1137,7 +1220,7 @@ All of these are merged, except where it says "not merged yet".
 - **M146. Lessons already paid in cash.** Mr Ong paid his coach cash for 6 lessons before the coach joined HiCoach. The coach can't enter
   them, because a package for S$0 is refused. Today the coach keeps them outside HiCoach and blocks the hours, or sells a
   package at the lowest price, S$3.64. The choices: leave it so; or let a coach enter such hours as credit, on which HiCoach
-  earns no fee. No recommendation: only your coaches can say how often it happens.
+  earns no fee. Recommended: ask two or three coaches first, because only they can say how often it happens. If it is common, allow it for a coach's first weeks only.
 - **M147. A friend in a class that a student started.** Marcus starts a class: S$80 an hour for 1 student, S$60 each for 2, and S$30
   distance shared. His friend Priya joins and pays S$75, but S$110 is held on her card, the price for 1. When Marcus cancels, the
   class is cancelled for everyone. But when his card is declined, he only loses his place. Priya is then alone and pays S$110.
@@ -1151,15 +1234,14 @@ All of these are merged, except where it says "not merged yet".
   is let go, not taken.
   The class is also cancelled for everyone when the bank can't be reached until the last moment, and not only when the card is declined.
 - **M148. The bank takes back part of money it took too early.** S$80 is taken, S$50 pays for the class (the coach gets S$47.20)
-  and S$30 is still with HiCoach. Then the bank takes back S$30. Today it comes off the coach's wallet, who ends with S$17.20.
+  and S$30 is still with HiCoach. Then the bank takes back S$30. Before, it came off the coach's wallet, who ended with S$17.20.
   Recommended: it comes from the S$30 that HiCoach still holds.
-  It is written (#1546) and goes in after M141 (#1134). Four cases in it were wrong and are repaired. One more is being repaired: a dispute is won
-  after staff had settled the rest by hand, and the student loses S$30. If the bank takes
-  S$50, S$30 comes from HiCoach and S$20 from the coach.
+  It is in (#1546): he keeps S$47.20. If the bank takes S$50, S$30 comes from HiCoach and S$20 from the coach. A refund that HiCoach makes because the bank asks isn't in it: that is M250, and it comes
+  off the coach as before until you answer. Two rare faults in it, when a refund fails late, are repaired (#1846).
 - **M153. Money taken in one year for a lesson in the next.** The bank takes S$60 on 30 December for a lesson on 2 January. Staff's
   "Spent this year" counts it in the first year until the lesson ends, and then in the second. Payments then shows 2 January, and
   the bank's own list says 30 December. Recommended: 30 December everywhere, the day the bank took it.
-  It is built and has your yes of 24 Dec (#1536).
+  It is in (#1536).
 - **M154. Moved credit that the coach may not have been paid for.** A lesson on credit from the old app adds nothing to the coach's new
   Wallet, because the old app paid for hours when they were bought. A few hours may never have been paid for. Nobody has counted
   them, and there may be none. Recommended: count them before the move. If there are any, HiCoach pays those coaches by hand.
@@ -1172,8 +1254,7 @@ All of these are merged, except where it says "not merged yet".
   - Yes, wait: HiCoach keeps trying until 12 hours before the lesson, here 7 am. If it still can't hold the money, Daniel decides
     whether to teach. It never counts as a failed hold. The price: if Lisa's bank says no in those hours, Daniel hears it later than today.
   - No: it stays as it is.
-  Recommended: wait. This replaces the first advice, which was to wait with no end. It was also numbered M167: one answer does for both. It is built
-  and has your yes of 24 Dec (#1442).
+  Recommended: wait. This replaces the first advice, which was to wait with no end. It was also numbered M167: one answer does for both. It is in (#1442).
   - A place in a class waits only until 7 pm the evening before, or until 12 hours before when that is sooner.
   - A coach whose free cancelling ends 48 or 72 hours before: a student who cancels late in that time may have nothing held. The money is then
     taken afterwards, or owed.
@@ -1186,21 +1267,22 @@ All of these are merged, except where it says "not merged yet".
   1. You removed Daniel, and his wallet holds S$484.44. A: only the S$80 waits. He gets S$404.44 after the 14 days, and staff end the wait
      once Airwallex says that it is over. If the bank takes the S$80 after that, HiCoach can lose it. B: all of it waits. Recommended: A.
   2. Sarah also reports the lesson, and staff agree with her. A: they decide at once. The S$80 comes off Daniel's wallet, and goes to her
-     card when the bank is finished, unless the bank paid her first. B: they wait, as built. Recommended: A.
+     card when the bank is finished, unless the bank paid her first. B: they wait, as before. Recommended: A.
   Since 23 Dec a refund also waits when the bank's question ran out without an answer (#1212). A yes to 2 comes on top of that.
+  Both are in (#1129, #1832).
 - **M158. A booked hour whose credit runs out before the lesson.** Lisa books an hour while her credit is still good, for a day after its
   last day. That is allowed, and the lesson keeps its hour. Then the lesson is cancelled, and not by her. Today she gets nothing back,
   and the coach is paid for the hour as credit that ran out. Two rules disagree: a coach who cancels late means a full refund, and
   credit past its last day goes to the coach. When the student cancels, nothing changes. Hours that ran out with no lesson booked
   stay with the coach, as you decided.
-  1. You remove the coach (#1217 has your yes of 24 Dec). Three lessons of 1 hour were booked this way. Today the student gets nothing and
+  1. You remove the coach (#1217 is in). Three lessons of 1 hour were booked this way. Today the student gets nothing and
      the removed coach gets S$400.53. Recommended: the S$400.53 goes back to the student's card. HiCoach's fee isn't returned, as for
      other unused credit.
      Today, when your staff press "Switch off" and "Remove" five minutes later, the student gets S$0 for the booked hour, and with "Remove" alone
      S$134.05. With #1217 it is S$134.05 either way.
   2. The coach cancels, two days or one hour before. Today the coach gets S$134.06, the same as for teaching. A: as it is. B: the hour
      comes back with 4 more weeks from that day. The coach is paid for it once, right after cancelling, and nothing more when it is
-     taught (#1237 has your yes of 24 Dec). Paying only once it is taught is a much bigger change. C: S$134.05 goes back to the card and the
+     taught (#1237 is in). Paying only once it is taught is a much bigger change. C: S$134.05 goes back to the card and the
      coach gets nothing for it. Recommended: B. You can name another number of weeks. If you remove the coach in those weeks, that hour
      isn't paid back.
   3. HiCoach only switches the coach off for a while. Today it is the same as 2. Recommended: B, counted from the day the coach is back.
@@ -1222,7 +1304,7 @@ All of these are merged, except where it says "not merged yet".
 - **M159. Booking with credit and no card.** Ravi has 2 hours of credit with Daniel. He picks a one-hour lesson, and HiCoach asks him to add a
   card before it sends the request. If Daniel sends him a lesson link for the same hour, no card is asked for. It matters most for people
   from the old app whose card doesn't move. Recommended: no card when credit covers the whole lesson. A card is still asked for when credit
-  covers only a part, when there is a distance charge, for a weekly lesson, for a class and with a promo code. It is built and has your yes of 24 Dec (#1292). It goes in after M179. The
+  covers only a part, when there is a distance charge, for a weekly lesson, for a class and with a promo code. It is in (#1292). The
   notes for Apple's and Google's reviewers then say that a booking needs no card while credit covers it.
   A yes leaves one case open: asking for another time for a skipped week still asks for a card, also when credit covers it. Shall that go too?
   Recommended: yes. What happens when staff make such a lesson longer is M179.
@@ -1232,7 +1314,7 @@ All of these are merged, except where it says "not merged yet".
   - Owed: the S$120 is owed like any unpaid lesson. The student is told and can't book again until it is paid, and the coach then gets S$114.68.
   - As today: the coach has taught for nothing, and nobody hears of it.
   Recommended: owed. It is very rare, because the live server's alert tells you within about 10 minutes that the timed work has stopped.
-  It is built and has your yes of 24 Dec (#1303).
+  It is in (#1303).
   Two things to know. A moved student was told "add your card or the lesson is cancelled", so both may have stayed at home, and the S$80 is then
   owed all the same. And when the timed work is back more than 48 hours after the lesson, the student can't tell HiCoach any more that it
   didn't take place.
@@ -1241,7 +1323,7 @@ All of these are merged, except where it says "not merged yet".
   whether the coach held it.
   - Ask first: nobody is charged until staff have asked the coach. If it was held, the student pays S$60. If not, nobody pays.
   - As today: the student pays S$60, and has to complain if there was no class.
-  Recommended: ask first. It is built and has your yes of 24 Dec (#1303).
+  Recommended: ask first. It is in (#1303).
   Good to know for M163 and M164: this can only happen when HiCoach's jobs are off from 8 pm until a class starts (11 hours for a 7 am class),
   or for the 24 hours before a lesson, and nobody acts on the alert that comes within about 10 minutes.
 - **M165. Cancelling a removed parent's lesson.** Tom booked a S$80 lesson for Chloe on his card. Then Lisa removes Tom as Chloe's parent. Lisa can
@@ -1255,7 +1337,7 @@ All of these are merged, except where it says "not merged yet".
   owes nothing, the coach gets S$76.12 instead of S$153.24. HiCoach gets an error report, and neither of the two is told.
   - Owed: the other S$80 is owed like any unpaid lesson, and the coach is paid for it once Sarah has paid.
   - As today: Sarah pays half, and the coach carries the rest.
-  Recommended: owed. It is built and has your yes of 24 Dec (#1356). Sarah pays the other S$80 with "Pay now".
+  Recommended: owed. It is in (#1356). Sarah pays the other S$80 with "Pay now".
   The coach then gets another S$76.12, S$152.24 in all, because two payments cost HiCoach's S$1 twice.
   One case to say yes or no to: HiCoach had already paid the coach for that lesson itself. As built, Sarah then doesn't owe HiCoach the other S$80.
 - **M168. A package that renews with shorter credit.** Gil's package costs S$190, renews by itself and gives credit for 52 weeks. The coach changes
@@ -1264,13 +1346,13 @@ All of these are merged, except where it says "not merged yet".
   - Yes: a shorter time asks first too. Gil gets a link and decides.
   - No: it renews, as today.
   Recommended: yes.
-  It is built and has your yes of 24 Dec (#1488).
+  It is in (#1488).
 - **M169. The price of one booked lesson.** Daniel wants to give Marcus tomorrow's S$80 lesson for S$60. He can change what an hour costs from now on,
   but not a lesson that is booked.
   - Lower only: Daniel sets S$60, Marcus needn't agree, and the card pays S$60.
   - Both ways: a higher price waits until the student agrees.
   - No: it stays as it is.
-  Recommended: lower only. It is built and has your yes of 24 Dec (#1592). It was point 3 of the "Small gaps" in `docs/roadmap.md`.
+  Recommended: lower only. It is in (#1592). It was point 3 of the "Small gaps" in `docs/roadmap.md`.
   The coach can do it until the lesson starts, and the student gets a notice. Money already held stays held, and only the S$60 is
   taken: the coach gets S$56.84. It can't be put back up. It isn't there for a class, a lesson with a promo code, or one that credit pays for in full.
 - **M170. The bank stops the use of a saved card.** Marcus's bank does it on Monday. HiCoach knows at once and tells nobody. His lesson on Saturday at
@@ -1278,7 +1360,7 @@ All of these are merged, except where it says "not merged yet".
   - Tell him at once: he can add another card in time.
   - Leave it as it is.
   Recommended: tell him at once. It was point 4 of the "Small gaps".
-  It is built and has your yes of 24 Dec (#1429).
+  It is in (#1429).
   As built: the person who pays gets a notice, or an email if no notice reaches them. It names the soonest 3 bookings with the time by which each
   needs a card, and counts the rest. Home doesn't show it.
 - **M171. Staff settle an unpaid lesson.** They mark it as paid, or HiCoach pays the coach for it. Nobody gets a notice. Only the lesson's page says so.
@@ -1286,14 +1368,14 @@ All of these are merged, except where it says "not merged yet".
   - The student and the coach, each time.
   - Nobody, as today.
   Recommended: the student. It was point 5 of the "Small gaps".
-  It is built and has your yes of 24 Dec (#1430).
+  It is in (#1430).
   As built: only when staff mark it paid, as a notice and in the list. No email, and the coach isn't told.
 - **M172. Two parents, and money taken for the first.** The bank takes Sarah's S$60 for Chloe's place in a class where it should only have held
   it. Then the place becomes Lisa's to pay, Chloe's other parent. Because of Sarah's S$60, HiCoach never holds Lisa's card. At the
   deadline Chloe loses the place, although Lisa's card is good.
   - Yes: Lisa's card is held too. Chloe keeps the place, and Lisa pays once. Sarah's S$60 waits with staff.
   - No: it stays as it is.
-  Recommended: yes. It is built and has your yes of 24 Dec (#1319).
+  Recommended: yes. It is in (#1319).
 - **M173. Money that comes just after midnight on 31 December.** A student cancels late at 11:58 pm and the card is charged at 12:03 am. The coach's
   S$76.12 then counts in January, and in next year's yearly statement. You said that a cancellation charge keeps the day it happens (M200).
   Is that the day of the cancelling, or of the charge?
@@ -1301,7 +1383,7 @@ All of these are merged, except where it says "not merged yet".
   - Of the charge: it counts in January, as built.
   The same goes for unused credit whose last day is 31 December. It pays the coach just after midnight, for example S$717.50, and counts in
   the new year. Recommended: the day of the cancelling, and the credit's last day. Nobody is paid more or less.
-  It is built and has your yes of 24 Dec (#1572). It holds for past months too. Somebody who pays days later, for example on 5 January, still counts in January.
+  It is in (#1572). It holds for past months too. Somebody who pays days later, for example on 5 January, still counts in January.
   So a yearly statement that a coach downloaded before this can differ from one downloaded after it.
 - **M174. "Charge it after all" for somebody who has left.** Staff decide a disagreement for the coach, but the student's account is closed or switched
   off. No card can be charged. Shall that choice be stopped, or shall staff read a warning first? The S$80 then stays owed, and HiCoach can pay
@@ -1313,7 +1395,7 @@ All of these are merged, except where it says "not merged yet".
   - As credit, as today: it can't be used.
   Recommended: as money. Until you answer, staff are told before they choose, and
   the student reads that this coach isn't taking bookings, and where to write (#1435).
-  It is built and has your yes of 24 Dec (#1561). If the coach was only switched off and comes back later, the money stays with the student. Credit that nobody paid for,
+  It is in (#1561). If the coach was only switched off and comes back later, the money stays with the student. Credit that nobody paid for,
   such as an hour given back for rain, stays credit.
   A rare case to know: the bank takes S$200 of the S$419.26, your staff send S$134.05 back by hand, and then the bank takes the rest. Sarah then owes the hour again, and she may
   owe too much if staff had settled it because the bank's part covered it. The page asks staff to check.
@@ -1321,21 +1403,21 @@ All of these are merged, except where it says "not merged yet".
   - Yes: the coach gives back S$40, as when HiCoach decides it.
   - No: HiCoach bears it.
   Recommended: staff say which each time, when they record it.
-  It is built and has your yes of 24 Dec (#1573). Staff are asked when they decide a disagreement about that lesson, also when they leave it as it is, and nothing is picked
+  It is in (#1573). Staff are asked when they decide a disagreement about that lesson, also when they leave it as it is, and nothing is picked
   for them. While Airwallex can't be reached, they can't decide about a lesson that was charged. A refund by hand for a
   lesson nobody disagreed about isn't covered. Nobody knows yet whether Airwallex tells HiCoach about refunds made in its own pages. If it doesn't, staff aren't asked.
-  M234 asks about one more case.
+  One case stays as it is today: HiCoach wins the bank's dispute afterwards, the coach ends with S$76.12, and HiCoach pays the S$40. M234 asks about that.
 - **M178. The same S$40 twice.** A bank gives a last warning about S$40 and HiCoach refunds it. Then the bank takes the same S$40 all the same. Today the coach gives
   back S$40 if Airwallex uses the same number for it, and S$80 if it uses a new one. Recommended: always S$40. HiCoach gets the other S$40 back
   from Airwallex, or bears it. It is rare.
-  When the bank had only asked a question, it is S$40 today. It can be S$80 once #1320 is in.
-  It is built and has your yes of 24 Dec (#1555). It goes in after #1320. If the bank asked about all S$80, HiCoach refunded S$40 and the bank then takes the other
+  When the bank had only asked a question, it is S$40 today. It can be S$80 since #1320.
+  It is in (#1555). If the bank asked about all S$80, HiCoach refunded S$40 and the bank then takes the other
   S$40, the coach gives back S$80, and none of it twice.
 - **M179. A lesson made longer than its credit.** Credit pays for Ravi's one-hour lesson in full, and he has no card. Staff make it two hours. More
   than a day ahead he is asked for a card, and without one the lesson is cancelled at its deadline, as any lesson is. At short notice:
   - Taught, and the rest is owed: he owes S$80.
   - Refused: staff can't make it longer.
-  Recommended: taught and owed. It is built and has your yes of 24 Dec (#1318). A yes counts for everyone: people from the old app, and people whose
+  Recommended: taught and owed. It is in (#1318). A yes counts for everyone: people from the old app, and people whose
   card the bank refuses, too. Today such a lesson is cancelled within 5 minutes. The form your staff use says: "The lesson goes ahead, and what isn't
   paid when it ends is owed."
   Three cases to know:
@@ -1360,19 +1442,19 @@ All of these are merged, except where it says "not merged yet".
   - b: an email at once. To which address?
   - c: as now.
   Recommended: a.
-  It is built and has your yes of 24 Dec (#1566). It is a, for this one list: "Waiting too long" and closed accounts don't count in the number. The coach gets a notice. With
+  It is in (#1566). It is a, for this one list: "Waiting too long" and closed accounts don't count in the number. The coach gets a notice. With
   nothing in the wallet it goes to minus S$1,319.56. A withdrawal that isn't sent yet makes it up first, and then the next lessons do.
 - **M213. "Not paid yet" in a class.** A student's card is refused for a class and S$60 is owed. The coach's wallet says "S$60 for a place in a class isn't
   paid yet", without a name. For a lesson the coach does read who, and why.
   - Yes: the class shows "Not paid yet" beside that student's name, without the reason.
   - No: it stays as it is.
-  Recommended: yes. It is built and has your yes of 24 Dec (#1646). Somebody who cancelled too late isn't in the class's list any more, so their own line says it:
+  Recommended: yes. It is in (#1646). Somebody who cancelled too late isn't in the class's list any more, so their own line says it:
   "Priya cancelled late and pays S$50. Not paid yet."
 - **M214. A lesson taught on a card that was refused.** A student's card came over from the old app, and Airwallex refuses it. The lesson was taught all the
   same. Today nothing is charged and nothing is owed, so the coach gets S$0. In the first 24 hours after the move, somebody without a card would
   owe it. Later nobody does, which is M163.
   Recommended: it is owed, as with M163.
-  It is built and has your yes of 24 Dec (#1584). Correction: staff are told today, by an email at the first refusal and one more the morning after the lesson. But the lesson never ends in
+  It is in (#1584). Correction: staff are told today, by an email at the first refusal and one more the morning after the lesson. But the lesson never ends in
   HiCoach, and the card is asked again every 5 minutes. With a yes, the student is told at once and can't book until it is paid. They may not have been warned before the
   lesson (M122). If all moved cards came over wrongly, everybody taught in the first 24 hours would owe at once. Late cancellations aren't covered.
 - **M215. Less than zero hours in the old app.** A student has minus 2 hours with a coach who charges S$80. HiCoach starts at zero, so S$160 isn't carried
@@ -1382,7 +1464,7 @@ All of these are merged, except where it says "not merged yet".
   Recommended: right so.
 - **M216. A lesson that costs S$0 in the old app.** It is a card lesson still to come. HiCoach would charge the coach's rate, S$80. Recommended: it moves as
   free, because nobody agreed to S$80.
-  It is built and has your yes of 24 Dec (#1539). One case to know: a free week of a weekly lesson stays free, but the weeks HiCoach books after it
+  It is in (#1539). One case to know: a free week of a weekly lesson stays free, but the weeks HiCoach books after it
   cost the coach's price, because the old app keeps no price for the weekly lesson.
   A price below zero in the old app counts as a mistake there, so that lesson costs the coach's price.
 - **M235. A lesson that was paid in the old app and is then cancelled.** Lisa paid S$80 in the old app, and the lesson was moved to a later day. It comes over as still to come. In
@@ -1390,13 +1472,15 @@ All of these are merged, except where it says "not merged yet".
   - Money: your staff give the S$80 back by hand in Stripe, as when the coach doesn't show up (S164). It stands on their list "To give back by hand", and her page says so.
   - Credit for the same hour: HiCoach then pays the coach later, from money that the old app holds.
   - Staff look at each one.
-  Recommended: money. How many such lessons there are isn't known yet. The next run on the old app's data counts them (#1686). It is written and is being checked (#1695). One limit: if the coach takes a holiday away after staff gave the money back in Stripe,
-  the lesson can come back as "Paid in the old app", and HiCoach can't know that it isn't any more.
+  Recommended: money. How many such lessons there are isn't known yet. The next run on the old app's data counts them (#1686). Written (#1695). If the coach takes a holiday
+  away afterwards, a lesson on the list "To give back by hand" stays cancelled, also when the holiday was only set by mistake. The coach reads that
+  before setting the holiday and before taking it away. Otherwise the lesson could come back as paid when Lisa already has her money.
 - **M236. Half an hour of credit left, and a holiday that is taken away again.** Lisa books a lesson of S$80 with 1 hour of credit. The coach sets a holiday, and the lesson is cancelled. She
   spends 30 minutes of that hour on another lesson, and the credit's last day passes. Then the coach takes the holiday away, and the lesson is on again.
   - The 30 minutes that are left pay for half of it, and S$40 goes on her card.
   - As today: she pays S$80. The 30 minutes stay unused, and the coach is paid for them as credit that ran out.
   Recommended: the first. Nobody pays twice either way. Written (#1703).
+  One case isn't covered: the hour had run out and came back for 4 weeks (M158). There she pays S$80 and keeps the 30 minutes.
 - **M237. A coach's yearly statement after a bank took everything back.** Lisa paid S$955 upfront for a package and used 1 hour of it. Her bank takes all of it back, and S$91.51 is paid
   for that hour afterwards. The statement says that students paid S$131.39, that the fee was S$39.88 and that Daniel received S$91.51. HiCoach didn't keep that fee.
   - What was really kept: students paid S$91.51, the fee is S$0, and he received S$91.51.
@@ -1414,7 +1498,20 @@ All of these are merged, except where it says "not merged yet".
   - HiCoach pays Daniel S$76.12, and Lisa pays nothing.
   Recommended: she owes it, because she had the lesson. Written (#1725). Credit pays first, as always.
   Second part: a student with no card cancels late in such a stop. Does he owe the lesson, as on any other day? Recommended: yes, for the same reason. Until you answer, nothing is owed and staff
-  get an email about it.
+  get an email about it. Written (#1853), on top of the first part. A place in a class is owed already today, whatever you answer.
+- **M255. HiCoach paid the coach, the card then paid only half, and the whole lesson is given back.** Lisa approves S$80 for a lesson with Daniel. While her bank's page is open, your staff make the
+  lesson 2 hours, so it costs S$160. The money doesn't come, she owes S$160, and HiCoach pays Daniel his S$153.24. Then her bank sends the S$80 after all. Later your staff decide that the whole lesson goes back.
+  - Daniel keeps nothing: the S$80 comes off his wallet, and so does the S$73.24 that HiCoach paid him.
+  - As today: only the S$80 comes off, and HiCoach has paid S$73.24 for a lesson that was given back.
+  Recommended: nothing. Had your staff decided before the S$80 came, all S$153.24 would come off. Very rare. Lisa has paid S$0 in the end either way and owes nothing.
+  If only a part of the lesson is given back, he keeps the S$73.24, as today. Written (#1893).
+- **M251. A lesson called off for the weather while you had stopped the cards.** Lisa has no card and a booked S$80 lesson with Daniel. In the day and a half without cards Daniel calls it off for rain.
+  On any other day she is charged S$80 and gets an hour of credit back (requirements, "Charging and credits"). In such a stop nothing is charged or owed today, and she still gets the hour: a free lesson. Daniel earns
+  nothing for the one that was called off, and staff get an email.
+  - She owes S$80 once the cards are on again, and the hour of credit waits until it is paid, as for every lesson that isn't paid yet.
+  - She owes nothing, and gets no hour.
+  - As today: she owes nothing and gets the hour.
+  Recommended: she owes it, as on any other day. Rare. Written (#1890), on top of M239 and its second part.
 - **M240. S$80 taken by a fault for a lesson that is then cancelled free.** Lisa reports that Daniel didn't come, and he doesn't answer, so the lesson is cancelled free. But Airwallex's answer got lost before that, and
   it did take her S$80.
   - Back to her card.
@@ -1423,11 +1520,79 @@ All of these are merged, except where it says "not merged yet".
   Recommended: back to her card, because the coach didn't come. It is very rare.
   Second part: Daniel then shows that he was there, and staff agree. Does the S$80 that was already taken pay for the lesson? Recommended: yes. Until you answer, staff settle the S$80 first, and only
   then can they charge the lesson after all.
+  The same question for a class, added on 24 Dec: the student's money for a place went back, then HiCoach decides that the class went ahead after all, and the bank turns that refund down. As it is, she is asked
+  for the class, S$81.42, while HiCoach still has her first S$108.21, and staff's list offers "Send it again". Should the money HiCoach still has pay for the class instead? Recommended: yes, for the same
+  reason as in the second part. One answer does for both. Written (#1891), both parts.
 - **M241. A package that renews in the minute it is bought.** Lisa has weekly lessons with Daniel booked on her card. She buys his 2-hour package for S$150, and her booked lessons take both hours at once. "Renew
   automatically" starts ticked, so it renews in the same minute: her card pays S$300. Should the box start on or off for her?
   - Off: she pays S$150, and can tick it herself.
   - On, as today.
   Recommended: off. Written (#1735). Either way the page says before she pays that it renews at once, and for how much (#1726). For everybody whose booked lessons don't use the whole package, the box stays as it is.
+- **M242. The distance charge for somebody else on a lesson link.** Daniel sends an open link for a lesson of S$80. Sarah's bank takes the S$80 at once, before she has the lesson. Daniel then moves the lesson
+  further away, where the trip costs S$30. Lisa opens the same link and accepts it.
+  - She pays S$110, the price for the new place, and reads it before she accepts. Daniel gets S$105.04.
+  - She pays S$80, as today. Daniel gets S$76.12 and nothing for the trip.
+  Recommended: S$110. Any other link gets the charge for its new place already. The old price is kept only because Sarah had paid it, and Lisa hasn't paid anything. Sarah's S$80 becomes an hour of credit either way.
+  Sarah, who paid, keeps S$80 if she accepts it herself. Daniel then gets S$76.12, though the lesson showed him S$105.04 until she accepted.
+  **Joshua answered on 25 Dec: the coach decides.** Written (#1781). When Daniel picks the new place, "Edit details" asks him with a switch: on, she pays S$110; off, everyone pays S$80. S607 to S609 are what
+  Claude chose about it.
+  The other way round, as today: Sarah paid S$110 for a place with a S$30 trip, and Daniel moves the lesson near by. If she accepts, she has still paid S$110. If she declines, the S$30 goes back to her card.
+- **M243. A card replaced in the moment its package renews.** Ann's package renews for S$160. She saves a new card in the same second, so the old card is refused. Today her renewing is switched off, she reads that her
+  card was declined, and the new card is never asked. Nothing is charged wrongly.
+  - The new card is asked once, and renewing stays on when it pays. A lesson does the same.
+  - As today.
+  Recommended: ask the new card once. It is very rare. Written (#1887). Whether Airwallex takes a second card on a payment whose first card was declined has to be tried in its test system.
+  **Joshua said yes on 25 Dec**, and it is in.
+- **M244. A student reports that the coach missed the class, and the coach was there after all.** Three students have a S$50 place in Daniel's class. Lisa reports that he didn't show up, and he doesn't
+  answer by midnight. So nobody pays, and all are told so (M129). The next morning he says that he was there, and staff find that he is right.
+  - Only the one who reported it: S$50 is charged, and Daniel gets S$47.20. The other two pay nothing, as they were told.
+  - All three: S$150 is charged, and Daniel gets S$141.60. The other two get a notice that says why.
+  - Staff choose each time.
+  Recommended: only the one who reported it, because the others were told that they don't pay, and Daniel had until midnight. What speaks for all three: he taught the class and gets a third of his
+  pay. It is built the first way (#937).
+  Second part: it was also reported that rain stopped that class after half of it. Is only the time that was played charged, here S$25? Recommended: yes, as for every class that rain stops. The coach then gets S$23.10. Written (#1889).
+- **M246. An hour that came back for 4 weeks (M158), and then the coach leaves HiCoach.** Lisa bought 3 hours with Daniel for S$419.26 and booked one of them in time. The credit's last day passed, and
+  Daniel cancelled that lesson, so the hour came back for 4 weeks. Then staff remove Daniel.
+  First case: she hasn't used the hour yet. She can't use it any more, gets no money, and nobody tells her. Second case: she had used it for another lesson with him, disagrees about that lesson, and staff decide for her.
+  - Money in both cases: what the hour was worth to the coach, S$134.05, goes back to her card and comes off his wallet.
+  - Money only in the first.
+  - As today: the hour stands on staff's list "Credit that is not paid back", and they settle it by hand.
+  Recommended: money in both, as you said for every other paid hour with a coach who has left (M175). Had the lesson still been booked, she would have got the S$134.05. Very rare. Written (#1888).
+- **M246, second part. The hour only comes back after the coach has left.** On the credit's last day Lisa reports that Daniel didn't come to her lesson, and the same day staff remove him. A day later her
+  report is settled for her, and the hour comes back for 4 weeks. She can't book with him any more.
+  - Money: S$134.05 goes back to her card and comes off his wallet. If the wallet is empty by then it goes below zero, and as he has left, HiCoach bears it. You decided the same on 11 Dec for packages paid upfront.
+  - As today: the hour stands on staff's list, and until they settle it he keeps the S$134.06 he was paid when her credit ended.
+  Recommended: money. He didn't come, and she can't use the hour. Very rare. Written (#1892).
+- **M256. A package that has just renewed by itself, and a press on a page that was still open.** Ann has asked for lessons that take the last of her credit, and she has the package's page open. Daniel accepts, so the
+  package renews and S$190 is taken. A minute later she presses "Buy" on that page, and S$190 is taken again. She has the credit of both.
+  - Refuse it for 10 minutes: nothing is taken, and she reads that the package has just renewed and from when she can buy it a second time.
+  - As today.
+  Recommended: refuse it, as after a purchase (M219). **Answered on 25 Dec: yes (#1914).** A page that stayed open for longer than 10 minutes still buys.
+  **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
+- **M257. "Buy", with unused credit of the same package left.** Joshua wrote on 25 Dec: "I want to prevent people from double buying credits as much as possible". Ann has 6 hours left with Daniel, opens the
+  package's page again and presses "Buy". Today S$190 is taken at once.
+  - Ask first: nothing is taken. She reads that she still has 6 hours and until when, and a second press buys another. There is no time limit, so it also covers a page that was left open for an hour.
+  - As today.
+  Recommended: ask first. When all her credit is booked, nothing is asked. A parent and a child may still each buy (M220). **Answered on 25 Dec: yes (#1916).**
+  An old "Buy another" asks again once there is a newer purchase or renewal of that package. An older test build can't ask. There she reads that she still has credit, and can buy another only on hicoach.app.
+- **M258. "Pay" on an old page, when all of that credit is booked.** Ann opens the page of a 2-hour package (S$150) on her laptop, and buys it on her phone. Two booked lessons use both hours. Half an hour later she
+  presses "Pay" on the laptop, where the page is still open from before.
+  - Ask first: she reads "You bought this package at 9:00 am, and your lessons use all of it. Buy another?" Nothing is taken until she says yes. A page that she has just opened asks nothing.
+  - As today: S$150 is taken again, S$300 in all, and she has 2 more hours.
+  Recommended: ask first. **Answered on 25 Dec: yes (#1918).**
+- **M247. The cards were stopped over a lesson's deadline (Q29), and afterwards the bank wants an approval.** Lisa's S$80 lesson is on Thursday at 7 pm. You stop the cards on Tuesday, before HiCoach has tried
+  hers, and let them go on Wednesday at 8 pm, an hour after the deadline. Her bank wants her to approve the payment.
+  - She gets until 12 hours before the lesson, here Thursday, 7 am, as when Airwallex can't be reached (M155).
+  - No extra time: the lesson is cancelled at once, free. She isn't asked, and reads that she should check her card. It is written like this.
+  The same answer covers a payment that the bank had already asked her to approve: while the cards are stopped her page says that it can't be
+  approved, and when they are on again her time is over and the lesson is cancelled.
+  Recommended: until 12 hours before. The stop wasn't her doing. Rare. Written (#1877). If she does nothing, the lesson is cancelled on Thursday at
+  7 am and she pays nothing. If she cancels it herself after the deadline, it counts as late, as always. A place in a class works the same way.
+- **M250. HiCoach still holds S$30 of a payment, and then refunds S$30 because the bank asks.** S$80 was taken for Marcus's place in a class that costs S$50, and Daniel gets S$47.20 of it. The other S$30 couldn't be
+  sent back to the card, so HiCoach still has it. Then the bank asks about the payment, and HiCoach refunds S$30.
+  - It comes out of the S$30 that HiCoach holds. Daniel keeps S$47.20.
+  - The coach pays it, as today: Daniel is left with S$17.20.
+  Recommended: the first, as you said for when the bank takes the money itself (M148). The same goes for S$10 for a trip that nobody made. Written (#1898).
 - **M217. A cent less, for your information.** A package of 3 hours for S$100 becomes S$99.99, because HiCoach keeps a price for each hour. No answer needed.
 - **M218. Two links for one package.** A student has two open links for the same package of S$955. The bank takes the money, but the answer is lost, and
   HiCoach says "Try again in a minute". Before 23 Dec the student could then pay S$955 again through the other link: 20 hours for S$1,910.
@@ -1446,9 +1611,9 @@ All of these are merged, except where it says "not merged yet".
   The student presses on another link for the same package and pays S$955 again.
   - HiCoach refuses a second one for some minutes: somebody who wants two then has to wait. How many minutes?
   - As today: it is charged.
-  Recommended: refuse it for 10 minutes. It is built and has your yes of 24 Dec (#1553). It also covers a package that has just renewed by itself. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
+  Recommended: refuse it for 10 minutes. It is in (#1553). It covers a payment made by hand. A package that has just renewed by itself is M256. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
   answer got lost on its way.
-  It counts for each sign-in: a parent who wants the same package twice, for two children, waits 10 minutes too.
+  **Since 25 Dec there is no wait any more: Joshua chose a pop-up ("You just bought this package") instead. See "Already answered by Joshua".**
 - **M220. A parent and a child each buy the same package.** Both have a login of their own, and each pays. That makes two payments and two packages of 10
   hours. Recommended: right so, because two people each decided. Nothing is changed.
 - **M221. One payment, taken back by the bank in two parts.** Sarah bought a package of S$90 and has 1 hour of it left, worth S$80. Her bank takes S$50 back,
@@ -1457,7 +1622,7 @@ All of these are merged, except where it says "not merged yet".
   - Together: all disputes of one payment count as one, so S$90 in two parts is the same as S$90 at once.
   - As today: your staff see "settle it by hand" at each of the two. If nobody does, HiCoach or Daniel has taught an hour worth S$80 for nothing.
   Recommended: together.
-  It is built and has your yes of 24 Dec (#1534). No amount is wrong. Three things that people read were wrong and are repaired: the coach wasn't told that the money
+  It is in (#1534). No amount is wrong. Three things that people read were wrong and are repaired: the coach wasn't told that the money
   won't come back, your staff lost a warning, and the student read a sum that went down.
 - **M222. Another price or place for a weekly class.** Daniel's class runs every Saturday with 6 students at S$40 each. The court closes, or he needs S$45. Today
   he has to end the class and start a new one. All 6 read that it is cancelled, and must join again through a new link that nobody sends them.
@@ -1465,7 +1630,7 @@ All of these are merged, except where it says "not merged yet".
      leaves free. You decided the same for weekly lessons on 7 and 8 Dec.
   2. He changes it, and everybody has to accept first. Who doesn't answer loses the place.
   3. As today, and HiCoach sends the 6 students the link of the new class. Who doesn't press it is gone.
-  Recommended: 1, also for the place. It is written and is being checked (#1672). A lower price skips a week
+  Recommended: 1, also for the place. It is in (#1672). A lower price skips a week
   whose card is held already, and everybody reads that. Say so if that week should get the lower price too. A class that a student started can't be changed this way.
 - **M223. The fee when HiCoach's data is set back.** Only for a very bad day: a fault spoils the data, and HiCoach goes back to the copy of 3 hours before. Sarah
   paid S$400 for a package in those hours, and v2 doesn't know it any more. HiCoach gives her the S$400 back at Airwallex and takes it once
@@ -1503,23 +1668,24 @@ All of these are merged, except where it says "not merged yet".
   it (M177). Later Lisa's bank takes the whole S$80 back, and HiCoach wins it again.
   - S$36.12: the staff's decision stands, and the coach still pays the S$40.
   - S$76.12: winning cancels it. The coach gets his whole pay, and HiCoach pays Lisa's S$40.
-  Recommended: S$36.12. Winning at the bank doesn't change why Lisa got her S$40 back. It is very rare. It is built with M177 and waits for your yes (#1573).
+  Recommended: S$36.12. Winning at the bank doesn't change why Lisa got her S$40 back. It is very rare. Written (#1785), and it waits for your answer. Until then it works the second way (#1573), and the notice names only what the bank had, not the
+  S$40 the coach gets as well. With a no, those words have to change.
 - **M225. A holiday that the coach sets, and a class.** The coach enters a holiday for Chloe. Her place of S$50 in the coach's class is tomorrow, and cancelling it
   is no longer free. Two places in the spec disagree.
   - As for a lesson: Lisa, who pays, is charged S$50 and the coach gets S$47.20, unless the coach turns on "Waive the late charges". The place is
     then free, with no credit.
   - Never charged, as built. When Lisa sets the same holiday herself, she is charged.
   Recommended: as for a lesson. Until you answer, nobody is charged.
-  It is built and has your yes of 24 Dec (#1609). The coach can only make the place free as he sets the holiday: a class place has no "Waive" button afterwards, as a lesson has. If
+  It is in (#1609). The coach can only make the place free as he sets the holiday: a class place has no "Waive" button afterwards, as a lesson has. If
   Chloe started the class herself, it is cancelled for everyone, and Lisa pays as when she cancels it late. If the coach sets a holiday by mistake and takes it away again, the
   place stays given up and Lisa still pays. The page says so before he takes it away. He can't undo it himself: he writes to HiCoach. When a bank took money for the class too early, your staff settle that money, and
   until then Lisa is charged for the late place on top.
 - **M226. A class that ended cheaper than what was taken.** The most a place can cost is S$80, and that is what the bank is asked for. More people come, so it
   costs S$50, and by a fault the bank takes all S$80. Taken before the class, the S$30 goes back by itself (M141, #1134). Approved by the student only
-  after the class, today Lisa pays all S$80 and the coach is paid for S$80. With #1108, which isn't in yet, the S$30 waits on staff's Unpaid page.
+  after the class, the S$30 waited on staff's Unpaid page until this went in.
   - Both go back by themselves: Lisa has her S$30 without asking. Each refund may cost HiCoach a small fee.
   - Only the first: your staff send the other back by hand, when they see it.
-  Recommended: both. It is built and has your yes of 24 Dec (#1657). It goes in after M141. When Lisa approves after the class, she has then paid S$50, the coach gets S$47.20, and S$30 goes back.
+  Recommended: both. It is in (#1657). When Lisa approves after the class, she has then paid S$50, the coach gets S$47.20, and S$30 goes back.
   A lesson keeps today's way: its rest waits on staff's Unpaid page.
 - **M227. The coach never came to a class, and nobody pressed the button in time.** Daniel doesn't come at 8:00. "My coach didn't show up" is there from 8:10 until the
   class ends at 9:00. Lisa takes Chloe home without pressing it, and after the class her S$50 is charged and Daniel gets S$47.20. For a lesson Lisa has
@@ -1530,6 +1696,7 @@ All of these are merged, except where it says "not merged yet".
   - The same, but only for a coach who didn't come.
   - Leave it: Lisa writes to HiCoach, and the admin panel has no button to give a class's money back.
   Recommended: the first, built on #937. To know: also when M129 is yes, what your staff decide for Lisa frees only her place, not the whole class. Not built.
+  It is in (#1818): for 48 hours, and staff decide.
 
 ## Privacy and legal: yours alone, nothing decided for you
 
@@ -1544,18 +1711,17 @@ All of these are merged, except where it says "not merged yet".
   Recommended: yes to both. The stores' forms and the policy speak of this too, so please answer before the apps are sent. Question B under
   Q23 asks about the same data, and one answer does for both. B also recommends deleting a child's birth year when no other parent is left.
   Sentence 14 of that proposal then takes the new words too.
-  Both are built and have your yes of 24 Dec (#1337), and #1337 has the exact words. What it costs: when a bank dispute reaches a coach who has closed,
+  Both are in (#1337), and #1337 has the exact words. What it costs: when a bank dispute reaches a coach who has closed,
   staff have only the email to write to. And somebody whose Google or Apple email is another one than their HiCoach email could start a
   new, empty account.
   Since 23 Dec the same sentence also stands on hicoach.app/account/close for people who aren't signed in (#1250), because Google wants that page to be public. A yes corrects both.
 - **P2. A student or parent closing their account.** Built 22 Dec 2026, in the student app (which is what
   Apple asks for), on hicoach.app and on the server. The money side is M60 to M69. Nothing about privacy was
   decided for you: only the retention policy's "at once" list is deleted (the password, sign-ins with their
-  phones, calendar connections), and no child's profile is deleted or changed. Left for you, in
-  `docs/roadmap.md` under "Questions for Joshua": a child's profile when the last parent closes, which the
-  policy has no row for; the saved card's own record and the customer record at Airwallex, which are kept;
+  phones, calendar connections), and no child's profile is deleted. Since then you decided that a child's birth year goes when the last parent closes, and the name stays with the lessons: it is in (#1803). Left for you, in
+  `docs/roadmap.md` under "Questions for Joshua": the saved card's own record and the customer record at Airwallex, which are kept;
   whether a closed student leaves their coaches' Students lists, as the policy's "other people's lists" may
-  mean; and the name, email, WhatsApp number and Google or Apple id, kept as for a coach (P1).
+  mean. The WhatsApp number and the Google or Apple id go at closing since your yes to P1.
 - **P3. The retention policy** had three rows changed after your 21 and 22 Dec answers, in pull request 532, which
   you merge. The "Close your account" screen gets one new sentence, Claude's words: "Reports and blocks in your chats are deleted 2
   years after your account closes."
@@ -1597,17 +1763,18 @@ All of these are merged, except where it says "not merged yet".
   full name, the time and the place, though only Ann can accept it. For somebody signed in to another account, the
   court and the note are hidden already. Recommended:
   someone signed in to another account reads neither the name nor the place. Someone who isn't signed in still would, because
-  Ann may open the link before she signs in. Reply "P30: yes" or "P30: no". It is built and has your yes of 24 Dec (#1216).
+  Ann may open the link before she signs in. Reply "P30: yes" or "P30: no". It is in (#1216).
 - **P31. A copy of somebody's data.** The privacy policy tells people to ask at hello@hicoach.app. Nothing says what a copy holds,
   who makes it or by when, and staff have no button for it. Recommended: their details, children, lessons, payments and the
   messages they wrote, made by staff from the admin panel. The time allowed is a matter of law: please check it with the
-  regulator (PDPC). It is built and has your yes of 24 Dec (#1588). Until then a developer has to make each copy.
+  regulator (PDPC). It is in (#1588). Until then a developer has to make each copy.
   As written, only staff who approve payouts can make the copy, and it is recorded. HiCoach sends it to nobody. Staff read it first, because the
   person's own messages can name others. Nobody else is named in the rest of it, not even the coach. Reviews they wrote, notes for a coach,
   what they wrote in a disagreement, credit left, sign-ins, favourites and calendar times aren't in it.
 - **P33. Coaches' WhatsApp numbers from the old app.** Students' numbers move, coaches' don't. So each moved coach types theirs
   once, on the screen that says which students can see it. The other choice is to move the numbers, and students could
   see one before its coach has read that. Recommended: as built.
+  It is in (#1815), also for a coach who was a student in the old app.
 - **Q80. The name or the WhatsApp number first.** A few people from the old app come across without either. After signing in they read "Your name" first and "Your WhatsApp number"
   second. You decided that the number comes before anything else. Claude later put the name first for these few, and you should have been asked.
   - The name first, as built: a coach reads a real name from the first message on.
@@ -1639,7 +1806,7 @@ All of these are merged, except where it says "not merged yet".
   Correction: this list said that it must be in the first version of the apps. That was wrong. The longer sign-in is on the server and can come
   later. The button is in the apps, so before the first version is better. People who signed in before it comes keep their 30 days once more.
   Without it, everybody who signs in on the first day is signed out together on day 30, and their notices stop. So it is best decided before the
-  night. It is built and has your yes of 24 Dec (#1270). The sign-in page already says why somebody was signed out (#1269).
+  night. It is in (#1270). The sign-in page already says why somebody was signed out (#1269).
   One question beside it: "Sign out on all phones" also switches off Apple Calendar on the coach's iPhone, so busy times there stop blocking bookings. Shall the coach
   be told, with the notice that a new password already sends? Recommended: yes.
 - **P38. How fast staff act on a report.** Lisa reports a chat on Saturday evening. HiCoach emails hello@hicoach.app within about 15 minutes, with no
@@ -1669,7 +1836,7 @@ All of these are merged, except where it says "not merged yet".
   - Another time: tell Claude which.
   - Never: the retention list then has to say so, with a reason.
   Recommended: 3 years.
-  It is built and has your yes of 24 Dec (#1336). Nobody gets an email first, because they can't sign in to keep the account, and no money moves. An
+  It is in (#1336). Nobody gets an email first, because they can't sign in to keep the account, and no money moves. An
   account that came from the old app switched off counts from the day of the move.
   Anyone with unused credit, something still unpaid or money in the wallet is left alone.
 - **P41. Is HiCoach registered with Google for Android phones?** Since 30 September 2026 an Android phone in Singapore installs and updates an app from Google
@@ -1688,12 +1855,13 @@ All of these are merged, except where it says "not merged yet".
   HiCoach, can see it. It isn't on your booking page." Recommended: yes.
   Until 24 Dec these words named no lesson link. A student who has opened a coach's link and taken the lesson sees the number too, as you decided and as the privacy policy
   says. A yes also adds the link to the sentence for somebody who isn't known as a student or a coach yet.
+  It is in (#1827).
 - **P45. A second account by accident.** Apple's "Hide My Email" can give Priya a second, empty account. She then types the WhatsApp number that her first
   account has.
   - Only staff are told, with a line that this number is also on another account, so they can help her.
   - The page tells her: but it then tells anybody whose number is known, and families share numbers.
   Recommended: only staff.
-  It is built and has your yes of 24 Dec (#1544).
+  It is in (#1544).
 - **P46. Who may read reports.** Everybody on the staff list can read all reports about chats, coaches and reviews, and mark them as dealt with. There
   is no way yet to keep somebody out. Recommended: leave it while the team is small.
 - **P47. A coach's "Add to calendar" link.** It works for a day, for anyone who has it, and shows the child's name and the place.
@@ -1701,14 +1869,14 @@ All of these are merged, except where it says "not merged yet".
   - Without the child's name.
   - As it is.
   Recommended: one hour.
-  It is built and has your yes of 24 Dec (#1540).
+  It is in (#1540).
 - **P48. A page of all payments for parents.** Sarah buys a package for S$750, and no list shows it. History has no totals and puts a refund under the
   lesson's month. In an example December she paid S$1,209.50, of which S$1,124.50 by card, and History says S$377.50. So she can't match it with
   her card statement.
   - Yes: a "Payments" page with every charge and refund on its own day, packages too, and a total for each month, to print or save.
   - Only the packages, in History.
   - No.
-  Recommended: yes. It is built and has your yes of 24 Dec (#1392). Two points in it that you may want otherwise. Money a student paid
+  Recommended: yes. It is in (#1392). Two points in it that you may want otherwise. Money a student paid
   straight to the coach is in the month's total, and named. A refund comes off on the day it last moved: sent on 31 December and
   accepted on 2 January, it counts in January. A formal receipt for an employer also needs your company's details, and any words about GST.
   One more reason: without it a parent finds no total for a month anywhere. In a walk through January Sarah's S$755 was right in every place, and
@@ -1732,7 +1900,7 @@ All of these are merged, except where it says "not merged yet".
   length no money moves. Recommended: yes, after the launch. Not built.
 - **P51. A Home that leads nowhere.** Somebody came by a coach's link and the coach said no, or never answered. Home then says "No lessons yet" and offers
   nothing. You decided on 4 December that invited students aren't shown other coaches. May this one see "Find a coach"? Recommended: yes,
-  but only while no coach has said yes to them. It is built and has your yes of 24 Dec (#1391).
+  but only while no coach has said yes to them. It is in (#1391).
   As built, the button also stays away while a request of theirs waits, and for somebody who has a lesson or package link from a coach, credit, or a place in a class.
   Since 23 Dec the button already shows when the only coach was removed or has closed the account (#1146).
 - **P53. Parents who separate.** Tom added both children. After the separation he can't leave one of them, because he paid for one of her
@@ -1769,8 +1937,7 @@ All of these are merged, except where it says "not merged yet".
 - **Q82. An email when an account is closed.** Lisa closes her account. The screen says so, and nothing else reaches her.
   - Yes: one email says that the account is closed, and where to write if it wasn't her.
   - No, as today.
-  Recommended: yes, so that she can tell HiCoach if it wasn't her. Not built. The closing screen says that her name and email "are used for nothing else" than the records the law asks
-  for. This email uses them once more, so the screen needs one more sentence, as for S107.
+  Recommended: yes, so that she can tell HiCoach if it wasn't her. Written (#1907). The email is written as she closes. After that a closed account still gets nothing, unless you say yes to S107.
 - **Q83. How a coach gets the "Verified Coach" mark.** "Paid upfront" needs the mark, and nothing in the app tells Daniel how to get it.
   - A short video call: he writes to HiCoach on WhatsApp, and staff look at his ID and his certificate on the call and tick what they saw. Nobody sends a picture of an ID, and nothing is stored.
   - Pictures by WhatsApp or email: HiCoach then holds copies of IDs, and the privacy policy must say so.
@@ -1785,12 +1952,49 @@ All of these are merged, except where it says "not merged yet".
 - **Q86. Somebody staff switched off, whose account is closed 3 years later (P40).** Does HiCoach keep the id of their Google or Apple sign-in, only to refuse them?
   - Yes, for this only. The retention list then gets a line about it.
   - No: it is deleted at closing, as P1 says for everybody.
-  Recommended: yes. Built as P1 says: no (#1337).
+  Recommended: yes. Built as P1 says: no (#1337, in main).
+- **Q87. A parent has taken over the login of a student under 18 (Q16).** HiCoach's emails go on to the address the login had, the ones for "Forgot password?" too, and a Google or Apple sign-in that was linked
+  stays linked. Shall the login move to an email of the parent's own?
+  - Yes: the parent types an email and the code sent to it, and from then on the login is that one.
+  - No, as built. Staff can change the email, with a yes to P54.
+  Recommended: yes, because you decided that the login becomes the parent's. A yes should be in before the move, because the question comes at the first sign-in. **Answered on 25 Dec: yes (#1896).** When the login was closed or signed out in between, nothing changes, and the parent reads "You've been signed out, so nothing was changed. Sign in again." (Claude's choice). It comes with four things: an email that already has a HiCoach account can't be used, so a parent with an
+  account of their own, or with two children who each have a sign-in, needs another email or staff's help; the old address is told once (a new email); a new password is chosen; and while HiCoach can't send emails, no parent can take over.
+- **Q88. Moved credit that ends soon: one email?** Your yes to Q26 said one notice in the app and no email. Ann has 2 hours from the old app that end 16 days after the move. She hasn't opened the new app, so she
+  doesn't see the notice. Recommended: yes, one email, only for moved credit. **Answered on 25 Dec: yes (#1894):** nobody gets it whose phone got the notice.
+- **Q89. A sentence for parents in the message before the move.** `docs/deploy/announcement.md`, which you send yourself, doesn't say that the new app asks for a parent when a student is under 18 (Q16). Suggested, in the
+  two emails and the two WhatsApp messages to students and parents: "If your child is under 18 and has their own sign-in, please be with them the first time. HiCoach asks for a parent, and the account
+  becomes yours. Lessons and credit stay as they are." Recommended: yes.
+- **Q90. A lesson whose payment failed in the old app.** Lisa's card was refused there for a lesson of S$80. The lesson moves with the words "Not paid in the old app". HiCoach doesn't ask her for the money, she can book
+  on, and staff see it only on her own page, one lesson at a time.
+  - The check on the night lists these lessons with the total. You settle them as in the old app, and HiCoach charges nothing.
+  - HiCoach asks her: she owes S$80 in the new app too, and can't book until it is paid.
+  - Leave it, with no list.
+  Recommended: the list. Nobody can see from here whether she has paid in another way since. Written (#1905). It also shows lessons for which
+  the old app has no payment recorded at all, marked as such. A late cancellation whose card was refused isn't on it.
+- **Q91. A parent's lessons from the old app stay under the parent's own name.** Lisa booked her son's weekly lesson under her own name there. Nobody can change who a booked lesson is for, neither she, nor the coach, nor
+  staff. She can end the weekly lesson and book it again for him. Her credit pays for him too, and a lesson on her card then costs today's price. Fine for the opening? Recommended: yes. The other choice is to build a way first.
+- **Q92. Students in a group class see the coach's WhatsApp number too.** The coach app says that only students with a lesson, a lesson link or a chat see it (P44), and the privacy policy says the same. Neither names a class.
+  - Yes, and the words name a class too. You read the policy's sentence before it goes up.
+  - No: a class student sees the number only once the two have written to each other.
+  Recommended: yes, because the student has a real reason to reach the coach. Not built. Until you answer, class students go on seeing it.
+- **Q93. A bank asks about one place in a group class.** Staff press "Evidence", print the page and send it to the bank. Its history names everybody who joined and left, children too, and the list of calendars does as well.
+  - No: only the student the bank asks about, whoever paid, and the coach by name. The others stand there as "Another student joined". Staff still see every name on the class's own page.
+  - Yes, as built.
+  Recommended: no, because the bank needs to know only that this student had the place and that the class took place. Being written.
 - **P55. The bank account in the Wallet.** It says "Paid to your DBS / POSB account ending 6789." also when nothing was paid yet, and a new coach thought the
   money had gone. These are your words of 9 December, so nothing is changed. New words: "Withdrawals go to your DBS / POSB account ending
   6789." Recommended: yes.
+  It is in (#1827).
 - **P56. What a coach earned with a lesson.** Once a lesson is over, its page says "S$90 charged to Grace's card", and not where S$4.24 went. Add "You earned
-  S$85.76 after HiCoach's S$4.24 fee."? Recommended: yes. Nothing is changed.
+  S$85.76 after HiCoach's S$4.24 fee."? Recommended: yes. It is in (#1823). S569 says when the line is left out.
+- **P57. What a child's other parent reads about the payment.** Dan pays S$130 for Mia's lesson with his card, and Lisa is Mia's other parent. Dan then asks his bank
+  to take the money back. On the lesson's page Lisa now reads "S$130 charged to Dan's card, S$130 taken back by the bank". So she learns about something
+  between Dan, his bank and HiCoach. The same goes for money that Dan's bank took early and that paid for nothing: before the lesson Lisa also reads
+  "HiCoach is asked to settle the other S$80". Recommended: Lisa reads only "S$130 charged to Dan's card", and Dan goes on reading all of it. No amount changes.
+  Your answer also covers one more line. When the coach cancels while Dan's bank has the money for an hour that comes back for 4 weeks (M158), Lisa still reads
+  "1 of Dan's credits refunded", which isn't true then.
+  One line stays on purpose, because the lesson is lost without it: "Dan's bank wants Dan to approve the payment for this lesson. Ask Dan to approve it now."
+  **Joshua said yes on 25 Dec** (#1903).
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -1873,9 +2077,10 @@ All of these are merged, except where it says "not merged yet".
 - **Q28. Both parents of a child.** Lisa pays for Chloe's lesson and Adam is Chloe's other parent. When the coach or Lisa moves or
   cancels the lesson, Adam isn't told, and could bring Chloe for nothing. Recommended: both parents get a notice when a child's
   lesson is booked, moved or cancelled, or its place changes, except the one who did it. No email, and no price in it.
-- **Q29. "HiCoach is closed for a short while".** Nothing can stop new bookings and payments today. In a practice of a move that was
+- **Q29. "HiCoach is closed for a short while".** Nothing could stop new bookings and payments. In a practice of a move that was
   called off, somebody could still pay S$810 for a package. Recommended: a switch for the people who approve payouts. Lessons
   already booked, Airwallex's messages and the admin panel go on.
+  It is in (#1148): "Close HiCoach" in the admin panel, off until somebody presses it. S578 says how it works. What it leaves open is asked in M239, M247 and Q85.
 - **Q30. The night of the move, if it goes wrong.** The draft announcement says that HiCoach is off from 1 am to 5 am. Going back takes time, so
   you would have to decide by 4 am. Nobody has measured how long opening the old app takes: please have the person who will do it try it
   once before the night. Once the stores release the new app, there is no way back (`docs/deploy/cutover.md`).
@@ -1897,7 +2102,7 @@ All of these are merged, except where it says "not merged yet".
 - **Q37. No password and no way in.** "Forgot password?" sends a code only to an account that has a password. Somebody who has taken over that
   old mailbox could get in with the code. That is so today for everyone with a password. If the answer is no, they write to HiCoach, and
   staff have no button to help them. The practice of the move shows how many there are. With none, nothing is needed.
-  It is built and has your yes of 24 Dec (#1201). Somebody whose old Google or Apple sign-in was kept aside may use either way in.
+  It is in (#1201). Somebody whose old Google or Apple sign-in was kept aside may use either way in.
 - **Live 6, why it changed.** Done, nothing to answer: it is built that way since 24 Dec (#1145). The page starts closed, and you open it on
   the night. The first answer was yes "because no page links there until the night". That was wrong: "Find a coach" on every
   page of the website leads there. One stranger who joins early stops the emptying on the night.
@@ -1908,6 +2113,7 @@ All of these are merged, except where it says "not merged yet".
     only before a release, or goes.
   - No: it stays as it is.
   Recommended: yes. Nobody adds it without your yes, because it changes GitHub's settings files.
+  Your yes is there, and the file isn't: a safety rule of the building session refuses changes to `.github/workflows` without your own word for that one file. Asked on 24 Dec. Recommended: yes.
 - **Q39. What a private repository costs.** You decided to make the code private before the live server opens (Q12), and that stands. GitHub then
   gives about 2,000 free minutes of checks a month on its Free plan, or 3,000 on Team. Counted from every check since 1 December:
 
@@ -1929,7 +2135,7 @@ All of these are merged, except where it says "not merged yet".
     bank sets the date. Missed, that money is lost, for example S$80.
   - One for each, at once: nothing waits, but there are many emails.
   - No: somebody has to open the panel every day.
-  Recommended: the first, to hello@hicoach.app. You can name another address. It was point 6 of the "Small gaps" in `docs/roadmap.md`. It is built and has your yes of 24 Dec (#1559).
+  Recommended: the first, to hello@hicoach.app. You can name another address. It was point 6 of the "Small gaps" in `docs/roadmap.md`. It is in (#1559).
   The morning email comes at 8:39. A disagreement is counted in it every morning until it is decided, and an unpaid lesson until it is settled, which can take weeks.
   Some money faults, for example a payout that is stuck for 3 days, are already written down as error reports. They become emails to you once the live server's alerts are set up.
 - **Q41. Files on a disagreement.** They aren't checked for viruses. HiCoach takes only photos and PDFs there, and only the two sides and your staff can
@@ -1974,21 +2180,21 @@ All of these are merged, except where it says "not merged yet".
   - Yes: they are deleted after 2 years, and the list says so. "All time" in Stats then means 2 years for visits.
   - No: they stay for ever, and the list has to say that.
   Recommended: yes.
-  It is built and has your yes of 24 Dec (#1530). The line for your list of how long things are kept is in its description, and a yes is a yes to that line too.
+  It is in (#1530). The line for your list of how long things are kept is in its description, and a yes is a yes to that line too.
 - **Q50. Finished background work.** The list of how long things are kept says 7 days. HiCoach deletes it after 1 day. It is your text: correct it to 1 day?
   No: HiCoach keeps it for 7 days, as your text says, which helps nobody. Recommended: yes. Failed work goes after 30 days, as the list says (#1404).
 - **Q51. Answers to HiCoach's emails.** They go to no-reply@hicoach.app, which nobody reads. Marcus answers "I can't come" and hears nothing.
   - Yes: his answer arrives at hello@hicoach.app, and somebody has to read more post there.
   - No: as today. The coach waits at the court, and nobody saw his email.
   Recommended: yes, if somebody reads that inbox each day.
-  It is built and has your yes of 24 Dec (#1528). Before you say yes: nobody has checked that hello@hicoach.app receives post. Send it an email
+  It is in (#1528). Before you say yes: nobody has checked that hello@hicoach.app receives post. Send it an email
   from a private address, and see that it arrives and that somebody reads it.
   With a yes, Amazon's "couldn't be delivered" arrives there too. Today nobody learns that an address was wrong and somebody never heard of a cancelled lesson.
 - **Q52. A place in a class, told too late.** Lisa is on the waiting list, a place opens and she is in. The email says until when she can still cancel free, and that
   time is short. If Amazon's email service is down, the email can go out hours later, when the time is over.
   - Yes: her free time counts from when the notice first reached her, on her phone or by email.
   - No: it counts from when the place opened, as today. The email then leaves out a time that has passed.
-  Recommended: yes. It is built and has your yes of 24 Dec (#1625).
+  Recommended: yes. It is in (#1625).
   Somebody HiCoach can reach neither by phone nor by email keeps today's time, counted from when the place
   opened. HiCoach sees that a message was sent, not that it was read.
   Her free hour can now end just before the class. If she leaves then, the others pay more, as today. With three at S$50, the other two pay S$60 each, and the coach gets
@@ -2003,7 +2209,7 @@ All of these are merged, except where it says "not merged yet".
 - **Q54. Coming back after closing.** Two small ones.
   1. Priya closes her account and comes back a year later with the same email. Today she never can: Google sign-in tells her that the account is closed.
      With another email and the same mobile number she gets a new, empty account. May she come back with the same email, and start empty?
-     Recommended: yes. It is built and has your yes of 24 Dec (#1554).
+     Recommended: yes. It is in (#1554).
   2. She was her child's only parent. After coming back she adds the child again, and the child's old lessons don't come back. Recommended: right
      so, because closing means that it is over.
   Without a yes to the first, she can only come back with another email address.
@@ -2013,7 +2219,7 @@ All of these are merged, except where it says "not merged yet".
 - **Q55. Waiting for one week of a class.** Tom waits for a place on Saturday 9 January and gets none. Nobody tells him when that Saturday has passed. In March a place for
   every week comes free, and he doesn't hear of that either. Tell him in both cases?
   Yes: he gets one notice each time. No: he has to look at the class's page himself, and the coach's place stays empty longer. Recommended: yes.
-  It is built and has your yes of 24 Dec (#1632). He is told of a free place for every week for 6 months after he waited. Nothing is held for him: the first to join has it.
+  It is in (#1632). He is told of a free place for every week for 6 months after he waited. Nothing is held for him: the first to join has it.
   This one also comes by email.
 - **Q56. A child who grows up.** Chloe turns 18 and wants her own login. It starts empty: her lessons and history stay with her parent.
   - Yes, for the launch: her coach adds her as a new student, and credit stays with the parent.
@@ -2044,13 +2250,13 @@ All of these are merged, except where it says "not merged yet".
     booked. Open HiCoach there, then check under Calendar that they were sent today." The next one comes only after the iPhone has sent and stopped again.
   - No: he finds out when two things are at the same time.
   Recommended: yes.
-  It is built and has your yes of 24 Dec (#1527).
+  It is in (#1527).
   When the iPhone's sign-in to HiCoach ends, the coach does get a notice since 23 Dec (#1508). This question is about the other cases.
 - **Q60. A closed account and the coach's own calendar.** From that calendar one total stays for each past day, for example "4 hours". It stays after the coach
   closes the account, and "What HiCoach keeps" on the closing screen doesn't name it.
   - Delete the totals at closing: nothing is left, and no screen has to say more.
   - Keep them: the closing screen and the privacy page each get one more sentence.
-  Recommended: delete them. It is built and has your yes of 24 Dec (#1595).
+  Recommended: delete them. It is in (#1595).
 - **Q61. The same totals on the privacy page.** The list of how long things are kept has named them since 17 Dec. The privacy page's part about calendars doesn't.
   Yes: Claude writes one sentence, and you read it before it goes live. No: the page says less than what is kept. Recommended: yes.
 - **Q62. An old account with no inbox and no password.** Tom's old email no longer exists, he has forgotten his password, and 6 hours worth S$480 are on that
@@ -2074,13 +2280,13 @@ All of these are merged, except where it says "not merged yet".
   - Yes: he gets an email when no notice reached a phone. It is the exception you made on 23 Dec for students.
   - No: he looks in HiCoach himself.
   Recommended: yes. On 9 Dec you said that emails shouldn't fill inboxes. This one goes only to coaches whom no notice reached, most of them in the first
-  weeks after the move. It is built and has your yes of 24 Dec (#1575).
+  weeks after the move. It is in (#1575).
   As built it does two things more than the question asks. The email also goes when there was a card, but it was declined, or the bank didn't approve or couldn't be
   reached. And it goes when a group class has nobody left in it for one of these reasons. Recommended: both. If you don't want one of them, say so.
 - **Q66. A changed bank account.** Daniel's bank account in HiCoach is replaced. A changed password is emailed to him, and this isn't.
   - Yes: he gets an email with the last 4 digits only, and what to do if it wasn't him.
   - No: he sees it only in the app.
-  Recommended: yes, because it protects his money. It is built and has your yes of 24 Dec (#1568).
+  Recommended: yes, because it protects his money. It is in (#1568).
   A first bank account replaces nothing, so it sends no email.
   Best answered before the opening. Q81 asks about the first payout to the new account.
 - **Q81. The first payout to a replaced bank account.** Payouts go out on Sundays. Daniel changes his bank account on Thu 10 Dec. Today the payout of Sun 13 Dec already goes
@@ -2096,7 +2302,7 @@ All of these are merged, except where it says "not merged yet".
   another time, and nothing tells her.
   - Yes: she gets an email when no notice reached a phone. It is the exception you made on 23 Dec for a coach who cancels.
   - No: she may stand at the wrong court, and still pay.
-  Recommended: yes. Q21, Q22 and Q27 ask the same for other cases. It is built and has your yes of 24 Dec (#1585).
+  Recommended: yes. Q21, Q22 and Q27 ask the same for other cases. It is in (#1585).
   For a new time that the coach asks for, the email says until when the student can answer. No charge changes.
 - **Q69. What is left of monthly payments for classes.** You dropped them on 11 December, and nobody can have one. Parts of them are still in the code.
   - Yes, after the opening: there is less to look after. Done now, it would hold up finished changes to the same files.
@@ -2160,7 +2366,7 @@ All of these are merged, except where it says "not merged yet".
   - Yes, all six, each once, in the app and with no email.
   - Only those about payouts: the coach reads that one is held back, or that a withdrawal is smaller.
   - No: people find out when they look, or when they ask you.
-  Recommended: all six. Each is about somebody's money, and they come seldom. It is built and has your yes of 24 Dec (#1623).
+  Recommended: all six. Each is about somebody's money, and they come seldom. It is in (#1623).
   Each of the six can be left out by itself. Students aren't told why a package stops renewing, because HiCoach tells nobody that somebody's account was switched off.
   When your staff remove a coach, his students read two notices: that the package won't renew, and then that he is no longer on HiCoach.
 - **#830. The missing card, on the student's own screens.** Grace moved from the old app, and her card didn't. She gets an email and a notice. Since 24 Dec, Home and the
@@ -2201,7 +2407,7 @@ All of these are merged, except where it says "not merged yet".
   Most first notices on the phone already wait until 8 since 23 Dec (#1227). The email doesn't, and on later nights nothing waits. Shall a message that would go between 10 pm and 8 am wait until 8 am? It would
   not wait when the lesson has to be paid for before then. Recommended: yes. Until you answer, starting the timed jobs
   after 8 am on the day of the move avoids it.
-  It is built and has your yes of 24 Dec (#1529). To know: the move ends at about 5 am. Somebody whose lesson is at 8:30 the next
+  It is in (#1529). To know: the move ends at about 5 am. Somebody whose lesson is at 8:30 the next
   morning needs a card by 8:30 that same day. A notice about something so near doesn't wait today, so they are told at 5:00. With this they are told at 8:00 and have 30 minutes. Still recommended: yes, and
   your staff ring those few people before the night's go.
 - **Q21 and Q22. Two more emails.** On 23 Dec you decided on an email when a coach cancels and no notice reached the student's
@@ -2266,7 +2472,7 @@ All of these are merged, except where it says "not merged yet".
   The plan doesn't say where coaches can see the old figures after the old app is switched off. The choices: send each
   coach one statement of everything they earned in the old app, before the move; have them ask HiCoach when they need
   it; or show the old months in the new app. Recommended: one statement each, because a coach may need it for tax.
-  It is built and has your yes of 24 Dec (#1583). One PDF for each coach, a page a year: what students paid, the fee, and what the coach got. Refunds and whatever doesn't add up aren't in the
+  It is in (#1583). One PDF for each coach, a page a year: what students paid, the fee, and what the coach got. Refunds and whatever doesn't add up aren't in the
   sums. They are listed, and somebody has to look them up in Stripe. A coach who closed the account gets none. The statements are sent from the final
   copy, because one made before the night misses the last lessons. HiCoach sends nothing by itself. It isn't tried on the real records.
 - **Q12. The code on GitHub is public.** Anyone can read HiCoach-v2: the code, the plans, the guides and this list. No
@@ -2572,8 +2778,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   password?" sends nothing. With Google or Apple they read that the account is closed, as the spec says. Since 24 Dec, "Send a new code" tells everybody "Closed your
   account? No code is sent, because it can't be opened again." (#1556). The other choice is an email
   to that address saying so. Saying it on the page would let anyone find out who had an account.
-  The email is written and needs its own yes (#1571). It is the first one a closed account gets. When somebody closes, the screen says that their name and email "are used
-  for nothing else" than the records the law asks for, and this email uses them once more. It comes at most once a day and has no link. Recommended: the email.
+  The email is written and needs its own yes (#1571). It is the first one a closed account gets. When somebody closes, the screen says that their name and
+  email stay on their lessons and money records, and doesn't speak of this email. It comes at most once a day and has no link. Recommended: the email.
 - **S108. Reviews: deleting asks first** (#709), as it can't be undone. A coach page's back link goes to where the person
   came from.
 - **S109. A new phone asks for a new sign-in** (#729). The Android app no longer copies the sign-in to Google's backup, so
@@ -2707,7 +2913,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   A weekly lesson or a holiday is one email.
 - **S164. A lesson paid in the old app whose coach doesn't come** (#939). The student reads that HiCoach gives the
   money back. Staff see it on the Unpaid page under "To give back by hand", because the old app holds the payment.
-- **S165. A disagreement about a class** (#937, not merged yet). It works as for a lesson, for one place only. For a month paid ahead, the
+- **S165. A disagreement about a class** (#937). It works as for a lesson, for one place only. For a month paid ahead, the
   class's share goes back to the parent who paid the month, or is charged to them. Part of a place is rounded to the
   nearest cent. The distance charge goes back only with the whole place. "Charge it after all" with no saved card becomes
   money owed, as for a lesson.
@@ -2838,7 +3044,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S326. Staff are emailed when somebody is reported** (#1280), at most every 15 minutes and without names. It goes to hello@hicoach.app, so
   somebody must read that mailbox. See P38.
 - **S327. A coach who didn't come, and an hour of credit that ran out** (#1281). The notice ends at "the lesson is cancelled." and no longer says that
-  the coach isn't paid, because such an hour pays the coach. Whether it should is M158, part 4.
+  the coach isn't paid, because such an hour pays the coach. Answered since (M158, part 4,
+  #1237): the hour comes back to the student for 4 weeks, and the coach keeps that money and is paid nothing more for it.
 - **S328. Money already taken for a lesson link** (#1284). The student reads "S$80 was already taken from your card. It pays for this lesson once you
   accept." When the link closes, one notice says that it came back as 1 h of credit. It can't be used for another lesson before that.
 - **S329. A student with no card yet, as the coach reads it** (#1306). "Grace has no card saved yet. Without one by Fri 5 Mar, 5:00 pm, the
@@ -2868,7 +3075,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S342. A payout or refund that Airwallex never confirmed** (#1243). Money: staff can send it another way after 30 minutes, not at once,
   so that nobody is paid twice. An ordinary refusal, such as a low balance, waits those 30 minutes too. A payout that the coach's bank turned
   away doesn't. A number that was used and has no payment behind it shows as failed after 1 day.
-- **S343. A refund HiCoach makes because a bank asked** (#1320, not merged yet). Money: it comes off the coach's wallet once staff press "Record the
+- **S343. A refund HiCoach makes because a bank asked** (#1320). Money: it comes off the coach's wallet once staff press "Record the
   refund", never twice, and never more than the student paid. It follows your rule that the coach pays in a dispute.
   If that refund later fails at Airwallex, the S$80 stays off the coach's wallet, and no button puts it back. It is rare.
 - **S344. A withdrawal called failed that was paid after all** (#1358). Money: it becomes whole again. What a bank took back meanwhile can put
@@ -3355,7 +3562,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   Before, that person lost the place at the deadline.
 - **S473. A lesson charged after all** (#1628) says what each payment was, for example "S$80 charged to your card, S$80 taken before the lesson came back as 1 h of
   credit". No amount changes.
-- **S474. Airwallex refuses for a whole day to say how a dispute stands** (#1621, not merged yet): staff get one error email for that dispute.
+- **S474. Airwallex refuses for a whole day to say how a dispute stands** (#1621): staff get one error email for that dispute.
 - **S475. Rain reported, and credit from the coach** (#1639). Money: while a student's report of rain waits, the coach answers it before giving credit back himself.
   Before, a lesson of 1 hour could give back 2 hours.
 - **S476. When people hear of the move** (#1634): only once both stores have said yes, and at least a week ahead. The second copy of the saved cards may be asked for before that.
@@ -3394,7 +3601,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S497. "Settled" waits for the bank** (#1704). Money: while a bank is deciding about a payment, staff can't mark it as settled. When Airwallex never says how it ended, they can from 120 days after.
 - **S498. Two charges of one lesson at the same moment** (#1705). Money: the payment that was already taken counts, and credit that arrives then stays with the student. Before, a lesson could be paid by card and by credit.
 - **S499. A class with money for a place that has nothing to pay** (#1717). Money: the class settles for everybody else. The money that Airwallex took goes on staff's Unpaid page. What the student gets back is M127.
-- **S500. Money that was taken while Airwallex's answer got lost** (#1728, not merged yet). Money: when the lesson is then cancelled free, it goes on staff's list. Until staff have settled it, they can't choose "Charge it after all" for that lesson. M240 decides the rest.
+- **S500. Money that was taken while Airwallex's answer got lost** (#1728). Money: when the lesson is then cancelled free, it goes on staff's list. Until staff have settled it, they can't choose "Charge it after all" for that lesson. M240 decides the rest.
 - **S501. A charge that runs late** (#1720). Money: it leaves a lesson alone that another run has ended already.
 - **S502. Closing an account** (#1698) waits its turn with every coach the person has booked or bought from, and then looks at what is still open. The rule is the same.
 - **S503. A parent who is removed while reporting or disagreeing** (#1688) reads that they aren't the child's parent any more, and nothing changes.
@@ -3407,16 +3614,140 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S510. A link that can't be copied** (#1696). "Couldn't copy it here. Share it instead." A refusal on a form goes once it is put right.
 - **S511. A lesson with no place yet** (#1723) says so in Schedule and on Home, and the coach can tap it to add one. "Your booking page" says what it is.
 - **S512. A package that renews at once** (#1726). The page says it before the student pays, with the amount. M241 decides whether the box starts ticked.
-- **S513. Airwallex refuses for a day to give its list of disputes** (#1621, not merged yet) staff get one email, as for a single dispute (S474).
+- **S513. Airwallex refuses for a day to give its list of disputes** (#1621) staff get one email, as for a single dispute (S474).
 - **S514. Class lists and history** (#1700) name a class that everybody left, one that was cancelled late, and places that a holiday gave up.
 - **S515. A first booking** (#1709) says that the coach has to accept first, who books the court, and that held money is let go when it is cancelled free.
 - **S516. A changed lesson, for somebody with no card saved** (#1715). The notice says "S$120 is to be paid by card. You have no card saved: add one in Account, Your card." It said that the card is charged.
 - **S517. A card from the old app that was declined (M122)** (#1734). Home and the lesson's page say "Your card was declined.", with the last time to add another. The lesson stays booked until then.
-- **S518. The coach's class screen and a dispute** (#1736, not merged yet) says what the bank did with a student's payment, in a lesson's own words.
-- **S519. A weekly lesson that kept its old price** (#1733, not merged yet) can be raised to the coach's own rate later, with the usual 14 days' notice. The app refused the rate because it was the coach's rate already.
-- **S520. A package that can renew once a weekly request is accepted** (#1739, not merged yet). The page says it before the student pays, with "up to" and the amount.
+- **S518. The coach's class screen and a dispute** (#1736) says what the bank did with a student's payment, in a lesson's own words.
+- **S519. A weekly lesson that kept its old price** (#1733) can be raised to the coach's own rate later, with the usual 14 days' notice. The app refused the rate because it was the coach's rate already.
+- **S520. A package that can renew once a weekly request is accepted** (#1739). The page says it before the student pays, with "up to" and the amount.
 - **S521. A class place that was cancelled late** (#1724). The page says what became of the payment, and the box says what is still owed.
 - **S522. A refund that staff settled by hand while the bank had the money** (#1721). Money: when HiCoach then wins the dispute, the refund is on staff's list again, unless the student got it already.
+- **S523. Money a bank takes early, as two people press Confirm on one lesson link** (#1702). Money: it pays for the lesson, or it becomes credit, never both. Before, Ann got the lesson and S$80 of credit too. The amounts
+  and the rules are the same.
+- **S524. When only the distance charge was taken early** (#1743), and Sarah's credit paid for the lesson, the coach reads "It goes back to Sarah's card." and no longer that the rest came back as credit. When staff settle it
+  instead, Sarah reads "HiCoach has settled the S$10 distance charge in it." once they have.
+- **S525. The coach's app with large text, or on a small phone** (#1753). The dark top of Home, Schedule, Students, Messages and the Wallet scrolls away with the page. In the sheets for cancelling, weather, skipping weeks and
+  hiding a class, the title and the buttons scroll with the rest.
+- **S526. Words in the coach's app with large text** (#1753). A word wider than its space is drawn smaller and not split. Things side by side go one under the other. While a coach types a message, the top is the name alone. In
+  Schedule's weeks a holiday's dashed block has no word on it; the line under the weeks says what it is.
+- **S527. A phone that is turned on its side** (#1753) starts Schedule, Students and the other tabs from the first row again. What was typed in a search stays.
+- **S528. "Your card was declined", only when a bank said no** (24 Dec 2026). Two people accept one lesson link at the same
+  moment: the one who misses it reads that the link has closed. If the other isn't
+  booked yet at that moment, they are told to try again in a minute. Somebody changes their card in another tab while they pay
+  for a package: nothing is bought, and they read that their card changed and to try again. What is charged is the same.
+- **S529. The apps on an iPad** (#1774). The iPad's own share sheet opens from the button that was tapped. Suggested times stay two to a row, as on a phone. The question before a withdrawal is no wider than the app's other questions.
+- **S530. Back on an Android phone** (#1790). While the pop-up of waiting requests is open, Back closes the pop-up and never the page behind it. On "Unlock your phone to use HiCoach.", Back leaves the app.
+- **S531. How the apps look on Android** (#1790). The layouts for large text come on at the same setting on every phone; from Android 14 they never came on. From Android 15 the phone's own Back, Home and Recents buttons are dark
+  on the light bar. When no app can open what was tapped, such as Mail on a tablet, the screen says so.
+- **S532. A second person on the same phone** (#1808). Signing out now clears everything the app kept for the last person, also the area they picked on Find a coach, HiCoach's notices in the phone's list and, on Android, their sign-in
+  on hicoach.app's pages inside the app. Before, the area stayed on purpose. A message from HiCoach that they had closed shows again for the next person.
+- **S533. A photo picked while Android closed the app** (#1808). Back on the same page within 10 minutes, the person reads "The photo you picked is still here." and can add it or leave it out. Later, or for anybody else, it is thrown away.
+- **S534. A link opened before signing in** (#1808) is kept on the phone for an hour, so it still opens if the phone closes HiCoach while the person reads the code in their email.
+- **S535. "Mark as settled by hand" on an old page** (#1745). Money: nothing is marked when the page has changed since staff opened it. They read "What this page says about the S$40 has changed since you opened it, so nothing was marked. Read it again below."
+- **S536. More was taken than a shorter lesson costs** (#1747). Money: S$160 was held for 2 h, Airwallex took all of it and the message got lost, and the lesson became 1 h. The S$80 above the price goes on staff's Unpaid page. Nothing is refunded by itself.
+- **S537. Credit that arrives while a lesson is being paid by card** (#1744). Money: it stays with the student for the next lesson. Before, a lesson that rain stopped could be paid by card and by credit.
+- **S538. Which pages wait for a parent (Q16)** (#1749). Every page and the app ask for the parent first. Signing in, signing out, "Forgot password?" and the page for reminder emails stay open.
+- **S539. A parent who takes over a login** (#1755) can't keep its old password: "Choose a password that isn't the old one."
+- **S540. Bank disputes on staff's "Timed work" page** (#1758). The hourly question to Airwallex about each dispute stands there too, with what failed.
+- **S541. A bank's question that staff ended by hand** (#1750) reads "Answered", and no longer "Answered, waiting for the bank". Staff who can't end one read whom to ask.
+- **S542. A class the coach missed, on the coach's side** (#1759). The card says "You didn't show up" and looks like a cancelled one, and the class stays under Completed. A student's report of rain that still waits is closed with it.
+- **S543. A class the coach missed, on the family's side** (#1764). One report from a family is enough, so the second child's button is hidden. The notice is headed "Daniel didn't show up", and History says why nothing was charged.
+- **S544. Money that comes back from a lesson link** (#1714) is told once, and not twice.
+- **S545. Somebody without a name** (#1767). A notice or an email that starts with them says "The student". "Reminder emails are off" is two short paragraphs.
+- **S546. A lesson that isn't paid, and a disagreement about it** (#1768). The coach reads "so you aren't paid that" and no longer that the lesson pays nothing. Staff read what is still owed before they decide.
+- **S547. Two disputes of one payment that take money at the same moment** (#1623). When that makes a withdrawal smaller, the coach is told in one notice only.
+- **S548. Money for a class place that has nothing to pay** (#1134). Money: it goes on staff's Unpaid page as soon as HiCoach knows of it.
+- **S549. Money of which the bank had a part** (#1546). Money: what is left of it pays for nothing by itself. Staff decide.
+  When the bank takes money that HiCoach holds a part of, the coach reads how much of it "comes from HiCoach and not from you. That is back in your wallet."
+- **S550. Money taken early for a class place that is given up** (#1727). The class's own page says that it goes back to the card.
+- **S551. A class with a report that the coach didn't come, on the coach's Home** (#1773). It says "Waiting for your answer" until the coach has answered.
+- **S552. Six small details in the apps** (#1780). The page that asks the coach shows no "Each student pays" above the question, and the question has an amber box. With very large text the number stands beside Home's bell (D90).
+- **S553. A place typed on a lesson link** (#1778) takes the place of the one picked before, and the form says so.
+- **S554. "Add a child" on a class** (#1789) switches "Me" off, so that a new parent pays for one place. They can switch it on again.
+- **S555. Only the button books on hicoach.app** (#1798) and never the Enter key, also not on a tick box or the waiting list form (#1811).
+- **S556. A refund that staff made by hand** (#1791) shows on the student's Payments page on the day staff decide.
+- **S557. Money given back in Airwallex's own pages** (#1795) is a line of its own on staff's lesson and class pages and on the page for the bank.
+- **S558. "Spent"** (#1810). Money the bank took counts on the day the bank took it.
+- **S559. A day the student is away** (#1797). No times are suggested on it.
+- **S560. A holiday is taken away** (#1800). The weekly lesson comes back on the day and at the time it has now, not the one it had before.
+- **S561. Two holidays cover the same lesson** (#1829). It comes back when both are gone.
+  When two lessons would come back to the same hour, the one that had it before the holiday does, and the other stays cancelled.
+- **S562. Credit for a lesson that was paid early** (#1792) reads "reserved" on the coach's page until the lesson is over. Before the student accepts a link that the coach sent, it reads "once Sarah confirms".
+- **S563. When a child's birth year is deleted (P2)** (#1803). A parent whom staff only switched off still counts as a parent. For a child nobody is linked to, whoever else booked for them counts. A parent who was removed doesn't.
+- **S564. Reporting a class for 48 hours (M227)** (#1818). The button isn't there while another student's report, or a report of rain, waits for the coach, because nobody is charged until then. The coach can't open a report about a place nobody reported, he can only answer. On his page the part is headed "Reports".
+- **S565. A class that may have been too small to be held** (#1828). Staff say first whether it was held, and only then decide a report about it.
+- **S566. The page for the bank about a class** (#1826) says "recorded" with a day, because HiCoach doesn't keep the day the card paid once the place is given up.
+- **S567. Another time for a skipped week, paid by credit (M159)** (#1824). The parent who doesn't pay still reads that a card is needed. Letting them book would tell them that the other parent has credit.
+- **S568. The other parent of a child in a weekly class** (#1822) hears of a new place: "New place for Chloe's class", and when it is called off, "Chloe's class: the change is off". No price and no email.
+- **S569. What a coach earned with a lesson (P56)** (#1823). The line is left out when something else happened to the money, when credit paid a part, with one of HiCoach's codes, and while the lesson is unpaid.
+- **S570. A refund that waits until the bank has finished (M157)** (#1832). Money: staff press "Send it again", it isn't sent by itself. It moves to the top of their list then, with a line in the morning email. Money that HiCoach itself gives back after the 48 hours still waits.
+  The student and the coach both read that the money goes back once the bank has finished. No second notice comes when it is sent.
+- **S571. Statements of old-app earnings (Q14)** (#1817). The PDFs lie in a private folder that Google empties after 30 days, and each run clears the ones before.
+- **S572. A second tap of a double tap** (#1830) is ignored for 0.3 seconds when a sheet opens, so it can't answer a question nobody has read.
+- **S573. A coach books for a student who is away** (#1831) and reads only that it can't be booked as confirmed right now, not that the student is away.
+  Also from there: when a change of a weekly class's court is called off after money was held for the new court, everybody reads where the class of that week is.
+- **S574. A Wi-Fi that wants a sign-in first, in the apps** (#1836). It counts as no connection, so the lessons kept on the phone still show, and the app says "The Wi-Fi may need you to sign in first."
+- **S575. A phone whose clock is wrong** (#1836). From 5 minutes out, the app goes by HiCoach's time, so "Today" is today.
+- **S576. No answer in time, in a browser** (#1836). The app says that the change may have gone through and to check first. It said that HiCoach couldn't be reached, and a second press could have sent it twice.
+- **S577. Signing out on an iPhone** (#1836) also signs hicoach.app's pages inside the app out, from iOS 16. On iOS 15 Apple has no way to do that, and they stay signed in.
+  This part of the iPhone app has never been built. The next iPhone test build is the first try, so if that build fails, look here first.
+- **S578. "Close HiCoach" (Q29)** (#1148). Off by default. Only staff who approve payouts can press it, with a reason, and each time is kept. Nothing new can be booked, bought or saved, and no account made. What is booked goes on: people see, move and cancel, answer requests and chat. Two more ticks: nobody can sign in, for the night of the move, and no card is held or charged, for when the amounts themselves are wrong. Leave the last one off otherwise. Staff and up to 10 emails they type in use HiCoach as usual. Package payments already under way are still taken.
+- **S579. The day of money that was taken early** (#1835). Payments shows the day the card paid. Where HiCoach can't know it, it shows the day HiCoach heard of it and adds "may have been taken on an earlier day".
+- **S580. A class whose money was taken early** (#1835). The class page says so until the class ends. When it is for somebody else in the family it says "It pays for Mira's place."
+- **S581. Joining a class when the bank wants an approval** (#1821). The page says "You have the place once you approve it. It isn't kept for you until then." "Join the class" is only outlined while "Approve the payment" shows, so there is one main button.
+- **S582. A coach who opens Packages while setting up** (#1834). The rate they typed is saved first. With no rate typed, the page asks for one, and "Continue" goes on once it is set.
+- **S583. Places found while typing** (#1834). The page scrolls until they show, everywhere in the app.
+- **S584. An hour of credit with a coach whom HiCoach removed** (#1833). The lesson's page says "can't be used: Daniel is no longer on HiCoach", and no longer until when to book with it. Whether she gets money for it is M246.
+- **S585. Two people on one lesson link, as the first one's bank screen opens.** If the second gets the lesson in that moment, the first
+  one's screen no longer opens, and they are told to try again in a minute. Before, their bank could take the money for nothing.
+- **S586. A price rise pressed again after midnight** (#1861, about money). The first press was saved and its answer got lost. The second press now shows what was saved. It said to pick a later day. Nobody pays anything else or from another day, and nobody is told twice. Any other rise still needs its 14 days.
+- **S587. A holiday that has started, removed twice** (#1861). The second press reads as removed, or "That holiday isn't on your list any more." on hicoach.app. It said that the holiday was over.
+- **S588. A chat page on hicoach.app after signing out** (#1859, about privacy). It can't go live again once that browser has signed out. For up to a minute it still could.
+- **S589. A lesson cancelled while the bank has the payment for its package** (#1866, #1869). The coach reads "Sarah's 1 h of credit didn't come back, because the bank took back the payment for it". Sarah reads "Your 1 h of unused credit can't be booked: your bank took back the payment for the package." If HiCoach wins, both read "1 credit refunded". A child's other parent reads what they read before (P57).
+- **S590. "HiCoach settles the other S$80 with Sarah"** (#1866) also shows on the coach's page beside a refund or a question from the bank. It is left out while the bank has some of that money.
+- **S591. "HiCoach is asked to settle the other S$80"** (#1869), on the payer's page, leaves out what their bank has taken back. If the bank took S$40 of it, it reads "the other S$40".
+- **S592. "Close HiCoach" says what is shut as a list** (#1856): "Anything new, signing in, card holds and charges".
+- **S593. After accepting a lesson link on hicoach.app** (#1858), somebody whose phone gets no notices reads "You can find this lesson later at hicoach.app, under Lessons." It asked them to sign in, and they were signed in.
+- **S594. A double tap doesn't answer a question in the middle of the screen** (#1860). For the first 0.3 seconds a press on it does nothing. That holds for eleven questions, "Withdraw" among them, and for the calendar for picking a day.
+- **S595. A package whose payment the bank took back** (#1862). Until the credit's last day the student's Packages screen says "Your 9 h of unused credit can't be booked: your bank took back the payment for the package." The coach's card for a lesson booked with it shows no bar and offers no new package.
+- **S596. How long you have to approve a class place** (#1863): "Approve it by 9:00 am, or you don't get the place." It says the time of day, not "15 minutes".
+- **S597. While HiCoach is closed, no page offers what is then refused** (#1868, #1870). In place of the button people read, for example, "You can pay it once HiCoach is open again." With the cards stopped, Home and a class's page leave out the payments that the bank still wants approved. The lesson's page and "Your card" still say how it stands. Booking, joining a class and accepting a lesson link are still offered, and answer when the button is pressed.
+- **S598. A lesson link that closes while you are at your bank** (#1873), because somebody else accepted it. You read "This link has closed: it can't be accepted or declined any more.", and what became of money your bank took. Home in the app also keeps the button "Your packages" while a bank has a package's payment, so that you find out why the credit can't be booked.
+- **S599. Your time to approve a payment ended while HiCoach was closed** (#1876). You read "The payment couldn't be approved while HiCoach was closed, so your lesson ... is cancelled. Nothing was charged. You can book it again." Nobody is told that they were late. It still counts as one of the 3 failed payments that end a weekly lesson. A class's page now says that an approval waits.
+- **S600. The nightly comparison with the bank** (#1879) no longer tells staff about a refund made by hand at Airwallex once they have said on "Disagreements" who pays it. One that nobody has decided about is still told.
+- **S601. The coach's yearly statement and a class that cost less** (#1883). S$60 was taken early, the class cost S$50, and S$10 went back to the student. The statement said that students paid S$60 and HiCoach's fee was S$12.80. Now it says S$50 and S$2.80. What the coach received was right already: S$47.20. No money changes.
+- **S602. The yearly statement and a lesson that HiCoach paid the coach for** (#1885). It counts with what the student owed, whatever the card pays afterwards. A lesson of S$160 of which S$80 came later showed a fee of minus S$73.24. Now it shows S$160, S$6.76 and S$153.24. A class place that nobody has to pay for in the end goes off the statement whole. A package that is used over New Year is rounded to whole cents in each year: less than 1 cent for each package, and the years together are exact.
+- **S603. A lesson cancelled late or for weather, whose charge never came** (#1904). The student's page said that she was charged. Now it says "nothing was charged to your card". While a new card can still pay, it doesn't say so.
+- **S604. "Card missing" on the coach's page** (#1909). It isn't shown on a lesson that lost its hold close to its start, because that lesson stays on.
+- **S605. Errors in the app** (#1906, #1912). Why a promo code is refused stands under its box. An iPhone reads the error under a box out. When several boxes are wrong, it reads the first.
+- **S606. HiCoach's code after a lesson came back as credit** (#1897). When staff remove the coach before any of that credit was used, the code comes back. When a part was used, it stays used. If the bank took the money only after the
+  lesson was cancelled, the code counts as used from then on. A code of the coach's own comes back, as before. The student reads "HI80 paid part of that credit, so it still counts as used." before she cancels.
+- **S607. When the coach is asked about the distance charge on a lesson link** (#1781, your answer to M242). Only when somebody's card was already charged for a link anybody can accept, and only when the new place
+  costs more. The switch starts on, as every other link charges it. An app that is too old to have the switch charges it too.
+- **S608. The words of that switch** (#1781). "Charge S$30 for the distance". On: "Someone's card was already charged for this lesson, so they keep their price of S$80. Anyone else who accepts pays S$110." Off:
+  "Everyone pays S$80. There is no travel fee for this lesson." (that line as you asked on 25 Dec). It doesn't say whose card it was.
+- **S609. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
+  and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
+- **S610. A package bought in the last 24 hours, with lessons booked for all of it** (right after #1918, M258). Its page says so above the price: "You bought this package at 9:00 am, and lessons you have booked use all of its
+  credit." After a renewal: "This package renewed by itself at 9:00 am, ...". It is there because a phone's browser loads an old tab again by itself, and M258 asks nothing on a page that was just loaded. While the coach hasn't accepted one of the lessons yet, this line and both questions (M258 and "You just bought this package") say
+  "lessons you have booked or asked for". It is information only: Pay works as before.
+- **S611. The numbers staff see each morning** (#1926). When HiCoach accepted a bank's enquiry, the dispute stays with the open ones and counts in "Disputes (1)" until its refund is recorded. If no refund was made, an approver presses "No refund was made" (until now only for a removed coach). If the coach is removed after that, HiCoach asks once more before the last payout. The morning email
+  now names those refunds, and the students who asked to cancel a class for the weather and got no answer from the coach.
+- **S614. Payouts, when all are sent.** The page says "Airwallex has S$5,000 available. Nothing to send." It also said "This list comes to S$0 for 0 payouts."
+- **S615. "Let these people in" on Close HiCoach.** An email no account has is still let in, but the page now names it, so a typing mistake is seen: "No account has lissa@example.com. Check the spelling, unless they are about to join with it."
+- **S616. The Staff page.** What only the people who approve payouts can do is a list, no longer one long sentence.
+- **S617. A new time that is too soon for the card, on the staff form** (#1943). When staff move a lesson to a time by when its card had to be there already, and there is none that works, the first press changes nothing
+  and says that the lesson would be cancelled, and what to do first. Pressing again changes it.
+- **S618. The same for whoever pays** (#1944). Before they accept such a time, or ask for one, they read that the lesson is then cancelled and what to put right first. Accepting still works: D110 asks whether it should.
+
+### Seen on 24 Dec, and left for now
+
+Nothing here needs an answer.
+
+- When a refund fails late and money that staff had already settled comes back on their list (#1846), staff get no email about it. It is on the Disagreements page.
+- A family with two children in one class gets two reminders, one for each child.
 
 ## Design findings
 
@@ -3456,12 +3787,12 @@ Six more are from a walk through both apps (23 Dec). All are settled.
 - **D14. "Who is it for?"** Done, nothing to answer: since 23 Dec it starts on whoever had the latest lesson (#1106), so on the child for a parent who books
   for a child.
 - **D15. A cancelled class still lists "What each student pays".** Hide it once the class is cancelled. Recommended: yes.
-  It is built and has your yes of 24 Dec (#1590).
+  It is in (#1590).
 - **D16. "Block Marcus" is a solid red button,** and "Delete review" and "Remove holiday" are red outlines. Make all three the
   same outline. Recommended: yes. **Nothing to answer:** the design rules settle it. It went in on 24 Dec (#1608).
 - **D17. A package's page says "10 hours of tennis" twice, and in the app the coach's name twice.** Say each once at the top and once by
   the button. Recommended: yes.
-  It is built and has your yes of 24 Dec (#1590).
+  It is in (#1590).
 - **D18. The coach's list of banks opens over its own field,** so the field is hidden while picking. Open it under the field.
   Recommended: leave it, because Android lists open that way.
 
@@ -3469,7 +3800,7 @@ One more is from the notices (23 Dec):
 
 - **D19. Back above Schedule on a computer.** Opened from a notice, Schedule has a Back button on the grey just above its dark band, a little to
   the right of the title. Put it in line with the title. Recommended: yes, it is a small change.
-  It is built and has your yes of 24 Dec (#1590).
+  It is in (#1590).
 
 Eleven more are from the last looks at both apps (23 Dec), not built. All are matters of taste:
 
@@ -3568,8 +3899,10 @@ D64 to D70 are taste again.
   "Just this lesson" under it. A quick thumb asks for every week. Recommended: "Just this lesson" is green the first time with a coach.
 - **Wording 1. The booking page.** Lisa books a lesson that is more than 6 days away. Above "Book now" she reads only "Free to cancel until 24 hours before." Also say "S$80 is paid by card."?
   Recommended: yes, so that she sees what is paid, and how, before she presses.
-- **Wording 2. A package bought by hand before the renewal.** All of Lisa's credit is booked, and she buys the next package by hand. Home and the package's page each name S$750, but only one is taken. Add "This takes the
-  place of the renewal, so you pay once."? Recommended: yes. Without it, it looks like S$1,500.
+  The booked lesson's own page is the same: more than 6 days ahead it says "Price S$80", and not that the card pays. #1901 doesn't change that page. Recommended: with a yes, the same sentence there too.
+- **Wording 2. A package bought by hand before the renewal.** Lisa has asked Daniel for lessons that take all the credit she has left, and he hasn't answered yet. She buys the next package by hand. Home and
+  the package's page each name S$750, but only one is taken. Add "Buy it before Daniel accepts, and it takes the place of the renewal."? Recommended: yes. Without it, it looks like S$1,500. Written (#1902).
+  The question said "so you pay once" before. That isn't always true: see M256.
 
 D83 to D88 are about the student app with the phone's text set very large. They change nothing at the usual size.
 
@@ -3579,6 +3912,70 @@ D83 to D88 are about the student app with the phone's text set very large. They 
 - **D86. In Messages, the last message stops after two lines.** It could be shown whole. Recommended: leave it.
 - **D87. The coach's photo on the booking page** sits beside the name and squeezes it into three lines. Recommended: put it above the name.
 - **D88. A chat's top bar keeps the photo** beside the name and two icons. Recommended: leave the photo out there.
+
+D90 and D91 are about the coach's app with the phone's text set very large. They change nothing at the usual size.
+
+- **D90. The number on Home's bell** covers half of the bell. Done: it stands beside the bell (#1780).
+- **D91. The rain notice covers nearly the whole of a small phone.** Its close button stays in sight. Recommended: leave it.
+
+D92 and D93 are about both apps on an iPad.
+
+- **D92. Behind an open sheet, only the page in the middle goes dark,** not the empty sides or the coach's menu. Recommended: leave it.
+- **D93. On a page with one box, such as "Your name",** the button stands at the foot of the iPad, far from the box. Recommended: leave it, as on a phone.
+
+D94 to D98 are about group classes. Nothing is changed until you say so.
+
+- **D94. A family with two children in a class the coach missed** gets a notice, a line and a row in History for each child, nearly the same. The other choice is once for the family. Recommended: leave it, because each child has a
+  place and a price of its own.
+- **D95. "Charged in full" while another report still waits.** Daniel says no to Marcus's report and hasn't answered Lisa's. Marcus reads that his place is charged in full, but nobody is charged while
+  her report waits. Recommended: "charged in full, unless another report is still open".
+- **D96. "4 of 6 joined" stays on a class the coach missed.** Recommended: leave it. It is still true.
+- **D97. "Add to the class" is a big green button** for somebody who has a place already. Recommended: leave it, because families often add a second child.
+- **D98. "with Daniel" stands under "Daniel Reyes"** on a class's page. Recommended: leave it.
+- **D99. Eight small things that were seen and left.** Recommended: leave them all. If you change one, take e.
+  - a. A class's page says the date and the time three times.
+  - b. "Sign out" is a full button under "Message HiCoach".
+  - c. Icons stay small when the phone's text is set to double size.
+  - d. "The bank took it back" is also said when it took S$30 of S$80. The next sentence names the sum.
+  - e. Long email subjects are cut at 35 characters on a phone, and the news is sometimes behind the cut.
+  - f. In the staff panel, the Tab key comes to "Sign out" last.
+  - g. The sentence about disputes in the staff panel is long for its narrow column.
+  - h. After money was given back, the coach's class page still says "Each student pays S$50."
+- **D100. Nine more small things, seen on 24 Dec on hicoach.app and in the student app.** They aren't on the page where you tap, and "All as recommended" doesn't cover them. Recommended: leave them until
+  after the opening. If you want some sooner, take b and c.
+  - a. "Reschedule" and "move" are both used for the same thing.
+  - b. On hicoach.app, a student whose card is refused and who presses Back has to pick the time again.
+  - c. A lesson that was cancelled because the card failed is gone from Home on hicoach.app. In the app there is no button from it to "Your card".
+  - d. The page for moving a lesson says twice that the lesson stays where it is until the coach accepts.
+  - e. The page with other times for a skipped week doesn't warn about a time inside the student's own holiday. At the top it says "The lesson costs S$80", also when credit pays for it.
+  - f. "Suggested" on the booking page can offer a day on which the student is away, or a time only 5 minutes from the one that is gone.
+  - g. Somebody presses "Take back request" on a page that was open for a while. It doesn't say that the coach has accepted meanwhile.
+  - h. In the app, a lesson more than 6 days ahead doesn't say when the S$80 is held.
+  - i. "Your packages" in the app doesn't mention a package that didn't renew.
+
+D101 to D110 were seen on 25 Dec. They aren't on the page where you tap, and "All as recommended" doesn't cover them. Nothing is changed until you say so.
+
+- **D101. Two reminders to add a card on one day.** Lisa's card came over from the old app, and her bank refuses it. At 10 am she is reminded for Saturday's lesson. At 3 pm the bank refuses it for Sunday's lesson too, and she
+  is told again. Recommended: keep it, because another lesson is at risk.
+- **D102. Tom takes Chloe off his own list, and Lisa isn't told.** She was told when he joined. She can see it under "Your children". Recommended: tell her once: "Tom is no longer a parent of Chloe on HiCoach."
+- **D103. Three packages, three nearly identical lines.** Lisa has bought the same 10 hours three times, all without auto-renew. Home on hicoach.app says three times "Your 10 hours of tennis bought ... doesn't renew automatically.",
+  each with its own button. Only the day and time differ. Recommended: leave it, because each has a switch of its own and few people will have three.
+- **D104. Money given back in Stripe for a lesson from the old app.** Staff can't give it back from HiCoach, so they do it in Stripe and close the disagreement. Lisa and Daniel then read "HiCoach looked into it and the lesson
+  stays as it is." Recommended: a choice for staff, "Given back in Stripe", and both read that the money went back.
+- **D105. A new password while signing in is closed.** Lisa types the code and a new password. It is saved, but she reads only "HiCoach is closed for a short while. You can sign in again once it is open." The email
+  "Your HiCoach password was changed" tells her. Recommended: leave it. It happens only in the hours when staff have shut signing in too.
+- **D106. hello@hicoach.app twice in one short email,** in two emails that wait for your answer: "Your HiCoach account was closed" (Q82, #1907) and "Your HiCoach account is closed" (S107, #1571). Once in the text, and once at the foot,
+  as in every email. Recommended: leave it. The first says what to write about.
+- **D107. The last day of credit is said in four ways:** "Use it by 11 Dec 2027" before buying, "It expires on 8 Dec 2027", "1 h of tennis credit until 8 Dec", and "Credit you haven't used or booked by 11 Dec 2027 is lost".
+  All are right. Recommended: "expires on" everywhere, after the opening.
+- **D108. "Your top students" can add up to more than the month.** Daniel earned S$500 from two students, and a bank took back S$80 of an older lesson of a third. The month says S$420, and the list adds up to S$500, because a student
+  below zero isn't in it. Recommended: one line under the list that says so.
+- **D109. A removed coach's page and money that is still pending.** The box "Removed" at the top says what is left in the wallet, but not what is still pending. That stands under "Earnings", below the list of students who got money back.
+  Recommended: say it in the box too.
+- **D110. Saying yes to a new time that is too soon to add a card.** Lisa has no card. Her lesson is on Wed 16 Dec at 10 am, and on Sat 12 Dec Daniel asks to move it to that evening at 8 pm. If she accepts, the lesson is cancelled
+  within minutes, because its card had to be there 24 hours before. Nothing is charged. Since S618 she reads that before she accepts, but she can still accept. Accepting is refused until there is a card. Recommended: yes,
+  because accepting without one can only end in a cancelled lesson.
+
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
 

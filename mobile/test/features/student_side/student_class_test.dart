@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -725,7 +727,7 @@ void main() {
     Future<void> openSheet(
       WidgetTester t, [
       String label = 'Add to the class',
-    ]) => _tap(t, find.widgetWithText(FilledButton, label).first);
+    ]) => _tap(t, find.text(label).first);
 
     ResponseBody? Function(RequestOptions) answering(
       String path,
@@ -804,6 +806,38 @@ void main() {
         inSheet(find.byType(CheckboxListTile)),
       );
       expect(tick.value, isTrue);
+    });
+
+    testPhone('adding a child unticks "Me", once, unless it was set by hand', (
+      t,
+    ) async {
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'myself': {'label': 'Me, Lisa Moh', 'ticked': true, 'in': false},
+              'children': <Object>[],
+            }),
+          }),
+        }),
+      );
+      await _open(t, _app(reply: page));
+      await openSheet(t);
+      bool me() => t
+          .widget<CheckboxListTile>(
+            find.ancestor(
+              of: inSheet(find.text('Me, Lisa Moh')),
+              matching: find.byType(CheckboxListTile),
+            ),
+          )
+          .value!;
+      expect(me(), isTrue);
+      await _tap(t, inSheet(find.text('Add a child')));
+      expect(me(), isFalse);
+      // She joins as well.
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Add a child')));
+      expect(me(), isTrue);
     });
 
     testPhone('sends who was ticked and each new child with a year, then '
@@ -1148,6 +1182,11 @@ void main() {
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('test message for $code'), findsOneWidget);
         expect(app.requestsTo('GET', _path), hasLength(1));
+        // Joining again stays possible, as the quieter button.
+        expect(
+          find.widgetWithText(OutlinedButton, 'Add to the class'),
+          findsOneWidget,
+        );
         // The refusal's, above the page's own approval box.
         await _tap(t, find.widgetWithText(FilledButton, button).first);
         expect(_at(app), screen);
@@ -1661,6 +1700,8 @@ void main() {
       await t.tap(find.text('Add to the class'));
       await t.pump();
       expect(send, findsOneWidget);
+      // A sheet takes no tap while a double tap lasts.
+      await t.pumpAndSettle();
       app.adapter.hold = gate.future;
       await t.tap(send);
       // Settles while the answer is on its way: nothing turns.
@@ -1706,6 +1747,21 @@ void main() {
     }
   });
 
+  testPhone('while a payment waits for the bank, approving it is the one main '
+      'button', (t) async {
+    Finder join(Type button) => find.widgetWithText(button, 'Add to the class');
+    await _open(t, _app());
+    expect(
+      find.widgetWithText(FilledButton, 'Approve the payment'),
+      findsOneWidget,
+    );
+    expect(join(OutlinedButton), findsOneWidget);
+    expect(join(FilledButton), findsNothing);
+
+    await _open(t, _app(reply: _page(_class({'approvals': <Object>[]}))));
+    expect(join(FilledButton), findsOneWidget);
+  });
+
   testPhone('"Invite a friend" opens the sheet a link is sent from', (t) async {
     final sharing = FakeSharing();
     await _open(t, _app(sharing: sharing));
@@ -1748,6 +1804,42 @@ void main() {
 
     Future<TestApp> openLink(WidgetTester t, TestApp app, {String? week}) =>
         _open(t, app, at: Routes.studentClassLink('K7QM4-XP2RD', week: week));
+
+    for (final (name, platform) in [
+      ('a phone', TargetPlatform.android),
+      ("a computer's browser", TargetPlatform.linux),
+    ]) {
+      testPhone('once joined, the page is back at its title on $name', (
+        t,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        try {
+          await openLink(
+            t,
+            _app(
+              reply: (o) => switch ((o.method, o.path)) {
+                ('GET', byCode) => jsonReply(200, open()),
+                ('POST', '$byCode/join') => jsonReply(200, {
+                  'notice': null,
+                  'group_class': _class(),
+                }),
+                _ => null,
+              },
+            ),
+          );
+          t.view.physicalSize = const Size(390, 600);
+          await t.pumpAndSettle();
+          await _tap(t, find.text('Join the class'));
+          await _tap(t, find.text('Join the class').last);
+          expect(
+            find.text('Your place is booked').hitTestable(),
+            findsOneWidget,
+          );
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
 
     testPhone('it can be joined from there; a place then goes by the class, '
         'not the link', (t) async {

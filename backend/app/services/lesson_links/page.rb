@@ -226,8 +226,8 @@ module LessonLinks
     # What the student pays for a lesson, the distance charge included. A booked lesson that uses credit says so, as
     # its own page does: "1 h of credit", or "30 min of credit, S$40".
     def price_line
-      price = Copy.money(@lesson.price_cents + @lesson.surcharge_cents)
-      return "#{price} a lesson" if @link.recurring_series
+      price = Copy.money(@lesson.price_cents + distance_cents)
+      return weekly_price_line(price) if @link.recurring_series
       return price unless state == :confirmed && payment.credit_minutes.positive?
 
       [ Copy.credits(payment.credit_minutes), (Copy.money(payment.card_cents) if payment.card_cents.positive?) ].compact.join(", ")
@@ -238,10 +238,10 @@ module LessonLinks
     # the lesson and a S$30 distance charge, because the place is 5 km or more from where Daniel's
     # trips start. It isn't charged if the lesson is cancelled."
     def surcharge_line
-      return unless @lesson.surcharge_cents.positive? && whose?
+      return unless distance_cents.positive? && whose?
 
-      "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(@lesson.surcharge_cents)} distance charge, " \
-        "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}. " +
+      why = payment.agreed ? "as it was when your card paid: the place changed since" : "because the place is #{Copy.surcharge_band(@lesson.surcharge_km, "#{coach_first_name}'s")}"
+      "The price is #{Copy.money(@lesson.price_cents)} for the lesson and a #{Copy.money(distance_cents)} distance charge, #{why}. " +
         Copy.surcharge_no_trip_line(@lesson, late: "you cancel late")
     end
 
@@ -389,7 +389,7 @@ module LessonLinks
     def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
     # On hicoach.app, for someone without the app: nothing is emailed, and the link is somewhere in a chat.
-    def find_again_line = "To see #{@link.recurring_series ? "these lessons" : "this lesson"} again, sign in at hicoach.app."
+    def find_again_line = "You can find #{@link.recurring_series ? "these lessons" : "this lesson"} later at hicoach.app, under Lessons."
 
     # The line under the confirmed page's title.
     def confirmed_line
@@ -406,6 +406,20 @@ module LessonLinks
     private
 
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
+
+    # The distance charge this login pays. A lesson that is called off keeps the one it was booked with.
+    def distance_cents = payment.agreed ? payment.surcharge_cents : @lesson.surcharge_cents
+
+    # The coach can move one lesson alone, also while the link waits: "S$110 for the first lesson, then S$80 a lesson", or
+    # "S$80 a lesson, S$110 on Thu 24 Dec".
+    def weekly_price_line(first)
+      series = @link.recurring_series
+      usual = Copy.money(@lesson.price_cents + series.surcharge_cents)
+      moved = series.lessons.where(status: Lesson::OPEN_STATUSES).where.not(id: @lesson.id).order(:starts_at)
+                    .map { [ Copy.money(_1.price_cents + _1.surcharge_cents), Copy.day(_1.starts_at) ] }.reject { |money, _| money == usual }
+      line = first == usual ? "#{usual} a lesson" : "#{first} for the first lesson, then #{usual} a lesson"
+      [ line, *moved.map { |money, day| "#{money} on #{day}" } ].join(", ")
+    end
 
     # The money Airwallex took early from this login's card for the lesson, when it was only to hold it
     # (Payments::TakenEarly); nil for none.
@@ -557,8 +571,9 @@ module LessonLinks
       pays = toward.spare ? "becomes credit with #{coach_first_name}" : "pays for part of #{@link.recurring_series ? 'the first lesson' : 'this lesson'}"
       return "It #{pays} once you accept." unless toward.left_cents.positive?
 
-      "#{Copy.money(paid_early.charged_cents - toward.left_cents)} of it #{pays} once you accept, and HiCoach is asked to settle " \
-        "#{Payments::TakenEarly.left_words(toward.left_cents, LeftOverPayment.why(paid_early, @lesson, toward.left_cents))}."
+      why = LeftOverPayment.why(paid_early, @lesson, toward.left_cents)
+      "#{Copy.money(paid_early.charged_cents - toward.left_cents)} of it #{pays} once you accept, and " \
+        "#{Payments::TakenEarly.left_clause(toward.left_cents, why, to_card: LeftOverPayment.goes_back?(paid_early, why))}."
     end
 
     def asked_of_card

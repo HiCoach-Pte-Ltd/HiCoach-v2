@@ -50,6 +50,22 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_equal %w[confirmed confirmed confirmed], [ near, far, credits ].map { _1.reload.status }
   end
 
+  test "while staff have stopped the cards a cancelled lesson's hold is let go, and no other is placed" do
+    give_card(sarah)
+    kept, called_off = lesson, lesson(starts_at: t("2026-12-16 10:00"))
+    with_payments do |fake|
+      run_job
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      travel_to(now) { Lessons::CancelByStudent.new(sarah, called_off, scope: "this_lesson", now: now).call }
+      assert_equal "held", called_off.card_payments.sole.status
+      new_one = lesson(starts_at: t("2026-12-17 10:00"))
+      run_job
+      assert_equal %w[held released], [ kept, called_off ].map { _1.card_payments.sole.status }
+      assert_empty new_one.card_payments
+      assert_empty fake.captured
+    end
+  end
+
   test "a lesson whose hold fails for no known reason is reported and left for the next run, and the next lesson is held" do
     give_card(sarah)
     bad, good = [ lesson, lesson(starts_at: t("2026-12-16 10:00")) ].sort_by(&:id)
@@ -164,6 +180,50 @@ class CardHoldsJobTest < ActiveJob::TestCase
 
       travel_to(day_before + 12.hours) { CardHoldsJob.perform_now }
       assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
+    end
+  end
+
+  # Whether her bank had asked before staff stopped the cards, or could only be asked after.
+  { "asked before it" => true, "not asked yet" => false }.each do |name, asked|
+    test "staff had stopped the cards as the time to approve ended, #{name}: nobody reads that she was late" do
+      give_card(sarah)
+      booked = lesson
+      with_payments do |fake|
+        fake.needs_action = true
+        run_job if asked
+        pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now + 1.minute)
+        travel_to(day_before + 5.minutes) { CardHoldsJob.perform_now }
+        assert_equal "confirmed", booked.reload.status
+        pause.update!(ended_at: day_before + 10.minutes)
+        travel_to(day_before + 15.minutes) { CardHoldsJob.perform_now }
+        assert_equal [ "cancelled", "approval_shut" ], [ booked.reload.status, booked.cancellation.detail ]
+
+        about = "Tue 15 Dec, 10:00 am is cancelled. Nothing was charged."
+        said = ->(user) { Notification.find_by!(lesson: booked, user: user, kind: "lesson_hold_failed").body }
+        assert_includes said.(sarah), "The payment couldn't be approved while HiCoach was closed, so your lesson with Daniel on #{about}"
+        assert_includes said.(users(:daniel)), "Sarah's payment couldn't be approved while HiCoach was closed, so the lesson with Sarah Koh on #{about}"
+        assert_equal "This lesson was cancelled because the payment couldn't be approved while HiCoach was closed. Nothing is charged.",
+                     Student::LessonPage.new(booked, sarah, now: day_before + 20.minutes).intro
+        assert_equal "The lesson was cancelled because the payment couldn't be approved while HiCoach was closed.",
+                     Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before + 20.minutes).call.dig(:payment, :note)
+        assert_equal "The payment couldn't be approved while HiCoach was closed", Student::PaymentLine.new(booked, sarah).short
+        assert_equal "the money couldn't be held on the card: the payment couldn't be approved while HiCoach was closed",
+                     Admin::Reasons.cancelled("failed_hold", booked.cancellation.detail)
+      end
+    end
+  end
+
+  test "the cards were let go on again before the time to approve ended: she was late" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      run_job
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now + 1.hour, ended_at: day_before - 1.hour)
+      # Closed for new bookings only: approving was open.
+      Pause.create!(reason: "Moving", cards_stopped: false, started_at: day_before - 1.hour)
+      travel_to(day_before) { CardHoldsJob.perform_now }
+      assert_equal "not_approved", booked.reload.cancellation.detail
     end
   end
 

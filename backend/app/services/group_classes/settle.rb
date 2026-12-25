@@ -12,6 +12,7 @@ module GroupClasses
   # answer sets what everybody pays (Weather::AnswerStudentReport). A place with nothing to pay has its hold let go whoever's
   # account is off: letting a hold go is never a charge. A place that fails for a reason nobody expected is reported and
   # waits for the next call too, so that one student's trouble never leaves the coach unpaid for the others.
+  # A class that may not have been held waits for staff (WasHeld).
   class Settle
     def initialize(group_class, now:)
       @class = group_class
@@ -25,8 +26,8 @@ module GroupClasses
       # As it is now, not as the caller read it: the answer to a report changes the price. The class again after the reports,
       # so an answer that comes between the two is seen.
       return if NoShowReport.waiting.exists?(group_class_place: @class.places) || @class.reload.waiting_weather_report
+      return if WasHeld.unknown?(@class.reload)
 
-      @class.reload
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       refused = nil
       waiting = places.where(monthly: false).includes(:payer).order(:created_at, :id).reject do |place|
@@ -40,15 +41,9 @@ module GroupClasses
       @class.update!(settled_at: @now) if waiting.empty?
     end
 
-    private
-
-    # Nothing more to do for it: never set up to pay by card, owed for, or charged.
-    def settled?(place)
-      place.payer.airwallex_customer_id.nil? || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
-    end
-
     # True once nothing more is to do for the place; false for one that waits for its payer's account
-    # to be switched on again, or that failed.
+    # to be switched on again, or that failed. ClassPaymentsJob asks it alone for a place HiCoach decided is charged after
+    # all, once the class is settled.
     def finish(place)
       return true if settled?(place)
 
@@ -70,6 +65,14 @@ module GroupClasses
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { place_not_charged: "GroupClassPlace #{place.id}" })
       false
+    end
+
+    private
+
+    # Nothing more to do for it: never set up to pay by card, owed for, or charged.
+    # One HiCoach decided is charged after all is owed for without a card, as a lesson is.
+    def settled?(place)
+      (place.payer.airwallex_customer_id.nil? && !place.charged_after_all?) || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
     end
 
     def let_go(place) = place.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }

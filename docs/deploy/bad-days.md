@@ -31,6 +31,11 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **Never delete or edit anything in the database**, and never go back to an older copy of it alone ("The data is gone or wrong", below).
 - **Never start a second jobs worker** to catch up. One is right, and it catches up by itself.
 
+## Something is seriously wrong, and people are still paying
+
+Close HiCoach first (admin panel, **Close HiCoach**), then tell Claude. The order after that is in `cutover.md`, "When v2 is open
+and something serious is wrong".
+
 ## Airwallex is down
 
 - **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
@@ -53,8 +58,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 6). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
   something in the next 12 hours rings in the night. So start them at once, at any hour.
-- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
-  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with no card to pay for it: the
+  student then owes it. A class that should have been cancelled waits on the **Unpaid** page until staff ask the coach whether it was held (`cutover.md`, "The jobs off for longer").
 
 ## The data is gone or wrong, and HiCoach must go back to an earlier time
 
@@ -151,8 +156,10 @@ card in the lost hours isn't sent again: the page says how much already went bac
 To put such a lesson right before it is charged: ask the coach to cancel it with the reason **I'm not able to make it**. The student then pays nothing. ("The student asked to cancel" would
 charge a late one.) Less than 24 hours before the lesson the coach gets a penalty point for it: take it away on the coach's page in the admin panel.
 
-**Not decided yet:** Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). Recommended: HiCoach pays it, neither the student nor
-the coach.
+Airwallex most likely keeps its fee on money that is given back (3.3% + S$0.50, so S$13.70 on S$400). HiCoach pays it, neither the student nor
+the coach (M223, your answer of 24 Dec).
+
+A coach gave a lesson that was booked in the lost hours? The student gets the money back, and HiCoach pays the coach by hand, once they say that they gave it (Q70, the same day).
 
 ## The site or the database is down
 
@@ -182,9 +189,34 @@ minutes the old web server runs on the new database, and no jobs run at all. The
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `ced67f007` (pull request #951, 24 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `1798b35918` (pull request #1781, 25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
-  write, and money can go wrong:
+  write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1781, somebody whose card was charged for a lesson link pays the distance charge of a place the coach picked later;
+  - before #1876, a booking whose bank approval was closed with HiCoach can't be saved as ended;
+  - before #1148, HiCoach opens again although staff closed it, and nobody is told: people can book and buy, and cards that staff had
+    stopped are held and charged;
+  - before #1546, money that the bank takes back comes off the coach, also what HiCoach still held of that payment;
+  - before #1657, what a class didn't cost of money approved after it doesn't go back by itself: staff have to settle it;
+  - before #1818, one report about a class place that nobody reported during the class breaks staff's Disagreements page for everybody;
+  - before #937, one report about a class place breaks that page too, and the coach can withdraw the money it is about before staff decide;
+  - before #1134, money taken early for a class place is kept whole: S$80 for a class that cost S$50, and all of it for a place given up in time;
+  - before #1257, an hour given back for a lesson, and taken while the student's bank had the money, never comes back when HiCoach wins the dispute;
+  - before #1573, money that staff sent back at Airwallex, and said the coach pays, comes off the coach again when the bank takes the payment back;
+  - before #1561, a refund for a credit lesson with a coach who has left, which never arrived, is owed by the student when the bank takes the package's payment back;
+  - before #1547, what HiCoach paid a coach because staff sent back too much isn't counted when the bank takes the payment back;
+  - before #1237, an hour that came back when a coach cancelled isn't seen as part of its package when the bank takes that payment back;
+  - before #1135, a distance charge that went back to the card counts as if it came off the coach's lesson;
+  - before #1303, a class whose check for too few students never ran is charged while staff still have to ask the coach;
+  - before #1555, money that HiCoach refunded for a bank's enquiry, and that the bank then takes too, comes off the coach twice;
+  - before #1118, a class is charged while a student's report of rain still waits for the coach's answer;
+  - before #1320, a refund that staff recorded for a bank's enquiry doesn't stay off the coach's wallet;
+  - before #1318, a lesson that staff made longer than its credit can be cancelled or left unpaid, not owed;
+  - before #979, the other students pay for a class that the coach missed;
+  - before #1672, a new price or place that a weekly class's students were told of never starts;
+  - before #1746, two lessons stopped by weather that pay for each other with their credit stop the charge for **every** lesson.
+    Release the newer version again, and the lessons that waited are charged;
+  - before #1744, a lesson that weather stopped can be paid twice, by card and with credit;
   - before #551, nobody can book or buy a package;
   - before #929, a refund staff settled by hand (by PayNow, say) shows as failed, and **Send again** sends it to the card as well;
   - before #907, one class no-show report that waits for its answer stops the charge for **every** lesson. Release the newer version again, and

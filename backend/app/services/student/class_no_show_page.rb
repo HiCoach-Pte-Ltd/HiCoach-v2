@@ -14,14 +14,14 @@ module Student
     def self.class_path(place) = Home.class_path(place.group_class)
 
     def initialize(place, user)
-      super(place.group_class)
+      super(place.group_class, user)
       @place = place
-      @user = user
       @words = GroupClasses::NoShowWords.new(NoShowReport.new(group_class_place: place))
     end
 
     def back_path = self.class.class_path(@place)
     def path = "/home/classes/#{@place.id}/no-show"
+    def line = "#{App::Words.group_class(@place.group_class)}, #{Copy.day_time(@place.group_class.starts_at)}"
 
     def intro_lines
       went_ahead = @words.if_went_ahead(@user)

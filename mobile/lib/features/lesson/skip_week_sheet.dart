@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
-import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/radio_row.dart';
@@ -138,67 +137,53 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       1 => 'Skip ${_chosen.single.label}',
       _ => 'Skip $count weeks',
     };
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
+    return LessonSheetBody(
+      top: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Skip weeks',
+            style: HiCoachText.title2.copyWith(color: c.ink),
+          ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
+        Text(
+          'Tick every week to skip.',
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+      ],
+      page: [
+        HcRadioList(
+          label: 'Weeks to skip',
           children: [
-            const SheetGrabber(),
-            Semantics(
-              header: true,
-              child: Text(
-                'Skip weeks',
-                style: HiCoachText.title2.copyWith(color: c.ink),
-              ),
-            ),
-            Text(
-              'Tick every week to skip.',
-              style: HiCoachText.bodyText.copyWith(color: c.grey),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                child: HcRadioList(
-                  label: 'Weeks to skip',
-                  children: [
-                    for (final d in widget.weeks)
-                      HcRadioRow(
-                        label: d.label,
-                        multiple: true,
-                        selected: _chosen.contains(d),
-                        onTap: _sending
-                            ? null
-                            : () => setState(
-                                () => _chosen.contains(d)
-                                    ? _chosen.remove(d)
-                                    : _chosen.add(d),
-                              ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
             for (final d in widget.weeks)
-              if (d.penaltyLine case final line? when _chosen.contains(d))
-                Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
-            FilledButton(
-              onPressed: count == 0 || _sending ? null : _skip,
-              child: Text(button),
-            ),
-            TextButton(
-              onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              child: const Text('Go back'),
-            ),
+              HcRadioRow(
+                label: d.label,
+                multiple: true,
+                selected: _chosen.contains(d),
+                onTap: _sending
+                    ? null
+                    : () => setState(
+                        () => _chosen.contains(d)
+                            ? _chosen.remove(d)
+                            : _chosen.add(d),
+                      ),
+              ),
           ],
         ),
-      ),
+      ],
+      foot: [
+        for (final d in widget.weeks)
+          if (d.penaltyLine case final line? when _chosen.contains(d))
+            Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+        FilledButton(
+          onPressed: count == 0 || _sending ? null : _skip,
+          child: Text(button),
+        ),
+        TextButton(
+          onPressed: _sending ? null : () => Navigator.of(context).pop(),
+          child: const Text('Go back'),
+        ),
+      ],
     );
   }
 }

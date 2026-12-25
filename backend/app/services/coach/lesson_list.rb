@@ -41,7 +41,7 @@ module Coach
     end
 
     def class_cards(ids)
-      found = GroupClass.where(id: ids).includes(:sport).in_order_of(:id, ids).to_a
+      found = GroupClass.where(id: ids).includes(:sport, :accepted_no_shows, :waiting_no_shows).in_order_of(:id, ids).to_a
       joined = GroupClasses::Card.joined_counts(found)
       found.map { GroupClasses::Card.call(_1, joined[_1.id], now: @now) }
     end

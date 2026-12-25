@@ -17,7 +17,7 @@ module Emails
     def self.settled?(notification, now)
       place = place(notification)
       case notification.kind
-      when "class_needs_approval" then !in_class?(place, now) || place.card_payments.exists?(status: %w[held charged])
+      when "class_needs_approval" then !needs_money?(place, now)
       when "class_place_given" then !in_class?(place, now)
       when "class_unpaid" then place&.unpaid_charge&.paid? || false
       when "class_month_unpaid" then !place&.open?
@@ -29,6 +29,8 @@ module Emails
     end
 
     def self.in_class?(place, now) = place&.status == "confirmed" && to_come?(place.group_class, now)
+    # A place they have, with no money held or taken for it.
+    def self.needs_money?(place, now) = in_class?(place, now) && !place.card_payments.exists?(status: %w[held charged])
     def self.to_come?(group_class, now) = group_class.status == "open" && group_class.starts_at > now
     private_class_method :to_come?
 
@@ -79,14 +81,17 @@ module Emails
 
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
-      taken = @data["taken_cents"]
+      goes_back = Payments::PlaceMoneyBack.line([ @place ], @place.payer)
+      taken = @data["taken_cents"] unless goes_back
       not_the_card = @data["out_of_reach"] || @data["not_approved"] || @data["checking"] || @data["taken_settled"]
-      money = if taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
+      money = if goes_back then goes_back
+      elsif taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
       elsif @data["checking"] then CardPayment::STILL_CHECKING
       elsif !@data["taken_settled"] then "Nothing was charged#{", and nothing is wrong with your card" if @data["out_of_reach"]}."
       end
       place = "the payment for #{whose} place in #{title} on #{day_time}"
-      why = if @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
+      why = if @data["approval_shut"] then "#{place.upcase_first} couldn't be approved while HiCoach was closed, so the place is given up."
+      elsif @data["not_approved"] then "You didn't approve #{place} in time, so it's given up."
       elsif @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{place}, so it's given up."
       else "We couldn't hold #{place}, so the place is given up."
       end
@@ -97,7 +102,7 @@ module Emails
       elsif @data["weekly_ended"]
         lines << "#{third}, so the later weeks are given up too."
       end
-      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
+      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name).upcase_first} keeps"} the other weeks." if @data["keeps_other_weeks"]
       again = if @data["for_everyone"] then ("Check your card before you book again." unless not_the_card)
       else not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space."
       end
@@ -148,7 +153,7 @@ module Emails
     def place_missed
       why = MISSED.fetch(@data.fetch("reason"))
       who = whose == "your" ? "You" : Copy.first_name(@place.learner.name)
-      Message.new(subject: "#{who} didn't get the place in the class on #{day}",
+      Message.new(subject: "#{who.upcase_first} didn't get the place in the class on #{day}",
                   lines: [ "A place opened in #{title} on #{day_time}. #{why}, so #{whose == "your" ? "you" : who} didn't get it. Nothing was charged.",
                            "#{who_is.upcase_first} off the waiting list now. Check your card, then join the class or its waiting list again." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))

@@ -236,6 +236,7 @@ number, or a reference that reaches a person or their account outside v2:
 | `users.airwallex_customer_id` | The person's customer record at Airwallex, which holds their real details | Emptied. Kept for a login on the keep list. |
 | `staff_members.email` | The staff list of the admin panel | Replaced with `staff-` and the row's id. An address on the keep list stays. |
 | `email_codes.email` | An address a sign-in or password code was emailed to, for 15 minutes | Replaced with `code-` and the row's id. The code no longer works. |
+| `pauses.let_in_emails` | Who may still sign in while HiCoach is closed for a short while | Emptied. |
 | `invited_students.mobile` | The number of someone a coach meant to invite by WhatsApp | Emptied. |
 | `calendar_connections.google_account` | The Google account a calendar is connected with, an address | Replaced with `calendar-` and the row's id. |
 | `calendar_connections.access_token`, `refresh_token` | The keys to a person's Google Calendar | Emptied. v2 can then neither read nor write that calendar. |
@@ -250,7 +251,7 @@ Left as they are, each for its reason:
 | Column | Why it is left |
 | --- | --- |
 | `users.google_uid`, `apple_uid`, `v1_google_uid`, `v1_apple_uid` | An id Google or Apple gives at sign-in. Nothing can be sent to it, and a rehearsal checks that a moved login is found by it. |
-| `card_payments.intent_id`, `class_months.intent_id`, `package_purchases.intent_id`, `card_refunds.airwallex_id`, `card_disputes.airwallex_id`, `payouts.airwallex_id` | The record of a past payment, refund, dispute or payout at Airwallex. It is not a way to start a new one, and v1 took its payments elsewhere, so the import writes none. |
+| `card_payments.intent_id`, `class_months.intent_id`, `package_purchases.intent_id`, `card_refunds.airwallex_id`, `card_disputes.airwallex_id`, `card_disputes.recorded_refunds`, `payouts.airwallex_id` | The record of a past payment, refund, dispute or payout at Airwallex. It is not a way to start a new one, and v1 took its payments elsewhere, so the import writes none. |
 | `calendar_events.google_event_id`, `written` | An event v2 wrote into a calendar. Without the connection's keys, which are emptied, v2 cannot open it at Google; an iPhone's is known by a key v2 made, which reaches nobody. |
 | `allowlisted_jwts.jti` | A sign-in v2 gave out itself. |
 | `places.google_place_id`, `address` | A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address. |

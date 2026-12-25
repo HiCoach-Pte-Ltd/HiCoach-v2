@@ -220,8 +220,8 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     }
   }
 
-  /// What a card offers, as hicoach.app's chat page does: "Confirm" while a
-  /// lesson is open, "See the lesson" once it is confirmed, its status line
+  /// What a card offers, as hicoach.app's chat page does: "Accept" while a
+  /// lesson is open, "See the lesson" once it is accepted, its status line
   /// otherwise, and "Open booking page", which opens the app's booking screen.
   Widget? _cardAction(StudentChat chat, ChatCard card) {
     if (!card.lesson) {
@@ -238,7 +238,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     return switch (card.status) {
       'open' => FilledButton(
         onPressed: () => _openLesson(card),
-        child: const HcWholeWords('Confirm'),
+        child: const HcWholeWords('Accept'),
       ),
       'confirmed' => Align(
         alignment: Alignment.centerLeft,
@@ -311,29 +311,34 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       body: SafeArea(
         // The header reaches under the clock itself.
         top: false,
-        child: Column(
-          children: [
-            ChatHeader(
-              name: chat?.coach.name,
-              photoUrl: chat?.coach.photoUrl,
-              line: chat?.replyLine,
-              onBack: _back,
-              onBook: chat != null && chat.canBook
-                  ? () => context.push(Routes.studentBook(chat.coach.slug))
-                  : null,
-              // Nothing to report or block until there is a chat.
-              onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
-            ),
-            Expanded(
-              child: HcPageFoot(
-                page: body,
-                kept: chat != null && _writes(chat)
-                    ? (joined) => _composer(joined: joined)
+        child: LayoutBuilder(
+          builder: (context, room) => Column(
+            children: [
+              ChatHeader(
+                short: ChatHeader.shortOf(context, room),
+                name: chat?.coach.name,
+                photoUrl: chat?.coach.photoUrl,
+                line: chat?.replyLine,
+                onBack: _back,
+                onBook: chat != null && chat.canBook
+                    ? () => context.push(Routes.studentBook(chat.coach.slug))
                     : null,
-                foot: chat == null ? null : _foot(chat),
+                // Nothing to report or block until there is a chat.
+                onMenu: chat?.conversationId == null
+                    ? null
+                    : () => _menu(chat!),
               ),
-            ),
-          ],
+              Expanded(
+                child: HcPageFoot(
+                  page: body,
+                  kept: chat != null && _writes(chat)
+                      ? (joined) => _composer(joined: joined)
+                      : null,
+                  foot: chat == null ? null : _foot(chat),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

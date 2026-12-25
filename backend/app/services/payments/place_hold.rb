@@ -38,6 +38,13 @@ module Payments
       late ? last_try(occasion) : by
     end
 
+    # Whether the bank wants an approval of this lesson's or place's payer that they couldn't give when their time ended,
+    # because staff had stopped the cards then (Paused). Asked before the stop or not: nobody says that they were late.
+    def self.approval_shut?(subject, occasion)
+      last = subject.card_payments.where(payer_id: subject.payer_id).order(:created_at).last
+      last&.status == "needs_action" && Paused.stopped_paying_at?(approve_by(occasion, last), subject.payer)
+    end
+
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
 
@@ -195,7 +202,7 @@ module Payments
       when "REQUIRES_CAPTURE" then return Hold.new(status: "held", failure_code: nil)
       when "REQUIRES_CUSTOMER_ACTION" then return Hold.new(status: "needs_action", failure_code: nil)
       when "SUCCEEDED"
-        if TakenEarly.for?(@lesson)
+        if TakenEarly.keeps?(payment)
           TakenEarly.record(payment, intent.amount_cents, now: @now)
           return
         end

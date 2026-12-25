@@ -88,12 +88,12 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
   }
 
   Future<void> _remove() async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Remove these rates?'),
-        content: const Text(
+        title: const HcDialogWords('Remove these rates?'),
+        content: const HcDialogWords(
           "New classes will start with your last class's rates instead. "
           "Classes you've already made keep theirs.",
         ),

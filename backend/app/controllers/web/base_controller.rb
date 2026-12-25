@@ -26,6 +26,9 @@ module Web
 
     prepend_around_action :leave_unchanged_session
     before_action :keep_private
+    before_action :refuse_while_closed
+    # The actions whose page comes back with what was picked and why, also while HiCoach is closed. Each asks refuse_closed! itself.
+    class_attribute :form_comes_back, default: [], instance_writer: false
     before_action :ask_parent_first
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages, :told_on_phone?
@@ -101,6 +104,21 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # HiCoach is closed for a short while: nothing new starts (Paused).
+    def refuse_while_closed
+      return if form_comes_back.include?(action_name)
+      return unless Paused.refuses?(controller_path, action_name) { current_user }
+      @closed_line = Paused.line(controller_path, action_name)
+      return render(json: { error: @closed_line }, status: :service_unavailable) if request.format.json?
+
+      render "web/shared/closed", status: :service_unavailable
+    end
+
+    # For the actions in form_comes_back: a closed HiCoach is refused like anything else wrong with the form.
+    def refuse_closed!
+      raise ::Requests::Refused.new(Paused::CODE, Paused::LINE) if Paused.refuses?(controller_path, action_name) { current_user }
+    end
+
     # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
     # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
     def visitor = session[:user_id] || connection
@@ -136,6 +154,7 @@ module Web
     # way: how, for the security log (SecurityEvent::WAYS).
     def sign_in(user, way:)
       ::Identity::Access.check!(user)
+      Paused.check_sign_in!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
       find_from = session[:find_from]
       EndedWebSignIn.add(session)

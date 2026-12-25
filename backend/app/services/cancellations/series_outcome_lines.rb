@@ -90,7 +90,11 @@ module Cancellations
 
     # "Lisa isn't charged; the S$80 hold on the card is released and 3 h of credit goes back to Lisa's
     # credits." Lessons not held yet need no words beside a released hold.
+    # Those the old app was paid for come first, by their days: HiCoach gives that money back.
     def not_charged_sentence(group, subject = "#{@payer} isn't charged")
+      old, group = group.partition { _1[0].paid_in_old_app }
+      return [ Copy.old_app_money_back_for(@payer, old.map(&:first)), (not_charged_sentence(group, Copy.others_not_charged(@payer, group.size)) if group.any?) ].compact.join(" ") if old.any?
+
       taken = group.filter_map { Payments::TakenEarly.back_clause(_1[0], now: Time.current) }
       held = payments(group).reject { Payments::TakenEarly.payment(_1.lesson) }.select(&:hold_placed?).sum(&:held_cents)
       card = payments(group).sum(&:card_cents)
@@ -99,7 +103,8 @@ module Cancellations
       elsif card.positive? && taken.empty? then parts << "nothing is taken from the card"
       end
       parts += taken
-      parts += Credits.back_clauses(payments(group).sum(&:back_minutes), payments(group).sum(&:expired_minutes), @payer)
+      parts += Credits.back_clauses(payments(group).sum(&:back_minutes), payments(group).sum(&:expired_minutes), @payer,
+                                    kept_until: Credits.kept_until_for(@reason, Time.current))
       parts.empty? ? "#{subject}." : "#{subject}; #{parts.to_sentence}."
     end
 

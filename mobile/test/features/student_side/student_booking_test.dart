@@ -23,9 +23,11 @@ import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
+import '../home/large_text_test.dart' show testAt;
 import '../lesson/lesson_support.dart' show deepCopy;
 import '../links/links_test.dart' show typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'student_card_test.dart' show FakeCardForm;
 
 // Booking a coach from Home (piece A6, the app's part), on the API's example
@@ -806,6 +808,44 @@ void main() {
       expect(find.text('Add'), findsNWidgets(2));
     });
 
+    for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (390.0, 2.0)]) {
+      testPhone('the days stay readable at $width wide and '
+          '${scale}x text', (t) async {
+        await t.runAsync(loadAppFonts);
+        t.view.physicalSize = Size(width, 6000);
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final days = [
+          for (final (name, date) in [
+            ('Wed', '30 Dec'),
+            ('Thu', '31 Dec'),
+            ('Fri', '1 Jan'),
+            for (var d = 2; d < 9; d++) ('Mon', '$d Jan'),
+          ])
+            {
+              ...(_screen()['days'] as List).first as Map<String, dynamic>,
+              'name': name,
+              'number': date.split(' ').first,
+              'label': '$name $date',
+            },
+        ];
+        await _book(t, _app(screen: _screen(changes: {'days': days})));
+        for (final words in ['1 Jan', '31', 'Wed']) {
+          final shown = find.descendant(
+            of: find.byType(HcDayStrip),
+            matching: find.text(words),
+          );
+          // "1 Jan" is drawn a little smaller to fit, but never by much: its
+          // size on the screen against the size it was laid out at.
+          expect(
+            t.getRect(shown).width / t.getSize(shown).width,
+            greaterThan(0.75),
+            reason: words,
+          );
+        }
+      });
+    }
+
     testPhone('large text shows the whole value of each row', (t) async {
       await _book(t, _app());
       await _toDetails(t);
@@ -1138,7 +1178,11 @@ void main() {
           ..._details(money: held40),
           'promo_line': off,
         }),
-        _ => jsonReply(200, {..._details(), 'promo_line': unknown}),
+        _ => jsonReply(200, {
+          ..._details(),
+          'promo_line': unknown,
+          'promo_refusal': unknown,
+        }),
       };
     }
 
@@ -1171,9 +1215,7 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'summer10');
       expect(
-        find.text(
-          'What it takes off shows above the button once you pick a time.',
-        ),
+        find.text('What it takes off shows above the button.'),
         findsOneWidget,
       );
       // In capitals as typed: in the box and on the row.
@@ -1209,8 +1251,51 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'nosuch');
       await pause(t);
+      // Once: under its box while the row is open, else with the money line.
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.text(_held), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text(unknown), findsNothing);
       expect(find.text('$unknown $_held'), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text(unknown), findsOneWidget);
+
+      // One that works: nothing under its box.
+      await typeIn(t, 'Promo code', 'summer10');
+      await pause(t);
+      expect(find.text(unknown), findsNothing);
+      expect(find.text(off), findsNothing);
     });
+
+    for (final text in [1.0, 2.0]) {
+      testAt(
+        "why a code can't be used is under its box, over the keyboard",
+        const Size(390, 844),
+        text,
+        (t) async {
+          await t.runAsync(loadAppFonts);
+          // The times are picked at the usual size: at 2x they are further
+          // down than what the list has built.
+          t.platformDispatcher.textScaleFactorTestValue = 1;
+          await _book(t, _app(reply: details));
+          await _toDetails(t);
+          t.platformDispatcher.textScaleFactorTestValue = text;
+          await t.pumpAndSettle();
+          await typeCode(t, 'nosuch');
+          // What a phone's keyboard takes of 844.
+          t.view.viewInsets = const FakeViewPadding(bottom: 336);
+          await t.pumpAndSettle();
+          await pause(t);
+          final said = t.getRect(find.text(unknown));
+          expect(said.top, greaterThanOrEqualTo(0));
+          expect(said.bottom, lessThanOrEqualTo(844 - 336));
+          expect(find.text(unknown).hitTestable(), findsOneWidget);
+          // Read out as it appears.
+          expect(t.takeAnnouncements().map((a) => a.message), [unknown]);
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
 
     testPhone('the code is sent with the request', (t) async {
       final app = await _book(t, _app(reply: details));
@@ -1242,7 +1327,8 @@ void main() {
       expect(find.text('NOSUCH'), findsOneWidget);
       await _ask(t);
       expect(_path(app), Routes.studentBook('daniel-reyes'));
-      expect(find.text(unknown), findsOneWidget);
+      // Above the button and under the box.
+      expect(find.text(unknown), findsNWidgets(2));
       expect(find.text('NOSUCH'), findsNWidgets(2));
 
       // Typed over, what was said about the old code goes.
@@ -1972,6 +2058,26 @@ void main() {
         await _tap(t, find.byType(Switch));
         expect(find.text(next), findsNothing);
         expect(_steps(t), ['Pick a time, done', 'Book, current step']);
+      });
+
+      testPhone('an older server says it only once for the screen', (t) async {
+        await _book(
+          t,
+          _app(
+            screen: _screen(changes: {'card_line': next, 'steps': steps}),
+            details: _details()
+              ..remove('card_line')
+              ..remove('steps'),
+          ),
+        );
+        await _toDetails(t);
+        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.text(next), findsOneWidget);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, current step',
+          'Book',
+        ]);
       });
 
       testPhone('leaving without a card sends nothing and keeps the booking', (

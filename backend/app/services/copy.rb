@@ -74,9 +74,11 @@ module Copy
     "cant_undo_no_show" => "This can't be undone any more: the 48 hours after the lesson are over.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
+    "class_cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the class are over.",
     "disagree_text" => "Say what happened, in up to 1,000 characters.",
     # The photos and PDFs added to it (Disagreements::Files)
     "cant_add_files" => "Files can't be added to this lesson now.",
+    "class_cant_add_files" => "Files can't be added to this class now.",
     "file_type" => "Pick a JPG or PNG photo, or a PDF.",
     "file_size" => "A file can be up to 10 MB.",
     "file_count" => "You can add up to 5 files.",
@@ -152,6 +154,8 @@ module Copy
     # Editing a lesson's details
     "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
     "edit_scope" => "That isn't one of the ways to change this lesson.",
+    "charge_distance" => "Choose whether to charge for the distance.",
+    "place_charge_changed" => "What this place does to the price changed while you were here, so nothing is saved yet. Check it, then save again.",
     # Changing the booking page address
     "address_format" => "Use 3 to 30 lowercase letters, numbers and single hyphens, starting and ending with a letter or number.",
     "address_ours" => "HiCoach uses that address itself. Try another.",
@@ -275,7 +279,7 @@ module Copy
     # A coach's own promo codes (Coach::PromoCodes)
     "promo_word" => "A code is 4 to 20 letters and digits.",
     "promo_taken" => "That word is already a code. Pick another.",
-    "promo_discount" => "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
+    "promo_discount" => "Pick a whole percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
     "promo_weekly" => "Pick which lessons of a weekly lesson get the discount: the first, every one, or 1 to 52 weeks.",
     "promo_uses" => "The most uses is a whole number, 1 or more.",
     "promo_day" => "Pick a last day from today on.",
@@ -302,6 +306,7 @@ module Copy
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
+    "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
     "package_needs_approval" => "Your bank wants you to approve this payment.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
@@ -397,6 +402,8 @@ module Copy
 
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
+  # The same for one of two parents (question P53, waits for Joshua).
+  def self.child_still_paid_for(name) = "You pay for a lesson or class of #{name}'s that is still to come. Once nothing is left to come, you can remove #{name}."
 
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."
@@ -496,16 +503,38 @@ module Copy
     "This lesson is #{money(lesson.rate_cents)} an hour, and its price can only go down. Set it from #{money(lowest_cents)} to #{money(lesson.rate_cents)}."
   end
 
-  # Before the coach saves a new place (Lessons::EditDetails#charge_line): "This place has a S$30 distance charge. It
+  # Before the coach saves a new place (Lessons::EditDetails#place_charge): "This place has a S$30 distance charge. It
   # was S$10. When you save, Lisa is told and pays it by card." each: the change is for several lessons.
   def self.distance_charge_change(lesson, cents, each: false)
     a_lesson = " a lesson" if each
-    now = cents.zero? ? "There is no distance charge any more." : "This place has a #{money(cents)} distance charge#{a_lesson}."
-    was = "It was #{money(lesson.surcharge_cents)}#{a_lesson}." if lesson.surcharge_cents.positive?
     after = if lesson.payer.nil? then "When you save, the lesson link shows the new price."
     else "When you save, #{first_name(lesson.payer.name)} is told#{' and pays it by card' if cents.positive?}."
     end
-    [ now, was, after ].compact.join(" ")
+    "#{distance_charge_now(lesson, cents, a_lesson)} #{after}"
+  end
+
+  def self.distance_charge_now(lesson, cents, a_lesson = nil)
+    now = cents.zero? ? "There is no distance charge any more." : "This place has a #{money(cents)} distance charge#{a_lesson}."
+    was = "It was #{money(lesson.surcharge_cents)}#{a_lesson}." if lesson.surcharge_cents.positive?
+    [ now, was ].compact.join(" ")
+  end
+  private_class_method :distance_charge_now
+
+  # Whether anyone else pays the new place's charge, when somebody's card was charged for the lesson link already
+  # (Lessons::EditDetails#charge_choice): the switch's label, the line above it, and the one under it while it is on and
+  # off. keeps_cents: what the one who paid pays either way.
+  def self.distance_charge_choice(lesson, cents, keeps_cents:)
+    was_cents = lesson.price_cents + lesson.surcharge_cents
+    stays = "the distance charge stays #{money(lesson.surcharge_cents)}"
+    { label: "Charge #{money(cents)} for the distance",
+      line: distance_charge_now(lesson, cents),
+      on_line: "Someone's card was already charged for this lesson, so they keep their price of #{money(keeps_cents)}. " \
+               "Anyone else who accepts pays #{money(lesson.price_cents + cents)}.",
+      off_line: if keeps_cents != was_cents then "Someone's card was already charged for this lesson, so they keep their price of #{money(keeps_cents)}. " \
+                                                 "Anyone else who accepts pays #{money(was_cents)}: #{stays}."
+                elsif lesson.surcharge_cents.zero? then "Everyone pays #{money(was_cents)}. There is no travel fee for this lesson."
+                else "Everyone pays #{money(was_cents)}: #{stays}."
+                end }
   end
 
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
@@ -638,10 +667,25 @@ module Copy
   end
 
   # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
-  # HiCoach gives that money back (Lesson.old_app_to_give_back).
-  def self.no_show_money(lesson)
-    lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
+  # HiCoach gives that money back (Lesson.old_app_money_back).
+  def self.no_show_money(lesson) = lesson.paid_in_old_app ? old_app_money_back : "Nothing is charged."
+
+  # In place of "Nothing is charged." what names the lesson, where there are more than one.
+  def self.old_app_money_back(what = "It") = "#{what} was paid for in the old app, so HiCoach gives the money back."
+
+  # The same for the coach.
+  def self.old_app_money_back_to(payer) = "HiCoach gives #{payer} back what was paid for it in the old app."
+
+  # The same where several lessons are cancelled at once: "HiCoach gives Lisa back what was paid in the old app for Fri 18 Dec."
+  def self.old_app_money_back_for(payer, lessons)
+    "HiCoach gives #{payer} back what was paid in the old app for #{lessons.map { day(_1.starts_at) }.to_sentence}."
   end
+
+  # Then what is said of the rest of them.
+  def self.others_not_charged(payer, count) = "#{payer} isn't charged for the other #{count == 1 ? 'lesson' : "#{count} lessons"}"
+
+  # Before a holiday that cancels such a lesson is set: taking the holiday away doesn't bring it back (Lesson#old_app_money_back?).
+  OLD_APP_STAYS_CANCELLED = "The lesson stays cancelled, even if the holiday is removed.".freeze
 
   # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
   # nothing is charged." (Lessons::Payment#late_free_code).
@@ -675,13 +719,36 @@ module Copy
     rest.zero? ? "#{hours}-hour" : "#{minutes}-minute"
   end
 
-  # The same package pressed again within minutes of paying for it (Packages::Buy::AGAIN_AFTER). The time to press again is
-  # the next whole minute, so it is never a few seconds too early. credit_left: lessons booked already can take all of it.
-  def self.package_just_bought(paid_at, again_at:, credit_left:)
-    where = credit_left ? "the credit is in your account" : "lessons you have booked use all of its credit"
-    "You have it already: you bought this package at #{time(paid_at)}, and #{where}. Nothing more is taken. " \
-      "If you want it a second time, press again from #{time(again_at + 1.minute)}."
+  # Asked when they press Pay for a package they paid for, or that renewed, minutes ago (Packages::Buy.just_paid). left: what
+  # they have of it in all, in minutes; lessons booked already can take all of it.
+  def self.package_just_bought(paid, left:)
+    how = paid.renewed_from_id ? "This package just renewed by itself" : "You just bought this package"
+    credit = left.positive? ? "you have #{duration(left)} of it left" : lessons_use_all(paid)
+    "#{how}, at #{time(paid.paid_at)}, and #{credit}. Are you sure you want to buy another? Nothing has been taken."
   end
+
+  # "You still have 7 h of this package. It expires on 8 Dec 2027.", or "1 h of it expires on 1 Oct." when only part of it
+  # expires first. left: Credits.package_balance.
+  def self.package_left(left, now:)
+    part = "#{duration(left.expiring_minutes)} of it" if left.expiring_minutes < left.minutes
+    "You still have #{duration(left.minutes)} of this package. #{part || 'It'} expires on #{Credits.expiry_day(left.expires_on, now)}."
+  end
+
+  # Said when they pay for it again all the same, before anything is taken (Packages::Buy::HAVE_SOME).
+  def self.package_have_some(left, now:) = "#{package_left(left, now: now)} Nothing has been taken."
+
+  # The same question from a page opened before they paid, when lessons use all of that credit. paid: the newest purchase.
+  def self.package_all_booked(paid, now:) = "#{package_booked_up(paid, now: now)} Nothing has been taken."
+
+  # That, as the package's page says it.
+  def self.package_booked_up(paid, now:)
+    how = paid.renewed_from_id ? "This package renewed by itself" : "You bought this package"
+    at = paid.paid_at.in_time_zone
+    "#{how} #{"on #{day(at)} " unless at.to_date == now.in_time_zone.to_date}at #{time(at)}, and #{lessons_use_all(paid)}."
+  end
+
+  # Of a package with none left: lessons hold all of it, booked, or asked for while the coach hasn't answered.
+  def self.lessons_use_all(paid) = "lessons you have booked#{" or asked for" if paid.credit_batch&.waiting_for_coach?} use all of its credit"
 
   # "9:20 am", Singapore time.
   def self.time(time)

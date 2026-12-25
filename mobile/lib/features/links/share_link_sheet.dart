@@ -69,7 +69,7 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
             const SheetGrabber(),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 share.heading,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
@@ -121,11 +121,16 @@ class _ShareLinkSheetState extends ConsumerState<ShareLinkSheet> {
                   onTap: () =>
                       open(ShareLinks.mail(share.heading, share.message)),
                 ),
-                _ShareTarget(
-                  icon: Symbols.ios_share_rounded,
-                  label: 'More',
-                  onTap: () =>
-                      sharing.share(share.message, subject: share.heading),
+                Builder(
+                  builder: (button) => _ShareTarget(
+                    icon: Symbols.ios_share_rounded,
+                    label: 'More',
+                    onTap: () => sharing.share(
+                      share.message,
+                      origin: placeOf(button),
+                      subject: share.heading,
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -1,7 +1,9 @@
 module Payments
   # Cards that don't transfer (spec, "Cards that don't transfer", Decided): a student moved from the old
   # app whose card didn't move, or who has no Airwallex customer at all (Joshua, 21 Dec 2026), has no
-  # card when a lesson's hold falls due. However long after the move that is (Joshua, M133; it was 2 weeks):
+  # card when a lesson's hold falls due. However long after the move that is (Joshua, M133; it was 2 weeks), and the same
+  # for somebody who joined here and has no card left (Joshua, M133's second part), whose lesson is cancelled
+  # without one just as well:
   #
   # - The lesson isn't cancelled at once: CardHoldsJob already waits for the hold's deadline when there
   #   is no card, and cancels it then (24 hours before, or when free cancellation ends if earlier).
@@ -11,18 +13,22 @@ module Payments
   #   each person, which lists every lesson of theirs that needs the card (remind).
   # - The coach sees "card missing" on the lesson (missing_ids).
   #
-  # A lesson that came over as booked and starts within 24 hours of the import, so already past its hold's
-  # deadline, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that
-  # lesson"; paid_at_once). Its payer is asked to pay at once (ask). A missing card, a declined one, an approval the
-  # bank wants or Airwallex being down never cancels it, and what isn't paid when it ends, or when it is cancelled
-  # late, is owed (Payments::Unpaid). It is read from what the import wrote, never from who was told. One moved in
-  # v2 to later than those 24 hours, a week v2 made and a request accepted later keep the rule above.
+  # A lesson that came over as booked and starts within 48 hours of the import, so past its hold's deadline already or
+  # within a day, perhaps at night, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point
+  # in time for that lesson", for the first 24 hours; M116 for the second; paid_at_once). Its payer is asked to pay at
+  # once (ask). A missing card, a declined one, an approval the bank wants or Airwallex being down never cancels it, and
+  # what isn't paid when it ends, or when it is cancelled late, is owed (Payments::Unpaid). It is read from what the
+  # import wrote, never from who was told. One moved in v2 to later than those 48 hours, a week v2 made and a request
+  # accepted later keep the rule above.
   #
   # A card that did move, and that its bank says no to in the 2 weeks after the move, gets the same (Joshua, M122): the
-  # lesson stays until its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for another at once and then
-  # daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold, counts_as_declined?). CardHoldsJob
-  # tries the card again once a day, in case what was wrong was HiCoach's to put right or the money is there now. A place
-  # in a class keeps its own rule: no class came from the old app.
+  # lesson stays until its hold's deadline, whichever card is declined for it meanwhile, and its payer is asked for
+  # another at once and then daily (moved_card_failed?). So does one that Airwallex itself won't take (PlaceHold,
+  # counts_as_declined?). CardHoldsJob tries the card again once a day, in case what was wrong was HiCoach's to put
+  # right or the money is there now. A place in a class keeps its own rule there: a declined card gives it up at once.
+  #
+  # A place in a class whose payer has no card is asked about in the same notice (places; Joshua, M133's
+  # second part for a class): it is given up at its deadline without one (ClassPaymentsJob).
   #
   # Those 2 weeks, for a declined card alone, count from the first row the import wrote (V1Import.minimum(:created_at)).
   # Adding a card stops both the next run: the hold is placed
@@ -31,6 +37,7 @@ module Payments
     KIND = "lesson_card_missing".freeze
     DAYS = 14
     REMIND_HOUR = 10
+    PAID_AT_ONCE_HOURS = 48
 
     def self.ends_at
       first = V1Import.minimum(:created_at)
@@ -42,11 +49,8 @@ module Payments
       ends.present? && now < ends
     end
 
-    def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
-
-    # Whether the lesson's payer is asked for a card: they were moved and have none, or have none for a lesson that staff
-    # made longer than its credit.
-    def self.waits_for_card?(lesson) = PlaceHold.card_for(lesson.payer).nil? && (lesson.payer.moved_from_v1? || !MadeLonger.at(lesson).nil?)
+    # Whether the lesson's payer is asked for a card: they have none, and the lesson is cancelled for it (not PlaceHold.left_alone?).
+    def self.waits_for_card?(lesson) = PlaceHold.card_for(lesson.payer).nil? && !PlaceHold.left_alone?(lesson)
 
     # Whether a card that came over from the old app was declined for this lesson in the 2 weeks.
     def self.moved_card_failed?(lesson)
@@ -58,8 +62,8 @@ module Payments
     # Whether a card came over from the old app, and it is still the 2 weeks.
     def self.moved_card?(card, now) = on?(now) && V1Import.exists?(v2_table: "payment_cards", v2_id: card.id)
 
-    # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks a moved
-    # person about each once its hold is due. One that credit pays for in full isn't here.
+    # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks
+    # about each once its hold is due. One that credit pays for in full isn't here.
     # shortcut: every booked lesson is read, fine for the night of the move; don't use it for a page.
     def self.without_card(now)
       cards = Hash.new { |known, payer| known[payer] = PlaceHold.card_for(payer) }
@@ -67,24 +71,36 @@ module Payments
             .select { cards[_1.payer].nil? && Lessons::Payment.new(_1, now: now).card_cents.positive? }
     end
 
-    # The lessons that came over as booked, starting within 24 hours of the import, and still start within them.
+    # The lessons that came over as booked, starting within PAID_AT_ONCE_HOURS of the import, and still start within them.
     def self.paid_at_once
       Lesson.where("EXISTS (SELECT 1 FROM v1_imports WHERE v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id " \
-                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '24 hours' " \
-                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '24 hours')")
+                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours' " \
+                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours')")
     end
 
     # Whether the lesson goes ahead so: one of those, or one that staff made longer too late to ask for a card first.
-    def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id) || MadeLonger.late?(lesson)
+    # Asked too of a lesson as it would be at another time, never saved (Student::CardFirst), so its start is read from it.
+    def self.paid_at_once?(lesson)
+      V1Import.where(v2_table: "lessons", v2_id: lesson.id, created_at: (lesson.starts_at - PAID_AT_ONCE_HOURS.hours)..)
+              .where("booked_for BETWEEN created_at AND created_at + INTERVAL '#{PAID_AT_ONCE_HOURS} hours'").exists? || MadeLonger.late?(lesson)
+    end
 
     # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
-    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob).
+    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob). card_ended as in add_by.
     def self.pay_now(lesson, now)
       declined = declined_payment(lesson)
       return unless declined || PlaceHold.card_for(lesson.payer).nil?
 
       { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents,
-        longer: MadeLonger.at(lesson) && true }.compact
+        longer: MadeLonger.at(lesson) && true, card_ended: (true if !declined && lesson.payer.payment_cards.any?) }.compact
+    end
+
+    # The same for a booked lesson of theirs, said on their own pages (Student::LessonPage, CardPage): what a card still
+    # has to pay for a lesson that goes ahead whatever the card does. Nil for any other.
+    def self.goes_ahead_unpaid(lesson, now)
+      return unless lesson.status == "confirmed" && PlaceHold.due?(lesson, now) && paid_at_once?(lesson)
+
+      pay_now(lesson, now) if lesson.card_payments.none?(&:held?)
     end
 
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
@@ -98,6 +114,18 @@ module Payments
         by[:card_ended] = true if lesson.payer.payment_cards.any?
         MadeLonger.at(lesson) ? { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents } : by
       end
+    end
+
+    # The same for every place in a class whose hold is due and whose payer has no card: { place => what add_by gives }.
+    # Not somebody never set up to pay by card: ClassPaymentsJob leaves their place alone.
+    def self.places(now)
+      no_card = User.where.not(airwallex_customer_id: nil).where.not(id: PaymentCard.active.select(:user_id))
+      CardStopped.places_to_hold(no_card, now).includes(:payer).filter_map { |place|
+        by = ClassHold.deadline(place.group_class)
+        next unless ClassHold.due?(place.group_class, now) && by > now && !Identity::Access.refused_now?(place.payer)
+
+        [ place, { add_by: by.in_time_zone.iso8601, card_ended: (true if place.payer.payment_cards.any?) }.compact ]
+      }.to_h
     end
 
     # By when a booked lesson needs the card its payer doesn't have (waits_for_card?): said on their own pages
@@ -121,7 +149,7 @@ module Payments
       card && lesson.card_payments.where(status: "failed", payment_card: card).order(:created_at).first
     end
 
-    # Tells payer about their lessons that need a card (asks: { lesson => pay_now or add_by }), all in one notice: at
+    # Tells payer about their lessons and places that need a card (asks: { lesson => pay_now or add_by }), all in one notice: at
     # once the first time, then on each later day at 10 am. A lesson that comes to need one in between waits for the
     # next of those, unless it is one to pay now or would be cancelled before then or within a day of it. A card that was
     # declined since is said at once too. One at a time for each payer, so that two runs of CardHoldsJob at once tell
@@ -145,9 +173,10 @@ module Payments
       morning && asks.none? { |lesson, ask| (ask[:pay_now] ? lesson.starts_at : Time.zone.parse(ask[:add_by])) <= morning }
     end
 
-    # The lessons a notice asked for a card for.
+    # The lessons and places a notice asked for a card for.
     def self.lesson_ids(notice)
-      notice.data["bookings"]&.filter_map { _1["lesson_id"] } || notice.data["lessons"]&.pluck("id") || [ notice.lesson_id ]
+      asked = notice.data["bookings"] || notice.data["lessons"] || [ { "id" => notice.lesson_id || notice.data["place_id"] } ]
+      asked.filter_map { _1["id"] || _1["lesson_id"] || _1["place_id"] }
     end
 
     def self.daily?(last, now) = now >= next_reminder(last, now)
@@ -163,14 +192,14 @@ module Payments
       last_told.nil? && (ask[:pay_now] || Time.zone.parse(ask[:add_by]) <= next_reminder + 1.day)
     end
 
-    # The notice is kept with the soonest lesson; with several, "lessons" has each one's own ask.
+    # The notice is kept with the soonest lesson or place; with several, "lessons" has each one's own ask.
     def self.tell(payer, asks)
       asks = asks.sort_by { |lesson, _| lesson.starts_at }
-      lesson, ask = asks.first
-      lessons = asks.map { |each, its| { id: each.id, **its } } if asks.many?
-      Notify.record(user: payer, kind: KIND, lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                            coach_name: lesson.coach_profile.user.name, **ask, lessons: lessons }.compact)
+      booking, ask = asks.first
+      lessons = asks.map { |each, its| { (each.is_a?(Lesson) ? :id : :place_id) => each.id, **its } } if asks.many?
+      Notify.about(booking, user: payer, kind: KIND,
+                   data: { starts_at: booking.starts_at.in_time_zone.iso8601, ends_at: booking.ends_at.in_time_zone.iso8601,
+                           coach_name: booking.coach_profile.user.name, **ask, lessons: lessons }.compact)
     end
     private_class_method :remind_if_due, :waits_for_morning?, :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
 
@@ -183,17 +212,17 @@ module Payments
     # The ids among these lessons the coach sees "card missing" on: confirmed and not started, a card pays something for
     # it (credit that came since can pay for all of it), and the payer still has no card and was told about the lesson,
     # or was told about another and will be about this one at the next 10 am.
-    # One query for the reminders; the payers' cards are read per payer.
+    # Not a lesson that lost its hold: it stays on unless the coach calls it off (LostHold).
+    # One query for the reminders; only the lessons of somebody who was told are read further.
     def self.missing_ids(lessons, now:)
       upcoming = lessons.select { _1.status == "confirmed" && _1.starts_at > now && _1.payer_id }
       return Set.new if upcoming.empty?
 
       told = Notification.where(kind: KIND, user_id: upcoming.map(&:payer_id).uniq).select(:user_id, :lesson_id, :data).group_by(&:user_id)
-      no_card = Hash.new { |known, payer| known[payer] = no_card?(payer) }
       upcoming.select do |lesson|
         notices = told[lesson.payer_id] or next
-        no_card[lesson.payer] && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
-          (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now))
+        waits_for_card?(lesson) && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
+          (notices.any? { lesson_ids(_1).include?(lesson.id) } || PlaceHold.due?(lesson, now)) && LostHold.payment_for(lesson).nil?
       end.to_set(&:id)
     end
   end

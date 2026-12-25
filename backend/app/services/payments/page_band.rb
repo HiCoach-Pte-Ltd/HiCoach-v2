@@ -31,6 +31,14 @@ module Payments
     def nothing_line = "#{gone_line} There is nothing to approve for this #{noun}.".strip
     def gone_line = nil
 
+    # The same while staff have stopped the cards (Paused): starting it would be refused.
+    # Recommended: Claude's choice, 24 Dec 2026.
+    CLOSED = "It can't be approved while HiCoach is closed.".freeze
+    def closed_line = "HiCoach is closed for a short while. This payment can't be made until it is open again."
+    # Whether the page has the payment and its button; else it has instead_line.
+    def offered? = !reason.nil? && !Paused.stops_paying?(@user)
+    def instead_line = reason ? closed_line : nothing_line
+
     # Under the button: SAFE, and on the test site that only test cards work.
     def self.safe_line = "#{SAFE}#{' This test site only takes test cards.' if Payments.gateway.env == 'sandbox'}"
     def safe_line = PageBand.safe_line

@@ -239,7 +239,7 @@ void main() {
       'question': 'Book this lesson as confirmed?',
       'lines': ['Only do this if Lisa has agreed to it.'],
       'heading': 'Send a lesson or book it as confirmed',
-      'price_note': 'Lisa sees the price before confirming.',
+      'price_note': 'Lisa sees the price before accepting.',
     };
 
     /// New lesson over Home, filled in for Chloe; [answer] answers the post.

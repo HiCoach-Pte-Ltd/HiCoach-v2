@@ -76,6 +76,7 @@ class ParentQuestion {
   const ParentQuestion({
     required this.title,
     required this.lines,
+    required this.email,
     required this.newPassword,
     required this.tick,
     required this.helpLine,
@@ -88,7 +89,8 @@ class ParentQuestion {
     return ParentQuestion(
       title: json['title'] as String,
       lines: (json['lines'] as List).cast<String>(),
-      newPassword: json['new_password'] as String?,
+      email: json['email'] as String,
+      newPassword: json['new_password'] as String,
       tick: json['tick'] as String,
       helpLine: help['line'] as String,
       helpLabel: help['label'] as String,
@@ -99,8 +101,11 @@ class ParentQuestion {
   final String title;
   final List<String> lines;
 
-  /// Under the new password; null for a login that has no password.
-  final String? newPassword;
+  /// Under the parent's email.
+  final String email;
+
+  /// Under the new password.
+  final String newPassword;
 
   /// Beside the box to tick.
   final String tick;
@@ -622,17 +627,48 @@ class SessionController extends Notifier<SessionState> {
     await _changed(answer);
   }
 
+  /// Asks for a code to a parent's own [email], before they take over the
+  /// login ([takeOverAsParent]). Throws [ApiError] (`invalid_email`,
+  /// `email_off`, `too_many_tries`).
+  Future<SignInCodeRules> askForParentCode(String email) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .post(
+          '/api/v1/me/parent/code',
+          body: {'email': email.trim()},
+          asks: true,
+        );
+    return (
+      sentTo: answer['sent_to'] as String,
+      codeDigits: answer['code_digits'] as int,
+      codeLastsMinutes: answer['code_lasts_minutes'] as int,
+    );
+  }
+
   /// A parent, by the name [typed], takes over the login of a student under
   /// 18, having ticked that they are 18 or over ([User.parentQuestion]). The
-  /// API ends every sign-in, so this phone goes to Sign in with its words.
-  /// [password] is the parent's new one, for a login that has a password.
-  /// Throws [ApiError] (`invalid_name`, `invalid_password`).
-  Future<void> takeOverAsParent(String typed, {String? password}) async {
+  /// login gets their [email], shown to be theirs by the [code] sent there,
+  /// and their [password]. The API ends every sign-in, so this phone goes to
+  /// Sign in with its words. Throws [ApiError] (`invalid_name`,
+  /// `invalid_password`, `invalid_code`, `email_taken`, `too_many_tries`). The
+  /// code and the password are never logged.
+  Future<void> takeOverAsParent(
+    String typed, {
+    required String email,
+    required String code,
+    required String password,
+  }) async {
     final answer = await ref
         .read(apiClientProvider)
         .post(
           '/api/v1/me/parent',
-          body: {'name': typed.trim(), 'adult': true, 'password': ?password},
+          body: {
+            'email': email,
+            'code': code,
+            'name': typed.trim(),
+            'adult': true,
+            'password': password,
+          },
         );
     if (answer['notice'] case final String notice) return closed(notice);
     await _changed(answer);
@@ -670,8 +706,8 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// Deletes the login and screens kept for no signal, the words of a class
-  /// not made yet and hours not saved, so the next person on this phone never
-  /// sees them.
+  /// not made yet, hours not saved, the page a photo was being picked on, a link that
+  /// waited and the area Find a coach was set to, so the next person on this phone never sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
       ref.read(lastLoginStoreProvider),
@@ -680,6 +716,9 @@ class SessionController extends Notifier<SessionState> {
       ref.read(lastStudentHomeStoreProvider),
       ref.read(classWordsStoreProvider),
       ref.read(changedHoursStoreProvider),
+      ref.read(pickingStoreProvider),
+      ref.read(waitingLinkStoreProvider),
+      ref.read(lastAreaStoreProvider),
     ]) {
       try {
         await store.clear();

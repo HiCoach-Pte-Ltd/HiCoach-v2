@@ -17,6 +17,7 @@
 #
 # The other side is told in the app only, once for each lesson and once for each weekly lesson
 # (lesson_cancelled_account_off), and by the class notices there are (class_left, class_cancelled).
+# A coach's students are told, on the phone too, of a package that won't renew (package_renewal_off).
 # Someone whose card was charged early for a lesson link they hadn't accepted yet is told that it is credit now
 # (link_money_back), on the phone too.
 # Switching on again brings nothing back.
@@ -345,7 +346,9 @@ module SwitchedOff
                coach_name: about.coach_profile.user.name,
                lessons: lessons.map { { starts_at: _1.starts_at.in_time_zone.iso8601, ends_at: _1.ends_at.in_time_zone.iso8601 } } }
       theirs, others = paid.partition { _1.payer_id == about.payer_id }
-      line = theirs.select { series && _1.reload.status == "credited" }.map { Payments::TakenEarly.came_back_line(_1) }.join(" ").presence
+      line = theirs.select { series && _1.reload.status == "credited" }.map { Payments::TakenEarly.came_back_line(_1) }
+      line += lessons.select { series && _1.old_app_money_back? }.map { Copy.old_app_money_back("The lesson on #{Copy.day(_1.starts_at)}") }
+      line = line.join(" ").presence
       [ about.coach_profile.user, about.payer ].compact.uniq.reject { Identity::Access.refused?(_1) }.each do |user|
         Notify.record(user: user, kind: NOTICE, lesson: (lessons.first unless series), series: series,
                       data: { **data, line: (line if user == about.payer) }.compact)
@@ -393,12 +396,25 @@ module SwitchedOff
       GroupClasses::PayMonth.release(month.intent_id) if stopped
     end
 
-    # One statement, so the accounts are read as it runs: a package of one that is on again keeps renewing.
+    # The accounts are read as the packages are locked: a package of one that is on again keeps renewing.
     def stop_renewing
       shut = Identity::Access.shut.select(:id)
       packages = @booked.renewing
-      packages.where(payer_id: shut).or(packages.where(coach_profile_id: CoachProfile.where(user_id: shut).select(:id)))
-              .update_all(auto_renew: false, updated_at: @now)
+      packages = packages.where(payer_id: shut).or(packages.where(coach_profile_id: CoachProfile.where(user_id: shut).select(:id)))
+      stopped = PackagePurchase.transaction do
+        packages.lock.pluck(:id).tap { |ids| PackagePurchase.where(id: ids).update_all(auto_renew: false, updated_at: @now) }
+      end
+      PackagePurchase.where(id: stopped).includes(:package, :credit_batch, :card_disputes, :payer, :sport, coach_profile: :user).find_each do |purchase|
+        one(purchase) { tell_not_renewing(purchase) }
+      end
+    end
+
+    # Only of one that would have renewed. The words don't say that the coach's account was switched off.
+    def tell_not_renewing(purchase)
+      return if Identity::Access.refused?(purchase.payer) || !Packages::Renew.switchable?(purchase, now: @now)
+
+      Notify.record(user: purchase.payer, kind: "package_renewal_off",
+                    data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours, sport_name: purchase.sport.name })
     end
 
     def tell_left(place)
@@ -445,9 +461,8 @@ module SwitchedOff
               Payments::Charge.still_to_charge(payer: user, now: now)
     # Money taken early pays for its lesson with the account off too, within minutes (Payments::Charge#keep).
     lessons.reject! { Payments::TakenEarly.waiting(_1) }
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(group_class: :accepted_no_shows)
-                            .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
-                            .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
+    places = class_places_to_charge(now).where(payer: user).includes(:no_show_report, :disagreement, group_class: :accepted_no_shows)
+                            .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge || (_1.group_class.settled_at.nil? && GroupClasses::WasHeld.unknown?(_1.group_class)) }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
         cents: Lessons::Payment.new(lesson, now: now, credit: (yield lesson if block_given?)).card_cents, lesson: lesson, subject: lesson }
@@ -463,11 +478,18 @@ module SwitchedOff
     return User.none unless Payments.on?
 
     theirs = { payer_id: users.select(:id) }
-    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
     users.where(id: Lesson.where(status: "confirmed", ends_at: ..now, **theirs).select(:payer_id))
          .or(users.where(id: Payments::Charge.cancellations_owed.where(**theirs).select(:payer_id)))
-         .or(users.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id), **theirs).select(:payer_id)))
+         .or(users.where(id: class_places_to_charge(now).where(**theirs).select(:payer_id)))
   end
+
+  # Places of classes that ended and aren't settled, and those HiCoach decided since are charged after all.
+  def self.class_places_to_charge(now)
+    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
+    GroupClassPlace.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id)).select(:id))
+                   .or(GroupClassPlace.where(id: GroupClassPlace.to_charge_after_all.select(:id)))
+  end
+  private_class_method :class_places_to_charge
 
   # Staff named to approve payouts have HiCoach pay the coach now for something not_charged lists: a
   # lesson taught, a late cancellation or a place in a group class (Recommended: Claude's choice,

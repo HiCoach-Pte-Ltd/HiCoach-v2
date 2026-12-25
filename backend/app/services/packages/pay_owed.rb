@@ -10,7 +10,8 @@ module Packages
   #   it. When nothing is left to pay, the UnpaidCharge is kept as paid to "credit" (a money record),
   #   the lesson reads as paid with credit, and a bank approval still open for it is let go.
   # - Not touched: lessons with another coach or in another sport, places in group classes (credit
-  #   doesn't pay for them), and lessons HiCoach has already paid the coach for (covered), whose
+  #   doesn't pay for them), a lesson HiCoach let part of go (Disagreements::GiveBack: its minutes would take more
+  #   credit than is owed), and lessons HiCoach has already paid the coach for (covered), whose
   #   money is HiCoach's. A lesson whose late card payment is already held is left to the card
   #   (Recommended: Claude's choice, 16 Dec 2026): CardChargesJob takes it within 5 minutes.
   module PayOwed
@@ -18,7 +19,7 @@ module Packages
     def self.call(purchase, now:)
       batch = purchase.credit_batch
       charges = UnpaidCharge.owing.where(payer_id: purchase.payer_id, covered_at: nil).joins(:lesson)
-                            .where(lessons: { coach_profile_id: purchase.coach_profile_id, sport_id: purchase.sport_id })
+                            .where(lessons: { coach_profile_id: purchase.coach_profile_id, sport_id: purchase.sport_id, let_go_cents: 0 })
                             .includes(:lesson).order("lessons.starts_at")
       charges.filter_map { pay(_1, batch.reload, now) }
     end
@@ -42,12 +43,7 @@ module Packages
         minutes = [ unpaid_minutes, batch.left_minutes ].min
         next unless minutes.positive?
 
-        use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
-        lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
-        Credits::Settle.keep_what_is_left(lesson, now: now)
-        Earn.used(use, lesson, now: now)
-        PromoCodes::HicoachPays.lower(lesson, now: now)
-        PromoCodes::Uses.settle(lesson, now: now)
+        use(lesson, batch, minutes, now: now)
         cents = Lessons::Payment.new(lesson, now: now).card_cents
         if cents.zero?
           charge.update!(paid_at: now, paid_to: UnpaidCharge::CREDIT)
@@ -57,6 +53,16 @@ module Packages
         end
         { "starts_at" => lesson.starts_at.iso8601, "minutes" => minutes }
       end
+    end
+
+    # Credit pays these minutes of a lesson that is over, and the coach is paid for them (also Payments::TakenEarly.pay_part).
+    def self.use(lesson, batch, minutes, now:)
+      use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
+      lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
+      Credits::Settle.keep_what_is_left(lesson, now: now)
+      Earn.used(use, lesson, now: now)
+      PromoCodes::HicoachPays.lower(lesson, now: now)
+      PromoCodes::Uses.settle(lesson, now: now)
     end
 
     def self.let_go_approvals(lesson, now)

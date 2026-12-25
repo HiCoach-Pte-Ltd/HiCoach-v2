@@ -17,9 +17,9 @@
 #   one that credit paid for until staff made it longer isn't left alone). A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
-#   "Cards that don't transfer"). Such a payer is told to add a card, at
+#   "Cards that don't transfer"). A payer with no card is told to add one, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
-#   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
+#   that came over as booked for the 48 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once). So is one that staff made longer
 #   than its credit after the deadline (Payments::MadeLonger).
 # - A card that came over from the old app and is declined in the 2 weeks after the move doesn't cancel
@@ -45,12 +45,14 @@
 # - Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals), so
 #   none that was approved is cancelled or let go because the message about it was lost.
 #
-# Places in group classes have their own job (ClassPaymentsJob).
+# Places in group classes have their own job (ClassPaymentsJob). Only a missing card is asked for here, so that one
+# notice names the lessons and the places.
 #
 # When Airwallex can't be reached, a release is left for the next run. A lesson or a hold that fails for another
 # reason is reported and left for the next run, and the rest go on. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
+  include PausesCards
   include KeepsFailures
 
   queue_as :default
@@ -69,7 +71,7 @@ class CardHoldsJob < ApplicationJob
     renew(now)
     place(now)
     forget_settled(now)
-    release(now)
+    let_go(now)
     JobRun.finished!(RUN_NAME, at: Time.current)
   end
 
@@ -148,7 +150,8 @@ class CardHoldsJob < ApplicationJob
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
     end
-    needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
+    all = needs_card.compact.merge(Payments::CardGrace.places(now))
+    all.group_by { |booking, _| booking.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
   # When a lesson with nothing held is cancelled.
@@ -245,7 +248,9 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
-  def release(now)
+  # Also while staff have stopped the cards (PausesCards), and then nothing was asked before it.
+  def let_go(now)
+    @asked ||= Payments::AskApprovals.new(CardPayment.for_lessons, now: now)
     CardPayment.open.for_lessons.includes(:left_over_payment, lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
       # Money Airwallex has taken can't be let go, and staff have it on their list, as in ClassPaymentsJob#release.

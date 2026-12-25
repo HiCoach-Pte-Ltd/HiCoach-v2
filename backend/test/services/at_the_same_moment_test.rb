@@ -109,7 +109,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal [ :done, :done ], as_the_notice_is_written(-> { CardHoldsJob.perform_now })
     assert_equal [ :done, :done ], as_the_notice_is_written(-> { ClassPaymentsJob.perform_now })
     assert_equal({ "lesson_needs_approval" => 1, "class_needs_approval" => 1 }, Notification.where("kind LIKE '%_needs_approval'").group(:kind).count)
-    # She doesn't, so a day before they start she loses both. Ben's place stays.
+    # She doesn't, so a day before they start she loses both. Ben's place stays: the check for too few students counts as done.
+    group_class.update!(night_checked_at: now)
     travel_to t("2027-01-12 14:00")
     assert_books("2027-01-13 16:00")
     assert_equal [ [], [ 6000 ] ], [ @bank.held, @bank.captured.map(&:last) ]
@@ -500,14 +501,14 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     travel 11.minutes
     @bank.captured.clear
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
-    @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now).start[:intent_id]) if yield
+    @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now, **yes_another(@package, @ann)).start[:intent_id]) if yield
     travel 1.minute
     book_for(@ann, "2027-01-07 10:00")
     book_for(@ann, "2027-01-08 10:00")
   end
 
   def renews = -> { Packages::Renew.new(PackagePurchase.find(@first.id), now: now).call }
-  def buys = -> { Packages::Buy.new(PackageLink.find(@link.id), ann, now: now).call }
+  def buys = -> { Packages::Buy.new(PackageLink.find(@link.id), ann, now: now, **yes_another(@package, @ann)).call }
 
   def assert_package_paid_once
     assert_equal [ [ 19_000 ], [], 2 ], [ @bank.captured.map(&:last), @bank.held, PackagePurchase.paid.where(payer: @ann).count ]

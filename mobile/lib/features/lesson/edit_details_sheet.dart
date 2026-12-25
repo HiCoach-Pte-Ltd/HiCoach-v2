@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +14,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../links/link_models.dart';
 import '../places/place_field.dart';
@@ -41,6 +44,38 @@ Future<void> showEditDetails(
     context,
     (_) => EditDetailsSheet(details: details, scope: scope),
   );
+}
+
+/// The answer of `POST /api/v1/coach/lessons/:id/place_charge`.
+class _PlaceCharge {
+  const _PlaceCharge({this.line, this.choice, this.seen});
+
+  factory _PlaceCharge.fromJson(Map<String, dynamic> j) {
+    final choice = jsonOptMap(j, 'choice');
+    return _PlaceCharge(
+      line: jsonOptString(j, 'line'),
+      choice: choice == null
+          ? null
+          : (
+              label: jsonString(choice, 'label'),
+              line: jsonString(choice, 'line'),
+              onLine: jsonString(choice, 'on_line'),
+              offLine: jsonString(choice, 'off_line'),
+            ),
+      seen: jsonOptString(j, 'seen'),
+    );
+  }
+
+  final String? line;
+
+  /// Whether anyone else pays the charge, for the coach to decide: somebody's
+  /// card was already charged for the lesson link.
+  final ({String label, String line, String onLine, String offLine})? choice;
+
+  /// Goes back with the save, so the server can tell whether this still holds.
+  final String? seen;
+
+  String? get shownLine => choice?.line ?? line;
 }
 
 class EditDetailsSheet extends ConsumerStatefulWidget {
@@ -93,10 +128,13 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   String? _error;
 
   /// The place last asked about, and what it does to the distance charge: the
-  /// server's sentence, or why the place can't be saved.
+  /// server's answer, or why the place can't be saved.
   late (String, String?) _asked = (_place.name, _place.placeId);
   bool _asking = false;
-  String? _chargeLine;
+  _PlaceCharge? _charge;
+
+  /// The coach's answer, where [_charge] has a choice.
+  bool _chargeDistance = true;
 
   @override
   void initState() {
@@ -116,10 +154,18 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     final ask = !same && (_place.placeId != null || _place.name.isEmpty);
     setState(() {
       _asking = ask;
-      _chargeLine = null;
+      _charge = null;
+      _chargeDistance = true;
     });
-    if (!ask) return;
-    String? line;
+    if (ask) await _askCharge();
+  }
+
+  /// Without an answer, what was last shown for this place stays.
+  Future<void> _askCharge() async {
+    final now = _asked;
+    final d = widget.details;
+    var charge = _charge;
+    setState(() => _asking = true);
     try {
       final json = await ref
           .read(apiClientProvider)
@@ -131,17 +177,19 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
               'place_id': ?_place.placeId,
             },
           );
-      line = jsonOptString(json, 'line');
+      charge = _PlaceCharge.fromJson(json);
     } on ApiError catch (e) {
       // The server's own reason. Without an answer, saving says what's wrong.
-      if (e.status == 409 || e.status == 422) line = e.message;
+      if (e.status == 409 || e.status == 422) {
+        charge = _PlaceCharge(line: e.message);
+      }
     } on FormatException {
-      line = null;
+      // As without an answer.
     }
     if (!mounted || now != _asked) return;
     setState(() {
       _asking = false;
-      _chargeLine = line;
+      _charge = charge;
     });
   }
 
@@ -192,6 +240,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         _place.placeId != d.place.id;
     final forStudent = _forStudent.text.trim() != _forStudentShown.trim();
     final private = _private.text.trim() != _privateShown.trim();
+    final charge = placeMoved ? _charge : null;
     final body = <String, dynamic>{
       'scope': widget.scope.wire,
       if (_title.text.trim() != _ownTitle) 'title': _title.text.trim(),
@@ -199,12 +248,14 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         ..._place.toJson()
       else if (_place.detailText != (d.place.detail ?? ''))
         'location_detail': _place.detailText,
+      if (charge?.choice != null) 'charge_distance': _chargeDistance,
       if (forStudent) 'note_for_student': _forStudent.text.trim(),
       if (private) 'private_note': _private.text.trim(),
-      if (forStudent || private)
+      if (forStudent || private || charge?.seen != null)
         'shown': {
           if (forStudent) 'note_for_student': _forStudentShown,
           if (private) 'private_note': _privateShown,
+          'place_charge': ?charge?.seen,
         },
       if (_courtBooker != null && _courtBooker != d.courtBooker)
         'court_booker': _courtBooker!.wire,
@@ -243,6 +294,11 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
         container.invalidate(lessonDetailsProvider(d.card.id));
         if (mounted) return _showNotes(notes);
       }
+      // Nothing was saved: somebody accepted the link since, say.
+      if (e.code == 'place_charge_changed') {
+        container.invalidate(lessonDetailsProvider(d.card.id));
+        if (mounted) unawaited(_askCharge());
+      }
       failed(e.message);
     } on FormatException {
       failed(unreadableAnswer);
@@ -268,136 +324,146 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     final c = context.colors;
     final all = widget.scope == SeriesScope.allLater;
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            HiCoachShape.space20,
-            HiCoachShape.space8,
-            HiCoachShape.space20,
-            HiCoachShape.space24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HiCoachShape.space16,
-            children: [
-              const SheetGrabber(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                'Edit details',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            Text(
+              all ? 'This and all future lessons.' : 'This lesson only.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+            HcTextField(
+              label: 'Title',
+              controller: _title,
+              enabled: !_saving,
+              maxLength: 60,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            Text(
+              'Leave it empty for "${widget.details.sportName} lesson".',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+            HcPlaceField(controller: _place, enabled: !_saving),
+            if (_asking || _charge?.shownLine != null)
               Semantics(
-                header: true,
+                liveRegion: true,
                 child: Text(
-                  'Edit details',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
+                  _asking
+                      ? 'Working out the distance charge…'
+                      : _charge!.shownLine!,
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ),
-              Text(
-                all ? 'This and all future lessons.' : 'This lesson only.',
-                style: HiCoachText.label.copyWith(color: c.grey),
+            if (_charge?.choice case final choice? when !_asking)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _chargeDistance,
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _chargeDistance = v),
+                title: HcWholeWords(
+                  choice.label,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                subtitle: HcWholeWords(
+                  _chargeDistance ? choice.onLine : choice.offLine,
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
               ),
-              HcTextField(
-                label: 'Title',
-                controller: _title,
-                enabled: !_saving,
-                maxLength: 60,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              Text(
-                'Leave it empty for "${widget.details.sportName} lesson".',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-              HcPlaceField(controller: _place, enabled: !_saving),
-              if (_asking || _chargeLine != null)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _chargeLine ?? 'Working out the distance charge…',
-                    style: HiCoachText.label.copyWith(color: c.grey),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(
+                  'Who books the court',
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+                HcSegmentedControl(
+                  segments: [const HcSegment('You'), HcSegment(_studentLabel)],
+                  selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
+                  onChanged: (i) => setState(
+                    () => _courtBooker = i == 0
+                        ? CourtBooker.coach
+                        : CourtBooker.student,
                   ),
                 ),
+              ],
+            ),
+            HcTextField(
+              // A note carried from the previous lesson is filled in and
+              // becomes this lesson's own only when its text is changed.
+              label: widget.details.notes.forStudentFrom == null
+                  ? 'Note for $_student'
+                  : 'Previous note for $_student',
+              controller: _forStudent,
+              enabled: !_saving,
+              maxLength: 300,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (_forStudentNewer) HcNoteNow(_forStudentShown),
+            HcTextField(
+              label: widget.details.notes.privateFrom == null
+                  ? 'Your private note'
+                  : 'Your previous note',
+              controller: _private,
+              enabled: !_saving,
+              maxLength: 300,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (_privateNewer) HcNoteNow(_privateShown),
+            if (_rateNow != null)
               Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: HiCoachShape.space8,
                 children: [
-                  Text(
-                    'Who books the court',
-                    style: HiCoachText.label.copyWith(color: c.ink),
-                  ),
-                  HcSegmentedControl(
-                    segments: [
-                      const HcSegment('You'),
-                      HcSegment(_studentLabel),
-                    ],
-                    selectedIndex: _courtBooker == CourtBooker.student ? 1 : 0,
-                    onChanged: (i) => setState(
-                      () => _courtBooker = i == 0
-                          ? CourtBooker.coach
-                          : CourtBooker.student,
+                  HcTextField(
+                    label: 'S\$ an hour',
+                    controller: _rate,
+                    enabled: !_saving,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    errorText: _rateError,
+                    onChanged: (_) {
+                      if (_rateError == null) return;
+                      setState(() => _rateError = null);
+                    },
                   ),
+                  if (widget.details.edit?.priceHint case final hint?)
+                    Text(
+                      hint,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
                 ],
               ),
-              HcTextField(
-                // A note carried from the previous lesson is filled in and
-                // becomes this lesson's own only when its text is changed.
-                label: widget.details.notes.forStudentFrom == null
-                    ? 'Note for $_student'
-                    : 'Previous note for $_student',
-                controller: _forStudent,
-                enabled: !_saving,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              if (_forStudentNewer) HcNoteNow(_forStudentShown),
-              HcTextField(
-                label: widget.details.notes.privateFrom == null
-                    ? 'Your private note'
-                    : 'Your previous note',
-                controller: _private,
-                enabled: !_saving,
-                maxLength: 300,
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              if (_privateNewer) HcNoteNow(_privateShown),
-              if (_rateNow != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    HcTextField(
-                      label: 'S\$ an hour',
-                      controller: _rate,
-                      enabled: !_saving,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      errorText: _rateError,
-                      onChanged: (_) {
-                        if (_rateError == null) return;
-                        setState(() => _rateError = null);
-                      },
-                    ),
-                    if (widget.details.edit?.priceHint case final hint?)
-                      Text(
-                        hint,
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                  ],
-                ),
-              if (_error != null) HcRefusal(_error!),
-              FilledButton(
-                onPressed: _saving || _asking ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save'),
-              ),
-              TextButton(
-                onPressed: _saving
-                    ? null
-                    : () => Navigator.of(context).maybePop(),
-                child: const Text('Go back'),
-              ),
-            ],
-          ),
+            if (_error != null) HcRefusal(_error!),
+            FilledButton(
+              onPressed: _saving || _asking ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save'),
+            ),
+            TextButton(
+              onPressed: _saving
+                  ? null
+                  : () => Navigator.of(context).maybePop(),
+              child: const Text('Go back'),
+            ),
+          ],
         ),
       ),
     );

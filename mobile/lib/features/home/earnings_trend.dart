@@ -8,11 +8,13 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// The answer of `GET /api/v1/coach/earnings_trend` (docs/api/README.md),
 /// parsed strictly: a missing key or a wrong type is a [FormatException].
@@ -117,14 +119,20 @@ class TrendPoint {
 String _money(int cents) =>
     cents < 0 ? '−${SgFormat.money(-cents)}' : SgFormat.money(cents);
 
-/// The period picked on Home, kept while the app is open; null until the
-/// coach picks one, so the server's default (12 months) is asked for.
+/// The period picked on Home, kept while the app is open and the same login is
+/// signed in; null until the coach picks one, so the server's default (12
+/// months) is asked for.
 final earningsTrendPeriodProvider =
     NotifierProvider<EarningsTrendPeriod, String?>(EarningsTrendPeriod.new);
 
 class EarningsTrendPeriod extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+    );
+    return null;
+  }
 
   void pick(String period) => state = period;
 }
@@ -276,7 +284,7 @@ class _TrendBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (t.totalLine != null)
-                Text(
+                HcWholeWords(
                   t.totalLine!,
                   semanticsLabel: SgFormat.spoken(t.totalLine!),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),

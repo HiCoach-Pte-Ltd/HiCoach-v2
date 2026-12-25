@@ -28,6 +28,7 @@ import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/side_by_side.dart';
+import '../../core/widgets/whole_text.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
 import '../packages/send_package_form.dart';
@@ -791,7 +792,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             Text(
               widget.chatId == null
                   ? 'Next, choose where to send it, such as WhatsApp.'
-                  : 'It appears in the chat as a card they confirm from.',
+                  : 'It appears in the chat as a card they can accept.',
               textAlign: TextAlign.center,
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
@@ -853,7 +854,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 });
                 _studentChanged();
               },
-              child: const Text('Change', semanticsLabel: 'Change student'),
+              child: const HcWholeWords(
+                'Change',
+                semanticsLabel: 'Change student',
+              ),
             ),
           ),
           if (_newStudent)
@@ -887,6 +891,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final listLine = found == null
         ? null
         : studentListLine(found: found.length, name: _query.text);
+    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -894,16 +899,25 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (chatId == null)
           // The box's name for a screen reader once something is typed: the
           // example text, read until then, is gone.
+          // A container, so the box stays the same one when the name comes: a
+          // browser would empty it at each letter.
           Semantics(
+            container: true,
             label: _query.text.isEmpty ? null : 'Search your students',
             child: TextField(
               controller: _query,
               onChanged: _onQuery,
-              decoration: const InputDecoration(
-                hintText: 'Search your students',
-                // Whole with large text, on a second line.
+              decoration: InputDecoration(
+                hintText: large ? null : 'Search your students',
+                // Whole with large text, on as many lines as it needs.
+                hint: large
+                    ? HcWholeWords(
+                        'Search your students',
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      )
+                    : null,
                 hintMaxLines: 2,
-                prefixIcon: Icon(Symbols.search_rounded),
+                prefixIcon: const Icon(Symbols.search_rounded),
               ),
             ),
           ),
@@ -1165,9 +1179,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
-              ? 'The student sees the price before they confirm.'
+              ? 'The student sees the price before they accept.'
               : check.confirm?.priceNote ??
-                    '${sentenceCase(_who)} sees the price before confirming.',
+                    '${sentenceCase(_who)} sees the price before accepting.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)
@@ -1229,12 +1243,12 @@ class _ChoiceTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Text(
+                    HcWholeWords(
                       title,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
                     if (subtitle != null)
-                      Text(
+                      HcWholeWords(
                         subtitle!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),

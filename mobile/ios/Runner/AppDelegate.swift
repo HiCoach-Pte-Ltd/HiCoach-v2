@@ -1,11 +1,13 @@
 import EventKit
 import Flutter
+import SafariServices
 import UIKit
 import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let phoneCalendar = PhoneCalendarChannel()
+  private var webPages: FlutterMethodChannel?
 
   override func application(
     _ application: UIApplication,
@@ -22,6 +24,22 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     phoneCalendar.listen(on: engineBridge.applicationRegistrar.messenger())
+    listenForWebPages(on: engineBridge.applicationRegistrar.messenger())
+  }
+
+  /// forgetWebPages (lib/core/sharing/sharing.dart) signs hicoach.app's pages in Safari's view inside the app
+  /// out, once a login has left the iPhone. iOS 15 has nothing for it: there they stay signed in. The channel
+  /// has the name it has on Android (MainActivity.kt).
+  private func listenForWebPages(on messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "com.app.hiCoach/alarm", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "forgetWebPages" else { return result(FlutterMethodNotImplemented) }
+      if #available(iOS 16.0, *) {
+        SFSafariViewController.DataStore.default.clearWebsiteData(completionHandler: nil)
+      }
+      result(nil)
+    }
+    webPages = channel
   }
 }
 
@@ -33,8 +51,8 @@ import UserNotifications
 ///   ask                    iOS's question for full access, then access
 ///   calendars              [{id, title, default, hicoach}]
 ///   events                 {calendars, from, to}: the chosen calendars' events,
-///                          [{calendar, starts_at, ends_at, all_day, free,
-///                          declined, cancelled}]; never a title, place or note
+///                          [{calendar, starts_at, ends_at, all_day, free, busy,
+///                          out_of_office, declined, cancelled}]; never a title, place or note
 ///   findHiCoachCalendar    {make}: whether there is a HiCoach calendar (made
 ///                          first, with make)
 ///   hicoachEvents          {from, to}: the events of the HiCoach calendar
@@ -177,6 +195,9 @@ final class PhoneCalendarChannel {
         "ends_at": Self.ms(event.endDate),
         "all_day": event.isAllDay,
         "free": event.availability == .free,
+        // Not the same as "not free": some calendars can mark neither (.notSupported).
+        "busy": event.availability == .busy,
+        "out_of_office": event.availability == .unavailable,
         "declined": (event.attendees ?? []).contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }),
         "cancelled": event.status == .canceled,
       ]

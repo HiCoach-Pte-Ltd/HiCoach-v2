@@ -197,6 +197,15 @@ module Packages
       @fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "insufficient balance")
       CardRefundsJob.perform_now
       assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
+
+      Payments::SendRefund.again!(refund, by: nina)
+      send_refunds
+      @fake.refund_becomes(refund.reload.airwallex_id, "SETTLED")
+      CardRefundsJob.perform_now
+      notice = Notification.where(kind: "refund_sent").sole
+      assert_equal [ "done", sarah, "Refund sent",
+                     "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel was sent back to the card you paid with after all. It can take a few days to show.",
+                     "/my/packages" ], [ refund.reload.status, notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
     end
 
     # --- Her bank has the payment, or asks about it ---
@@ -273,7 +282,7 @@ module Packages
       assert_equal [ "Your bank gave you back the S$955 you paid, so the #{MONEY} isn't sent as well." ], heard.drop(1)
 
       later
-      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "The bank paid all of it.", by: nina, now: Time.current)
+      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "The bank paid all of it.", hicoach_paid_cents: 0, by: nina, now: Time.current)
       assert_equal [ 2, [] ], [ heard.size, sent ]
       # The bank gave S$955, of which Sarah owes the 3 hours she used: S$640.59 and HiCoach's fee are what is left.
       assert_equal 95_500 - 64_059 - 3_988, UnpaidCharge.find_by!(package_purchase: purchase).amount_cents
@@ -413,7 +422,7 @@ module Packages
       later
       bank(purchase, "RFI", "EXPIRED")
       assert_equal 1, heard.size
-      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Refunded in Airwallex's web app.", by: nina, now: Time.current)
+      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Refunded in Airwallex's web app.", hicoach_paid_cents: refunds(purchase).sole.amount_cents, by: nina, now: Time.current)
       assert_equal [ "#{MONEY} was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}." ], heard.drop(1)
       assert_empty sent
     end
@@ -432,7 +441,7 @@ module Packages
       later
       bank(purchase, "RFI", "EXPIRED")
       refund = refunds(purchase).sole
-      settle = -> { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow.", by: nina, now: Time.current) }
+      settle = -> { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow.", hicoach_paid_cents: refund.amount_cents, by: nina, now: Time.current) }
       @fake.stub(:find_refund, ->(*) { raise Payments::Unavailable, "down" }) { assert_raises(Admin::Refused, &settle) }
       assert_equal 2, heard.size, "nothing was marked, so nothing is told"
       assert_match(/\AAirwallex made this refund after all/, assert_raises(Admin::Refused, &settle).message)
@@ -446,7 +455,7 @@ module Packages
       assert_empty sent
       assert_equal [ "S$640.59 is due to you: what that credit was worth, without HiCoach's fee. Your bank gave you S$200 of this payment back, " \
                      "so HiCoach first checks what is still due to you. We tell you then." ], heard.map { _1.split("can't be used. ").last }
-      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Sent S$440.59 by PayNow.", by: nina, now: later { Time.current })
+      Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Sent S$440.59 by PayNow.", hicoach_paid_cents: 44_059, by: nina, now: later { Time.current })
       assert_equal 2, told(sarah).count
     end
 
@@ -509,7 +518,7 @@ module Packages
       assert_equal [ TOO_LATE, [] ], [ PaidBackMailer.paid_back(told(sarah).to_a).text_part.body.to_s.squish[/You paid.*?We tell you then\./], not_sent ]
 
       later
-      Payments::SendRefund.by_hand!(refund, note: "Sent by bank transfer.", by: nina, now: Time.current)
+      Payments::SendRefund.by_hand!(refund, note: "Sent by bank transfer.", hicoach_paid_cents: refund.amount_cents, by: nina, now: Time.current)
       assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}." ],
                    heard.drop(1)
     end
@@ -699,6 +708,34 @@ module Packages
       assert_predicate purchase, :settled?
       assert_equal [ 180, 40_216 ], told(sarah).sole.data.values_at("minutes", "amount_cents")
       assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
+    end
+
+    # What the notice of a lesson HiCoach cancelled says of its credit, as it was sent, and what the lesson's page says now.
+    def said_of_credit(lesson)
+      notice = Notification.where(user: sarah, kind: "lesson_cancelled_account_off", lesson: lesson).sole
+      [ Push::Words.new(notice).message.body, Student::LessonPage.new(lesson.reload, sarah, now: Time.current).intro ].map { _1[/Your 1 h of credit.*/] }
+    end
+
+    # Beside "S$134.05 goes back to your card" the lesson mustn't say that its credit is lost.
+    test "booked in time and paid back: neither the notice nor the lesson's page says that the hour doesn't come back" do
+      three_hours
+      lesson = book("2026-12-14 13:00")
+      remove
+      assert_equal [ nil, nil ], said_of_credit(lesson)
+      jobs
+      assert_equal [ nil, nil ], said_of_credit(lesson)
+      assert_equal 60, told(sarah).sole.data["minutes"]
+    end
+
+    test "only switched off, the hour is gone and both say so; removed later, the page no longer does" do
+      three_hours
+      lesson = book("2026-12-14 13:00")
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Asked", by: nina, now: now)
+      gone = "Your 1 h of credit for the lesson doesn't come back: it expired on 30 Nov."
+      assert_equal [ gone, gone ], said_of_credit(lesson)
+      remove(daniel.reload, at: now + 1.day)
+      assert_equal [ gone, nil ], said_of_credit(lesson)
     end
 
     test "the same, Paid upfront: it comes off the wallet, and HiCoach pays what the wallet doesn't have" do

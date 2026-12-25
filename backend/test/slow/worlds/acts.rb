@@ -4,9 +4,9 @@ module Acts
   A_DAY = {
     book: 26, book_weekly: 1.6, lesson_link: 3, book_confirmed: 2, buy_package: 4, cancel: 5, cancel_late: 3, coach_cancel: 3, move: 6, propose: 3,
     student_weather: 2, coach_weather: 2, no_show: 1.5, student_no_show: 1.5, waive: 2, disagree: 2.5, coach_disagree: 0.8, new_card: 2.5, pay_owed: 6, approve: 14,
-    make_class: 1.0, join_class: 7, join_line: 3, leave_class: 1.5, class_weather: 0.4, class_cancel: 0.25, class_no_show: 0.4, end_series: 0.4,
-    coach_holiday: (ENV["BACK"] ? 0.6 : 0.12), student_holiday: 0.6, change_holiday: (ENV["BACK"] ? 1.5 : 0.25), skip_week: 0.4, make_up: 0.5, withdraw: 2.0, staff_length: 1.2, staff_move: 0.6, edit_place: 0.6,
-    price_change: 0.12, auto_renew: 0.8, card_trouble: 1.0, card_fine: 2.0, card_asks: 0.8, hold_lapses: 1.5, dispute: 0.5, dispute_moves: 1.2, decide: 3,
+    make_class: 1.0, join_class: 7, join_line: 3, leave_class: 1.5, class_weather: 0.4, class_rain: 1.0, class_cancel: 0.25, class_no_show: 0.4, class_disagree: 1.0, end_series: 0.4,
+    coach_holiday: (ENV["BACK"] ? 0.6 : 0.12), student_holiday: 0.6, change_holiday: (ENV["BACK"] ? 1.5 : 0.25), skip_week: 0.4, make_up: 0.5, withdraw: 2.0, staff_length: 1.2, staff_move: 0.6, edit_place: 0.6, lower_price: 1.5,
+    price_change: 0.12, auto_renew: 0.8, card_trouble: 1.0, card_fine: 2.0, card_asks: 0.8, hold_lapses: 1.5, dispute: 0.5, dispute_moves: 1.2, record_refund: 1.5, decide: 3,
     unpaid_buttons: 0.6, left_over: 0.4, refund_again: 0.8, switch_off: 0.06, switch_on: 0.08, close_student: 0.05, take_back: 1.0, report_back: 0.3,
     hold_payout: 0.15, change_fee: 0.01, twice: 5, extend_credit: 0.1, bank_moves: 0.1
   }.freeze
@@ -14,9 +14,9 @@ module Acts
   # A storm: the same people, with what goes wrong far more often.
   STORM = ENV["STORM"].to_f
   # Not cancelling: with 4 times as much of it hardly a lesson was taught, and none was charged.
-  STORMY = %i[move propose staff_length staff_move edit_place lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves decide disagree coach_disagree
-              student_weather coach_weather no_show student_no_show waive twice refund_again unpaid_buttons pay_owed take_back confirmed_by_credit package_with_code buy_package class_weather class_no_show leave_class join_class join_line auto_renew make_class report_back].freeze
-  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).freeze
+  STORMY = %i[move propose staff_length staff_move edit_place lower_price lapse_soon hold_lapses card_trouble card_fine card_asks approve new_card dispute dispute_moves record_refund decide disagree coach_disagree
+              student_weather coach_weather no_show student_no_show waive twice refund_again unpaid_buttons pay_owed take_back confirmed_by_credit package_with_code buy_package class_weather class_rain class_no_show leave_class join_class join_line auto_renew make_class report_back].freeze
+  DAY = (STORM > 0 ? A_DAY.merge(new_code: 1, lapse_soon: 2, confirmed_by_credit: 1, package_with_code: 1).to_h { |k, v| [ k, STORMY.include?(k) ? v * STORM : %i[book book_weekly lesson_link book_confirmed].include?(k) ? v * 4 : %i[cancel cancel_late coach_cancel].include?(k) ? v * 0.5 : v ] } : A_DAY.merge(new_code: 0.7, lapse_soon: 0.6, confirmed_by_credit: 0.8, package_with_code: 0.6)).merge(ENV["EARLY"] ? { early: 40, early_pay: 40, card_asks: 12, join_class: 14, approve: 3, pay_owed: 1, left_over: 0.1 } : {}).merge(ENV["SILENT"] ? { owed_twice: 25, card_trouble: 14, pay_owed: 1 } : {}).merge(ENV["RAIN"] ? { three_in_a_day: 14, cloudburst: 60, student_weather: 25, coach_weather: 25, card_trouble: 14, lapse_soon: 14, pay_owed: 1.5, unpaid_buttons: 1.5, class_rain: 50, class_no_show: 40, class_disagree: 40, decide: 9, join_class: 60, lower_price: 12, dispute: 6, dispute_moves: 12, record_refund: 8 } : {}).merge(ENV["JOBS_OFF"] ? { make_class: 24, join_class: 40, leave_class: 12, card_stops: 16 } : {}).merge(ENV["CLASSES"] ? { make_class: 30, join_class: 70, class_no_show: 90, class_disagree: 60, decide: 25, dispute: ENV["REFUND_FAILS"] ? 10 : 3, dispute_moves: 6 } : {}).merge(ENV["LINKS"] ? { two_links: 25 } : {}).merge(ENV["YEAR2"] ? { swap_payer: 3, price_change: 1.5, new_code: 1.5, change_fee: 0 } : {}).merge(ENV["REFUND_LATE"] ? { dispute: 14, dispute_moves: 10, settle_refund: 12, decide: 12, disagree: 10, refund_again: 0.3, left_over: 0.1 } : {}).freeze
 
   def do_lapse_soon
     p = someone(CardPayment.where(status: "held").where(lesson_id: Lesson.where(status: "confirmed", starts_at: now..(now + 26.hours)).select(:id)).order(:created_at, :id)) or return
@@ -362,7 +362,7 @@ module Acts
   end
 
   def do_disagree
-    l = chance(0.75) ? someone(recent(46)) : someone(lessons.where(status: "cancelled").where("ends_at > ?", now - 40.hours).joins(:cancellation).where(cancellations: { reason: %w[weather coach] })) or return
+    l = chance(0.75) ? someone(recent(46)) : someone(lessons.where(status: "cancelled").where.not(payer_id: nil).where("ends_at > ?", now - 40.hours).joins(:cancellation).where(cancellations: { reason: %w[weather coach] })) or return
     call(:post, payer_of(l), "student/lessons/#{l.id}/disagreement", { text: "It wasn't a full lesson." })
   end
 
@@ -371,14 +371,59 @@ module Acts
     call(:post, coach_user(coach_of(l)), "coach/lessons/#{l.id}/disagreement", { text: "I was there." })
   end
 
+  # About one place in a class, once the report that the coach didn't come is answered (#937). HiCoach refuses it when the
+  # report was agreed to and the student sends it.
+  def do_class_disagree
+    p = someone(GroupClassPlace.confirmed.joins(:group_class, :no_show_report).where.missing(:disagreement).where(no_show_reports: { status: %w[accepted declined] })
+                               .where("group_classes.ends_at > ?", now - 47.hours).order("group_class_places.created_at", :id)) or return
+    if chance(0.5) then call(:post, coach_user(coach_of(p.group_class)), "coach/group_classes/#{p.group_class_id}/disagreements/#{p.id}", { text: "I was there." })
+    else call(:post, @by_id[p.payer_id], "student/group_classes/#{p.group_class_id}/disagreements/#{p.id}", { text: "It wasn't a full class." })
+    end
+  end
+
   def do_decide
     d = someone(Disagreement.undecided.order(:created_at, :id)) or return
-    choices = @bank.quietly { Disagreements::Decide.choices(d, now: now) }.map(&:last)
+    about = d.subject
+    p = about.card_payments.find_by(status: "charged")
+    return refund_by_hand(d, p) if p && chance(0.25) && !@facts[:by_hand].key?(about.id)
+    return if p && @bank.unrecorded.any? { |_, r| r[:intent_id] == p.intent_id } # staff record an enquiry's refund first
+    # The clock stands still here. What a class didn't cost goes back before staff can decide, never in the same moment (CardRefund#over_class_cost?).
+    return if d.group_class_place_id && p&.card_refunds&.any? { _1.created_at >= now }
+    back = by_hand_cents(about.id)
+    choices = @bank.quietly { Disagreements::Decide.choices(d, now: now, back: Disagreements::GiveBack.for(about, now: now, by_hand_cents: back)) }.map(&:last)
     c = pick(choices)
     c = "charged" if choices.include?("charged") && chance(0.7)
-    staff("decide #{c[/\A[a-z]+/]}") { Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now).call }
-    note("disagreement on #{d.lesson_id}: #{c}")
+    @facts[:nobody_books][d.id] = true if @gone[about.coach_profile.user_id]
+    pays = pick(%w[coach hicoach]) if back.positive?
+    said = Disagreements::ChargeAfterAll.for(about, now: now).send(:as_charged).credit_minutes if c == "charged" && about.is_a?(Lesson) && about.payer_id
+    done = staff("decide #{c[/\A[a-z]+/]}") do
+      Disagreements::Decide.new(d, choice: c, decision: "Looked into it.", by: @staff, now: now, by_hand_cents: back, by_hand_paid_by: pays).call
+      @facts[:by_hand][about.id].merge!(pays: pays, at: now) if pays
+      true
+    end
+    # What staff read before they press is what happens. While the hold is still there, decided within minutes of the report, the
+    # next run takes the credit.
+    if said && done
+      (@facts[:charged_after_all] ||= []) << said
+      has = CreditUse.where(lesson_id: about.id, status: %w[reserved used]).sum(:minutes)
+      wrong!("#{name_of(about)}: \"Charge it after all\" reckoned with #{said} min of credit, and the lesson has #{has}") if has != said && about.card_payments.reload.none?(&:held?)
+    end
+    note("disagreement on #{about.id}#{' (class place)' if d.group_class_place_id}: #{c}")
   end
+
+  # Somebody gives money back in Airwallex's web app because of the report, before staff decide it in HiCoach (M177).
+  def refund_by_hand(d, p)
+    left = @bank.book[p.intent_id].taken - @bank.refunded(p.intent_id)
+    return if left < 2 || p.card_refunds.any?
+    cents = chance(0.4) ? left : (left * 0.5).round
+    known = @bank.refunds.keys
+    @bank.web_refund(p.intent_id, cents)
+    id = (@bank.refunds.keys - known).sole
+    @bank.by_hand << id
+    @facts[:by_hand][d.subject.id] = { id: id, intent: p.intent_id }
+    note("#{cents} of #{p.intent_id} is refunded by hand at Airwallex, for the report about #{d.subject.id}")
+  end
+  def by_hand_cents(id) = @bank.web_refunds[@facts[:by_hand].dig(id, :id)]&.fetch(:amount_cents).to_i
 
   # --- cards ------------------------------------------------------------------------------------------
 
@@ -386,9 +431,18 @@ module Acts
   def do_pay_owed = (u = someone(UnpaidCharge.owing.for_card.order(:created_at, :id))) && (s = @by_id[u.payer_id]) && (fine(s) if chance(0.5); chance(0.5) ? add_card(s) : call(:post, s, "student/card/pay", { shown_cents: owed_shown(s) }))
   def customer(s) = User.where(id: s.id).pick(:airwallex_customer_id)
   def do_card_trouble = (s = pick(live_students)) && (c = customer(s)) && (@bank.declines[c] = "insufficient_funds"; note("#{s.name}'s card is declined from now on"))
+  # Airwallex says that a saved card can't be charged any more. With no card, the lessons it was to pay for are cancelled.
+  def do_card_stops
+    s = pick(live_students) or return
+    card = PaymentCard.active.find_by(user_id: s.id) or return
+    @bank.stop_card(card.consent_id)
+    note("#{s.name}'s card can't be charged any more")
+  end
+
   def do_card_asks = (s = pick(live_students)) && (c = customer(s)) && (@bank.asks[c] = true; note("#{s.name}'s bank asks"))
   # Planted (EARLY): the bank takes a class place's money before the class, HiCoach hears of it, and can't deal with that place
   # until the class is over. Then something is owed although the money is taken. In half of them staff settle the money first.
+  # Half of the places have no such trouble: their money waits for the class to end, and pays for it (M141).
   PLANTED = {}
   module LeftAlone
     def call(...)
@@ -407,7 +461,7 @@ module Acts
     s = @by_id[p.payer_id] or return
     a = call(:post, s, "student/payments/class_places/#{p.group_class_place_id}/setup", note: "EARLY")
     return unless a.ok? && a["session"]
-    PLANTED[p.group_class_place_id] = p.group_class_place.group_class.ends_at
+    PLANTED[p.group_class_place_id] = p.group_class_place.group_class.ends_at if chance(0.5)
     @bank.approve(a["session"]["intent_id"], at_once: true)
     call(:post, s, "student/payments/class_places/#{p.group_class_place_id}", { intent_id: a["session"]["intent_id"] }, note: "EARLY TAKEN")
   end
@@ -514,7 +568,37 @@ module Acts
 
   def do_class_weather
     c = GroupClass.where(status: "open").where("starts_at <= ? AND ends_at > ?", now, now).order(:id).to_a.select { _1.places.confirmed.any? }.then { pick(_1) } or return
-    call(:post, coach_user(coach_of(c)), "coach/group_classes/#{c.id}/weather_report", { stopped_at: iso(stop_time(c)) })
+    at = stop_time(c)
+    @facts[:class_rain][c.id] = at if call(:post, coach_user(coach_of(c)), "coach/group_classes/#{c.id}/weather_report", { stopped_at: iso(at) }).ok?
+  end
+
+  # One student in a class reports the rain (M130), a while before it or during it. The coach's yes is for everybody.
+  def do_class_rain
+    p = someone(GroupClassPlace.confirmed.joins(:group_class).where(group_classes: { status: "open", starts_at: ..now + 90.minutes, ends_at: now + 1.minute.. }).order("group_class_places.created_at", :id)) or return
+    c = p.group_class
+    call(:post, @by_id[p.payer_id], "student/group_classes/#{c.id}/weather", { learner_id: p.learner_id, stopped_at: (iso(stop_time(c)) if c.starts_at <= now) }.compact)
+  end
+
+  # Whether a class was held whose check never ran, because the jobs were off (M164).
+  def say_held
+    GroupClasses::WasHeld.to_ask(now).each do |c|
+      next unless chance(0.2)
+      staff("asks whether a class was held") { GroupClasses::WasHeld.answer(c, held: chance(0.5), by: @staff, now: now) }
+    end
+  end
+
+  def answer_class_rain
+    StudentWeatherReport.answerable.where.not(group_class_place_id: nil).order(:created_at, :id).to_a.each do |r|
+      place = r.group_class_place
+      c = place.group_class
+      if now > r.answer_by
+        next unless r.stopped_at.nil? && chance(0.4)
+        staff("asks the coach about the rain") { Weather::AskTheCoach.answer(place, rained: chance(0.5), by: @staff, now: now) }
+      elsif chance(0.3) && !@gone[coach_of(c).user_id]
+        call(:post, coach_user(coach_of(c)), "coach/group_classes/#{c.id}/student_weather/#{place.id}/#{chance(0.6) ? 'agree' : 'decline'}")
+      end
+      drain
+    end
   end
   def do_class_cancel = (c = someone(open_classes)) && call(:post, coach_user(coach_of(c)), "coach/group_classes/#{c.id}/cancel", { scope: chance(0.8) ? "this_class" : "every_week", reason: chance(0.5) && c.starts_at < now + 2.hours ? "weather" : "other" })
   def do_class_no_show
@@ -590,6 +674,21 @@ module Acts
     call(:put, coach_user(c), "coach/sports/#{cs.id}", { hourly_rate_cents: 100 * (60 + @r.rand(90)), applies_to: pick(PriceChange::APPLIES_TO - %w[some_series]) })
   end
 
+  # One booked lesson costs less, often one whose money is held already; now and then the coach tries to raise it.
+  def do_lower_price
+    l = someone(chance(0.5) ? booked.where("starts_at < ?", now + 6.days) : booked) or return
+    others = -> { Lesson.where(recurring_series_id: l.recurring_series_id).where.not(recurring_series_id: nil).where.not(id: l.id).order(:id).pluck(:id, :rate_cents) }
+    was, before = l.rate_cents, others.call
+    up = chance(0.15)
+    cents = up ? was + 500 : [ was - 100 * (1 + @r.rand(40)), 500 ].max
+    a = call(:put, coach_user(coach_of(l)), "coach/lessons/#{l.id}", { hourly_rate_cents: cents })
+    return if a.status == 500 # the database failed: what is there is checked as it is
+    rate = l.reload.rate_cents
+    wrong!("#{name_of(l)}: #{was} an hour was to be #{cents}, the answer is #{a.status}, and it is #{rate}") if rate != (a.ok? ? cents : was) || (a.ok? && cents > was)
+    wrong!("#{name_of(l)}: its price was lowered, and other weeks changed") if others.call != before
+    @facts[:lowered][l.id] = cents if a.ok? && cents < was
+  end
+
   def do_auto_renew
     p = someone(PackagePurchase.paid.where.not(package_id: nil).order(:created_at, :id)) or return
     s = @by_id[p.payer_id]
@@ -635,15 +734,43 @@ module Acts
   def do_dispute
     p = someone(CardPayment.where(status: "charged").where("settled_at > ?", now - 60.days).order(:created_at, :id)) unless chance(0.3)
     p ||= someone(PackagePurchase.paid.where.not(intent_id: nil).where.not(package_id: nil).where("paid_at > ?", now - 60.days).order(:created_at, :id)) or return
+    # Money that HiCoach still holds of a payment, because its refund failed, pays the bank first (M148).
+    held = CardPayment.where(status: "charged").order(:created_at, :id).select { |x| still_held(x, now).positive? || (ENV["REFUND_LATE"] && x.card_refunds.any? { _1.under_way? || _1.failed? }) } if ENV["REFUND_FAILS"]
+    p = pick(held) if held&.any? && chance(0.7)
+    return second_dispute(p) if ENV["REFUND_LATE"] && @disputes.one? { _1[:intent] == p.intent_id }
     return if @disputes.any? { _1[:intent] == p.intent_id } || @bank.book[p.intent_id].taken.zero?
-    amount = chance(0.8) ? p.charged_cents : (p.charged_cents * 0.4).round
+    amount = chance(ENV["REFUND_FAILS"] ? 0.5 : 0.8) ? p.charged_cents : (p.charged_cents * 0.4).round
     d = { id: "dst_#{@disputes.size}", intent: p.intent_id, amount: amount, stage: pick(%w[RFI PRE_CHARGEBACK CHARGEBACK]), status: "REQUIRES_RESPONSE" }
     @disputes << d
     move_dispute(d)
   end
 
+  # Another dispute of the same payment, of a part that the first one isn't about. Not beside an enquiry that HiCoach refunded.
+  def second_dispute(p)
+    first = @disputes.find { _1[:intent] == p.intent_id }
+    rest = @bank.book[p.intent_id].taken - first[:amount]
+    return if rest < 200 || @bank.refunded(p.intent_id) + first[:amount] >= p.charged_cents || @bank.web_refunds.values.any? { _1[:intent_id] == p.intent_id }
+
+    @two_disputes = @two_disputes.to_i + 1
+    @disputes << (d = { id: "dst_#{@disputes.size}", intent: p.intent_id, amount: pick([ 100, (rest * 0.5).round, rest ]), stage: "CHARGEBACK", status: "REQUIRES_RESPONSE" })
+    move_dispute(d)
+  end
+
+  # Staff settle by hand a refund that failed, with what the page says is still the student's.
+  def do_settle_refund
+    r = someone(CardRefund.waiting_for_staff.where.not(card_payment_id: nil).order(:created_at, :id)) or return
+    return unless Payments::Chargeback.disputes_of(r.paid).any?(&:money_taken?) && Payments::Chargeback.can_settle?(r)
+    why = Payments::Chargeback.why_no_refund(r) or return
+
+    pays = why.include?("isn't sent any more") ? 0 : Payments::Chargeback.still_theirs_cents(r)
+    staff("settle a refund by hand with #{pays.zero? ? 'nothing' : 'money'}") { Payments::SendRefund.by_hand!(r, note: "Sorted", hicoach_paid_cents: pays, by: @staff, now: now) }
+  end
+
   def move_dispute(d)
     d[:moved] = Time.current.to_i
+    had, d[:has] = d[:has], (d[:stage] == "CHARGEBACK" && %w[WON REVERSED].exclude?(d[:status])) || (d[:stage] == "PRE_CHARGEBACK" && d[:status] == "ACCEPTED")
+    @facts[:won][d[:intent]] = now if had && !d[:has]
+    @facts[:has_at][d[:id]] = now if d[:has] && !had
     @bank.dispute_moves(d[:id], intent_id: d[:intent], stage: d[:stage], status: d[:status], amount_cents: d[:amount])
     note("dispute #{d}")
     m = @bank.messages.pop
@@ -655,12 +782,37 @@ module Acts
   def do_dispute_moves
     d = pick(@disputes.reject { _1[:over] }) or return
     case d[:stage]
-    when "RFI" then chance(0.5) ? d.merge!(stage: "CHARGEBACK") : d.merge!(status: "WON", over: true)
+    when "RFI"
+      return accept_enquiry(d) if chance(0.5) && d[:status] == "REQUIRES_RESPONSE"
+      chance(0.5) ? d.merge!(stage: "CHARGEBACK") : d.merge!(status: "WON", over: true)
     when "PRE_CHARGEBACK" then chance(0.4) ? d.merge!(status: "ACCEPTED", over: true) : d.merge!(stage: "CHARGEBACK")
     else
       chance(0.3) && d[:status] == "REQUIRES_RESPONSE" ? d.merge!(status: "CHALLENGED") : d.merge!(status: pick(%w[WON LOST REVERSED]), over: true)
     end
     move_dispute(d)
+  end
+
+  # Staff accept the bank's enquiry about a lesson or a class and refund it in Airwallex's web app. Now and then the bank
+  # takes the money all the same.
+  def accept_enquiry(d)
+    p = CardPayment.find_by(intent_id: d[:intent], status: "charged") or return
+    left = @bank.book[d[:intent]].taken - @bank.refunded(d[:intent])
+    return if left.zero? || p.card_refunds.any? || @disputes.many? { _1[:intent] == d[:intent] }
+    move_dispute(d.merge!(status: "ACCEPTED", over: chance(0.8)))
+    cents = [ d[:amount], left ].min
+    cents = (cents * 0.5).ceil if chance(0.2)
+    note("staff refund #{cents} of #{d[:intent]} at Airwallex: #{@bank.web_refund(d[:intent], cents)}")
+    d.merge!(stage: "CHARGEBACK", status: "REQUIRES_RESPONSE") if !d[:over] && chance(0.5)
+  end
+
+  def do_record_refund
+    d = CardDispute.where(id: CardDispute.joins(:card_payment).where(card_payments: { intent_id: @bank.unrecorded.values.map { _1[:intent_id] } }).select(:id)).order(:created_at, :id).to_a.then { pick(_1) } or return
+    record_refund(d)
+  end
+
+  def record_refund(d)
+    ids = @bank.unrecorded.select { |_, r| r[:intent_id] == d.card_payment.intent_id }.keys
+    staff("records a refund for an enquiry") { Payments::Chargeback.new(d.airwallex_id, now: now).record_refund(ids, by: @staff) }
   end
 
   def do_unpaid_buttons
@@ -781,6 +933,7 @@ module Acts
   end
 
   def run_quiet(job)
+    return if @jobs_off
     defined?(DbFault) ? DbFault.in_job { job.perform_now } : job.perform_now
   rescue Payments::Unavailable
     nil
@@ -821,8 +974,10 @@ module Acts
     NoShowReport.where(status: "waiting").where.not(group_class_place_id: nil).to_a.each do |r|
       next unless chance(0.3)
       place = GroupClassPlace.find(r.group_class_place_id)
-      call(:post, coach_user(coach_of(place.group_class)), "coach/group_classes/#{place.group_class_id}/no_show_reports/#{place.id}/#{chance(0.6) ? 'agree' : 'decline'}")
+      call(:post, coach_user(coach_of(place.group_class)), "coach/group_classes/#{place.group_class_id}/no_show_reports/#{place.id}/#{chance(ENV["CLASSES"] ? 0.2 : 0.6) ? 'agree' : 'decline'}")
     end
+    answer_class_rain
+    say_held
     LostHold.where(status: "waiting").order(:created_at, :id).map(&:lesson).each do |l|
       next unless chance(0.4)
       call(:post, coach_user(coach_of(l)), "coach/lessons/#{l.id}/lost_hold/#{chance(0.7) ? 'agree' : 'decline'}")
@@ -839,7 +994,7 @@ module Acts
       r = []
       NoShowReport.where(status: "waiting").where.not(lesson_id: nil).order(:created_at, :id).each { r << [ "no_show_report", _1.lesson ] }
       if defined?(StudentWeatherReport)
-        StudentWeatherReport.where(status: "waiting").order(:created_at, :id).each { r << [ "weather_report", _1.lesson ] }
+        StudentWeatherReport.where(status: "waiting").where.not(lesson_id: nil).order(:created_at, :id).each { r << [ "weather_report", _1.lesson ] }
       end
       r
     end

@@ -23,7 +23,7 @@ module Identity
     KEPT = [
       "Your name and email stay on your lessons and money records for 7 years, because the law requires it. The people you had lessons or chats with still see your name there.",
       "Chat messages are deleted 2 years after they were sent.",
-      "Reports and blocks in your chats are deleted 2 years after your account closes."
+      "Reports, and blocks in your chats, are deleted 2 years after your account closes."
     ].freeze
     # What the person can and can't do afterwards.
     AFTER = [ "You are signed out on every phone and browser. This account can't be opened again.",
@@ -61,7 +61,7 @@ module Identity
     # something there (one query finds them). Then each side's own work: money that has reached a
     # closed coach's wallet, and what staff must be told about a closed student.
     def self.sweep(now:)
-      # Those closed before the WhatsApp number and the sign-in ids went too, and those whose money has since gone back.
+      # Those closed before the WhatsApp number, the sign-in ids and a child's birth year went too, and those whose money has since gone back.
       forget(Access.closed)
       left_outside.find_each { new(_1, now: now).delete_outside }
       Coach::CloseAccount.sweep(now: now)
@@ -69,7 +69,11 @@ module Identity
     end
 
     def self.forget(users)
-      FORGOTTEN.map { users.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
+      ::Children.forget_birth_years(users)
+      # An account joined to the person's other one keeps its old Google and Apple ids until that one closes: they say
+      # where the lessons are (AccountJoin).
+      ways = users.where.not(id: AccountJoin.moved.where(first: User.where(closed_at: nil)).select(:second_id))
+      FORGOTTEN.map { ways.where.not(_1 => nil) }.reduce(:or).update_all(FORGOTTEN.index_with(nil))
       users.where.not(whatsapp_number: nil).where.not(id: Student::CloseAccount.to_be_paid(users)).update_all(whatsapp_number: nil)
     end
 
@@ -174,7 +178,7 @@ module Identity
 
         sides.each(&:settle)
         Access.shut!(@user, :closed_at, now: @now)
-        self.class.forget(User.where(id: @user.id))
+        self.class.forget(User.where(id: [ @user.id, *AccountJoin.moved.where(first: @user).pluck(:second_id) ]))
       end
       return false unless closed
 

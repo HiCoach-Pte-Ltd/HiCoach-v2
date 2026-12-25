@@ -52,7 +52,7 @@ module Coach
     def place_outcome(place)
       earned = @earned.fetch(place.id, 0)
       return class_cancelled(place.group_class) if place.group_class.status == "cancelled"
-      return "You didn't show up" if place.missed_by_coach?
+      return "You didn't show up" if place.missed_by_coach? && place.group_class.coach_absent?
       return earned.positive? ? "#{Copy.money(earned)} earned" : "Taught" unless place.late?
 
       earned.positive? ? "#{Copy.money(earned)} late cancel" : "Cancelled by #{Copy.first_name(place.payer.name)}"
@@ -91,7 +91,8 @@ module Coach
       when "coach", "coach_holiday" then "Cancelled by you"
       when "coach_no_show" then "You didn't show up"
       when "failed_hold", "series_cancelled"
-        if cancellation.not_approved? then "Payment not approved in time"
+        if cancellation.approval_shut? then "Payment couldn't be approved while HiCoach was closed"
+        elsif cancellation.not_approved? then "Payment not approved in time"
         elsif cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
         else "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
         end

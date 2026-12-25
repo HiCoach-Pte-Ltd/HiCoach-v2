@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/help_pages.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
@@ -51,6 +52,7 @@ class SettingsScreen extends ConsumerWidget {
     final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
     // While the coach has 5 or more penalty points (slice 11, piece 10).
     final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
+    final checked = ref.watch(settingsProvider).value?.getChecked;
     final about = ref.watch(settingsProvider).value?.about;
     return HcInnerPage(
       band: HcPageBand(
@@ -170,6 +172,15 @@ class SettingsScreen extends ConsumerWidget {
               sub: ratingLine,
               onTap: () => context.push(Routes.settingsReviews),
             ),
+            if (checked != null)
+              HcListRow(
+                key: const ValueKey('settings-get-checked'),
+                icon: Symbols.verified_rounded,
+                title: checked.title,
+                sub: checked.line,
+                onTap: () =>
+                    ref.read(sharingProvider).open(Uri.parse(checked.url)),
+              ),
           ],
         ),
         const SizedBox(height: HiCoachShape.space24),
@@ -501,13 +512,13 @@ class _SettingSwitchState extends ConsumerState<_SettingSwitch> {
             key: ValueKey('setting-${widget.field}'),
             value: widget.on,
             onChanged: _sending ? null : _flip,
-            title: Text(
+            title: HcWholeWords(
               widget.title,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
             subtitle: line == null
                 ? null
-                : Text(
+                : HcWholeWords(
                     line,
                     style: HiCoachText.label.copyWith(
                       color: _error == null ? c.grey : c.danger,
@@ -611,7 +622,7 @@ class _TagsState extends ConsumerState<_Tags> {
                   onChanged: _sending ? null : (_) => _toggle(t),
                   controlAffinity: ListTileControlAffinity.leading,
                   activeColor: c.emerald700,
-                  title: Text(
+                  title: HcWholeWords(
                     t.label,
                     style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),

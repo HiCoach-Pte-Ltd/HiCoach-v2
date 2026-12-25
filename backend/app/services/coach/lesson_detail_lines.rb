@@ -31,17 +31,21 @@ module Coach
     # - not_charged: "1 credit refunded, 10 left", "Nothing charged to Priya's card",
     #                "1 credit refunded, 1 left, nothing charged to the card"; of credit that had expired
     #                by the day it came free, only back_minutes are back (Credits.back_minutes): "0.5 credits refunded,
-    #                3 left, the other 30 min has expired", "Lisa's 1 h of credit has expired"
+    #                3 left, the other 30 min has expired", "Lisa's 1 h of credit has expired". What the payer's bank took
+    #                as it came free (bank_minutes) says so: "Lisa's 1 h of credit didn't come back, because the bank took
+    #                back the payment for it"
     # given_minutes: credit given back for the lesson (weather, the coach, HiCoach), said last with what is left then:
     # "1 credit used, 0.5 credits refunded, 9.5 left". left: lesson.credit_left_minutes (Credits::Said).
     # back_minutes: nil when the lesson used its credit. With :charged it didn't go ahead, and the money, taken before it,
     # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
     # earlier: Payments::TakenEarly.earlier_line, said last.
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
-    # four more states, and card_cents is the amount really held, charged or owed:
+    # six more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
     #                (the hold's own amount: more than the card's part when credit came after it,
     #                and the note then says what is taken: payment_note, :held_more)
+    # - taken:       "1 h of credit reserved, S$80 charged to Ravi's card": taken before the lesson
+    # - taken_waiting: "1 h of credit once Ravi confirms, S$80 charged to Ravi's card": taken before he confirms
     # - charging:    the same after the lesson: "1 credit used, S$40 held on Ravi's card"
     # - unpaid:      "S$80 not paid yet", "1 credit used, 0 left, S$40 not paid yet"
     # - checking:    "HiCoach is still checking the payment", in place of "Nothing charged": cancelled for its payment, and
@@ -49,7 +53,7 @@ module Coach
     # and two for an unpaid lesson staff marked as paid outside the app:
     # - paid_to_hicoach: "S$80 paid to HiCoach"
     # - paid_to_you:     "S$80 paid to you directly"
-    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, given_minutes: 0, left: nil, earlier: nil)
+    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, bank_minutes: 0, given_minutes: 0, left: nil, earlier: nil)
       payer = payment.payer_first_name
       given_minutes += back_minutes if back_minutes && state == :charged
       given = (Credits::Said.refunded(given_minutes, left: left) if given_minutes.positive?)
@@ -62,6 +66,8 @@ module Coach
       when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
       when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
+      when :taken then paid_line(reserved_line(credits, "#{card} charged to #{payer}'s card", card, payer, payment.credit_minutes), nil, given, earlier)
+      when :taken_waiting then paid_line(("#{credits} once #{payer} confirms" if credits), "#{card} charged to #{payer}'s card", given, earlier)
       when :charging then paid_line(used, ("#{card} held on #{payer}'s card" if card), given)
       when :unpaid then paid_line(used, ("#{card} not paid yet" if card), given)
       when :paid_to_hicoach then paid_line(used, ("#{card} paid to HiCoach" if card), given)
@@ -70,20 +76,22 @@ module Coach
       when :not_charged
         if used then paid_line(used, ("nothing charged to the card" if card), given)
         elsif credits
-          [ *back_parts(payment.credit_minutes, back_minutes, payer, left), ("nothing charged to the card" if card) ].compact.join(", ")
+          [ *back_parts(payment.credit_minutes, back_minutes, bank_minutes, payer, left), ("nothing charged to the card" if card) ].compact.join(", ")
         else "Nothing charged to #{payer}'s card"
         end
       when :checking
-        [ *(back_parts(payment.credit_minutes, back_minutes, payer, left) if credits), CardPayment::STILL_CHECKING.delete_suffix(".") ].join(", ")
+        [ *(back_parts(payment.credit_minutes, back_minutes, bank_minutes, payer, left) if credits), CardPayment::STILL_CHECKING.delete_suffix(".") ].join(", ")
       else raise ArgumentError, "unknown payment state #{state.inspect}"
       end
     end
 
-    def self.back_parts(credit_minutes, back_minutes, payer, left)
-      expired = credit_minutes - back_minutes
-      return [ "#{payer}'s #{Copy.credits(expired)} has expired" ] if back_minutes.zero?
-
-      [ Credits::Said.refunded(back_minutes, left: left), ("the other #{Copy.duration(expired)} has expired" if expired.positive?) ].compact
+    def self.back_parts(credit_minutes, back_minutes, bank_minutes, payer, left)
+      parts = back_minutes.zero? ? [] : [ Credits::Said.refunded(back_minutes, left: left) ]
+      [ [ credit_minutes - back_minutes - bank_minutes, "has expired" ],
+        [ bank_minutes, "didn't come back, because the bank took back the payment for it" ] ].each do |minutes, what|
+        parts << "#{parts.empty? ? "#{payer}'s #{Copy.credits(minutes)}" : "the other #{Copy.duration(minutes)}"} #{what}" if minutes.positive?
+      end
+      parts
     end
     private_class_method :back_parts
 
@@ -136,6 +144,9 @@ module Coach
       end
     end
 
+    # "You earned S$76.12 after HiCoach's S$3.88 fee."
+    def self.earned(cents, fee_cents) = "You earned #{Copy.money(cents)} after HiCoach's #{Copy.money(fee_cents)} fee."
+
     # hicoach_pays: HiCoach gave the money back itself (Disagreements::LateGiveBack), so none of it came off the wallet.
     def self.payment_note(kind, payer:, at: nil, cents: nil, hicoach_pays: false)
       case kind
@@ -169,11 +180,14 @@ module Coach
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_no_card
         "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_rest
+        "#{payer} paid for part of the lesson before it was made longer. #{payer} can't book again until the rest is paid, and you're paid for it once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s payment couldn't be held."
       when :out_of_reach
         "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with #{payer}'s card."
       when :not_approved then "The lesson was cancelled because the payment wasn't approved in time."
+      when :approval_shut then "The lesson was cancelled because the payment couldn't be approved while HiCoach was closed."
       when :hold_no_card then "The lesson was cancelled because #{payer} had no saved card."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :taken_early then "It was taken before the lesson, and pays for it."
@@ -182,12 +196,21 @@ module Coach
       when :taken_over then "HiCoach settles the other #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} HiCoach settles the #{Copy.money(cents)} with #{payer}."
       when :taken_early_part_back_settled then "It was taken before the lesson. All but #{Copy.money(cents)} came back to #{payer} as credit with you."
+      when :taken_early_rest_to_card then "#{payment_note(:taken_early_part_back_settled, payer: payer, cents: cents)} The #{Copy.money(cents)} goes back to #{payer}'s card."
+      when :taken_early_not_back
+        "It was taken before the lesson. It didn't come back to #{payer} as credit. HiCoach settles the #{Copy.money(cents)} with #{payer}."
+      when :taken_early_not_back_settled
+        "It was taken before the lesson. It didn't come back to #{payer} as credit. HiCoach has settled the #{Copy.money(cents)} with #{payer}."
+      when :taken_early_to_card then "It was taken before the lesson. It goes back to #{payer}'s card."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
+      when :back_waits_for_bank
+        "#{payer}'s bank is asking about this payment. #{Copy.money(cents)} goes back to #{payer}'s card once the bank has finished." \
+          "#{" It is off your wallet already, for #{payer}." unless hicoach_pays}"
       when :not_back_by_hand then "#{Copy.money(cents)} isn't sent to #{payer}'s card #{CardRefund::FOR_NOW}.#{" It stays off your wallet, for #{payer}." unless hicoach_pays}"
       when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way.#{' It stays off your wallet.' unless hicoach_pays}"
-      when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
+      when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet for it."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
       when :dispute_lost then "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet."
@@ -197,6 +220,7 @@ module Coach
       when :dispute_won_refunded
         "The dispute is won. #{Copy.money(cents)} stays off your wallet, because #{payer} already has it back from HiCoach."
       when :dispute_returned then "#{payer} disputed this payment and the bank gave it back. #{Copy.money(cents)} is back in your wallet."
+      when :dispute_covered then "#{payer}'s bank took this payment back, but #{Copy.money(cents)} of it comes from HiCoach and not from you. That is back in your wallet."
       else raise ArgumentError, "unknown payment note #{kind.inspect}"
       end
     end
@@ -284,6 +308,12 @@ module Coach
     # "Alex's lessons already use 45 min of it, so you can't give back less."
     def self.waiver_taken(minutes, payer:)
       Copy.sentences("#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less.")
+    end
+
+    def self.waiver_with_the_bank(payer:, refunded: false)
+      return "HiCoach refunded #{payer}'s payment for this lesson, so you can't change the credit you gave back." if refunded
+
+      "#{payer}'s bank took back the payment for this lesson. While the bank has it, you can't change the credit you gave back."
     end
 
     # "Waived Sat 12 Dec: 1 credit refunded to James." (the date of the latest change).

@@ -73,11 +73,16 @@ module GroupClasses
 
     # What each student in the class pays: nobody can join or leave once it has started. Someone who
     # cancelled late counts unless the coach chose otherwise (LateCancel).
-    def self.final_cents(group_class) = due_cents(group_class, cents(group_class, group_class.counted))
+    # played: the minutes played, when that isn't on the class yet (Disagreements::ClassChargeAfterAll).
+    def self.final_cents(group_class, played = group_class.weather_played_minutes)
+      due_cents(group_class, cents(group_class, group_class.counted), played)
+    end
 
     # What one place costs: nothing once a student's report that the coach didn't show up is accepted (NoShows). A place cancelled late keeps the price it had then (LateCancel).
     def self.place_cents(place)
       return 0 if place.missed_by_coach?
+      # The money a paid month's place got back is what it costs, once HiCoach decided for the coach.
+      return place.disagreement.charge_cents if place.charged_after_all? && place.disagreement&.charge_cents
 
       place.late? ? due_cents(place.group_class, place.late_charge_cents) : final_cents(place.group_class)
     end

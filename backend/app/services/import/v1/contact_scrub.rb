@@ -89,6 +89,8 @@ module Import
         address("staff_members", "staff"),
         # A code waiting to be typed in, with the address it was emailed to. With the address gone no code matches it.
         address("email_codes", "code"),
+        # Who is let in while HiCoach is closed for a short while.
+        gone("pauses", "let_in_emails", to: "'{}'::varchar[]"),
         # Someone a coach meant to invite by WhatsApp. The column must stay filled, so it is emptied.
         gone("invited_students", "mobile", to: "''"),
         # The Google account a calendar is connected with, which is an address. Without the two tokens
@@ -122,7 +124,7 @@ module Import
         "The record of a past payment, refund, dispute or payout at Airwallex. It is not a way to start a new one, " \
         "and v1 took its payments elsewhere, so the import writes none." =>
           %w[card_payments.intent_id class_months.intent_id package_purchases.intent_id card_refunds.airwallex_id
-             card_refunds.airwallex_status card_disputes.airwallex_id payouts.airwallex_id payouts.airwallex_status],
+             card_refunds.airwallex_status card_disputes.airwallex_id card_disputes.recorded_refunds payouts.airwallex_id payouts.airwallex_status],
         "An event v2 wrote into a calendar, and the words it wrote there. Without the connection's tokens, which the scrub removes, " \
         "v2 cannot open it at Google; an iPhone's is known by a key v2 made, which reaches nobody." =>
           %w[calendar_events.google_event_id calendar_events.written],

@@ -9,13 +9,16 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
-import '../lesson/student_report.dart' show StudentReportWords;
+import '../../core/widgets/whole_text.dart';
+import '../lesson/disagreement.dart';
+import '../lesson/student_report.dart' show StudentReportBox;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
@@ -252,6 +255,10 @@ class _Body extends StatelessWidget {
     final c = context.colors;
     final description = details.description;
     final prerequisite = details.prerequisite;
+    final settled = [
+      for (final report in details.noShowReports)
+        if (report.answerByLine == null) report,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
@@ -294,14 +301,14 @@ class _Body extends StatelessWidget {
                 // In line with the rows above it.
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_rounded, size: 18),
-                label: const Text('Edit title and description'),
+                label: const HcWholeWords('Edit title and description'),
               ),
             if (details.changeTerms != null)
               TextButton.icon(
                 onPressed: () => showClassTermsSheet(context, details),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
                 icon: const Icon(Symbols.edit_calendar_rounded, size: 18),
-                label: const Text('Change price or place'),
+                label: const HcWholeWords('Change price or place'),
               ),
           ],
         ),
@@ -321,33 +328,65 @@ class _Body extends StatelessWidget {
             ),
           ),
         // First of what is asked: it is about the class that is on now.
-        for (final reports in [
-          [?details.studentWeather],
-          details.noShowReports,
+        for (final report in [
+          ?details.studentWeather,
+          ...details.noShowReports,
         ])
-          if (reports.isNotEmpty)
-            LinkSection(
-              title: reports.first.kind.title,
+          if (report.answerByLine case final answerBy?)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space8,
               children: [
-                for (final report in reports) ...[
-                  Text(
-                    report.line,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
-                  ),
-                  if (report.answerByLine case final line?)
-                    ClassNoShowAnswer(
-                      kind: report.kind,
-                      answerByLine: line,
-                      who: report.learnerName,
-                      sending: sending,
-                      onItsWay: onItsWay?.place == report.id
-                          ? onItsWay?.yes
-                          : null,
-                      onAnswer: (agree) => onAnswerNoShow(report, agree),
-                    ),
-                ],
+                StudentReportBox(
+                  kind: report.kind,
+                  line: report.line,
+                  answerByLine: answerBy,
+                ),
+                ClassNoShowAnswer(
+                  kind: report.kind,
+                  who: report.learnerName,
+                  sending: sending,
+                  onItsWay: onItsWay?.place == report.id ? onItsWay?.yes : null,
+                  onAnswer: (agree) => onAnswerNoShow(report, agree),
+                ),
               ],
             ),
+        if (settled.isNotEmpty)
+          LinkSection(
+            // Also what a student reported after the class, which can be about
+            // anything.
+            title: 'Reports',
+            children: [
+              for (final report in settled) ...[
+                Text(
+                  report.line,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+                // As on a lesson, about this student's place.
+                if (report.disagreement case final disagreement?)
+                  DisagreementSection(
+                    key: ValueKey('disagreement-${report.id}'),
+                    about: classDisagreedAbout(details.id, report.id),
+                    disagreement: disagreement,
+                    form: report.disagree,
+                  )
+                else if (report.disagree case final form?)
+                  OutlinedButton.icon(
+                    onPressed: () => showDisagreeSheet(
+                      context,
+                      classDisagreedAbout(details.id, report.id),
+                      form,
+                    ),
+                    icon: const Icon(disagreementIcon),
+                    // Several students' reports can each have one.
+                    label: Text(
+                      form.label,
+                      semanticsLabel: '${form.label}, ${report.learnerName}',
+                    ),
+                  ),
+              ],
+            ],
+          ),
         if (details.weatherLine case final line?) LinkNotice(text: line),
         if (details.canReportWeather)
           OutlinedButton(
@@ -485,7 +524,10 @@ class _Fact extends StatelessWidget {
           child: Icon(icon, size: 18, color: c.grey),
         ),
         Expanded(
-          child: Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
         ),
       ],
     );
@@ -650,7 +692,10 @@ class _RateRow extends StatelessWidget {
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
         ),
         value: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          // With large text it goes under the label, in line with it.
+          crossAxisAlignment: HcLayout.largeTextOf(context)
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.end,
           spacing: 2,
           children: [
             Text(

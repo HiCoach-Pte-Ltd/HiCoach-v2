@@ -11,7 +11,8 @@
 # accepted: HiCoach's staff ask the coach, and nobody is charged until they mark the answer (Weather::AskTheCoach).
 #
 # Statuses: waiting; accepted (answered_by empty when no answer came); declined (the coach said no);
-# closed (the lesson was cancelled another way first, so the report changes nothing).
+# closed (the lesson was moved or cancelled another way first, or the coach didn't show up for the class, so the report
+# changes nothing; after a move rain can be reported again for the new time).
 class StudentWeatherReport < ApplicationRecord
   STATUSES = %w[waiting accepted declined closed].freeze
   # The coach can answer until this long after the lesson's end (Joshua, 10 Dec 2026).
@@ -45,6 +46,9 @@ class StudentWeatherReport < ApplicationRecord
 
     group_class_place.status == "confirmed" && occasion.status == "open"
   end
+
+  # Nobody pays for a class the coach missed, so the weather wasn't asked about any more (NoShows::Answer).
+  def closed_by_no_show? = status == "closed" && going? && group_class_place.present? && occasion.missed_by_coach?
 
   # Made before the lesson started: it asks for a weather cancellation.
   def before_start? = stopped_at.nil?

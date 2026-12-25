@@ -49,7 +49,16 @@ class ChatHeader extends StatelessWidget {
     required this.onBack,
     required this.onMenu,
     this.onBook,
+    this.short = false,
   });
+
+  /// Whether [room] is what the keyboard or a phone on its side leaves, too
+  /// little with large text for a name and a line of several rows.
+  static bool shortOf(BuildContext context, BoxConstraints room) =>
+      HcLayout.largeTextOf(context) && room.maxHeight < 420;
+
+  /// The name alone, on one row.
+  final bool short;
 
   final String? name;
   final String? photoUrl;
@@ -74,6 +83,12 @@ class ChatHeader extends StatelessWidget {
     // Large text gives the name and the line a second row before cutting, and
     // so does "Book" beside the line. With large text "Book" is an icon.
     final large = HcLayout.crowdedOf(context);
+    // Above 200%, where the words beside the photo took half of a small screen,
+    // the name keeps to one row and the line goes under it all.
+    final under = MediaQuery.textScalerOf(context).scale(1) > 2;
+    final lineStyle = HiCoachText.caption.copyWith(
+      color: dark ? c.greyOnDark : c.grey,
+    );
     final bookLabel = 'Book a lesson with $name';
     final row = Row(
       children: [
@@ -95,20 +110,22 @@ class ChatHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: HcWholeWords(
-                    name,
-                    maxLines: large ? 2 : 1,
-                    style: HiCoachText.bodyStrong.copyWith(color: ink),
-                  ),
+                  child: short || under
+                      ? HcWholeText(
+                          name,
+                          style: HiCoachText.bodyStrong.copyWith(color: ink),
+                        )
+                      : HcWholeWords(
+                          name,
+                          maxLines: large ? 2 : 1,
+                          style: HiCoachText.bodyStrong.copyWith(color: ink),
+                        ),
                 ),
-                if (line case final line?)
-                  Text(
+                if (line case final line? when !short && !under)
+                  HcWholeWords(
                     line,
                     maxLines: large || onBook != null ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HiCoachText.caption.copyWith(
-                      color: dark ? c.greyOnDark : c.grey,
-                    ),
+                    style: lineStyle,
                   ),
               ],
             ),
@@ -145,13 +162,26 @@ class ChatHeader extends StatelessWidget {
       HiCoachShape.space16,
       HiCoachShape.space12,
     );
+    final top = switch (line) {
+      final line? when under && !short && name != null => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row,
+          Padding(
+            padding: const EdgeInsets.only(left: HiCoachShape.space12),
+            child: HcWholeWords(line, style: lineStyle),
+          ),
+        ],
+      ),
+      _ => row,
+    };
     return dark
-        ? HcInkBand(padding: padding, child: row)
+        ? HcInkBand(padding: padding, child: top)
         : DecoratedBox(
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.line)),
             ),
-            child: Padding(padding: padding, child: row),
+            child: Padding(padding: padding, child: top),
           );
   }
 }
@@ -448,7 +478,7 @@ class _Bubble extends StatelessWidget {
                           saidBy: message.from == null ? saidBy : null,
                         )
                       else
-                        Text(
+                        HcWholeWords(
                           message.text,
                           // Which side it is on says who wrote it; HiCoach's
                           // has its name above.
@@ -525,13 +555,16 @@ class ChatCardView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                HcWholeWords(
                   card.title,
                   semanticsLabel: '$saidBy: ${card.title}',
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
                 for (final line in card.lines)
-                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+                  HcWholeWords(
+                    line,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
                 if (card.statusLine case final status?)
                   Padding(
                     padding: const EdgeInsets.only(top: HiCoachShape.space4),
@@ -688,7 +721,10 @@ class ChatComposer extends StatelessWidget {
               Expanded(
                 // The box's name for a screen reader once something is typed:
                 // the example text, read until then, is gone.
+                // A container, so the box stays the same one when the name
+                // comes: a browser would empty it at each letter.
                 child: Semantics(
+                  container: true,
                   label: controller.text.isEmpty ? null : 'Message',
                   child: TextField(
                     key: const ValueKey('chat-text'),

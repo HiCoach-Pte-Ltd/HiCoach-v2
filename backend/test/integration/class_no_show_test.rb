@@ -49,18 +49,26 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(href="#{page}">#{LINK})
     get page
     assert_response :ok
-    [ "Daniel didn&#39;t show up?", "If Daniel agrees or doesn&#39;t answer, nothing is charged for Chloe&#39;s place, and nobody else in the class pays either.",
+    [ "Daniel didn&#39;t show up?", "Beginners&#39; clinic with Daniel, Wed 16 Dec, 8:00 am", "If Daniel agrees or doesn&#39;t answer, nothing is charged for Chloe&#39;s place, and nobody else in the class pays either.",
       "If Daniel says the class went ahead, Chloe&#39;s place is charged in full.", "Back to the class" ].each { assert_includes response.body, _1 }
 
     post page
     assert_redirected_to "/g/#{@class.shared_code}"
     follow_redirect!
     [ "Daniel has your report.", "You reported that Daniel didn&#39;t show up for Chloe. Daniel can answer until midnight. " \
-                                 "If Daniel doesn&#39;t, nothing is charged for Chloe&#39;s place.", "Daniel is here now" ].each { assert_includes response.body, _1 }
+                                 "If Daniel doesn&#39;t, nobody pays for this class.", "Daniel is here now" ].each { assert_includes response.body, _1 }
     post "#{page}/take_back"
     follow_redirect!
     assert_includes response.body, "The report is taken back. The place stays as booked."
     assert_equal "withdrawn", place.no_show_report.status
+  end
+
+  test "alone in the class, Lisa reads nothing about anybody else" do
+    @class.places.find_by!(payer: users(:marcus)).update!(status: "cancelled", cancelled_at: t("2026-12-13 08:00"))
+    sign_in_on_the_web(:lisa)
+    get page
+    assert_includes response.body, "nothing is charged for Chloe&#39;s place."
+    assert_not_includes response.body, "nobody else"
   end
 
   test "a weekly class that is on opens its own week, and the report goes back to it" do
@@ -137,11 +145,11 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, @class.id
   end
 
-  test "said no: Lisa reads that the place is charged, and where to write" do
+  test "said no: Lisa reads that the place is charged, and what she can do" do
     report
     post "/api/v1/coach/group_classes/#{@class.id}/no_show_reports/#{place.id}/decline", headers: auth(:daniel), as: :json
     get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:lisa)
-    assert_includes body["lines"], "Daniel says the class went ahead, so Chloe's place is charged in full. If that's not right, write to hello@hicoach.app."
+    assert_includes body["lines"], "Daniel says the class went ahead, so Chloe's place is charged in full, unless another report is still open. If you disagree, you can report it for 48 hours after the class."
   end
 
   test "another coach can't answer it, and the coach is reminded while it waits" do

@@ -18,7 +18,7 @@ module Packages
 
     def buy(fake, auto_renew: true, now: self.now)
       give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
-      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew).call
+      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew, **yes_another(@package, sarah)).call
       fake.captured.clear
       purchase
     end
@@ -36,6 +36,19 @@ module Packages
 
     def told(kind) = Notification.where(user: sarah, kind: kind)
     def credit = CreditBatch.where(payer: sarah, coach_profile: daniel, source: "package")
+
+    test "nothing renews while HiCoach is closed for a short while; the hourly run does it afterwards" do
+      with_payments do |fake|
+        first = buy(fake)
+        pause = Pause.create!(reason: "A fault", started_at: now)
+        book(3, 3, 4)
+        assert_nil first.reload.renewal
+
+        pause.update!(ended_at: now)
+        Renew.sweep(now: now)
+        assert_equal "paid", first.reload.renewal.status
+      end
+    end
 
     test "a package that fails is reported and left for the next run; the next one renews, and nothing is bought twice" do
       other = Package.create!(coach_profile: coach_profiles(:mei), sport: sports(:tennis), hours: 10, price_cents: 80_000)
@@ -344,6 +357,76 @@ module Packages
         mail = ActionMailer::Base.deliveries.last
         assert_equal "Your package with Daniel didn't renew", mail.subject
         assert_equal 1, credit.count
+      end
+    end
+
+    # Sarah saves another card while the bank says no to the first. says: what Airwallex answers for each card.
+    def replaced_meanwhile(fake, first:, second: nil)
+      asked, confirm = [], fake.method(:confirm_hold)
+      new_card = nil
+      answers = lambda do |id, consent_id:, **options|
+        asked << consent_id
+        if asked.one?
+          sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+          new_card = give_card(sarah)
+          first.call
+        else
+          raise second if second.is_a?(Exception)
+
+          second || confirm.call(id, consent_id: consent_id, **options)
+        end
+      end
+      fake.stub(:confirm_hold, answers) { book(3, 3, 3, 1) }
+      [ asked, new_card ]
+    end
+
+    def no(code = "issuer_declined") = Payments::Hold.new(status: "declined", failure_code: code)
+
+    { "the bank says no" => -> { Payments::Hold.new(status: "declined", failure_code: "issuer_declined") },
+      "its permission has ended" => -> { raise Payments::Unavailable.new("consent is disabled", code: "resource_disabled", status: 400) } }.each do |what, first|
+      test "she replaces her card as the package renews, and for the old one #{what}: the new one pays, once, and renewing stays on" do
+        with_payments do |fake|
+          bought = buy(fake)
+          asked, new_card = replaced_meanwhile(fake, first: first)
+          assert_equal [ 2, new_card.consent_id ], [ asked.size, asked.last ]
+          renewal = bought.reload.renewal
+          assert_equal [ "paid", true ], renewal.attributes.values_at("status", "auto_renew")
+          assert_equal [ [ renewal.intent_id, 95_500 ] ], fake.captured.last(1)
+          assert_equal 1, fake.captured.count { |id, _| id == renewal.intent_id }
+          assert_empty told("package_renewal_declined")
+        end
+      end
+    end
+
+    test "the new card is declined too: no third try, and she is told as for any declined card" do
+      with_payments do |fake|
+        bought = buy(fake)
+        before = fake.captured.size
+        asked, = replaced_meanwhile(fake, first: -> { no }, second: no("insufficient_funds"))
+        assert_equal 2, asked.size
+        assert_equal [ "failed", "insufficient_funds" ], bought.reload.renewal.attributes.values_at("status", "failure_code")
+        assert_equal [ false, 1, before ], [ bought.auto_renew, told("package_renewal_declined").count, fake.captured.size ]
+        Packages::Renew.sweep(now: 1.hour.from_now)
+        assert_equal 1, PackagePurchase.where(renewed_from: bought).count
+      end
+    end
+
+    test "Airwallex won't take the new card on that payment: she is told as for any declined card" do
+      with_payments do |fake|
+        bought = buy(fake)
+        replaced_meanwhile(fake, first: -> { no }, second: Payments::Unavailable.new("no", code: "invalid_status_for_operation", status: 400))
+        assert_equal [ "failed", "issuer_declined" ], bought.reload.renewal.attributes.values_at("status", "failure_code")
+        assert_equal 1, told("package_renewal_declined").count
+      end
+    end
+
+    test "a card that isn't replaced is asked once" do
+      with_payments do |fake|
+        buy(fake)
+        asked = []
+        fake.stub(:confirm_hold, ->(_id, consent_id:, **) { asked << consent_id and no }) { book(3, 3, 3, 1) }
+        assert_equal 1, asked.size
+        assert_equal 1, told("package_renewal_declined").count
       end
     end
 

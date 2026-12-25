@@ -42,7 +42,8 @@ Rails.application.routes.draw do
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
         # A parent takes over the login of one of the old app's students under 18 (Identity::ParentTakesOver).
-        post :parent
+        post :parent, to: "parent_takeovers#finish"
+        post "parent/code", to: "parent_takeovers#create"
       end
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
@@ -121,6 +122,13 @@ Rails.application.routes.draw do
             get :no_show, to: "class_no_shows#show"
             post :no_show, to: "class_no_shows#create"
             post "no_show/take_back", to: "class_no_shows#take_back"
+            # Reporting a problem with that place once the report is answered (a disagreement), with photos and PDFs, by
+            # the place's id (ClassDisagreementsController).
+            get "disagreements/:place_id", to: "class_disagreements#show"
+            post "disagreements/:place_id", to: "class_disagreements#create"
+            post "disagreements/:place_id/files", to: "class_disagreements#start_file"
+            put "disagreements/:place_id/files", to: "class_disagreements#add_files"
+            get "disagreements/:place_id/files/:file_id", to: "class_disagreements#file"
           end
         end
         # The person's chats, by the coach's address, as on hicoach.app/chat/daniel-reyes (Api::V1::Student::ChatsController).
@@ -308,6 +316,11 @@ Rails.application.routes.draw do
             post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
             post "no_show_reports/:place_id/agree", action: :agree_no_show, as: :agree_no_show
             post "no_show_reports/:place_id/decline", action: :decline_no_show, as: :decline_no_show
+            # Disagreeing about one student's place, or answering the student who did, as for a lesson (23 Dec 2026).
+            post "disagreements/:place_id", to: "class_disagreements#create", as: :disagreement
+            post "disagreements/:place_id/files", to: "class_disagreements#start_file", as: :disagreement_files
+            put "disagreements/:place_id/files", to: "class_disagreements#add_files"
+            get "disagreements/:place_id/files/:file_id", to: "class_disagreements#file", as: :disagreement_file
             post "student_weather/:place_id/agree", action: :agree_weather, as: :agree_weather
             post "student_weather/:place_id/decline", action: :decline_weather, as: :decline_weather
             get :weather_options
@@ -409,7 +422,9 @@ Rails.application.routes.draw do
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
-      resources :group_classes, only: :show
+      resources :group_classes, only: :show do
+        post :was_held, on: :member
+      end
       get "response_times", to: "response_times#index", as: :response_times
       # What the last runs of the money jobs couldn't do (Admin::TimedWork).
       get "timed_work", to: "timed_work#index", as: :timed_work
@@ -474,18 +489,26 @@ Rails.application.routes.draw do
           delete :notice, action: :remove_notice
         end
       end
+      resources :pauses, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
+        # Opening it with the email of the student's second, empty account.
+        resource :old_account, only: %i[create update destroy]
         # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
         delete :parent_question, on: :member
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
       resources :accounts, only: [] do
         resource :switch, only: %i[create destroy], controller: "account_switches" do
+          post :sign_out
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
           post :name
+        end
+        # Staff take a parent off a child (question P53, waits for Joshua).
+        resources :children, only: [] do
+          resource :parent_removal, only: :create, controller: "parent_removals"
         end
         # The copy of their data somebody asked for.
         resource :data_copy, only: :create
@@ -510,6 +533,7 @@ Rails.application.routes.draw do
       # Money taken from a card that paid for nothing, listed on the Unpaid page.
       resources :left_over_payments, only: [] do
         post :settle, on: :member
+        post :refund_again, on: :member
       end
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
@@ -526,10 +550,12 @@ Rails.application.routes.draw do
       resources :disagreements, only: :index do
         member do
           post :decide
+          post :make_up
           post :refund_again
         end
         get "files/:file_id", on: :collection, action: :file, as: :file
         post "months/:refund_id/refund_again", on: :collection, action: :month_refund_again, as: :month_refund_again
+        post "places/:refund_id/refund_again", on: :collection, action: :place_refund_again, as: :place_refund_again
         post "refunds/:refund_id/by_hand", on: :collection, action: :by_hand, as: :refund_by_hand
       end
     end
@@ -603,9 +629,15 @@ Rails.application.routes.draw do
     # "Your name": asked of a login moved without one, and changed later from Account.
     get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
-    post "account/parent", to: "accounts#parent"
+    post "account/parent", to: "parent_takeovers#finish"
+    post "account/parent/code", to: "parent_takeovers#create"
+    delete "account/parent/code", to: "parent_takeovers#destroy"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
+    # The code from the email of the student's first account (Admin::OldAccounts).
+    get "account/earlier", to: "old_accounts#edit", as: :old_account_page
+    post "account/earlier", to: "old_accounts#finish"
+    post "account/earlier/code", to: "old_accounts#create"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"
@@ -662,6 +694,12 @@ Rails.application.routes.draw do
     get "home/classes/:id/no-show", to: "class_no_shows#show", as: :student_class_no_show_page
     post "home/classes/:id/no-show", to: "class_no_shows#create"
     post "home/classes/:id/no-show/take_back", to: "class_no_shows#take_back"
+    get "home/classes/:id/disagree", to: "class_disagreements#show", as: :student_class_disagree_page
+    post "home/classes/:id/disagree", to: "class_disagreements#create"
+    get "home/classes/:id/disagree/files", to: "class_disagreements#files"
+    put "home/classes/:id/disagree/files", to: "class_disagreements#add_files"
+    post "home/classes/:id/disagree/files", to: "class_disagreements#start_file"
+    get "home/classes/:id/disagree/files/:file_id", to: "class_disagreements#file"
     get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
     post "home/lessons/:id/disagree", to: "disagreements#create"
     get "home/lessons/:id/disagree/files", to: "disagreements#files", as: :student_disagree_files_page

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -10,14 +11,17 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/link_line.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
@@ -305,12 +309,12 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   }
 
   Future<void> _delete(CoachPackage package) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    final sure = await showHcDialog<bool>(
+      context,
+      (context) => AlertDialog(
         scrollable: true,
-        title: const HcDialogTitle('Delete this package?'),
-        content: Text(
+        title: const HcDialogWords('Delete this package?'),
+        content: HcDialogWords(
           'No one can buy ${package.title} again, and it stops renewing by '
           'itself. Students who already bought it keep their credit.',
         ),
@@ -421,7 +425,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           onChanged: (_) => _edited(),
         ),
         const SizedBox(height: HiCoachShape.space8),
-        Text(
+        HcWholeWords(
           'Counted from the day a student buys. 52 weeks is recommended.',
           style: HiCoachText.label.copyWith(color: c.grey),
         ),
@@ -460,6 +464,24 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
             data.upfrontLine!,
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
+          if (data.getChecked case final checked?) ...[
+            const SizedBox(height: HiCoachShape.space12),
+            Text(
+              checked.title,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+            Text(
+              checked.line,
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+            HcLinkLine(
+              key: const ValueKey('get-checked'),
+              icon: Symbols.chat_rounded,
+              label: checked.button,
+              onTap: () =>
+                  ref.read(sharingProvider).open(Uri.parse(checked.url)),
+            ),
+          ],
         ],
         if (preview != null) ...[
           const SizedBox(height: HiCoachShape.space24),

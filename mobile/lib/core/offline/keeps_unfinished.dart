@@ -54,7 +54,7 @@ mixin KeepsUnfinished<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       _store,
       userId: login,
       json: json,
-      at: ref.read(clockProvider)(),
+      at: ref.read(phoneClockProvider)(),
     );
   }
 
@@ -71,7 +71,7 @@ mixin KeepsUnfinished<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (login == null) return;
     final kept = await LastLoaded.read(_store, login);
     if (kept == null || !mounted) return;
-    final age = ref.read(clockProvider)().difference(kept.savedAt);
+    final age = ref.read(phoneClockProvider)().difference(kept.savedAt);
     if (age > const Duration(days: 1)) return _forget();
     setState(() => bringBack(kept.json));
   }

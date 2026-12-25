@@ -10,16 +10,19 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/line_names.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
@@ -311,7 +314,8 @@ class _RequestCard extends StatelessWidget {
           : 'Weekly class request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
-    CoachRequestKind.disagreement => 'Disagreement',
+    CoachRequestKind.disagreement ||
+    CoachRequestKind.classDisagreement => 'Disagreement',
     CoachRequestKind.lateClassCancel => 'Cancelled late',
     CoachRequestKind.classNoShow ||
     CoachRequestKind.classWeather => request.groupClass!.report!.kind.title,
@@ -600,8 +604,9 @@ class _RequestCard extends StatelessWidget {
 }
 
 /// What is asked about a group class: a student who cancelled late, with what
-/// the others pay with each answer, or one who reports that the coach didn't
-/// show up. A tap opens the class.
+/// the others pay with each answer, one who reports that the coach didn't
+/// show up, or one who disagrees with how that was settled, answered on the
+/// class. A tap opens the class.
 class _ClassCard extends StatelessWidget {
   const _ClassCard({
     super.key,
@@ -629,6 +634,7 @@ class _ClassCard extends StatelessWidget {
     final c = context.colors;
     final cancel = asked.cancel;
     final report = asked.report;
+    final disagreement = asked.disagreement;
     final start = SgFormat.toSingapore(asked.startsAt);
     final length = SgFormat.length(asked.endsAt.difference(asked.startsAt));
     final VoidCallback? open = opens
@@ -647,6 +653,8 @@ class _ClassCard extends StatelessWidget {
         onTap: open,
         label: cancel != null
             ? 'Cancelled late, ${nameOf(asked.learnerName)}'
+            : disagreement != null
+            ? 'Disagreement from ${nameOf(asked.learnerName)}'
             : '${report?.kind.title} from '
                   '${nameOf(asked.learnerName)}',
         child: Container(
@@ -711,13 +719,24 @@ class _ClassCard extends StatelessWidget {
                 ),
               if (report != null)
                 _Line(icon: report.kind.icon, text: report.line),
+              if (disagreement != null) ...[
+                _Line(icon: disagreementIcon, text: disagreement.line),
+                _Words(text: disagreement.text),
+              ],
               // A tap on a button that is off must not reach the card, which
               // opens the class.
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {},
                 excludeFromSemantics: true,
-                child: cancel != null
+                child: disagreement != null
+                    // The words are written on the class, with its details.
+                    ? FilledButton(
+                        onPressed: () =>
+                            context.push(Routes.groupClass(asked.classId)),
+                        child: const Text('Open the class'),
+                      )
+                    : cancel != null
                     ? LateCancelQuestion(
                         cancel: cancel,
                         who: nameOf(asked.learnerName),
@@ -793,7 +812,10 @@ class _Line extends StatelessWidget {
         ),
         const SizedBox(width: HiCoachShape.space8),
         Expanded(
-          child: Text(text, style: HiCoachText.label.copyWith(color: c.ink)),
+          child: HcWholeWords(
+            text,
+            style: HiCoachText.label.copyWith(color: c.ink),
+          ),
         ),
       ],
     );
@@ -941,6 +963,37 @@ class _Times extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final caption = HiCoachText.caption.copyWith(color: c.grey);
+    // With large text each time goes under its label when both don't fit side
+    // by side: beside it, the time had no room for a word.
+    if (HcLayout.crowdedOf(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space4,
+        children: [
+          HcLabelAndValue(
+            label: Text('Booked', style: caption),
+            value: HcWholeWords(
+              booked,
+              style: HiCoachText.label.copyWith(
+                color: c.grey,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+          if (fresh case final fresh?)
+            HcLabelAndValue(
+              label: Text('New time', style: caption),
+              value: HcWholeWords(
+                fresh,
+                style: HiCoachText.label.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       defaultColumnWidth: const IntrinsicColumnWidth(),
@@ -1025,7 +1078,7 @@ class _AnswerButton extends StatelessWidget {
               rest: BorderSide(color: live ? c.emerald700 : c.line),
             ),
           ),
-      child: Text(
+      child: HcWholeWords(
         label,
         textAlign: TextAlign.center,
         semanticsLabel: '$label, $who',

@@ -1,0 +1,19 @@
+<%# What each side wrote about a lesson, or about one place in a group class, with its files, and the way to write or to add
+    more files. page: Disagreements::Page; path: the address of its pages; id: the title's; answer: the button's words, or
+    nil when nothing more can be written. %>
+<section class="web-box" aria-labelledby="<%= id %>">
+  <h2 class="web-box-title" id="<%= id %>"><%= page.title %></h2>
+  <p><%= page.line %></p>
+  <% page.messages.each do |message| %>
+    <div>
+      <p class="web-said-by"><%= message.label %></p>
+      <p class="web-said"><%= message.text %></p>
+      <%= render "web/disagreements/sent_files", files: message.files, path: path %>
+    </div>
+  <% end %>
+  <% if page.writable? %>
+    <a class="web-button" href="<%= path %>"><%= answer %></a>
+  <% elsif page.files_form %>
+    <a class="web-change-link" href="<%= path %>/files"><%= Disagreements::Page::FILES_LABEL %></a>
+  <% end %>
+</section>

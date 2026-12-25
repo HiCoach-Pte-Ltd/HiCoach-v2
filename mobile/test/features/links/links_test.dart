@@ -32,6 +32,9 @@ class FakeSharing implements Sharing {
   final opened = <Uri>[];
   final shared = <String>[];
 
+  /// Where an iPad was told to point each share sheet.
+  final from = <Rect>[];
+
   /// The names of the files given to the person, with their contents.
   final saved = <String, List<int>>{};
 
@@ -46,7 +49,14 @@ class FakeSharing implements Sharing {
   }
 
   @override
-  Future<void> share(String text, {String? subject}) async => shared.add(text);
+  Future<void> share(
+    String text, {
+    required Rect origin,
+    String? subject,
+  }) async {
+    shared.add(text);
+    from.add(origin);
+  }
 
   @override
   Future<void> saveFile(
@@ -86,10 +96,10 @@ Map<String, dynamic> lessonWithLink() {
   final j = deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
   j['link'] = {
     ...linkJson,
-    'waiting_line': 'Waiting for Lisa Moh to confirm',
+    'waiting_line': 'Waiting for Lisa Moh to accept',
     'lines': [
-      'Others can still book this time until Lisa confirms.',
-      "The link closes if Lisa hasn't confirmed by the end of the lesson.",
+      'Others can still book this time until Lisa accepts.',
+      "The link closes if Lisa hasn't accepted by the end of the lesson.",
     ],
   };
   return j;
@@ -324,11 +334,15 @@ void main() {
       final button = t.getRect(find.widgetWithText(FilledButton, 'New lesson'));
       final filters = t.getRect(find.byType(HcSegmentedControl).last);
       expect(filters.top, greaterThan(button.bottom));
-      // Nothing of the dark top is cut off: there is nothing to scroll.
-      final top = Scrollable.of(
-        t.element(find.byType(HcSegmentedControl).last),
+      // The dark top stands whole over the list: it is in nothing that scrolls.
+      expect(
+        Scrollable.maybeOf(t.element(find.byType(HcSegmentedControl).last)),
+        isNull,
       );
-      expect(top.position.maxScrollExtent, 0);
+      expect(
+        find.byType(HcSegmentedControl).last.hitTestable(),
+        findsOneWidget,
+      );
     });
   });
 
@@ -461,7 +475,7 @@ void main() {
       );
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
-      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa Moh to accept'), findsOneWidget);
     });
 
     testPhone('a link whose answer is lost is made once, and opens Share the '
@@ -547,7 +561,7 @@ void main() {
         ],
         'heading': 'Send a lesson or book it as confirmed',
         'price_note':
-            'If you send it, Lisa sees the price before confirming. If you '
+            'If you send it, Lisa sees the price before accepting. If you '
             "book it as confirmed, it is paid with 1 h of Lisa's tennis "
             'credit.',
       };
@@ -598,7 +612,7 @@ void main() {
         expect(find.text('Send a lesson link'), findsNothing);
         expect(find.text(offerJson['price_note']! as String), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsNothing,
         );
 
@@ -661,7 +675,7 @@ void main() {
         // Not offered: the form speaks of the lesson link only.
         expect(find.text('Send a lesson link'), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsOneWidget,
         );
 
@@ -673,7 +687,7 @@ void main() {
         t,
       ) async {
         const note =
-            "Lisa sees the price before confirming. It is paid with 1 h of "
+            "Lisa sees the price before accepting. It is paid with 1 h of "
             "Lisa's tennis credit.";
         await open(
           t,
@@ -689,7 +703,7 @@ void main() {
         await tapText(t, 'Lisa Moh');
         expect(find.text(note), findsOneWidget);
         expect(
-          find.text('Lisa sees the price before confirming.'),
+          find.text('Lisa sees the price before accepting.'),
           findsNothing,
         );
         expect(find.text('Book as confirmed'), findsNothing);
@@ -739,7 +753,7 @@ void main() {
           ],
           'heading': 'Send a lesson or book it as confirmed',
           'price_note':
-              'If you send it, Lisa sees the price before confirming. If you '
+              'If you send it, Lisa sees the price before accepting. If you '
               'book it as confirmed, the lessons are paid with Lisa\'s tennis '
               "credit, 5 h now, then by Lisa's saved card.",
         };
@@ -1378,7 +1392,7 @@ void main() {
         change: (j) => j['link'] = lessonWithLink()['link'],
         overrides: [sharingProvider.overrideWithValue(sharing)],
       );
-      expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+      expect(find.text('Waiting for Lisa Moh to accept'), findsOneWidget);
       expect(
         find.textContaining('Others can still book this time'),
         findsOneWidget,
@@ -1401,6 +1415,11 @@ void main() {
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(sharing.shared, [linkJson['message']]);
+      // On an iPad the sheet comes out of the button, not the screen's middle.
+      expect(
+        sharing.from.single.contains(t.getCenter(find.text('More'))),
+        isTrue,
+      );
     });
 
     testPhone('a lesson without a link has no waiting block', (t) async {
@@ -1665,6 +1684,13 @@ void main() {
       expect(find.text('Add from contacts'), findsNothing);
       await tapText(t, 'Copy');
       expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
+
+      // On an iPad the phone's own share sheet points at the button tapped.
+      final share = find.text('Share').hitTestable();
+      await t.tap(share);
+      await t.pumpAndSettle();
+      expect(sharing.shared, hasLength(1));
+      expect(sharing.from.single.contains(t.getCenter(share)), isTrue);
     });
 
     testPhone('a browser that refuses to copy is said, and the step stays', (

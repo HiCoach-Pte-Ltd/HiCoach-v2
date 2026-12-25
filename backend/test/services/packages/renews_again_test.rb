@@ -100,14 +100,14 @@ module Packages
     test "a package she has that renews too: both renewals are said, and both are what the card pays once Daniel accepts" do
       with_payments do |bank|
         buy
-        # The same package can't be bought twice within 10 minutes (Buy::AGAIN_AFTER).
+        # Later than "just bought" (Buy::JUST).
         travel 1.hour
         series = weekly_request
         again = PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa)
         assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$150 is taken from your card. " \
                      "With \"Renew automatically\" on, it can renew soon: up to S$150 more is taken from your card, as your coming lessons can use all of its credit.",
                      PackageLinks::Page.new(again, lisa, now: Time.current).renews_too_line
-        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true).call }
+        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true, **yes_another(@package, lisa)).call }
         assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
         perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptSeries.new(daniel, series, now: Time.current).call }
         assert_equal [ 15_000 ] * 4, bank.captured.map(&:last)
@@ -126,6 +126,37 @@ module Packages
                      "as what you still owe and your coming lessons can use all of its credit.", now_line
         perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
         assert_equal [ 15_000 ] * 3, bank.captured.map(&:last)
+      end
+    end
+
+    test "turning it on with only a distance charge owed, a code paid the rest: credit doesn't pay that, so it isn't counted" do
+      with_payments do |bank|
+        lessons(2)
+        buy(renews: false)
+        lesson(t("2027-02-01 10:00"), 60)
+        code = PromoCode.create!(code: "FREE100", coach_profile: coach_profiles(:daniel), percent_off: 100)
+        owed = lesson(t("2026-12-10 10:00"), 60, status: "completed", promo_code: code, surcharge_cents: 1000)
+        UnpaidCharge.create!(lesson: owed, payer: lisa, amount_cents: 1000, reason: "issuer_declined")
+        now_line = Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole.now_line
+        assert_equal "Turning this on buys the next package now: S$150 from your card.", now_line
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
+        assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+        assert_equal 1000, UnpaidCharge.owing.sole.amount_cents
+      end
+    end
+
+    test "turning it on with a lesson HiCoach let half of go: the new credit leaves that one to the card, so it isn't counted" do
+      with_payments do |bank|
+        lessons(2)
+        buy(renews: false)
+        lesson(t("2027-02-01 10:00"), 60)
+        owed = lesson(t("2026-12-10 10:00"), 60, status: "completed", let_go_cents: 4000)
+        UnpaidCharge.create!(lesson: owed, payer: lisa, amount_cents: 4000, reason: "issuer_declined")
+        now_line = Student::Home.new(User.find(lisa.id), now: Time.current).coaches.flat_map(&:renewals).sole.now_line
+        assert_equal "Turning this on buys the next package now: S$150 from your card.", now_line
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(PackagePurchase.where(payer: lisa).sole, lisa, now: Time.current, shown_cents: 15_000) }
+        assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
+        assert_equal 4000, UnpaidCharge.owing.sole.amount_cents
       end
     end
 

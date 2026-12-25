@@ -39,7 +39,7 @@ module Student
         label = if lost_hold_line then LessonPage::FIX_LABEL
         elsif approve_line then LessonPage::APPROVE_LABEL
         end
-        if label then { label: label, api_path: PaymentScreen.path(@lesson) }
+        if label && @page.may_pay? then { label: label, api_path: PaymentScreen.path(@lesson) }
         elsif @page.owed_line then { label: CardPage::OWED_BUTTON, api_path: CardScreen::PATH }
         end
       end

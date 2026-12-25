@@ -88,6 +88,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-title + .admin-list { margin-top: var(--space-2); }
 .admin-stack-form + .admin-list, .admin-stack-form + .admin-hint { margin-top: var(--space-5); }
 .admin-list + .admin-hint { margin-top: var(--space-3); }
+.admin-facts + .admin-note { margin-top: var(--space-3); }
 
 .admin-tabs { display: flex; gap: var(--space-2); margin: var(--space-5) 0; border-bottom: 1px solid var(--line); }
 .admin-tabs a {
@@ -256,6 +257,11 @@ form > .admin-flash { flex: 1 1 100%; margin: 0; }
 .admin-compare thead th { font-size: 15px; color: var(--ink); }
 .admin-compare td .admin-muted { display: inline-block; margin-top: var(--space-1); }
 .admin-compare td p { margin: var(--space-2) 0 0; }
+/* Two sports side by side on a phone: room for a whole word, and for both buttons. */
+@media (max-width: 480px) {
+  .admin-compare :is(th, td) { padding-inline: var(--space-2); }
+  .admin-compare .admin-button { max-width: 100%; padding-inline: var(--space-2); overflow-wrap: anywhere; }
+}
 
 /* Changing a lesson (admin/lesson_changes): a form of stacked parts, the day, time and length on one
    line, which lessons as radio buttons, and place search whose suggestions are buttons in a list

@@ -71,6 +71,7 @@ class AdminDataCopiesTest < ActionDispatch::IntegrationTest
       assert_not_includes file, theirs
     end
     assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Thu 10 Dec 2026, 10:00 to 11:00 am", "Somebody else", "Tennis", "Completed" ]
+    assert_empty rows(Nokogiri::HTML(response.body), "Your lessons").select { _1.first.start_with?("Fri 11 Dec") }, "Alex's lesson, without a name"
     assert_includes rows(Nokogiri::HTML(response.body), "Your lessons"), [ "Wed 9 Dec 2026, 10:00 to 11:00 am", "Chloe", "Tennis", "Cancelled: by the coach" ]
   end
 
@@ -102,6 +103,15 @@ class AdminDataCopiesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Court 3 today" ], rows(file, "Messages you wrote").map(&:last)
     [ "Priya", "Lisa", "knee", "Thank you" ].each { assert_not_includes file.text, _1 }
     assert_equal daniel, StaffAction.last.coach_profile
+  end
+
+  test "a coach's copy says that a class which is over has ended" do
+    sign_in_approver
+    [ 2.days.ago, 2.days.from_now ].each do |start|
+      GroupClass.create!(coach_profile: daniel, sport: sports(:tennis), starts_at: start.beginning_of_hour, ends_at: start.beginning_of_hour + 1.hour, capacity: 4, min_students: 1,
+                         location_name: "Kallang")
+    end
+    assert_equal %w[Open Ended], rows(copy_of(daniel.user), "Lessons you taught").select { _1.second == "Tennis, group class" }.map(&:last)
   end
 
   test "a lesson cancelled because an account was switched off says that HiCoach cancelled it, in both copies" do

@@ -123,7 +123,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         [ ">Payouts</a>", "Nothing to send.", "With Airwallex", "Being sent", payout.airwallex_id, "Sam Staff" ].each do |text|
           assert_includes body, text
         end
-        assert_not_includes body, "Approve and send"
+        assert_equal 1, body.scan("Nothing to send.").size
+        [ "Approve and send", "This list comes to" ].each { assert_not_includes body, _1 }
         fake.payout_becomes(payout.airwallex_id, "IN_APPROVAL")
         post check_admin_payouts_path
         assert_includes back_on_the_page, "Waiting for approval in Airwallex"

@@ -1,6 +1,7 @@
 # HiCoach v2 roadmap
 
-What is built, what is left before launch, and what waits on Joshua. Brought up to date on 23 Dec 2026.
+What is built, what is left before launch, and what waits on Joshua. Brought up to date on 23 Dec 2026,
+and "Where things stand" and "Known gaps" on 24 Dec.
 
 Everything older is in `docs/roadmap-history.md`: which piece was built when, every feature by slice, each bug that was
 found and fixed, the decisions made for Joshua, and the full account of what was tried and how.
@@ -15,9 +16,10 @@ as an update on the same App Store and Google Play listings (`docs/deploy/cutove
 
 Decided 7 Dec 2026: everything in the spec is built before cutover, except what is under "After launch" on this page.
 
-## Where things stand (23 Dec 2026)
+## Where things stand (24 Dec 2026)
 
-**In short.** Nearly everything in the spec is built and tested. No one uses v2 yet, and no try of the app on a real
+**In short.** Nearly everything in the spec is built and tested, and every change written after Joshua's answers of 24 Dec is in.
+The newest hand-over is `docs/handover/2026-12-25-build-loop-handover.md`. No one uses v2 yet, and no try of the app on a real
 phone is recorded. What is left is mostly trying it for real, the live server, the move from the old app, and Joshua's
 answers.
 
@@ -32,25 +34,19 @@ answers.
 | Notifications (slice 8) | Built. Hand-over: `docs/handover/2026-12-13-slice-8-handover.md` | A push has never reached a phone |
 | Calendars (slice 9) | Built. Hand-over: `docs/handover/2026-12-14-slice-9-handover.md` | Neither calendar has met a real account. Google's approval |
 | Chat (slice 10) | Built | Nothing |
-| Find a coach, reviews, favourites, promo codes, banners (slice 11) | Built | hicoach.app reaches it once the live server is up |
+| Find a coach, reviews, favourites, promo codes, banners (slice 11) | Built | hicoach.app shows it once Joshua opens it on the night |
 | Coach insights (slice 12) | Built | Nothing |
-| Admin panel (slice 13) | Built. How staff use it: `docs/staff-handbook.md` | Nothing |
-| Group classes (slice 14) | Built, paid class by class | Deleting the old monthly payment code and its tables, when Joshua says |
+| Admin panel (slice 13) | Built, with "Close HiCoach" (#1148). How staff use it: `docs/staff-handbook.md` | Nothing |
+| Group classes (slice 14) | Built, paid class by class, with rain (#1118) and disagreements (#937) | Deleting the old monthly payment code and its tables, when Joshua says |
 | The move from v1 (slice 15) | People, credit, lessons, chats and coaches' photos and videos are built. A rehearsal on a real copy on 21 and 22 Dec passed every number (`docs/deploy/cutover.md`) | Moving saved cards from Stripe, the 2-year archive, and a rehearsal of the whole night |
-| The live server | Written as a draft: `docs/deploy/live.md` | Joshua's answers there, then making it |
+| The live server | Its script is written, and has run only against a stand-in for Google Cloud: `docs/deploy/live.md` | Joshua's answers there, then making it |
 | Crash reports | Built, switched off | A sentence in the privacy policy, then `docs/deploy/joshua-steps.md`, section N |
 
-## Decided on 23 Dec 2026, being built now
+## Decided on 23 Dec 2026
 
-The rules are in `docs/requirements.md`. Before you start one, look for an open pull request or a branch with its name, so
-that nobody builds it twice. Take a row out when it merges.
-
-| Piece | Branch |
-| --- | --- |
-| A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
-| After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
-| A student reports rain in a class | Waits for M130 |
-| 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
+The youngest age (#1707, #964), rain in a class (#1118) and disagreements about a class place (#937) are built. One is left: the list of
+offensive words (Q1) is built and off, until Joshua has approved the list. Drafts that wait for an answer of his are open pull requests
+with the question in their title.
 
 ## Next, in order
 
@@ -216,31 +212,30 @@ book are on Mon 28 Dec. That is right, not a fault.
 
 ## Known gaps, left as they are
 
+Each line was held against the code on 24 Dec 2026.
+
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
-- "Find a coach" on hicoach.app says the page isn't there, until the live server is up.
-- Nobody under 18 is to have their own sign-in (Decided, Joshua, 23 Dec 2026), and nothing checks it yet. The old app has 120
-  students under 18, and the import moves those with their own login like anyone else. How they come under a parent's
-  account has to be chosen and built before the move: `docs/requirements.md`, "The youngest age".
+- "Find a coach" on hicoach.app says the page isn't there until Joshua opens it on the night (`docs/deploy/live.md`, "Step 10").
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
-- A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. No card
-  is held or charged for it.
-- On a disputed package: the coach's card for a booked lesson still shows the package's credit, the student's Packages
-  screen doesn't mention the dispute, and an amount owed after a later give-back can be too high, for staff to put right.
-- Nothing in the admin panel gives one student's lesson money back after 48 hours, or pays back or ends one student's
-  unused credit. The second is a question below.
-- The student pages' design audit has 17 findings Joshua hasn't picked from
-  (`docs/reviews/2026-12-09-student-pages-design-audit.md`). Later work may have fixed some.
+- A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. HiCoach tries
+  again every minute, and no card is held or charged for it.
+- Nothing in the admin panel pays back or ends one student's unused credit: a question below. Money for a class place can't be given
+  back there once the 48 hours are over, as a lesson's can.
+- Two findings of the student pages' design audit are matters of taste and wait for Joshua: 18 and 21
+  (`docs/reviews/2026-12-09-student-pages-design-audit.md`).
+- If the server stops just after a refund goes through in its very first answer, or just after staff mark one as settled, what
+  the bank's dispute still takes is worked out only at the next message about that dispute (#1864).
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
-- While Airwallex is down, the checks of payouts and refunds stop at the first one it gives no answer about. Four others
+- While Airwallex is down, the checks of payouts, refunds and disputes stop at the first one it gives no answer about. Four others
   still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
   class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
-  code on 24 Dec 2026, not measured. None is as small: a missing answer at a deadline decides whether a lesson or a
-  place goes on, and staff and the student are told of each purchase that waits too long. #1148, #1318 and others
-  change the first three, so do it after them.
+  code, not measured. None is a small change: a missing answer at a deadline decides whether a lesson or a place goes on, and staff
+  and the student are told of each purchase that waits too long.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
-  made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
-  (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
+  made to happen again. Look at each once on the test site, then close it. Fixed, as read in the code: #247
+  (Withdraw with no bank account opens the Bank account screen), #249 (Home has no Withdraw line with nothing to withdraw), #255 (a
+  search result opens the chat), #260 (no button floats over the page), the missing message in #252, and the fee in
   #265 (a S$80 lesson pays S$76.12). The links in #265 still show the test server's own address.
 
 ### The eight stories
@@ -272,6 +267,10 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   HiCoach would find the payment it forgot, and nobody pays twice (`docs/deploy/bad-days.md` does that by hand). What it could break: a
   changed price under the same number, the same package bought twice on purpose, a real second try after a card said no, and a
   coach's withdrawal that was lost. Only the real Airwallex can show whether its list knows a payment made a moment ago.
+- A press that is repeated after a lost answer, while HiCoach is closed. Lisa presses "Book now", the lesson is booked, and the answer never reaches her. HiCoach
+  closes, and she presses again. She reads "HiCoach is closed for a short while, so nothing was booked, bought or saved.", although the first press went
+  through. The way to mend it: the app and the website send a key of their own with each press, and the same key gets the first
+  answer again, also while HiCoach is closed.
 - A draft of a report on the server. Android may close HiCoach while somebody picks a photo or PDF for it, and the
   words of the report are then lost. They aren't kept on the phone: a report is about money and may name a child.
 
@@ -493,14 +492,36 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   118. Q83 (privacy): how does a coach get the Verified Coach mark? Recommended: a short video call, and no picture of an ID is sent or stored.
   119. M238 (money): staff marked money taken by a fault as settled: may it still pay for something later? Recommended: no.
   120. M239 (money): the cards were stopped, and a lesson took place, or was cancelled late, without a card: is it owed? Recommended: yes to both.
-  121. M240 (money): S$80 was taken by a fault for a lesson that is then cancelled free: back to the card? And if the coach was there after all, does it pay for the lesson? Recommended: yes to both.
+  121. M240 (money): S$80 was taken by a fault for a lesson that is then cancelled free: back to the card? And if the coach was there after all, does it pay for the lesson? The same for a class that is counted again after a refund the bank turned down. Recommended: yes to all.
   122. M241 (money): a package that the student's booked lessons use up at once: does "Renew automatically" start on or off? Recommended: off.
   123. Q84 (privacy): how long two small records are kept. Recommended: until the account closes or signs out everywhere, and 1 year.
   124. Q85: save a card for something already booked while HiCoach is closed for a short while? Recommended: yes.
   125. Q27, second part: one email to somebody who accepts a lesson link and has no app? Recommended: yes.
-  126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? No recommendation yet.
+  126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes. **Answered on 25 Dec 2026: Yes, and for a class too, #1895 and #1908.**
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
+  129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes. **Answered on 25 Dec 2026: the coach decides, #1781.**
+  130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes. **Answered on 25 Dec 2026: Yes, once, #1887.**
+  131. M244 (money): a student reports that the coach missed the class, nobody pays, and then the coach turns out to have been there: does only that student pay? And with rain, only for the time played? Recommended: yes to both.
+  132. M246 (money): an hour came back for 4 weeks, and then the coach leaves: money or credit, when she hasn't used it and when she has? Recommended: money in both cases.
+  133. M247 (money): the cards were stopped over a lesson's deadline, and the bank then wants an approval: until 12 hours before the lesson? Recommended: yes.
+  134. M250 (money): HiCoach still holds S$30 of a payment and refunds S$30 because the bank asks: does it come out of those S$30, and not off the coach? Recommended: yes.
+  135. M114 again, with the true words (money): a lesson that is on while the move runs, and no card came over: may HiCoach ask for the money afterwards? Recommended: yes.
+  136. M142, side question (money): the hour comes back as credit: does HiCoach's code stay used? Recommended: yes. **Answered on 25 Dec 2026: Yes, it stays used, #1897.**
+  137. Q87: a parent has taken over a login: move it to an email of the parent's own? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1896.**
+  138. Q88: one email about moved credit that ends soon? Recommended: yes. **Answered on 25 Dec 2026: Yes, #1894.**
+  139. Q89: a sentence for parents in the message before the move? Recommended: yes.
+  140. Q90 (money): lessons whose payment failed in the old app: does the check on the night list them, and you settle them as before? Recommended: yes.
+  141. Q91: a parent's moved lessons stay under the parent's own name: fine for the opening? Recommended: yes.
+  142. Q92 (privacy): students in a group class see the coach's WhatsApp number too: shall the words say so? Recommended: yes.
+  143. Q38: may Claude write the one file in `.github/workflows` that the check of the iPhone app needs? Recommended: yes.
+  144. Who approves payouts, who reads WhatsApp and hello@hicoach.app every day, and who makes the coaches' statements of old-app earnings, by which day? Recommended: a name for each.
+  145. The words for the terms, the privacy policy, the website and the list of what is kept: old and new are on the answer page. Also "for our tax and accounting records" in place of "because the law requires it"? Recommended: yes.
+  146. D91 to D99: nine matters of taste.
+  147. P57 (privacy): does a child's other parent read that the paying parent's bank took the money back, or that HiCoach is asked to settle some of it? Recommended: no, only what was charged to whose card. **Answered on 25 Dec 2026: No, only that the payer's card was charged, #1903.**
+  148. M251 (money): the coach calls a lesson off for the weather while the cards are stopped (Q29), and the student has no card: does the student owe it? Recommended: yes, and the hour of credit waits until it is paid.
+  149. Q93 (privacy): a bank asks about one place in a group class: does the page staff send it name the other students? Recommended: no, only the student it asks about.
+  150. D101 to D109: nine more matters of taste, seen on 25 Dec.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
@@ -730,17 +751,16 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
       accepts that is not tried.
 - A student or parent closing their account: what is left for you (22 Dec 2026). The first five are privacy
   or the retention policy, which are yours alone, and nothing was decided for you. Each was left as it was:
-  1. A child's profile when the last parent closes. It is kept, with the child's lessons, and nobody can
-     open it. The retention policy has no row for a child's profile. Should it be deleted or made anonymous
-     when no parent is left, and when?
+  1. Answered (P2, 24 Dec 2026) and in (#1803): when a child's last parent closes, the child's birth year is
+     deleted, and the name stays with the lessons.
   2. The saved card's own record (brand, last 4 digits, expiry) and the customer record at Airwallex. Both
      are kept at closing, because payment records point at them and the policy's "at once" list doesn't
      name them. Should they go, and should the policy say so?
   3. "Remove the person from search and from other people's lists" (the policy, "Closed accounts", point 1).
      A closed student stays in their coaches' Students lists with their past lessons, as a switched-off
      student does. Should they leave those lists, and what does the coach then see for past lessons?
-  4. The name, email, WhatsApp number and the Google or Apple id are kept at closing, as for a coach (P1 in
-     `docs/decisions-to-check.md`).
+  4. Answered (P1, 24 Dec 2026): the WhatsApp number and the Google or Apple id go at closing. The name and
+     email stay on the lessons and money records.
   5. The words on the screen about what HiCoach keeps come from the retention policy ("for 7 years, because
      the law requires it"). They are the coach screen's words, unchanged. Please read them once as a
      student would.

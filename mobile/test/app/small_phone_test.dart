@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/core/widgets/whole_text.dart';
+import 'package:hi_coach/features/chat/chat_parts.dart' show ChatHeader;
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/large_text_test.dart' show testAt;
@@ -94,6 +95,61 @@ void main() {
       h.dispose();
     });
   }
+
+  // The largest text an iPhone has: no word is split, and nothing runs off a
+  // small phone, held up or on its side.
+  for (final (name, route) in coachScreens) {
+    testAt('coach $name keeps its words whole', _tall, 3.1, (t) async {
+      await t.runAsync(loadAppFonts);
+      await openCoach(t, coachApp(), route);
+      expect(brokenWords(t), isEmpty);
+      for (final phone in [_phone, _phone.flipped]) {
+        t.view.physicalSize = phone;
+        await t.pumpAndSettle();
+      }
+    });
+  }
+
+  // What opens when a button is tapped: a question, a sheet, another view.
+  for (final (name, route, button) in [
+    ('Withdraw', Routes.wallet, find.textContaining('Withdraw S')),
+    ('Change what was given back', Routes.lesson('late'), find.text('Change')),
+    ('Day', Routes.schedule, find.text('Day')),
+    ('Cancel class', Routes.groupClass('c1'), find.text('Cancel class')),
+    (
+      'A name of two who ask for one time',
+      Routes.scheduleRequests,
+      find.text('Priya'),
+    ),
+    (
+      'Edit title and description',
+      Routes.groupClass('c1'),
+      find.text('Edit title and description'),
+    ),
+  ]) {
+    testAt('"$name" opens with its words whole', _phone, 3.1, (t) async {
+      await t.runAsync(loadAppFonts);
+      await openCoach(t, coachApp(), route);
+      await _press(t, button);
+      expect(brokenWords(t), isEmpty);
+    });
+  }
+
+  testAt('the box to write in stands above the keyboard', _phone, 3.1, (
+    t,
+  ) async {
+    await t.runAsync(loadAppFonts);
+    await openCoach(t, coachApp(), Routes.chat('c1'));
+    final box = find.byKey(const ValueKey('chat-text'));
+    await t.tap(box);
+    t.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await t.pumpAndSettle();
+    expect(t.getRect(box).bottom, lessThanOrEqualTo(_phone.height - 260));
+    expect(
+      t.getRect(box).top,
+      greaterThan(t.getRect(find.byType(ChatHeader)).bottom),
+    );
+  });
 
   // Bold text, a setting of the phone, makes every word wider.
   testAt('coach Rates reads whole in bold', _tall, 2, (t) async {
@@ -223,19 +279,24 @@ void main() {
     await _reach(t, find.text('Go back'));
   });
 
-  // The example text names the box until something is typed, and then goes.
+  // The example text names the box until something is typed, and then goes. It
+  // is still the same box: with a screen reader on, a browser made a new empty
+  // one at each letter.
   for (final (name, route, box) in [
     ('Search by name', Routes.students, find.byType(TextField)),
     ('Search your students', Routes.lessonLink, find.byType(TextField).first),
     ('Message', Routes.chat('c1'), find.byKey(const ValueKey('chat-text'))),
+    ('Your note about Chloe', Routes.student('l1'), find.byType(TextField)),
   ]) {
     testAt('"$name" is said once something is typed', _tall, 1, (t) async {
       final h = t.ensureSemantics();
       await openCoach(t, coachApp(), route);
+      final before = t.getSemantics(box).id;
       await t.enterText(box, 'Li');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(t.getSemantics(box), isSemantics(label: name, value: 'Li'));
+      expect(t.getSemantics(box).id, before);
       h.dispose();
     });
   }
