@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/models/json_fields.dart';
+import '../links/link_models.dart' show notEverybodyLine;
 import 'chat_live.dart';
 import 'chat_models.dart';
 
@@ -234,9 +235,12 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
 }
 
 /// Who the coach can start a chat with, by what is typed in the search box
-/// ('' for everyone).
+/// ('' for everyone), and the line that says when that isn't everybody.
 final chatPeopleProvider = FutureProvider.autoDispose
-    .family<List<ChatPerson>, String>((ref, query) async {
+    .family<({List<ChatPerson> people, String? rest}), String>((
+      ref,
+      query,
+    ) async {
       final api = ref.watch(apiClientProvider);
       // A name typed goes in the body, out of the address, which servers log.
       final answer = query.isEmpty
@@ -246,7 +250,11 @@ final chatPeopleProvider = FutureProvider.autoDispose
               body: {'query': query},
               asks: true,
             );
-      return jsonList(answer, 'people', ChatPerson.fromJson);
+      final people = jsonList(answer, 'people', ChatPerson.fromJson);
+      return (
+        people: people,
+        rest: notEverybodyLine(answer, shown: people.length),
+      );
     });
 
 /// Opens the chat with a person, or with whoever pays for a lesson, and

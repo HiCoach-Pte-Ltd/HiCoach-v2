@@ -1333,7 +1333,15 @@ void main() {
       await t.tap(find.text('Set your hours'));
       await t.pumpAndSettle();
       expect(find.text('Weekly hours'), findsOneWidget);
-      expect(find.text('Skip'), findsOneWidget);
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      // "Get set up" had the rate next, and still has it; then not the hours.
+      await t.tap(find.text('Rate and packages'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Weekly hours'), findsNothing);
+      expect(find.text('Photo and showcase video'), findsOneWidget);
     });
 
     testPhone('with hours but no rate, Today asks for the rate: students '

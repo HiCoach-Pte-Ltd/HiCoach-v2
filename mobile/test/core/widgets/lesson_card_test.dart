@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/models/lesson_card.dart';
@@ -32,6 +33,28 @@ void main() {
     expect(find.text('Condo court, East Coast'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
     expect(find.text('Every Sat'), findsOneWidget);
+  });
+
+  testWidgets('a long private note stops after three lines; read out whole', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    final note = ('Works on the backhand and the second serve. ' * 7).trim();
+    await t.pumpWidget(
+      wrap(
+        Center(
+          child: SizedBox(
+            width: 350,
+            child: HcLessonCard(lesson: lesson({'private_note': note})),
+          ),
+        ),
+      ),
+    );
+    final drawn = t.renderObject<RenderParagraph>(find.text(note));
+    expect(drawn.didExceedMaxLines, isTrue);
+    expect(drawn.size.height, lessThan(3 * 24));
+    expect(find.bySemanticsLabel('Private note: $note'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('two new students are told apart by the title typed', (t) async {

@@ -639,7 +639,7 @@ class _StudentRow extends StatelessWidget {
         children: [
           if (student.unpaidLine case final line?)
             HcLabelAndValue(
-              label: Text(
+              label: HcWholeWords(
                 student.label,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
@@ -649,7 +649,7 @@ class _StudentRow extends StatelessWidget {
               ),
             )
           else
-            Text(
+            HcWholeWords(
               student.label,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),

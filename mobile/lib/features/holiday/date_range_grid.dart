@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/day_strip.dart' show HcWeekdayHeads;
 import '../../core/widgets/whole_text.dart';
 
 const _months = [
@@ -22,8 +23,6 @@ const _months = [
   'November',
   'December',
 ];
-
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// A month to tap a first and a last day on (design/canvas/project/
 /// Holiday-dates). Days are midnight UTC of the Singapore date. A day that
@@ -106,21 +105,7 @@ class DateRangeGrid extends StatelessWidget {
               ),
             ],
           ),
-          ExcludeSemantics(
-            child: Row(
-              children: [
-                for (final n in _weekdays)
-                  // Whole, drawn smaller at large text rather than "Mo / n".
-                  Expanded(
-                    child: HcWholeText(
-                      n,
-                      alignment: Alignment.center,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          const HcWeekdayHeads(),
           for (var r = 0; r < rows; r++)
             Row(
               children: [

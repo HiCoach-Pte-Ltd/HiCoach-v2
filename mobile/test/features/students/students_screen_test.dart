@@ -16,6 +16,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
+import '../../support/word_split.dart' show brokenWords;
 import '../home/home_screen_test.dart' show deepCopy, saturdayMorning;
 
 const _overview = '/api/v1/coach/students/overview';
@@ -371,6 +372,29 @@ void main() {
         t.getSize(button(label)),
     };
     expect(sizes, hasLength(1));
+  });
+
+  testWidgets('a long name stays whole with very large text on a small phone', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.runAsync(loadAppFonts);
+    const name = 'Muhammad Venkataraghavan';
+    await openStudents(
+      t,
+      live: () {
+        final json = overviewJson();
+        (json['students'] as List).first['name'] = name;
+        return json;
+      },
+    );
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    await t.pumpAndSettle();
+    expect(find.text(name), findsOneWidget);
+    expect(brokenWords(t).where((w) => w.contains(name)), isEmpty);
   });
 
   testPhone('after adding a package, Package sends one', (t) async {

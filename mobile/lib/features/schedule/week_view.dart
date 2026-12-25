@@ -13,6 +13,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/widgets/day_strip.dart' show HcWeekdayHeads;
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -185,8 +186,6 @@ class _Grid extends StatelessWidget {
   final List<DateTime> mondays;
   final ValueChanged<DateTime> onPickDay;
 
-  static const _names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -225,23 +224,7 @@ class _Grid extends StatelessWidget {
               ),
             ),
           ),
-          ExcludeSemantics(
-            child: Row(
-              children: [
-                for (final n in _names)
-                  Expanded(
-                    // Seven columns: at 200% text "Wed" is drawn smaller
-                    // rather than split.
-                    child: HcWholeText(
-                      n,
-                      alignment: Alignment.center,
-                      textAlign: TextAlign.center,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          const HcWeekdayHeads(),
           for (final monday in mondays) _GridWeek(grid: this, monday: monday),
           Padding(
             padding: const EdgeInsets.fromLTRB(

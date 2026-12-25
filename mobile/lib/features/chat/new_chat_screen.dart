@@ -80,7 +80,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final people = ref.watch(chatPeopleProvider(_query));
-    final found = people.value;
+    final found = people.value?.people;
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.messages),
@@ -128,7 +128,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
             noStudentFound,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           )
-        else
+        else ...[
           HcList(
             children: [
               for (final person in found)
@@ -141,6 +141,9 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                 ),
             ],
           ),
+          if (people.value?.rest case final rest?)
+            Text(rest, style: HiCoachText.label.copyWith(color: c.grey)),
+        ],
       ],
     );
   }
