@@ -36,6 +36,7 @@ module Coach
       CoachBankAccount.where(coach_profile_id: mei.id).delete_all
       StaffMember.where(user_id: @user.id).delete_all
       JobRun.delete_all # the job's own record of its run
+      CoachStudent.where(payer_id: @user.id).delete_all
       @learner.delete
       @user.delete
     end

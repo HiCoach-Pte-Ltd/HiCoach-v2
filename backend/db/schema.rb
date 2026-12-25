@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -469,6 +469,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_173000) do
     t.date "joined_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "bought_only", default: false, null: false
     t.index ["coach_profile_id", "payer_id", "learner_id"], name: "index_coach_students_on_coach_payer_learner", unique: true
     t.index ["coach_profile_id"], name: "index_coach_students_on_coach_profile_id"
     t.index ["learner_id"], name: "index_coach_students_on_learner_id"

@@ -27,7 +27,7 @@ module PromoCodes
       refuse "#{code} can't be used with this coach." if found.only_coach_ids.any? && found.only_coach_ids.exclude?(coach.id)
       refuse "#{code} can't be used for #{sport.name.downcase}." if found.only_sport_ids.any? && found.only_sport_ids.exclude?(sport.id)
       check_time!(found, starts_at) if starts_at && time
-      refuse "#{code} is for students new to this coach." if found.new_students_only && CoachStudent.exists?(coach_profile: coach, payer: payer)
+      refuse "#{code} is for students new to this coach." if found.new_students_only && CoachStudent.booked.exists?(coach_profile: coach, payer: payer)
       Uses.refuse_if_spent!(found, payer, now: now)
 
       found
