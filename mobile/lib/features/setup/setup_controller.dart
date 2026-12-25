@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/widgets/typed_text.dart';
 import '../home/home_controller.dart';
 import 'setup_models.dart';
@@ -12,6 +13,24 @@ final setupProvider = FutureProvider.autoDispose<SetupProgress>((ref) async {
   final json = await ref.watch(apiClientProvider).get('/api/v1/coach/setup');
   return SetupProgress.fromJson(json);
 });
+
+/// The steps the coach pressed Skip on since the app opened: the path and Home
+/// offer the ones after them. Another login starts with none.
+final skippedStepsProvider = NotifierProvider<SkippedSteps, Set<String>>(
+  SkippedSteps.new,
+);
+
+class SkippedSteps extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(
+      sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+    );
+    return const {};
+  }
+
+  void add(String key) => state = {...state, key};
+}
 
 /// After a step saves: the path and Home read their progress again.
 void setupChanged(Ref ref) {

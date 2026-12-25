@@ -33,7 +33,11 @@ class SetupProgress {
   /// What is missing before students can book, or null when they can.
   final ToBook? toBook;
 
-  SetupStep? get next => steps.where((s) => s.key == nextStep).firstOrNull;
+  /// The step to offer now: the first not done that the coach didn't skip, or
+  /// null with only skipped ones left.
+  SetupStep? nextAfter(Set<String> skipped) => complete
+      ? null
+      : steps.where((s) => !s.done && !skipped.contains(s.key)).firstOrNull;
 
   factory SetupProgress.fromJson(Map<String, dynamic> json) => SetupProgress(
     doneCount: jsonInt(json, 'done_count'),

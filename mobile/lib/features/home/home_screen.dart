@@ -39,6 +39,7 @@ import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/schedule_models.dart';
+import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
 import '../setup/setup_steps_card.dart';
 import 'earnings_trend.dart';
@@ -1123,15 +1124,20 @@ class _Section extends StatelessWidget {
 
 /// "Get set up" on Home while the set-up path isn't complete (design
 /// Home-new-coach): the count, the bar and the next step to tap.
-class _SetupCard extends StatelessWidget {
+class _SetupCard extends ConsumerWidget {
   const _SetupCard({required this.progress});
 
   final SetupProgress progress;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
     padding: const EdgeInsets.only(bottom: HiCoachShape.space20),
-    child: SetupStepsCard(progress: progress, nextOnly: true),
+    child: SetupStepsCard(
+      progress: progress,
+      nextOnly: true,
+      next: progress.nextAfter(ref.watch(skippedStepsProvider)),
+      onSkipped: ref.read(skippedStepsProvider.notifier).add,
+    ),
   );
 }
 

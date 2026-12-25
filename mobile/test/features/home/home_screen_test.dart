@@ -1236,7 +1236,7 @@ void main() {
 
   group('day one', () {
     /// Home while set-up isn't done (the coach_setup example: 2 of 6, the
-    /// photo and video next, no weekly hours), with nothing booked.
+    /// rate next, no weekly hours), with nothing booked.
     Map<String, dynamic> dayOne() => home({
       'setup': readExample('coach_setup'),
       'today.lessons': <Object?>[],
@@ -1247,7 +1247,7 @@ void main() {
       await appWith(dayOne()).pump(t);
       expect(find.text('Get set up'), findsOneWidget);
       expect(find.text('2 of 6 done'), findsOneWidget);
-      expect(find.text('Photo and showcase video'), findsOneWidget);
+      expect(find.text('Rate and packages'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
       expect(find.text('Account'), findsNothing);
       expect(find.byKey(const ValueKey('setup-bar-done')), findsNWidgets(2));
@@ -1288,14 +1288,46 @@ void main() {
 
     testPhone('the next step opens it', (t) async {
       await appWith(dayOne()).pump(t);
-      await t.tap(find.text('Photo and showcase video'));
+      await t.tap(find.text('Rate and packages'));
       await t.pumpAndSettle();
-      expect(find.text('Photo and showcase video'), findsOneWidget);
+      expect(find.text('Your rate'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
     });
 
+    testPhone('a skipped step is not offered again; See all steps has it', (
+      t,
+    ) async {
+      final app = appWith(dayOne());
+      await app.pump(t);
+      for (final step in [
+        'Rate and packages',
+        'Weekly hours',
+        'Photo and showcase video',
+      ]) {
+        await t.tap(find.text(step));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Skip'));
+        await t.pumpAndSettle();
+        expect(find.text('Get set up'), findsOneWidget);
+        expect(find.text(step), findsNothing);
+      }
+      expect(find.text('Invite your students'), findsOneWidget);
+      await t.tap(find.text('See all steps'));
+      await t.pumpAndSettle();
+      expect(app.container.read(routerProvider).state.uri.path, Routes.setup);
+    });
+
     testPhone('with no weekly hours, Today asks for them', (t) async {
-      await appWith(dayOne()).pump(t);
+      final summary = dayOne();
+      summary['setup'] = {
+        ...summary['setup'] as Map<String, dynamic>,
+        'to_book': {
+          'step': 'hours',
+          'title': 'Set your hours so students can book',
+          'line': "Students can't book on this page yet. Still to add: your weekly hours.",
+        },
+      };
+      await appWith(summary).pump(t);
       expect(find.text('Set your hours so students can book'), findsOneWidget);
       expect(find.text('Fill your week'), findsNothing);
       await t.tap(find.text('Set your hours'));

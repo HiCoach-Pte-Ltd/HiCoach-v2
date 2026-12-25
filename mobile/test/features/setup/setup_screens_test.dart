@@ -120,7 +120,7 @@ void main() {
         'Weekly hours',
         'Invite your students',
         'Next',
-        'Add your photo and video',
+        'Set your rate',
       ]) {
         expect(find.text(s), findsOneWidget, reason: s);
       }
@@ -130,9 +130,9 @@ void main() {
     testPhone('the main button opens the next step; Back returns', (t) async {
       final app = setupApp();
       await open(t, app);
-      await t.tap(find.text('Add your photo and video'));
+      await t.tap(find.text('Set your rate'));
       await t.pumpAndSettle();
-      expect(find.text('Photo and showcase video'), findsOneWidget);
+      expect(find.text('Your rate'), findsOneWidget);
       // The path's count, as on Home, not a fixed step number.
       expect(find.text('2 of 6 done'), findsOneWidget);
       await t.tap(find.byTooltip('Back'));
@@ -143,17 +143,17 @@ void main() {
     testPhone('after Skip the main button offers the step after it; Back does '
         'not skip', (t) async {
       await open(t, setupApp());
-      await t.tap(find.text('Add your photo and video'));
+      await t.tap(find.text('Set your rate'));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Add your photo and video'));
+      await t.tap(find.text('Set your rate'));
       await t.pumpAndSettle();
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
-      expect(find.text('Add your photo and video'), findsNothing);
-      expect(find.text('Set your rate'), findsOneWidget);
-      expect(find.bySemanticsLabel('Rate and packages, next'), findsOneWidget);
+      expect(find.text('Set your rate'), findsNothing);
+      expect(find.text('Set your hours'), findsOneWidget);
+      expect(find.bySemanticsLabel('Weekly hours, next'), findsOneWidget);
     });
 
     testPhone('with only skipped steps left, the main button goes Home', (
@@ -163,15 +163,15 @@ void main() {
       for (final s in setup['steps'] as List) {
         (s as Map)['done'] = s['key'] != 'photo_video';
       }
-      final photo = (setup['steps'] as List)[2] as Map;
-      photo['line'] = 'Add your showcase video';
+      final photo = (setup['steps'] as List)[4] as Map;
+      photo['line'] = 'Add your photo';
       final app = setupApp(
         replies: {('GET', '/api/v1/coach/setup'): (_) => jsonReply(200, setup)},
       );
       await open(t, app);
-      // The photo is there already: the button asks for the video alone.
+      // The video is there already: the button asks for the photo alone.
       expect(find.text('Add your photo and video'), findsNothing);
-      await t.tap(find.widgetWithText(FilledButton, 'Add your showcase video'));
+      await t.tap(find.widgetWithText(FilledButton, 'Add your photo'));
       await t.pumpAndSettle();
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
