@@ -146,7 +146,7 @@ gcloud() {
 # there" would make a thing twice, or give a new value to a key that is already in use.
 there() {
   if "$@" > /dev/null 2> "$WORK/why"; then return 0; fi
-  if grep -qiE 'NOT_FOUND|not found|does not exist' "$WORK/why" && ! grep -qiE 'PERMISSION_DENIED|403' "$WORK/why"; then return 1; fi
+  if grep -qiE 'NOT_FOUND|not found|cannot find|does not exist' "$WORK/why" && ! grep -qiE 'PERMISSION_DENIED|403' "$WORK/why"; then return 1; fi
   cat "$WORK/why" >&2
   halt "Google didn't say whether something is there already. Nothing was changed by that question. Wait a minute and paste the same command again. If it says so twice, copy the last ten lines to Claude."
 }
@@ -1292,9 +1292,23 @@ restore_test() {
   say "The copy runs, so the backup works. To look inside, and it must be deleted after: docs/deploy/live.md, step 8."
 }
 
+# Which database a server uses: "jobs hicoach-live-task" or "services hicoach-live-web".
+database_of() {
+  gcloud run "$1" describe "$2" --region="$REGION" --project "$PROJECT" --format=json | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4
+}
+
 restore_done() {
   need_project
+  local kind thing uses
   if ! there gcloud sql instances describe "$RESTORE" --project "$PROJECT"; then say "The copy isn't there. Nothing to delete."; return 0; fi
+  # HiCoach can be pointed at the copy, to try going back to an earlier time (docs/deploy/not-seen-yet.md).
+  for kind in "jobs $TASK" "services $WEB"; do
+    read -r kind thing <<< "$kind"
+    there gcloud run "$kind" describe "$thing" --region="$REGION" --project "$PROJECT" || continue
+    uses=$(database_of "$kind" "$thing") || uses=""
+    [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was deleted. Wait a minute and run it again."
+    [ "$uses" != "$PROJECT:$REGION:$RESTORE" ] || halt "HiCoach uses this copy now, so it can't go. Delete the variable LIVE_CLOUD_SQL on GitHub, run the Live workflow, and paste this again. Nothing was deleted."
+  done
   step "Deleting the copy $RESTORE, and only that"
   gcloud sql instances patch "$RESTORE" --project "$PROJECT" --no-deletion-protection > /dev/null
   gcloud sql instances delete "$RESTORE" --project "$PROJECT"
@@ -1309,7 +1323,7 @@ lost_hours() {
   # The damaged database knows every payment of the lost hours, so asked about them it says that nothing is left.
   for kind in "jobs $TASK" "services $WEB"; do
     read -r kind thing <<< "$kind"
-    uses=$(gcloud run "$kind" describe "$thing" --region="$REGION" --project "$PROJECT" --format=json | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4) || uses=""
+    uses=$(database_of "$kind" "$thing") || uses=""
     [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was read. Wait a minute and run it again."
     [ "$uses" != "$PROJECT:$REGION:$DATABASE" ] || halt "HiCoach still uses the damaged database, $DATABASE. Do step 5 first (docs/deploy/bad-days.md): LIVE_CLOUD_SQL, then the release. Nothing was read."
   done
