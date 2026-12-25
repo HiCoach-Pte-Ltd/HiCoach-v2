@@ -1,5 +1,5 @@
 module Admin
-  # Staff take a parent off a child (question P53, waits for Joshua). When two parents separate and
+  # Staff take a parent off a child (P53). When two parents separate and
   # neither can take the other off (only the parent who sent the link can, and only each parent
   # themself), staff can remove a parent, with a reason and a record (ParentRemoval). Only the parent
   # link goes: lessons that parent booked stay theirs, and the child stays the other parents'. The

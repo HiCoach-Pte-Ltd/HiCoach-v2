@@ -3,7 +3,7 @@ module Payments
   # "What happens to the held amount"). A hold that never reached Airwallex just closes. Money already taken is never
   # let go: it stays with a lesson that goes ahead, and becomes credit for one that doesn't (TakenEarly). For a place in a
   # class with nothing to pay it goes back to the card (PlaceMoneyBack), and the class is settled without it. What HiCoach
-  # asked for itself without hearing back, for a lesson that then had nothing to pay, is staff's to settle (LeftOverPayment).
+  # asked for itself without hearing back, for a lesson that then had nothing to pay, goes back too.
   class ReleaseHold
     # keep_held: leave a hold that is held as it is, and only close one still waiting.
     # set_aside: money the student disputes is set aside too, because somebody presses a button that pays what is owed
@@ -48,7 +48,7 @@ module Payments
 
     # Whether Airwallex took it for a place in a class, or a charge of HiCoach's did for a lesson, that has nothing to pay,
     # also when HiCoach had it as held, because Airwallex's answer or message was lost. It is recorded: a place's money for
-    # PlaceMoneyBack to send back, a lesson's for staff.
+    # PlaceMoneyBack to send back.
     def left_to_staff?
       return false unless @payment.intent_id && nothing_to_pay?
 
@@ -64,8 +64,8 @@ module Payments
         LeftOverPayment.record(@payment, took, why)
         @payment.charged_cents &&= took
         @payment.left_to_staff!(now: @now)
-        what = @payment.lesson_id ? "a lesson that has nothing to pay: staff must look at it" : "a place in a class that has nothing to pay. It goes back to the card"
-        Rails.logger.error("Payment #{@payment.id}: Airwallex took money for #{what}.")
+        what = @payment.lesson_id ? "a lesson" : "a place in a class"
+        Rails.logger.error("Payment #{@payment.id}: Airwallex took money for #{what} that has nothing to pay. It goes back to the card.")
       end
       true
     end

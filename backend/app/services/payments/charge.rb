@@ -222,7 +222,8 @@ module Payments
         payment.update!(status: "charged", settled_at: @now)
         due = [ amount, payment.charged_cents ].min
         left = payment.charged_cents - due
-        leave(payment, left)
+        # Held first, and taken whole when a charge asked for it (StillHere).
+        leave(payment, left, held: payment.held_at.present? && payment.held_at < payment.taken_early_at)
         earn(due) if due.positive?
       end
       payment
