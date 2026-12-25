@@ -141,6 +141,9 @@ module Payments
     # such money it is 0 for what staff gave back: other words say it (why_no_refund).
     def self.in_its_place(refund)
       paid = refund.paid
+      # A package or a month has nothing held apart (held), and nothing recorded in its place.
+      return 0 unless paid.is_a?(CardPayment)
+
       if held(paid).include?(refund) || (refund.card_payment && held(paid).any? { _1.is_a?(CardRefund) && _1.over_class_cost? && _1.failed? })
         enquiry_paid_cents(refund)
       else 0
