@@ -85,7 +85,7 @@ module GroupClasses
     def lines(off, before, lower_from)
       new = [ (@series.price_line(lower_from, @series.rates, before) if lower_from), @series.change_line ].compact
       new = [ "Nothing changes: the price and the place stay as they are." ] if new.empty?
-      [ (OFF_LINE if off), *new, *@series.held_lines(weeks, but: true) { |date| before if lower_from && date < lower_from } ].compact
+      [ (off_line(off) if off), *new, *@series.held_lines(weeks, but: true) { |date| before if lower_from && date < lower_from } ].compact
     end
 
     # Once each, whoever pays, however many children they have in it. first: the day of the first class it changes; someone
@@ -114,15 +114,13 @@ module GroupClasses
       moved = made.select { |week| PLACE.any? { week.saved_change_to_attribute?(_1) } }
       seats = @series.members.confirmed.select { _1.there_on?(first) } + GroupClassPlace.confirmed.where(group_class: moved).to_a
       rates_on = made.to_h { [ _1.starts_at.in_time_zone.to_date, _1.rates ] }
-      lines = [ (OFF_LINE if off), @series.place_line || "The place stays as it is.",
+      lines = [ (off_line(off) if off), @series.place_line || "The place stays as it is.",
                 *@series.held_lines(made, but: true) { rates_on[_1] } ].compact
       OtherParents.tell_of_class("place", @group_class, seats.uniq(&:learner_id).map { OtherParents.place(@group_class, learner: _1.learner, payer: _1.payer) },
                                  told: payers, lines: lines, called_off: @series.place_line.nil? || nil)
     end
 
-    # Without its day: the first class of the change can be another one by now, when a week was cancelled since.
-    OFF_LINE = "The change we told you about is off.".freeze
-    private_constant :OFF_LINE
+    def off_line(off) = "The change from #{Copy.day(@series.first_class_from(off))} we told you about is off."
 
     def planned
       %i[next_on next_rates next_location_name next_place_id next_location_detail].index_with { @series.public_send(_1) }.compact
@@ -155,7 +153,7 @@ module GroupClasses
 
     # The same change again starts with the class it was planned for, also when that is sooner than the earliest day by now.
     def same_start?
-      asked, planned_for = [ asked_day, planned[:next_on] ].map { @series.first_class_from(_1) }
+      asked, planned_for = @series.next_class_from(asked_day), planned[:next_on]
       asked == planned_for || (asked_day <= earliest && planned_for < asked)
     end
 
@@ -167,12 +165,14 @@ module GroupClasses
       refuse_day
     end
 
+    # The day of the first class it is for, which is the day everyone reads. A week that comes back before it, as when the
+    # coach takes a holiday back, keeps the price and place they were told.
     def read_day
-      date = asked_day
-      refuse_day if date < earliest
+      refuse_day if asked_day < earliest
 
-      refuse("class_change_too_late") if @series.last_class_on && @series.first_class_from(date) > @series.last_class_on
-      date
+      first = @series.next_class_from(asked_day)
+      refuse("class_change_too_late") if @series.last_class_on && first > @series.last_class_on
+      first
     end
 
     def refuse_day = raise(Requests::Refused.new("rise_date", Copy.rise_date(earliest)))
