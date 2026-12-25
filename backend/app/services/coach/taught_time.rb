@@ -31,7 +31,11 @@ module Coach
 
     private
 
-    def within(range) = rows.select { range.cover?(_1.starts_at) }
+    # Goes through the range's own rows only (they are in order): the average month asks for each of 12 months.
+    def within(range)
+      first = range.begin ? rows.bsearch_index { _1.starts_at >= range.begin } || rows.size : 0
+      rows.drop(first).take_while { range.cover?(_1.starts_at) }
+    end
 
     def lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed completed], ends_at: ..@now)
     def classes = @coach.group_classes.given.where(ends_at: ..@now)
