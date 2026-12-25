@@ -383,7 +383,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ 7, "15:00" ], shown[:series].values_at(:weekday, :start_time)
     assert_equal 7, shown.dig(:lesson, :series, :weekday)
     assert_equal "Sundays at 3:00 pm", Prices::Lines.series_when(series.reload)
-    assert_match "Chloe's weekly lesson on Sundays holds this time.", Copy.held_by_series(series)
+    assert_match "Chloe's weekly lesson holds this time.", Copy.held_by_series(series)
     lesson = lessons(:chloe_today).reload
     assert_equal "Every Sunday", Student::LessonPage.new(lesson, users(:lisa), now: now).repeats_line
     assert_match "Chloe's Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first
