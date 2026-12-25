@@ -351,10 +351,13 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
         spacing: HiCoachShape.space8,
         children: [
           // The list is part of the box: Tab goes from the box into it, and it
-          // stays while a place in it has the focus.
+          // stays while a place in it has the focus. Out of the screen reader's
+          // tree: with the list inside, it made the box a new one there at the
+          // first letter, and a browser then lost what was typed.
           Focus(
             canRequestFocus: false,
             skipTraversal: true,
+            includeSemantics: false,
             onFocusChange: (focused) {
               setState(() => _focused = focused);
               if (focused) _loadRecent();
