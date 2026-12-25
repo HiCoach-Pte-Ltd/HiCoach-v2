@@ -121,9 +121,9 @@ module Student
       when "waiting_for_coach"
         if @lesson.several_times?
           [ answer_line, "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
-            "first can't be picked.", held_line ].compact.join(" ")
+            "first can't be picked.", held_line || by_card_line ].compact.join(" ")
         else
-            [ answer_line, AnswerLine.time_taken(phone: phone), held_line ].compact.join(" ")
+            [ answer_line, AnswerLine.time_taken(phone: phone), held_line || by_card_line ].compact.join(" ")
         end
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
@@ -137,10 +137,10 @@ module Student
       "You book the court." if booked? && @now < @lesson.starts_at && @lesson.court_booker == "student" && other_payer.nil?
     end
 
-    # What was already taken from the card for a booked lesson, and what is held on it.
+    # What was already taken from the card for a booked lesson, and what is held on it or paid by it later.
     def money_lines
       whose = whose_card
-      [ Payments::TakenEarly.split_line(@lesson, whose: whose), Payments::TakenEarly.paid_line(@lesson, whose: whose) || booked_held_line ]
+      [ Payments::TakenEarly.split_line(@lesson, whose: whose), Payments::TakenEarly.paid_line(@lesson, whose: whose) || booked_held_line || by_card_line ]
     end
 
     # Until when a request waits: at that time it lapses (Requests::Lapse).
@@ -761,6 +761,18 @@ module Student
       return "#{line} It is charged when the lesson ends." if held.amount_cents == to_pay
 
       "#{line} #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose_card} card."
+    end
+
+    # "S$80 is paid by card.", as the booking page says it (BookingPage#rest_line), while the lesson is too far ahead for
+    # its hold. Not for a class, whose price depends on how many join, nor for someone whose card is never asked,
+    # nor while a package that renews may yet pay for what the card would (Packages::Renew.coming_for?).
+    def by_card_line
+      return if !Payments.on? || @lesson.for_class? || @lesson.starts_at <= @now + Lessons::Payment::HOLD_DAYS_BEFORE.days || Payments::PlaceHold.left_alone?(@lesson)
+
+      payment = Lessons::Payment.new(@lesson, now: @now)
+      return if payment.card_cents.zero? || (payment.lesson_part_cents.positive? && Packages::Renew.coming_for?(@lesson, now: @now))
+
+      "#{Copy.money(payment.card_cents)} is paid by card."
     end
 
     def whose_card = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"

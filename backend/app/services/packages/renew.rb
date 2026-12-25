@@ -264,6 +264,17 @@ module Packages
       package.price_cents if renewable?(@purchase.credit_batch) && why_not.nil?
     end
 
+    # Whether credit from a renewal is on its way to the lesson: its payer has a package for it that renews, and all of
+    # its credit is spoken for. It renews in a moment, or once the coach accepts what holds the last of it, and the new
+    # credit pays for the lessons it reaches (Credits::TopUp).
+    def self.coming_for?(lesson, now:)
+      theirs = PackagePurchase.paid.where(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, auto_renew: true, renewed_at: nil)
+      theirs.includes(:credit_batch).any? do |purchase|
+        batch = purchase.credit_batch
+        batch&.sport_id == lesson.sport_id && batch.left_minutes.zero? && new(purchase, now: now).price_when_used_up_cents
+      end
+    end
+
     # What turning auto-renew on would take from the card at once, in cents: the package's price when its
     # credit is used up (no request waiting for the coach holds the last of it) and it would renew as it is
     # (renewable?, why_not), with payments on; else nil, also once it has been renewed. The student is told before they turn it on (Student::App::PackagesScreen).
