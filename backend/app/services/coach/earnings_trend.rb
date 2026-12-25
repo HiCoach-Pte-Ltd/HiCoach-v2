@@ -29,7 +29,7 @@ module Coach
         unit: unit,
         points: points,
         total_cents: total,
-        total_line: points.empty? ? nil : "#{money(total)} #{period_words}",
+        total_line: points.empty? ? nil : "#{money(total)} #{period_words}#{', not counting the old app' if before_the_move?}",
         average_cents: average,
         average_line: average && "#{money(average)} a #{unit} on average#{", #{months_of(full)}" if unit == "month"}"
       }
@@ -85,6 +85,14 @@ module Coach
       else
         months_from(Date.new(@period.to_i, 1, 1)).first(12)
       end
+    end
+
+    # Whether the period began before the coach was moved from the old app, whose months aren't in it. "Earnings" says
+    # so itself, above its graph (MoneyPage::OLD_APP_LINE).
+    def before_the_move?
+      return false if @months || (moved_on = @coach.moved_on).nil?
+
+      @period == "all" || starts_of_period.first < moved_on
     end
 
     def months_from(start)
