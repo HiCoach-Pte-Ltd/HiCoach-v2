@@ -527,7 +527,7 @@ see its last lines.
 | Any step, with "signing", "certificate", "profile" or "doesn't include" | Codemagic can't sign the iPhone app, or its signing profile is older than what the app asks for | Step 1b, near the end of this page, then start again |
 | Work out the next build number, with "agreement" | Apple wants a new agreement accepted | <https://developer.apple.com/account> and App Store Connect → **Business**: read and accept what waits there. Then start again |
 | Send the Android app to Google Play, with "full-screen intent" | Google Play wants its form about full-screen notices. The build stays green | G, then send the app by hand, without a new build ("Two more things can happen after a green build" below) |
-| Check app settings are present | A value is missing in Codemagic. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
+| Check app settings are present | A value is missing in Codemagic, or `APPLE_REDIRECT_URI` is wrong. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
 
 **Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
 Claude the step's name and send its last 30 lines, and every line that names `AppDelegate.swift`: that is the iPhone's side of
@@ -539,6 +539,9 @@ values are in Codemagic → **Teams → Global variables and secrets**.
 
 - `API_BASE_URL`, group `hicoach_app_config`: for a test build,
   <https://hicoach-backend-staging-139369729295.asia-southeast1.run.app>.
+- `APPLE_REDIRECT_URI`, same group: the address in `API_BASE_URL` with `/api/v1/sessions/apple/callback` behind it. The line that starts
+  with STOPPED prints the whole address: copy it from there. Change the two together, or "Continue with Apple" on Android goes
+  to the wrong server. Apple must know the same address: it is one of the **Return URLs** of the Services ID.
 - `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group. Without them the iPhone would show a Google button that doesn't
   work. To get them: <https://console.cloud.google.com> → project `hicoach-app` → **APIs & Services → Credentials** → the **iOS** client
   for the bundle ID `com.app.hiCoach` (none there: **Create credentials → OAuth client ID → iOS**). It shows a **Client ID**, the first
