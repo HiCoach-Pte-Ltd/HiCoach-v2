@@ -527,7 +527,7 @@ see its last lines.
 | Any step, with "signing", "certificate", "profile" or "doesn't include" | Codemagic can't sign the iPhone app, or its signing profile is older than what the app asks for | Step 1b, near the end of this page, then start again |
 | Work out the next build number, with "agreement" | Apple wants a new agreement accepted | <https://developer.apple.com/account> and App Store Connect → **Business**: read and accept what waits there. Then start again |
 | Send the Android app to Google Play, with "full-screen intent" | Google Play wants its form about full-screen notices. The build stays green | G, then send the app by hand, without a new build ("Two more things can happen after a green build" below) |
-| Check app settings are present | A value is missing in Codemagic. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
+| Check app settings are present | A value is missing in Codemagic, or `APPLE_REDIRECT_URI` is wrong. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
 
 **Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
 Claude the step's name and send its last 30 lines, and every line that names `AppDelegate.swift`: that is the iPhone's side of
@@ -539,6 +539,9 @@ values are in Codemagic → **Teams → Global variables and secrets**.
 
 - `API_BASE_URL`, group `hicoach_app_config`: for a test build,
   <https://hicoach-backend-staging-139369729295.asia-southeast1.run.app>.
+- `APPLE_REDIRECT_URI`, same group: the address in `API_BASE_URL` with `/api/v1/sessions/apple/callback` behind it. The line that starts
+  with STOPPED prints the whole address: copy it from there. Change the two together, or "Continue with Apple" on Android goes
+  to the wrong server. Apple must know the same address: it is one of the **Return URLs** of the Services ID.
 - `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group. Without them the iPhone would show a Google button that doesn't
   work. To get them: <https://console.cloud.google.com> → project `hicoach-app` → **APIs & Services → Credentials** → the **iOS** client
   for the bundle ID `com.app.hiCoach` (none there: **Create credentials → OAuth client ID → iOS**). It shows a **Client ID**, the first
@@ -1147,11 +1150,15 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 
 - The build you send talks to the **live** server: `API_BASE_URL` in Codemagic's group `hicoach_app_config` is
   the live address, not the test site's, and so is `APPLE_REDIRECT_URI`. Claude changes these two when you say that the live server is
-  up. The Google, Firebase and other Apple values stay: both sites use the same.
+  up. The Google, Firebase and other Apple values stay: both sites use the same. To check it, open the build in Codemagic, then the
+  step **Check app settings are present**: it must say "This build talks to https://api.hicoach.app".
 - The live server stays on during the review. Apple's reviewer signs in to it.
 - The two sign-ins for the reviewers are on the live server (item 3).
 - The list of offensive words is on the live server, and at least one real coach shows in Find a coach (`docs/deploy/live.md`, step 6).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
+- A push came to a real iPhone, with HiCoach closed. Then tell Claude: the app names a background use for silent pushes
+  (`UIBackgroundModes` in `mobile/ios/Runner/Info.plist`), and HiCoach sends none. Apple's rule 2.5.4 allows only what an app uses. A refusal for
+  it isn't expected, so it stays in until a build without it has shown the same push on an iPhone.
 
 **What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
 its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once: the
@@ -1186,6 +1193,8 @@ Cover the address and phone number on a screenshot before you send it.
 
 1. The store build: you have it already if you did `live.md`, step 6. If not, tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.0, above
    the old app's 1.1.3. Claude raises it for every later release (`releases.md`, "Each store release").
+   **Then ask Claude to look at the first Play build**, before 15 Feb 2027. From that day, by Google's announcement of 9 Dec 2026, an app with more than
+   10 MB of Android code must have at least 25% of it optimised, and keep within limits for memory. This comes from a search extract, and HiCoach's size wasn't measured.
 2. **Turn on Managed publishing before you change anything else on Google Play.** Play Console → HiCoach → **Publishing overview** →
    **Managed publishing**. With it on, Google keeps the new texts, pictures and answers until you publish them. Without it they go on the
    page of today's HiCoach as soon as Google has looked at them.
@@ -1219,7 +1228,7 @@ Cover the address and phone number on a screenshot before you send it.
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`. **App content** may also ask about financial features, health, news and government apps. HiCoach
+   content**. Answer from `store/age-forms.md`. **App content** also asks every app about financial features and health, by extracts of Google's help pages, and may ask about news and government apps. HiCoach
    is none of these, but send Claude a screenshot of the financial and health questions before you answer: their words couldn't be read from here. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
    downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
    ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).

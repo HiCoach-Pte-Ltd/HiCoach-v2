@@ -35,7 +35,7 @@ Before you paste:
 | Contact: first name, last name, phone, email | Yours. Apple calls or writes there if something is unclear |
 | Attachment | None |
 
-**Notes** (3,968 characters; the most is 4,000 from memory, not checked)
+**Notes** (3,899 characters; the most is 4,000 from memory, not checked)
 
 ```text
 HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.0 is a full rebuild of the app.
@@ -67,7 +67,7 @@ A BOOKING TO THE END, WITHOUT A CARD
 Signed in as the student: Home, "Waiting for you", tap a lesson the coach has sent, then Accept. It is booked, paid with sample credit. They are in the chat too. A booking the student starts needs no card while credit covers it. As the coach: tap Accept on a request, and the student's lesson is booked.
 
 WHY AN ACCOUNT AND A WHATSAPP NUMBER ARE NEEDED
-Lessons, payments and messages belong to an account. Anyone can browse coaches without an account at hicoach.app/explore.
+Lessons, payments and messages belong to an account.
 A lesson is a meeting between two people at a court. The WhatsApp number lets the coach and the student reach each other on the day. It is shown only to a coach and student who have a lesson, a lesson link or a chat together.
 
 MESSAGES, REVIEWS AND PROFILES

@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/one_height.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/status_chip.dart';
@@ -68,8 +69,7 @@ class AgendaCardView extends StatelessWidget {
           )
         : null;
     // Beside the lesson the time block is as tall as it.
-    Widget oneHeight(Widget card) =>
-        large ? card : IntrinsicHeight(child: card);
+    Widget oneHeight(Widget card) => large ? card : HcOneHeight(child: card);
     return HcPressable(
       onTap: open,
       tapInBuilder: true,

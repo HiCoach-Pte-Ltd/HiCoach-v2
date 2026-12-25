@@ -42,9 +42,11 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal [ nil, { "1" => 7000, "2" => 5000 } ], @series.reload.values_at(:next_on, :rates)
   end
 
-  test "a day sooner than 14 days away is refused, a later one is kept" do
-    refused = assert_raises(Requests::Refused) { change(rates: rates(7000, 5000), starts_on: "2026-12-26") }
-    assert_equal "rise_date", refused.code
+  test "a day sooner than 14 days away, or one that is no date, is refused, a later one is kept" do
+    [ "2026-12-26", "9" * 200 ].each do |day|
+      refused = assert_raises(Requests::Refused) { change(rates: rates(7000, 5000), starts_on: day) }
+      assert_equal "rise_date", refused.code
+    end
     change(rates: rates(7000, 5000), starts_on: "2027-01-02")
     assert_equal [ 6000, 6000, 6000, 7000 ], prices
   end

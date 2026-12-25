@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -159,7 +160,7 @@ class _Bar extends StatelessWidget {
                     gap: HiCoachShape.space8,
                     label: Text(
                       row.name,
-                      maxLines: large ? null : 1,
+                      maxLines: large ? null : 2,
                       overflow: large ? null : TextOverflow.ellipsis,
                       style: HiCoachText.labelStrong.copyWith(color: c.ink),
                     ),
@@ -242,7 +243,7 @@ class _Pie extends StatelessWidget {
                           Expanded(
                             child: HcWholeWords(
                               row.name,
-                              maxLines: large ? null : 1,
+                              maxLines: large ? null : 2,
                               style: HiCoachText.label.copyWith(color: c.ink),
                             ),
                           ),
@@ -311,7 +312,7 @@ class _PiePainter extends CustomPainter {
             : centre + Offset.fromDirection(middle, radius * 0.68);
         final initial = TextPainter(
           text: TextSpan(
-            text: row.name.isEmpty ? '' : row.name[0].toUpperCase(),
+            text: initialOf(row.name),
             style: HiCoachText.badge.copyWith(fontSize: 14, color: text),
           ),
           textDirection: TextDirection.ltr,
