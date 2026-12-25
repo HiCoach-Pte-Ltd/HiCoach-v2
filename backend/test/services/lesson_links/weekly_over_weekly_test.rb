@@ -98,6 +98,7 @@ class LessonLinks::WeeklyOverWeeklyTest < ActiveSupport::TestCase
     @weekly.series_periods.create!(from_on: Date.new(2027, 2, 3), until_on: Date.new(2027, 2, 17), offset_minutes: 180)
     assert_held("Marcus Tan's weekly lesson holds this time. Move or cancel that week's lesson first.") { make_class(starts_at: "2026-12-16T11:00:00+08:00") }
     assert_nil LessonLinks::Check.for_params(coach, link_params(starts_at: "2026-12-16T11:00:00+08:00"), now: now)[:refusal]
+    make_class(starts_at: "2026-12-16T11:00:00+08:00", ends_on: "2027-01-27")
   end
 
   test "a weekly lesson that starts later, or ends in a while, stops a class that would run then" do
