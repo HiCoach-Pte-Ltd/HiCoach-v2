@@ -78,7 +78,7 @@ module Push
         all_later = @data["scope"] == "all_later"
         what = all_later ? "#{whose_lesson} weekly lessons from #{Copy.day(@lesson.starts_at)} on" : "#{whose_lesson} lesson on #{Copy.day_time(@lesson.starts_at)}"
         money = if all_later then all_later_money
-        elsif Array(@data["lessons"]).any? { _1["charged"] } then "Counts as #{payer}'s late cancellation."
+        elsif Array(@data["lessons"]).any? { _1["charged"] } then late_and_paid([ @lesson ])
         elsif @lesson.old_app_money_back? then Copy.old_app_money_back_to(payer)
         else "#{payer} isn't charged."
         end
@@ -91,9 +91,24 @@ module Push
         charged = lessons.count { _1["charged"] }
         back = cancelled_together.select(&:old_app_money_back?)
         others = lessons.size - charged - back.size
-        [ ("Counts as #{payer}'s late cancellation." if charged.positive?),
+        [ (late_and_paid(cancelled_together.select { _1.cancellation.charged? }) if charged.positive?),
           (Copy.old_app_money_back_for(payer, back) if back.any?),
           (if charged.zero? && others.positive? then back.any? ? "#{Copy.others_not_charged(payer, others)}." : "#{payer} isn't charged." end) ].compact.join(" ")
+      end
+
+      # "Counts as Lisa's late cancellation. You're paid for it once Lisa's payment goes through.": what it means for
+      # the coach. Package credit has paid them by now ("You earned S$95.45 for it."); the card is charged in the next
+      # minutes, and can still say no. Nothing more for credit that adds nothing to the wallet: paid upfront, given
+      # back for an earlier lesson, or moved from the old app.
+      def late_and_paid(lessons)
+        earned = CoachEarning.where(lesson_id: lessons.map(&:id)).sum(:amount_cents)
+        card = Payments.on? && lessons.any? { ::Lessons::Payment.new(_1, now: Time.current).card_cents.positive? }
+        it = lessons.one? ? "it" : "them"
+        once = "once #{payer}'s payment goes through"
+        paid = if earned.positive? then "You earned #{Copy.money(earned)} for #{it}#{", and the rest comes #{once}" if card}."
+        elsif card then "You're paid for #{it} #{once}."
+        end
+        [ "Counts as #{payer}'s late cancellation.", paid ].compact.join(" ")
       end
 
       # Told to the one who cancelled a weekly lesson from a lesson on, as the cancel page says it.

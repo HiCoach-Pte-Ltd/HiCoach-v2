@@ -26,8 +26,7 @@ module Admin
       sides if sides.all?
     end
 
-    private
-
+    # One listing, or nil when the coach doesn't teach that sport.
     def side(sport)
       listing = @coach.coach_sports.find_by(sport: sport)
       return unless listing
