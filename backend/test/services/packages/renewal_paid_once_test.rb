@@ -69,7 +69,9 @@ module Packages
       with_payments do |fake|
         lesson = take_all
         travel_to t("2026-12-12 09:00")
-        perform_enqueued_jobs { by_hand.call }
+        by_hand.call
+        travel 1.second # the renewal is the newer one
+        perform_enqueued_jobs
         assert_equal [ [ 19_000, 19_000 ], 120 ], [ fake.captured.map(&:last), lesson.credit_uses.sum(:minutes) ]
 
         travel 2.minutes
