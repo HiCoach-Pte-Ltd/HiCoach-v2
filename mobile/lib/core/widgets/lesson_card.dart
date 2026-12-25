@@ -204,6 +204,7 @@ class HcLessonCard extends StatelessWidget {
                                   ? 'Your previous note: $note'
                                   : note,
                               textColor: c.ink,
+                              maxLines: 3,
                             ),
                           ),
                         if (lesson.money case final money?)
@@ -333,11 +334,15 @@ class HcIconLine extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.textColor,
+    this.maxLines,
   });
 
   final IconData icon;
   final String text;
   final Color textColor;
+
+  /// Where a long note stops, with "…": the lesson's own page has all of it.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -355,6 +360,7 @@ class HcIconLine extends StatelessWidget {
             child: HcWholeWords(
               text,
               style: HiCoachText.label.copyWith(color: textColor),
+              maxLines: maxLines,
             ),
           ),
         ],
