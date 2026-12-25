@@ -121,6 +121,19 @@ class LeftOverPayment < ApplicationRecord
   # had: what the bank had.
   def list_again(had, _because = nil) = update!(by_hand_cents: amount_cents - had, by_hand_at: settled_at, settled_at: nil, settled_by: nil)
 
+  # Staff marked it settled by mistake, on the wrong line say: it is on the list again. Not once the student's bank asked
+  # about the payment: what came off the coach was then worked out with this money as given back.
+  def unsettle
+    with_lock do
+      raise Admin::Refused, "This isn't settled any more." unless settled?
+      if card_payment.card_disputes.any?
+        raise Admin::Refused, "#{card_payment.payer.name}'s bank has asked about this payment, so \"Settled\" can't be taken back here. Tell Joshua."
+      end
+
+      update!(settled_at: nil, settled_by: nil)
+    end
+  end
+
   # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
   # cents: what the page said is to settle. More or less than that by now is refused.
   def settle(by:, cents: nil)
