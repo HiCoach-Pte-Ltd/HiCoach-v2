@@ -268,6 +268,13 @@ module Push
           "#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address || "/my/home" ]
       end
 
+      # A payment that became no purchase (Packages::Buy.send_back).
+      def package_money_back
+        cents = Copy.money(@data.fetch("amount_cents"))
+        [ "Your #{cents} is going back", "The #{cents} you paid#{' by PayNow' if @data['paynow']} for #{package_title} with #{package_coach} gave you no credit. " \
+                                         "All of it is going back to the #{paid_back_to}. It can take a few days to show.", "/my/packages" ]
+      end
+
       # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
       # payment they made by hand went through (Packages::Renew.tell_paid).
       def package_renewal_waiting

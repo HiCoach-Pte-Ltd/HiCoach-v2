@@ -146,6 +146,10 @@ module Packages
 
         pay_paynow(fake, purchase.intent_id)
         2.times { Buy.settle(PackagePurchase.find(purchase.id), now: Time.current) }
+        notice = Notification.where(kind: "package_money_back").sole
+        assert_equal [ sarah, "Your S$955 is going back", "The S$955 you paid by PayNow for 10 hours of tennis with Daniel gave you no credit. " \
+                                                          "All of it is going back to the bank account you paid from. It can take a few days to show.", "/my/packages" ],
+                     [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
         perform_enqueued_jobs(only: CardRefundsJob)
         assert_empty credit
         assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
