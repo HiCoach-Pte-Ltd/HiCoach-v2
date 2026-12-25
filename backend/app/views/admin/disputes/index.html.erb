@@ -21,18 +21,19 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Open disputes">
   <table class="admin-table admin-table-id-last">
-    <thead><tr><th>What was paid for</th><th>Answer by</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Airwallex's id</th></tr></thead>
+    <thead><tr><th>What was paid for</th><th>Answer by</th><th>Where it stands</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Airwallex's id</th></tr></thead>
     <tbody>
       <% @open.each do |dispute| %>
         <tr>
           <td class="admin-when"><%= render "what", dispute: dispute %></td>
           <td class="admin-when"><%= render "answer_by", dispute: dispute %></td>
+          <%# Beside the day, not at the end: the end of so wide a table is out of sight on a computer. %>
+          <td><%= render "standing", dispute: dispute %><%= render "to_record", dispute: dispute %></td>
           <td><%= person_link dispute.payer %><br><%= dispute.payer.email %></td>
           <td><%= dispute.learner&.name %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
-          <td><%= render "standing", dispute: dispute %><%= render "to_record", dispute: dispute %></td>
           <td><%= dispute.airwallex_id %></td>
         </tr>
       <% end %>

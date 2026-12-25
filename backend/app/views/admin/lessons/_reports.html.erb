@@ -1,4 +1,5 @@
-<%# What was reported about a lesson (Admin::LessonReports), for its page and a dispute's evidence. %>
+<%# What was reported about a lesson (Admin::LessonReports), for its page and a dispute's evidence.
+    to_decide: the disagreements that wait for HiCoach, on a page staff work from; never on the evidence, which goes to the bank. %>
 <section class="admin-card">
   <h2 class="admin-subtitle">Reports</h2>
   <% if reports.empty? %>
@@ -9,10 +10,13 @@
       <thead><tr><th>When</th><th>What</th><th>Details</th></tr></thead>
       <tbody>
         <% reports.each do |report| %>
-          <tr><td><%= sg_time(report.at) %></td><td><%= report.what %></td><td class="admin-text"><%= report.text %></td></tr>
+          <tr><td class="admin-when"><%= sg_time(report.at) %></td><td><%= report.what %></td><td class="admin-text"><%= report.text %></td></tr>
         <% end %>
       </tbody>
     </table>
     </div>
+    <% (local_assigns[:to_decide] || []).each do |it| %>
+      <p>HiCoach hasn't decided about <%= it.subject.learner.name %>'s <%= it.lesson_id ? "lesson" : "place" %> yet. <%= link_to "Open the disagreement", admin_disagreements_path(anchor: "disagreement-#{it.id}") %></p>
+    <% end %>
   <% end %>
 </section>

@@ -558,7 +558,18 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
 
     sign_in_approver
     with_payments do
-      travel_to(t("2026-12-15 10:00")) { page }
+      # Each one's own page leads to where it is decided.
+      travel_to(t("2026-12-15 10:00")) do
+        [ [ admin_group_class_path(place.group_class), place.disagreement, "Chloe's place" ],
+          [ admin_lesson_path(lessons(:james_wong_cancelled)), lessons(:james_wong_cancelled).disagreement, "James Wong's lesson" ] ].each do |path, disagreement, whose|
+          get path
+          assert_select "p", text: "HiCoach hasn't decided about #{whose} yet. Open the disagreement"
+          assert_select "a[href=?]", admin_disagreements_path(anchor: "disagreement-#{disagreement.id}")
+          get admin_disagreements_path
+          assert_select "#disagreement-#{disagreement.id}"
+        end
+        page
+      end
       choices = css_select("section.admin-card[id^=disagreement-]").to_h { |card| [ card.css("h2").text.squish[/a place in a group class/] || "lesson", card.css("option, label").map { _1.text.squish } ] }
       assert_includes choices["a place in a group class"], "Give back 1 h (all of it): S$60 to Lisa's card"
       assert_includes choices["lesson"], "Leave it as it is"

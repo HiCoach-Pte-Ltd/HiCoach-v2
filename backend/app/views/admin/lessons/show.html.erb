@@ -22,5 +22,5 @@
 </section>
 <%= render "admin/lessons/give_back", lesson: @lesson, now: @now, approver: @approver if Disagreements::LateGiveBack.shown?(@lesson, now: @now) %>
 <%= render "admin/lessons/timeline", rows: @rows %>
-<%= render "admin/lessons/reports", reports: @reports, none: "Nobody reported weather, a no-show or a disagreement." %>
+<%= render "admin/lessons/reports", reports: @reports, to_decide: [ @lesson.disagreement ].compact.reject(&:decided_at), none: "Nobody reported weather, a no-show or a disagreement." %>
 <%= render "admin/lesson_changes/list", changes: @changes if @changes.any? %>
