@@ -990,7 +990,8 @@ review or in a staged rollout, people are told to update to a version they can't
 4. In the box you want, type the oldest version still allowed into **Oldest version allowed**, as the store
    shows it: numbers and dots only, for example `2.1.0`. It is not the build number. Version 2.1.0 itself
    keeps working; 2.0.9 and older must update.
-5. Press **Save**, then **OK** on the question that pops up.
+5. Press **Save**. The question that pops up says how many phones are stopped until they update. If that is nearly all of them, press **Cancel**
+   and look first whether the store has the newer version for everyone. Otherwise press **OK**.
 6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
    older version in the list. It takes effect at once: a phone is told the next time the app is opened. Someone who is
    typing, booking or paying finishes that first, and is told the time after.
