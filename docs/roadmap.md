@@ -531,6 +531,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   154. M264: should a student read the coach's weather rule before booking? Recommended: only when the coach chose "Whole lesson". Built, waits for his yes: #1995.
   155. Q94: eight more small changes to his message before the move? Recommended: yes, all eight.
   156. Q95: could coaches connect a Google or other calendar in the old app? No recommendation: only he can say.
+  157. M265 (money): staff send back too much for a place in a group class: does HiCoach make it up to the coach? Recommended: yes, as for a lesson (M140). Built, waits for his yes: #2006.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

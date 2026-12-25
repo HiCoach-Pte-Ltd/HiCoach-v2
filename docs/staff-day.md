@@ -300,6 +300,7 @@ place": [section 13](staff-handbook.md#13-a-lesson-must-be-moved-for-them). Both
 | "Didn't go through: not taken", and nothing under Owed | "Nothing was taken. Please ask your bank, or use another card under Account, 'Your card'." |
 | The same, and an amount under **Owed** | "Your card didn't pay for your lesson on [day]. Please open Home, tap 'See what's owed', and use a card that works. You can book again after that." |
 | "Didn't go through: not taken" for a lesson more than a day away that still says "Confirmed" (in the first 2 weeks, with a card from the old app) | "Your card was declined for your lesson on [day]. Please add another card under Account, 'Your card', at least 24 hours before the lesson, or it is cancelled. With some coaches it must be earlier: our email about it says by when." |
+| The same, for a lesson that came over from the old app and starts in the first 2 days after the move | "Your card was declined for your lesson on [day]. The lesson goes ahead. Please add another card under Account, 'Your card', to pay for it." |
 | "Waiting for the bank's approval, not taken" | "Your bank wants you to approve this payment. Please open the lesson in HiCoach and follow what it says." |
 
 Don't pass on the words after "Airwallex says". Their bank explains it. **To an approver:** they want to pay in another way.
