@@ -163,6 +163,22 @@ module Packages
       end
     end
 
+    test "money that came too late goes back even when the notice about it can't be written" do
+      with_paynow do |fake|
+        purchase = open_code
+        travel 2.days + 1.hour
+        Buy.sweep(now: Time.current)
+        pay_paynow(fake, purchase.intent_id)
+        # As the database fails: whatever else was done in the same step is lost with it.
+        failing = ->(**) { ActiveRecord::Base.connection.execute("SELECT 1/0") }
+        assert_error_reported(ActiveRecord::StatementInvalid) do
+          Notify.stub(:record, failing) { Buy.settle(PackagePurchase.find(purchase.id), now: Time.current) }
+        end
+        perform_enqueued_jobs(only: CardRefundsJob)
+        assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
+      end
+    end
+
     test "PayNow money that can't go back: the student is told once, and the link's page says so" do
       with_paynow do |fake|
         purchase = open_code

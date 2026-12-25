@@ -390,12 +390,21 @@ module Packages
                          "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the #{purchase.paynow? ? "bank account" : "card"}.")
       purchase.card_refunds.create!(amount_cents: purchase.due_cents)
       CardRefundsJob.perform_later
+      tell_sent_back(purchase)
+    end
+
+    # They can have closed the page long ago: a PayNow code is still paid after its try was given up. A notice that can't
+    # be written is reported, and never undoes the refund: nothing looks at a failed try again.
+    def self.tell_sent_back(purchase)
       return if Identity::Access.refused_now?(purchase.payer)
 
-      # They can have closed the page long ago: a PayNow code is still paid after its try was given up.
-      Notify.record(user: purchase.payer, kind: "package_money_back",
-                    data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
-                            sport_name: purchase.sport.name, amount_cents: purchase.due_cents, paynow: purchase.paynow? || nil }.compact)
+      PackagePurchase.transaction(requires_new: true) do
+        Notify.record(user: purchase.payer, kind: "package_money_back",
+                      data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
+                              sport_name: purchase.sport.name, amount_cents: purchase.due_cents, paynow: purchase.paynow? || nil }.compact)
+      end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { money_back_not_told: "PackagePurchase #{purchase.id}" })
     end
 
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
