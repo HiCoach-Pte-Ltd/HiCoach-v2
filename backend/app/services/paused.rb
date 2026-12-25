@@ -14,6 +14,7 @@
 # in the list of test/integration/paused_test.rb, which fails on a new one until somebody decides.
 module Paused
   LINE = "HiCoach is closed for a short while, so nothing was booked, bought or saved. Try again later.".freeze
+  PAY_LINE = "HiCoach is closed for a short while, so nothing was paid. Try again later.".freeze
   SIGN_IN_LINE = "HiCoach is closed for a short while. You can sign in again once it is open.".freeze
   # On top of every page on hicoach.app.
   BANNER = "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card.".freeze
@@ -87,6 +88,9 @@ module Paused
 
     !lets_in?(pause, yield&.email)
   end
+
+  # What a refused request is answered with.
+  def self.line(controller, action) = TAKES[controller]&.include?(action) ? PAY_LINE : LINE
 
   # What this person would be refused now, so that no page or screen offers it: paying or approving something booked or
   # owed, saving a card, and buying a package.
