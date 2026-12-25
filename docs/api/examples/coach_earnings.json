@@ -104,6 +104,7 @@
   },
   "lost": {
     "title": "Lost this month: S$76.12",
+    "classes_line": null,
     "months": [
       {
         "label": "Nov",
