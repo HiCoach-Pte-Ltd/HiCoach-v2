@@ -41,6 +41,7 @@ module Student
     def intro_lines
       [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
         "agrees or doesn't answer, the lesson is cancelled and #{self.class.money(@lesson, @user)}.",
+        (PromoCodes::Uses.keeps_line(@lesson, now: Time.current) if @lesson.payer_id == @user.id),
         ("If #{coach_first_name} says the lesson went ahead, #{Copy.full_charge(@lesson, now: Time.current)}." unless Lessons::Payment.new(@lesson, now: Time.current).nothing_to_pay?),
         "If #{coach_first_name} turns out to be late, you can take this back." ].compact
     end
