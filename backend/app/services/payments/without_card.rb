@@ -1,9 +1,9 @@
 module Payments
   # The lessons nobody pays for because staff had stopped the cards (Paused). A lesson whose payer has no card is cancelled
   # at its deadline (PlaceHold.deadline), but that job stood still. When it went ahead it is owed, as when the jobs were off,
-  # and so it is when the student cancelled it late (cancelled_late), both once the cards are on again (CardChargesJob; waits
-  # for Joshua, M239). So lessons has only what that leaves: called off for weather, say, or a week its payer was never asked
-  # to accept. Nothing is charged or owed for those and the coach earns nothing: staff are told of each (MoneyWatchJob). A
+  # and so it is when the student cancelled it late or it was called off for weather (cancelled), all once the cards are on
+  # again (CardChargesJob; waits for Joshua, M239 and M251). So lessons has only what that leaves: a week its payer was never
+  # asked to accept, say. Nothing is charged or owed for those and the coach earns nothing: staff are told of each (MoneyWatchJob). A
   # place in a group class is recorded as owed (Unpaid.record_class).
   module WithoutCard
     LOOKS_BACK = 30.days
@@ -25,10 +25,10 @@ module Payments
     end
 
     # The lessons students cancelled late in such a stop, which they owe with no card too (waits for Joshua, M239, second
-    # part). For whoever would have lost the lesson at its deadline: set up to pay by card, or moved from the old app. Not a
+    # part), and those called off for weather in it (M251), whose credit waits until then (Credits::AfterPayment). For whoever would have lost the lesson at its deadline: set up to pay by card, or moved from the old app. Not a
     # week its payer was never asked to accept (never_asked), nor one staff were told nothing is owed for (MoneyWatchJob).
-    def self.cancelled_late
-      late = Cancellations::Rules.chargeable.where(reason: Cancellations::Rules::LATE_REASONS, cancelled_at: Charge::LATE_CHARGE_FOR.ago..)
+    def self.cancelled(since: Charge::LATE_CHARGE_FOR.ago)
+      late = Cancellations::Rules.chargeable.where(cancelled_at: since..)
                                  .where("EXISTS (SELECT 1 FROM pauses WHERE cards_stopped AND cancellations.cancelled_at >= pauses.started_at " \
                                         "AND (pauses.ended_at IS NULL OR cancellations.cancelled_at <= pauses.ended_at + INTERVAL '#{FIRST_RUN_WITHIN.to_i} seconds'))")
       told = JobRun.where("job_runs.name = CAST(? AS text) || lessons.id", "told_#{TOLD}_")
@@ -36,6 +36,12 @@ module Payments
       Lesson.where(status: "cancelled", id: late.select(:lesson_id), payer_id: payers.select(:id))
             .where.not(id: never_asked.select(:id)).where.not(id: over_in_old_app.select(:id)).where.not(told.arel.exists)
     end
+
+    # Whether this is one of them, however long ago: past those 30 days nothing is charged for it, and it still isn't paid.
+    def self.cancelled?(lesson) = !lesson.cancellation.nil? && cancelled(since: lesson.cancellation.cancelled_at).exists?(lesson.id)
+
+    # Whether staff were asked to decide about it by hand (MoneyWatchJob).
+    def self.told?(lesson) = !JobRun.finished_at("told_#{TOLD}_#{lesson.id}").nil?
 
     # The cancelled weeks of a weekly lesson the coach booked as confirmed that would have gone out as a link to accept
     # (Series::WeekAsLink): their payer had no card when the week was cancelled, or has none now. A card saved only after it

@@ -93,8 +93,11 @@ module Payments
     end
 
     # Money Airwallex took too early for a place that was given up and taken again (CardPayment#left_to_staff!) pays what its
-    # payer owes for that place, while it is still staff's to settle. Raises Unavailable when Airwallex can't be asked.
+    # payer owes for that place, while it is still staff's to settle. So does what was to go back to their card and didn't
+    # (StillHere). Raises Unavailable when Airwallex can't be asked.
     def self.use_money_taken(charge, now:)
+      not_back = StillHere.payment(charge.subject)&.left_over_payment&.card_refund_id
+      StillHere.use(charge.subject, now: now) if not_back && charge.subject.payer_id == charge.payer_id
       charge.subject.card_payments.where(status: "released", payer_id: charge.payer_id).joins(:left_over_payment)
             .merge(LeftOverPayment.open).find_each { Sync.new(_1, now: now).call }
     end

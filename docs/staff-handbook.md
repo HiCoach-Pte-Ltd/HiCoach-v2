@@ -98,6 +98,8 @@ the people to ask.
 | Switch off another approver's account | |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
 | Make a copy of somebody's data | |
+| Move a student's old account to the email they use now | |
+| Mark money of the old app as given back | |
 | | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. A child has no page:
@@ -380,17 +382,21 @@ there: send him the name, the lesson's day and the amount. Then he types what he
 presses "Given back". HiCoach can't see Stripe, and the button moves no money. The lesson leaves the list, and "Given back by hand" at the end of the page keeps
 who marked it and when. Pressed by mistake? "Not given back after all" puts the lesson back on the list.
 Such a lesson stays cancelled, also when the coach or the student takes their holiday away. If they want it after all, the coach sends a new lesson link, and it is paid like any other.
+"This lesson is on, so it isn't marked" means that staff decided meanwhile that it went ahead after all: before the refund, leave the
+money where it is. After it, tell Joshua, as nobody pays for the lesson now.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: the part that a lesson made shorter no longer costs (also when Airwallex
 took all that was held for it), what the two payments of a lesson made longer come to above its price, what was taken
 for a lesson or class above what was still owed for it, a place in a class that was only to be held, or a lesson
 HiCoach charged without hearing back from the bank, which was then cancelled because the coach didn't come. "Why" says
-which. Ask Joshua what to do with it (M240 for that lesson), settle it with the student, and only then press
-"Settled". The button moves no money. A distance charge for a trip nobody made, or for a place that was changed since,
+which. Ask Joshua what to do with it, settle it with the student, and only then press "Settled". The button moves no
+money. A distance charge for a trip nobody made, or for a place that was changed since,
 goes back to the card by itself. It is on this list only when the student's bank was already asked about the payment.
 Money taken early for a place in a class pays for the place. It is on this list only when the place or the class is
-cancelled, or costs nothing, and leaves it by itself: it goes back to the card. If the student's bank is dealing with
+cancelled, or costs nothing, and leaves it by itself: it goes back to the card. So does the money for the lesson the
+coach didn't come to. If the coach was there after all, choose "Charge it after all" on Disagreements: the money HiCoach
+still has pays for it, also when the bank turned its refund down. If the student's bank is dealing with
 that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
@@ -696,7 +702,7 @@ keeps who did it and the name before. An email address can't be changed by them 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
-| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. A lesson that went ahead, or that the student cancelled late, without a card while the cards were stopped is under **Unpaid** once they are on again. If the coach called one off for weather and it had no card, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
+| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. "What is shut: Anything new" on the page means these. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. A lesson that went ahead, that the student cancelled late, or that was called off for weather, without a card while the cards were stopped is under **Unpaid** once they are on again. If it was a week of a weekly lesson the student was never asked to accept, you get an email about it: nothing is owed by itself, so ask Joshua what to do. |
 | **Timed work** | What HiCoach holds, charges and pays by itself, and asks about bank disputes, and what failed in the last run. | Read only. Tell Joshua about anything under "Failing for 3 hours or more". |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 

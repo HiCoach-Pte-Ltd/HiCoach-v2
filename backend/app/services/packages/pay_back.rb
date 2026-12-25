@@ -30,8 +30,8 @@ module Packages
   # HiCoach) has no price, so it is not paid back: staff read it on the coach's page (left_out).
   #
   # An hour of a package that came back for 4 weeks because the coach cancelled (Kept) is paid back too, off the wallet: the
-  # coach was paid for it as expired, or upfront (M246). Not one that came back only after the removal, when the coach turned
-  # out not to have come: staff read it with the credit that has no price (left_out).
+  # coach was paid for it as expired, or upfront (M246). Also one that comes back only after the removal, when the
+  # coach turned out not to have come to a lesson.
   #
   # Safe to run again, and by two at once: each batch is read again under the coach's lock, and what
   # is paid back is no longer left. LapseRequestsJob runs it every minute for removed coaches (sweep),
@@ -165,6 +165,11 @@ module Packages
       expired?(batch, now) ? booked_minutes(batch) : batch.left_minutes
     end
 
+    # Whether this unused hour, which came back for 4 weeks, goes to the payer as money, or went.
+    def self.kept_as_money?(batch)
+      batch.money_back_minutes.positive? || (!batch.coach_profile.removed_at.nil? && batch.left_minutes.positive? && paid_for?(batch))
+    end
+
     def self.expired?(batch, now) = batch.expires_on < Credits.today(now)
     def self.bank_has?(batch) = !!Kept.purchase(batch)&.card_disputes&.any? { Chargeback.taking?(_1) }
 
@@ -207,8 +212,6 @@ module Packages
     # off: nothing was paid, so nothing goes back and the credit just ends).
     def self.paid_for?(batch)
       purchase = Kept.purchase(batch)
-      return false if batch.kept_from && batch.coach_profile.removed_at&.<(batch.added_at)
-
       !purchase.nil? && purchase.paid? && (purchase.intent_id.present? || purchase.coach_cents.zero?)
     end
 
