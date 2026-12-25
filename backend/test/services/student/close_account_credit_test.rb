@@ -100,6 +100,10 @@ module Student
       assert_empty expired(purchase)
       assert_equal 180, purchase.credit_batch.reload.left_minutes
       assert_equal [ sarah ], CloseAccount.for_staff(now: Time.current).map(&:user)
+
+      # Nobody settled it by its last day: it runs out like any other.
+      Packages::Earn.expired(now: (purchase.credit_batch.expires_on + 1).in_time_zone)
+      assert_equal [ purchase.coach_cents ], expired(purchase)
     end
 
     test "staff couldn't write to one of Apple's private addresses, so there that credit still stops the closing" do

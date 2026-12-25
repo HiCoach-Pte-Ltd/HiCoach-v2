@@ -5,8 +5,8 @@ module Student
   # and what staff are told after.
   #
   # Every rule here is Recommended: Claude's choice, 22 Dec 2026, for Joshua to change (the spec
-  # lists each one), and each is on the side that moves no money: nothing is paid back, given up,
-  # charged or cancelled for them by closing. The person is told what to finish and can't close yet.
+  # lists each one), and all but the end of unused credit (ends_credit, below) are on the side that moves no money:
+  # nothing is paid back, charged or cancelled for them by closing. The person is told what to finish and can't close yet.
   #
   # What is theirs is what the login pays for, and what its own learner has (as SwitchedOff::Booked
   # reads it). A child's lesson another parent booked is that parent's, and stays.
@@ -109,7 +109,8 @@ module Student
     end
 
     # What becomes of the person's unused credit, a line for each coach and sport. Credit with a coach whose account is
-    # off can't be booked, and who gets its money isn't decided: it stays on record for staff to settle (credit_left).
+    # off can't be booked, and who gets its money isn't decided: it stays on record for staff to settle
+    # (credit_left) until its last day. Then it runs out like any other, and pays that coach.
     def credit_lines
       for_staff = credit_batches.select { coach_off?(_1) && !stops?(_1) }
       by_coach(ending).map { |credit| "You lose #{credit}. Nothing is paid back." } +

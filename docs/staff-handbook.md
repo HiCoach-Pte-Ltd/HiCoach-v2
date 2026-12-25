@@ -539,7 +539,7 @@ the same email: that starts a new account with nothing in it. You then find two 
 
 **Unused credit** doesn't stop them. The screen says for each coach what they lose, and nothing is paid back. The coach
 gets what they get for credit that ran out, and the student's page says "given up when they closed their account". With a coach whose
-account is off, the credit stays for you to settle: the Payouts page lists the person, and you write to them at the email on
+account is off, the credit stays for you to settle until its last day (after that it runs out, and the coach is paid what HiCoach still held for it): the Payouts page lists the person, and you write to them at the email on
 their page. An app from before this still says that unused credit stops them: they update it, or close on hicoach.app. If they can't sign in to do it, start with
 [section 9](#9-someone-cant-sign-in).
 
