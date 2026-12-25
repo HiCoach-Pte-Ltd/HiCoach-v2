@@ -387,6 +387,8 @@ module Acts
     p = about.card_payments.find_by(status: "charged")
     return refund_by_hand(d, p) if p && chance(0.25) && !@facts[:by_hand].key?(about.id)
     return if p && @bank.unrecorded.any? { |_, r| r[:intent_id] == p.intent_id } # staff record an enquiry's refund first
+    # The clock stands still here. What a class didn't cost goes back before staff can decide, never in the same moment (CardRefund#over_class_cost?).
+    return if d.group_class_place_id && p&.card_refunds&.any? { _1.created_at >= now }
     back = by_hand_cents(about.id)
     choices = @bank.quietly { Disagreements::Decide.choices(d, now: now, back: Disagreements::GiveBack.for(about, now: now, by_hand_cents: back)) }.map(&:last)
     c = pick(choices)
