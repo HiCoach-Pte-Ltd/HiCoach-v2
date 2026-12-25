@@ -227,7 +227,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 27. It's after Sunday and my payout isn't there.
 
-> Please open Wallet and look at Withdrawals: it says where your payout is. If it couldn't be paid, please check your bank account in Settings, "Bank account", and correct it. If it says it is on its way, your bank can take some days. If it says paid and you don't see it, tell us and we'll look into it.
+> Please open Wallet and look at Withdrawals: it says where your money is. If it couldn't be paid, please check your bank account in Settings, "Bank account", and correct it. If it says it is on its way, your bank can take some days. If it says paid and you don't see it, tell us and we'll look into it.
 
 - **They tap:** Wallet, Withdrawals. Settings, Bank account.
 - **You look first:** "Withdrawals" on their page, then **Payouts** and [section 3](../staff-handbook.md#3-a-payout-failed). A failed payout is safe on that list. It doesn't go back into the wallet.
@@ -260,7 +260,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 31. My bank account in the app is wrong.
 
-> Please open Settings, then "Bank account", and save the right one now. Payouts we haven't sent yet go to the new account. To keep your money safe, the first payout to a changed account waits a few days, and your Wallet says which Sunday it is. If we've already sent a payout to the wrong account, tell us which day it was for. Please don't send us your account number.
+> Please open Settings, then "Bank account", and save the right one now. Withdrawals we haven't sent yet go to the new account. To keep your money safe, the first withdrawal to a changed account waits a few days, and your Wallet says which Sunday it is. If we've already sent a withdrawal to the wrong account, tell us which day it was for. Please don't send us your account number.
 
 - **They tap:** Settings, Bank account, Save, Replace. The app asks for the bank, the account number and the name on the account.
 - **You look first:** their page on **Coaches**. "Payouts go to" names the bank, the last 4 digits and when it was added, and "Withdrawals" says what was sent and to which account.
@@ -287,7 +287,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 34. I get no emails from HiCoach.
 
-> Please look in your spam folder first. HiCoach sends few emails. Many of our notices come only in the app, and some are emailed only when they didn't reach your phone. Everything is under the bell on Home. If you once stopped our reminder emails, open the newest one and use the link at the bottom to turn them back on. If you're waiting for a code, tap to send a new one and use only the newest.
+> Please look in your spam folder first. HiCoach sends few emails. Many of our notifications come only in the app, and some are emailed only when they didn't reach your phone. Everything is under the bell on Home. If you once stopped our reminder emails, open the newest one and use the link at the bottom to turn them back on. If you're waiting for a code, tap to send a new one and use only the newest.
 
 - **They tap:** Home, the bell.
 - **You look first:** the email at the top of their page: is it one they still read? Then "Last pushes". "Email not sent: the push reached their phone" is why there was no email. The panel doesn't show whether somebody stopped reminder emails.
@@ -300,7 +300,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **You look first:** **Disputes**, "Answer by". After that day the bank decides without HiCoach. Then "Payments" on their page, which says "disputed with their bank" under the payment.
 - **Tell Joshua the same day,** and call him if "Answer by" is today or tomorrow. The steps are in [section 7](../staff-handbook.md#7-the-bank-took-a-payment-back).
-- **From before the move?** It isn't on **Disputes**. Joshua looks in Stripe, where it has a last day too.
+- **Not on Disputes, and paid in the new app?** It may not have reached HiCoach yet. Tell Joshua all the same, and look again each morning.
+- **From before the move?** It is never on **Disputes**. Joshua looks in Stripe, where it has a last day too.
 - **Never** argue about who is right, give the money back another way, or say how the bank will decide.
 
 ## Not on this page
