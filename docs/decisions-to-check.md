@@ -4018,7 +4018,7 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
 - **D112. "Given back" with a sum far above the lesson's price.** Staff gave S$80 back in Stripe and type 800 by mistake. HiCoach writes down S$800. No money moves, but the lesson's page is wrong until somebody presses "Not given back after all".
   Recommended: HiCoach asks first when the sum is far above the price.
 - **D113. "Your next payouts go to the new account."** The coach reads this before replacing their bank account. You decided the sentence on 9 Dec. Since #1961 the wallet and the rest of that screen say
-  "withdrawal". I recommend "Your next withdrawals go to the new account." Nothing else would change. This one isn't on the page where you tap yet.
+  "withdrawal". I recommend "Your next withdrawals go to the new account." Nothing else would change. It is on the page where you tap.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
