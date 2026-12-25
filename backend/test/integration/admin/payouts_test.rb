@@ -549,6 +549,37 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a closed coach with one student who waits and one who gave up their credit: the amount is the one removing sends" do
+    with_payments do |fake|
+      sign_in_approver
+      travel_to t(SATURDAY)
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+      %i[sarah_koh lisa].each do |who|
+        link = PackageLink.create!(coach_profile: ben, package: package)
+        fake.intent_becomes(Packages::Buy.new(link, users(who), now: Time.current).start[:intent_id], "SUCCEEDED")
+        link.update!(cancelled_at: Time.current)
+      end
+      close_ben
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      sarahs, lisas = %i[sarah_koh lisa].map { CreditBatch.find_by!(payer: users(_1), coach_profile: ben) }
+      sarahs.update!(given_up_at: Time.current)
+
+      page
+      both = "S$1,830.24"
+      assert_select "ul#closed-credit li", "Ben Ong: Lisa Moh has unused credit. Removing the coach pays back #{both}, " \
+                                           "S$915.12 of it for credit that students gave up by closing their account."
+      get admin_coach_path(ben)
+      assert_includes css_select("section#removal").text.squish, "#{both} goes back to 2 students."
+
+      # Lisa's credit has no payment behind it: hers is settled by hand, and Sarah's still goes back.
+      lisas.update!(package_purchase: nil)
+      page
+      assert_select "ul#closed-credit li", "Ben Ong: Lisa Moh has unused credit. It has no payment behind it, so nothing goes back for it: settle it by hand. " \
+                                           "Removing the coach pays back S$915.12 for credit that students gave up by closing their account."
+    end
+  end
+
   test "a closed coach with money that can't be paid out is at the top of the page, with the reason" do
     with_payments do
       sign_in_staff

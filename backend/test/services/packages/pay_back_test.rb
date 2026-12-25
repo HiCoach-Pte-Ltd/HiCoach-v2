@@ -186,7 +186,7 @@ module Packages
       assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
       not_sent = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body, Push::Words.for(_1).address ] } }
       once = [ [ sarah, "Refund didn't go through",
-                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with.", "/my/packages" ] ]
+                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with. HiCoach sorts that out.", "/my/packages" ] ]
       assert_equal once, not_sent.call
 
       @fake.refuse_refund = false
@@ -267,7 +267,7 @@ module Packages
       bank(purchase, "RFI", "REVERSED")
       @fake.refuse_refund = true
       2.times { send_again(refunds(purchase).sole) }
-      assert_equal [ "S$640.59 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with." ],
+      assert_equal [ "S$640.59 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with. HiCoach sorts that out." ],
                    Notification.where(user: sarah, kind: "refund_failed").map(&:body)
       assert_equal [ 1, [] ], [ heard.size, sent ]
     end
@@ -538,7 +538,7 @@ module Packages
       assert_includes heard.sole, "S$915.12 is going back to the bank account you paid from"
       @fake.refuse_refund = true
       send_refunds
-      assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from." ] ], [ heard.size, not_sent ]
+      assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from. HiCoach sorts that out." ] ], [ heard.size, not_sent ]
     end
 
     test "a card payment of over 90 days ago isn't PayNow: it is going back" do

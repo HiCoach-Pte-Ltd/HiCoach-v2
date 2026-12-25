@@ -168,7 +168,7 @@ module Disagreements
       @fake.refuse_refund = true
       decide("refunded-60")
       told = Notification.where(kind: "refund_failed").sole
-      assert_equal [ sarah, "Your lesson on Tue 15 Dec, 10:00 am: S$134.05 couldn't be sent back to your card." ], [ told.user, told.body ]
+      assert_equal [ sarah, "Your lesson on Tue 15 Dec, 10:00 am: S$134.05 couldn't be sent back to your card. HiCoach sorts that out." ], [ told.user, told.body ]
       assert_equal "1 credit used, 2 left, S$134.05 couldn't be sent back", paid_line
 
       @fake.refuse_refund = false

@@ -1544,7 +1544,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       place.paid_month_share.class_month.card_refunds.create!(amount_cents: 3600)
       airwallex.refuse_refund = true
       travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
-      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card." ] ] ],
+      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card. HiCoach sorts that out." ] ] ],
                    [ CardRefund.pluck(:status), told("refund_failed") ]
     end
   end
