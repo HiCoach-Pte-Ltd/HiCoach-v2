@@ -107,7 +107,7 @@ All of section 6 of the [hand-over of 24 Dec](2026-12-24-build-loop-handover.md#
 
 - **Each finished change that waits for an answer is an open draft,** with the question in its title. Take main in and run its tests again before it goes in: several
   touch the same files as today's changes.
-- **Five of those drafts can't be undone by going back a version** once people have used them: #1613, #1888, #1891, #1892 and #1898. Amounts could then be wrong. So
-  they go in before the opening, or with a new "oldest version" in `docs/deploy/bad-days.md`.
+- **Nine of those drafts can't safely be undone by going back a version** once people have used them: #1613, #1681, #1695, #1708, #1877, #1888, #1891, #1892 and #1898. What each then does
+  wrong is in `docs/decisions-to-check.md`, "Best answered before the opening". So they go in before the opening, or with a new "oldest version" in `docs/deploy/bad-days.md`.
 - **One database change went in today** (#1781). The test site needs it before its server is started again; a release does that by itself.
 - **`docs/data-retention.md` doesn't name the code sent to a parent's email** (Q87). Its words are Joshua's to approve.

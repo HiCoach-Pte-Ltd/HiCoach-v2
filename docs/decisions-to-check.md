@@ -46,6 +46,23 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893),
 Q82 (#1907), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
 
+**Best answered before the opening.** Nine of these can't safely be undone by starting an older version once somebody has used them. Before the opening nobody has, so that is the time to put them in. A trial on
+25 Dec started an older version on each one's data, and this is what went wrong:
+
+| Number | What an older version does |
+|---|---|
+| M232 (#1613) | A student pays for the part of a lesson that staff had let go: S$80 is taken where S$40 is owed |
+| M246, both parts (#1888, #1892) | An hour whose money went back to the card pays for the lesson once more, if that lesson is put on again |
+| M240 (#1891) | A refund that wasn't sent after all counts as sent. HiCoach bears what the bank takes, and the student reads that the money is going back |
+| M250 (#1898) | A refund for a bank's enquiry comes off the coach, although HiCoach still held that money |
+| Q81 (#1681) | A coach's first payout to a new bank account goes out a Sunday early |
+| M235 (#1695) | A student was told "HiCoach gives the money back", but is no longer on staff's list for Stripe, so nobody sends it. A lesson that is on again after a holiday is charged nothing |
+| M247 (#1877) | A student was told "until 10 pm" and can lose the lesson before that. Nothing is charged |
+| M237 (#1708) | HiCoach's fee can stay wrong on a coach's yearly statement |
+
+Q20 (#1558) can be undone, but money that came back meanwhile can count in a later month on its page. Of the others, some were tried and are safe, and some weren't tried. If one of the nine goes in after the opening,
+`docs/deploy/bad-days.md` gets a new "oldest version that may be started again".
+
 An answered question that isn't in the first list has nothing to build, isn't built yet, or is a step that Joshua takes himself.
 
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
@@ -56,7 +73,7 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
 - New since the last list: M244, M246 with a second part, M247, M250, M251, M255, Q89 to Q93, D91 to D99, the second question about M114 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
-- Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
+- Not counted, and not on that page: D100, nine small things that can wait, D101 to D109, nine more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
 - **The texts to approve** are on the page and not here: the exact words, old and new, for the terms, the privacy policy, the website, the screen where somebody closes the account and `docs/data-retention.md`
   (P39, P6, Q23, Web 2, P4, Q8, Q9, Q50, Live 8, P2). You said yes to most of what they say, and none of them goes on the website before you have read the words. No lawyer has checked them.
@@ -3879,6 +3896,7 @@ D64 to D70 are taste again.
   "Just this lesson" under it. A quick thumb asks for every week. Recommended: "Just this lesson" is green the first time with a coach.
 - **Wording 1. The booking page.** Lisa books a lesson that is more than 6 days away. Above "Book now" she reads only "Free to cancel until 24 hours before." Also say "S$80 is paid by card."?
   Recommended: yes, so that she sees what is paid, and how, before she presses.
+  The booked lesson's own page is the same: more than 6 days ahead it says "Price S$80", and not that the card pays. #1901 doesn't change that page. Recommended: with a yes, the same sentence there too.
 - **Wording 2. A package bought by hand before the renewal.** Lisa has asked Daniel for lessons that take all the credit she has left, and he hasn't answered yet. She buys the next package by hand. Home and
   the package's page each name S$750, but only one is taken. Add "Buy it before Daniel accepts, and it takes the place of the renewal."? Recommended: yes. Without it, it looks like S$1,500. Written (#1902).
   The question said "so you pay once" before. That isn't always true: see M256.
@@ -3931,6 +3949,26 @@ D94 to D98 are about group classes. Nothing is changed until you say so.
   - g. Somebody presses "Take back request" on a page that was open for a while. It doesn't say that the coach has accepted meanwhile.
   - h. In the app, a lesson more than 6 days ahead doesn't say when the S$80 is held.
   - i. "Your packages" in the app doesn't mention a package that didn't renew.
+
+D101 to D109 were seen on 25 Dec. They aren't on the page where you tap, and "All as recommended" doesn't cover them. Nothing is changed until you say so.
+
+- **D101. Two reminders to add a card on one day.** Lisa's card came over from the old app, and her bank refuses it. At 10 am she is reminded for Saturday's lesson. At 3 pm the bank refuses it for Sunday's lesson too, and she
+  is told again. Recommended: keep it, because another lesson is at risk.
+- **D102. Tom takes Chloe off his own list, and Lisa isn't told.** She was told when he joined. She can see it under "Your children". Recommended: tell her once: "Tom is no longer a parent of Chloe on HiCoach."
+- **D103. Three packages, three nearly identical lines.** Lisa has bought the same 10 hours three times, all without auto-renew. Home on hicoach.app says three times "Your 10 hours of tennis bought ... doesn't renew automatically.",
+  each with its own button. Only the day and time differ. Recommended: leave it, because each has a switch of its own and few people will have three.
+- **D104. Money given back in Stripe for a lesson from the old app.** Staff can't give it back from HiCoach, so they do it in Stripe and close the disagreement. Lisa and Daniel then read "HiCoach looked into it and the lesson
+  stays as it is." Recommended: a choice for staff, "Given back in Stripe", and both read that the money went back.
+- **D105. A new password while signing in is closed.** Lisa types the code and a new password. It is saved, but she reads only "HiCoach is closed for a short while. You can sign in again once it is open." The email
+  "Your HiCoach password was changed" tells her. Recommended: leave it. It happens only in the hours when staff have shut signing in too.
+- **D106. hello@hicoach.app twice in one short email,** in two emails that wait for your answer: "Your HiCoach account was closed" (Q82, #1907) and "Your HiCoach account is closed" (S107, #1571). Once in the text, and once at the foot,
+  as in every email. Recommended: leave it. The first says what to write about.
+- **D107. The last day of credit is said in four ways:** "Use it by 11 Dec 2027" before buying, "It expires on 8 Dec 2027", "1 h of tennis credit until 8 Dec", and "Credit you haven't used or booked by 11 Dec 2027 is lost".
+  All are right. Recommended: "expires on" everywhere, after the opening.
+- **D108. "Your top students" can add up to more than the month.** Daniel earned S$500 from two students, and a bank took back S$80 of an older lesson of a third. The month says S$420, and the list adds up to S$500, because a student
+  below zero isn't in it. Recommended: one line under the list that says so.
+- **D109. A removed coach's page and money that is still pending.** The box "Removed" at the top says what is left in the wallet, but not what is still pending. That stands under "Earnings", below the list of students who got money back.
+  Recommended: say it in the box too.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
