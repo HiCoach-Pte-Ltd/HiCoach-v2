@@ -3,7 +3,8 @@ module Student
     # "Your packages" in the app: the login's credit and packages with each coach, as the coach cards on
     # hicoach.app/home write them (Student::Home), with the switch for each package's auto-renew (spec,
     # "Lesson packages", "Auto-renew"). Only the coaches the login has credit or a package with are listed, and those whose
-    # unused credit went because the payer's bank took back the payment for the package (taken_line).
+    # unused credit went because the payer's bank took back the payment for the package (taken_line), or whose package
+    # was to renew and stopped (Home#stopped_lines).
     class PackagesScreen
       TITLE = "Your packages".freeze
       PATH = "/api/v1/student/packages".freeze
@@ -21,7 +22,7 @@ module Student
         agenda = Agenda.new(@user, now: @now)
         home = Student::Home.new(@user, now: @now)
         theirs = agenda.coaches
-        coaches = theirs.filter_map { coach(_1, agenda, home.renewals(_1)) }
+        coaches = theirs.filter_map { coach(_1, agenda, home.renewals(_1), home.stopped_lines(_1)) }
         none = theirs.none? { agenda.credit_lines(_1).any? } && coaches.all? { _1[:packages].empty? }
         { title: TITLE, coaches: coaches, none_line: (none_line if none), next: none ? next_steps(theirs) : [] }
       end
@@ -49,13 +50,13 @@ module Student
         offered.map { { label: _1.book_button, address: "/my/coaches/#{_1.coach.slug}/book" } }
       end
 
-      def coach(coach, agenda, renewals)
+      def coach(coach, agenda, renewals, stopped)
         taken = taken_line(coach)
-        return if agenda.credit_lines(coach).empty? && renewals.empty? && taken.nil?
+        return if agenda.credit_lines(coach).empty? && renewals.empty? && taken.nil? && stopped.empty?
 
         name = coach.user.name
         { name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-          credit_lines: [ *agenda.coach_credit_lines(coach), *agenda.kept_credit_line(coach), *taken ], packages: renewals.map { package(_1) } }
+          credit_lines: [ *agenda.coach_credit_lines(coach), *agenda.kept_credit_line(coach), *taken, *stopped ], packages: renewals.map { package(_1) } }
       end
 
       # Why a package's unused credit is gone (Packages::Chargeback), in the words of Your card (UnpaidCharge#why), until

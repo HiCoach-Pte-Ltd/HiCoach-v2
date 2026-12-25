@@ -313,6 +313,26 @@ void main() {
       });
     });
 
+    testPhone('while HiCoach has automatic renewal off there is no box and '
+        'no word of it, and it is bought without renewing', (t) async {
+      final off = _link({
+        'buy': {
+          ..._buy,
+          'auto_renew': {
+            'label': 'Renew automatically',
+            'hint': "Packages don't renew automatically at the moment.",
+            'checked': false,
+            'offered': false,
+          },
+        },
+      });
+      final app = await _open(t, _app(reply: _page(off)));
+      expect(_box, findsNothing);
+      expect(find.textContaining('enew'), findsNothing);
+      await _tap(t, _pay);
+      expect(_sent(app)['auto_renew'], isFalse);
+    });
+
     testPhone('bought, "Book a lesson with Daniel" opens his booking screen', (
       t,
     ) async {

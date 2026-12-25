@@ -53,7 +53,7 @@ module Student
       # slug: the coach's address, hicoach.app/daniel-reyes. closed_line: nil, or what to say in place
       # of "Book" for a coach who can't be booked now (their credit lines still show). packages: the link to
       # "Your packages" while the login has a package with them whose auto-renew can be switched, as hicoach.app's
-      # coach card has the switch, or whose payment the bank took back; else nil.
+      # coach card has the switch, whose payment the bank took back, or that was to renew and stopped; else nil.
       def coaches
         found = @agenda.coaches
         reviews = ReviewPage.links(@user, found, now: @now)
@@ -66,7 +66,7 @@ module Student
       end
 
       def packages(coach)
-        return unless web_home.renewals?(coach) || packages_screen.taken?(coach)
+        return unless web_home.renewals?(coach) || packages_screen.taken?(coach) || web_home.stopped_lines(coach).any?
 
         { label: PackagesScreen::TITLE, api_path: PackagesScreen::PATH }
       end

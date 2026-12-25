@@ -110,7 +110,7 @@ module Student
         "Reviews you wrote stay, without your name.",
         "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
         ("A package payment you haven't finished is given up. Nothing is taken from your card." if PackagePurchase.exists?(payer_id: @user.id, status: "starting")),
-        ("Your packages stop renewing by themselves." if PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
+        ("Your packages stop renewing by themselves." if RenewalSwitch.on? && PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
         ("Your saved card, #{card.label}, is removed. The records of your payments stay." if card),
         ("Your children's names stay with the records of their lessons. A child with another parent linked stays on " \
          "that parent's account. Nobody can open the profile of a child without one, and that child's birth year is deleted." if Children.of(@user).any?) ].compact

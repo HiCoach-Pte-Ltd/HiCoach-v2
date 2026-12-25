@@ -29,7 +29,9 @@ module Coach
         expiry_weeks: Package::DEFAULT_EXPIRY_WEEKS,
         upfront_allowed: upfront_allowed?,
         upfront_line: (Copy.refusal("package_upfront") unless upfront_allowed?),
-        get_checked: (GetChecked.for(@coach) unless upfront_allowed?) }
+        get_checked: (GetChecked.for(@coach) unless upfront_allowed?),
+        # Whether the package's screen says what its changes do to packages that renew: not while staff have renewals off.
+        renewals_on: RenewalSwitch.on? }
     end
 
     # What a package would say before it is saved. With id: one of the coach's packages with these

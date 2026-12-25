@@ -491,6 +491,8 @@ Rails.application.routes.draw do
         end
       end
       resources :pauses, only: %i[index create destroy]
+      # Whether packages renew by themselves (Admin::RenewalSwitchesController); destroy turns it off.
+      resources :renewal_switches, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
