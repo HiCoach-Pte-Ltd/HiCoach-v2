@@ -424,7 +424,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     page
     row = css_select("div[aria-label='Settled by hand'] tbody tr").text.squish
     [ lisa.name, "Daniel Reyes", "S$10", "Sam Staff, Sat 12 Dec 2026, 8:45 am" ].each { assert_includes row, _1 }
-    assert_equal "Put Lisa Moh's S$10 back on the list to settle? Only if they haven't got it back. This moves no money by itself.",
+    assert_equal "Put Lisa Moh's S$10 back on the list to settle? Only if they haven't got it back.",
                  css_select("div[aria-label='Settled by hand'] form").sole["data-ask"]
 
     sign_in_approver("kim@hicoach.app", name: "Kim Staff")
@@ -454,6 +454,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     CardDispute.create!(airwallex_id: "dst_0", card_payment: left.card_payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100, opened_at: Time.current)
     page
     assert_select "div[aria-label='Settled by hand'] form", 0
+    assert_select "div[aria-label='Settled by hand'] td", /Lisa Moh's bank has asked about this payment/
     delete settle_admin_left_over_payment_path(left)
     assert_equal "Lisa Moh's bank has asked about this payment, so \"Settled\" can't be taken back here. Tell Joshua.", flash[:alert]
     assert left.reload.settled?

@@ -300,6 +300,36 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     assert_equal [ 1, false ], [ sent_back.size, LeftOverPayment.sole.settled? ]
   end
 
+  test "\"Settled\" is taken back after she gave up the place: it goes to her card, once" do
+    payment = taken(kept: false)
+    left = LeftOverPayment.sole
+    left.settle(by: users(:nina))
+    leave
+    jobs
+    assert_empty sent_back
+    assert left.goes_back_by_itself?
+
+    left.reload.unsettle
+    assert_all_back(payment)
+  end
+
+  test "\"Settled\" isn't taken back once what she owed is marked as paid to HiCoach: the money doesn't go to the card as well" do
+    taken(kept: false)
+    travel_to t("2026-12-16 09:05")
+    owed = UnpaidCharge.create!(group_class_place: @place, payer: sarah, amount_cents: 6000, reason: "declined")
+    left = LeftOverPayment.sole
+    left.settle(by: users(:nina))
+    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true).user
+    Payments::Unpaid.mark_paid(owed, to: "hicoach", by: staff, now: Time.current)
+    assert_equal 1, CoachEarning.where(group_class_place: @place).count
+
+    error = assert_raises(Admin::Refused) { left.reload.unsettle }
+    assert_equal "What Sarah Koh owed for this class is marked as paid to HiCoach, so \"Settled\" can't be taken back here. Tell Joshua.", error.message
+    jobs
+    assert_empty sent_back
+    assert left.reload.settled?
+  end
+
   test "she joins again after it went back: the card is held as for any place" do
     payment = taken
     leave

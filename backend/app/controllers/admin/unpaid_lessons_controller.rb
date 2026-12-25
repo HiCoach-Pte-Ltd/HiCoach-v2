@@ -23,8 +23,8 @@ module Admin
                                                                       lesson: [ :learner, :unpaid_charge, { coach_profile: :user } ],
                                                                       group_class_place: [ :learner, :unpaid_charge, { group_class: { coach_profile: :user } } ] } ])
       @settled = LeftOverPayment.where.not(settled_at: nil).order(settled_at: :desc).limit(PAID_SHOWN)
-                                .includes(:settled_by, card_payment: [ :payer, :card_disputes, { lesson: { coach_profile: :user },
-                                                                       group_class_place: { group_class: { coach_profile: :user } } } ])
+                                .includes(:settled_by, card_payment: [ :payer, :card_disputes, { lesson: [ :unpaid_charge, { coach_profile: :user } ],
+                                                                       group_class_place: [ :unpaid_charge, { group_class: { coach_profile: :user } } ] } ])
       @to_give_back = Lesson.old_app_to_give_back.includes(:payer, :cancellation, coach_profile: :user).order(:starts_at)
       # shortcut: every one is listed, a page at a time if there are ever more than a few (Lesson.old_app_to_give_back).
       @given_back = OldAppRefund.includes(:given_back_by, :undone_by, lesson: [ :payer, { coach_profile: :user } ]).order(given_back_at: :desc)
