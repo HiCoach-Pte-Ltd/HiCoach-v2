@@ -315,6 +315,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/paynow", params: { auto_renew: "0" }, as: :json
         get path
         assert_select ".web-box [role=alert]", /Buy another\?/
+        assert_select ".web-box a.web-keep[href$='auto_renew=0']:not([hidden])", "Not now"
+        get "#{path}?auto_renew=0"
+        assert_select ".web-box [role=alert]:not([hidden])", 0, "opened again, it only offers the package"
+        assert_select ".web-box a.web-keep:not([hidden])", 0
         assert_equal 1, fake.captured.size
       end
     end
