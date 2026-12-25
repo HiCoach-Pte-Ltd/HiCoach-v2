@@ -16,7 +16,7 @@ class LapseRequestsJobTest < ActiveJob::TestCase
     with_push do |fake|
       travel_to(t("2026-12-15 17:00")) { perform_enqueued_jobs(only: ReminderPushJob) { LapseRequestsJob.perform_now } }
 
-      assert_equal [ "A request is waiting for your answer", "Weekly lesson request from Sarah Koh, from Wed 16 Dec, 7:00 pm." ],
+      assert_equal [ "A request is waiting for your answer", "Weekly lesson request from Sarah, from Wed 16 Dec, 7:00 pm." ],
                    fake.sent.sole.last.then { [ _1.title, _1.body ] }
     end
   end
