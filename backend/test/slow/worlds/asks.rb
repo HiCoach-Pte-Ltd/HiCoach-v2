@@ -1,6 +1,6 @@
 # What people are asked and told about their money, in every world: a card for a lesson (M133), credit moved from the old app
 # that ends soon (Q88), whether to buy a package again (M256 to M258), and a parent who takes over a child's sign-in (Q87).
-# asks_report counts how often each was met.
+# The report at the end counts how often each was met.
 module Asks
   CARD = Payments::CardGrace::KIND
 
@@ -193,7 +193,8 @@ module Asks
     @met["a missed trip charged after all#{', beside new credit' if more.positive?}: #{done ? 'yes' : 'refused'}"] += 1
   end
 
-  # Who got an email today, perhaps before a parent put in another address, whose subject is like that. The day's emails are thrown away after this check.
+  # Who got an email today, perhaps before a parent put in another address, whose subject is like that. The day's emails
+  # are thrown away after this check.
   def emails(subject) = ActionMailer::Base.deliveries.select { _1.subject.match?(subject) }.flat_map(&:to)
 
   # --- Q88: credit that ends soon ---------------------------------------------------------------------------------

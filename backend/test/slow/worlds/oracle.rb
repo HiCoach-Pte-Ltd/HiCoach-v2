@@ -484,7 +484,8 @@ module Oracle
       next if b.source == "coach_cancelled" && b.lesson.status != "cancelled"
       wrong!("credit #{b.id} (#{b.source}) is #{b.minutes} min, and its lesson was #{b.lesson.duration_minutes}") if b.minutes > b.lesson.duration_minutes
     end
-    on_again = CreditBatch.where(source: "coach_cancelled", lesson_id: Lesson.where.not(status: "cancelled").select(:id))
+    # Nor is money taken early a gift, when the lesson is on again and other credit pays for it: that hour is still paid for.
+    on_again = CreditBatch.where(source: %w[coach_cancelled taken_early], lesson_id: Lesson.where.not(status: "cancelled").select(:id))
     CreditBatch.where.not(lesson_id: nil).where.not(id: on_again.select(:id)).group(:lesson_id).having("SUM(minutes - paid_back_minutes) > 0").sum("minutes - paid_back_minutes").each do |id, m|
       l = Lesson.find(id)
       wrong!("#{name_of(l)} gave back #{m} min in all, more than it lasted: #{CreditBatch.where(lesson_id: id).pluck(:source, :minutes, :paid_back_minutes)}") if m > l.duration_minutes
