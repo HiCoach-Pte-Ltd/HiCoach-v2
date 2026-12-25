@@ -38,6 +38,7 @@ class Lesson < ApplicationRecord
   has_one :lost_hold, dependent: :destroy
   has_many :card_payments, dependent: :destroy
   has_one :unpaid_charge, dependent: :destroy
+  has_many :old_app_refunds, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
   has_one :weather_report, dependent: :destroy
   has_one :student_weather_report, dependent: :destroy
@@ -102,9 +103,8 @@ class Lesson < ApplicationRecord
     paid = where(paid_in_old_app: true)
     paid.where(status: "cancelled", id: free.select(:lesson_id)).or(paid.where(status: "declined"))
   end
-  # Those of them on staff's list, to give back in Stripe by hand.
-  # shortcut: nothing records that it is given back, so it stays on the list; add a mark if there are ever more than a few.
-  scope :old_app_to_give_back, -> { old_app_money_back }
+  # Those of them on staff's list, to give back in Stripe by hand and mark as given back (OldAppRefund).
+  scope :old_app_to_give_back, -> { old_app_money_back.where.not(id: OldAppRefund.standing.select(:lesson_id)) }
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do

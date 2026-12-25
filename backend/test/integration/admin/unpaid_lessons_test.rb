@@ -32,14 +32,55 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?]", admin_lesson_path(lesson)
     end
 
-    # Nothing records that Stripe sent it: it stays listed, and the bar stops counting it after 14 days.
-    lesson.cancellation.update!(cancelled_at: 15.days.ago)
-    get admin_unpaid_lessons_path
-    assert_select "#give-back", 1
-    assert_includes response.body, ">Unpaid</a>"
+    # Not an approver: read only.
+    assert_select "[aria-label='To give back by hand'] button", 0
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80.00" }
+    assert_equal "Only staff named to approve payouts can mark this.", flash[:alert]
+    assert_equal 0, OldAppRefund.count
   end
 
-  test "one the coach cancelled, and one the coach declined, say why, and the bar counts both for 14 days" do
+  test "an approver marks what they gave back in Stripe, with who and when, and can take it back" do
+    travel_to t("2026-12-12 08:45")
+    sam = sign_in_approver
+    lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80.00" }
+    assert_equal "This lesson has nothing to give back.", flash[:alert]
+    NoShows::Report.new(lisa, lesson, now: t("2026-12-10 10:20")).call
+    NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
+    get admin_unpaid_lessons_path
+    assert_select "[aria-label='To give back by hand'] input[name=amount][value='80.00']", 1
+
+    [ "", "0", "eighty", "-5", "80.5" ].each do |typed|
+      post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: typed }
+      assert_equal "Type what you gave back in dollars, like 80 or 80.50.", flash[:alert]
+    end
+    # What Stripe shows is what counts. Pressed twice, it is one mark.
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "84.50" }
+    assert_equal "S$84.50 is marked as given back to #{lisa.name}.", flash[:notice]
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80.00" }
+    assert_equal "Already marked: S$84.50, by Sam Staff on Sat 12 Dec 2026, 8:45 am.", flash[:notice]
+    refund = OldAppRefund.sole
+    assert_equal [ 8450, sam, Time.current ], [ refund.amount_cents, refund.given_back_by, refund.given_back_at ]
+
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 0
+    assert_includes response.body, ">Unpaid</a>"
+    assert_select "[aria-label='Given back by hand'] tr", text: /#{lisa.name}.*S\$84\.50.*Sam Staff, Sat 12 Dec 2026, 8:45 am/m
+    get admin_lesson_path(lesson)
+    assert_match(/Given back by hand, in Stripe.*S\$84\.50: the coach didn.*t show up/m, response.body)
+
+    2.times { delete admin_old_app_refund_path(refund) }
+    assert_equal "#{lisa.name}'s S$84.50 is to give back again.", flash[:notice]
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
+    assert_select "[aria-label='To give back by hand'] tbody tr", 1
+    assert_select "[aria-label='Given back by hand'] tr", text: /Not given back after all: Sam Staff/
+    assert_select "[aria-label='Given back by hand'] button", 0
+    post admin_old_app_refunds_path, params: { lesson_id: lesson.id, amount: "80" }
+    assert_equal [ 8000 ], OldAppRefund.standing.pluck(:amount_cents)
+  end
+
+  test "one the coach cancelled, and one the coach declined, say why, and the bar counts both until they are marked" do
     travel_to t("2026-12-14 08:00")
     sign_in_staff
     cancelled, declined = [ "10:00", "12:00" ].map do |at|
@@ -55,7 +96,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_unpaid_lessons_path
     assert_select "#give-back", 1
-    assert_includes response.body, ">Unpaid</a>"
+    assert_includes response.body, "Unpaid (2)"
+    OldAppRefund.create!(lesson: cancelled, amount_cents: 8000, given_back_at: Time.current, given_back_by: users(:lisa))
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
   end
 
   # A class on Wed 16 Dec, 8 to 9 am, that needs 2 and has Marcus alone; its check at 8 pm the evening before never ran.
