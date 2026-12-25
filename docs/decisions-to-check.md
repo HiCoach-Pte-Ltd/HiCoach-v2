@@ -45,7 +45,7 @@ M173 (#1572), M175 (#1561), M177 (#1573), M178 (#1555), M179 (#1318), M181 (#156
 (#1336), P44 with P55 (#1827), P45 (#1544), P47 (#1540), P48 (#1392), P49 (#1596), P51 (#1391), P53 (#1565), P56 (#1823), P57 (#1903), Q13 (#1529), Q14 (#1583), Q15 (#1538), Q16 (#964), Q17 (#1707), Q18
 (#1063), Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139) with its second part (#1729), Q28 with P28 (#1165), Q29 (#1148), Q37 (#1201), Q40 (#1559), Q44 (#1731),
 Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q58 (#1537), Q59 (#1527), Q60 (#1595), Q65 (#1575), Q66 (#1568), Q67 (#1585), Q68
-(#1623), Q72 (#1662, #1693), Q74 (#1624), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
+(#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902). Every change that was written after your answers is in.
 
 **Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, only the twelve choices about looks (#1685) wait as well.
@@ -219,7 +219,7 @@ Where a sentence further down still says "until you answer" or lists choices for
 | Q27, second part (#1729) | One email to somebody who accepts a lesson link, if no notice reached them? | Yes |
 | Q58 (#1537) | An all-day event in a coach's own calendar: does it block lessons? | Yes, on both, when it is marked Busy |
 | Q72 (#1662, #1693) | "Confirm" or "Accept" on a lesson card in a chat? | "Accept", there and in every other line about a lesson link |
-| Q74 (#1624) | Somebody with no password loses the phone. May staff sign it out? | Yes, a button on the person's page, and an email to the person, which is being built |
+| Q74 (#1624, #1954) | Somebody with no password loses the phone. May staff sign it out? | Yes, a button on the person's page, and an email to the person |
 | Q78 (#1665) | A coach is in hospital. May staff cancel the day? | Yes, a button for one day |
 | Q79 (#1658) | Rain is reported, and then the lesson is moved. Does the report still count? | No, moving the lesson closes it |
 | Q81 (#1681) | May the first payout to a replaced bank account wait? | Yes, at least 3 days |
@@ -1937,7 +1937,7 @@ All of these are merged, except where it says "not merged yet".
   - No, as today: she locks or erases the phone herself. By itself, the app signs out 30 days after she last signed in on it.
   Recommended: yes. Staff first make sure that it is really her. **Answered on 25 Dec: yes (#1624).**
   One question beside it: shall HiCoach also email her "You were signed out of HiCoach on every phone"? Recommended: yes, because the real owner should hear it when
-  somebody else asked. **Answered on 25 Dec: yes, with the button.** Being built, in a pull request of its own.
+  somebody else asked. **Answered on 25 Dec: yes, with the button (#1954).** S620 says when none goes.
   For a coach there is one more thing: the busy times from his Apple Calendar stop until he signs in again, so students can book over them. He is told that.
 - **Q82. An email when an account is closed.** Lisa closes her account. The screen says so, and nothing else reaches her.
   - Yes: one email says that the account is closed, and where to write if it wasn't her.
@@ -3745,6 +3745,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S618. The same for whoever pays** (#1944). Before they accept such a time, or ask for one, they read that the lesson is then cancelled and what to put right first. Accepting still works: D110 asks whether it should.
 - **S619. What else the page for a bank leaves out** (#1938). You decided that it names no other student (Q93). It also leaves out the place and the title of a class that another student started, and doesn't say that their card
   failed. The place can be that family's home. When a child has a place from each parent, it says nothing of what a place costs or of a card.
+- **S620. When "Sign out on every phone" sends no email** (#1954). You decided that the person is emailed (Q74). None goes when nobody has signed in or used HiCoach since the last time they were signed out
+  everywhere, so a second press doesn't send a second email. HiCoach can't see whether a browser is still signed in, so somebody who has signed out by themself since can still get one. The words are mine too.
 
 ### Seen on 24 Dec, and left for now
 

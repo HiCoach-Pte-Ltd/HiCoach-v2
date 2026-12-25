@@ -9,7 +9,8 @@ require "net/smtp"
 # (Emails::Cancelled), for one that gets another place or time (Emails::Moved) and for what became of a request or a
 # lesson the coach booked (Emails::Answered), to whoever accepts a lesson link (Emails::LinkAccepted), to the coach for one HiCoach cancelled over its payment, likewise, and
 # to a coach whose bank account was replaced (Coach::SaveBankAccount), and to both addresses of an account that opens
-# with another email now (Admin::OldAccounts), and to a person who has just closed their account (Identity::CloseAccount); nothing else is emailed. Staff get two kinds: somebody was reported (ReportAlert), and work waits for them in the panel (StaffWork).
+# with another email now (Admin::OldAccounts), to a person who has just closed their account (Identity::CloseAccount), and to one whom staff signed out on every
+# phone (Admin::AccountSwitches); nothing else is emailed. Staff get two kinds: somebody was reported (ReportAlert), and work waits for them in the panel (StaffWork).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
