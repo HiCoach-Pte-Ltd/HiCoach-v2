@@ -493,6 +493,8 @@ Rails.application.routes.draw do
       resources :students, only: %i[index show] do
         post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
+        # Opening it with the email of the student's second, empty account.
+        resource :old_account, only: %i[create update destroy]
         # Don't ask for a parent at the next sign-in: the old app's birth date was wrong.
         delete :parent_question, on: :member
       end
@@ -627,6 +629,10 @@ Rails.application.routes.draw do
     delete "account/parent/code", to: "parent_takeovers#destroy"
     get "account/password", to: "passwords#edit", as: :change_password_page
     post "account/password", to: "passwords#update"
+    # The code from the email of the student's first account (Admin::OldAccounts).
+    get "account/earlier", to: "old_accounts#edit", as: :old_account_page
+    post "account/earlier", to: "old_accounts#finish"
+    post "account/earlier/code", to: "old_accounts#create"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"
