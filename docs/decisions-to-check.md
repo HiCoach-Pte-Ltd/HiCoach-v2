@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M263, M264, M265, M60, Q86, Q94, Q95, Q96, D69 and D110 to D121 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M263, M264, M265, M267, M268, M60, Q86, Q94, Q95, Q96, D69 and D110 to D121 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -49,7 +49,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 (#1623), Q72 (#1662, #1693), Q74 (#1624, #1954), Q78 (#1665), Q79 (#1658), Q81 (#1681), Q82 (#1907), Q83 (#1730), Q85 (#1718), Q87 (#1896), Q88 (#1894), Q90 (#1905), Q93 (#1938),
 S107 (#1571), D79 to D82 (#1679), D89 (#1899), D95 (#1900), Wording 1 (#1901, #1953), Wording 2 (#1902). Every change that was written after your answers is in.
 
-**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and six drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006), D115 (#2012) and D69 (#2028). One repair of 26 Dec waits for your yes too: #2033, codes and notices while Airwallex is silent.
+**Written, and waiting for something of yours:** P54 (#1550), your three details, and Q20 (#1558), your bookkeeper. Of what is written, these wait for your yes as well: the twelve choices about looks (#1685), and six drafts of 25 and 26 Dec: M60 (#2000), M263 (#1997), M264 (#1995), M265 (#2006), D115 (#2012) and D69 (#2028). M267 with M268 (#2046) waits for it too. One repair of 26 Dec waits for your yes too: #2033, codes and notices while Airwallex is silent.
 
 **All in before the opening.** Nine of these changes can't safely be undone by starting an older version once somebody has used them. All nine went in on 25 Dec, before the opening, so nobody has used them yet.
 `docs/deploy/bad-days.md` names the oldest version that may still be started again. A trial that day started an older version on each one's data, and this is what went wrong:
@@ -121,6 +121,8 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
 | M263 | May packages renew by themselves before Airwallex has agreed in writing? | No, renewals stay off until then |
 | M265 | Staff send back too much for a place in a group class: does HiCoach make it up to the coach? | Yes, as for a lesson |
+| M267 | Staff press "Settled" on the wrong line. May somebody who approves payouts take it back? | Yes |
+| M268 | Staff mark the wrong person's lesson as paid, or the wrong class as held. What do they do? | Tell you the same day, and the handbook says so |
 | M60, again | A student with unused credit wants to close their account. May they give the credit up? | Yes, by typing a word. Nothing is paid back, and the coach gets what he would get if the credit had expired unused |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
@@ -1122,6 +1124,11 @@ Still open, and on the page where you tap:
 - **M265. Too much sent back by mistake for a place in a group class.** You said yes to this for a lesson (M140). For a place in a class nothing is built yet. Lisa paid S$30 for hers. Staff send back S$30 where they meant S$15. It can't be
   undone, and the coach's wallet pays all S$30. Shall HiCoach make up the S$15 to the coach? Recommended: yes, the same as for a lesson, because the mistake was HiCoach's. Built, and it waits for your yes (#2006). Until then staff write
   to you each time.
+- **M267. "Settled" on the wrong line.** A bank takes S$10 of Lisa's that paid for nothing. It is on the Unpaid page until staff have given it back and press "Settled". A tired helper presses it beside Lisa's name and
+  meant Sarah's. Today nothing brings it back: Lisa's S$10 leaves the list, and only the payments on her own page still tell of it. Recommended: yes, somebody who approves payouts may take it back, under "Settled by hand" at the end of the
+  page. No money moves, Lisa's S$10 is on the list again, and the Staff page keeps who did what. Not once her bank has asked about the payment: then staff tell you. Built, and waits for your yes (#2046).
+- **M268. The wrong person marked as paid, or the wrong class as held.** "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach" and "It was held" can't be undone, and the student or the coach is told at once. The handbook
+  says so, but not what to do then. Recommended: staff tell you the same day, with both names and the lesson's day, and you decide what to pay or ask for. No new button. The line for the handbook is in #2046 too.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. The line before booking is built and waits (#1995). No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
