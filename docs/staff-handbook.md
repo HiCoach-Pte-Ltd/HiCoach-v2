@@ -53,15 +53,15 @@ can sign in until Google is back. Whoever is signed in already can go on: don't 
 3. **Payouts**. Open it every day, also without a number: "Waiting too long" and "Closed and removed accounts that need
    you" have none. The number is what is to be sent now, with what somebody held back, and what was sent more than once ([section 2](#2-it-is-sunday-the-payouts)
    and [section 3](#3-a-payout-failed)).
-4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
+4. **Disagreements**: first the refunds that didn't go through, then what is to be decided, and coaches to ask about the weather
    ([section 5](#5-the-two-disagree-about-a-lesson)).
 5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
 6. **Chats**, "Not answering", with time left: students who wait for a coach's reply. It never has a number ([section 18](#18-the-other-pages)).
 
-Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, disagreements, refunds that didn't go through,
-payouts to approve and Unpaid, when there are any (not a dispute that says "Too late"). A dispute with an "Answer by" day is also emailed within about 15 minutes.
+Each morning at 8:39 one email to hello@hicoach.app gives the counts of disputes, refunds of an enquiry to record, disagreements, refunds that can be sent now or didn't go through,
+classes where a coach must be asked about the weather, payouts to approve and Unpaid, when there are any (not a dispute that says "Too late"). A dispute with an "Answer by" day is also emailed within about 15 minutes.
 
-A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Three kinds stay, whatever you did: the old
+A case leaves the number once it is dealt with, a dispute once Airwallex has your answer, and an enquiry you accepted once its refund is recorded. Three kinds stay, whatever you did: the old
 app's lessons under "To give back by hand" for 14 days, a lesson that HiCoach paid the coach for until the student pays too, and a dispute
 that says "Too late" until the bank decides.
 
