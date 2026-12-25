@@ -1,4 +1,4 @@
-# The one email a closed account still gets: somebody tried to sign in to it (Identity::ClosedSignIn).
+# An email a closed account still gets, beside AccountClosedMailer's: somebody tried to sign in to it (Identity::ClosedSignIn).
 class ClosedMailer < ApplicationMailer
   def closed(user)
     @name = Copy.first_name(user.name)
@@ -10,5 +10,5 @@ class ClosedMailer < ApplicationMailer
 
   private
 
-  def stop_for_a_shut_account = nil
+  def to_shut_account? = false
 end
