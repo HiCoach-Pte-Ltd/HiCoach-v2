@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270, Q86, Q94, Q95, Q96, D69 and D110 to D128 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -75,7 +75,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 56 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 57 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q95, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -125,6 +125,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M267 | Staff press "Settled" on the wrong line. May somebody who approves payouts take it back? | Yes |
 | M268 | Staff mark the wrong person's lesson as paid, or the wrong class as held. What do they do? | Tell you the same day, and the handbook says so |
 | M269 | A payout failed because the bank account is closed, and the coach hasn't changed it. Does "Approve and send" send it there again? | No, it waits for the new account |
+| M270 | The student reports rain, the coach says that it didn't rain, and staff believe the student. What goes back? | Money to the card for the time not played, off the coach, as the button does today |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -1138,6 +1139,8 @@ Still open, and on the page where you tap:
   says so, but not what to do then. Recommended: staff tell you the same day, with both names and the lesson's day, and you decide what to pay or ask for. No new button. The line for the handbook is in #2046 too.
 - **M269. A failed payout goes out again with the rest.** Daniel's S$1,171.20 failed, because his bank account is closed. He was told, and hasn't changed it yet. On Payouts the row says "The coach hasn't changed their bank account since, so it may fail again." When staff press "Approve and send" for the Sunday list,
   this one goes to the same closed account once more. Recommended: no, the list leaves it out until he has changed the account. An approver can still press "Send again now" beside it, for a payout that failed for another reason. Other way: as today, and staff press "Hold back" when they don't want it sent. Not built.
+- **M270. Staff believe a student who reported rain.** Priya pays S$80 by card for an hour with Daniel. She reports that rain stopped the last 30 minutes, and Daniel says that it didn't rain. Staff read both sides and believe her. Had Daniel agreed, she would have 30 minutes of credit, and he would keep his S$76.12.
+  Recommended: as the button on Disagreements does today: S$40 goes back to her card and comes off Daniel's wallet, so he keeps S$36.12. The staff rules then get a row that says so. Other way: 30 minutes of credit for her, and Daniel keeps S$76.12, as if he had agreed. That needs a new button. Not decided, so the staff rules say nothing about it yet.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -3914,8 +3917,14 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S677. Staff pages on a phone, and what to do in sight** (#2079, #2080). With large text no box or sum is cut off. Disputes says "Where it stands" beside "Answer by". A lesson with an open report links to "Open the disagreement". Names that open a page look like links. A payout that failed says "Ask Daniel to change the bank account in Wallet, in the app."
 - **S678. A time that is free for one week only** (#2083), because a weekly lesson or class left it, can be booked once and not every week. "Repeat every week" is refused with "This coach already has a weekly lesson or class on Thursdays at 6:00 pm, so yours can't repeat every week. Turn off "Repeat every week" to book it once, or pick another time."
 - **S679. Home's earnings graph** (#2084) says "S$380.60 in the last 12 months, not counting the old app" to a coach from the old app, while the period began before the move.
+- **S680. A weekly class can't take the time of a weekly lesson** (#2088) whose next week was cancelled. The coach reads "Marcus Tan has a weekly lesson at this time, Wednesdays at 8:00 am. Another weekly lesson or class can't take it unless you move or cancel Marcus's weekly lesson first." The one free week can be booked once.
+  A class and a weekly lesson that clash already are left alone: in the weeks still to be made the class has the time, and the student is told of each week they lose and pays nothing for it.
 - **S681. The app in a browser while it starts** (#2086). It was a blank page, about 20 seconds the first time on a slow connection. It shows the logo and a loading circle at once, says so when the signal is weak, and offers "Try again" when a part doesn't arrive. The wait itself is as long as before. A photo or video whose last answer was lost is read again.
 - **S682. Credit that ended unused** (#2087) stands in Payments on its last day: "2 credits expired unused, from 4 hours of tennis bought on Wed 20 Jan", S$0. No amount changes.
+- **S683. Two texts say what happens to the money** (#2089). An agreed rain report adds "S$60 is charged to your card when the lesson ends." The email about a closed account adds "Your unused credit ended with it: 8 h 30 min of tennis credit with Daniel Reyes. Nothing is paid back." No amount changes.
+- **S685. The keyboard gets out of the Place box** (#2090). Tab goes through the last places to the next box. Before, a coach with only a keyboard couldn't send a lesson link.
+- **S686. A closed coach whose students gave up their credit** (#2091). Their page for staff no longer offers "Remove coach and pay students back": nobody is owed anything, and pressing it would have sent money.
+- **S687. "Refund didn't go through"** (#2092) tells whoever paid: "HiCoach sorts that out."
 
 ### Seen on 24 Dec, and left for now
 

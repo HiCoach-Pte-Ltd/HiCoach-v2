@@ -554,6 +554,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   158. M267 (money): may somebody who approves payouts take "Settled" back when it was the wrong line? Recommended: yes. Built, waits for his yes: #2046.
   159. M268 (money): staff mark the wrong person as paid, or the wrong class as held: what do they do? Recommended: tell him the same day; the handbook says so (#2046).
   160. M269 (money): does "Approve and send" send a failed payout again to a bank account that the coach hasn't changed? Recommended: no, it waits; "Send again now" stays. Not built.
+  161. M270 (money): the student reports rain, the coach says no, and staff believe the student: what goes back? Recommended: money to the card for the time not played, off the coach, as the button does today. Not decided.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
