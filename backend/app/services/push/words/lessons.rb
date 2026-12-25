@@ -20,7 +20,7 @@ module Push
         else "#{whose.upcase_first} lesson on #{day} is cancelled"
         end
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
-        more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
+        more = [ ("The #{later == 1 ? 'later lesson is' : "#{later} later lessons are"} cancelled too." if later.positive?),
                  (credit_gone(cancelled_together - [ @lesson ]) if later.positive?),
                  *(cancelled_together - [ @lesson ]).select(&:old_app_money_back?)
                                                     .map { Copy.old_app_money_back("#{whose.upcase_first} lesson on #{Copy.day(_1.starts_at)}") },
@@ -42,11 +42,11 @@ module Push
 
       # A lesson, or weekly lessons, cancelled because an account was switched off (SwitchedOff::Close).
       # Never pushed: only the list of notices shows it. Like SwitchedOff::LINE, it never says whose
-      # account: "HiCoach cancelled the lesson with Marcus Tan on Sat 19 Dec, 9:00 am. Nothing is charged."
+      # account: "HiCoach cancelled the lesson with Marcus on Sat 19 Dec, 9:00 am. Nothing is charged."
       # line: what became of the payer's money that was taken early for a weekly lesson.
       def lesson_cancelled_account_off
         weekly = @data["weekly"] == true
-        what = if coach? then "the #{weekly ? 'weekly lessons' : 'lesson'} with #{@data.fetch('learner_name')}"
+        what = if coach? then "the #{weekly ? 'weekly lessons' : 'lesson'} with #{short(@data.fetch('learner_name'))}"
         else "#{whose} #{weekly ? 'weekly lessons' : 'lesson'} with #{Copy.first_name(@data.fetch('coach_name'))}"
         end
         starts = at("starts_at")
@@ -356,7 +356,7 @@ module Push
                  new_distance_charge,
                  ("Skipped: #{skipped.join(', ')}." if skipped.any?),
                  ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
-        [ "Lesson changed by HiCoach", line, lesson_screen ]
+        [ "Lesson on #{Copy.day(was)} changed", line, lesson_screen ]
       end
 
       # Another length costs something else: whoever pays reads how, of this lesson. "S$160 is charged to your card when it ends."
@@ -386,7 +386,7 @@ module Push
         else
           "#{coach} #{@data['was_location_name'] ? 'changed' : 'set'} the place of #{which}: #{count > 1 ? 'they are' : 'it is'} now at #{changed_place}."
         end
-        [ "Lesson place changed", line, "/my/lessons/#{@lesson.id}" ]
+        [ "Place changed #{count > 1 ? 'from' : 'for'} #{Copy.day(at('starts_at'))}", line, "/my/lessons/#{@lesson.id}" ]
       end
 
       # " and 2 later lessons", for a notice about more than one; else nil.

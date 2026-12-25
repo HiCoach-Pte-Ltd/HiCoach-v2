@@ -221,8 +221,8 @@ is safe: it stays on this list, not in the coach's wallet.
   Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **"Not sent again: what came off the wallet took all of it"** under "Lately" means that refunds or disputes since the coach asked were as much as the payout
-that failed, or more. There is nothing left to send. The lines under it name each one. If the coach asks where the money is, tell them those: this withdrawal isn't
-in their wallet's list any more, nor on their page.
+that failed, or more. There is nothing left to send. The lines under it name each one. If the coach asks where the money is, tell them those. Their
+wallet and their page keep the withdrawal with S$0 left and say how much it covered.
 
 **"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
 and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Once both have
@@ -303,9 +303,9 @@ is, and what both sides said. Write to the student and the coach that HiCoach is
 **The wrong amount went back?** The panel can't take back money that was sent, and a decision can't be changed. Don't
 try to even it out with another button. The student keeps it. HiCoach makes it up to the coach: under the decision, further
 down the page, an approver opens "Too much went back?", types how much too much and what went wrong, and presses "Pay the
-coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, and only for what came off the
+coach". S$80 went back where S$40 was meant: type 40. It works once for each lesson, or student's place in a class, and only for what came off the
 coach's wallet. **Can't be undone.** Tell Joshua the same day.
-For a place in a group class there is no such line: write to Joshua how much too much went back and why.
+The same for a place in a group class: the line is under the decision about that student's place.
 
 **The coach pays for what goes back.** The whole amount comes off their wallet, the card fee included.
 
@@ -614,7 +614,7 @@ send him the names and the hours first.
 after. Without a bank account it stays, and the coach's page says so: ask Joshua (M43).
 
 **A lesson that was taught just before** may be listed on the page as not charged. An approver can press "HiCoach pays
-…" there. Ask Joshua first, as it is HiCoach's money. Nobody is told, so write to the coach. **Can't be undone.**
+…" there. Ask Joshua first, as it is HiCoach's money. HiCoach tells the coach, not the student. **Can't be undone.**
 
 **Before you press "Switch on again",** read the list "Taught, or cancelled late, and not charged". HiCoach charges those lessons to the card by
 itself within a few minutes of the press, so tell the person first.

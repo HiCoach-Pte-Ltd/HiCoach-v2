@@ -231,7 +231,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 14:00"))
     assert_includes page, "S$80 came off the coach's wallet."
     path = make_up_admin_disagreement_path(disagreement)
-    assert_asks path, "Pay S${amount} of HiCoach's money into Daniel Reyes's wallet? This is final. The student keeps what went back."
+    assert_asks path, "Pay S${amount} of HiCoach's money into Daniel Reyes's wallet? They are told. This is final. The student keeps what went back."
 
     post path, params: { amount: "90", reason: "Half was meant." }
     assert_response :unprocessable_entity
@@ -244,6 +244,24 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     [ "HiCoach paid S$40 into Daniel Reyes's wallet.", "HiCoach paid S$40 to the coach, because too much went back:", "Half was meant." ].each { assert_includes text, _1 }
     assert_select "form[action='#{path}']", count: 0
     get admin_lesson_path(lesson)
+    assert_includes response.body, "Paid to the coach by HiCoach: too much went back"
+  end
+
+  test "the same for a place in a group class" do
+    sign_in_approver
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-11 08:00"), ends_at: t("2026-12-11 09:00"),
+                                     capacity: 4, min_students: 1, status: "open", location_name: "Kallang Tennis Centre")
+    place = group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    decided = Disagreement.create!(group_class_place: place, side: "student", opened_by: users(:lisa), opened_at: t("2026-12-11 10:00"), reason: "Nobody came.",
+                                   outcome: "refunded", decision: "All of it.", refunded_minutes: 60, refunded_cents: 5000, decided_at: t("2026-12-12 14:00"),
+                                   decided_by: users(:priya))
+    CoachEarning.create!(coach_profile: coach_profiles(:daniel), group_class_place: place, amount_cents: -5000, source: "refund", earned_at: t("2026-12-12 14:00"))
+    assert_includes page, "S$50 came off the coach's wallet."
+    post make_up_admin_disagreement_path(decided), params: { amount: "25", reason: "Half was meant." }
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "HiCoach paid S$25 into Daniel Reyes's wallet."
+    assert_equal 2500, decided.reload.made_up_cents
+    get admin_group_class_path(group_class)
     assert_includes response.body, "Paid to the coach by HiCoach: too much went back"
   end
 

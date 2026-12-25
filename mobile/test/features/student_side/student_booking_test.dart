@@ -29,6 +29,7 @@ import '../links/links_test.dart' show typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
 import '../students/students_screen_test.dart' show loadAppFonts;
 import 'student_card_test.dart' show FakeCardForm;
+import '../../support/find_words.dart';
 
 // Booking a coach from Home (piece A6, the app's part), on the API's example
 // answers (docs/api/examples/student_booking*.json). The app shows the API's
@@ -520,13 +521,13 @@ void main() {
     ) async {
       final app = await _book(t, _app());
       await _tapText(t, '7:00 am');
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsOneWidget);
       await _tapText(t, '1 h 30 min');
       expect(
         _requests(app, 'GET', _booking).last.queryParameters['length'],
         '90',
       );
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsNothing);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsNothing);
     });
 
     testPhone('a taken start is crossed out and says why when tapped', (
@@ -536,7 +537,7 @@ void main() {
       expect(find.text(_taken), findsNothing);
       await _tapText(t, '7:30 am');
       expect(find.text(_taken), findsOneWidget);
-      expect(find.text('Sun 13 Dec, 7:30 am'), findsNothing);
+      expect(find.words('Sun 13 Dec, 7:30 am'), findsNothing);
     });
 
     testPhone('starts are picked and listed; one that overlaps can\'t be', (
@@ -546,12 +547,12 @@ void main() {
       await _tapText(t, '5:00 pm');
       await _tapText(t, '5:30 pm');
       await _tapText(t, '6:00 pm');
-      expect(find.text('Sun 13 Dec, 5:00 pm'), findsOneWidget);
-      expect(find.text('Sun 13 Dec, 5:30 pm'), findsNothing);
-      expect(find.text('Sun 13 Dec, 6:00 pm'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 5:00 pm'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 5:30 pm'), findsNothing);
+      expect(find.words('Sun 13 Dec, 6:00 pm'), findsOneWidget);
       // Tapped again, a start is let go.
       await _tapText(t, '5:00 pm');
-      expect(find.text('Sun 13 Dec, 5:00 pm'), findsNothing);
+      expect(find.words('Sun 13 Dec, 5:00 pm'), findsNothing);
     });
 
     testPhone('the price stays in sight whatever is picked and at large text', (
@@ -786,8 +787,8 @@ void main() {
         '2026-12-13T17:00:00+08:00',
       ]);
       expect(asked.queryParameters['length'], '60');
-      expect(find.text('Wed 16 Dec, 7:00 am'), findsOneWidget);
-      expect(find.text('1 h of tennis with Daniel, S\$80'), findsOneWidget);
+      expect(find.words('Wed 16 Dec, 7:00 am'), findsOneWidget);
+      expect(find.words('1 h of tennis with Daniel, S\$80'), findsOneWidget);
       expect(find.text(_held), findsOneWidget);
       for (final word in [
         'Who is it for?',
@@ -888,6 +889,38 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(_held), findsNothing);
+    });
+
+    testPhone('a coach who counts the whole lesson: their weather rule stands '
+        "under the money line, a class's once the server says so; no other "
+        'coach has it', (t) async {
+      const lesson =
+          'If weather stops a lesson once it has started, the whole lesson '
+          'counts as played, so no credit comes back.';
+      const aClass =
+          'If weather stops a class once it has started, the whole class '
+          'counts as played, so the price stays the same.';
+      String? said;
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.path == '$_booking/details'
+              ? jsonReply(200, _details()..['weather_line'] = said)
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      expect(find.textContaining('If weather'), findsNothing);
+      said = lesson;
+      await _tapText(t, 'Repeat every week');
+      expect(
+        t.getTopLeft(find.text(lesson)).dy,
+        greaterThan(t.getTopLeft(find.text(_held)).dy),
+      );
+      said = aClass;
+      await _tapText(t, 'Repeat every week');
+      expect(find.text(aClass), findsOneWidget);
+      expect(find.text(lesson), findsNothing);
     });
 
     testPhone('who it is for is asked about too: their holidays are not '
@@ -1157,7 +1190,7 @@ void main() {
       await _toDetails(t);
       await _tap(t, find.byTooltip('Back'));
       expect(find.text('Morning'), findsOneWidget);
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsOneWidget);
     });
   });
 
@@ -1789,7 +1822,7 @@ void main() {
       await _ask(t);
       expect(find.text('test message for slot_not_offered'), findsOneWidget);
       expect(find.text('Morning'), findsOneWidget);
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsNothing);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsNothing);
       expect(_requests(app, 'GET', _booking), hasLength(2));
     });
 
@@ -2091,7 +2124,7 @@ void main() {
           ),
         );
         await _toDetails(t);
-        expect(find.text(_details()['line'] as String), findsOneWidget);
+        expect(find.words(_details()['line'] as String), findsOneWidget);
         expect(find.text(next), findsOneWidget);
         expect(_steps(t), [
           'Pick a time, done',
@@ -2286,7 +2319,7 @@ void main() {
         'starts': '17:45',
         'minutes': '60',
       });
-      expect(find.text(_clash), findsOneWidget);
+      expect(find.words(_clash), findsOneWidget);
       expect(find.text(_free), findsNothing);
       expect(find.text('5:45 pm'), findsOneWidget);
       expect(_nextOn(t), isFalse);
@@ -2326,10 +2359,10 @@ void main() {
       // Asked, not answered yet: Next waits.
       expect(_nextOn(t), isFalse);
       await _pickCustom(t, 'starts', '5:45 pm');
-      expect(find.text(_clash), findsOneWidget);
+      expect(find.words(_clash), findsOneWidget);
       slow.complete();
       await t.pumpAndSettle();
-      expect(find.text(_clash), findsOneWidget);
+      expect(find.words(_clash), findsOneWidget);
       expect(find.text(_free), findsNothing);
       expect(find.text('5:45 pm'), findsOneWidget);
       expect(_nextOn(t), isFalse);
@@ -2348,7 +2381,7 @@ void main() {
         'starts': '06:00',
         'minutes': '60',
       });
-      expect(find.text('Wed 16 Dec, 7:00 am'), findsOneWidget);
+      expect(find.words('Wed 16 Dec, 7:00 am'), findsOneWidget);
       expect(find.text(_held), findsOneWidget);
       expect(find.text('Who is it for?'), findsOneWidget);
       expect(find.text('Repeat every week'), findsNothing);
@@ -2394,7 +2427,7 @@ void main() {
       expect(find.text(_free), findsOneWidget);
       await _tap(t, find.byTooltip('Back'));
       expect(find.text('Morning'), findsOneWidget);
-      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+      expect(find.words('Sun 13 Dec, 7:00 am'), findsOneWidget);
     });
 
     testPhone('sent again after a dropped connection, the same body', (
@@ -2920,7 +2953,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await _pickCustom(t, 'starts', '5:45 pm');
-      expect(find.text(_clash), findsOneWidget);
+      expect(find.words(_clash), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

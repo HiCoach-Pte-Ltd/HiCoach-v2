@@ -532,7 +532,7 @@ module SwitchedOff
     Payments::Unpaid.approver!(by)
     place = subject.is_a?(GroupClassPlace)
     what = place ? "class place" : "lesson"
-    CoachLock.with(place ? subject.group_class.coach_profile : subject.coach_profile) do
+    charge = CoachLock.with(place ? subject.group_class.coach_profile : subject.coach_profile) do
       subject.lock!
       raise Admin::Refused, "HiCoach has paid the coach for that #{what} already." if subject.unpaid_charge&.covered?
 
@@ -569,5 +569,8 @@ module SwitchedOff
 
       Payments::Unpaid.cover(charge, by: by, now: now)
     end
+    # What is owed is made and covered in one go here, which its own after_update_commit doesn't see.
+    Payments::Unpaid.tell_coach_paid(charge)
+    charge
   end
 end

@@ -71,12 +71,12 @@ module Student
     end
 
     def self.declined_notice(lesson)
-      "The lesson stays at #{Copy.day_time(lesson.starts_at)}. #{Copy.first_name(lesson.coach_profile.user.name)} has been told."
+      "The lesson stays on #{Copy.day_time(lesson.starts_at)}. #{Copy.first_name(lesson.coach_profile.user.name)} has been told."
     end
 
     # Also in the email about the request (Emails::Moved).
     def stays_line
-      "If you don't answer by #{Copy.day_time(@request.answer_by)}, the lesson stays at #{Copy.day_time(@lesson.starts_at)}."
+      "If you don't answer by #{Copy.day_time(@request.answer_by)}, the lesson stays on #{Copy.day_time(@lesson.starts_at)}."
     end
 
     # Also asked by the lesson's page, whose own line about the card is then of the time it has now.
