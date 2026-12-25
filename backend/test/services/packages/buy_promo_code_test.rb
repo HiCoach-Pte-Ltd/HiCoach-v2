@@ -180,7 +180,7 @@ module Packages
       with_payments do |fake|
         buy("SUMMER").call
         travel 11.minutes
-        assert_equal "You've already used SUMMER.", refusal("SUMMER", fake.tap { _1.captured.clear }, link: link_for, have_minutes: 600)
+        assert_equal "You've already used SUMMER.", refusal("SUMMER", fake.tap { _1.captured.clear }, link: link_for, **yes_another(@package, sarah))
 
         buy("SUMMER", link: link_for, user: lisa).call
         marcus = users(:marcus)
@@ -370,7 +370,7 @@ module Packages
         fake.needs_action = false
         assert_equal "paid", buy("SUMMER").call.status
         travel 11.minutes
-        assert_equal "You've already used SUMMER.", assert_raises(Requests::Refused) { buy("SUMMER", link: link_for, have_minutes: 600).call }.message
+        assert_equal "You've already used SUMMER.", assert_raises(Requests::Refused) { buy("SUMMER", link: link_for, **yes_another(@package, sarah)).call }.message
       end
     end
 

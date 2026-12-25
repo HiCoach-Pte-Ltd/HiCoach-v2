@@ -81,8 +81,9 @@
         <%= hidden_field_tag :promo_code, @page.promo_code, id: nil %>
         <%# The price this page was drawn with: a press after it changed is refused, and the page opens again. %>
         <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
+        <%= hidden_field_tag :latest_purchase, @page.latest_purchase, id: nil %>
         <% if @asking %>
-          <%= hidden_field_tag :have_minutes, @have, id: nil %>
+          <%= hidden_field_tag :have_minutes, @page.have_minutes, id: nil %>
           <%= render "another" %>
         <% end %>
         <label class="web-toggle">

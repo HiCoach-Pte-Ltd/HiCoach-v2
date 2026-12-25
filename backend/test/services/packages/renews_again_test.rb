@@ -105,7 +105,7 @@ module Packages
         assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$150 is taken from your card. " \
                      "With \"Renew automatically\" on, it can renew soon: up to S$150 more is taken from your card, as your coming lessons can use all of its credit.",
                      PackageLinks::Page.new(again, lisa, now: Time.current).renews_too_line
-        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true, have_minutes: 120).call }
+        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true, **yes_another(@package, lisa)).call }
         assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
         perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptSeries.new(daniel, series, now: Time.current).call }
         assert_equal [ 15_000 ] * 4, bank.captured.map(&:last)

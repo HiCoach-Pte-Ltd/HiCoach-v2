@@ -202,6 +202,8 @@ module PackageLinks
     def have_some? = !@user.nil? && state == :open && pays? && left.minutes.positive?
     def have_line = Copy.package_have_some(left, now: @now)
     def have_minutes = left.minutes
+    # Sent back with every press (Packages::Buy.latest_purchase); nil when nobody is signed in.
+    def latest_purchase = @user && (@latest_purchase ||= Packages::Buy.latest_purchase(@package, @user))
     ANOTHER = "Buy another?".freeze
     def another_button = charges? ? "Buy another for #{Copy.money(quote.due_cents)}" : "Get another"
 

@@ -110,7 +110,7 @@ module Books
   end
 
   def buy(user, package, renew:)
-    Packages::Buy.new(PackageLink.create!(coach_profile: @mia, package: package), user, now: Time.current, auto_renew: renew, have_minutes: 6_000).call
+    Packages::Buy.new(PackageLink.create!(coach_profile: @mia, package: package), user, now: Time.current, auto_renew: renew, **yes_another(package, user)).call
   end
 
   def ask(user, start) = Requests::Book.new(user, @mia, times: [ t(start) ], now: Time.current).call.lessons.sole

@@ -33,7 +33,7 @@ module Api
         # why it can't be used, before anything is paid. Nothing is counted.
         def show = render(json: screen)
 
-        # POST /api/v1/student/package_links/:code/buy {auto_renew, promo_code, shown_cents, have_minutes}: as hicoach.app's Pay button,
+        # POST /api/v1/student/package_links/:code/buy {auto_renew, promo_code, shown_cents, have_minutes, latest_purchase}: as hicoach.app's Pay button,
         # "Renew automatically" checked unless auto_renew is false. shown_cents is the screen's buy.shown_cents, sent back
         # as it came: when the price is no longer that, nothing is charged (package_price_changed) and the app reads the
         # screen again. A build that doesn't send it is charged the price as it is now, as before.
@@ -44,9 +44,10 @@ module Api
         end
 
         # With credit of the package left it is refused first (package_have_some), with the question to ask in another;
-        # sent again with another's have_minutes, it buys.
+        # sent again with another's have_minutes and latest_purchase, it buys. Any other press sends latest_purchase as the
+        # screen's buy has it.
         #
-        # POST /api/v1/student/package_links/:code/setup {auto_renew, promo_code, shown_cents, have_minutes}: after buy was refused
+        # POST /api/v1/student/package_links/:code/setup {auto_renew, promo_code, shown_cents, have_minutes, latest_purchase}: after buy was refused
         # because the bank wants to approve the payment, what Airwallex's screen needs to start. Everything as buy was
         # sent it. An earlier try is let go first, so the price is never asked for twice. With nothing for the bank to
         # approve (bought meanwhile, or a promo code takes the whole price) it answers as buy does.
@@ -76,7 +77,8 @@ module Api
 
         def purchase
           ::Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                                   shown_cents: params[:shown_cents], have_minutes: params[:have_minutes])
+                                                   shown_cents: params[:shown_cents], have_minutes: params[:have_minutes],
+                                                   latest_purchase: params[:latest_purchase])
         end
 
         def find_link
@@ -116,7 +118,7 @@ module Api
           when "card_needed", "payment_owed" then WebAddress.url(page.card_page.delete_prefix("/"))
           when "card_needs_approval"
             kept = { approve: 1, auto_renew: auto_renew? ? 1 : 0, promo_code: text_param(:promo_code).presence,
-                     have_minutes: params[:have_minutes].presence&.then { _1.to_s.to_i } }.compact
+                     have_minutes: params[:have_minutes].presence&.then { _1.to_s.to_i }, latest_purchase: text_param(:latest_purchase).presence }.compact
             WebAddress.url("p/#{@link.display_code}?#{kept.to_query}")
           end
           approve = ::Student::App::PackageLinkScreen.new(page).approve if code == "card_needs_approval"

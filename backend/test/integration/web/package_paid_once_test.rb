@@ -36,7 +36,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
   def buy(phone, link, **more) = send_to(phone, "package_links/#{link.display_code}/buy", **more)
 
   # She has said "Buy another" to the credit she still has of it (M257).
-  def buy_another(phone, link, **more) = buy(phone, link, have_minutes: 6_000, **more)
+  def buy_another(phone, link, **more) = buy(phone, link, **yes_another(link.package, @ann), **more)
 
   def browser
     open_session.tap { _1.post "/auth/password", params: { email: @ann.email, password: "correct-horse", return_to: "/" } }
@@ -207,7 +207,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
       "hicoach.app" => ->(id) { browser.then { |b| b.post("/p/#{@two.display_code}/pay", params: { intent_id: id }, as: :json) && b.response.parsed_body["done"] } } }
       .each_with_index do |(where, finishes), i|
       @one, @two = link(1.minute.ago), link(now) if i.positive?
-      open = Packages::Buy.new(@two, ann, now: now, have_minutes: 6_000).start
+      open = Packages::Buy.new(@two, ann, now: now, **yes_another(@one.package, @ann)).start
       @bank.approve(open[:intent_id])
       buy(phone, @one, shown_cents: "95500")
       assert finishes.call(open[:intent_id]), where
@@ -220,11 +220,11 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
   test "two approved payments left open from before: one is taken and the other let go, now or by the hourly job" do
     [ false, true ].each_with_index do |down, i|
       @one, @two = link(1.minute.ago), link(now)
-      first = Packages::Buy.new(@two, ann, now: now, have_minutes: 6_000).start[:intent_id]
+      first = Packages::Buy.new(@two, ann, now: now, **yes_another(@one.package, @ann)).start[:intent_id]
       old = purchases.find_by!(intent_id: first)
       old.update_columns(status: "failed")
       travel 1.second
-      other = Packages::Buy.new(link(now), ann, now: now, have_minutes: 6_000).start[:intent_id]
+      other = Packages::Buy.new(link(now), ann, now: now, **yes_another(@one.package, @ann)).start[:intent_id]
       old.update_columns(status: "starting")
       [ first, other ].each { @bank.approve(_1) }
       intent = @bank.method(:intent)
@@ -250,7 +250,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     already = "You have it already: you bought this package at 9:00 am, and the credit is in your account. Nothing more is taken. " \
               "If you want it a second time, press again from 9:11 am."
     travel_to t("2027-01-05 09:10:29")
-    refused = [ buy_another(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup", have_minutes: 6_000) ].map { _1["error"].values_at("code", "message") }
+    refused = [ buy_another(phone, @one), send_to(phone, "package_links/#{@one.display_code}/setup", **yes_another(@one.package, @ann)) ].map { _1["error"].values_at("code", "message") }
     assert_equal [ [ "package_just_bought", already ] ] * 2, refused
     assert_equal [ 1, 10, 1 ], [ @bank.captured.size, hours, purchases.count ]
 

@@ -8,8 +8,10 @@ module Packages
     def sarah = users(:sarah_koh)
     def link(payer: nil) = PackageLink.create!(coach_profile: daniel, package: @package, payer: payer)
     def press(have = nil, service: Buy, link: self.link, user: sarah, **more)
-      service.new(link, user, now: Time.current, have_minutes: have, **more)
+      service.new(link, user, now: Time.current, latest_purchase: newest, have_minutes: have, **more)
     end
+    # The newest purchase, as the page they press on says when it was just opened.
+    def newest = Buy.latest_purchase(@package, sarah)
     def refused(&) = assert_raises(Requests::Refused, &).then { [ _1.code, _1.message ] }
     def book(day, hours, status: "confirmed")
       create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-#{day} 10:00"), ends_at: t("2026-12-#{day} 10:00") + hours.hours, status: status)
@@ -74,6 +76,35 @@ module Packages
       end
     end
 
+    # In another tab: 2 h left, "Buy another", 2 h booked, so 2 h are left again.
+    test "an old Buy another pressed again, once the hours left are the same: she is asked again, by card, bank and PayNow" do
+      with_paynow do |fake|
+        first
+        old = newest
+        assert_predicate press(120, latest_purchase: old).call, :paid?
+        book(20, 2)
+        travel 30.minutes
+        [ [ Buy, :call ], [ Buy, :start ], [ PayNow, :start ] ].each do |service, by|
+          assert_equal "package_have_some", refused { press(120, service: service, latest_purchase: old).public_send(by) }.first
+        end
+        assert_equal 2, fake.captured.size
+        press(120).call
+        assert_equal 3, fake.captured.size
+      end
+    end
+
+    test "it renewed since the question, and the hours left are the same: she is asked again" do
+      with_payments do |fake|
+        first(auto_renew: true)
+        old = newest
+        book(20, 2)
+        Renew.new(PackagePurchase.find_by!(payer: sarah), now: Time.current).call
+        travel 1.hour
+        assert_equal "package_have_some", refused { press(120, latest_purchase: old).call }.first
+        assert_equal 2, fake.captured.size
+      end
+    end
+
     test "she has less than she was told: her yes still counts" do
       with_payments do |fake|
         first
@@ -88,7 +119,7 @@ module Packages
         first
         book(20, 1)
         book(21, 1, status: "waiting_for_coach")
-        press.call
+        press(-5).call
         travel_to t("2027-01-15 09:00")
         press.call
         assert_equal 3, fake.captured.size

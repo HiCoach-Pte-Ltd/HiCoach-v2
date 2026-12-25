@@ -63,7 +63,7 @@ class _StudentPackageLinkScreenState
 
   /// The bank wants to approve the payment: its step, with the box and the
   /// price as Pay sent them. Null while it doesn't, and after "Not now".
-  ({PackageApproval step, bool autoRenew, int? shownCents, int? have})?
+  ({PackageApproval step, bool autoRenew, int? shownCents, PackageHad had})?
   _approval;
 
   /// Airwallex's screen has closed and the server is checking the payment.
@@ -146,13 +146,13 @@ class _StudentPackageLinkScreenState
     if (mounted) ref.invalidate(_provider);
   }
 
-  /// [have]: they said "Buy another" to what they still have of it.
+  /// [had]: the page's, or the question's once they said "Buy another".
   Future<void> _buy(
     String apiPath,
     bool autoRenew,
-    int? shownCents, {
-    int? have,
-  }) async {
+    int? shownCents,
+    PackageHad had,
+  ) async {
     if (_sending) return;
     setState(() {
       _sending = true;
@@ -168,7 +168,7 @@ class _StudentPackageLinkScreenState
           apiPath,
           autoRenew: autoRenew,
           shownCents: shownCents,
-          have: have,
+          had: had,
         );
         // Still here: the page's own first line now says it.
         if (saidOnceClosed(this, messenger, notice)) return;
@@ -196,7 +196,7 @@ class _StudentPackageLinkScreenState
             step: PackageApproval.fromJson(step),
             autoRenew: autoRenew,
             shownCents: shownCents,
-            have: have,
+            had: had,
           );
         });
       }
@@ -219,7 +219,7 @@ class _StudentPackageLinkScreenState
       if (!mounted) return;
       setState(() => _asking = false);
       if (yes ?? false) {
-        await _buy(apiPath, autoRenew, shownCents, have: asked.haveMinutes);
+        await _buy(apiPath, autoRenew, shownCents, asked.had);
       } else {
         // The page may be from before they had it: it says what they have.
         ref.invalidate(_provider);
@@ -267,7 +267,7 @@ class _StudentPackageLinkScreenState
   /// "Approve with your bank": Airwallex's screen, then the server asks
   /// Airwallex what happened. Closed halfway, nothing is sent or taken.
   Future<void> _approve(
-    ({PackageApproval step, bool autoRenew, int? shownCents, int? have})
+    ({PackageApproval step, bool autoRenew, int? shownCents, PackageHad had})
     approval,
     CardForm form,
   ) async {
@@ -285,7 +285,7 @@ class _StudentPackageLinkScreenState
           step,
           autoRenew: approval.autoRenew,
           shownCents: approval.shownCents,
-          have: approval.have,
+          had: approval.had,
         );
         var notice = started.notice;
         if (started.session case final session?) {
@@ -423,7 +423,7 @@ class _StudentPackageLinkScreenState
 
   /// The bank's approval, in the buying box's place.
   Widget _approvalBox(
-    ({PackageApproval step, bool autoRenew, int? shownCents, int? have})
+    ({PackageApproval step, bool autoRenew, int? shownCents, PackageHad had})
     approval,
     CardForm form,
   ) {
@@ -619,7 +619,12 @@ class _StudentPackageLinkScreenState
                               _priceFailed ||
                               apiPath == null
                           ? null
-                          : () => _buy(apiPath, autoRenew, buy.shownCents),
+                          : () => _buy(
+                              apiPath,
+                              autoRenew,
+                              buy.shownCents,
+                              buy.had,
+                            ),
                       child: _sending
                           ? StudentSending(label: buy.button)
                           : Text(buy.button, textAlign: TextAlign.center),

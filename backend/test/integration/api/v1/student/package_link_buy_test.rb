@@ -123,15 +123,20 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
         assert_response :conflict
         assert_matches_example "student_package_have_some.json", body
         assert_equal [ "package_have_some", "You still have 7 h of this package. It expires on 11 Dec 2027. Nothing has been taken.", nil ], error
-        assert_equal [ "Buy another?", "Buy another for S$955", 420 ], body["error"]["another"].values_at("title", "button", "have_minutes")
+        assert_equal [ "Buy another?", "Buy another for S$955", 420, bought.id ],
+                     body["error"]["another"].values_at("title", "button", "have_minutes", "latest_purchase")
       end
       [ [ 420 ], { a: 420 }, true, "much" ].each do |unreadable|
-        send_buy({ have_minutes: unreadable })
+        send_buy({ have_minutes: unreadable, latest_purchase: bought.id })
         assert_equal [ 409, "package_have_some" ], [ response.status, error.first ], "#{unreadable.inspect} is no yes"
+      end
+      [ nil, "none", [ bought.id ], { id: bought.id } ].each do |older|
+        send_buy({ have_minutes: 420, latest_purchase: older })
+        assert_equal [ 409, "package_have_some" ], [ response.status, error.first ], "a yes about #{older.inspect} is no yes"
       end
       assert_equal [ [ bought.intent_id ], [] ], [ fake.captured.map(&:first), purchases.to_a ]
 
-      send_buy({ auto_renew: false, shown_cents: 95_500, have_minutes: 420 })
+      send_buy({ auto_renew: false, shown_cents: 95_500, have_minutes: 420, latest_purchase: bought.id })
       assert_response :ok
       assert_equal [ 2, false ], [ fake.captured.size, purchases.sole.auto_renew ]
     end
@@ -144,10 +149,11 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       travel 1.day
       @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa, learner: chloe)
       fake.needs_action = true
-      send_buy({ have_minutes: 600 })
+      yes = yes_another(@package, lisa, 600)
+      send_buy(yes)
       assert_equal "card_needs_approval", error.first
-      assert_includes error.last, "have_minutes=600"
-      post path("setup"), params: { have_minutes: 600 }, headers: auth(:lisa), as: :json
+      assert_includes error.last, "have_minutes=600&latest_purchase=#{yes[:latest_purchase]}"
+      post path("setup"), params: yes, headers: auth(:lisa), as: :json
       assert_response :ok
       assert body["session"]
     end

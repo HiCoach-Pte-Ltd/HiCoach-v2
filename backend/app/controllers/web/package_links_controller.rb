@@ -29,7 +29,9 @@ module Web
       @auto_renew = (flash[:package_auto_renew] || params[:auto_renew]) != "0"
       # Pay was pressed with credit of the package left: the buy box asks "Buy another?".
       @asking = flash[:package_another].present? && @page.have_some?
-      @have = @asking ? @page.have_minutes : flash[:package_have] || params[:have_minutes]
+      # For the bank's approval step, as Pay was sent it.
+      @have = flash[:package_have] || text_param(:have_minutes)
+      @latest = flash[:package_latest] || text_param(:latest_purchase)
     end
 
     # POST /p/:code/promo {promo_typed, auto_renew}: "Apply" beside the promo code. Nothing is bought or
@@ -44,7 +46,7 @@ module Web
       redirect_to card_page_path(return_to: page_with(text_param(:promo_code)))
     end
 
-    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, have_minutes}: the one click. The saved card pays, or on a site with
+    # POST /p/:code/buy {promo_code, auto_renew, shown_cents, latest_purchase, have_minutes}: the one click. The saved card pays, or on a site with
     # payments off nothing does. promo_code is the code that was applied and shown_cents the price the page was drawn
     # with, so the price paid is the price the button showed: what is typed in the code's box (promo_typed) and not
     # applied is not read here, and a price that changed since is refused (the page opens again with the new one).
@@ -102,7 +104,8 @@ module Web
 
     def purchase(service = Packages::Buy)
       service.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                       shown_cents: params[:shown_cents], have_minutes: params[:have_minutes])
+                                       shown_cents: params[:shown_cents], have_minutes: params[:have_minutes],
+                                       latest_purchase: params[:latest_purchase])
     end
 
     # The block runs before a page whose price changed opens again.
@@ -123,7 +126,8 @@ module Web
     # The page opens next at the bank's approval step, with the code and the "Renew automatically" box as sent.
     def approve_next
       flash[:package_approve] = "1"
-      flash[:package_have] = params[:have_minutes]&.to_s
+      flash[:package_have] = text_param(:have_minutes)
+      flash[:package_latest] = text_param(:latest_purchase)
       keep_choices
     end
 

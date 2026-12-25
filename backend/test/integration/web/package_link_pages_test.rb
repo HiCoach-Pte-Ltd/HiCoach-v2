@@ -182,7 +182,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         # by when each was bought.
         travel 1.hour
         @link = PackageLink.create!(coach_profile: coach, package: @link.package)
-        post "#{path}/buy", params: { auto_renew: "1", have_minutes: "600" }
+        post "#{path}/buy", params: { auto_renew: "1", **yes_another(@link.package, lisa, "600") }
         renewing = purchases.sole
         assert renewing.auto_renew
 
@@ -213,6 +213,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa)
   end
 
+  def yes = { have_minutes: "600", latest_purchase: PackagePurchase.paid.find_by!(payer: lisa, package: @package).id }
+
   HAS_10 = "You still have 10 h of this package. It expires on 11 Dec 2027.".freeze
 
   test "with credit of it left Pay asks first, keeping the box and the code, and Buy another takes the price (M257)" do
@@ -224,6 +226,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert_select "#buy .web-money", HAS_10
         assert_select "#buy-pay", "Pay S$955"
         assert_select "input[name=have_minutes]", 0
+        assert_select "input[name=latest_purchase][value='#{yes[:latest_purchase]}']"
 
         post "#{path}/buy", params: { auto_renew: "0", promo_code: "SUMMER", shown_cents: "91500" }
         assert_redirected_to "#{path}#buy"
@@ -237,7 +240,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert_select "#buy a.web-keep", "Not now"
         assert_equal 1, fake.captured.size
 
-        post "#{path}/buy", params: { auto_renew: "0", promo_code: "SUMMER", shown_cents: "91500", have_minutes: "600" }
+        post "#{path}/buy", params: { auto_renew: "0", promo_code: "SUMMER", shown_cents: "91500", **yes }
         assert_redirected_to path
         assert_equal [ 95_500, 91_500 ], fake.captured.map(&:last)
       end
@@ -253,9 +256,9 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert response.parsed_body["reload"]
         get path
         assert_select "#buy [role=alert]", /Buy another\?/
-        assert_select "#paynow[data-have-minutes='600'] #paynow-start", "Buy another for S$955 with PayNow"
+        assert_select "#paynow[data-have-minutes='600'][data-latest-purchase='#{yes[:latest_purchase]}'] #paynow-start", "Buy another for S$955 with PayNow"
         assert_select "#buy-pay", "Buy another for S$955 by card"
-        post "#{path}/paynow", params: { auto_renew: "0", have_minutes: "600" }, as: :json
+        post "#{path}/paynow", params: { auto_renew: "0", **yes }, as: :json
         assert_response :ok
 
         # With no card saved the question stands above PayNow too.
@@ -273,12 +276,12 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         bought_yesterday
         fake.needs_action = true
-        post "#{path}/buy", params: { auto_renew: "0", have_minutes: "600" }
+        post "#{path}/buy", params: { auto_renew: "0", **yes }
         follow_redirect!
-        assert_select "#pay-start[data-have-minutes='600']"
-        get "#{path}?approve=1&have_minutes=600"
-        assert_select "#pay-start[data-have-minutes='600']"
-        post "#{path}/setup", params: { have_minutes: "600" }, as: :json
+        assert_select "#pay-start[data-have-minutes='600'][data-latest-purchase='#{yes[:latest_purchase]}']"
+        get "#{path}?#{{ approve: 1, **yes }.to_query}"
+        assert_select "#pay-start[data-have-minutes='600'][data-latest-purchase='#{yes[:latest_purchase]}']"
+        post "#{path}/setup", params: yes, as: :json
         assert_response :ok
         post "#{path}/setup", params: {}, as: :json
         assert response.parsed_body["reload"]

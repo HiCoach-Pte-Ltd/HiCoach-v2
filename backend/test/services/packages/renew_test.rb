@@ -18,7 +18,7 @@ module Packages
 
     def buy(fake, auto_renew: true, now: self.now)
       give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
-      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew, have_minutes: 6_000).call
+      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew, **yes_another(@package, sarah)).call
       fake.captured.clear
       purchase
     end

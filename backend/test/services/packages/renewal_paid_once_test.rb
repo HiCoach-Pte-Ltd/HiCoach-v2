@@ -9,9 +9,9 @@ module Packages
     def sarah = users(:sarah_koh)
     def told(kind) = Notification.where(user: sarah, kind: kind)
     def new_link = PackageLink.create!(coach_profile: daniel, package: @package)
-    # have_minutes: she has said "Buy another" to whatever she still has (M257).
+    # yes_another: she has said "Buy another" to whatever she still has (M257).
     public def by_hand(service = Buy, link: new_link, **more)
-      service.new(link, sarah, now: Time.current, auto_renew: true, have_minutes: 6_000, **more)
+      service.new(link, sarah, now: Time.current, auto_renew: true, **yes_another(@package, sarah), **more)
     end
     def left = CreditBatch.where(payer: sarah, coach_profile: daniel).to_h { [ _1.package_purchase, _1.left_minutes ] }
 

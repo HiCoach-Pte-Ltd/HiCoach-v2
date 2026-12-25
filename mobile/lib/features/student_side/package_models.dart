@@ -260,6 +260,7 @@ class PackageBuy {
       shownCents = j.containsKey('shown_cents')
           ? jsonInt(j, 'shown_cents')
           : null,
+      had = (minutes: null, latest: jsonOptString(j, 'latest_purchase')),
       button = jsonString(j, 'button');
 
   /// POSTed to buy; null while [blocked].
@@ -270,6 +271,7 @@ class PackageBuy {
   /// came, and the API refuses a press whose price has changed since. Null
   /// from a server from before it was sent, which compares nothing.
   final int? shownCents;
+  final PackageHad had;
 
   /// "Add a card before you buy." with "Add a card to buy" and hicoach.app's
   /// card page; a login HiCoach stopped from booking has no button.
@@ -297,6 +299,11 @@ class PackageBuy {
   final String button;
 }
 
+/// Sent back with Pay as the API gave it, and never shown: [minutes] with a
+/// yes to [PackageAnother], and which purchase of the package was their
+/// newest as the page, or the question, was written ([latest]).
+typedef PackageHad = ({int? minutes, String? latest});
+
 /// Asked before another of a package they still have credit of is paid for
 /// (`another` in Pay's refusal, `package_have_some`).
 class PackageAnother {
@@ -305,7 +312,10 @@ class PackageAnother {
       line = jsonString(j, 'line'),
       button = jsonString(j, 'button'),
       notNowLabel = jsonString(j, 'not_now_label'),
-      haveMinutes = jsonInt(j, 'have_minutes');
+      had = (
+        minutes: jsonInt(j, 'have_minutes'),
+        latest: jsonString(j, 'latest_purchase'),
+      );
 
   /// "Buy another?", and "You still have 7 h of this package. It expires on
   /// 11 Dec 2027. Nothing has been taken."
@@ -316,9 +326,9 @@ class PackageAnother {
   final String button;
   final String notNowLabel;
 
-  /// Goes back to the API with the yes, as it came: with more left by then,
-  /// it asks again.
-  final int haveMinutes;
+  /// Goes back to the API with the yes: with more left by then, or bought
+  /// again since, it asks again.
+  final PackageHad had;
 }
 
 /// The bank's approval of a package payment, when it asked for one (`approve`

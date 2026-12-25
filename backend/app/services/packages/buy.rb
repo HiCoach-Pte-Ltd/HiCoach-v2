@@ -73,8 +73,9 @@ module Packages
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
     # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
-    # (refuse_having_some); nil from any other press.
-    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, have_minutes: nil)
+    # (refuse_having_some); nil from any other press. latest_purchase: which was their newest purchase of the package as
+    # the page they pressed on was drawn, or as they were asked (Buy.latest_purchase).
+    def initialize(link, user, now:, auto_renew: true, promo_code: nil, shown_cents: nil, have_minutes: nil, latest_purchase: nil)
       @link = link
       @user = user
       @now = now
@@ -82,6 +83,13 @@ module Packages
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
       @have = have_minutes.to_s.to_i
+      @latest = latest_purchase.to_s.presence
+    end
+
+    # The id of their newest purchase of the package, by hand or by its renewal; "none" when they never had it, so that a
+    # page which says so differs from a press that says nothing.
+    def self.latest_purchase(package, payer)
+      PackagePurchase.paid.where(package: package, payer: payer).order(:paid_at, :created_at).last&.id || "none"
     end
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
@@ -494,11 +502,14 @@ module Packages
     end
 
     # They still have credit of this package, so they are asked before they pay for another (Joshua, M257). "Buy another"
-    # sends back how much they were told they have: with more than that by now, because it renewed or a lesson was
-    # cancelled meanwhile, they are asked again.
+    # sends back how much they were told they have and which purchase was their newest: with more than that by now, because
+    # a lesson was cancelled meanwhile, or a newer purchase, they are asked again. So one yes never buys twice.
     def refuse_having_some
       left = Credits.package_balance(@link.package, @user, now: @now)
-      raise ::Requests::Refused.new(HAVE_SOME, Copy.package_have_some(left, now: @now)) if left.minutes > @have
+      return if left.minutes.zero?
+      return if left.minutes <= @have && @latest == self.class.latest_purchase(@link.package, @user)
+
+      raise ::Requests::Refused.new(HAVE_SOME, Copy.package_have_some(left, now: @now))
     end
 
     # They paid for this package through another link a moment ago. HiCoach answered, but the answer can have been lost on

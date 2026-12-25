@@ -274,7 +274,11 @@ void main() {
 
       expect(app.requestsTo('POST', _buyPath), hasLength(1));
       // The price the button was drawn with goes back as it came.
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
       expect(find.text(_notice), findsOneWidget);
       expect(find.text('Your package is bought'), findsOneWidget);
       expect(_pay, findsNothing);
@@ -293,7 +297,11 @@ void main() {
       await _tap(t, _box);
       expect(t.widget<CheckboxListTile>(_box).value, isFalse);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': false, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': false,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
     });
 
     testPhone('bought, "Book a lesson with Daniel" opens his booking screen', (
@@ -400,7 +408,11 @@ void main() {
       );
       await _tap(t, _pay);
       // Refused with the price she was shown; nothing was bought.
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
       expect(find.text(message), findsOneWidget);
       expect(_pay, findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(2));
@@ -409,6 +421,7 @@ void main() {
       expect(app.requestsTo('POST', _buyPath).last.data, {
         'auto_renew': true,
         'shown_cents': 150000,
+        'latest_purchase': 'none',
       });
     });
 
@@ -634,7 +647,11 @@ void main() {
       );
       expect(find.text('Promo code'), findsNothing);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
     });
 
     testPhone('a code typed is asked about once the typing stops; the price '
@@ -670,6 +687,7 @@ void main() {
         'auto_renew': true,
         'promo_code': 'SUMMER',
         'shown_cents': 91500,
+        'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
@@ -692,7 +710,11 @@ void main() {
         findsOneWidget,
       );
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'shown_cents': 95500,
+        'latest_purchase': 'none',
+      });
     });
 
     testPhone("a code that can't be used: the API's sentence is under the "
@@ -729,6 +751,7 @@ void main() {
         'auto_renew': true,
         'promo_code': 'FREE',
         'shown_cents': 0,
+        'latest_purchase': 'none',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
@@ -1034,6 +1057,7 @@ void main() {
         'auto_renew': false,
         'shown_cents': 95500,
         'have_minutes': 420,
+        'latest_purchase': '00000000-0000-4000-8000-000000000071',
       });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
@@ -1105,9 +1129,8 @@ void main() {
         find.widgetWithText(FilledButton, 'Approve with your bank'),
       );
       expect(
-        (app.requestsTo('POST', '$_path/setup').single.data
-            as Map)['have_minutes'],
-        420,
+        app.requestsTo('POST', '$_path/setup').single.data,
+        app.requestsTo('POST', _buyPath).last.data,
       );
       expect(find.text('Your package is bought'), findsOneWidget);
     });
@@ -1172,6 +1195,7 @@ void main() {
       expect(app.requestsTo('POST', '$_path/setup').single.data, {
         'auto_renew': false,
         'shown_cents': 95500,
+        'latest_purchase': 'none',
       });
       expect(form.sessions.single.kind, 'payment');
       expect(form.sessions.single.autoCapture, isFalse);
