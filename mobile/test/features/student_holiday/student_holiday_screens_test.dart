@@ -162,6 +162,46 @@ void main() {
     );
   });
 
+  testPhone("students are listed by their own name, two with one name say when "
+      'their last lesson was, and a list cut short says so', (t) async {
+    Map<String, Object?> self(String id, String name, String? line) => {
+      ...chloe,
+      'learner_id': id,
+      'payer_id': id,
+      'name': name,
+      'learner_name': name,
+      'line': line,
+      'for_child': false,
+    };
+    await openWho(
+      t,
+      studentHolidayApp(
+        other: (o) => o.path == '/api/v1/coach/students'
+            ? jsonReply(200, {
+                'students': [
+                  self('w1', 'Goh Jun Jie', 'Last lesson Tue 8 Dec'),
+                  self('w2', 'Goh Jun Jie', 'No lessons yet'),
+                  chloe,
+                ],
+                'more': true,
+              })
+            : null,
+      ),
+    );
+    // Chloe is Lisa's, so the API lists Chloe after Goh Jun Jie.
+    expect(
+      t.getTopLeft(find.text('Chloe')).dy,
+      lessThan(t.getTopLeft(find.text('Goh Jun Jie').first).dy),
+    );
+    expect(find.text('Booked by Lisa Moh'), findsOneWidget);
+    expect(find.text('Last lesson Tue 8 Dec'), findsOneWidget);
+    expect(find.text('No lessons yet'), findsOneWidget);
+    expect(
+      find.text('Showing 3 people. Search by name to find the rest.'),
+      findsOneWidget,
+    );
+  });
+
   testPhone('lists that fail to load say so with Try again at once', (t) async {
     var down = true;
     final app = studentHolidayApp(
