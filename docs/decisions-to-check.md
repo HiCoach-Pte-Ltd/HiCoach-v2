@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, un
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, Q86 and D110 to D113 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, Q86 and D110 to D114 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -72,7 +72,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 32 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 34 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, Q20, Q58's sentence, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -118,6 +118,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
 | Q15 (amounts) | How much may HiCoach pay coaches in a month for students who don't pay, and for one student? And does half go back when nothing shows who is right? Until then staff ask you each time | None for the two amounts. Half |
 | M146 | May a coach enter lessons that a student already paid for in cash? | Ask some coaches first |
+| M262 | A PayNow package more than 90 days old: how does the money go back? | By bank transfer |
 | #1245 | A faster hourly renewal of packages went in before you said yes. Keep it? | Keep it |
 
 **People, privacy and signing in.** Who sees what about somebody, and who gets into an account.
@@ -145,6 +146,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D111 | "Accept" on a lesson card in a chat opens the lesson, where it is pressed once more | Leave it |
 | D112 | Staff type a refund of the old app far above the lesson's price. Ask first? | Yes, ask |
 | D113 | "Your next payouts go to the new account." Say "withdrawals", as the rest of the coach app does? | Yes |
+| D114 | "Hi Tan" for Tan Wei Ming. Which name does HiCoach say? | The whole name, except in reviews and on a locked phone |
 
 **Matters of taste.** Write only the numbers you want changed.
 
@@ -1084,6 +1086,12 @@ All of these are merged, except where it says "not merged yet".
   held had gone back. Now it knows that S$7.50 of it is still Sarah's, and Daniel has S$34.70 and not S$29.70.
 - **M261. "Charge it after all" when a part had gone back for the distance** (#1947, repaired on 25 Dec). Very rare. Sarah's S$50 pays for a part of her hour at S$80, with S$10 for the distance that is then not needed. Her own 30 min of credit pays the other half. Daniel doesn't come:
   S$10 goes back to her card, S$40 becomes 30 min of credit, and her own 30 min go to another lesson. Then HiCoach decides for Daniel. Her card was charged S$30.67 where S$40 was owed, and HiCoach bore S$9.33, or S$29.33 with S$30 for the distance. Now it is S$40. Daniel earned on S$80 either way.
+
+Still open, and on the page where you tap:
+
+- **M262. A PayNow package more than 90 days old, and the money has to go back.** Sarah pays S$955 for 10 hours by PayNow in January and has 3 of them. In June the coach is removed, and S$640.59 is hers. Airwallex sends a PayNow payment back for
+  90 days only, so it refuses. Built: Sarah reads that the money is due to her and that HiCoach is finding out how to send it, and staff see that it has to go another way. How isn't decided. Recommended: by bank transfer. Staff ask Sarah
+  for her bank account, send the money, and write in HiCoach that it was paid ("Mark as settled by hand"). Then Sarah is told. Or tell me another way.
 
 ## Money questions that were left open
 
@@ -4019,6 +4027,8 @@ D111 and D112 were seen on 25 Dec too. They are on the page where you tap.
   Recommended: HiCoach asks first when the sum is far above the price.
 - **D113. "Your next payouts go to the new account."** The coach reads this before replacing their bank account. You decided the sentence on 9 Dec. Since #1961 the wallet and the rest of that screen say
   "withdrawal". I recommend "Your next withdrawals go to the new account." Nothing else would change. It is on the page where you tap.
+- **D114. The first word of a name isn't always the first name.** HiCoach greets Tan Wei Ming with "Hi Tan", which is the family name. When a child and the parent who pays are both Tan, the coach of a group class reads "Tan cancelled late,
+  and Tan pays S$40." Recommended: the whole name everywhere, except in reviews and on a locked phone, where it stays short for privacy. Other ways: ask each person "What should we call you?", or leave it. It is on the page where you tap.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.

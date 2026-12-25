@@ -90,6 +90,20 @@ from `docs/requirements.md` ("Payouts and earnings"). If a line isn't how you de
 > `[YOUR NAME]`
 > HiCoach
 
+### Two more things to ask in email 2 (Claude's suggestion, 25 Dec 2026)
+
+Airwallex's own rules for Singapore name both, so a yes to the five points may not cover them. If you agree, paste these two above "If you need anything
+else". If the email has gone already, send them as a reply to it.
+
+> 6. Your Acceptable Use Policy says that marketplaces, and collecting funds for others, need your approval. Clause 8.4(a) of your Payments
+>    Terms speaks of services that we sell and supply as principal, and here the coaches supply the lessons. Is our account approved for this?
+> 7. A package of lessons can renew by itself: when its last hour is booked, the student's saved card is charged for the same package again,
+>    never for more than the last time unless the student agrees. The box "Renew automatically" is ticked when the student buys. They can
+>    untick it, and turn it off at any time. Clause 10.1 asks for your written agreement to recurring payments. Do you agree to this, and may
+>    the box be ticked from the start?
+
+With these two in, change "all five points" to "all seven points".
+
 ## 3. HICOACH on card statements
 
 > **Subject:** Please switch on the dynamic descriptor for our account
@@ -155,6 +169,10 @@ Read on 23 Dec 2026 on Airwallex's own pages: its [Singapore fee schedule](https
 until the dynamic descriptor is on, and that support or an account manager switches it on, comes from extracts of its
 [page on cards](https://airwallex.com/docs/payments__global__cards) in a search engine. The help centre's two addresses also come from
 there and weren't opened.
+
+Points 6 and 7 of email 2 come from Airwallex's [Acceptable Use Policy](https://www.airwallex.com/en-sg/terms/acceptable-use-policy) (last
+updated 19 May 2025) and [Payments Terms](https://www.airwallex.com/en-sg/terms/payments-terms) (last updated 12 August 2026) for Singapore, read
+on 25 Dec 2026.
 
 From you, in `docs/requirements.md`: 3.3% + S$0.50 (10 Dec), 1% + S$0.50 for PayNow (11 Dec), and what Airwallex told you on 7 and
 11 Dec. The fee schedule doesn't list PayNow.
