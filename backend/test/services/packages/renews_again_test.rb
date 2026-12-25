@@ -98,14 +98,14 @@ module Packages
     test "a package she has that renews too: both renewals are said, and both are what the card pays once Daniel accepts" do
       with_payments do |bank|
         buy
-        # The same package can't be bought twice within 10 minutes (Buy::AGAIN_AFTER).
+        # Later than "just bought" (Buy::JUST).
         travel 1.hour
         series = weekly_request
         again = PackageLink.create!(coach_profile: daniel, package: @package, payer: lisa)
         assert_equal "You already have this package, and it renews automatically. Once its last hour is booked, S$150 is taken from your card. " \
                      "With \"Renew automatically\" on, it can renew soon: up to S$150 more is taken from your card, as your coming lessons can use all of its credit.",
                      PackageLinks::Page.new(again, lisa, now: Time.current).renews_too_line
-        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true).call }
+        perform_enqueued_jobs(only: RenewPackageJob) { Buy.new(again, lisa, now: Time.current, auto_renew: true, **yes_another(@package, lisa)).call }
         assert_equal [ 15_000 ] * 2, bank.captured.map(&:last)
         perform_enqueued_jobs(only: RenewPackageJob) { Requests::AcceptSeries.new(daniel, series, now: Time.current).call }
         assert_equal [ 15_000 ] * 4, bank.captured.map(&:last)

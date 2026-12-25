@@ -1215,9 +1215,7 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'summer10');
       expect(
-        find.text(
-          'What it takes off shows above the button once you pick a time.',
-        ),
+        find.text('What it takes off shows above the button.'),
         findsOneWidget,
       );
       // In capitals as typed: in the box and on the row.
@@ -1253,7 +1251,13 @@ void main() {
       await _toDetails(t);
       await typeCode(t, 'nosuch');
       await pause(t);
+      // Once: under its box while the row is open, else with the money line.
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.text(_held), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text(unknown), findsNothing);
       expect(find.text('$unknown $_held'), findsOneWidget);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
       expect(find.text(unknown), findsOneWidget);
 
       // One that works: nothing under its box.

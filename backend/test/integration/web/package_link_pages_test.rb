@@ -182,7 +182,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         # by when each was bought.
         travel 1.hour
         @link = PackageLink.create!(coach_profile: coach, package: @link.package)
-        post "#{path}/buy", params: { auto_renew: "1" }
+        post "#{path}/buy", params: { auto_renew: "1", **yes_another(@link.package, lisa, "600") }
         renewing = purchases.sole
         assert renewing.auto_renew
 
@@ -200,6 +200,147 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_includes response.body, "Your 10 hours of tennis won&#39;t renew automatically."
         assert_not_includes response.body, "renews automatically."
+      end
+    end
+  end
+
+  # Lisa bought it a day ago, renewing off, and has all 10 hours left. Daniel sends it again.
+  def bought_yesterday
+    give_card(lisa)
+    sign_in
+    post "#{path}/buy", params: { auto_renew: "0" }
+    travel 1.day
+    @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa)
+  end
+
+  def yes = { have_minutes: "600", latest_purchase: PackagePurchase.paid.find_by!(payer: lisa, package: @package).id }
+
+  HAS_10 = "You still have 10 h of this package. It expires on 11 Dec 2027.".freeze
+
+  test "with credit of it left Pay asks first, keeping the box and the code, and Buy another takes the price (M257)" do
+    PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
+    with_payments do |fake|
+      at_sample_time do
+        bought_yesterday
+        get path
+        assert_select "#buy .web-money", HAS_10
+        assert_select "#buy-pay", "Pay S$955"
+        assert_select "input[name=have_minutes]", 0
+        assert_select "input[name=latest_purchase][value='#{yes[:latest_purchase]}']"
+
+        post "#{path}/buy", params: { auto_renew: "0", promo_code: "SUMMER", shown_cents: "91500" }
+        assert_redirected_to "#{path}#buy"
+        follow_redirect!
+        assert_select "#buy [role=alert]", /Buy another\?\s+#{HAS_10} Nothing has been taken\./
+        assert_select "#buy .web-money", { text: HAS_10, count: 0 }, "said once"
+        assert_select "#buy-pay", "Buy another for S$915"
+        assert_select "input[name=auto_renew][type=checkbox]:not([checked])"
+        assert_select "input[name=promo_code][value=SUMMER]"
+        assert_select "input[name=have_minutes][value='600']"
+        assert_select "#buy a.web-keep", "Not now"
+        assert_equal 1, fake.captured.size
+
+        post "#{path}/buy", params: { auto_renew: "0", promo_code: "SUMMER", shown_cents: "91500", **yes }
+        assert_redirected_to path
+        assert_equal [ 95_500, 91_500 ], fake.captured.map(&:last)
+      end
+    end
+  end
+
+  test "she bought it minutes ago and presses Pay on a page just opened: it asks in those words, and Buy another buys at once" do
+    with_paynow do |fake|
+      at_sample_time do
+        bought_yesterday
+        travel_to PackagePurchase.paid.sole.paid_at + 2.minutes
+        post "#{path}/buy", params: { auto_renew: "0", latest_purchase: yes[:latest_purchase] }
+        assert_redirected_to "#{path}#buy"
+        follow_redirect!
+        assert_select "#buy [role=alert]", /Buy another\?\s+You just bought this package, at .*, and you have 10 h of it left\. Are you sure you want to buy another\? Nothing has been taken\./
+        assert_select "#buy a.web-keep", "Not now"
+        form = %w[have_minutes latest_purchase].index_with { |name| css_select("#buy input[name=#{name}]").sole["value"] }
+        assert_equal 1, fake.captured.size
+
+        post "#{path}/buy", params: { auto_renew: "0", **form }
+        assert_redirected_to path
+        assert_equal 2, fake.captured.size
+      end
+    end
+  end
+
+  test "a page left open since before she bought it asks first when her lessons use all of it, and the page then buys (M258)" do
+    with_paynow do |fake|
+      at_sample_time do
+        sign_in
+        get path
+        old = css_select("#paynow").sole["data-latest-purchase"]
+        bought_yesterday
+        create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+        CreditBatch.where(payer: lisa).sole.update!(minutes: 60)
+
+        post "#{path}/paynow", params: { auto_renew: "0", latest_purchase: old }, as: :json
+        assert response.parsed_body["reload"]
+        post "#{path}/buy", params: { auto_renew: "0", latest_purchase: old }
+        assert_redirected_to "#{path}#buy"
+        follow_redirect!
+        assert_select "#buy [role=alert]", /Buy another\?\s+You bought this package on .*, and lessons you have booked use all of its credit\. Nothing has been taken\./
+        assert_select "#buy-pay", "Buy another for S$955 by card"
+        form = %w[have_minutes latest_purchase].index_with { |name| css_select("#buy input[name=#{name}]").sole["value"] }
+        assert_equal 1, fake.captured.size
+
+        get path
+        assert_select "#buy-pay", "Pay S$955 by card", "opened again, it asks nothing"
+        post "#{path}/buy", params: { auto_renew: "0", **form }
+        assert_redirected_to path
+        assert_equal 2, fake.captured.size
+      end
+    end
+  end
+
+  test "Pay with PayNow asks the same way: the page opens again with the question, and its button carries the yes" do
+    with_paynow do |fake|
+      at_sample_time do
+        bought_yesterday
+        post "#{path}/paynow", params: { auto_renew: "0" }, as: :json
+        assert_response :unprocessable_entity
+        assert response.parsed_body["reload"]
+        get path
+        assert_select "#buy [role=alert]", /Buy another\?/
+        assert_select "#paynow[data-have-minutes='600'][data-latest-purchase='#{yes[:latest_purchase]}'] #paynow-start", "Buy another for S$955 with PayNow"
+        assert_select "#buy-pay", "Buy another for S$955 by card"
+        post "#{path}/paynow", params: { auto_renew: "0", **yes }, as: :json
+        assert_response :ok
+
+        # With no card saved the question stands above PayNow too.
+        PaymentCard.update_all(status: "disabled")
+        post "#{path}/paynow", params: { auto_renew: "0" }, as: :json
+        get path
+        assert_select ".web-box [role=alert]", /Buy another\?/
+        assert_select ".web-box a.web-keep[href$='auto_renew=0']:not([hidden])", "Not now"
+        get "#{path}?auto_renew=0"
+        assert_select ".web-box [role=alert]:not([hidden])", 0, "opened again, it only offers the package"
+        assert_select ".web-box a.web-keep:not([hidden])", 0
+        assert_equal 1, fake.captured.size
+      end
+    end
+  end
+
+  test "her bank wants to approve the second one: the form carries her yes, and without it the page asks" do
+    with_payments do |fake|
+      at_sample_time do
+        bought_yesterday
+        fake.needs_action = true
+        post "#{path}/buy", params: { auto_renew: "0", **yes }
+        follow_redirect!
+        assert_select "#pay-start[data-have-minutes='600'][data-latest-purchase='#{yes[:latest_purchase]}']"
+        get "#{path}?#{{ approve: 1, **yes }.to_query}"
+        assert_select "#pay-start[data-have-minutes='600'][data-latest-purchase='#{yes[:latest_purchase]}']"
+        post "#{path}/setup", params: yes, as: :json
+        assert_response :ok
+        post "#{path}/setup", params: {}, as: :json
+        assert response.parsed_body["reload"]
+        get path
+        assert_select "#buy-pay", "Buy another for S$955"
+        assert_select "#pay-start", 0
       end
     end
   end
