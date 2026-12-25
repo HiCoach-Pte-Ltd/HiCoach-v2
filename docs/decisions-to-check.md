@@ -3709,6 +3709,8 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   "Everyone pays S$80, and you get nothing for the trip." It doesn't say whose card it was.
 - **S609. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
   and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
+- **S610. A package bought in the last 24 hours, with lessons booked for all of it** (right after #1918, M258). Its page says so above the price: "You bought this package at 9:00 am, and lessons you have booked use all of its
+  credit." After a renewal: "This package renewed by itself at 9:00 am, ...". It is there because a phone's browser loads an old tab again by itself, and M258 asks nothing on a page that was just loaded. It is information only: Pay works as before.
 
 ### Seen on 24 Dec, and left for now
 

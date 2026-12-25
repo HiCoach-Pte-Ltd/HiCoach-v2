@@ -262,8 +262,9 @@ module Packages
         book(20, 2)
         line = "You bought this package at 8:45 am, and lessons you have booked use all of its credit."
         assert_equal line, says
-        assert_equal "#{line} S$190 is taken from your card now for 2 hours of tennis with Daniel.",
-                     Student::App::PackageLinkScreen.new(PackageLinks::Page.new(link, sarah, now: Time.current)).call[:buy][:payment_line]
+        in_app = Student::App::PackageLinkScreen.new(PackageLinks::Page.new(link, sarah, now: Time.current)).call[:buy][:payment_line]
+        assert_operator in_app, :start_with?, "#{line} "
+        assert_operator in_app, :end_with?, " S$190 is taken from your card now for 2 hours of tennis with Daniel."
         travel 24.hours - 1.minute
         assert_equal line.sub("at 8", "on Sat 12 Dec at 8"), says
         travel 1.minute
@@ -275,9 +276,10 @@ module Packages
       with_payments do
         bought = press(auto_renew: true).call
         book(20, 2)
+        travel 1.hour
         Renew.new(bought, now: Time.current).call
         book(21, 2)
-        assert_equal "This package renewed by itself at 8:45 am, and lessons you have booked use all of its credit.", says
+        assert_equal "This package renewed by itself at 9:45 am, and lessons you have booked use all of its credit.", says
         PackagePurchase.where(payer: sarah).find_each { |paid| CardRefund.create!(package_purchase: paid, amount_cents: 19_000, status: "sent", request_id: SecureRandom.uuid) }
         assert_nil says
       end

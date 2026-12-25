@@ -273,9 +273,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_select "#buy-pay", "Pay S$955 by card", "opened again, it asks nothing"
         assert_select "#buy .web-money", /\AYou bought this package at .*, and lessons you have booked use all of its credit\.\z/
-        PaymentMethod.where(user: lisa).destroy_all
+        PaymentCard.update_all(status: "disabled")
         get path
-        assert_select ".web-box .web-money", { text: /\AYou bought this package at/, count: 1 }, "with PayNow and no card too"
+        assert_select ".web-box .web-money", { text: /\AYou bought this package at/, count: 1 }, "with no card, above PayNow"
+        PaymentCard.update_all(status: "active")
         post "#{path}/buy", params: { auto_renew: "0", **form }
         assert_redirected_to path
         assert_equal 2, fake.captured.size
