@@ -133,6 +133,16 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     end
   end
 
+  test "with two children called Tan, Lisa is told which one's class Tom cancelled" do
+    GuardianLink.create!(parent: lisa, learner: Learner.create!(name: "Tan Wei Ling"))
+    with_payments do
+      add_chloe(lisa)
+      chloe.update!(name: "Tan Wei Ming")
+      give_up(@tom)
+      assert_equal "Tom cancelled Tan Wei Ming's class", Notification.where(user: lisa, kind: "class_left_by_parent").sole.title
+    end
+  end
+
   test "Tom gives up a place Lisa pays for: she is told once, and nobody is told of their own" do
     with_payments do
       add_chloe(lisa)

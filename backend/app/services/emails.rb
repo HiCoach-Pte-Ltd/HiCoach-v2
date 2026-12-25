@@ -63,7 +63,7 @@ module Emails
   end
 
   # "your" lesson, or "Chloe's" for a parent.
-  def self.whose(learner, user) = learner.name == user.name ? "your" : "#{Copy.first_name(learner.name)}'s"
+  def self.whose(learner, user) = learner.user_id == user.id ? "your" : "#{Family.first_name(learner.name, user)}'s"
 
   def self.from = ENV["EMAIL_FROM"].presence || FROM
 

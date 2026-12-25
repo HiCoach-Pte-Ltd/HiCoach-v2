@@ -27,7 +27,7 @@ module Student
     private
 
     def own? = @learner.user_id == @user.id
-    def who(you, they) = own? ? "You #{you}" : "#{Copy.first_name(@learner.name)} #{they}"
+    def who(you, they) = own? ? "You #{you}" : "#{Family.first_name(@learner.name, @user)} #{they}"
 
     def away_line
       days = @times.map { |from, _| from.in_time_zone.to_date }

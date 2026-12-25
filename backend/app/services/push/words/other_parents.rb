@@ -10,7 +10,7 @@ module Push
         change = @data.fetch("change")
         many = children.sum { _1["times"].size } > 1 || @data["weekly"]
         nouns = children.map { _1["title"] ? "class" : "lesson" }.uniq.map { many ? _1.pluralize : _1 }
-        whose_lessons = "#{children.map { "#{Copy.first_name(_1['name'])}'s" }.uniq.to_sentence} #{nouns.to_sentence}"
+        whose_lessons = "#{children.map { "#{Family.first_name(_1['name'], user)}'s" }.uniq.to_sentence} #{nouns.to_sentence}"
         title = case change
         when "booked" then "#{whose_lessons} #{many ? 'are' : 'is'} booked"
         when "moved" then "#{whose_lessons} moved"
@@ -27,7 +27,7 @@ module Push
       end
 
       def child_line(change, child)
-        name, coach = Copy.first_name(child["name"]), Copy.first_name(child["coach"])
+        name, coach = Family.first_name(child["name"], user), Copy.first_name(child["coach"])
         times = child["times"].map { Time.zone.parse(_1) }
         first = times.first
         return class_line(change, child, name, coach, times) if child["title"]

@@ -65,9 +65,10 @@ module Emails
 
     # "your place", or "Chloe's place" for a parent.
     def whose
-      learner = @place.learner
-      learner.user_id == @notification.user_id ? "your" : "#{Copy.first_name(learner.name)}'s"
+      @place.learner.user_id == @notification.user_id ? "your" : "#{learner_name}'s"
     end
+
+    def learner_name = Family.first_name(@place.learner.name, @notification.user)
 
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
@@ -77,7 +78,7 @@ module Emails
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
 
-    def started = whose == "your" ? "you started" : "#{Copy.first_name(@place.learner.name)} started"
+    def started = whose == "your" ? "you started" : "#{learner_name} started"
 
     def place_lost
       # Money was taken, or may have been: then it isn't said that nothing was charged (GroupClasses::PlaceLost).
@@ -102,7 +103,7 @@ module Emails
       elsif @data["weekly_ended"]
         lines << "#{third}, so the later weeks are given up too."
       end
-      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name).upcase_first} keeps"} the other weeks." if @data["keeps_other_weeks"]
+      lines << "#{whose == "your" ? "You keep" : "#{learner_name.upcase_first} keeps"} the other weeks." if @data["keeps_other_weeks"]
       again = if @data["for_everyone"] then ("Check your card before you book again." unless not_the_card)
       else not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space."
       end
@@ -126,7 +127,7 @@ module Emails
     end
 
     # "you're", or "Chloe is" for a parent.
-    def who_is = whose == "your" ? "you're" : "#{Copy.first_name(@place.learner.name)} is"
+    def who_is = whose == "your" ? "you're" : "#{learner_name} is"
 
     # As it is when the email is sent, which can be hours after they got the place.
     def cancelling
@@ -152,7 +153,7 @@ module Emails
 
     def place_missed
       why = MISSED.fetch(@data.fetch("reason"))
-      who = whose == "your" ? "You" : Copy.first_name(@place.learner.name)
+      who = whose == "your" ? "You" : learner_name
       Message.new(subject: "#{who.upcase_first} didn't get the place in the class on #{day}",
                   lines: [ "A place opened in #{title} on #{day_time}. #{why}, so #{whose == "your" ? "you" : who} didn't get it. Nothing was charged.",
                            "#{who_is.upcase_first} off the waiting list now. Check your card, then join the class or its waiting list again." ],

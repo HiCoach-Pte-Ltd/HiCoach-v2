@@ -20,7 +20,7 @@ module Student
       learner = week.series.learner
       case week.reason
       when "holiday" then "#{coach} #{away_still?(week) ? 'is away' : 'had planned to be away'}."
-      when "student_holiday" then learner.user_id == user.id ? "you're on holiday." : "#{Copy.first_name(learner.name)} is on holiday."
+      when "student_holiday" then learner.user_id == user.id ? "you're on holiday." : "#{Family.first_name(learner.name, user)} is on holiday."
       when "taken" then "#{coach}'s time was taken."
       when "coach" then "#{coach} skipped this week."
       else "the week was skipped."
@@ -67,7 +67,7 @@ module Student
 
     # "Chloe's weekly lesson with Daniel has no lesson on Sat 26 Dec at 11:00 am: Daniel is away."
     def intro_lines
-      whose = @series.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(@series.learner.name)}'s"
+      whose = @series.learner.user_id == @user.id ? "Your" : "#{Family.first_name(@series.learner.name, @user)}'s"
       [ "#{whose} weekly lesson with #{coach_first_name} has no lesson on #{Copy.day(@week.starts_at)} at " \
         "#{Copy.time(@week.starts_at)}: #{self.class.reason(@week, @user)}",
         pick_line,

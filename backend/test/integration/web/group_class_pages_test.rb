@@ -520,6 +520,41 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal 2, Notification.where(user: users(:daniel), kind: "class_left").count
   end
 
+  # Lisa's two children in one class: each has their own "Cancel" button, and both start with "Tan".
+  def two_named_tan
+    ling = Learner.create!(name: "Tan Wei Ling")
+    GuardianLink.create!(parent: users(:lisa), learner: ling)
+    learners(:chloe).update!(name: "Tan Wei Ming")
+    { "Tan Wei Ming" => learners(:chloe), "Tan Wei Ling" => ling }
+  end
+
+  test "with two children called Tan in a class, each button and question says which one it cancels" do
+    children = two_named_tan
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: children.keys }
+      get path
+      children.each do |name, child|
+        assert_select "button[popovertarget=?]", "leave-#{child.id}", text: "Cancel #{name}'s place"
+        assert_select "#leave-#{child.id} h2", text: "Cancel #{name}'s place in this class?"
+      end
+    end
+  end
+
+  test "a weekly class with two children called Tan asks which one's place it cancels" do
+    children = two_named_tan
+    weekly_path = "/g/#{make_class(repeats: true).group_class_series.display_code}"
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: weekly_path }
+      post "#{weekly_path}/join", params: { child_names: children.keys }
+      get weekly_path
+      children.each do |name, child|
+        assert_select "button[popovertarget=?]", "leave-#{child.id}", text: "Cancel #{name}'s place"
+        assert_select "#leave-#{child.id} h2", text: "Do you want to cancel just this class for #{name}, or the entire series?"
+      end
+    end
+  end
+
   test "a one-off class asks once; cancelling without signing in, or a place that isn't yours, changes nothing" do
     post "#{path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class" }
     assert_redirected_to path

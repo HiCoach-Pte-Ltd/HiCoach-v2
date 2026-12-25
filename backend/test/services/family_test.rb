@@ -282,4 +282,41 @@ class FamilyTest < ActiveSupport::TestCase
     assert_empty group_class.places.confirmed
     assert_equal [ "Chloe", "Lisa Moh" ], Notification.where(user: daniel, kind: "class_left").sole.data.values_at("learner_name", "payer_name")
   end
+
+  # "Tan" is the family name of both, so "Tan's lesson" could be either's.
+  test "a parent of children who share a first word reads their whole names, in notices, pages and the calendar" do
+    chloe.update!(name: "Tan Wei Ming")
+    assert_equal [ "Tan", "Tan" ], [ lisa, tom ].map { Family.first_name("Tan Wei Ming", _1) }
+    wei_ling = Learner.create!(name: "Tan Wei Ling", birth_year: 2016)
+    GuardianLink.create!(parent: lisa, learner: wei_ling)
+    assert_equal [ "Tan Wei Ming", "Tan Wei Ling", "Tan" ],
+                 [ Family.first_name("Tan Wei Ming", lisa), Family.first_name("Tan Wei Ling", lisa), Family.first_name("Tan Wei Ming", tom) ]
+
+    dec_19.update!(title: nil)
+    travel_to now
+    notice = Push::Words.for(Notify.record(user: lisa, kind: "booking_accepted", lesson: dec_19))
+    assert_equal "Tan Wei Ming's lesson is booked", notice.title
+    assert_equal "Tan Wei Ming's", Emails.whose(chloe, lisa)
+    assert_match(/\ATan Wei Ming's Saturday 11:00 am lessons with Daniel stop/, Student::CancelPage.new(dec_19, scope: "all_later", now: now, user: lisa).intro_lines.first)
+    drafts = GoogleCalendar::StudentEvents.new(lisa, from: now, to: now + 2.weeks).call.values
+    assert_includes drafts.map(&:summary), "[HiCoach] Tan Wei Ming's Tennis Lesson with Daniel"
+  end
+
+  # The parent is called Tan too.
+  test "a child whose first word is the parent's own is named in full" do
+    lisa.update!(name: "Tan Mei Hua")
+    chloe.update!(name: "Tan Wei Ming")
+    assert_equal "Tan Wei Ming", Family.first_name("Tan Wei Ming", lisa)
+  end
+
+  test "a child with exactly the parent's name is never called you" do
+    [ lisa, lisa_as_student = Learner.create!(user: lisa, name: "Lisa"), chloe ].each { _1.update!(name: "Aisha") }
+    travel_to now
+    assert_equal [ "Aisha's", "your" ], [ Emails.whose(chloe, lisa), Emails.whose(lisa_as_student, lisa) ]
+    assert_equal "Aisha's lesson is booked", Push::Words.for(Notify.record(user: lisa, kind: "booking_accepted", lesson: dec_19)).title
+    # A notice that kept only the name could be about either.
+    assert_not Family.own_name?("Aisha", lisa)
+    chloe.update!(name: "Chloe")
+    assert Family.own_name?("Aisha", lisa)
+  end
 end

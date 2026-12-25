@@ -6,7 +6,7 @@ module Disagreements
     # "Disagreement about Chloe's place", or "Disagreement" for the student's own.
     def title = own? ? TITLE : "#{TITLE} about #{student}'s place"
     def own? = @lesson.learner.user_id == @viewer.id
-    def student = Copy.first_name(@lesson.learner.name)
+    def student = Family.first_name(@lesson.learner.name, @viewer)
 
     private
 
