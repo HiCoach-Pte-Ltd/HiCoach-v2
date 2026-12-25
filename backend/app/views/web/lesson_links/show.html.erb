@@ -26,6 +26,8 @@
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
+  <%# Without the facts there is no "When" to say it beside, and the sentences can still name times ("Still booked: ..."). %>
+  <%= render "web/shared/singapore_time" unless @page.details? %>
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
       <p><%= @page.confirmed_line %></p>
