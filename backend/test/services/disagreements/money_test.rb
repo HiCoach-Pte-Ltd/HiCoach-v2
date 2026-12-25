@@ -637,6 +637,7 @@ module Disagreements
         half = lesson.fee.coach_receives_cents(4000)
         assert_equal before + half, wallet_cents
         assert_includes line("coach"), "#{Copy.money(lesson.fee.coach_receives_cents(8000) - half)} of what HiCoach paid you comes off your wallet."
+        assert_no_match(/The other/, line("coach"))
         paid = -> { CoachEarning.where(lesson: lesson).sum { Coach::IncomeStatement.new(daniel, now: t("2027-01-31 10:00"), year: 2026).send(:paid_for, _1) } }
         assert_equal 4000, paid.call
         # Sarah pays the rest: it is HiCoach's, and Daniel isn't paid twice.
