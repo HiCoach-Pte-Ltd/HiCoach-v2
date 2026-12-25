@@ -28,7 +28,7 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     assert_equal 109_628, result[:total_cents]
     assert_equal "S$1,096.28 in the last 12 months", result[:total_line]
     assert_equal 48_800, result[:average_cents], "October and November only, to the whole dollar"
-    assert_equal "S$488 a month on average", result[:average_line]
+    assert_equal "S$488 a month on average, Oct to Nov", result[:average_line]
   end
 
   test "a month with nothing earned after the first earning shows S$0" do
@@ -94,6 +94,7 @@ class Coach::EarningsTrendTest < ActiveSupport::TestCase
     earn(-8_000, "2026-11-20 11:00", source: "chargeback")
     earn(99_999, "2026-11-08 11:00", coach_profile: coach_profiles(:mei))
     assert_equal [ [ "Nov", 42_000 ], [ "Dec", 0 ] ], figures(trend)
+    assert_equal "S$420 a month on average, Nov", trend[:average_line], "one month is named alone"
   end
 
   test "with only this month so far there is no average" do

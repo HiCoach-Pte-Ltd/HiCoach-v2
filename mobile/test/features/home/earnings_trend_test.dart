@@ -127,7 +127,7 @@ void main() {
     expect(find.text('Your earnings'), findsOneWidget);
     expect(find.text('Month by month'), findsOneWidget);
     expect(find.text('S\$1,096.28 in the last 12 months'), findsOneWidget);
-    expect(find.text('S\$488 a month on average'), findsOneWidget);
+    expect(find.text('S\$488 a month on average, Oct to Nov'), findsOneWidget);
     // The latest point until another is touched.
     expect(find.text('December 2026 so far · S\$120'), findsOneWidget);
     expect(find.byKey(const ValueKey('trend-chart')), findsOneWidget);
