@@ -65,7 +65,7 @@ module Asks
       notices.select { _1.created_at > @told_until }.each do |notice|
         about = asked_about(notice)
         @met["asked for a card, for #{about.values.any? ? 'one that was declined' : 'none'}"] += 1
-        if about.values.none? && PaymentCard.active.exists?(user_id: id, created_at: ...notice.created_at)
+        if about.values.none? && PaymentCard.active.where(user_id: id, created_at: ...notice.created_at).any? { !_1.expired?(notice.created_at.in_time_zone.to_date) }
           wrong!("#{@by_id[id]&.name} was asked for a card at #{notice.created_at.in_time_zone}, and has had one since before")
         end
         earlier = notices.select { _1.created_at < notice.created_at && _1.created_at.in_time_zone.to_date == notice.created_at.in_time_zone.to_date }
@@ -211,6 +211,14 @@ module Asks
       moved = told.select { _1.data["moved"] && _1.emailed_at.to_i >= @told_until.to_i && [ address, address.sub("student", "parent") ].include?(_1.user.email) }
       @met["emailed that credit ends soon"] += times
       wrong!("#{address} got #{times} emails that credit ends, for #{moved.size} notices about moved credit") if times > moved.size
+    end
+    # Credit staff gave more time is told again before its new last day.
+    CreditExtension.where(expires_on: now.to_date - 1, created_at: ..now - 3.days).includes(credit_batch: :credit_uses).each do |x|
+      b = x.credit_batch
+      next if b.expires_on != x.expires_on || b.left_minutes.zero? || @gone[b.payer_id] || b.credit_uses.any? { _1.updated_at > now - 3.days }
+
+      @met["extended credit ended unused"] += 1
+      wrong!("#{@by_id[b.payer_id]&.name}: extended credit ended on #{b.expires_on}, and nobody said so before") if told.none? { _1.user_id == b.payer_id && _1.data["expires_on"] == b.expires_on.iso8601 }
     end
   end
 
