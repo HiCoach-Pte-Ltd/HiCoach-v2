@@ -91,8 +91,10 @@ module Asks
     with_card = PaymentCard.where("status = 'active' OR updated_at > ?", day_ago).pluck(:user_id) + Notification.where(kind: Payments::CardStopped::KIND, created_at: now - 38.hours..).pluck(:user_id)
     waiting = Lesson.where(status: "confirmed", starts_at: now + 1.day..now + 4.days, updated_at: ..day_ago)
     cancelled = Lesson.where(status: "cancelled", created_at: ..day_ago, id: Cancellation.where(reason: "failed_hold", cancelled_at: @told_until..).select(:lesson_id))
+    # Staff can move a lesson to a time by when it is too late to ask.
+    moved = LessonChange.where(created_at: day_ago..).pluck(:lesson_id)
     (waiting.to_a + cancelled.to_a).select do |l|
-      next if l.payer_id.nil? || @gone[l.payer_id] || with_card.include?(l.payer_id) || l.promo_code_id || l.paid_in_old_app || asked[l.payer_id]&.include?(l.id)
+      next if moved.include?(l.id) || l.payer_id.nil? || @gone[l.payer_id] || with_card.include?(l.payer_id) || l.promo_code_id || l.paid_in_old_app || asked[l.payer_id]&.include?(l.id)
 
       # A hold that the bank let go is told in a notice of its own.
       l.status == "cancelled" ? l.card_payments.none? { _1.status == "released" } : (l.reserved_credit_minutes < l.duration_minutes && l.rate_cents.positive? && !Payments::PlaceHold.left_alone?(l) && !Series::WeekAsLink.for?(l) &&
