@@ -73,7 +73,7 @@ your artifacts in Claude. Tap an answer to each, press "Copy my answers" and pas
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
 - New since the last list: M244, M246 with a second part, M247, M250, M251, M255, Q89 to Q93, D91 to D99, the second question about M114 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
-- Not counted, and not on that page: D100, nine small things that can wait, D101 to D109, nine more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
+- Not counted, and not on that page: D100, nine small things that can wait, D101 to D110, ten more of 25 Dec, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
 - **The texts to approve** are on the page and not here: the exact words, old and new, for the terms, the privacy policy, the website, the screen where somebody closes the account and `docs/data-retention.md`
   (P39, P6, Q23, Web 2, P4, Q8, Q9, Q50, Live 8, P2). You said yes to most of what they say, and none of them goes on the website before you have read the words. No lawyer has checked them.
@@ -3950,7 +3950,7 @@ D94 to D98 are about group classes. Nothing is changed until you say so.
   - h. In the app, a lesson more than 6 days ahead doesn't say when the S$80 is held.
   - i. "Your packages" in the app doesn't mention a package that didn't renew.
 
-D101 to D109 were seen on 25 Dec. They aren't on the page where you tap, and "All as recommended" doesn't cover them. Nothing is changed until you say so.
+D101 to D110 were seen on 25 Dec. They aren't on the page where you tap, and "All as recommended" doesn't cover them. Nothing is changed until you say so.
 
 - **D101. Two reminders to add a card on one day.** Lisa's card came over from the old app, and her bank refuses it. At 10 am she is reminded for Saturday's lesson. At 3 pm the bank refuses it for Sunday's lesson too, and she
   is told again. Recommended: keep it, because another lesson is at risk.
@@ -3969,6 +3969,9 @@ D101 to D109 were seen on 25 Dec. They aren't on the page where you tap, and "Al
   below zero isn't in it. Recommended: one line under the list that says so.
 - **D109. A removed coach's page and money that is still pending.** The box "Removed" at the top says what is left in the wallet, but not what is still pending. That stands under "Earnings", below the list of students who got money back.
   Recommended: say it in the box too.
+- **D110. Saying yes to a new time that is too soon to add a card.** Lisa has no card. Her lesson is on Wed 16 Dec at 10 am, and on Sat 12 Dec Daniel asks to move it to that evening at 8 pm. If she accepts, the lesson is cancelled
+  within minutes, because its card had to be there 24 hours before. Nothing is charged. Since S618 she reads that before she accepts, but she can still accept. Accepting is refused until there is a card. Recommended: yes,
+  because accepting without one can only end in a cancelled lesson.
 
 
 **Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
