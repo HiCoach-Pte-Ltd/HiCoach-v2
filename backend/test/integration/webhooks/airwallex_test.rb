@@ -18,11 +18,11 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
   def event(name, id) = { id: "evt_#{SecureRandom.hex(4)}", name: name, data: { object: { id: id } }, created_at: now.iso8601 }
 
   # Sends a message the way Airwallex does: signed with the address's secret over timestamp + body.
-  def deliver(message, signed_with: SECRET, sent_at: now, stamp: (sent_at.to_f * 1000).to_i.to_s)
+  def deliver(message, signed_with: SECRET, at: now, sent_at: at, stamp: (sent_at.to_f * 1000).to_i.to_s)
     body = message.is_a?(String) ? message : message.to_json
     signature = OpenSSL::HMAC.hexdigest("SHA256", signed_with, stamp + body)
     Payments::Webhook.stub(:secret, SECRET) do
-      travel_to(now) do
+      travel_to(at) do
         post "/webhooks/airwallex", params: body,
                                     headers: { "CONTENT_TYPE" => "application/json", "x-timestamp" => stamp, "x-signature" => signature }
       end
@@ -86,6 +86,30 @@ class AirwallexWebhookTest < ActionDispatch::IntegrationTest
       fake.down = true
       assert_equal 503, deliver(transfer.call("payout.transfer.failed", id: made))
       assert_equal "paid", payout.reload.status
+    end
+  end
+
+  # Airwallex's page: what a message is about is under data.object. No real message about a transfer has been seen, so both are read.
+  { "under data.object" => ->(transfer) { { object: transfer } }, "as the data itself" => ->(transfer) { transfer } }.each do |where, data|
+    test "a payout the coach's bank sends back weeks after it was paid, with the transfer #{where}: it reads as failed, and the coach is told" do
+      with_payments do |fake|
+        Coach::Withdraw.new(coach_profiles(:daniel), now: now).call
+        StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true)
+        payout = Payouts::Approve.new(staff: users(:lisa), now: t("2026-12-13 10:00")).call.sole
+        Payouts::Send.new(payout, now: now).call
+        made = payout.reload.airwallex_id
+        fake.payout_becomes(made, "PAID")
+        assert_equal 200, deliver({ id: "evt_1", name: "payout.transfer.paid", data: data.(id: made, request_id: payout.request_id, status: "PAID") })
+        assert_equal "paid", payout.reload.status
+
+        travel 3.weeks
+        fake.payout_becomes(made, "FAILED", failure_reason: "90701: Account closed")
+        PayoutsJob.perform_now
+        assert_equal "paid", payout.reload.status, "HiCoach stopped asking after 3 days"
+        assert_equal 200, deliver({ id: "evt_2", name: "payout.transfer.failed", data: data.(id: made, request_id: payout.request_id, status: "FAILED") }, at: Time.current)
+        assert_equal [ "failed", "failed", "90701: Account closed" ], [ payout.reload.status, payout.withdrawal.status, payout.failure_reason ]
+        assert_equal 1, Notification.where(kind: "payout_failed").count
+      end
     end
   end
 
