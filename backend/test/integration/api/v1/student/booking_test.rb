@@ -507,6 +507,9 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_equal [ "2 lessons", "Make this a weekly lesson?", details.dig("weekly", "lines"), "Just these lessons" ],
                    [ same["title"], *same["weekly"].values_at("question", "lines", "no_label") ]
 
+      later = ask("/details", params: { times: [ "2026-12-23T07:00:00+08:00" ] })
+      assert_equal "Daniel has to accept first. S$80 is paid by card. #{FREE}", later["money_line"], "held 6 days before it"
+
       weekly = ask("/details", params: { times: [ WEDNESDAY ], repeat: true })
       assert_equal [ "Daniel has to accept first. #{FREE}", nil ], weekly.values_at("money_line", "weekly")
       assert_nil ask("/details", params: { day: "2026-12-16", starts: "07:00", minutes: "75" })["weekly"], "a custom time is never weekly"
