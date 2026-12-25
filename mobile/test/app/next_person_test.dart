@@ -13,6 +13,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/home/earnings_trend.dart';
 import 'package:hi_coach/features/insights/earnings_models.dart';
 import 'package:hi_coach/features/notices/notices.dart';
+import 'package:hi_coach/features/setup/setup_controller.dart';
 import 'package:hi_coach/features/student_holiday/student_holiday_controller.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
@@ -63,6 +64,7 @@ const _followsLogin = {
   'appLineProvider',
   'studentHolidayProvider',
   'earningsTrendPeriodProvider',
+  'skippedStepsProvider',
   'rainNoticesProvider',
   'favouriteHeartsProvider',
   'sentReportsProvider',
@@ -200,6 +202,7 @@ void main() {
     await app.pump(t);
     final c = app.container;
     c.read(earningsTrendPeriodProvider.notifier).pick('2025');
+    c.read(skippedStepsProvider.notifier).add('sport');
     c.read(topStudentsPieProvider.notifier).show(true);
     c
         .read(studentHolidayProvider.notifier)
@@ -215,6 +218,7 @@ void main() {
     expect(c.read(appLineProvider), 'Chat is off today.');
     await _signIn(t, app);
     expect(c.read(earningsTrendPeriodProvider), isNull);
+    expect(c.read(skippedStepsProvider), isEmpty);
     expect(c.read(topStudentsPieProvider), isFalse);
     expect(c.read(studentHolidayProvider), isNull);
     expect(c.read(newsProvider), (screens: null, latest: null));
