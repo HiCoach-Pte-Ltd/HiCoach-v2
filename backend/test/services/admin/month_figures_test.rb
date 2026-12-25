@@ -216,6 +216,51 @@ class AdminMonthFiguresTest < ActiveSupport::TestCase
     assert_equal [ { fees: 280, airwallex_cost: -314 }, { paid_in: 8000, moved_cost: -314 }, { coaches: 4720, waiting: 3000 } ], read
   end
 
+  # M242: Sarah's card was charged early for a link anybody can accept, Daniel moves the lesson 12 km away, and Lisa accepts it.
+  # S$110 is S$4.96 for HiCoach and S$105.04 for the coach, and Airwallex keeps S$4.13 of it. Sarah's S$80 is an hour of credit.
+  test "somebody else accepts a moved lesson link: their S$110, or S$80 when the coach doesn't charge the distance, counts beside the money that waited" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    daniel.update!(trips_start_from: "1 Home Rd", trips_start_place: Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore"),
+                   surcharge_tiers: [ { "km" => 10, "cents" => 3000 } ])
+    { true => [ { fees: 388 + 496, airwallex_cost: -314 - 413 }, { paid_in: 19_000, moved_cost: -314 - 413 }, { coaches: 10_504, credit: 7612 } ],
+      false => [ { fees: 388 + 388, airwallex_cost: -314 - 314 }, { paid_in: 16_000, moved_cost: -314 - 314 }, { coaches: 7612, credit: 7612 } ] }.each do |charge, expected|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-08 10:00")
+        link = moved_after_payment(charge: charge)
+        assert_equal [ { airwallex_cost: -314 }, { paid_in: 8000, moved_cost: -314 }, { waiting: 8000 } ], read
+        give_card(users(:lisa))
+        shown = LessonLinks::Page.new(link, users(:lisa), now: Time.current).shown_cents
+        assert_equal :confirmed, LessonLinks::Confirm.new(link, users(:lisa), now: Time.current, learner_name: "Lisa Moh", shown_cents: shown).call.status
+        travel_to link.first_lesson.reload.ends_at + 1.minute
+        [ CardHoldsJob, CardChargesJob ].each(&:perform_now)
+        travel 1.minute
+        assert_equal expected, read
+        assert figures.right?
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  # A link for a new student whose S$80 Airwallex took from Sarah's card, and which Daniel then moved.
+  def moved_after_payment(charge:)
+    link = LessonLinks::Create.new(daniel, ActionController::Parameters.new(student: { new: true }, starts_at: t("2026-12-14 10:00").iso8601, duration_minutes: 60,
+                                                                            place_chosen_by: "student", court_booker: "student", title: "First lesson"), now: Time.current).call
+    intent = Payments::Approval.new(link.first_lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.approve(intent, issuer_country: "SG")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call
+    travel 1.minute
+    farrer = Place.create!(google_place_id: "ChIJfarrer02", address: "Rutland Rd, Singapore")
+    move = ActionController::Parameters.new(location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson", charge_distance: charge)
+    with_places do
+      with_trips do |trips|
+        trips.default = 12_000
+        Lessons::EditDetails.new(daniel, link.first_lesson.reload, move, now: Time.current).call
+      end
+    end
+    LessonLink.find(link.id)
+  end
+
   test "a removed coach's credit that was paid as expired goes back to the student, off the coach" do
     purchase = five_hours
     earn = ->(source, cents) { CoachEarning.create!(coach_profile: daniel, package_purchase: purchase, source: source, amount_cents: cents, earned_at: Time.current) }
