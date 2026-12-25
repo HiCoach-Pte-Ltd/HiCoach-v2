@@ -154,13 +154,15 @@ module Admin
       "Already decided by #{disagreement.decided_by.name} on #{sg_time(disagreement.decided_at)}. #{decided_words(disagreement)}."
     end
 
-    # "HiCoach", "The bank", or "HiCoach S$84.05, the bank S$50", for a refund settled by hand.
+    # "HiCoach", "The bank", or "HiCoach S$84.05, the bank S$50", for a refund settled by hand. What HiCoach refunded for the
+    # bank's enquiry is said apart: "HiCoach S$7.50, the refund for the bank's enquiry S$5".
     def who_paid(refund)
       return unless (cents = refund.hicoach_paid_cents)
-      return "The bank" if cents.zero?
-      return "HiCoach" if cents == refund.amount_cents
+      bank = Payments::Chargeback.bank_paid_cents(refund)
+      paid = { "HiCoach" => cents, "the bank" => bank, "the refund for the bank's enquiry" => refund.amount_cents - cents - bank }.select { _2.positive? }
+      return paid.keys.first.upcase_first if paid.one?
 
-      "HiCoach #{Copy.money(cents)}, the bank #{Copy.money(refund.amount_cents - cents)}"
+      paid.map { |who, part| "#{who} #{Copy.money(part)}" }.join(", ")
     end
     helper_method :who_paid
 

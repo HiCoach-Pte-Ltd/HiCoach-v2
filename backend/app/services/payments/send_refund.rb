@@ -40,8 +40,12 @@ module Payments
       end
 
       to_settle(refund, by, seen) do
-        unless hicoach_paid_cents == refund.amount_cents || Chargeback.disputes_of(refund.paid).any?(&:money_taken?)
-          raise Admin::Refused, "The bank gave nothing of this payment back, so its money can't cover any of this. Nothing was marked."
+        next if hicoach_paid_cents == refund.amount_cents || Chargeback.disputes_of(refund.paid).any?(&:money_taken?)
+
+        had = Chargeback.enquiry_paid_cents(refund)
+        raise Admin::Refused, "The bank gave nothing of this payment back, so its money can't cover any of this. Nothing was marked." if had.zero?
+        if hicoach_paid_cents < refund.amount_cents - had
+          raise Admin::Refused, "HiCoach's refund for the bank's enquiry covers only #{Copy.money(had)} of this, so #{Copy.money(refund.amount_cents - had)} was still to pay. Nothing was marked."
         end
       end
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
