@@ -132,7 +132,7 @@ module Push
 
     def unlocked_only_left_out(body)
       body = body.sub(@data["bank_account"], "bank account") if @data["bank_account"]
-      before, after = body.split(/ \S+'s reason: /, 2) if REASONED.include?(@kind)
+      before, after = body.split(/(?<=\.) [^.]+'s reason: /, 2) if REASONED.include?(@kind)
       return body unless after
 
       why = @lesson ? @lesson.cancellation&.coach_why : group_class&.cancelled_why

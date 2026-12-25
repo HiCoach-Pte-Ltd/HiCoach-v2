@@ -93,6 +93,8 @@ class Push::WordsTest < ActiveSupport::TestCase
     notice = Notification.find_by!(user: marcus, kind: "class_cancelled")
     assert_includes Words.for(notice).body, "Daniel's reason: \"Court closed\"."
     assert_match(/8:00 am\. Nobody is charged\. Ask Daniel/, Words.for_phone(notice).body)
+    notice.update_columns(body: notice.body.sub("Daniel's", "Dr Priya's"))
+    assert_match(/8:00 am\. Nobody is charged\. Ask Daniel/, Words.for_phone(Notification.find(notice.id)).body)
     group_class.reload.update_columns(cancelled_note: "Rain")
     assert_match(/8:00 am\.\z/, Words.for_phone(Notification.find(notice.id)).body)
   end

@@ -228,7 +228,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         # 8. Airwallex pays it. The next check (every 5 minutes from :04) records it, and Daniel is told.
         fake.payout_becomes(payout.airwallex_id, "PAID")
         travel_to(t("2026-12-20 10:09")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
-        told = [ "Withdrawal paid", "#{money} was paid to your DBS / POSB account ending 4321.", "/wallet" ]
+        told = [ "Withdrawal paid", "#{money} was paid to your bank account.", "/wallet" ]
         assert_equal [ told ], pushed(push, daniel.user)
         # It is watched for 3 days after it is paid, so the next check asks again and must not tell him again.
         travel_to(t("2026-12-20 10:14")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
@@ -236,7 +236,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_empty pushed(push, lisa), "Lisa was sent something about Daniel's payout"
 
         travel_to(t("2026-12-20 10:15")) do
-          assert_includes notices(daniel_headers), told.first(2) + [ "coach" ]
+          assert_includes notices(daniel_headers), [ told.first, told.second.sub("bank account", "DBS / POSB account ending 4321"), "coach" ]
           body = wallet(daniel_headers)
           assert_equal [ "paid", "Paid on Sun 20 Dec" ], body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
           assert_nil body["on_the_way"], "Daniel's wallet still says the money is on its way"
@@ -359,13 +359,13 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         # 2. Airwallex says the bank refused it. The next check records it and Daniel is told how to put it right.
         fake.payout_becomes(first.airwallex_id, "FAILED", failure_reason: BANK_SAYS)
         travel_to(t("2026-12-20 10:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
-        told = [ "Withdrawal not paid", "#{money} to your DBS / POSB account ending 4321 couldn't be paid: " \
+        told = [ "Withdrawal not paid", "#{money} to your bank account couldn't be paid: " \
                                         "check your bank account, and HiCoach will send it again.", "/wallet" ]
         assert_equal [ told ], pushed(push, daniel.user)
 
         # 3. His wallet says it failed and the money has not come back: he can't withdraw it a second time.
         travel_to(t("2026-12-20 10:10")) do
-          assert_includes notices(daniel_headers), told.first(2) + [ "coach" ]
+          assert_includes notices(daniel_headers), [ told.first, told.second.sub("bank account", "DBS / POSB account ending 4321"), "coach" ]
           body = wallet(daniel_headers)
           assert_equal [ "failed", "Couldn't be paid: check your bank account, and HiCoach will send it again" ],
                        body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
