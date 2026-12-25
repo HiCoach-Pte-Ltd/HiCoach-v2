@@ -712,6 +712,16 @@ module Copy
       "If you want it a second time, press again from #{time(again_at + 1.minute)}."
   end
 
+  # "You still have 7 h of this package. It expires on 8 Dec 2027.", or "1 h of it expires on 1 Oct." when only part of it
+  # expires first. left: Credits.package_balance.
+  def self.package_left(left, now:)
+    part = "#{duration(left.expiring_minutes)} of it" if left.expiring_minutes < left.minutes
+    "You still have #{duration(left.minutes)} of this package. #{part || 'It'} expires on #{Credits.expiry_day(left.expires_on, now)}."
+  end
+
+  # Said when they pay for it again all the same, before anything is taken (Packages::Buy::HAVE_SOME).
+  def self.package_have_some(left, now:) = "#{package_left(left, now: now)} Nothing has been taken."
+
   # "9:20 am", Singapore time.
   def self.time(time)
     time.in_time_zone.strftime("%-l:%M %P")

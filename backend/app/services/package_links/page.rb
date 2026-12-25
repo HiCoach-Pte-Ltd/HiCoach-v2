@@ -191,10 +191,23 @@ module PackageLinks
     # all of it (Packages::RenewsAgain). The same package they have already, with some of its credit left, still renews
     # once that is booked: in its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
-    def renews_too_line
+    # asking: the page asks first and says what they have itself (have_line).
+    def renews_too_line(asking: false)
       again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
-      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+      [ already_have_line || (Copy.package_left(left, now: @now) if have_some? && !asking), ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
     end
+
+    # Credit of this package they haven't booked or asked for: they are asked before they pay for another
+    # (Packages::Buy::HAVE_SOME).
+    def have_some? = !@user.nil? && state == :open && pays? && left.minutes.positive?
+    def have_line = Copy.package_have_some(left, now: @now)
+    def have_minutes = left.minutes
+    # Sent back with every press (Packages::Buy.latest_purchase); nil when nobody is signed in.
+    def latest_purchase = @user && (@latest_purchase ||= Packages::Buy.latest_purchase(@package, @user))
+    ANOTHER = "Buy another?".freeze
+    def another_button = charges? ? "Buy another for #{Copy.money(quote.due_cents)}" : "Get another"
+
+    private def left = @left ||= Credits.package_balance(@package, @user, now: @now)
 
     private def already_have_line
       return unless @user && charges?
@@ -306,6 +319,7 @@ module PackageLinks
     end
 
     def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now#{bought_words}." : payment_line
+    def another_by_card_button = paynow? ? "#{another_button} by card" : another_button
     def by_card_button = paynow? ? "Pay #{Copy.money(quote.due_cents)} by card" : buy_button
 
     # Money this login paid by PayNow that came too late, or for a link someone else had bought through by then
