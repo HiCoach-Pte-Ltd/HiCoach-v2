@@ -140,6 +140,7 @@ class GroupClasses::ChangeTermsTest < ActiveSupport::TestCase
     assert_equal [ kallang, kallang, bishan, kallang ], places
     assert_equal [ "The change from Wed 30 Dec we told you about is off.", "Nothing changes: the price and the place stay as they are.", "But #{kept}" ], lines
     assert_equal "Clinic with Daniel: the change is off", Emails::Urgent.message(told.last).subject
+    assert_no_match(/doesn't suit you/, Emails::Urgent.message(told.last).lines.join(" "), "nothing changes")
     page = ->(week) { GroupClasses::Page.new(week.reload, users(:lisa), now: later).change_line }
     assert_equal "This place is for Wed 30 Dec only: it is the one it had when money was held for it. On other Wednesdays the class is at #{kallang}.", page.(third)
     assert_equal kept.upcase_first, page.(@series.group_classes.order(:starts_at).last)

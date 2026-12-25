@@ -171,9 +171,9 @@ module Emails
 
     # A weekly class has another price or place from a date (GroupClasses::ChangeTerms).
     def terms_changed
-      leave = "If that doesn't suit you, you can cancel the entire series on the class's page. Only a class you cancel after free cancellation has ended is still paid for."
+      leave = [ "If that doesn't suit you, you can cancel the entire series on the class's page. Only a class you cancel after free cancellation has ended is still paid for." ] unless @data["called_off"]
       new = @data["called_off"] ? ": the change is off" : @data["next_on"] ? " changes" : " has changed"
-      Message.new(subject: "#{title}#{new}", lines: [ *@data.fetch("lines"), leave ],
+      Message.new(subject: "#{title}#{new}", lines: [ *@data.fetch("lines"), *leave ],
                   button: "See the class", url: WebAddress.url("g/#{@class.shared_code}"))
     end
 
