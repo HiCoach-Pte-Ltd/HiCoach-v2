@@ -2,7 +2,7 @@ module Payments
   # Cards that don't transfer (spec, "Cards that don't transfer", Decided): a student moved from the old
   # app whose card didn't move, or who has no Airwallex customer at all (Joshua, 21 Dec 2026), has no
   # card when a lesson's hold falls due. However long after the move that is (Joshua, M133; it was 2 weeks), and the same
-  # for somebody who joined here and has no card left (M133's second part, waits for Joshua), whose lesson is cancelled
+  # for somebody who joined here and has no card left (Joshua, M133's second part), whose lesson is cancelled
   # without one just as well:
   #
   # - The lesson isn't cancelled at once: CardHoldsJob already waits for the hold's deadline when there
