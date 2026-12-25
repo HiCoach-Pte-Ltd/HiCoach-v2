@@ -310,9 +310,7 @@ void main() {
     expect(find.text(r'Weather: S$1,257'), findsOneWidget);
     expect(find.text(r'All reasons: S$2,003'), findsOneWidget);
     // Why paid time counts as lost, only under the reason it is about.
-    final why = find.text(
-      'This time counts even when the lesson is paid for.',
-    );
+    final why = find.text('This time counts even when the lesson is paid for.');
     expect(why, findsOneWidget);
     expect(paleFills(t, find.byType(LostCard)), isEmpty);
 
