@@ -46,7 +46,7 @@ class FamilyTest < ActiveSupport::TestCase
     cost = -> { told.order(:created_at).last.data["cost_line"] }
     dec_19.update!(rate_cents: 8000, reserved_credit_minutes: 0)
     Lessons::CancelByStudent.new(tom, dec_19, scope: "this_lesson", now: now).call
-    assert_nil cost.call, "a week before, it is free"
+    assert_equal "Nothing is charged.", cost.call, "a week before, it is free"
 
     today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
     Lessons::CancelByStudent.new(tom, today, scope: "this_lesson", now: now, note: "Fever").call
@@ -55,6 +55,35 @@ class FamilyTest < ActiveSupport::TestCase
     assert_match(/\ATom cancelled Chloe's lesson on Sat 12 Dec, 11:00 am. It was less than 24 hours before the lesson, so you pay S\$80 and get no credit.\z/,
                  Push::Words.for(told.order(:created_at).last).body)
     assert_not Notification.find_by!(user: daniel, kind: "lesson_cancelled_by_student", lesson: today).data.key?("cost_line")
+  end
+
+  test "a free cancellation by the other parent says what becomes of the money held and of the credit" do
+    said = -> { Push::Words.for(told.order(:created_at).last).body }
+    dec_19.credit_uses.delete_all
+    dec_19.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    CardPayment.create!(lesson: dec_19, payer: lisa, payment_card: give_card(lisa), amount_cents: 8000, status: "held", held_at: now, intent_id: "int_free")
+    Lessons::CancelByStudent.new(tom, dec_19, scope: "this_lesson", now: now).call
+    assert_equal "Tom cancelled Chloe's lesson on Sat 19 Dec, 11:00 am. Nothing is charged. The S$80 held on your card is let go.", said.call
+
+    CreditBatch.where(payer: lisa).delete_all
+    give_credit(lisa, 60, expires_on: Date.new(2027, 3, 31))
+    paid = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-20 16:00"), ends_at: t("2026-12-20 17:00")).reload
+    Lessons::CancelByStudent.new(tom, paid, scope: "this_lesson", now: now).call
+    assert_equal "Tom cancelled Chloe's lesson on Sun 20 Dec, 4:00 pm. Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Mar 2027.", said.call
+  end
+
+  test "several free lessons cancelled at once say it once, and not when one of them has more to say" do
+    lessons = [ today, dec_19 ] # and the week after, with 1 h of credit
+    lessons.each { |lesson| lesson.credit_uses.delete_all }
+    today.update!(starts_at: t("2026-12-18 11:00"), ends_at: t("2026-12-18 12:00"), rate_cents: 8000, reserved_credit_minutes: 60)
+    dec_19.update!(rate_cents: 8000, reserved_credit_minutes: 30)
+    line = -> { Student::CancelPage.new(today.reload, scope: "all_later", now: now, user: lisa).told_free_line }
+    assert_equal "Nothing is charged. Your 2 h 30 min of credit comes back.", line.call
+    dec_19.update!(paid_in_old_app: true)
+    assert_nil line.call
+    dec_19.update!(paid_in_old_app: false)
+    Lessons::CancelByStudent.new(tom, today, scope: "all_later", now: now).call
+    assert_equal "Tom cancelled Chloe's weekly lessons from Fri 18 Dec on. Nothing is charged. Your 2 h 30 min of credit comes back.", Push::Words.for(told.sole).body
   end
 
   test "two late lessons cancelled at once are named one by one: what is charged, and what a promo code paid for in full" do
