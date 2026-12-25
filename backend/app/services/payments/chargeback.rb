@@ -808,8 +808,8 @@ module Payments
       [ self.class.to_stand_in_for(payment), since, cents ].min.clamp(0..)
     end
 
-    # shortcut: opened_at is when HiCoach first heard of the enquiry, so a refund made before that isn't found; ask Airwallex for
-    # the enquiry's own time if that ever happens.
+    # Since the enquiry came by Airwallex's own time (@made_at, whole seconds, as the refunds' times are): HiCoach can hear of
+    # it later, when staff have refunded it already. When Airwallex doesn't say, since HiCoach heard of it (opened_at).
     def from_web_app(made, dispute)
       payment = dispute.card_payment
       # Until it is known whether that one went through, nobody knows if another stands in for it.
@@ -817,7 +817,8 @@ module Payments
 
       known = payment.card_refunds.pluck(:request_id, :airwallex_id, :earlier_ids).flatten.compact + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten +
               said_who_pays(payment)
-      found = made.select { _1.made_at && _1.made_at >= dispute.opened_at && !known.include?(_1.request_id) && !known.include?(_1.refund.id) }
+      since = [ @made_at&.floor, dispute.opened_at ].compact.min
+      found = made.select { _1.made_at && _1.made_at >= since && !known.include?(_1.request_id) && !known.include?(_1.refund.id) }
       done = found.select { _1.refund.status == "done" }
       done.presence || raise(Admin::Refused, why_not_recorded(found, dispute))
     end
@@ -887,6 +888,7 @@ module Payments
 
     # paid: the CardPayment, the PackagePurchase or the ClassMonth the dispute is of.
     def record(found, paid)
+      @made_at = found.made_at
       dispute = CardDispute.find_or_initialize_by(airwallex_id: found.id)
       accepted = dispute.enquiry_accepted? || (found.stage == "RFI" && found.status == "ACCEPTED")
       before = dispute.new_record? && paid.is_a?(CardPayment) ? CardDispute.where(card_payment: paid).select(&:money_taken?).map(&:airwallex_id) : dispute.taken_before_ids
