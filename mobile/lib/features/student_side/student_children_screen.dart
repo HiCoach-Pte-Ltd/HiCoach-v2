@@ -232,8 +232,10 @@ LinkDropdown<int?> _yearList({
   required List<int> years,
   required int? value,
   required ValueChanged<int?> onChanged,
+  String? childName,
 }) => LinkDropdown<int?>(
   label: words.birthYear,
+  saidLabel: childName == null ? null : '${words.birthYear}, $childName',
   value: value,
   items: {null: words.yearPrompt, for (final year in years) year: '$year'},
   onChanged: onChanged,
@@ -358,6 +360,7 @@ class _ChildCardState extends State<_ChildCard> {
                 years: child.years,
                 value: _year,
                 onChanged: (year) => _year = year,
+                childName: child.name,
               ),
             ),
           ],

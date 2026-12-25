@@ -104,7 +104,7 @@ also has to start the job each time.
 | 9. The reviewers | Joshua | `bash live.sh reviewers` | 5 s | "The reviewers' sign-ins are ready" | |
 | 9. Open v2 | Joshua | Admin panel, **Close HiCoach**, "Open HiCoach" | 1 minute, once 10 minutes with the jobs on looked right | "HiCoach is open." | A wrong amount, email or cancelled lesson |
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | The clicks, and Apple's privacy answers with them: `joshua-steps.md`, O, item 10 | Anything looks wrong. There is no way back after this |
-| 9c. The old app asks for the update. **Waits for the answer to Q76** | Whoever runs v1, when Joshua says so | "The old app asks for the update", below | Not known | A phone with the old app says that it needs an update | A store doesn't show 2.0.0 on a phone yet. Wait |
+| 9c. The old app asks for the update. **Waits for the answer to Q76** | Whoever runs v1, when Joshua says so | "The old app asks for the update", below | Not known | A phone with the old app says that it needs an update | A store doesn't show 2.0.1 on a phone yet. Wait |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked, the version typed | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
 | 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
 | After "Go", or after a no-go: Claude's key at Amazon off | Joshua | Once Claude says that nothing temporary is left there: `joshua-steps.md`, H, step 4 | 2 minutes | "Inactive" beside the key | |
@@ -160,10 +160,14 @@ and `v1:check` fails while v1 still owes a refund.
 7. **Coaches with no name.** Their page and its address on hicoach.app would be made from the start of their email.
    `v1:check` counts them and prints their v1 coach ids ("coaches moved without a name"): give each a name in v1. It
    also counts everyone else without a name. They need nothing: they read "New student" until they give one in v2.
-8. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
+8. **Packages that don't move.** The import's report counts them under `lesson_packages`, "left out". It gives numbers and no names. If it
+   says `hours_outside_2_to_100` or `discount_not_a_whole_percent`, ask Claude which coaches they are, and write to them: "Your package of
+   [hours] with [discount]% off didn't move to the new HiCoach. Packages here have 2 to 100 hours and a discount in whole percents. Please
+   make a new one under Packages."
+9. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
-8. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the
+10. **The names of v1's columns for the coaches' experience texts.** They are a guess: no file here names them. Do this on the
    rehearsal, at least a week before the night. Load a fresh copy and run the dry run (`docs/deploy/rehearsal.md`).
    - A wrong guess stops the whole import, in the dry run and in the real one, and nothing is written. It says: "The v1 import
      stopped and nothing was written. v1's table experiences isn't as expected: not found: ... It has: ...". Send Claude that
@@ -273,7 +277,7 @@ left, the biggest unknown first. The clicks are in `joshua-steps.md` under the l
 | 5 | **Opening the old app again** after it was stopped | Joshua names the evening (he said yes on 24 Dec, Q35; S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
 | 6 | **Stopping the old app**: the last charges, the last payout, its timed jobs | Whoever runs v1 | Can't be tried without doing it. It is timed on the night | Stop at step 1 and open the old app again. Nothing has moved yet |
 | 7 | **One real card, held, cancelled, then charged** | Joshua, and a coach who helps (S, row 6) | Before the night, once the real Airwallex account is approved and it has said yes in writing (J) | No go. Without cards nobody can pay for a lesson |
-| 8 | **One real payout** | The same two (S, row 7), once Airwallex has said yes in writing (J) | Before the first Sunday after the night | Coaches' money stays in HiCoach's account at Airwallex, and shows in their wallet. Approve no payout, tell the coaches, and ask Airwallex |
+| 8 | **One real payout** | The same two (S, row 7), once Airwallex has said yes in writing (J) | On a Sunday before the night, never on it (Q36) | Coaches' money stays in HiCoach's account at Airwallex, and shows in their wallet. Approve no payout, tell the coaches, and ask Airwallex |
 | 9 | **Emails, and pushes to real phones**, from the live server | Joshua, with the test build (A) | Before the night: people who sign in with a moved account need the code from an email | No go without emails. Without pushes the night can go on: the notices are in the app, and the urgent ones go by email |
 | 10 | **A moved Google or Apple account signing in** | One real person who has one, on the night (step 9), once the jobs are on: the code comes by email, and none goes out before. HiCoach is still closed then, so their email has to be under "Let these people in" (step 5) | Step 9 of the night, before the release | "Forgot password?" doesn't help them: such an account has no password. If it is one person, Claude looks at that account. If nobody can sign in that way, it is a no-go |
 | 11 | **The new app put over the old one on a phone**: whether it opens, and asks to sign in again | Joshua, on a phone that still has the old app (A, "The try over the old app") | With the first test build, and before the store release (O) | Don't release. People can use hicoach.app in a browser meanwhile |
@@ -487,7 +491,7 @@ and `live.md`, "The night", has each one to paste.
    (`docs/requirements.md`, "Cutover plan", 3). Without it the old app doesn't tell anybody to update, and its server is off. v2's own page **App versions** can't do it: it
    reaches only v2.
    - **Who:** whoever runs v1. The setting belongs to the old app, in Firebase Remote Config. Its name and its clicks go here once they have answered.
-   - **When:** once both stores show 2.0.0 on a phone. Before that a store would still offer the old app.
+   - **When:** once both stores show 2.0.1 on a phone. Before that a store would still offer the old app.
    - **What you should see:** a phone that still has the old app says "Update required" when it is opened again. How long that takes: not known yet.
    - **To undo it:** the old value again. Write it on paper before the night.
 
@@ -780,7 +784,7 @@ Not tried: what Airwallex really answers for a refused card, and a real Google o
 | 9:43 am, on the first three mornings | "Airwallex and HiCoach differ" names your own test payments, refunds and payouts of the night and the two days before it: emptying v2 made HiCoach forget them | Compare it with the list of your tests. Anything that isn't on it goes to Claude |
 | From 10 am on the first day | Nothing to staff. People whose moved credit ends within 14 days get their notice, and one email if the notice didn't reach a phone | Nothing |
 
-They go to hello@hicoach.app, or to the address in `REPORTS_EMAIL` (`live.md`, "Every setting and key"). Somebody has to read it from the first morning.
+The one of 8:39 am goes to hello@hicoach.app, or to the address in `REPORTS_EMAIL` (`live.md`, "Every setting and key"). The one of 9:43 am comes as "HiCoach: something failed", to the people named for the alerts (`live.md`, "Watching it"). Somebody has to read both from the first morning.
 
 ## The first eight days
 

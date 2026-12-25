@@ -192,6 +192,7 @@ class HomeStudents {
             TopStudent(
               name: _string(s, 'name'),
               earnedCents: _cents(s, 'earned_cents'),
+              note: s.containsKey('note') ? _optString(s, 'note') : null,
             )
           else
             throw FormatException('a student must be an object, got $s'),
@@ -210,10 +211,13 @@ class HomeStudents {
 /// One student in the ranking, with what the coach earned from their lessons
 /// this month, after HiCoach's fee.
 class TopStudent {
-  const TopStudent({required this.name, required this.earnedCents});
+  const TopStudent({required this.name, required this.earnedCents, this.note});
 
   final String name;
   final int earnedCents;
+
+  /// "Last lesson Sat 5 Dec", only when another in the ranking has the name.
+  final String? note;
 }
 
 // Strict readers: a missing key or a wrong type is a FormatException.

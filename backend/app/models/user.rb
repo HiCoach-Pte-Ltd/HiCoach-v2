@@ -18,6 +18,10 @@ class User < ApplicationRecord
   # and Devise never matches a NULL password, not even an empty one).
   devise :database_authenticatable, :jwt_authenticatable, jwt_revocation_strategy: self
 
+  # The code in the link that stops reminder emails (Emails.stop_url): it works while the login keeps the address it was
+  # sent to. The address itself isn't readable in it.
+  generates_token_for(Emails::STOP_PURPOSE) { Digest::SHA256.hexdigest(email.downcase) }
+
   has_one :coach_profile, dependent: :destroy
   has_many :guardian_links, foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy
   has_many :learners, dependent: :nullify
@@ -30,6 +34,7 @@ class User < ApplicationRecord
   has_many :reviews, foreign_key: :author_id, inverse_of: :author, dependent: :delete_all
   # The coaches the login keeps in "Your favourites".
   has_many :favourites, dependent: :delete_all
+  has_many :route_request_shares, dependent: :delete_all
   # The record of who switched the account off and on is never deleted with it: deleting the user is refused.
   has_many :account_switches, dependent: :restrict_with_exception
 

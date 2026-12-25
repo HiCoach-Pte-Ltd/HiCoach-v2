@@ -24,6 +24,8 @@ Rails.application.config.filter_parameters += [
   # What people write: a lesson's title ("Chloe's backhand"), chat messages, notes (a coach's private one too),
   # reviews, and why they cancel or report.
   /\Atitle\z/, /\Atext\z/, /note/, /\Awords\z/, /\Areason\z/, /\Adetail\z/,
+  # What staff write: a decision about a disagreement, and whose emails are let in while HiCoach is closed (Paused).
+  /\Adecision\z/, /\Alet_in\z/,
   # The times an iPhone says its person is busy (PhoneCalendars): only times are taken, and none is logged.
   /\Aspans\z/,
   # The events of an iPhone's HiCoach calendar (PhoneCalendars.sync): their titles, places and notes.

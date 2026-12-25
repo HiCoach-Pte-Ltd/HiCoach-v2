@@ -247,7 +247,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
                    Student::LessonPage.new(booked, sarah, now: day_before + 13.hours).intro
       assert_equal "The lesson was cancelled because the payment couldn't be approved while HiCoach was closed.",
                    Coach::LessonDetails.new(booked.coach_profile, booked, now: day_before + 13.hours).call.dig(:payment, :note)
-      assert_equal "The payment couldn't be approved while HiCoach was closed", Student::PaymentLine.new(booked, sarah).short
+      assert_equal "Cancelled. The payment couldn't be approved while HiCoach was closed", Student::PaymentLine.new(booked, sarah).short
       assert_equal "the money couldn't be held on the card: the payment couldn't be approved while HiCoach was closed",
                    Admin::Reasons.cancelled("failed_hold", booked.cancellation.detail)
     end

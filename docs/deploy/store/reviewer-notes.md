@@ -38,14 +38,14 @@ Before you paste:
 **Notes** (3,899 characters; the most is 4,000 from memory, not checked)
 
 ```text
-HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.0 is a full rebuild of the app.
+HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.1 is a full rebuild of the app.
 
 TWO SIGN-INS (tap "Sign in with email")
 Student: the user name and password above.
 Coach: coach@app-review.example, password [the coach's password]
 Both hold made-up people, lessons and phone numbers.
 
-WHAT IS NEW IN 2.0.0
+WHAT IS NEW IN 2.0.1
 Student side:
 - Home shows the next lesson and, further down, "Your coach". Tap Book there to see the coach's open times.
 - Lessons: open a lesson to ask to move it or to cancel it. The cost of a late cancellation is shown first.

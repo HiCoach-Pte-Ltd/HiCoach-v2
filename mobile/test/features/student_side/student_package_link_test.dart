@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/read_aloud.dart';
 import '../home/large_text_test.dart' show testAt;
 import '../links/links_test.dart' show FakeSharing, field, typeIn;
 import '../places/place_field_test.dart' show pause;
@@ -287,6 +288,8 @@ void main() {
       });
       expect(find.words(_notice), findsOneWidget);
       expect(find.text('Your package is bought'), findsOneWidget);
+      // And told: the button pressed is gone.
+      expect(readAloud(t), contains('(told) Your package is bought, heading'));
       expect(_pay, findsNothing);
       expect(_at(app), Routes.studentPackageLink(_code));
       // Back on each, it reads again.
@@ -987,7 +990,12 @@ void main() {
     await _open(t, _app());
     expect(
       t.getSemantics(find.text('10 hours of tennis')),
-      matchesSemantics(label: '10 hours of tennis', isHeader: true),
+      matchesSemantics(
+        label: '10 hours of tennis',
+        isHeader: true,
+        namesRoute: true,
+        isLiveRegion: true,
+      ),
     );
     // The words and the tick are one node.
     expect(
