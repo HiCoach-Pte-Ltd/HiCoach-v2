@@ -28,4 +28,15 @@ class CodeMailer < ApplicationMailer
     @hi = Copy.hi(name)
     mail(to: email, subject: "A parent took over your HiCoach account")
   end
+
+  private
+
+  # Only a parent's own code (Identity::ParentTakesOver) also goes to the address of an account that staff joined to one
+  # still in use (Admin::OldAccounts): the parent typed it while signed in to the child's account, and the code shows it
+  # is theirs. Never to one that was closed or switched off by itself.
+  def to_shut_account?
+    return super unless message.subject == EmailCodes::PURPOSES.dig("parent_email", :subject)
+
+    super && Identity::Access.shut.where(email: message.to).where.not(switched_off_at: nil, id: AccountJoin.pointing.select(:second_id)).exists?
+  end
 end
