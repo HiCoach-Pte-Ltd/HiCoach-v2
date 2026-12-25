@@ -71,8 +71,11 @@ module Identity
       raise PasswordReset::Refused.new("invalid_code", EmailCodes::WRONG) unless EmailCodes.redeem(email, code.to_s, purpose: PURPOSE)
 
       was = nil
-      notice = user.with_lock do
-        next unless user.parent_needed
+      notice = User.transaction do
+        # A "Forgot password?" code sent before is the student's, also when the address stays. Before the login is
+        # locked, as PasswordReset.finish takes the two: the other way round each could wait for the other.
+        EmailCode.where(email: EmailCodes.normal(user.email)).delete_all
+        next unless user.lock!.parent_needed
         raise Requests::Refused.new("email_taken", TAKEN) if Access.found.where.not(id: user.id).exists?(email: email)
 
         was = { email: user.email, name: user.name_needed ? LessonLinks::Create::NEW_STUDENT : user.name, sample: Emails.sample?(user) }
@@ -81,8 +84,6 @@ module Identity
                                inactive_told_at: nil,
                                # The student stopped the reminder emails, not the parent.
                                reminder_emails_stopped_at: nil)
-        # A "Forgot password?" code sent before is the student's, also when the address stays.
-        EmailCode.where(email: EmailCodes.normal(was[:email])).delete_all
         SecurityEvent.create!(user: user, kind: "password_changed", way: "parent", place: place)
         if (child = Learner.find_by(user: user))
           child.update!(user: nil)
