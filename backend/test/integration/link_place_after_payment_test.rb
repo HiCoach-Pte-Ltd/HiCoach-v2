@@ -719,7 +719,7 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
         accept
         reads = ->(user) { Student::LessonPage.new(lesson, user, now: now).intro }
         assert reads.(sarah).end_with?("S$#{sum} was already taken from your card. It pays for this lesson, and nothing more is taken. You book the court."), reads.(sarah)
-        assert reads.(users(:priya)).end_with?("S$#{sum} was already taken from Sarah's card. It pays for this lesson, and nothing more is taken. You book the court."), reads.(users(:priya))
+        assert reads.(users(:priya)).end_with?("S$#{sum} was already taken from Sarah's card. It pays for this lesson, and nothing more is taken."), reads.(users(:priya))
         finish
         assert_equal [ "S$#{sum} charged to your card", "S$#{sum} charged to Sarah's card" ], [ sarah, users(:priya) ].map { Student::PaymentLine.new(lesson, _1).call }
         assert_empty left_over
