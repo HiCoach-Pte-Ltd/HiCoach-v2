@@ -323,4 +323,124 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
       assert_match(/: it is now at Kallang Tennis Centre · Court 3\.\z/, Push::Words.for(notice).body)
     end
   end
+
+  # Sat 12 Dec, 8:45 am. The lesson of Wed 16 Dec, 10 am goes to that evening, 8 pm: its card had to be there on Fri at 8 pm.
+  TONIGHT = "2026-12-12 20:00"
+  ANYWAY = "For this new time that had to be put right by Fri 11 Dec, 8:00 pm, so HiCoach cancels the lesson at its next check of the cards, normally within 5 minutes. " \
+           "Ask Lisa to %s first, or pick a later time. To change it anyway, press 'Change the lesson' again."
+
+  # Staff are asked, nothing has changed, and what they read is true: pressed again, the next run cancels the lesson.
+  def assert_asked_first(problem, first)
+    asked = assert_raises(Admin::ChangeLesson::TooLate) { change(one_off, starts_at: t(TONIGHT)) }
+    assert_equal "Nothing is changed yet. #{problem} #{format(ANYWAY, first)}", asked.message
+    assert_equal [ t("2026-12-16 10:00"), 0 ], [ one_off.reload.starts_at, one_off.times_rescheduled ]
+    assert_not LessonChange.exists?
+    assert_not Notification.exists?(kind: "lesson_changed_by_hicoach")
+
+    assert_raises(Admin::ChangeLesson::TooLate, "another time is asked about again") { change(one_off, starts_at: t("2026-12-12 20:30"), known: asked.known) }
+    change(one_off, starts_at: t(TONIGHT), known: asked.known)
+    hold_cards
+    assert_equal [ t(TONIGHT), "cancelled", "failed_hold" ], [ one_off.reload.starts_at, one_off.status, one_off.cancellation.reason ]
+  end
+
+  def hold_cards(at = "2026-12-12 08:50") = travel_to(t(at)) { CardHoldsJob.perform_now }
+
+  # Changed at the first press, and the next run leaves it booked.
+  def assert_not_asked
+    change(one_off, starts_at: t(TONIGHT))
+    hold_cards
+    assert_equal [ t(TONIGHT), "confirmed" ], [ one_off.reload.starts_at, one_off.status ]
+  end
+
+  test "moved to a time the card had to be there for, with no card: staff read first that it is cancelled" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    with_payments { assert_asked_first("Lisa Moh has no card that works, and S$80 of this lesson is paid by card.", "add a card") }
+  end
+
+  test "the same when credit pays for the lesson and the card only for the distance" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    give_credit(lisa, 60)
+    one_off.update!(surcharge_cents: 3000, surcharge_km: 5)
+    with_payments { assert_asked_first("Lisa Moh has no card that works, and S$30 of this lesson is paid by card.", "add a card") }
+  end
+
+  test "the same when the bank still waits for whoever pays to approve it" do
+    give_card(lisa)
+    one_off
+    with_payments do |bank|
+      bank.needs_action = true
+      hold_cards("2026-12-11 08:00")
+      assert_equal "needs_action", one_off.card_payments.sole.status
+      assert_asked_first("Lisa Moh still has to approve the S$80 for this lesson with their bank.", "approve it")
+    end
+  end
+
+  test "the same when a card from the old app was declined for it" do
+    card = give_card(lisa)
+    V1Import.create!(v1_table: "payment_methods", v1_id: SecureRandom.uuid, v2_table: "payment_cards", v2_id: card.id, created_at: t("2026-12-10 08:00"))
+    one_off
+    with_payments do |bank|
+      bank.decline_with = "insufficient_funds"
+      hold_cards("2026-12-12 08:00")
+      assert_equal [ "confirmed", "failed" ], [ one_off.reload.status, one_off.card_payments.sole.status ]
+      assert_asked_first("Lisa Moh's card was declined for the S$80 this lesson costs it.", "add another card")
+    end
+  end
+
+  test "the same for this and later lessons, when the first of them comes that soon" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    week = lessons(:chloe_dec_19).tap { _1.update!(reserved_credit_minutes: 0) }
+    with_payments do
+      move = { scope: "all_later", starts_at: t("2026-12-14 20:00"), now: "2026-12-14 08:45" }
+      asked = assert_raises(Admin::ChangeLesson::TooLate) { change(week, **move) }
+      assert_equal t("2026-12-19 11:00"), week.reload.starts_at
+      assert_equal "active", series.reload.status
+
+      change(week, **move, known: asked.known)
+      hold_cards("2026-12-14 08:50")
+      assert_equal [ t("2026-12-14 20:00"), "cancelled" ], [ week.reload.starts_at, week.status ]
+    end
+  end
+
+  test "nobody is asked when the lesson stays: a card that works, or money held already" do
+    give_card(lisa)
+    with_payments do
+      assert_not_asked
+      assert one_off.card_payments.sole.held?
+      change(one_off, starts_at: t("2026-12-12 21:00"))
+      assert_equal t("2026-12-12 21:00"), one_off.reload.starts_at
+    end
+  end
+
+  test "nor when credit pays for all of it, or there is time to add a card" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    with_payments do
+      change(one_off, starts_at: t("2026-12-14 10:00"))
+      assert_equal t("2026-12-14 10:00"), one_off.reload.starts_at, "until Sun 13 Dec, 10 am"
+      give_credit(lisa, 60)
+      assert_not_asked
+    end
+  end
+
+  test "nor a lesson that is taught and owed because staff made it longer" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    give_credit(lisa, 60)
+    with_payments do
+      assert_equal 0, Lessons::Payment.new(one_off.reload, now: t(NOW)).card_cents
+      change(one_off, minutes: 90, starts_at: t(TONIGHT))
+      hold_cards
+      assert_equal [ "confirmed", 4000 ], [ one_off.reload.status, Lessons::Payment.new(one_off, now: t(NOW)).card_cents ]
+    end
+  end
+
+  test "nor a week of a weekly lesson that goes out as a link" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    series.update!(coach_confirmed_at: t("2026-12-01 09:00"))
+    with_payments do
+      week = lessons(:chloe_dec_19).tap { _1.update!(reserved_credit_minutes: 0) }
+      change(week, starts_at: t(TONIGHT))
+      hold_cards
+      assert_equal [ t(TONIGHT), "waiting_for_student" ], [ week.reload.starts_at, week.status ]
+    end
+  end
 end
