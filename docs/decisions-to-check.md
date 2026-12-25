@@ -3886,12 +3886,14 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S659. An answered request** (#2050). Answering it marks its own notice as read, and no other.
 - **S660. "Weather cancellation"** (#2051). From 2 hours before the start it opens the cancel sheet at once, with Weather chosen.
 - **S661. A lesson without a place** (#2052) says "No place agreed yet".
-- **S662. First names on a locked phone** (#2056). Six notices to the coach, the reminder of what waits and the rain notice still said a whole name. They say "Priya" now, and "Priya Lim" only when two of the coach's people are called Priya.
-- **S663. The day in the title, and dates to act by early** (#2065). "Lesson on Tue 15 Dec not booked", "Lesson stays on Sat 19 Dec". "Pay it by Tue 5 Jan" comes early enough that an iPhone shows it whole. The email that a coach asked to move a
-  lesson has the button "Answer Daniel". Two packages paid back alike are said once.
-- **S664. A sport that moves to another one** (#2060). The Sports page, the page that compares a coach's two listings and the coach's page say that packages and unused credit move along. They always did. Lessons links to "Not paid in the old app" while there is a lesson on it.
+- **S662. A withdrawal that couldn't be paid stays in the list** (#2061). When a refund or a bank's dispute used up all of it, it was gone from the coach's list. It stays now with S$0 and says "Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back". No sum changes.
+- **S663. The coach is told whenever HiCoach pays them** (#2062), also when staff pay for a student whose account is switched off or closed, and after too much was given back. Once, on the phone and in the app's list, not by email.
+- **S664. What moves with a sport** (#2060). The admin panel's Sports pages and the coach's page say that packages and unused credit move too. Lessons has a link to the lessons not paid in the old app, while there are any.
 - **S665. A package that renews while booking** (#2063). Priya has 7 h 45 min left and asks for four lessons of 2 hours. The page now ends: "S$720 is then taken from your card. The new credit then pays for the other 15 min, in place of your card." No amount changes.
 - **S666. Rain stopped the lesson** (#2064). The coach, who says yes or no to the report, also reads "Your earnings for this lesson don't change." A student whose credit pays reads "The lesson's credit is still used, and the time not played comes back as credit", not "charged".
+- **S667. First names on a locked phone** (#2056). Six notices to the coach, the reminder of what waits and the rain notice still said a whole name. They say "Priya" now, and "Priya Lim" only when two of the coach's people are called Priya.
+- **S668. The day in the title, and dates to act by early** (#2065). "Lesson on Tue 15 Dec not booked", "Lesson stays on Sat 19 Dec". "Pay it by Tue 5 Jan" comes early enough that an iPhone shows it whole. The email that a coach asked to move a
+  lesson has the button "Answer Daniel". Two packages paid back alike are said once.
 
 ### Seen on 24 Dec, and left for now
 
