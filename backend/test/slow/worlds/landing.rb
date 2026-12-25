@@ -7,6 +7,8 @@
 #   accepted by the one who paid or by somebody else (M242).
 # - Another card saved in the very moment the old one is asked, for a renewal or a lesson (M243).
 # - A bank's enquiry about a payment that HiCoach still holds a part of, refunded by staff and recorded (M250).
+# - Half a lesson paid by credit, and by card with a distance charge the lesson no longer has: that charge goes back when the
+#   coach doesn't come, or its refund fails, and the lesson is charged after all once the credit is elsewhere (#1947).
 module Landing
   CENTS_FOR = { "ChIJkallang01" => 3000, "ChIJfarrer02" => 4000, "ChIJkallang03" => 0 }.freeze
 
@@ -39,7 +41,7 @@ module Landing
 
   def build_world(...)
     super
-    @swaps, @no_card = [], []
+    @swaps, @no_card, @away = [], [], []
     @bank.as_card_is_asked = ->(intent, customer) { card_replaced(intent, customer) }
   end
 
@@ -53,6 +55,8 @@ module Landing
     try(:early_trip) if chance(0.05)
     try(:late_after_early) if chance(0.5)
     try(:enquiry_on_held) if chance(0.4)
+    try(:away_while_paying) if @away.size < 12 && chance(0.4)
+    try(:after_away)
     try(:contest_lost_answer) if chance(0.5)
     try(:hour_that_came_back) if chance(0.3)
     try(:class_paid_early) if ENV["EARLY"]
@@ -301,6 +305,79 @@ module Landing
     @met["enquiry about #{d[:amount] <= held ? 'no more than' : 'more than'} what HiCoach still held"] += 1
     note("staff refund #{d[:amount]} of #{p.intent_id} at Airwallex, of which HiCoach still held #{held}")
     CardDispute.where(airwallex_id: d[:id]).each { record_refund(_1) } if chance(0.6)
+  end
+
+  # --- #1947: the place changes to one without a distance charge while half of the lesson is being paid ---------------
+
+  def do_away_while_paying
+    l = someone(recent(24 * 13).where(coach_profile_id: live_coaches.select { _1.surcharge_tiers.present? }.map(&:id))) or return
+    s, coach = payer_of(l), coach_of(l)
+    return if @gone[s.id] || UnpaidCharge.owing.where(payer: s).exists? || Lesson.where(payer: s, coach_profile: coach, status: Lesson::OPEN_STATUSES).exists? ||
+              Credits.open_batches(payer_id: s.id, coach_profile_id: coach.id, sport_id: l.sport_id, now: now).any?
+    at = free_time(coach, 60, from: 26.hours, days: 3) or return
+    add_card(s) unless card?(s)
+    return unless call(:post, coach_user(coach), "coach/lessons/#{l.id}/waiver", { minutes: 30 }).ok?
+
+    a = coach_sends(coach, s, at, 60, l.sport_id, place(pick(%w[ChIJkallang01 ChIJfarrer02])), "AWAY WHILE PAYING") or return
+    fine(s)
+    @bank.asks[customer(s)] = true
+    setup = call(:post, s, "student/payments/lessons/#{a.id}/setup")
+    return unless setup.ok? && setup["session"]
+
+    intent = setup["session"]["intent_id"]
+    call(:put, coach_user(coach), "coach/lessons/#{a.id}", place("ChIJkallang03").merge(scope: "this_lesson", shown: {}), note: "MOVED")
+    @bank.approve(intent, at_once: true)
+    call(:post, s, "student/payments/lessons/#{a.id}", { intent_id: intent })
+    drain
+    fine(s)
+    accept(s, LessonLink.find_by!(lesson_id: a.id).display_code)
+    a.reload
+    @met["away while paying: #{a.status}, distance #{a.surcharge_cents}, #{a.reserved_credit_minutes} min by credit"] += 1
+    @away << a.id if a.status == "confirmed" && a.surcharge_cents.zero?
+  end
+
+  # One step for each in every tick: the coach doesn't come, the credit goes elsewhere, the refund fails, the coach contests, staff decide.
+  def do_after_away
+    @away.dup.each do |id|
+      l = Lesson.includes(:cancellation, :disagreement, :card_payments).find(id)
+      s, coach = payer_of(l), coach_of(l)
+      next @away.delete(id) if @gone[s.id] || @gone[coach.user_id] || l.status == "completed" || now > l.ends_at + 40.hours
+
+      if l.status == "confirmed"
+        next unless now.between?(l.starts_at, l.ends_at - 1.second)
+
+        a = call(:post, s, "student/lessons/#{id}/no_show", {}, note: "AWAY")
+        call(:post, coach_user(coach), "coach/lessons/#{id}/no_show_report/agree") if a.ok?
+      elsif l.status == "cancelled" && l.cancellation&.reason == "coach_no_show"
+        next contest_away(l, s, coach) if l.disagreement.nil?
+
+        refund = l.card_payments.filter_map { _1.left_over_payment&.card_refund }.first
+        done = staff("decide charged, the place changed as it was paid") { Disagreements::Decide.new(l.disagreement, choice: "charged", decision: "The coach was there.", by: @staff, now: now).call; true }
+        @met["away while paying, charged after all, the refund #{refund&.status || 'not made'}: #{done ? 'yes' : 'refused'}"] += 1
+        @away.delete(id)
+      else @away.delete(id)
+      end
+    end
+  end
+
+  def contest_away(l, s, coach)
+    if (at = free_time(coach, 30, from: 26.hours, days: 6)) && (other = coach_sends(coach, s, at, 30, l.sport_id, coach_place, "AWAY, THE CREDIT"))
+      accept(s, LessonLink.find_by!(lesson_id: other.id).display_code)
+    end
+    refund = l.card_payments.filter_map { _1.left_over_payment&.card_refund }.first
+    if refund&.status == "sent" && chance(0.6)
+      @bank.refund_becomes(refund.airwallex_id, "FAILED")
+      run_job("CardRefundsJob") { CardRefundsJob.perform_now }
+    end
+    call(:post, coach_user(coach), "coach/lessons/#{l.id}/disagreement", { text: "I was there." }, note: "AWAY")
+  end
+
+  # The lesson of the link the coach sends them; nil when it was refused.
+  def coach_sends(coach, s, at, minutes, sport_id, where, why)
+    a = call(:post, coach_user(coach), "coach/lesson_links", { student: { learner_id: learner(s).id, payer_id: s.id }, starts_at: iso(at), duration_minutes: minutes, repeats: false,
+                                                               court_booker: "coach", sport_id: sport_id, place_chosen_by: "coach", **where }, note: why)
+    drain
+    Lesson.find(a.body["lesson_id"]) if a.ok?
   end
 
   # --- M243: the card is replaced as it is asked ------------------------------------------------------------------
