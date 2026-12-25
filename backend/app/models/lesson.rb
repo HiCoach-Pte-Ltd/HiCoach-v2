@@ -38,6 +38,7 @@ class Lesson < ApplicationRecord
   has_one :lost_hold, dependent: :destroy
   has_many :card_payments, dependent: :destroy
   has_one :unpaid_charge, dependent: :destroy
+  has_many :old_app_refunds, dependent: :destroy
   has_one :penalty_point, dependent: :destroy
   has_one :weather_report, dependent: :destroy
   has_one :student_weather_report, dependent: :destroy
@@ -94,10 +95,16 @@ class Lesson < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
   scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
-  # The old app took the money and the coach didn't show up: HiCoach's staff give it back in Stripe, by hand.
-  # shortcut: nothing records that it is given back, so it stays on their list; add a mark if there are ever more
-  # than a few (only a lesson under way at the move can get here).
-  scope :old_app_to_give_back, -> { where(paid_in_old_app: true, status: "cancelled").joins(:cancellation).where(cancellations: { reason: "coach_no_show" }) }
+  # The old app took the money and the lesson was then cancelled free here, or declined: its money goes back, and the
+  # student reads so for good (M235). Not one cancelled late or for the weather, which is charged (Cancellations::Rules), and not
+  # one the old app cancelled itself (Cancellation#in_old_app?).
+  scope :old_app_money_back, -> do
+    free = Cancellation.where.not(id: Cancellations::Rules.chargeable).where.not(id: Cancellation.joins(:moves).where("v1_imports.created_at >= cancellations.cancelled_at"))
+    paid = where(paid_in_old_app: true)
+    paid.where(status: "cancelled", id: free.select(:lesson_id)).or(paid.where(status: "declined"))
+  end
+  # Those of them on staff's list, to give back in Stripe by hand and mark as given back (OldAppRefund).
+  scope :old_app_to_give_back, -> { old_app_money_back.where.not(id: OldAppRefund.standing.select(:lesson_id)) }
   # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
   # list. A weekly lesson counts once, by its first week.
   scope :request_not_answered, ->(now) do
@@ -120,6 +127,8 @@ class Lesson < ApplicationRecord
               ends_at: new_ends_at,
               original_starts_at: original_starts_at || starts_at,
               times_rescheduled: times_rescheduled + 1)
+      # The rain was about the old time: left open, the report would give the whole lesson back after it was taught.
+      StudentWeatherReport.waiting.where(lesson_id: id).update_all(status: "closed", answered_at: Time.current, updated_at: Time.current) if saved_change_to_starts_at?
     end
   end
 
@@ -153,6 +162,10 @@ class Lesson < ApplicationRecord
 
   # Nobody answered the request or the lesson link in time, so it was never booked.
   def expired? = status == "cancelled" && LessonEvent::CANCELLATION_KINDS[cancellation&.reason] == "expired"
+
+  # Then it is never on again by itself: a holiday taken away leaves it cancelled (Holidays::Change, StudentHolidays::Change),
+  # as the student was told that the money comes back, and nobody would pay for it.
+  def old_app_money_back? = paid_in_old_app == true && Lesson.old_app_money_back.exists?(id)
 
   # HiCoach decided a disagreement about it for the student: what went back is what it decided.
   def refunded_by_hicoach? = disagreement&.refunded? || false

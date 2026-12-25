@@ -128,7 +128,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         assert_redirected_to path
         get path
       end
-      assert_includes response.body, "Add a card before you confirm."
+      assert_includes response.body, "Add a card first."
       assert_equal "waiting_for_student", @link.lesson.reload.status
     end
   end
@@ -253,9 +253,16 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post pay_path, params: { intent_id: intent }, as: :json
         assert_response :ok
 
+        # Back on the link: the bank has approved, and the lesson still has to be accepted.
+        get path
+        assert_select ".web-notice[role=status]", /\APayment for .+ approved\. S\$\d+ is held on your card, not taken\. Nothing is booked until you accept\.\z/
+        assert_select "form[action='#{path}/confirm'] button", "Accept"
+        assert_equal "waiting_for_student", @link.lesson.reload.status
+
         post "#{path}/confirm"
         get path
       end
+      assert_select ".web-notice", 0
       assert_includes response.body, "Your lesson is booked"
       assert_equal "confirmed", @link.lesson.reload.status
       assert_equal %w[held released], @link.lesson.card_payments.pluck(:status).sort
@@ -306,6 +313,28 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   end
 
   # A link that leaves the place to Lisa, from a coach who charges S$30 for a place 5 km or more away.
+  test "while HiCoach is closed nothing is accepted, and the page comes back with why" do
+    at_sample_time do
+      sign_in_lisa
+      pause = Pause.create!(reason: "A fault", started_at: Time.current)
+      post "#{path}/confirm"
+      assert_redirected_to path
+      follow_redirect!
+      assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+
+      pause.update!(ended_at: Time.current)
+      post "#{path}/confirm"
+      assert_equal "confirmed", @link.lesson.reload.status
+
+      # Pressed twice, the second time as HiCoach closed.
+      Pause.create!(reason: "A fault", started_at: Time.current)
+      post "#{path}/confirm"
+      follow_redirect!
+      assert_empty css_select("[role=alert]")
+    end
+  end
+
   def link_for_her_place
     home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
     coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)
@@ -854,7 +883,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     travel_to(t("2026-12-20 08:00")) do
       @link.first_lesson.update!(status: "waiting_for_student")
       get path
-      assert_includes css_select("main").text, "It wasn't confirmed before the lesson's end. #{Copy.refusal("coach_off")}"
+      assert_includes css_select("main").text, "It wasn't accepted before the lesson's end. #{Copy.refusal("coach_off")}"
     end
   end
 
@@ -864,7 +893,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     coach.user.update_columns(switched_off_at: Time.current)
     at_sample_time { get path }
     assert_select "h1", "This time has been taken"
-    assert_includes css_select("main").text, "This time was taken before it was confirmed. #{Copy.refusal("coach_off")}"
+    assert_includes css_select("main").text, "This time was taken before it was accepted. #{Copy.refusal("coach_off")}"
     assert_select "main a[href*='daniel-reyes']", 0
   end
   test "months later the one who booked it reads that the lesson has ended, not to see Daniel then" do
@@ -887,7 +916,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     closed = {
       -> { lesson.update!(status: "confirmed") } => [ "This lesson is booked", "Your student accepted it. The lesson is in your coach app." ],
       -> { lesson.update!(status: "cancelled"); @link.update!(closed_reason: "taken") } =>
-        [ "This time has been taken", "This time was taken before it was confirmed. You can send a new lesson for another time." ],
+        [ "This time has been taken", "This time was taken before it was accepted. You can send a new lesson for another time." ],
       -> { @link.update!(closed_reason: nil); Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: Time.current) } =>
         [ "You cancelled this lesson", "You can send a new lesson for another time." ]
     }

@@ -190,18 +190,69 @@ module PackageLinks
     # Said before they buy it by hand: what else their card pays. The package renews at once when their booked lessons use
     # all of it (Packages::RenewsAgain). The same package they have already, with some of its credit left, still renews
     # once that is booked: in its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
-    # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
-    def renews_too_line
-      again = Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open
-      [ already_have_line, ("With \"#{AUTO_RENEW_LABEL}\" on, #{again}" if again) ].compact.join(" ").presence
+    # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal), and that is said unless
+    # something else is still taken beside the price.
+    # asking: the page asks first and says what they have itself (have_line).
+    def renews_too_line(asking: false)
+      [ already_have_line || (Copy.package_left(left, now: @now) if have_some? && !asking),
+        ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again}" if renews_again) ].compact.join(" ").presence || in_place_line
     end
+
+    # "Renew automatically" starts ticked (Joshua, 11 Dec 2026), but not when their booked lessons use all of the package:
+    # it would renew in the same minute, for money the button doesn't name (M241).
+    def auto_renew_starts_on? = renews_again.nil?
+
+    private def renews_again
+      return @renews_again if defined?(@renews_again)
+
+      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open)
+    end
+
+    # Credit of this package they haven't booked or asked for: they are asked before they pay for another
+    # (Packages::Buy::HAVE_SOME).
+    def have_some? = !@user.nil? && state == :open && pays? && left.minutes.positive?
+    # What Pay asks about: that, one they just bought, or all of it booked since the page was opened (Packages::Buy#ask_first).
+    def ask_another? = have_some? || (state == :open && pays? && !(just_paid || all_booked).nil?)
+    def have_line
+      return Copy.package_just_bought(just_paid, left: left.minutes) if just_paid
+
+      left.minutes.positive? ? Copy.package_have_some(left, now: @now) : Copy.package_all_booked(all_booked, now: @now)
+    end
+    # On a page opened after they bought it or it renewed, for a day: once it isn't just bought Pay asks nothing there, and
+    # lessons use all of it, so nothing else says that they have it. Information only. asking: the question above says it.
+    BOUGHT_LATELY = 24.hours
+    def bought_lately_line(asking: false)
+      return if asking || state != :open || !pays? || left.minutes.positive? || all_booked.nil?
+
+      Copy.package_booked_up(all_booked, now: @now) if all_booked.paid_at > @now - BOUGHT_LATELY
+    end
+    def have_minutes = left.minutes
+    # Sent back with every press (Packages::Buy.latest_purchase); nil when nobody is signed in.
+    def latest_purchase = @user && (@latest_purchase ||= Packages::Buy.latest_purchase(@package, @user))
+    ANOTHER = "Buy another?".freeze
+    def another_button = charges? ? "Buy another for #{Copy.money(quote.due_cents)}" : "Get another"
+
+    private def all_booked = @all_booked ||= (Packages::Buy.all_booked(@package, @user) if @user)
+    private def just_paid = @just_paid ||= (Packages::Buy.just_paid(@link, @user, now: @now) if @user)
+    private def left = @left ||= Credits.package_balance(@package, @user, now: @now)
 
     private def already_have_line
       return unless @user && charges?
 
-      theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
-      line = theirs.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { renews_line(Packages::Renew.new(_1, now: @now)) }.first
+      line = still_to_renew.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { renews_line(Packages::Renew.new(_1, now: @now)) }.first
       "You already have this package, and it renews automatically. #{line}" if line
+    end
+
+    # Home names the renewal's price while the last of its credit waits for the coach (Packages::Renew#last_hour_line).
+    # "Before": once the coach accepts it renews, and a page still open would buy a second one.
+    private def in_place_line
+      return unless @user && charges? && still_to_renew.any? { Packages::Renew.new(_1, now: @now).price_soon_cents }
+
+      "Buy it before #{coach_first_name} accepts, and it takes the place of the renewal."
+    end
+
+    private def still_to_renew
+      @still_to_renew ||= PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at).to_a
     end
 
     private def renews_line(renew)
@@ -306,6 +357,7 @@ module PackageLinks
     end
 
     def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now#{bought_words}." : payment_line
+    def another_by_card_button = paynow? ? "#{another_button} by card" : another_button
     def by_card_button = paynow? ? "Pay #{Copy.money(quote.due_cents)} by card" : buy_button
 
     # Money this login paid by PayNow that came too late, or for a link someone else had bought through by then

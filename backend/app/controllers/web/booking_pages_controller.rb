@@ -3,6 +3,7 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
+    self.form_comes_back = %w[create package]
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
@@ -75,6 +76,7 @@ module Web
       offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
       return redirect_to(offered.path) unless current_user
 
+      refuse_closed!
       link = offered.link_for(params[:id])
       session[:packages_of] = [ link.code, offered.path ]
       redirect_to "/p/#{link.display_code}"
@@ -149,6 +151,7 @@ module Web
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
+      refuse_closed!
       book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current,
                                                           custom: custom_param,
                                                           sport_id: params[:sport_id],

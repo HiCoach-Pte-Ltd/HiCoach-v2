@@ -38,15 +38,11 @@ class ChildrenLocksTest < ActiveSupport::TestCase
     thread
   end
 
-  def waiting_for_the_child
-    ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')")
-  end
-
   test "both parents take the child off their list at once: the second is then the only parent, and the child is deleted" do
     go = gate
     first = holding(go) { remove(@parents.first) }
     second = on_its_own_connection { remove(@parents.last) }
-    wait_until("the second waits for the first") { waiting_for_the_child.positive? }
+    wait_until("the second waits for the first") { waiting_for_a_row.positive? }
     go << true
 
     assert_equal [ :done, :done ], [ first, second ].map { _1.join(15)&.value }
@@ -59,7 +55,7 @@ class ChildrenLocksTest < ActiveSupport::TestCase
     booking = holding(go) { CoachStudent.create!(coach_profile: coach_profiles(:mei), payer: @parents.first, learner: @child, joined_on: Date.new(2026, 12, 12)) }
     refused = nil
     removing = on_its_own_connection { refused = (remove(@parents.first); nil) rescue refused = $! }
-    wait_until("the removing waits for the booking") { waiting_for_the_child.positive? }
+    wait_until("the removing waits for the booking") { waiting_for_a_row.positive? }
     go << true
 
     assert_equal [ :done, :done ], [ booking, removing ].map { _1.join(15)&.value }

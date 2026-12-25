@@ -281,6 +281,7 @@ module Packages
       Notify.record(user: row.payer, kind: "package_paid_back",
                     data: { coach_name: row.batch.coach_profile.user.name, sport_name: row.batch.sport.name,
                             minutes: row.minutes, amount_cents: row.cents, paynow: row.purchase.paynow? || nil,
+                            promo_code: PromoCodes::Uses.free_again(row.purchase),
                             refund_id: refund&.id, **held.to_h }.compact)
     end
 

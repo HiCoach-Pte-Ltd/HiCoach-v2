@@ -62,6 +62,34 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "while HiCoach is closed nobody joins, and the page comes back with why and who was picked" do
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        sign_in_lisa
+        pause = Pause.create!(reason: "A fault", started_at: Time.current)
+        picked = { children: [ "Chloe" ], child_names: [ "Ben" ], child_birth_years: [ "2016" ] }
+        assert_no_difference "GroupClassPlace.count" do
+          %w[join wait].each do |press|
+            post "#{path}/#{press}", params: { **picked, way: "tell" }
+            assert_redirected_to path
+            follow_redirect!
+            assert_equal Paused::LINE, css_select("[role=alert]").sole.text.strip
+            assert css_select("input[name='children[]'][value=Chloe]").sole.key?("checked")
+            assert_not css_select("input[name=myself]").sole.key?("checked")
+            assert_equal "Ben", css_select("input[name='child_names[]']").first["value"]
+          end
+        end
+        assert_empty fake.held
+
+        pause.update!(ended_at: Time.current)
+        post "#{path}/join", params: { children: [ "Chloe" ] }
+        follow_redirect!
+        assert_includes shown, "Your place is booked"
+      end
+    end
+  end
+
   test "a class more than 6 days away says when the money is held" do
     @class = make_class("2026-12-23T08:00:00+08:00")
     give_card(lisa)

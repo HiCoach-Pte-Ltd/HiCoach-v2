@@ -7,4 +7,10 @@ class Pause < ApplicationRecord
   belongs_to :ended_by, class_name: "User", optional: true
 
   scope :standing, -> { where(ended_at: nil) }
+
+  # Emails let in that no account has, and nobody on staff: a typing mistake, or somebody who joins with it later.
+  def emails_without_account
+    let_in_emails - User.where(closed_at: nil).where("LOWER(email) IN (?)", let_in_emails).pluck(:email).map(&:downcase) -
+      StaffMember.active.where(email: let_in_emails).pluck(:email)
+  end
 end

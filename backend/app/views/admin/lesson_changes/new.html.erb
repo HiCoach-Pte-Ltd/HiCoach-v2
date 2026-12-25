@@ -25,6 +25,7 @@
 <section class="admin-card">
   <%= form_with url: admin_lesson_change_path(@lesson), method: :post, id: "lesson-change", class: "admin-stack-form" do %>
     <input type="hidden" name="seen" value="<%= @seen %>">
+    <% if @known %><input type="hidden" name="known" value="<%= @known %>"><% end %>
     <% if weekly %>
       <fieldset class="admin-field">
         <legend class="admin-label">Which lessons</legend>

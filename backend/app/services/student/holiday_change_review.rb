@@ -16,7 +16,8 @@ module Student
       "charged" => "it was a late cancellation.",
       "ended" => "the weekly lesson has ended.",
       "full" => "the class is full.",
-      "made_up" => "another time was picked for it."
+      "made_up" => "another time was picked for it.",
+      "old_app" => "HiCoach gives back what was paid for it in the old app."
     }.freeze
 
     def initialize(change, user, now:)
