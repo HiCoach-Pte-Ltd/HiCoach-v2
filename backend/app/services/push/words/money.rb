@@ -41,7 +41,8 @@ module Push
         dispute(note, "disputed")
       end
 
-      def lesson_dispute_returned = dispute(:dispute_returned, "back")
+      # covered: the bank still has the money, but HiCoach had some of it left (Payments::Chargeback).
+      def lesson_dispute_returned = @data["covered"] ? dispute(:dispute_covered, "back in your wallet") : dispute(:dispute_returned, "back")
 
       # What the bank took came off withdrawals not yet sent (Payments::Chargeback.recover).
       def withdrawals_smaller
@@ -291,7 +292,8 @@ module Push
         back = if @data.fetch("amount_cents").positive?
           @data["stands"] ? "#{sum} is due to you#{worth} #{paid_back_waits}" : "#{sum} is going back to the #{paid_back_to}#{worth} It can take a few days to show."
         end
-        [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back ].compact.join(" "),
+        [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back,
+                                                 ("#{@data['promo_code']} doesn't count as used any more." if @data["promo_code"]) ].compact.join(" "),
           "/my/packages" ]
       end
 

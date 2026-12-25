@@ -143,7 +143,7 @@ void main() {
 
   testPhone('Withdraw without a bank account opens the bank account screen; '
       'saving one sends it and the wallet shows it', (t) async {
-    const added = 'Paid to your OCBC account ending 7890.';
+    const added = 'Withdrawals go to your OCBC account ending 7890.';
     var saved = false;
     final app = bankApp(
       replies: {
@@ -253,7 +253,7 @@ void main() {
 
   testPhone('the Wallet tab shows where payouts go, and Change opens the '
       'screen', (t) async {
-    const line = 'Paid to your DBS / POSB account ending 4321.';
+    const line = 'Withdrawals go to your DBS / POSB account ending 4321.';
     final app = bankApp(
       replies: {
         ('GET', _wallet): (_) =>
@@ -344,6 +344,8 @@ void main() {
     expect(find.text('Choose your bank.'), findsOneWidget);
     expect(find.text('Type your account number.'), findsOneWidget);
     expect(find.text('Type the name on the account.'), findsOneWidget);
+    // A screen reader hears the first, the bank list's.
+    expect(t.takeAnnouncements().map((a) => a.message), ['Choose your bank.']);
     expect(app.requestsTo('PUT', _bankAccount), isEmpty);
 
     // Choosing a bank clears its message.

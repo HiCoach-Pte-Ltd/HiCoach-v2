@@ -71,7 +71,7 @@ module Coach
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
                            "The people you had lessons or chats with still see your name there.",
                            "Chat messages are deleted 2 years after they were sent.",
-                           "Reports and blocks in your chats are deleted 2 years after your account closes." ] },
+                           "Reports, and blocks in your chats, are deleted 2 years after your account closes." ] },
           outstanding: nil,
           confirm: { word: "CLOSE", label: "Type CLOSE to confirm", button: "Close my account", line: "Closing can't be undone." } },
         screen
@@ -343,7 +343,7 @@ module Coach
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
-      # The totals of the hours read from the coach's own calendar (question Q60, waits for Joshua).
+      # The totals of the hours read from the coach's own calendar (Joshua, Q60).
       assert_empty CoachDayHours.where(coach_profile: ben)
       # The profile picture and the showcase video, from the bucket too.
       assert_equal [ nil, nil, nil ], ben.reload.values_at(:photo_key, :video_key, :photo_url)

@@ -11,11 +11,13 @@ module Student
 
     WHY = {
       "one_off" => "only weekly lessons come back. You can book it again.",
+      "new_day" => "the weekly lesson's new day that week is still in the holiday.",
       "soon" => "it's less than 24 hours away.",
       "charged" => "it was a late cancellation.",
       "ended" => "the weekly lesson has ended.",
       "full" => "the class is full.",
-      "made_up" => "another time was picked for it."
+      "made_up" => "another time was picked for it.",
+      "old_app" => "HiCoach gives back what was paid for it in the old app."
     }.freeze
 
     def initialize(change, user, now:)

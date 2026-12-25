@@ -112,8 +112,8 @@ class SimBank < Payments::Fake
       @messages << { name: "payout.transfer.#{p[:state].downcase}", data: { request_id: p[:request_id], id: id } }
     end
     @refunds.each do |id, r|
-      next unless r[:state] == "RECEIVED" && random.rand < 0.3
-      refund_becomes(id, random.rand < 0.1 ? "FAILED" : "SETTLED")
+      next unless r[:state] == "RECEIVED" && random.rand < (ENV["REFUND_LATE"] ? 0.04 : 0.3)
+      refund_becomes(id, random.rand < (ENV["REFUND_FAILS"] || 0.1).to_f ? "FAILED" : "SETTLED")
     end
   end
 
@@ -131,9 +131,11 @@ class SimBank < Payments::Fake
   ensure
     @quiet = was
   end
-  # Those staff haven't recorded in HiCoach.
+  # Those made for an enquiry that staff haven't recorded in HiCoach.
   def web_refunds = @refunds.select { |_, r| r[:request_id].nil? && r[:state] != "FAILED" }
-  def unrecorded = web_refunds.except(*CardDispute.pluck(:recorded_refund_ids).flatten)
+  def unrecorded = web_refunds.except(*CardDispute.pluck(:recorded_refund_ids).flatten, *by_hand)
+  # The ids of those made for something else, such as a report about the lesson (M177).
+  def by_hand = @by_hand ||= []
 
   def say(name, id) = @messages << { name: name, data: { object: { id: id } } }
 

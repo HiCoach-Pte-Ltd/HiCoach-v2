@@ -81,7 +81,7 @@ module Identity
       uid_column = :"#{provider}_uid"
       kept_column = :"v1_#{provider}_uid"
       user = User.find_by(uid_column => uid)
-      if user && !Access.found.exists?(id: user.id)
+      if user && (!Access.found.exists?(id: user.id) || theirs_again?(user, email))
         # One uid opens one account, so the closed one lets go of it.
         user.update_columns(uid_column => nil)
         user = nil
@@ -95,8 +95,13 @@ module Identity
 
         # v1 kept this uid for this account and the email is the account's: nothing more is asked.
         yield user if block_given? && user[kept_column] != uid
-        Access.check!(user)
-        user.update!(uid_column => uid)
+        found_by = user.email
+        user.with_lock do
+          # A parent took the login over in the same moment (ParentTakesOver): it isn't this sign-in's any more.
+          raise InvalidToken, "the account's email was changed in the same moment" unless user.email == found_by
+          Access.check!(user)
+          user.update!(uid_column => uid)
+        end
         return user
       end
 
@@ -106,6 +111,7 @@ module Identity
       if kept.empty?
         raise InvalidToken, "no email on first sign-in" if email.blank?
 
+        Paused.check_new_account!(email)
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
         raise AdultNeeded unless adult
@@ -121,6 +127,7 @@ module Identity
 
       # No code is sent to a switched-off account: the person is told now.
       Access.check!(kept.first)
+      Paused.check_sign_in!(kept.first)
       raise SignInCode::Needed, SignInCode.seal(provider, uid, kept.first)
     rescue ActiveRecord::RecordNotUnique
       # Two sign-ins took the same uid or email in the same moment and the database let one through.
@@ -128,6 +135,13 @@ module Identity
       raise InvalidToken, "the id or the email was taken in the same moment"
     end
     private_class_method :resolve
+
+    # An account that was joined to their other one (Admin::OldAccounts) kept this sign-in, and the open account has this
+    # sign-in's email again.
+    def self.theirs_again?(user, email)
+      Access.closed?(user) && user.switched_off_at.nil? && User.exists?(email: email.to_s.strip.downcase, closed_at: nil)
+    end
+    private_class_method :theirs_again?
 
     # The provider has checked that the email is theirs, but the account is linked to another of its accounts: one
     # closed and made again with the same address, say, or an address that changed hands. Nothing is linked.

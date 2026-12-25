@@ -15,7 +15,7 @@ module Credits
   def self.today(now) = now.in_time_zone(ZONE).to_date
 
   # How long an hour past its last day lasts when the coach cancels the lesson it was booked with in time, from the day of
-  # the cancellation (M158, waits for Joshua).
+  # the cancellation (Joshua, M158).
   KEPT_LASTS = 4.weeks
   KEPT_SOURCE = "coach_cancelled".freeze
   # The cancellations that are the coach's: one lesson or later ones cancelled, a holiday, and a coach who didn't show up.
@@ -42,6 +42,11 @@ module Credits
 
   def self.balance(payer_id:, coach_profile_id:, sport_id:, now:)
     balance_of(open_batches(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id, now: now))
+  end
+
+  # What is left to book with of this package, however often the payer bought it.
+  def self.package_balance(package, payer, now:)
+    balance_of(with_some_left(CreditBatch.where(payer: payer, package_purchase: PackagePurchase.paid.where(package: package)), now))
   end
 
   # The balance of batches already read, as open_batches gives them.
@@ -107,10 +112,12 @@ module Credits
   # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
   # Nil when none of it had passed its last day. When the coach cancelled, it does come back: "Your 1 h of credit for the
   # lesson comes back, to book with until 9 Jan.", and only "comes back." once a booked lesson uses it.
+  # Nil too for what a removed coach pays back as money: package_paid_back says that. "Your 1 h of credit for the lesson can't
+  # be used: Daniel is no longer on HiCoach." once the coach who cancelled is removed: that hour isn't paid back.
   def self.gone_line(lessons, now:, part: false, payer: nil)
     gone = lessons.flat_map do |lesson|
       ended = lesson.cancellation&.cancelled_at or next []
-      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) }
+      lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on < today(ended) && !Packages::PayBack.goes_back?(_1) }
     end
     return if gone.empty?
 
@@ -118,6 +125,13 @@ module Credits
     credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
     kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE, paid_back_minutes: 0).includes(:credit_uses).to_a
     if kept.any?
+      coach = lessons.first.coach_profile
+      # What of it was still there to book with when the coach was removed.
+      left = coach.removed_at ? kept.select { _1.expires_on >= today(coach.removed_at) }.sum(&:left_minutes) : 0
+      if left.positive?
+        return "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(left)} for the #{'lesson'.pluralize(lessons.size)} can't be used: #{Copy.first_name(coach.user.name)} is no longer on HiCoach."
+      end
+
       # Some of it can have gone to a lesson already booked (TopUp): then it isn't there to book with.
       free = ", to book with#{" until #{expiry_day(kept.map(&:expires_on).max, now)}" unless payer}" if kept.all? { _1.left_minutes == _1.minutes }
       return "#{credit} comes back#{' too' if part}#{free}."
@@ -162,6 +176,27 @@ module Credits
   # Whether this credit is taken as it comes free: its package's whole payment is with the payer's bank. A dispute of
   # part of the payment takes no credit (Packages::Chargeback).
   def self.taken_by_bank?(use) = use.credit_batch.package_purchase&.card_disputes&.any? { Packages::Chargeback.taking?(_1) }
+
+  # Of the credit a lesson cancelled free gave up on that day, the uses the payer's bank has taken with the payment for it.
+  def self.uses_with_bank(lesson, on:) = lesson.credit_uses.select { _1.returned? && _1.credit_batch.expires_on >= on && taken_by_bank?(_1) }
+
+  # For who paid: "Your 1 h of unused credit can't be booked: your bank took back the payment for the package.", as Your
+  # packages says it (Student::App::PackagesScreen). Nil when the bank has none of the lesson's credit.
+  def self.bank_line(lesson)
+    return unless lesson.cancellation && Settle.gone_back?(lesson)
+
+    uses = uses_with_bank(lesson, on: today(lesson.cancellation.cancelled_at))
+    paid_for = uses.all? { _1.credit_batch.package_purchase.package? } ? "the package" : "it"
+    "Your #{Copy.duration(uses.sum(&:minutes))} of unused credit can't be booked: your bank took back the payment for #{paid_for}." if uses.any?
+  end
+
+  # What the payer could book with right after a lesson that gave so many minutes back. Nil when that is less than those
+  # minutes: the bank had the package's payment then and took them, and has given them back since (Packages::Chargeback).
+  # shortcut: with other credit left then, "3 left" still leaves them out; keep when a dispute gave back to say it there.
+  def self.left_then(lesson, back_minutes)
+    left = lesson.credit_left_minutes
+    left unless left && left < back_minutes
+  end
 
   def self.taken_once_free?(use)
     batch = use.credit_batch

@@ -168,7 +168,7 @@ class SurchargesTest < ActiveSupport::TestCase
         with_trips do
           asked = lambda do |**params|
             edit = -> { Lessons::EditDetails.new(coach, Lesson.find(priya.id), ActionController::Parameters.new(params), now: now) }
-            line = edit.().charge_line
+            line = edit.().place_charge[:line]
             before = priya.reload.surcharge_cents
             told = Notification.where(kind: "distance_charge_changed").count
             edit.().call
@@ -194,7 +194,7 @@ class SurchargesTest < ActiveSupport::TestCase
     set_up_charges
     chloe = lessons(:chloe_dec_19)
     [ chloe, *Lesson.where(recurring_series: chloe.recurring_series) ].each { _1.update!(surcharge_tiers: TIERS) }
-    line = ->(lesson, **params) { Lessons::EditDetails.new(coach, lesson, ActionController::Parameters.new(params), now: now).charge_line }
+    line = ->(lesson, **params) { Lessons::EditDetails.new(coach, lesson, ActionController::Parameters.new(params), now: now).place_charge[:line] }
     with_places do
       with_trips do
         assert_equal "This place has a S$30 distance charge a lesson. When you save, Lisa is told and pays it by card.",

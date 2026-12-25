@@ -21,7 +21,9 @@ module StaffTotals
   def payouts_page_agrees(airwallex, wallet)
     get "/admin/payouts"
     to_send, later, sending = [ "Payouts to send now", "Payouts for a later Sunday", "Payouts with Airwallex" ].map { column(_1, "Amount").sum }
-    assert_equal to_send, cents_of(css_select("#approve > p strong")[1].text), "This list comes to"
+    if (total = css_select("#approve > p strong")[1]) then assert_equal to_send, cents_of(total.text), "This list comes to"
+    else assert_equal [ 0, 1 ], [ to_send, response.body.scan("Nothing to send.").size ]
+    end
     assert_equal wallet["on_the_way"]&.fetch("amount_cents").to_i, to_send + later + sending, "what the coach reads is on the way"
     paid = airwallex.payouts.values.select { _1[:state] == "PAID" }.sum { _1[:amount_cents] }
     assert_equal CoachEarning.where(coach_profile: coach).sum(:amount_cents),
@@ -43,7 +45,8 @@ module StaffTotals
 
   # Every year's "Spent" together is what the cards paid, less what went back to them.
   def spent_agrees(at, airwallex)
-    back = CardRefund.all.reject(&:failed?).sum(&:amount_cents) + CardDispute.all.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+    back = CardRefund.all.reject(&:failed?).sum(&:amount_cents) + CardDispute.all.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) } +
+           Disagreement.sum(:by_hand_cents)
     by_year = (2026..at.year).map { Admin::Students::Page.new(sarah, now: [ at, Time.zone.local(_1).end_of_year ].min).spent_cents }
     assert_equal airwallex.captured.sum(&:last) - back, by_year.sum, "Spent"
     assert_equal by_year.sum, PaidPages.moved_cents(sarah), "the student's own Payments page"

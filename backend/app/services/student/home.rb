@@ -30,6 +30,12 @@ module Student
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
     GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
+    # On hicoach.app's empty tabs, to a coach with no coach of their own, who would read that their lessons are gone: where
+    # they are (Recommended: Claude's choice, 24 Dec 2026). In the app a coach opens on their own side.
+    COACH_TITLE = "Your coaching is in the coach app".freeze
+    COACH_LINE = "Your lessons, students and wallet are in the HiCoach app on your phone, and in a browser. This page is for lessons you take yourself.".freeze
+    COACH_BUTTON = "Open the coach app".freeze
+
     # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
     def self.find_coach(user, now: Time.current)
       return if HasCoach.call(user)
@@ -93,9 +99,10 @@ module Student
 
     # The payments their bank wants to approve with them, each with its line and the page where they do it. A lesson
     # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval). First the lessons
-    # whose hold was lost close to them, which the coach can call off (LostHold).
+    # whose hold was lost close to them, which the coach can call off (LostHold). None while staff have stopped the
+    # cards (Paused): the lesson's own page says it then.
     def to_approve
-      @to_approve ||= if Payments.on?
+      @to_approve ||= if Payments.on? && !Paused.stops_paying?(@user)
         lost = Payments::Approval.to_fix(@user, now: @now)
         waiting = [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) }
         lost + waiting.reject(&:hold_lost?)
@@ -182,7 +189,7 @@ module Student
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.
     # One that has been renewed shows as its renewal. Packages bought before auto-renew was built start
-    # off, and the student can turn them on here (Joshua, 11 Dec 2026), but not while the coach's account is shut.
+    # off, and the student can turn them on here (Joshua, 11 Dec 2026), but not while the coach's account or HiCoach is shut.
     def renewals(coach)
       load_renewals
       can_renew(coach).group_by { Copy.package_title(_1.hours, _1.sport.name) }.flat_map do |title, purchases|
@@ -212,7 +219,14 @@ module Student
 
     def can_renew(coach)
       purchases = still_to_renew.fetch(coach.id, [])
-      Identity::Access.bookable?(coach) ? purchases : purchases.select(&:auto_renew)
+      Identity::Access.bookable?(coach) && !buying_stopped? ? purchases : purchases.select(&:auto_renew)
+    end
+
+    # Asked once for all their coaches.
+    def buying_stopped?
+      return @buying_stopped if defined?(@buying_stopped)
+
+      @buying_stopped = Paused.stops_buying?(@user)
     end
 
     # { coach id => the packages that can still renew }, read once for every coach: Home has a card for each.

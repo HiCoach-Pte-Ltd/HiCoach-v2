@@ -56,6 +56,17 @@ class KeepsFailuresTest < ActiveJob::TestCase
     end
   end
 
+  test "holds: a run that staff's stop of the cards ended early leaves the list of what failed as it was" do
+    give_card(sarah)
+    bad = lesson("15")
+    with_payments do
+      failing_for(Payments::PlaceHold, bad) { runs(CardHoldsJob) }
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      runs(CardHoldsJob, at: now + 5.minutes)
+      assert_equal [ "1 of 1 lesson failed", [ [ "Lesson", bad.id ] ] ], [ said("Card holds"), failing ]
+    end
+  end
+
   test "holds: with a bad key every lesson fails, and the run says so though it finished" do
     give_card(sarah)
     lessons = [ lesson("15"), lesson("16") ]

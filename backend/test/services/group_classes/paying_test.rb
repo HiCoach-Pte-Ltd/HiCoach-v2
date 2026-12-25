@@ -60,6 +60,33 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "while staff have stopped the cards a class that ends isn't charged, and once they let it go on it is, once" do
+    group_class = make_class
+    give_card(users(:priya))
+    with_payments do |fake|
+      join(group_class, :priya)
+      pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      run_job(t("2026-12-16 09:00"))
+      assert_empty fake.captured
+
+      pause.update!(ended_at: t("2026-12-16 20:00"))
+      2.times { run_job(t("2026-12-16 20:05")) }
+      assert_equal [ 1, 1 ], [ fake.captured.size, earned(group_class).count ]
+    end
+  end
+
+  test "while staff have stopped the cards the hold of a class that was called off is let go" do
+    group_class = make_class
+    give_card(users(:priya))
+    with_payments do
+      join(group_class, :priya)
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      group_class.update!(status: "cancelled", cancelled_reason: "coach")
+      run_job(now + 5.minutes)
+      assert_equal "released", place_of(group_class, :priya).card_payments.sole.status
+    end
+  end
+
   test "once the class is over, the page of someone in it says that a late canceller still counted" do
     group_class = make_class
     %i[marcus priya sarah_koh].each { give_card(users(_1)) }
@@ -93,6 +120,21 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_equal [ 6000, 6000 ], fake.held.map(&:last)
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 5000, 5000 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "staff had stopped the cards as the time to approve a place ended: nobody reads that Marcus was late" do
+    group_class = make_class(starts_at: "2026-12-23T20:30:00+08:00")
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      fake.needs_action = true
+      run_job(t("2026-12-22 17:00"))
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: t("2026-12-22 18:00"), ended_at: t("2026-12-22 19:10"))
+      run_job(t("2026-12-22 19:15"))
+      assert_equal [ "cancelled", "approval_shut" ], place_of(group_class, :marcus).values_at(:status, :cancelled_reason)
+      assert_includes told(:marcus, "class_place_lost").sole.body, "couldn't be approved while HiCoach was closed, so the place is given up. Nothing was charged."
+      assert_includes told(:daniel, "class_place_lost").sole.body, "Marcus's payment couldn't be approved while HiCoach was closed, so Marcus's place in"
     end
   end
 

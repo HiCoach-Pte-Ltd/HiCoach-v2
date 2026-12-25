@@ -310,7 +310,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "Earlier messages"
   end
 
-  test "a lesson card has Confirm, which opens the lesson link; afterwards it says Confirmed" do
+  test "a lesson card has Accept, which opens the lesson link; afterwards it says Accepted" do
     CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
     CoachStudent.create!(coach_profile: coach, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
     conversation = Conversation.create!(coach_profile: coach, person: lisa)
@@ -324,14 +324,14 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Wed 16 Dec, 8:00 am"
       assert_includes response.body, "Condo court, East Coast"
       assert_includes response.body, "S$80"
-      assert_includes response.body, %(#{link_path}">Confirm</a>)
-      refute_includes response.body, "Waiting for Lisa to confirm"
+      assert_includes response.body, %(#{link_path}">Accept</a>)
+      refute_includes response.body, "Waiting for Lisa to accept"
 
       post "#{link_path}/confirm"
       get PATH
     end
-    assert_includes response.body, "Confirmed"
-    refute_includes response.body, ">Confirm</a>"
+    assert_includes response.body, "Accepted"
+    refute_includes response.body, ">Accept</a>"
     assert_includes response.body, "See the lesson"
   end
 
@@ -475,6 +475,39 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal conversation.id, response.parsed_body["id"]
       assert_equal lisa, Chat::Live.user_for(response.parsed_body["ticket"])
+    end
+  end
+
+  # The person at the shared computer next has the ticket the page before asked for.
+  { "signing out" => ->(browser) { browser.delete "/auth" },
+    "someone signing in after them" => ->(browser) { browser.post "/auth/password", params: { email: "daniel@example.sg", password: "correct-horse", return_to: "/home" } },
+    "a new password" => ->(browser) { browser.post "/account/password", params: { current_password: "correct-horse", password: "new-horse-battery" } },
+    "staff switching the account off" => ->(browser) { Identity::Access.shut!(browser.users(:lisa), :switched_off_at, now: Time.current) }
+  }.each do |what, ending|
+    test "#{what} ends a live ticket got just before" do
+      at_sample_time do
+        chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+        sign_in_as(:lisa)
+        post "#{PATH}/live_ticket"
+        ticket = response.parsed_body["ticket"]
+        assert_equal lisa, Chat::Live.user_for(ticket)
+
+        ending.call(self)
+        assert_nil Chat::Live.user_for(ticket)
+      end
+    end
+  end
+
+  test "signing out leaves the live ticket of another browser alone" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      other = open_session
+      other.post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+      other.post "#{PATH}/live_ticket"
+      ticket = other.response.parsed_body["ticket"]
+      sign_in_as(:lisa)
+      delete "/auth"
+      assert_equal lisa, Chat::Live.user_for(ticket)
     end
   end
 

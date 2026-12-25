@@ -25,10 +25,10 @@ module Admin
       @came_off = Disagreements::MakeUp.came_off(@decided.filter_map(&:lesson_id))
       @failed = CardRefund.waiting_for_staff.includes(:left_over_payment, disagreement: :lesson, class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                                       package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
-                                                      card_payment: { card_disputes: :coach_earnings,
+                                                      card_payment: { left_over_payment: {}, card_disputes: :coach_earnings,
                                                                       lesson: [ :payer, :disagreement, { coach_profile: :user } ],
                                                                       group_class_place: [ :payer, :disagreement, { group_class: { coach_profile: :user } } ] })
-                          .order(:created_at)
+                          .order(:created_at).partition(&:due_after_bank?).flatten
       @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
                            .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current
@@ -207,6 +207,7 @@ module Admin
       month = "#{Copy.money(disagreement.refunded_cents)} to the card the month was paid with" if refunds.empty? && disagreement.refunded_cents.positive?
       parts = [ *refunds.map { "#{Copy.money(_1.amount_cents)} to the #{_1.goes_to} (#{_1.standing})" }, month, by_hand,
                 ("no longer owed" if disagreement.subject.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
+                ("#{Copy.money(disagreement.lesson.let_go_cents)} no longer owed" if disagreement.lesson&.let_go_cents.to_i.positive?),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
       "Gave back #{Copy.duration(disagreement.refunded_minutes)}: #{parts.join(', ')}"
     end

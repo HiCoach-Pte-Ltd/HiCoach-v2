@@ -80,6 +80,25 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_equal [ 8000 ], OldAppRefund.standing.pluck(:amount_cents)
   end
 
+  test "one the coach cancelled, and one the coach declined, say why, and the bar counts both for 14 days" do
+    travel_to t("2026-12-14 08:00")
+    sign_in_staff
+    cancelled, declined = [ "10:00", "12:00" ].map do |at|
+      create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-18 #{at}"), ends_at: t("2026-12-18 #{at}") + 1.hour)
+    end
+    Lessons::CancelByCoach.new(coach_profiles(:daniel), cancelled, reason: "other", scope: "this_lesson", now: Time.current).call
+    declined.update!(status: "declined")
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (2)"
+    assert_equal [ "Cancelled by the coach", "Declined by the coach" ], css_select("#give-back ~ .admin-table-scroll:first-of-type td:nth-child(5)").map(&:text)
+
+    travel_to t("2026-12-29 08:00")
+    sign_in_staff
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 1
+    assert_includes response.body, ">Unpaid</a>"
+  end
+
   # A class on Wed 16 Dec, 8 to 9 am, that needs 2 and has Marcus alone; its check at 8 pm the evening before never ran.
   def class_to_ask_about
     travel_to t("2026-12-12 08:45")
@@ -301,11 +320,30 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
     [ lisa.name, lisa.email, "Daniel Reyes", "S$10", "S$90", "The lesson costs less than was taken: it was changed while the student was paying", "int_left" ].each { assert_includes row, _1 }
 
+    assert_not_includes row, "The bank took"
+    CardDispute.create!(card_payment: left.card_payment, airwallex_id: "dst_left", stage: "CHARGEBACK", status: "LOST", amount_cents: 1000, opened_at: Time.current)
+    get admin_unpaid_lessons_path
+    assert_includes CGI.unescapeHTML(response.body), "while the student was paying. The bank took S$10 of it back: don't give that to the student again"
     assert_no_difference([ "CoachEarning.count", "CardRefund.count" ]) { post settle_admin_left_over_payment_path(left) }
     follow_redirect!
     assert_includes response.body, "#{lisa.name}&#39;s S$10 is marked as settled."
     assert_not_includes response.body, "Money taken that paid for nothing"
     assert_not_nil left.reload.settled_by
+  end
+
+  test "part of it came back from the bank after staff had settled the rest: only that part is listed, and marked" do
+    left = left_over
+    left.update!(settled_at: t("2026-12-11 10:00"), settled_by: users(:nina))
+    left.list_again(300)
+    sign_in_approver
+    get admin_unpaid_lessons_path
+    row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
+    [ "S$3", "S$90", "while the student was paying. S$7 of it was settled by hand before the rest came back from the bank" ].each { assert_includes row, _1 }
+    assert_not_includes row, "S$10"
+    assert_includes CGI.unescapeHTML(response.body), "Mark #{lisa.name}'s S$3 as settled?"
+    post settle_admin_left_over_payment_path(left)
+    assert_equal "#{lisa.name}'s S$3 is marked as settled.", flash[:notice]
+    assert_empty LeftOverPayment.open
   end
 
   test "money for a class place the bank is asked about: the row says so in place of settling it" do

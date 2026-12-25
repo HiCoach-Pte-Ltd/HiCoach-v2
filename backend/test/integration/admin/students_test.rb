@@ -278,7 +278,7 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # P45 (waits for Joshua): a WhatsApp number on a second account shows staff a line to it.
+  # P45: a WhatsApp number on a second account shows staff a line to it.
   test "staff see a line when the WhatsApp number is also on another account, with a link to it" do
     lisa.update!(whatsapp_number: "+6591237777")
     sign_in_staff

@@ -195,6 +195,7 @@ module Disagreements
         },
         already_back,
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for #{about_from(payer)} any more." if let_go?),
+        (part_let_go(yours ? "You" : payer_name) if part_let_go?),
         ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
@@ -218,7 +219,7 @@ module Disagreements
           "#{Copy.money(cents)} #{not_sent(refunds, "#{payer_name}'s") || "#{goes} back to #{payer_name}'s #{to}#{from}"}"
         },
         already_back,
-        (let_go_for_coach if let_go?),
+        (let_go_for_coach if let_go? || part_let_go?),
         (credit_for_coach(credit) if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
@@ -245,22 +246,23 @@ module Disagreements
     end
 
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
-    # (Push::Words::Money); nil for any other. cents, refunds: as money_back has them.
+    # (Push::Words::Money); nil for any other, and for the other parent. cents, refunds: as money_back has them.
     def bank_gave_it_back(cents, refunds)
-      return unless refunds.all?(&:card_payment_id)
+      return unless for_payer? && refunds.all?(&:card_payment_id)
 
       payment = @lesson.card_payments.find(&:charged_cents) or return
       bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       failed = refunds.select(&:failed?)
       return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents
 
-      who, whom = @lesson.payer_id == @viewer.id ? %w[Your you] : [ "#{payer_name}'s", "them" ]
-      "#{who} bank gave #{whom} back the #{Copy.money(bank)} #{whom == 'you' ? 'you' : 'they'} paid, so the #{Copy.money(cents)} isn't sent as well."
+      "Your bank gave you back the #{Copy.money(bank)} you paid, so the #{Copy.money(cents)} isn't sent as well."
     end
+
+    def for_payer? = payer.id == @viewer.id
 
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
     def not_sent(refunds, whose)
-      why = CardRefund.not_sent(refunds, to: "#{whose} #{refunds.first&.goes_to}") or return
+      why = CardRefund.not_sent(refunds, to: "#{whose} #{refunds.first&.goes_to}", for_payer: @side == "coach" || for_payer?) or return
 
       # What HiCoach refunded at Airwallex instead of one that failed went back too, all of it or a part.
       waiting = refunds.select { _1.failed? && !_1.settled_by_hand? }
@@ -269,16 +271,28 @@ module Disagreements
       return if waiting.any? && !left.positive?
       return "didn't all go back to #{whose} card: #{Copy.money(left)} #{CardRefund.not_sent(waiting)}." if left < stuck
 
-      "#{why}.#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
+      off = " It is off your wallet already." if @side == "coach" && !@disagreement.hicoach_pays? && refunds.any?(&:waits_for_bank?)
+      "#{why}.#{off}#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
     end
 
     # An unpaid lesson HiCoach let go.
     def let_go? = @lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY
 
+    # Only part of it: the credit the student used pays for nothing of the lesson, so that much stays owed.
+    def part_let_go? = @lesson.is_a?(Lesson) && @lesson.let_go_cents.positive?
+
+    # "You no longer owe S$40 of this lesson. S$40 is still to pay."; the second only until it is paid.
+    def part_let_go(who)
+      still = " #{Copy.money(@lesson.unpaid_charge.amount_cents)} is still to pay." unless @lesson.unpaid_charge.paid?
+      "#{who} no longer #{who == 'You' ? 'owe' : 'owes'} #{Copy.money(@lesson.let_go_cents)} of this lesson.#{still}"
+    end
+
     def let_go_for_coach
       off = -CoachEarning.about(@lesson).where(source: "refund", package_purchase_id: nil).sum(:amount_cents)
-      owed = "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for #{about_from(payer)}, so you aren't paid that."
-      off.positive? ? "#{owed} The #{Copy.money(off)} HiCoach paid you comes off your wallet." : owed
+      owed = part_let_go? ? part_let_go(payer_name) : "#{payer_name} no longer owes #{Copy.money(@lesson.unpaid_charge.amount_cents)} for #{about_from(payer)}, so you aren't paid that."
+      return owed unless off.positive?
+
+      "#{owed} #{part_let_go? ? "#{Copy.money(off)} of what" : "The #{Copy.money(off)}"} HiCoach paid you comes off your wallet."
     end
 
     def payer = @lesson.payer

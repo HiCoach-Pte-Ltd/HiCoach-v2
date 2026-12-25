@@ -24,7 +24,16 @@ module Api
       # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs.
       rescue_from(::Identity::Access::Refused) { |e| render_error :forbidden, e.code, e.message }
 
+      before_action :refuse_while_closed
+
       private
+
+      # HiCoach is closed for a short while: nothing new starts (Paused).
+      def refuse_while_closed
+        return unless Paused.refuses?(controller_path, action_name) { current_user }
+
+        render_error :service_unavailable, Paused::CODE, Paused.line(controller_path, action_name)
+      end
 
       def current_user
         return @current_user if defined?(@current_user)
@@ -131,6 +140,7 @@ module Api
           # either sees that here or is there to be ended.
           current = User.lock("FOR SHARE").find(user.id)
           ::Identity::Access.check!(current)
+          Paused.check_sign_in!(current)
           next if current.authenticatable_salt != user.authenticatable_salt
 
           SecurityEvent.signed_in(user, way: way, place: "app")

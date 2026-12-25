@@ -3,6 +3,13 @@ module GroupClasses
   # or parent: a lesson's own sentences (Coach::LessonDetailLines, Student::LessonPage). One student's report is
   # enough: once it is accepted nobody pays for the class, though it isn't cancelled.
   class NoShowWords
+    # For the coach, about a place nobody reported during the class, in place of a report's line:
+    # "Lisa reported a problem with Chloe's place after the class." What they wrote is under it (Disagreements::ClassPage).
+    def self.after_class_line(place)
+      by, learner = place.disagreement.opened_by, place.learner
+      "#{Copy.first_name(by.name)} reported a problem#{" with #{Copy.first_name(learner.name)}'s place" unless learner.user_id == by.id} after the class."
+    end
+
     # For a place whose student reported nothing: another's report can decide for them too.
     def self.about(place) = new(place.no_show_report, place)
 
@@ -60,10 +67,15 @@ module GroupClasses
       end
     end
 
-    # "Daniel says the class went ahead, so your place is charged in full."
-    def went_ahead_line(user)
-      after = if_went_ahead(user)
-      "#{coach} says the class went ahead#{", so #{after}" if after}."
+    # "Daniel says the class went ahead, so your place is charged in full, unless another report is still open."
+    def went_ahead_line(user) = "#{coach} says the class went ahead#{after_no(user)}."
+
+    # ", so your place is charged in full, unless another report is still open", after the coach's no to one report: nobody is
+    # charged while another student's waits, and a yes to it is for the whole class (question D95, waits for Joshua). Said
+    # whether or not another waits, so that nobody learns of it here.
+    def after_no(user)
+      after = if_went_ahead(user) or return
+      ", so #{after}#{', unless another report is still open' if @class.settled_at.nil? && @class.joined > 1}"
     end
 
     # What that means for the place, or nil when the class is free. Weather may have stopped it too: then only the time

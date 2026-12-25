@@ -28,7 +28,7 @@
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
-  <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines, @page.money_back_line ].compact %>
+  <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines, *@page.taken_early_lines, @page.money_back_line ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>
     <div class="web-lines">
       <% lines.each do |line| %>
@@ -156,7 +156,7 @@
         <a class="web-button" href="<%= @page.card_page %>"><%= @page.card_button %></a>
       </div>
     <% else %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id } do %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id, enter_stays: true } do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, service: GroupClasses::Join %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
@@ -241,3 +241,4 @@
   <% end %>
 </div>
 <%= render "web/shared/keep_script" %>
+<%= render "web/shared/enter_script" %>

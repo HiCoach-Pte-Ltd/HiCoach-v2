@@ -87,21 +87,25 @@
       <p><%= @page.none_line(package: Student::CardPage.package?(@return_to), credit_with: @asking&.dig(:credit_with)) %></p>
     <% end %>
 
-    <p class="web-error" id="card-error" role="alert" hidden></p>
-    <div id="card-form" class="web-card-form" hidden></div>
-    <noscript><p class="web-hint"><%= Student::CardPage::NO_SCRIPT %></p></noscript>
-    <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start" hidden
-            data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
-            data-path="/account/card" data-return="<%= @return_to %>" data-shown-cents="<%= @page.shown_cents %>"><%= @page.add_button %></button>
+    <% if @page.add_button %>
+      <p class="web-error" id="card-error" role="alert" hidden></p>
+      <div id="card-form" class="web-card-form" hidden></div>
+      <noscript><p class="web-hint"><%= Student::CardPage::NO_SCRIPT %></p></noscript>
+      <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start" hidden
+              data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
+              data-path="/account/card" data-return="<%= @return_to %>" data-shown-cents="<%= @page.shown_cents %>"><%= @page.add_button %></button>
+    <% end %>
     <p class="web-hint"><%= @page.facts_line %></p>
 
-    <% options = capture do %>
-      <%= pay_form_methods(saving: true) %>,
-      // The person asked for another card: without this the form opens on the one already saved.
-      savedPaymentMethod: { displayMode: "never" },
-      payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
+    <% if @page.add_button %>
+      <% options = capture do %>
+        <%= pay_form_methods(saving: true) %>,
+        // The person asked for another card: without this the form opens on the one already saved.
+        savedPaymentMethod: { displayMode: "never" },
+        payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
+      <% end %>
+      <%= render "web/shared/pay_form_script", id: "card", sorry: Copy.refusal("card_unavailable"),
+            failed: Student::CardPage::FORM_FAILED, options: options %>
     <% end %>
-    <%= render "web/shared/pay_form_script", id: "card", sorry: Copy.refusal("card_unavailable"),
-          failed: Student::CardPage::FORM_FAILED, options: options %>
   <% end %>
 </div>

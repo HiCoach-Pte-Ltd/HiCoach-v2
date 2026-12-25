@@ -27,15 +27,21 @@ ruby test/slow/worlds/run.rb usual 1
 |---|---|---|
 | `usual` | 3 weeks, 3 coaches, 30 students, with far more than usual going wrong: cards refused, disputes, rain, no-shows, two presses at once, Airwallex down, answers lost | 10 min |
 | `rain` | `usual`, with weather in many more lessons, three of one student on one day among them, and cards that say no more often. Also more of what is rare: students who report rain or a missing coach in a class, lowered prices, and refunds made at Airwallex for a bank's enquiry | 12 min |
+| `classes` | `usual`, with many more group classes, reports that the coach didn't come to one, and disagreements about one place in it that staff decide | 12 min |
 | `meeting` | 3 weeks, 6 coaches, 60 students. Most lessons are taught, it rains a lot, coaches are removed, and the jobs that hold and take money run at the same moment as what the same people do about the same lesson: a package bought, rain, a cancellation, a debt paid (`meet.rb`) | 20 min |
 | `jobs_off` | `usual`, with the server's jobs off for about a day, every 3 days, more classes with too few students, and cards that stop working | 10 min |
 | `first_month` | The 30 days after the move. A made-up old app goes through the real import, fill forward, card list and check. One moved card in four is refused at first, and coaches ask for their money every week | 13 min |
 | `year_end` | 38 days over New Year with a second parent for many children, a fee change, a coach removed and taken back, and the yearly statements | 45 min |
+| `holidays` | `usual`, with credit that runs out within a week. Coaches set a holiday over a weekly lesson and take it off after the credit's last day; meanwhile its credit pays for other lessons, comes back for 4 weeks (M158) and is booked again. For a change to credit, holidays or "Charge it after all" | 12 min |
 | `failing_database` | `usual`, while the database fails in the jobs | 10 min |
 | `real_size` | 58 coaches and 1,500 students with a year behind them (57,000 lessons), then one usual week, with the clock of every job | 65 min |
 
 Two at the same time need two databases: `DATABASE_URL=postgresql:///hicoach_sim_2 ruby ...`. Any setting can be changed
 in front of the line, for example `DAYS=183 COACHES=10 STUDENTS=100 STORM=0` for half a year (hours).
+`EARLY=1` has the bank take card money for classes before they are held. With `REFUND_FAILS=0.6` as well, the bank turns down 6 of 10
+refunds, and more students dispute a payment that HiCoach still holds a part of. Run both with `classes` for a change to disputes or refunds.
+`REFUND_LATE=1` beside `REFUND_FAILS` lets refunds fail days later, gives some payments a second dispute, and has staff settle by hand what didn't
+go back. `CARDS_STOPPED=1` closes HiCoach from 10 am to 10 pm halfway and stops every card. `meeting` has the most lessons waiting then.
 
 ## What it compares
 
@@ -44,12 +50,20 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
 - what Airwallex held, took, gave back and sent to coaches against HiCoach's records, payment by payment
 - what each lesson, class and package should cost, and what the coach should get. `oracle.rb` works these out from
   `docs/requirements.md` and never asks the services
-- credit: never more used than there is, and all of it accounted for. The credit for weather comes once, when its lesson
-  is paid
+- credit: never more used than there is, and all of it accounted for. For each package, no more minutes taught, booked,
+  paid back or left to book with than were paid for, however often its hours came back. The credit for weather comes
+  once, when its lesson is paid
+- what staff read before they press "Charge it after all" against what the lesson then has
+- nobody owes for a lesson their working card was never asked for. Some lessons with a distance charge paid early are missed
+  by the coach and charged after all, once the student has bought more credit
+- `asks.rb`: nobody is asked for a card twice in one day for the same lesson, or with a card that works, and nobody who needs
+  one is forgotten. Credit that ends soon is told once, and emailed only when it came from the old app. One yes to
+  "Buy another?" never pays for two packages, nor does a yes from an old page
 - the wallet, Home, Earnings, the statements and the staff's pages against each other
 - nothing waits for ever, nobody pays twice, and no job or page failed
 - `first_month` also: nothing is held, taken, owed or used up for a lesson the old app had charged, and each student's
-  credit is what the old app had
+  credit is what the old app had. Parents take over the sign-ins of children, some by pressing twice at once: the
+  lessons, credit, cards and payments stay the same, and the old email and password no longer open the account
 
 ## Reading the end
 

@@ -48,6 +48,7 @@ module Admin
       return "Gave the place up late" if place.late?
       return "Lost the place: Airwallex couldn't be reached to hold the money" if place.cancelled_reason == "out_of_reach"
       return "Lost the place: the payment wasn't approved with the bank in time" if place.cancelled_reason == "not_approved"
+      return "Lost the place: the payment couldn't be approved while HiCoach was closed" if place.cancelled_reason == "approval_shut"
       return "Lost the place: the money couldn't be held" if lost?(place)
 
       DisputeEvidence::PLACE_STATUSES.fetch(place.status)

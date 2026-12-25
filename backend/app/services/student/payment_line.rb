@@ -4,7 +4,8 @@ module Student
   # 9 left" (Credits::Said), "S$40 charged to Tom's card, S$40 went back". It is read from what really happened
   # (CardPayment, CardRefund, UnpaidCharge, CreditBatch), never worked out from the price. A lesson
   # that ended a moment ago and isn't charged yet says the credit reserved for it and what the card
-  # still pays: "30 min of credit reserved, S$40 not charged yet".
+  # still pays: "30 min of credit reserved, S$40 not charged yet". What the payer's bank does with the money only the payer
+  # reads: the other parent reads what was charged and what HiCoach sent back.
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold,
@@ -28,7 +29,8 @@ module Student
       parts << refunded if refunded
       parts << Payments::TakenEarly.earlier_line(@subject) if lesson? && Payments::TakenEarly.earlier_credit(@subject).any?
       parts << left_over if left_over
-      parts.any? ? parts.join(", ").upcase_first : nothing_recorded
+      line = parts.any? ? parts.join(", ").upcase_first : nothing_recorded
+      [ line, (Credits.bank_line(@subject) if lesson? && yours?) ].compact.join(". ").presence
     end
 
     # What it cost, for History: "1 credit used, 9 left", "0.5 credits used, 0 left, S$40", "S$80, S$40 back",
@@ -70,7 +72,8 @@ module Student
 
     # A payment that wasn't held through no fault of the card.
     def not_the_card
-      if @subject.cancellation.not_approved? then "#{yours? ? 'you' : payer_name} didn't approve the payment"
+      if @subject.cancellation.approval_shut? then "the payment couldn't be approved while HiCoach was closed"
+      elsif @subject.cancellation.not_approved? then "#{yours? ? 'you' : payer_name} didn't approve the payment"
       elsif @subject.cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
       end
     end
@@ -101,7 +104,7 @@ module Student
       refunds = charged&.card_refunds.to_a + credit_refunds
       going, gone = refunds.reject(&:failed?).partition(&:under_way?)
       going = going.reject { _1.status == "starting" && _1.paid.card_disputes.any?(&:money_taken?) }
-      back = by_hand_cents + gone.sum(&:amount_cents) + charged&.card_disputes.to_a.sum { _1.stands_in_cents + (_1.money_taken? ? _1.amount_cents : 0) }
+      back = by_hand_cents + gone.sum(&:amount_cents) + charged&.card_disputes.to_a.sum { _1.stands_in_cents + (yours? && _1.money_taken? ? _1.amount_cents : 0) }
       on_its_way = going.sum(&:amount_cents)
       went = [ ("#{Copy.money(back)} back" if back.positive?), ("#{Copy.money(on_its_way)} going back" if on_its_way.positive?) ].compact
       charged ? [ Copy.money(charged.charged_cents), *went, *short_owed ] : [ *short_owed, *went ]
@@ -144,7 +147,7 @@ module Student
 
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
-      elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
+      elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds, for_payer: yours?)) then why
       elsif share.refunded_at then "#{share.class_month.refund_verb} back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
@@ -154,6 +157,7 @@ module Student
     # What became of a month's money that is theirs again. failed: the refunds of it that didn't go through.
     # to: whose card, which for a week the other parent took back is the one who paid the month.
     def month_went_back(failed, to)
+      return CardRefund.not_sent(failed, for_payer: to.id == @user.id) if failed.any?(&:waits_for_bank?)
       return "went back to #{to.id == @user.id ? 'your' : "#{Copy.first_name(to.name)}'s"} card" if failed.empty?
 
       failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
@@ -222,19 +226,19 @@ module Student
       instead = [ failed.reject(&:settled_by_hand?).sum(&:amount_cents), charged.card_disputes.sum(&:stands_in_cents) ].min
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: by_hand_cents),
-        ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
+        *went_back(charged.card_refunds + credit_refunds, instead: instead, more: by_hand_cents, within: charged.left_over_payment&.card_refund ? Payments::Chargeback.enquiries_from_held(charged) : 0),
+        ("#{Copy.money(disputed)} taken back by the bank" if yours? && disputed.positive?) ]
     end
 
-    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back. Said
-    # together once all of it has arrived.
-    def went_back(all, instead: 0, more: 0)
+    # The lesson's own refunds come first in all: instead stands in for those that failed. more: what else went back. within:
+    # what of that was from one that failed. Said together once all of it has arrived.
+    def went_back(all, instead: 0, more: 0, within: 0)
       failed, refunds = all.partition(&:failed?)
       arrived = refunds.all?(&:done?)
       back, gone = refunds.sum(&:amount_cents), instead + more
       back, gone = back + gone, 0 if arrived
       [ ("#{Copy.money(gone)} went back" if gone.positive?),
-        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead) ]
+        ("#{Copy.money(back)} #{arrived ? 'went' : 'is going'} back" if back.positive?), *not_sent(failed, instead + within) ]
     end
 
     # What paid for nothing of the money taken, until staff settle it: "HiCoach is asked to settle the other S$20", after
@@ -245,7 +249,8 @@ module Student
       return @left_over if defined?(@left_over)
 
       open = LeftOverPayment.open.where(card_payment: @subject.card_payments.select { (_1.taken_early_at || _1 == charged) && _1.payer_id == @user.id }).to_a
-      cents = open.sum(&:amount_cents)
+      # Not what their bank has taken back of it, nor what HiCoach refunded of it for the bank's enquiry.
+      cents = open.sum { [ _1.still_cents - _1.gone_cents, 0 ].max }
       what = if open.map(&:card_payment_id) == [ charged&.id ] then Payments::TakenEarly.left_words(cents, open.first.why)
       else "#{Copy.money(cents)} taken before the lesson"
       end
@@ -257,7 +262,7 @@ module Student
 
     # "S$40 couldn't be sent back", for each reason, less what stands in for those still waiting.
     def not_sent(failed, instead)
-      failed.group_by { CardRefund.not_sent([ _1 ]) }.filter_map do |why, those|
+      failed.group_by { CardRefund.not_sent([ _1 ], for_payer: yours?) }.filter_map do |why, those|
         sum = those.sum(&:amount_cents)
         unless those.first.settled_by_hand?
           covered = [ sum, instead ].min
@@ -287,9 +292,13 @@ module Student
     def minutes_back
       return unless lesson?
 
-      @minutes_back ||= (@subject.credit_batches - Payments::TakenEarly.earlier_credit(@subject)).sum(&:minutes) + minutes_returned
+      @minutes_back ||= (@subject.credit_batches - Payments::TakenEarly.earlier_credit(@subject)).sum(&:minutes) + minutes_returned - kept_with_bank
       @minutes_back.nonzero?
     end
+
+    # Minutes that come back for 4 weeks only once the payer's bank gives their payment back (Packages::Kept).
+    def kept_with_bank = kept.sum(&:paid_back_minutes)
+    def kept = @subject.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def minutes_returned
       return 0 unless @subject.cancellation && Credits::Settle.gone_back?(@subject)
@@ -298,7 +307,7 @@ module Student
     end
 
     # The balance goes with the last thing that happened to the lesson's credit.
-    def refunded = (Credits::Said.refunded(minutes_back, left: @subject.credit_left_minutes, whose: whose) if minutes_back)
+    def refunded = (Credits::Said.refunded(minutes_back, left: Credits.left_then(@subject, minutes_returned + kept.sum(&:minutes)), whose: whose) if minutes_back)
 
     # Unless money was taken for it, or may have been (CardPayment.still_checking?), or the old app cancelled it.
     def nothing_charged

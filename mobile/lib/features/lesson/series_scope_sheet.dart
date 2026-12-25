@@ -4,6 +4,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/tap_shield.dart';
 import '../../core/widgets/typed_text.dart';
 import 'lesson_details.dart';
 
@@ -40,10 +41,13 @@ Future<SeriesScope?> showSeriesScopeSheet(
 }
 
 /// A bottom sheet in the app's one style (Paper, a line border, round top).
-/// It appears without sliding when the phone asks for less motion.
+/// It appears without sliding when the phone asks for less motion. Taps wait
+/// until it has slid in: the second tap of a double tap on the button that
+/// opens it would close it again, or pick something in it.
 Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
   final c = context.colors;
-  return showModalBottomSheet<T>(
+  final overlay = Navigator.of(context).overlay!;
+  final answer = showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -69,6 +73,8 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
       ),
     ),
   );
+  shieldFromDoubleTap(overlay);
+  return answer;
 }
 
 /// The small bar at the top of a sheet.

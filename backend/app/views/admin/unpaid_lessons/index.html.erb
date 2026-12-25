@@ -35,13 +35,13 @@
 <% end %>
 <% if @to_give_back.any? %>
   <h2 class="admin-subtitle" id="give-back">To give back by hand</h2>
-  <p class="admin-hint">The old app took the money for these lessons, and the coach didn't show up. The student is told that HiCoach
-    gives it back. Refund the payment in Stripe, and check the amount there. Then type here what you gave back and press "Given
+  <p class="admin-hint">The old app took the money for these lessons, and then they were cancelled without a charge. The student is
+    told that HiCoach gives it back. Refund the payment in Stripe, and check the amount there. Then type here what you gave back and press "Given
     back": HiCoach can't see Stripe, and the button moves no money.
     <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="To give back by hand">
   <table class="admin-table">
-    <thead><tr><th>Lesson</th><th>Give back to</th><th>Coach</th><th>Amount</th><th>Cancelled</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Lesson</th><th>Give back to</th><th>Coach</th><th>Amount</th><th>Why</th><th>Cancelled</th><th>Actions</th></tr></thead>
     <tbody>
       <% @to_give_back.each do |lesson| %>
         <tr>
@@ -49,7 +49,8 @@
           <td><%= person_link lesson.payer %><br><%= lesson.payer.email %></td>
           <td><%= person_link lesson.coach_profile.user %></td>
           <td><%= Copy.money(lesson.price_cents) %></td>
-          <td><%= sg_time(lesson.cancellation.cancelled_at) %></td>
+          <td><%= Admin::Reasons.called_off(lesson).upcase_first %></td>
+          <td><%= sg_time(lesson.cancellation&.cancelled_at || lesson.updated_at) %></td>
           <td class="admin-actions">
             <% if @approver %>
               <%= form_with url: admin_old_app_refunds_path, method: :post, class: "admin-row-form",
@@ -142,9 +143,9 @@
           <td><%= link_to sg_time(occasion.starts_at), payment.lesson ? admin_lesson_path(payment.lesson) : admin_group_class_path(occasion) %><%= " (class)" if payment.noun == "class" %></td>
           <td><%= person_link payment.payer %><br><%= payment.payer.email %></td>
           <td><%= person_link occasion.coach_profile.user %></td>
-          <td><%= Copy.money(left.amount_cents) %></td>
+          <td><%= Copy.money(left.still_cents) %></td>
           <td><%= Copy.money(payment.charged_cents || left.amount_cents) %></td>
-          <td class="admin-text"><%= left.bank_note || left.why.upcase_first %>
+          <td class="admin-text"><%= left.bank_note || left.why.upcase_first %><%= ". #{Copy.money(left.by_hand_cents)} of it was settled by hand before the rest came back from the bank" if left.by_hand_cents.positive? %><%= ". #{left.gone_note}" if left.gone_note && !left.bank_note %>
             <% if payment.card_disputes.any? %><br><%= link_to "Disputed with their bank", admin_disputes_path %>: look there before you give anything back<% end %></td>
           <td><%= payment.intent_id %></td>
           <td><%= sg_time(left.created_at) %></td>
@@ -152,7 +153,7 @@
             <% if (why_not = left.why_not_settle) %>
               <%= why_not %>
             <% elsif @approver %>
-              <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.amount_cents)} as settled? This moves no money: do it once you have dealt with it." %>
+              <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.still_cents)} as settled? This moves no money: do it once you have dealt with it." %>
               <% owed = payment.subject.unpaid_charge %>
               <% ask += " #{Copy.money(owed.amount_cents)} is still owed for this #{payment.noun}. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again." if owed && !owed.paid? %>
               <%= button_to "Settled", settle_admin_left_over_payment_path(left), class: "admin-link-button",

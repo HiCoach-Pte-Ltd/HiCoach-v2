@@ -282,7 +282,7 @@ class LessonLinkInfo {
 
   final LinkShare share;
 
-  /// "Waiting for Lisa Moh to confirm".
+  /// "Waiting for Lisa Moh to accept".
   final String waitingLine;
 
   /// What waiting means: others can still book; when the link closes.

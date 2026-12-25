@@ -27,8 +27,8 @@
         <% to_pay = Payouts::List.waiting_count(Time.current) %>
         <%# With what the old app took to give back by hand. %>
         <% owed = StaffWork.unpaid_count %>
-        <% disputed = CardDispute.needing_answer.count %>
-        <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count + Weather::AskTheCoach.to_ask(Time.current).count %>
+        <% disputed = StaffWork.disputes_count %>
+        <% disagreed = StaffWork.disagreements_count %>
         <% failing = Admin::TimedWork.failing(now: Time.current).count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>
@@ -55,6 +55,7 @@
           <%= bar_link owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path, on: "unpaid_lessons" %>
           <%= bar_link disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path, on: "disputes" %>
           <%= bar_link disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path, on: "disagreements" %>
+          <%= bar_link "Close HiCoach", admin_pauses_path, on: "pauses" %>
           <%= bar_link failing.zero? ? "Timed work" : "Timed work (#{failing})", admin_timed_work_path, on: "timed_work" %>
           <%= bar_link "Staff", admin_staff_index_path, on: "staff" %>
         </nav>
@@ -81,6 +82,9 @@
 
     <main class="admin-main" id="main">
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
+      <% if current_staff && controller_name != "pauses" && (pause = Paused.standing) %>
+        <p class="admin-flash admin-flash-error" role="status">HiCoach has been closed since <%= sg_time(pause.started_at) %>. <%= link_to "Open it again", admin_pauses_path %></p>
+      <% end %>
       <% if current_staff && !@only_out_of_reach && (lost = out_of_reach.line) %><p class="admin-note admin-no-print"><%= lost %>. <%= link_to "See which", admin_lessons_path(view: "out_of_reach") %></p><% end %>
       <% if notice %><p class="admin-flash" role="status" tabindex="-1" data-said><%= notice %></p><% end %>
       <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" id="refused" data-said data-refused

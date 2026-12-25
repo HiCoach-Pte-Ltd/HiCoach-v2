@@ -10,10 +10,25 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
+
+  create_table "account_joins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "first_id", null: false
+    t.uuid "second_id", null: false
+    t.uuid "started_by_id", null: false
+    t.uuid "ended_by_id"
+    t.datetime "code_ok_at"
+    t.datetime "moved_at"
+    t.datetime "stopped_at"
+    t.datetime "created_at", null: false
+    t.index ["ended_by_id"], name: "index_account_joins_on_ended_by_id"
+    t.index ["first_id"], name: "index_account_joins_on_first_id"
+    t.index ["second_id"], name: "index_account_joins_on_second_id"
+    t.index ["started_by_id"], name: "index_account_joins_on_started_by_id"
+  end
 
   create_table "account_switches", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
@@ -204,6 +219,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.string "ended_note"
     t.string "ended_as"
     t.datetime "taken_at"
+    t.jsonb "recorded_refunds", default: [], null: false
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
@@ -230,6 +246,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.uuid "group_class_place_id"
     t.datetime "taken_early_at"
     t.integer "surcharge_cents"
+    t.integer "agreed_surcharge_cents"
+    t.integer "agreed_surcharge_km"
     t.index ["group_class_place_id"], name: "index_card_payments_on_group_class_place_id"
     t.index ["group_class_place_id"], name: "index_card_payments_on_open_class_place", unique: true, where: "((status)::text = ANY ((ARRAY['starting'::character varying, 'held'::character varying, 'needs_action'::character varying])::text[]))"
     t.index ["intent_id"], name: "index_card_payments_on_intent_id", unique: true
@@ -861,6 +879,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "card_refund_id"
+    t.datetime "taken_at"
+    t.integer "by_hand_cents", default: 0, null: false
+    t.datetime "by_hand_at"
     t.index ["card_payment_id"], name: "index_left_over_payments_on_card_payment_id", unique: true
     t.index ["card_refund_id"], name: "index_left_over_payments_on_card_refund_id", unique: true
     t.index ["settled_by_id"], name: "index_left_over_payments_on_settled_by_id"
@@ -956,6 +977,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.datetime "student_no_show_at"
     t.integer "promo_most_cents"
     t.integer "credit_left_minutes"
+    t.integer "let_go_cents", default: 0, null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -1163,6 +1185,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.index ["invited_by_id"], name: "index_parent_invites_on_invited_by_id"
     t.index ["learner_id"], name: "index_parent_invites_on_learner_id"
     t.index ["used_by_id"], name: "index_parent_invites_on_used_by_id"
+  end
+
+  create_table "parent_removals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "learner_id", null: false
+    t.uuid "parent_id", null: false
+    t.uuid "staff_id", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.index ["learner_id"], name: "index_parent_removals_on_learner_id"
+    t.index ["parent_id"], name: "index_parent_removals_on_parent_id"
+    t.index ["staff_id"], name: "index_parent_removals_on_staff_id"
+  end
+
+  create_table "pauses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "reason", null: false
+    t.boolean "sign_in_shut", default: false, null: false
+    t.boolean "cards_stopped", default: false, null: false
+    t.string "let_in_emails", default: [], null: false, array: true
+    t.uuid "started_by_id"
+    t.uuid "ended_by_id"
+    t.datetime "started_at", null: false
+    t.datetime "ended_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "((ended_at IS NULL))", name: "index_pauses_one_standing", unique: true, where: "(ended_at IS NULL)"
+    t.index ["ended_by_id"], name: "index_pauses_on_ended_by_id"
+    t.index ["started_by_id"], name: "index_pauses_on_started_by_id"
   end
 
   create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1766,6 +1815,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
     t.index ["held_by_id"], name: "index_withdrawals_on_held_by_id"
   end
 
+  add_foreign_key "account_joins", "users", column: "ended_by_id"
+  add_foreign_key "account_joins", "users", column: "first_id"
+  add_foreign_key "account_joins", "users", column: "second_id"
+  add_foreign_key "account_joins", "users", column: "started_by_id"
   add_foreign_key "account_switches", "users"
   add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
@@ -1948,6 +2001,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_094500) do
   add_foreign_key "package_purchases", "users", column: "payer_id"
   add_foreign_key "packages", "coach_profiles"
   add_foreign_key "packages", "sports"
+  add_foreign_key "pauses", "users", column: "ended_by_id"
+  add_foreign_key "pauses", "users", column: "started_by_id"
   add_foreign_key "payment_cards", "users"
   add_foreign_key "payouts", "users", column: "staff_id"
   add_foreign_key "payouts", "withdrawals"

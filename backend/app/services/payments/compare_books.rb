@@ -142,10 +142,12 @@ module Payments
     def recorded?(kind, line)
       cents = line.amount_cents.abs
       case kind
-      # One made in Airwallex's web app that staff recorded (Chargeback#record_refund) is known by Airwallex's id.
+      # One made in Airwallex's web app is known by Airwallex's id once staff recorded it (Chargeback#record_refund) or
+      # said who pays it (Disagreements::Decide).
       when :refund
         named(CardRefund.where.not(status: "failed"), line).exists?(amount_cents: cents) || came_back?(line) ||
-          CardDispute.exists?([ "? = ANY(recorded_refund_ids)", line.source_id ])
+          CardDispute.exists?([ "? = ANY(recorded_refund_ids)", line.source_id ]) ||
+          Disagreement.exists?([ "? = ANY(by_hand_refund_ids)", line.source_id ])
       when :payout then named(Payout, line).exists?(amount_cents: cents)
       else [ PackagePurchase, ClassMonth ].any? { _1.joins(:card_refunds).exists?(intent_id: line.source_id) }
       end

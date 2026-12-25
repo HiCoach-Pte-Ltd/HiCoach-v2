@@ -268,6 +268,23 @@ void main() {
   });
 
   group('Your card', () {
+    testPhone('HiCoach is closed: the server\'s line, and no card button', (
+      t,
+    ) async {
+      const later = 'You can add a card once HiCoach is open again.';
+      final closed = {
+        ..._none,
+        'add_button': null,
+        'browser_line': null,
+        'facts_line': later,
+      };
+      await _open(t, _app(card: closed));
+      expect(find.text(later), findsOneWidget);
+      expect(find.text('Add a card'), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+    });
+
     testPhone('with none saved: the line, Add a card and the facts', (t) async {
       await _open(t, _app(card: _none));
       expect(find.text(_none['none_line'] as String), findsOneWidget);
@@ -1138,6 +1155,31 @@ void main() {
       );
       expect(find.byType(FilledButton), findsNothing);
       expect(find.text('Not now'), findsNothing);
+    });
+
+    testPhone('the cards are stopped: the server\'s line and no button', (
+      t,
+    ) async {
+      const closed =
+          "HiCoach is closed for a short while. This payment can't be made "
+          'until it is open again.';
+      final app = _app(
+        reply: (o) => o.method == 'GET' && o.path == _approval
+            ? jsonReply(200, {
+                ..._example('payment'),
+                'deadline_line': null,
+                'nothing_line': closed,
+                'money_line': null,
+                'button': null,
+                'shown_cents': null,
+                'browser_line': null,
+              })
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      expect(find.text(closed), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
     });
 
     testPhone('failed to load: says so, with Try again', (t) async {

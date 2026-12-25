@@ -14,7 +14,8 @@ module Payments
   # (Cancellation::OUT_OF_REACH), so nobody is told it was the card, and it never counts as one of the 3 that end a series.
   # Kept the same way: the payer hadn't approved the payment with their bank in time (NOT_APPROVED), unless unsure:
   # Airwallex couldn't say whether they had. Both then read that HiCoach is still checking the payment, not that nothing
-  # was charged.
+  # was charged. When staff had stopped the cards at the end of their time, nobody could approve it (APPROVAL_SHUT):
+  # that is said instead, and the rest is as for a payment not approved.
   class HoldFailed
     SERIES_LIMIT = 3
 
@@ -38,7 +39,9 @@ module Payments
         next [] unless @lesson.status == "confirmed"
         next [] if @by.nil? && @lesson.card_payments.exists?(status: "held")
 
-        @not_approved = !@by && !@out_of_reach && !@unsure && CardPayment.waited_for_approval?(@lesson, now: @now)
+        known = !@by && !@out_of_reach && !@unsure
+        @approval_shut = known && PlaceHold.approval_shut?(@lesson, @lesson)
+        @not_approved = known && (@approval_shut || CardPayment.waited_for_approval?(@lesson, now: @now))
         cancel(@lesson, "failed_hold")
         ended = series_over?
         later = ended ? end_series : []
@@ -58,6 +61,7 @@ module Payments
 
     def detail
       if @out_of_reach then Cancellation::OUT_OF_REACH
+      elsif @approval_shut then Cancellation::APPROVAL_SHUT
       elsif @not_approved then Cancellation::NOT_APPROVED
       end
     end
@@ -67,7 +71,7 @@ module Payments
     def series_over?
       return false unless series&.status == "active"
 
-      Cancellation.joins(:lesson).where(reason: "failed_hold", detail: [ nil, Cancellation::NOT_APPROVED ], lessons: { recurring_series_id: series.id }).count >= SERIES_LIMIT
+      Cancellation.joins(:lesson).where(reason: "failed_hold", detail: [ nil, *Cancellation::UNAPPROVED ], lessons: { recurring_series_id: series.id }).count >= SERIES_LIMIT
     end
 
     # The series holds no more time and creates no more weeks; its open lessons still to come go too.
@@ -84,7 +88,7 @@ module Payments
                learner_name: @lesson.learner.name, payer_name: @lesson.payer&.name, series_ended: series_ended,
                card_failed: @lesson.card_payments.order(:created_at).last&.status == "failed",
                no_card: @lesson.payer.present? && @lesson.payer.payment_cards.active.none?, out_of_reach: @out_of_reach,
-               not_approved: @not_approved, checking: @unsure }
+               not_approved: @not_approved, approval_shut: @approval_shut, checking: @unsure }
       [ @lesson.payer, (@coach.user unless @by) ].compact.each do |user|
         Notify.record(user: user, kind: "lesson_hold_failed", lesson: @lesson, series: series, data: data)
       end

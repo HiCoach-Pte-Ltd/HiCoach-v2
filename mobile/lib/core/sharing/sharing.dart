@@ -137,6 +137,17 @@ final webViewProvider = Provider<Future<bool> Function(Uri uri)>(
       (uri) => launchUrl(uri, mode: LaunchMode.inAppWebView),
 );
 
+/// Signs hicoach.app's pages inside the app out (that web view, and Safari's
+/// view on an iPhone) and forgets what they kept: they have cookies of their
+/// own, so the next person on the phone would be signed in there as the last
+/// one (MainActivity.kt, AppDelegate.swift).
+final forgetWebViewProvider = Provider<Future<void> Function()>(
+  (_) =>
+      () =>
+          const MethodChannel('com.app.hiCoach/alarm')
+              .invokeMethod<void>('forgetWebPages'),
+);
+
 /// The WhatsApp, Messages and Mail addresses for a message.
 abstract final class ShareLinks {
   static Uri whatsapp(String message) =>

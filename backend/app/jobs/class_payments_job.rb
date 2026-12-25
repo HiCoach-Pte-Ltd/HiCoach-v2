@@ -23,6 +23,7 @@
 # What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
 # reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
+  include PausesCards
   include KeepsFailures
 
   queue_as :default
@@ -40,7 +41,7 @@ class ClassPaymentsJob < ApplicationJob
     finish_joining(now)
     subscriptions.call
     Payments::PlaceMoneyBack.call(now: now)
-    release(now)
+    let_go(now)
   end
 
   private
@@ -131,10 +132,10 @@ class ClassPaymentsJob < ApplicationJob
     GroupClassPlace.paying.includes(:group_class, :payer).group_by { [ _1.group_class, _1.payer ] }.each do |(group_class, payer), places|
       next if GroupClasses::Join.finish(group_class, payer, now: now)
 
-      latest = [ *places.map(&:updated_at), CardPayment.where(group_class_place: places).maximum(:updated_at) ].compact.max
-      next if places.any? { |place| @asked.wait?(place, since: latest + CardHoldsJob::LEFT_BEHIND_AFTER) }
+      finish_by = GroupClasses::Join.finish_by(places)
+      next if places.any? { |place| @asked.wait?(place, since: finish_by) }
 
-      GroupClasses::Join.let_go(group_class, payer, now: now) if latest < now - CardHoldsJob::LEFT_BEHIND_AFTER
+      GroupClasses::Join.let_go(group_class, payer, now: now) if finish_by < now
     rescue Requests::Refused => e
       Rails.logger.info("ClassPaymentsJob: #{payer.id} didn't join class #{group_class.id}: #{e.code}")
     rescue StandardError => e
@@ -142,7 +143,8 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
-  def release(now)
+  # Also while staff have stopped the cards (PausesCards).
+  def let_go(now)
     # Not money Airwallex has taken: it can't be let go, and staff have it on their list (LeftOverPayment).
     # Money taken early for a place that is another payer's by now never pays for it, or that payer's own card isn't held.
     given_up = CardPayment.open.where.missing(:left_over_payment).joins(group_class_place: :group_class)

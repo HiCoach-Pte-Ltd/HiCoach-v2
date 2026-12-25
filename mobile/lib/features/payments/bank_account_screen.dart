@@ -75,9 +75,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
 
     final current = page.currentLine;
     if (current != null) {
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
+      final sure = await showHcDialog<bool>(
+        context,
+        (context) => AlertDialog(
           scrollable: true,
           title: HcDialogWords('Replace your $current?'),
           content: const HcDialogWords(
@@ -208,29 +208,32 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           ],
           Text('Bank', style: HiCoachText.label.copyWith(color: c.ink)),
           const SizedBox(height: 6),
-          DropdownButtonFormField<String>(
-            key: const ValueKey('bank-account-bank'),
-            initialValue: _bank,
-            isExpanded: true,
-            hint: const Text('Choose your bank'),
-            decoration: InputDecoration(
-              errorText: _bankError,
-              errorMaxLines: 10,
-              errorStyle: HiCoachText.caption.copyWith(
-                color: c.danger,
-                fontWeight: FontWeight.w600,
+          BoxErrorSaid(
+            _bankError,
+            child: DropdownButtonFormField<String>(
+              key: const ValueKey('bank-account-bank'),
+              initialValue: _bank,
+              isExpanded: true,
+              hint: const Text('Choose your bank'),
+              decoration: InputDecoration(
+                errorText: _bankError,
+                errorMaxLines: 10,
+                errorStyle: HiCoachText.caption.copyWith(
+                  color: c.danger,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
+              items: [
+                for (final bank in page.banks)
+                  DropdownMenuItem(value: bank.code, child: Text(bank.name)),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (code) => setState(() {
+                      _bank = code;
+                      _bankError = null;
+                    }),
             ),
-            items: [
-              for (final bank in page.banks)
-                DropdownMenuItem(value: bank.code, child: Text(bank.name)),
-            ],
-            onChanged: _busy
-                ? null
-                : (code) => setState(() {
-                    _bank = code;
-                    _bankError = null;
-                  }),
           ),
           const SizedBox(height: HiCoachShape.space16),
           HcTextField(

@@ -22,6 +22,8 @@ module Push
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
                  (credit_gone(cancelled_together - [ @lesson ]) if later.positive?),
+                 *(cancelled_together - [ @lesson ]).select(&:old_app_money_back?)
+                                                    .map { Copy.old_app_money_back("#{whose.upcase_first} lesson on #{Copy.day(_1.starts_at)}") },
                  ("The weekly lessons have stopped." if stopped),
                  Credits.moved_line(cancelled_together, user, now: Time.current) ].compact
         # The coach's reason ends the line without a full stop.
@@ -75,9 +77,23 @@ module Push
         whose_lesson = child == who ? "the" : "#{child}'s"
         all_later = @data["scope"] == "all_later"
         what = all_later ? "#{whose_lesson} weekly lessons from #{Copy.day(@lesson.starts_at)} on" : "#{whose_lesson} lesson on #{Copy.day_time(@lesson.starts_at)}"
-        charged = Array(@data["lessons"]).any? { _1["charged"] }
-        [ all_later ? "Lessons cancelled" : "Lesson cancelled",
-          "#{who} cancelled #{what}. #{charged ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."}", "/lessons/#{@lesson.id}" ]
+        money = if all_later then all_later_money
+        elsif Array(@data["lessons"]).any? { _1["charged"] } then "Counts as #{payer}'s late cancellation."
+        elsif @lesson.old_app_money_back? then Copy.old_app_money_back_to(payer)
+        else "#{payer} isn't charged."
+        end
+        [ all_later ? "Lessons cancelled" : "Lesson cancelled", "#{who} cancelled #{what}. #{money}", "/lessons/#{@lesson.id}" ]
+      end
+
+      # For weekly lessons cancelled from one on: some may have been paid for in the old app, and some not.
+      def all_later_money
+        lessons = Array(@data["lessons"])
+        charged = lessons.count { _1["charged"] }
+        back = cancelled_together.select(&:old_app_money_back?)
+        others = lessons.size - charged - back.size
+        [ ("Counts as #{payer}'s late cancellation." if charged.positive?),
+          (Copy.old_app_money_back_for(payer, back) if back.any?),
+          (if charged.zero? && others.positive? then back.any? ? "#{Copy.others_not_charged(payer, others)}." : "#{payer} isn't charged." end) ].compact.join(" ")
       end
 
       # Told to the one who cancelled a weekly lesson from a lesson on, as the cancel page says it.
@@ -216,8 +232,8 @@ module Push
 
       def class_no_show_declined
         report = class_place&.no_show_report or return
-        after = GroupClasses::NoShowWords.new(report).if_went_ahead(user)
-        [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead#{", so #{after}" if after}. " \
+        [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead" \
+                                     "#{GroupClasses::NoShowWords.new(report).after_no(user)}. " \
                                      "#{Disagreements::Page.later_line("class")}", class_screen ]
       end
 
@@ -269,7 +285,8 @@ module Push
         return unless about.disagreement&.decided?
 
         said = Disagreements::Page.for(about, side: "student", viewer: user, now: Time.current).refund_failed_line or return
-        [ "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]
+        held = CardRefund.find_by(id: @data["refund_id"])&.waits_for_bank?
+        [ held ? "Refund waits for your bank" : "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]
       end
 
       # Staff's next try for it went through (Payments::SendRefund.tell_sent).

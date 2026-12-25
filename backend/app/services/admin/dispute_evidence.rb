@@ -80,23 +80,47 @@ module Admin
     # A class has no LessonMoney: what the card paid for the place, and a late cancellation's charge.
     def money
       # Taken where it was only to be held, or for what was paid already: no charge says it.
+      # Where HiCoach doesn't know when the card paid, the day is when it was recorded: it can have paid days before.
       nothing = @payment.paid_for_nothing?
-      taken = LessonMoney::Line.new(label: "Taken from the card", value: Copy.money(@payment.taken_cents), at: @payment.left_over_payment&.created_at) if nothing
+      left = @payment.left_over_payment
+      taken = LessonMoney::Line.new(label: "Taken from the card", value: Copy.money(@payment.taken_cents), at: left&.taken_at || left&.created_at,
+                                    word: ("recorded" unless left&.taken_at)) if nothing
       return [ taken, *LessonMoney.new(@lesson).payer_lines ].compact if @lesson
 
       [ taken || LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
-        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
+        (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents),
+        *ClassPlaceMoney.new(@place).at_airwallex ].compact
     end
 
     # What had gone back to the card already, or Airwallex is sending, for the bank: Airwallex's number is the receipt.
     # A package's are with the package.
     def refunds = @payment ? @payment.card_refunds.reject { _1.failed? || _1.status == "starting" }.sort_by(&:created_at) : []
 
-    def history = LessonTimeline.new(@record).rows
+    # Why the class's place and title are left out, or nil: whoever started the class chose them (GroupClasses::FromRequest), so
+    # they can be another family's home and words. HiCoach doesn't record which of a child's two parents it was.
+    def place_left_out
+      return unless group_class&.started_by_id
+      return "Place left out, because another student chose it." if group_class.started_by_id != learner.id
 
-    # When HiCoach wrote the lesson or class into someone's "HiCoach" calendar, and where.
+      "Place left out, because another parent may have chosen it." if group_class.places.where(learner: learner).where.not(payer: payer).exists?
+    end
+
+    def history = LessonTimeline.new(@record, named: named, learner: learner).rows
+
+    # When HiCoach wrote the lesson or class into someone's "HiCoach" calendar, and where. Of a class, not the other
+    # students' calendars.
     def calendar_events
-      CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
+      events = CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
+      @place ? events.where(calendar_connections: { user_id: named }).references(:calendar_connections) : events
+    end
+
+    # Whose calendar it is. Of a lesson, a child's other parent can have it too.
+    def calendar_of(event) = event.calendar_connection.user.then { named.include?(_1.id) ? _1.name : "Another parent" }
+
+    # The student of a lesson paid with a package's credit: the payer or a child of theirs, as in Admin::DataCopy.
+    def student_of(lesson)
+      @family ||= payer.learners.ids + ::Family.child_ids(payer)
+      @family.include?(lesson.learner_id) ? lesson.learner.name : "Another student"
     end
 
     # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
@@ -128,6 +152,9 @@ module Admin
     end
 
     private
+
+    # The bank asks about one payment: of the people in it, the page names whoever paid, the student and the coach.
+    def named = @named ||= [ payer&.id, learner.user_id, coach.id ].compact
 
     def minutes_line(label, minutes) = LessonMoney::Line.new(label: label, value: Copy.duration(minutes))
 

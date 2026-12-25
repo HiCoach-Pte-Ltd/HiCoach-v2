@@ -98,12 +98,24 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "Your card says that a card from the old app didn't move, until they save one here" do
+    line = -> { Student::CardPage.new(sarah.reload, now: now).none_line }
+    usual = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+    assert_equal usual, line.call
+    moved
+    assert_equal "If you had a card in the old HiCoach app, it didn't move over. #{usual}", line.call
+    card = give_card(sarah)
+    assert_nil line.call
+    card.update!(status: "disabled")
+    assert_equal usual, line.call
+  end
+
   test "their own Home and lesson page say by when the card is needed, before any notice and until nothing is at stake" do
     page = ->(user = sarah, at: now) { Student::LessonPage.new(booked.reload, user, now: at).add_card_line }
     home = ->(at: now) { Student::Home.new(sarah.reload, now: at).expired_card }
     with_payments do
       booked
-      # Not from the old app: nothing cancels it for a card.
+      # Booked before payments were on, by someone never set up to pay by card: nothing cancels it for that.
       assert_nil page.call
       assert_nil home.call
 
@@ -454,6 +466,27 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "the coach isn't told to remind them about a lesson that lost its hold: they choose whether to teach it" do
+    moved
+    give_card(sarah)
+    booked
+    with_payments do
+      later = lesson_on(18)
+      run_at(t("2026-12-12 10:00"))
+      hold = booked.card_payments.sole
+      assert hold.held?
+      sarah.payment_cards.sole.update!(status: "disabled")
+      later.card_payments.destroy_all
+      # Lost after the deadline, so nothing cancels the lesson for the card any more.
+      hold.update!(status: "released", settled_at: t("2026-12-14 10:05"))
+      [ "2026-12-14 10:10", "2026-12-15 08:00" ].each { run_at(t(_1)) }
+
+      assert_equal [ "confirmed", true ], [ booked.reload.status, booked.lost_hold.waiting? ]
+      assert_equal Set[later.id], Payments::CardGrace.missing_ids([ booked, later.reload ], now: t("2026-12-15 08:05"))
+      assert_not card_missing?(t("2026-12-15 08:05"))
+    end
+  end
+
   test "the usual rule cancels at once: a card added in v2, and a moved one declined after the 2 weeks" do
     moved
     give_card(sarah)
@@ -472,7 +505,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
-  test "a payer who wasn't moved, or has a card, is not reminded" do
+  test "a payer who was never set up to pay by card, or has a card, is not reminded" do
     booked
     with_payments { run_at(now) }
     assert_empty reminders
@@ -484,13 +517,212 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "held", booked.card_payments.sole.status
   end
 
-  test "in the 2 weeks after the move, someone new here who took their card off is not reminded" do
-    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: users(:lisa).id, created_at: now)
+  # Joined here: Airwallex knows them, and there is no card (M133's second part).
+  def joined = sarah.update!(airwallex_customer_id: "cus_sarah")
+
+  test "somebody who joined here with no card is asked 6 days before the lesson, then daily, once each" do
+    joined
+    booked
+    with_payments do
+      [ "2026-12-09 09:55", "2026-12-09 10:00", "2026-12-09 10:05", "2026-12-10 09:55", "2026-12-10 10:00", "2026-12-10 10:05" ].each { run_at(t(_1)) }
+      assert_equal [ t("2026-12-09 10:00"), t("2026-12-10 10:00") ], reminders.pluck(:created_at)
+      assert_equal [ "Add your card to keep your lesson on Tue 15 Dec",
+                     "You have no card saved, so the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am can't be held yet. " \
+                     "Add your card by Mon 14 Dec, 10:00 am, or the lesson is cancelled." ], [ reminders.last.title, reminders.last.body ]
+      assert card_missing?(t("2026-12-10 10:05"))
+
+      give_card(sarah)
+      run_at(t("2026-12-10 10:10"))
+      run_at(t("2026-12-11 10:00"))
+      assert_equal [ 2, "held" ], [ reminders.count, booked.reload.card_payments.sole.status ]
+      assert_not card_missing?(t("2026-12-11 10:00"))
+    end
+  end
+
+  test "somebody who joined here gets one email for each notice, for all their lessons, and none when they can't be reached" do
+    joined
+    booked
+    with_payments do
+      assert_emails(1) { perform_enqueued_jobs { run_at(now) } }
+      lesson_on(16)
+      assert_emails(1) { perform_enqueued_jobs { run_at(t("2026-12-13 10:00")) } }
+      text = ActionMailer::Base.deliveries.last.text_part.body.to_s.squish
+      assert_includes text, "You have no card saved. These lessons need one:"
+
+      # From here the lesson on the 15th is lost, and its coach is emailed about that.
+      lesson_on(18)
+      addresses = [ sarah.email, "ann@app-review.example" ]
+      sarah.update_columns(reminder_emails_stopped_at: Time.current)
+      perform_enqueued_jobs { run_at(t("2026-12-14 10:00")) }
+      sarah.update_columns(reminder_emails_stopped_at: nil, email: "ann@app-review.example")
+      perform_enqueued_jobs { run_at(t("2026-12-15 10:00")) }
+      assert_equal [ 4, 2 ], [ told.count, ActionMailer::Base.deliveries.count { (_1.to & addresses).any? && _1.subject.start_with?("Add your card") } ]
+    end
+  end
+
+  test "somebody who joined here reads it on Home and on the lesson's page, and so does their coach" do
+    joined
+    booked
+    with_payments do
+      assert_equal "This lesson is cancelled if there is no card by Mon 14 Dec, 10:00 am. Add your card in Account, Your card.",
+                   Student::LessonPage.new(booked, sarah, now: now).add_card_line
+      assert_equal "Add your card", Student::Home.new(sarah, now: now).expired_card[:title]
+      assert_equal "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled.",
+                   Coach::LessonDetails.new(booked.coach_profile, booked, now: now).call.dig(:payment, :note)
+    end
+  end
+
+  test "the coach isn't told to remind them about a lesson that lost its hold: they choose whether to teach it, for somebody who joined here too" do
     give_card(sarah)
-    sarah.payment_cards.update_all(status: "disabled")
+    booked
+    with_payments do
+      later = lesson_on(18)
+      run_at(t("2026-12-12 10:00"))
+      hold = booked.card_payments.sole
+      assert hold.held?
+      sarah.payment_cards.sole.update!(status: "disabled")
+      later.card_payments.destroy_all
+      # Lost after the deadline, so nothing cancels the lesson for the card any more.
+      hold.update!(status: "released", settled_at: t("2026-12-14 10:05"))
+      [ "2026-12-14 10:10", "2026-12-15 08:00" ].each { run_at(t(_1)) }
+
+      assert_equal [ "confirmed", true ], [ booked.reload.status, booked.lost_hold.waiting? ]
+      lessons = [ booked, later.reload ]
+      assert_equal Set[later.id], Payments::CardGrace.missing_ids(lessons, now: t("2026-12-15 08:05"))
+      assert_not card_missing?(t("2026-12-15 08:05"))
+    end
+  end
+
+  test "a card that stopped has its own notice, and the reminders carry on from the next day" do
+    give_card(sarah)
+    booked
+    with_payments do
+      card = sarah.payment_cards.sole
+      card.update!(status: "disabled")
+      travel_to(now) { Payments::CardStopped.tell(card, now: now) }
+      run_at(now + 5.minutes)
+      assert_empty reminders
+      run_at(t("2026-12-13 10:00"))
+      assert_match(/\AYour saved card can't be used any more, so the payment for your lesson/, reminders.sole.body)
+    end
+  end
+
+  test "credit that pays for all of it, for somebody who joined here: nothing is asked" do
+    joined
+    give_credit(sarah, 60)
     booked
     with_payments { run_at(now) }
     assert_empty reminders
+  end
+
+  # Sarah's place in Daniel's class on Tue 22 Dec, 8 to 9 am: it is held from Wed 16 Dec, 8 am, and its deadline is Mon 21 Dec, 8 am.
+  def class_place(starts_at: "2026-12-22 08:00")
+    CoachSport.find_or_create_by!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    params = { starts_at: t(starts_at).iso8601, duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
+               title: "Beginners' clinic", rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: now).call
+    GroupClassPlace.create!(group_class: group_class, learner: learners(:sarah_koh), payer: sarah)
+  end
+
+  def run_both_at(time)
+    run_at(time)
+    travel_to(time) { ClassPaymentsJob.perform_now }
+  end
+
+  test "a place in a class with no card is asked about 6 days before, then daily, and is given up at its deadline" do
+    joined
+    place = class_place
+    with_payments do
+      [ "2026-12-16 07:55", "2026-12-16 08:00", "2026-12-16 08:05", "2026-12-17 09:55", "2026-12-17 10:00", "2026-12-17 10:05" ].each { run_both_at(t(_1)) }
+      assert_equal [ t("2026-12-16 08:00"), t("2026-12-17 10:00") ], told.order(:created_at).pluck(:created_at)
+      assert_equal [ "Add your card to keep your place in the class on Tue 22 Dec",
+                     "You have no card saved, so the payment for your place in Beginners' clinic with Daniel on Tue 22 Dec, 8:00 am can't be held yet. " \
+                     "Add your card by Mon 21 Dec, 8:00 am, or the place is given up." ], [ told.last.title, told.last.body ]
+
+      run_both_at(t("2026-12-21 07:55"))
+      assert_equal "confirmed", place.reload.status
+      asked = told.count
+      run_both_at(t("2026-12-21 08:00"))
+      run_both_at(t("2026-12-21 10:00"))
+      assert_equal [ "cancelled", asked ], [ place.reload.status, told.count ]
+    end
+  end
+
+  test "a card added holds the place and stops the reminders about it" do
+    joined
+    place = class_place
+    with_payments do
+      run_both_at(t("2026-12-16 08:00"))
+      assert_not Emails::Urgent.settled?(told.sole, t("2026-12-16 08:00"))
+      give_card(sarah)
+      run_both_at(t("2026-12-16 08:05"))
+      run_both_at(t("2026-12-17 10:00"))
+      assert_equal [ 1, "held" ], [ told.count, place.card_payments.sole.status ]
+      assert Emails::Urgent.settled?(told.sole, t("2026-12-17 10:00"))
+    end
+  end
+
+  test "lessons and places are one notice and one email a day, the soonest first" do
+    joined
+    class_place
+    with_payments do
+      lesson_on(21)
+      assert_emails(1) { perform_enqueued_jobs { run_at(t("2026-12-16 10:00")) } }
+      assert_equal [ "Add your card for 2 bookings",
+                     "You have no card saved. These bookings need one: " \
+                     "Your lesson with Daniel on Mon 21 Dec, 10:00 am is cancelled if there is no card by Sun 20 Dec, 10:00 am. " \
+                     "Your place in Beginners' clinic with Daniel on Tue 22 Dec, 8:00 am is given up if there is no card by Mon 21 Dec, 8:00 am." ],
+                   [ told.sole.title, told.sole.body ]
+
+      # The place is the soonest of the two now, and the email still finds whom to go to.
+      lesson_on(21).update!(starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"))
+      assert_emails(1) { perform_enqueued_jobs { run_at(t("2026-12-17 10:00")) } }
+      assert_equal 2, told.count
+    end
+  end
+
+  test "a card that stopped after they joined: told then, and reminded from 6 days before the class" do
+    card = give_card(sarah)
+    class_place
+    with_payments do
+      card.update!(status: "disabled")
+      travel_to(now) { Payments::CardStopped.tell(card, now: now) }
+      run_at(t("2026-12-16 07:55"))
+      assert_empty told
+      run_at(t("2026-12-16 10:00"))
+      assert_match(/\AYour saved card can't be used any more, so the payment for your place in Beginners' clinic/, told.sole.body)
+    end
+  end
+
+  test "nobody is asked about a place that isn't lost for a card" do
+    joined
+    place = class_place
+    at = t("2026-12-16 10:00")
+    with_payments do
+      # Paid by a month, given up, no customer at Airwallex (left alone by ClassPaymentsJob), and an account switched off.
+      place.update_columns(monthly: true)
+      run_at(at)
+      place.update_columns(monthly: false, status: "cancelled")
+      run_at(at)
+      place.update!(status: "confirmed")
+      customer = sarah.airwallex_customer_id
+      sarah.update!(airwallex_customer_id: nil)
+      run_at(at)
+      sarah.update!(airwallex_customer_id: customer, switched_off_at: at)
+      run_at(at)
+      assert_empty told
+      sarah.update!(switched_off_at: nil)
+      run_at(at)
+      assert_equal 1, told.count
+    end
+  end
+
+  test "no email about a place to somebody who stopped them" do
+    joined
+    class_place
+    sarah.update_columns(reminder_emails_stopped_at: now)
+    with_payments { assert_no_emails { perform_enqueued_jobs { run_at(t("2026-12-16 10:00")) } } }
+    assert_equal 1, told.count
   end
 
   # A lesson that came over as booked, starting less than 2 days after the import.
@@ -538,6 +770,12 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal "Remind Sarah Koh to add a card. #{goes_ahead}", note[:card_missing_line]
       assert_equal "This lesson isn't paid for yet. It goes ahead. Add your card in Account, Your card, and S$80 is taken when it ends.",
                    student_page.add_card_line
+      unpaid = "Your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. It goes ahead. Add your card, and S$80 is taken when it ends."
+      home = -> { Student::Home.new(sarah.reload, now: now).expired_card }
+      assert_equal({ title: "Add your card", line: unpaid, button: "Add a card" }, home.call)
+      later = lesson_on(16)
+      assert_equal "#{unpaid} Your lesson with Daniel on Wed 16 Dec, 10:00 am is cancelled if there is no card by Tue 15 Dec, 10:00 am.", home.call[:line]
+      later.destroy!
 
       charge_at(t("2026-12-13 08:05"))
     end
@@ -588,6 +826,9 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                    "The lesson goes ahead. Add another card now, and S$80 is taken when it ends.", reminders.sole.body
       assert_equal "Sarah's card was declined. #{goes_ahead}", note.dig(:payment, :note)
       assert_match "Your card was declined, so this lesson isn't paid for yet. It goes ahead.", student_page.add_card_line
+      assert_equal({ title: "Your card was declined", button: "Change your card",
+                     line: "Your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. It goes ahead. Add another card, and S$80 is taken when it ends." },
+                   Student::Home.new(sarah.reload, now: now).expired_card)
 
       charge_at(t("2026-12-13 08:05"))
       assert_equal "insufficient_funds", soon.reload.unpaid_charge.reason

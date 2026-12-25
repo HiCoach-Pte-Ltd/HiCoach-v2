@@ -171,7 +171,7 @@ module Lessons
       credit(120)
       StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17))
       away = refusal
-      assert_equal [ "confirm_away", "Chloe is away on Wed 16 Dec, so this lesson can't be booked as confirmed." ], [ away.code, away.message ]
+      assert_equal [ "confirm_unavailable", "This lesson can't be booked as confirmed for Lisa right now. Send it as a lesson link." ], [ away.code, away.message ]
       StudentHoliday.delete_all
 
       stop = BookingStop.create!(user: lisa, stopped_by: users(:daniel), reason: "Chargeback", stopped_at: now)
@@ -325,7 +325,7 @@ module Lessons
                            "It is paid with 1 h of Lisa's tennis credit.",
                      question: "Book this lesson as confirmed?",
                      heading: "Send a lesson or book it as confirmed",
-                     price_note: "If you send it, Lisa sees the price before confirming. " \
+                     price_note: "If you send it, Lisa sees the price before accepting. " \
                                  "If you book it as confirmed, it is paid with 1 h of Lisa's tennis credit.",
                      lines: [ "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
                               "It is paid with 1 h of Lisa's tennis credit. No card is charged for the lesson.",
@@ -361,29 +361,29 @@ module Lessons
 
       credit(30)
       assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover this lesson. Send it as a lesson link.",
-                     price_note: "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit, then by card." }, offer)
+                     price_note: "Lisa sees the price before accepting. It is paid with 30 min of Lisa's tennis credit, then by card." }, offer)
       assert_equal({ allowed: false, line: Copy.refusal("confirm_notice"),
-                     price_note: "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit." },
+                     price_note: "Lisa sees the price before accepting. It is paid with 30 min of Lisa's tennis credit." },
                    offer(starts_at: "2026-12-13T08:30:00+08:00", duration_minutes: 30))
     end
 
     test "a lesson that can only be sent still says the credit pays for it, and what the card pays" do
       credit(600)
       note = ->(**asked) { offer(**asked)[:price_note] }
-      assert_equal "Lisa sees the price before confirming. It is paid with 1 h of Lisa's tennis credit.", note.(place_chosen_by: "student")
-      assert_equal "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card.",
+      assert_equal "Lisa sees the price before accepting. It is paid with 1 h of Lisa's tennis credit.", note.(place_chosen_by: "student")
+      assert_equal "Lisa sees the price before accepting. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card.",
                    note.(place_chosen_by: "student", repeats: true)
 
       coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd",
                     trips_start_place: Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore"))
       with_places do
         with_trips do
-          assert_equal "Lisa sees the price before confirming. It is paid with 1 h of Lisa's tennis credit, and the distance charge by card.",
+          assert_equal "Lisa sees the price before accepting. It is paid with 1 h of Lisa's tennis credit, and the distance charge by card.",
                        note.(place_id: Places.pick("ChIJkallang01").id)
-          assert_equal "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card. " \
+          assert_equal "Lisa sees the price before accepting. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card. " \
                        "The card pays each lesson's distance charge.", note.(place_id: Places.pick("ChIJkallang01").id, repeats: true)
           CreditBatch.update_all(minutes: 30)
-          assert_equal "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit, then by card.",
+          assert_equal "Lisa sees the price before accepting. It is paid with 30 min of Lisa's tennis credit, then by card.",
                        note.(place_id: Places.pick("ChIJkallang01").id)
         end
       end

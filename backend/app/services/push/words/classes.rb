@@ -15,7 +15,7 @@ module Push
         starts = Array(@data.fetch("starts_at")).map { Time.zone.parse(_1) }
         if @data["every_week"] then "from #{Copy.day(starts.first)} on"
         elsif starts.one? then "on #{Copy.day_time(starts.first)}"
-        else "on #{starts.map { Copy.day(_1) }.to_sentence}"
+        else "on #{starts.map { Copy.day(_1) }.uniq.to_sentence}"
         end
       end
 

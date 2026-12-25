@@ -61,7 +61,7 @@ class ClassDisagreementTest < ActionDispatch::IntegrationTest
     MediaStore.current = MediaStore::Fake.new
     sign_in_on_the_web(:lisa)
     get class_page
-    assert_includes text, "Daniel says the class went ahead, so Chloe's place is charged in full."
+    assert_includes text, "Daniel says the class went ahead, so Chloe's place is charged in full, unless another report is still open."
     assert_not_includes text, "If that's not right"
     assert_includes response.body, %(href="#{page}">Report)
     get page
@@ -184,6 +184,47 @@ class ClassDisagreementTest < ActionDispatch::IntegrationTest
       get admin_group_class_path(@class)
       [ "Disagreement opened by the student, Chloe's place", "Nobody was at the court.", "HiCoach's decision (Sam Staff), Chloe's place" ].each { assert_includes text, _1 }
     end
+  end
+
+  test "Marcus pressed nothing during the class: he reports it after it, and Daniel and staff read that" do
+    marcus = @class.places.find_by!(payer: users(:marcus))
+    sign_in_on_the_web(:marcus)
+    get class_page
+    assert_includes response.body, %(href="/home/classes/#{marcus.id}/disagree">Report)
+    get "/home/classes/#{marcus.id}/disagree"
+    [ "Report a problem with this class", "You can send this once, until Fri 18 Dec, 9:00 am." ].each { assert_includes text, _1 }
+    post "/home/classes/#{marcus.id}/disagree", params: { text: "The court was empty." }
+    follow_redirect!
+    [ "Sent. Daniel is told, and HiCoach looks into it.", "The court was empty." ].each { assert_includes text, _1 }
+
+    get "/api/v1/coach/requests", headers: auth(:daniel)
+    assert_equal [ [ marcus.id, "Marcus disagrees about this class. Send your side, then HiCoach decides." ] ], body["class_disagreements"].map { [ _1["id"], _1["line"] ] }
+    get "/api/v1/coach/group_classes/#{@class.id}", headers: auth(:daniel)
+    row = body.dig("group_class", "no_show_reports").find { _1["id"] == marcus.id }
+    assert_equal [ "Marcus reported a problem after the class.", nil, "Send your side" ], [ *row.values_at("line", "answer_by_line"), row.dig("disagree", "label") ]
+    post "/api/v1/coach/group_classes/#{@class.id}/disagreements/#{marcus.id}", params: { text: "I was on court 3." }, headers: auth(:daniel), as: :json
+    assert_response :ok
+
+    sign_in_approver
+    get admin_disagreements_path
+    [ "Reported that the coach didn't show up: nobody did during the class", "The court was empty.", "I was on court 3." ].each { assert_includes text.squish, _1 }
+    get admin_group_class_path(@class)
+    [ "Coach didn't show up, reported by Lisa Moh for Chloe's place", "Disagreement opened by the student, #{marcus.learner.name}'s place" ].each { assert_includes text, _1 }
+  end
+
+  test "in the app Marcus reports it after the class, and not once the 48 hours are over" do
+    marcus = @class.places.find_by!(payer: users(:marcus))
+    path = "/api/v1/student/group_classes/#{@class.id}/disagreements/#{marcus.id}"
+    get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:marcus)
+    assert_equal [ { "place_id" => marcus.id, "label" => "Report", "api_path" => path } ], body["report_disagreement"]
+    travel_to t("2026-12-18 09:01")
+    get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:marcus)
+    assert_empty body["report_disagreement"]
+    post path, params: { text: "The court was empty." }, headers: auth(:marcus), as: :json
+    assert_equal [ 409, "cant_disagree" ], [ response.status, body.dig("error", "code") ]
+    travel_to t("2026-12-18 08:59")
+    post path, params: { text: "The court was empty." }, headers: auth(:marcus), as: :json
+    assert_equal "Sent. Daniel is told, and HiCoach looks into it.", body["notice"]
   end
 
   test "staff leave a place as it is, and the notice says so" do

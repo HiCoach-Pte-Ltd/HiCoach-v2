@@ -55,11 +55,12 @@ module Lessons
     # For a booking that asks for a group class, the most a place in it can cost, as for a place in any
     # class (GroupClasses::Price); credit doesn't pay for classes.
     # 0 for a lesson the old app took the money for: it is never paid for twice.
+    # Less what HiCoach let go of an unpaid lesson (Disagreements::GiveBack).
     def card_cents
       return 0 if lesson.paid_in_old_app
       return GroupClasses::Price.most_cents(lesson) if lesson.for_class?
 
-      fee.charge_cents(card_lesson_cents + surcharge_cents)
+      [ fee.charge_cents(card_lesson_cents + surcharge_cents) - lesson.let_go_cents, 0 ].max
     end
 
     # A free lesson, or one a promo code pays for in full: no card and no credit is used for it.
@@ -77,7 +78,17 @@ module Lessons
     # paid by card). A cancelled lesson had no trip, so it pays the charge only when the coach chose,
     # at booking, to still charge it then.
     def surcharge_cents
-      lesson.status == "cancelled" ? no_trip_surcharge_cents : lesson.surcharge_cents
+      lesson.status == "cancelled" ? no_trip_surcharge_cents : trip_cents
+    end
+
+    # The distance that charge starts at ("5 km or more").
+    def surcharge_km = agreed ? agreed.agreed_surcharge_km : lesson.surcharge_km
+
+    # The payment of whoever is confirming that keeps the charge of an earlier place, or nil (Payments::TakenEarly.agreed).
+    def agreed
+      return @agreed if defined?(@agreed)
+
+      @agreed = Payments::TakenEarly.agreed(@confirming, lesson)
     end
 
     # What a cancellation that is charged takes from the card (weather, or the student cancelling
@@ -199,6 +210,7 @@ module Lessons
                                                 sport_id: lesson.sport_id, now: @now).minutes
     end
 
-    def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? lesson.surcharge_cents : 0
+    def trip_cents = agreed ? agreed.agreed_surcharge_cents : lesson.surcharge_cents
+    def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? trip_cents : 0
   end
 end

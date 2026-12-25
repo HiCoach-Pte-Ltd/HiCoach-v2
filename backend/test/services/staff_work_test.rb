@@ -56,6 +56,8 @@ class StaffWorkTest < ActiveSupport::TestCase
     dispute("dst_2", respond_by: t("2026-12-17 17:00"))
     dispute("dst_3", respond_by: t("2026-12-15 17:00"), status: "CHALLENGED")
     CardRefund.create!(card_payment: payment, amount_cents: 4321, status: "failed")
+    another = CardPayment.create!(lesson: lessons(:mei_nina_completed), payer: users(:priya), payment_card: payment.payment_card, amount_cents: 4321, status: "charged")
+    CardRefund.create!(card_payment: another, amount_cents: 4321, status: "failed", failure_reason: Payments::SendRefund::DISPUTED)
     UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: users(:lisa), amount_cents: 8765, reason: "declined")
     disagreement(:priya_done, "Short")
     disagreement(:mei_nina_completed, "Late")
@@ -65,10 +67,20 @@ class StaffWorkTest < ActiveSupport::TestCase
     assert_equal "HiCoach: work is waiting", last.subject
     [ "2 bank disputes need HiCoach's answer. The earliest date to answer by is Thu 17 Dec, 5:00 pm. Open the list: #{WebAddress.base}/admin/disputes",
       "2 disagreements about lessons wait. Open the list: #{WebAddress.base}/admin/disagreements",
+      "1 card refund can be sent now: the bank has finished. Open the list: #{WebAddress.base}/admin/disagreements",
       "1 card refund didn't go through. Open the list: #{WebAddress.base}/admin/disagreements",
       "1 payout waits to be approved. Open the list: #{WebAddress.base}/admin/payouts",
       "1 case is on Unpaid. Open the list: #{WebAddress.base}/admin/unpaid_lessons" ].each { assert_includes words, _1 }
     [ "Priya", "Lisa", "Daniel", "S$", "87.65", "43.21", "5,034" ].each { assert_not_includes last.to_s, _1 }
+  end
+
+  test "an accepted enquiry is counted each morning until its refund is recorded" do
+    accepted = dispute("dst_1", stage: "RFI", status: "ACCEPTED", respond_by: nil)
+    assert_emails(1) { morning }
+    assert_includes words, "1 refund of a bank's enquiry waits to be recorded. Open the list: #{WebAddress.base}/admin/disputes"
+    assert_equal 1, StaffWork.disputes_count
+    accepted.update!(refunded_cents: 8765, refund_recorded_by: users(:nina), refund_recorded_at: Time.current)
+    assert_no_emails { morning }
   end
 
   test "a dispute whose day to answer has passed is the bank's, so no email asks for it" do
