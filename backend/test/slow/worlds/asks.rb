@@ -318,7 +318,7 @@ module Asks
 
   def say_yes(s, code, yes, how)
     package = PackageLink.find_by_code(code).package
-    newest = PackagePurchase.where(package: package, payer: s, status: "paid").order(created_at: :desc, id: :desc).first&.id || "none"
+    newest = PackagePurchase.where(package: package, payer: s, status: "paid").order(paid_at: :desc, created_at: :desc, id: :desc).first&.id || "none"
     left = Credits.package_balance(package, s, now: now).minutes
     fits = newest == yes[:latest_purchase] && left <= yes[:have_minutes].to_i
     a = nil
