@@ -563,11 +563,23 @@ module Student
     def weather_cancelled_line(cancellation)
       back = cancellation.rules_credit_back_minutes
       money = if !cancellation.charged? then "Nothing is charged."
+      elsif back.positive? && nothing_came? then nothing_came_line
       elsif back.positive? then "#{weather_charge} #{weather_credit(back)}"
       else weather_charge
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
       "#{coach_first_name} cancelled #{what}. #{money}"
+    end
+
+    # Its credit waited for a charge that never came (Credits::AfterPayment), so neither did. Not while the credit waits
+    # for another lesson's money.
+    def nothing_came?
+      never_charged? && @lesson.credit_batches.none? { _1.source == "weather" } &&
+        [ nil, @lesson.id ].include?(Credits::AfterPayment.owing(@lesson, now: @now)&.id)
+    end
+
+    def nothing_came_line
+      "Nothing was charged to #{whose_card} card, and no credit came back.#{' HiCoach has been asked to look at it.' if Payments::WithoutCard.told?(@lesson)}"
     end
 
     # What a lesson cancelled for the weather takes from the card: nothing when credit paid for all of it, as that credit

@@ -116,7 +116,7 @@ class CardChargesJob < ApplicationJob
     return if payment&.status == "charged"
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
               !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson) && !missed_by_holds_check?(lesson) &&
-              !Payments::WithoutCard.cancelled_late.exists?(lesson.id)
+              !Payments::WithoutCard.cancelled.exists?(lesson.id)
 
     # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
     CoachLock.with(lesson.coach_profile) { Payments::Unpaid.record(lesson, payment, now: now) }
