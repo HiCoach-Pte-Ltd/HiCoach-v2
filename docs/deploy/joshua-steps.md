@@ -1,4 +1,4 @@
-# What only Joshua can do, in order (brought up to date 24 Dec 2026)
+# What only Joshua can do, in order (brought up to date 25 Dec 2026)
 
 ## The order, in one table
 
@@ -252,7 +252,7 @@ working days left on it when it gets it: send it on as soon as you have it.
 in `docs/deploy/announcement.md`. To find them: in Airwallex's list, take the rows that give a failure reason, aren't
 verified or have a country other than Singapore, and paste each "External customer ID" (it starts with `cus_`) into the
 search box at the top of Stripe's dashboard. The person's name and email show there. After the night, HiCoach also asks
-them itself: the app tells anyone with a card lesson coming up and no card, once a day.
+them itself: it tells anyone with a card lesson or class in the next 6 days and no card, once a day.
 
 **The card email to Airwallex (Neil).** It isn't one of the five in J.
 
@@ -829,7 +829,7 @@ itself, so its order may differ.
    | Group on Airwallex's page | Resource | Tick | What HiCoach does with it | Without it |
    |---|---|---|---|---|
    | Payment Acceptance | **Payment Acceptance** | Read and Write | Saves cards, holds, takes and gives back money, PayNow | Nobody can add a card or pay, and lessons with no hold are cancelled when their time comes. **There may be no email about it** |
-   | Payment Acceptance | **Payment Disputes** | Read | Looks up a payment that a student disputes with their bank | The dispute isn't on the Disputes page, and its money isn't taken off the coach's wallet. **There may be no email about it** |
+   | Payment Acceptance | **Payment Disputes** | Read | Looks up a payment that a student disputes with their bank | The dispute isn't on the Disputes page, and its money isn't taken off the coach's wallet. You may get an email about it, after a day |
    | Core Resources | **Balances** | Read | Reads how much there is to pay coaches from. Also how HiCoach checks every hour that Airwallex answers | No payout can be approved. You get an email that says "Airwallex can't be reached", though cards work |
    | Payouts | **Beneficiaries** | Read and Write | Saves and removes a coach's bank account | No coach can add a bank account |
    | Payouts | **Transfers** | Read and Write | Sends a payout and asks whether it arrived | An approved payout stays on its way and never leaves. **There may be no email about it** |
@@ -845,8 +845,8 @@ is nothing to paste again. HiCoach treats "not allowed" as "Airwallex didn't ans
 a payout as refused for it. Only lessons already cancelled for having no hold stay cancelled.
 
 **How you know every box is right:** the Payouts page in the admin panel shows a balance (Balances), and S, tries 6 and 7, work: one
-real card, and one real payout to a coach (Payment Acceptance, Beneficiaries and Transfers). Nothing tries Payment Disputes before the
-first real dispute, so look at that box twice.
+real card, and one real payout to a coach (Payment Acceptance, Beneficiaries and Transfers). For Payment Disputes, open
+**Timed work** in the panel two hours after payments are on: beside "Bank disputes" it says "Nothing failed".
 
 ### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 

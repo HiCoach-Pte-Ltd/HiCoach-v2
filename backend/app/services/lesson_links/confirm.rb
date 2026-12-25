@@ -171,10 +171,12 @@ module LessonLinks
         lesson = @link.first_lesson
         check(lesson)
         next taken(lesson) unless free?(lesson)
+        agreed = Lessons::Payment.new(lesson, now: @now, confirming: @user).then { { surcharge_cents: _1.surcharge_cents, surcharge_km: _1.surcharge_km } if _1.agreed }
         # Someone else opened the link meanwhile and their try let this hold go.
         refuse("card_hold_unavailable") if payment && !still_held?(payment)
 
         claim(lesson)
+        lesson.reload.update!(agreed) if agreed
         skipped, ending = @link.recurring_series ? confirm_series : [ confirm_lesson(lesson.reload), nil ]
         CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
           pair.joined_on = @now.in_time_zone.to_date

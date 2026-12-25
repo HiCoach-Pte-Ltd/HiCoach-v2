@@ -85,7 +85,7 @@ class ChatList {
   );
 }
 
-/// A message that is a card: a lesson to confirm, or the coach's booking page.
+/// A message that is a card: a lesson to accept, or the coach's booking page.
 class ChatCard {
   const ChatCard({
     required this.lesson,
@@ -113,7 +113,7 @@ class ChatCard {
   /// booking page card.
   final String? status;
 
-  /// "Waiting for Lisa to confirm", "Confirmed", "Declined", "Cancelled" or "No
+  /// "Waiting for Lisa to accept", "Accepted", "Declined", "Cancelled" or "No
   /// longer open".
   final String? statusLine;
 

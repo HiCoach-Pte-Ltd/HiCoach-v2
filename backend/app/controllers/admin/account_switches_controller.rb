@@ -20,6 +20,14 @@ module Admin
       act { AccountSwitches.on(user, by: current_staff, now: Time.current) && { notice: "#{user.name}'s account is switched on again." } }
     end
 
+    # POST /admin/accounts/:account_id/switch/sign_out: out on every phone and browser, and nothing cancelled.
+    def sign_out
+      act do
+        AccountSwitches.sign_out(user, by: current_staff, now: Time.current)
+        { notice: "#{user.name} is signed out on every phone. Nothing was cancelled." }
+      end
+    end
+
     # POST /admin/accounts/:account_id/switch/name {name, reason}
     def name
       act do

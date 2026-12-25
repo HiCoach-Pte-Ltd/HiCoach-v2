@@ -32,7 +32,7 @@ module Api
       def refuse_while_closed
         return unless Paused.refuses?(controller_path, action_name) { current_user }
 
-        render_error :service_unavailable, Paused::CODE, Paused::LINE
+        render_error :service_unavailable, Paused::CODE, Paused.line(controller_path, action_name)
       end
 
       def current_user
