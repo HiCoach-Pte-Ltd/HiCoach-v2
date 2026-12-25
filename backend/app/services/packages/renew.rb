@@ -340,12 +340,12 @@ module Packages
       return unless @purchase.paid? && @purchase.renewed_at.nil? && usable?(batch) && batch.left_minutes <= NOTICE_MINUTES
 
       mine = PackagePurchase.where(id: @purchase.id, renewed_at: nil)
-      stopped = mine.where(auto_renew: true)
-      stopped = stopped.or(mine.where(renew_notice_at: nil)) if batch.left_minutes.positive?
-      return if stopped.update_all(auto_renew: false, renew_notice_at: @now, updated_at: @now).zero?
+      stamps = { renew_notice_at: @now, updated_at: @now }
+      stopped = mine.where(auto_renew: true).update_all(auto_renew: false, **stamps).positive?
+      return unless stopped || (batch.left_minutes.positive? && mine.where(renew_notice_at: nil).update_all(stamps).positive?)
 
-      tell("package_renews_soon", price_cents: package.price_cents, reason: OFF, minutes_left: batch.left_minutes,
-                                  coach_slug: (@purchase.coach_profile.slug if package.on_sale?))
+      tell("package_renews_soon", price_cents: package.price_cents, reason: OFF, stopped: stopped, minutes_left: batch.left_minutes,
+                                  coach_slug: (@purchase.coach_profile.slug if PackageLinks::Offered.new(@purchase.coach_profile, payer, now: @now).sells?(package)))
     end
 
     # The new purchase is made in the same lock, so under_way? never misses it.

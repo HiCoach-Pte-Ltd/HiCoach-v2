@@ -12,6 +12,7 @@ module Packages
 
     setup do
       travel_to now
+      CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
       @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
       @day = t("2026-12-14 09:00")
     end
@@ -25,7 +26,7 @@ module Packages
 
     def buy(fake, auto_renew: true)
       give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
-      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew, **yes_another(@package, sarah)).call
+      purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: Time.current, auto_renew: auto_renew, **yes_another(@package, sarah)).call
       fake.captured.clear
       purchase
     end
@@ -55,6 +56,55 @@ module Packages
         assert_equal [ said ], bodies
         assert_empty fake.captured
         assert_equal [ nil, nil, false ], [ purchase.reload.renewal, purchase.renewed_at, purchase.auto_renew ]
+      end
+    end
+
+    test "Home on hicoach.app and Your packages say it too: until it is bought again or renewals are on" do
+      with_payments do |fake|
+        buy(fake)
+        travel 1.minute
+        said = -> { Student::Home.new(User.find(sarah.id), now: Time.current).coaches.find { _1.name == "Daniel Reyes" }.not_renewed.map { _1.to_h.values } }
+        turn_off
+        book(3, 3)
+        assert_empty said.call
+        book(3)
+        line = "Your 10 hours of tennis doesn't renew automatically."
+        again = [ "#{line} You can buy it again in Daniel's packages.", "See Daniel's packages", "/daniel-reyes/packages" ]
+        assert_equal [ again ], said.call
+        book(1)
+        assert_equal [ again ], said.call
+        screen = Student::App::PackagesScreen.new(sarah, now: Time.current).call
+        assert_equal [ "No credit left to book with", [ again.first ] ], [ screen[:none_line], screen[:coaches].sole[:credit_lines].last(1) ]
+        assert_equal "/my/coaches/daniel-reyes/packages", screen[:next].sole[:address]
+
+        @package.update!(status: "paused")
+        assert_equal [ [ line, nil, nil ] ], said.call
+        @package.update!(status: "active")
+        CoachSport.where(coach_profile: daniel).update_all(sport_id: Sport.find_or_create_by!(name: "Padel").id)
+        assert_equal [ [ line, nil, nil ] ], said.call, "Daniel's packages don't list it"
+        CoachSport.where(coach_profile: daniel).update_all(sport_id: sports(:tennis).id)
+        Student::CardPage.stub(:owed_before_buying, "Pay first.") do
+          Student::CardPage.stub(:on_home, { button: "See what's owed" }) do
+            assert_equal [ [ "#{line} Pay first.", "See what's owed", "/account/card" ] ], said.call
+          end
+        end
+
+        on = turn_on
+        assert_empty said.call, "Home has the package's own line then, with Turn on"
+        on.update!(ended_at: Time.current)
+        travel 1.minute
+        buy(fake, auto_renew: false)
+        assert_empty said.call
+      end
+    end
+
+    test "one bought without the box ticked isn't on Home: it was never to renew" do
+      with_payments do |fake|
+        buy(fake, auto_renew: false)
+        turn_off
+        book(3, 3, 3)
+        assert_equal 1, notices.count
+        assert_empty Student::Home.new(sarah, now: Time.current).coaches.flat_map(&:not_renewed)
       end
     end
 
