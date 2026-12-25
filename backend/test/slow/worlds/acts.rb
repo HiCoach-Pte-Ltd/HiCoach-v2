@@ -11,6 +11,9 @@ module Acts
     hold_payout: 0.15, change_fee: 0.01, twice: 5, extend_credit: 0.1, bank_moves: 0.1
   }.freeze
 
+  # How long after a payment its bank can still ask about it.
+  DISPUTED_FOR = ENV.fetch("DISPUTED_FOR", 60).to_i.days
+
   # A storm: the same people, with what goes wrong far more often.
   STORM = ENV["STORM"].to_f
   # Not cancelling: with 4 times as much of it hardly a lesson was taught, and none was charged.
@@ -543,7 +546,7 @@ module Acts
   end
 
   def open_classes = GroupClass.where(status: "open").where("starts_at > ?", now).order(:starts_at, :id)
-  def group_params(s) = s.roles.include?("parent") ? { child_names: [ learner(s).name ], child_birth_years: [ 2015 ] } : { myself: true }
+  def group_params(s) = s.roles.include?("parent") ? { child_names: [ learner(s).name ], child_birth_years: [ learner(s).birth_year ] } : { myself: true }
 
   def do_join_class
     c = someone(open_classes) or return
@@ -732,8 +735,8 @@ module Acts
   end
 
   def do_dispute
-    p = someone(CardPayment.where(status: "charged").where("settled_at > ?", now - 60.days).order(:created_at, :id)) unless chance(0.3)
-    p ||= someone(PackagePurchase.paid.where.not(intent_id: nil).where.not(package_id: nil).where("paid_at > ?", now - 60.days).order(:created_at, :id)) or return
+    p = someone(CardPayment.where(status: "charged").where("settled_at > ?", now - DISPUTED_FOR).order(:created_at, :id)) unless chance(0.3)
+    p ||= someone(PackagePurchase.paid.where.not(intent_id: nil).where.not(package_id: nil).where("paid_at > ?", now - DISPUTED_FOR).order(:created_at, :id)) or return
     # Money that HiCoach still holds of a payment, because its refund failed, pays the bank first (M148).
     held = CardPayment.where(status: "charged").order(:created_at, :id).select { |x| still_held(x, now).positive? || (ENV["REFUND_LATE"] && x.card_refunds.any? { _1.under_way? || _1.failed? }) } if ENV["REFUND_FAILS"]
     p = pick(held) if held&.any? && chance(0.7)

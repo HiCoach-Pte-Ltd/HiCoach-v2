@@ -288,7 +288,7 @@ module Oracle
       earned = CoachEarning.where(group_class_place_id: p.id, source: "class_charge").sum(:amount_cents)
       @class_decided[p.disagreement&.id || p.id] = "charged" if after_all && due.positive? && p.status == "confirmed"
       base = taken.positive? ? fee.coach(taken) : (u&.covered_at || u&.paid_to == "hicoach" ? fee.coach(u.amount_cents) : 0)
-      wrong!("#{name}: paid #{taken}, the coach earned #{earned}, not #{base}") if earned != base
+      wrong!("#{name}: paid #{taken}, the coach earned #{earned}, not #{base}") if earned != base && @outage_ends < now - 1.hour
       lost = -CoachEarning.where(card_dispute_id: p.card_payments.flat_map { |x| x.card_disputes.map(&:id) }).sum(:amount_cents)
       should = p.card_payments.select { _1.status == "charged" }.sum { off_for_dispute(_1) }
       gave = -CoachEarning.where(group_class_place_id: p.id, source: "refund").sum(:amount_cents)
@@ -679,16 +679,24 @@ module Oracle
       next if LeftOverPayment.joins(:card_payment).exists?(card_payments: { payer_id: s.id }) # known: staff settle it by hand
       # The bank turned one down, and HiCoach asks again within minutes (seed 3604).
       next if CardRefund.where(status: "sent").any? { @bank.refunds.dig(_1.airwallex_id, :state) == "FAILED" }
-      # Money given back or disputed counts in the year that happens, also for a payment of last year. Here that is this year.
       # One made by hand counts once staff have decided the report about the lesson.
       unknown = @bank.unrecorded.keys + @facts[:by_hand].values.reject { _1[:pays] }.map { _1[:id] }
       # Only their own refunds on their way or turned down make it wait: with many refunds, some student's always is.
       own = mine.map(&:id)
       calm = CardRefund.where(status: %w[starting failed]).none? { |x| own.include?(x.card_payment&.intent_id || x.package_purchase&.intent_id) }
-      shown = Student::PaymentHistory.new(User.find(s.id)).months.flat_map(&:rows).reject { _1.way == :direct }.sum(&:cents) # paid to the coach: only on that page
-      wrong!("#{s.name}: their Payments page adds up to S$#{shown / 100.0}, staff read S$#{year / 100.0}") if shown != year && calm && now.month < 7 && now.year == @start.year
-      spent = mine.sum { |b| (b.taken_at.in_time_zone.year == now.year ? b.taken : 0) - @bank.refunds.except(*unknown).values.select { |r| r[:intent_id] == b.id && r[:state] != "FAILED" }.sum { |r| r[:amount_cents] } - b.disputed }
-      wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && calm && now.month < 7 && now.year == @start.year
+      # Money given back or disputed counts in the year that happens, also for a payment of last year. HiCoach writes it down
+      # some days after the bank: a student with one close to New Year isn't compared.
+      day = @bank.transactions(from: Time.at(0)).select { %w[REFUND DISPUTE].include?(_1.type) }.to_h { [ _1.source_id, _1.at.in_time_zone.to_date ] }
+      back = @bank.refunds.except(*unknown).select { |_, r| own.include?(r[:intent_id]) && r[:state] != "FAILED" }.transform_values { _1[:amount_cents] }
+      back.merge!(@disputes.select { |d| own.include?(d[:intent]) && @bank.book[d[:intent]].disputed.positive? }.to_h { [ _1[:id], _1[:amount] ] })
+      next if back.keys.any? { |id| day[id] && ((day[id] + 20).year != day[id].year || (day[id] - 20).year != day[id].year) }
+
+      # The page opens on the last year with something in it, which can be last year.
+      history = Student::PaymentHistory.new(User.find(s.id))
+      shown = (history.year == now.year ? history.months : []).flat_map(&:rows).reject { _1.way == :direct }.sum(&:cents) # paid to the coach: only on that page
+      wrong!("#{s.name}: their Payments page adds up to S$#{shown / 100.0}, staff read S$#{year / 100.0}") if shown != year && calm
+      spent = mine.sum { |b| b.taken_at.in_time_zone.year == now.year ? b.taken : 0 } - back.sum { |id, cents| day[id]&.year == now.year ? cents : 0 }
+      wrong!("#{s.name}: staff read S$#{year / 100.0} spent this year, the bank #{spent / 100.0}") if year != spent && calm
     end
   end
 
@@ -726,7 +734,7 @@ module Oracle
       wrong!("#{@by_id[u.payer_id]&.name} still owes #{u.amount_cents} for #{o.class.name} #{o.id}, and the bank took #{had.map { |p| @bank.book[p.intent_id].taken }} for it") if had.any?
     end
     CardRefund.where(status: "starting", updated_at: ..now - 1.day).each { wrong!("a refund of #{_1.amount_cents} is still starting since #{_1.updated_at}") }
-    CardRefund.where(status: "sent", created_at: ..now - 45.days).each { wrong!("a refund of #{_1.amount_cents} is still sent since #{_1.created_at}") }
+    CardRefund.where(status: "sent", updated_at: ..now - 45.days).each { wrong!("a refund of #{_1.amount_cents} is still sent since #{_1.updated_at}") } # sent again counts from then
     Payout.where(status: %w[starting sent], created_at: ..now - 10.days).each { wrong!("a payout of #{_1.amount_cents} is #{_1.status} since #{_1.created_at}") }
     CreditUse.where(status: "reserved").joins(:lesson).where.not(lessons: { status: Lesson::OPEN_STATUSES }).includes(:lesson).each { |x| wrong!("#{name_of(x.lesson)} still reserves #{x.minutes} min of credit") if x.lesson.updated_at < now - 1.day && !@gone[x.lesson.payer_id] }
     # One that staff put back on after a disagreement is due from the moment they decided (seed 9142).

@@ -65,7 +65,7 @@ module Asks
       notices.select { _1.created_at > @told_until }.each do |notice|
         about = asked_about(notice)
         @met["asked for a card, for #{about.values.any? ? 'one that was declined' : 'none'}"] += 1
-        if about.values.none? && PaymentCard.active.exists?(user_id: id, created_at: ...notice.created_at)
+        if about.values.none? && PaymentCard.active.where(user_id: id, created_at: ...notice.created_at).any? { !_1.expired?(notice.created_at.in_time_zone.to_date) }
           wrong!("#{@by_id[id]&.name} was asked for a card at #{notice.created_at.in_time_zone}, and has had one since before")
         end
         earlier = notices.select { _1.created_at < notice.created_at && _1.created_at.in_time_zone.to_date == notice.created_at.in_time_zone.to_date }
