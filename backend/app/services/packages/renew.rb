@@ -136,8 +136,8 @@ module Packages
     # they then buy is never paid twice. Until it has, nothing is said and it is asked again an hour later. One that
     # Airwallex's own message ended first is among those that failed in the last day.
     # After LIMIT, or once staff turned renewals off, a hold Airwallex wouldn't take is let go in place of tried again.
-    # One Airwallex can't be asked about by then is reported to staff every hour, and stays: whether its money was taken isn't known, so nobody pays again. The
-    # student is told once that it is being looked into (tell_waiting).
+    # One Airwallex can't be asked about by then is reported to staff every hour, and stays: whether its money was taken
+    # isn't known, so nobody pays again. The student is told once that it is being looked into (tell_waiting).
     def self.cut_short(now:)
       renewals = PackagePurchase.where.not(renewed_from_id: nil).where(created_at: ..(now - 10.minutes))
       ended = renewals.where(status: "failed", updated_at: (now - 1.day)..).where.not(failure_code: NOTHING_TO_TELL)
@@ -337,9 +337,13 @@ module Packages
     # lost. Widen Renew.sweep if that is seen.
     def stays_off
       batch = @purchase.credit_batch
-      return unless @purchase.paid? && @purchase.renewed_at.nil? && usable?(batch) && batch.left_minutes <= NOTICE_MINUTES
+      return unless batch && @purchase.paid? && @purchase.renewed_at.nil? && batch.left_minutes <= NOTICE_MINUTES
 
       mine = PackagePurchase.where(id: @purchase.id, renewed_at: nil)
+      # With nothing to book (the payer's bank has its money, say) nobody is told, but it stops too: a dispute won once
+      # renewals are on again would else charge for it.
+      return mine.where(auto_renew: true).update_all(auto_renew: false, updated_at: @now) unless usable?(batch)
+
       stamps = { renew_notice_at: @now, updated_at: @now }
       stopped = mine.where(auto_renew: true).update_all(auto_renew: false, **stamps).positive?
       return unless stopped || (batch.left_minutes.positive? && mine.where(renew_notice_at: nil).update_all(stamps).positive?)

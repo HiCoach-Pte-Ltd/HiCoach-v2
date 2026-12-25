@@ -21,7 +21,7 @@
   <% else %>
     <p class="admin-hint">Nothing renews, and students don't see "Renew automatically". With an hour of credit left
       they get a notice in the app that says where to buy the package again. If it was to renew, their Home on hicoach.app says so too.</p>
-    <p class="admin-hint"><%= "#{chosen} Turned on, #{@chosen == 1 ? 'it renews' : 'they renew'}." if chosen %> Packages bought while it is off don't renew unless the student turns that on later.</p>
+    <p class="admin-hint"><%= "#{chosen} Turned on, #{@chosen == 1 ? 'it renews' : 'they renew'} after that hour, but not one whose price went up or whose buyer has no saved card." if chosen %> Packages bought while it is off don't renew unless the student turns that on later.</p>
     <% if @approver %>
       <%= form_with url: admin_renewal_switches_path, class: "admin-stack-form",
                     html: { onsubmit: "return confirm('Turn automatic renewal on? Students\\' cards are then charged when a package renews.')" } do %>

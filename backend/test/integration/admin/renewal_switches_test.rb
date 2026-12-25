@@ -58,6 +58,6 @@ class AdminRenewalSwitchesTest < ActionDispatch::IntegrationTest
     RenewalSwitch.delete_all
     sign_in_approver
     get PAGE
-    assert_select ".admin-hint", /1 package was bought with "Renew automatically" ticked and has more than an hour of credit left. Turned on, it renews./
+    assert_select ".admin-hint", /1 package was bought with "Renew automatically" ticked and has more than an hour of credit left. Turned on, it renews after that hour, but not/
   end
 end

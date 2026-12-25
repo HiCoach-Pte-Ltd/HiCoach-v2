@@ -182,21 +182,72 @@ module Packages
       end
     end
 
-    test "a renewal the server died in once the card was held lets the hold go when it was turned off since" do
+    # The renewal's price is held on the card, and the server dies before it is taken. Staff then turn renewals off.
+    def renewal_held_then_off(fake)
+      purchase = buy(fake)
+      10.times { create_confirmed(learner: :sarah_koh, starts_at: @day += 1.day, ends_at: @day + 1.hour) }
+      fake.define_singleton_method(:confirm_hold) { |*args, **options| super(*args, **options); raise Interrupt }
+      assert_raises(Interrupt) { Renew.new(purchase, now: Time.current).call }
+      fake.singleton_class.remove_method(:confirm_hold)
+      turn_off
+      purchase.reload.renewal
+    end
+
+    test "Airwallex's own message about a renewal held before it was turned off takes nothing: the hold goes, and Sarah is told once" do
       with_payments do |fake|
-        purchase = buy(fake)
-        10.times { create_confirmed(learner: :sarah_koh, starts_at: @day += 1.day, ends_at: @day + 1.hour) }
-        fake.define_singleton_method(:confirm_hold) { |*args, **options| super(*args, **options); raise Interrupt }
-        assert_raises(Interrupt) { Renew.new(purchase, now: Time.current).call }
-        fake.singleton_class.remove_method(:confirm_hold)
-        turn_off
+        renewal = renewal_held_then_off(fake)
+        Buy.settle(renewal, now: Time.current)
+        assert_empty fake.captured
+        assert_equal [ "failed", [ renewal.intent_id ] ], [ renewal.reload.status, fake.released ]
         2.times do
           travel 1.hour
           PackageCreditsJob.perform_now
         end
-        assert_equal "failed", purchase.reload.renewal.status
+        assert_equal 1, bodies.count { _1.include?("nothing was charged") }
+      end
+    end
+
+    test "told that it doesn't renew, then turned on by its buyer: they are told the price before it is charged" do
+      with_payments do |fake|
+        purchase = buy(fake, auto_renew: false)
+        turn_off
+        book(3, 3, 3)
+        assert_match "It doesn't renew automatically.", bodies.sole
+        turn_on
+        perform_enqueued_jobs(only: RenewPackageJob) { AutoRenew.on(purchase.reload, sarah, now: Time.current, shown_cents: nil) }
         assert_empty fake.captured
-        assert_includes fake.released, purchase.renewal.intent_id
+        assert_match "S$955", bodies.last
+        assert_equal 2, bodies.size
+      end
+    end
+
+    test "used up while it is off and their bank has the money: once it is on and the bank gives it back, nothing is charged" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        turn_off
+        10.times { create_confirmed(learner: :sarah_koh, starts_at: @day += 1.day, ends_at: @day + 1.hour) }
+        dispute = CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 95_500,
+                                      opened_at: Time.current)
+        assert dispute.money_taken?
+        turn_on
+        dispute.update!(status: "WON")
+        assert_not dispute.money_taken?
+        PackageCreditsJob.perform_now
+        assert_empty fake.captured
+        assert_equal [ false, nil ], [ purchase.reload.auto_renew, purchase.renewal ]
+      end
+    end
+
+    test "a renewal the server died in once the card was held lets the hold go when it was turned off since" do
+      with_payments do |fake|
+        renewal = renewal_held_then_off(fake)
+        2.times do
+          travel 1.hour
+          PackageCreditsJob.perform_now
+        end
+        assert_equal "failed", renewal.reload.status
+        assert_empty fake.captured
+        assert_includes fake.released, renewal.intent_id
         assert_match "nothing was charged", bodies.last
       end
     end

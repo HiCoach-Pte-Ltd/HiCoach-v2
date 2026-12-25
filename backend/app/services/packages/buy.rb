@@ -403,6 +403,8 @@ module Packages
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
       refusal ||= paid_the_other_way?(purchase)
+      # Staff turned renewals off since its price was held. Renew.cut_short then tells the student.
+      refusal ||= Renew::NOT_FINISHED if purchase.renewed_from_id && !RenewalSwitch.uncached { RenewalSwitch.on? }
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
       # Switched off since they approved it: no card of a switched-off account is charged. The payer
       # is as the database has them now: settle has just read the purchase again.
