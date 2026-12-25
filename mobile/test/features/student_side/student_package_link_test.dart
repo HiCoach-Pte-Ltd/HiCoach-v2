@@ -11,8 +11,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../home/large_text_test.dart' show testAt;
 import '../links/links_test.dart' show FakeSharing, field, typeIn;
 import '../places/place_field_test.dart' show pause;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'student_card_test.dart' show FakeCardForm;
 
 // A package the coach sent (piece A7), on the API's example answer
@@ -869,6 +871,28 @@ void main() {
       await expectLater(t, meetsGuideline(textContrastGuideline));
       handle.dispose();
     });
+
+    for (final text in [1.0, 2.0]) {
+      testAt(
+        "why a code can't be used is under its box, over the keyboard",
+        const Size(390, 844),
+        text,
+        (t) async {
+          await t.runAsync(loadAppFonts);
+          await _open(t, _app(reply: priced));
+          await typeCode(t, 'summer10');
+          t.view.viewInsets = const FakeViewPadding(bottom: 336);
+          await t.pumpAndSettle();
+          await pause(t);
+          final said = t.getRect(find.text(lessonsOnly));
+          expect(said.top, greaterThanOrEqualTo(0));
+          expect(said.bottom, lessThanOrEqualTo(844 - 336));
+          expect(find.text(lessonsOnly).hitTestable(), findsOneWidget);
+          expect(t.takeAnnouncements().map((a) => a.message), [lessonsOnly]);
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
 
     testPhone('fits a 320px phone at 2x text, shut, open and refused', (
       t,

@@ -77,7 +77,17 @@ module Lessons
     # paid by card). A cancelled lesson had no trip, so it pays the charge only when the coach chose,
     # at booking, to still charge it then.
     def surcharge_cents
-      lesson.status == "cancelled" ? no_trip_surcharge_cents : lesson.surcharge_cents
+      lesson.status == "cancelled" ? no_trip_surcharge_cents : trip_cents
+    end
+
+    # The distance that charge starts at ("5 km or more").
+    def surcharge_km = agreed ? agreed.agreed_surcharge_km : lesson.surcharge_km
+
+    # The payment of whoever is confirming that keeps the charge of an earlier place, or nil (Payments::TakenEarly.agreed).
+    def agreed
+      return @agreed if defined?(@agreed)
+
+      @agreed = Payments::TakenEarly.agreed(@confirming, lesson)
     end
 
     # What a cancellation that is charged takes from the card (weather, or the student cancelling
@@ -199,6 +209,7 @@ module Lessons
                                                 sport_id: lesson.sport_id, now: @now).minutes
     end
 
-    def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? lesson.surcharge_cents : 0
+    def trip_cents = agreed ? agreed.agreed_surcharge_cents : lesson.surcharge_cents
+    def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? trip_cents : 0
   end
 end

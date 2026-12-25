@@ -16,7 +16,8 @@ module Packages
   # - A student who owes for a lesson is still renewed, and the new credit pays off their unpaid
   #   lessons with that coach in that sport (PayOwed, from Buy.grant).
   # - A card that is declined buys nothing: auto-renew is turned off and the student is emailed a link
-  #   to buy it again with another card (package_renewal_declined).
+  #   to buy it again with another card (package_renewal_declined). When the student saved another card in that
+  #   moment, that one is asked first, once (M243).
   # - When the bank wants the student to approve the payment (3-D Secure), nothing is taken yet: the
   #   student is emailed a link to the package, where they pay and their bank asks them to approve
   #   (package_renewal_needs_approval). "Renew automatically" stays checked there, so the package
@@ -353,10 +354,9 @@ module Packages
         @purchase.update!(renewed_at: nil)
         raise
       end
-      card = payer.usable_card(Credits.today(@now))
       # When Airwallex can't be reached from here on, or the server dies, the purchase stays "starting" and
       # cut_short finishes it within the hour.
-      hold = gateway.confirm_hold(purchase.intent_id, customer_id: payer.airwallex_customer_id, consent_id: card.consent_id)
+      hold = ask_the_card(purchase)
       if hold.status == "held"
         Buy.settle(purchase, now: @now)
         return if purchase.reload.paid?
@@ -365,6 +365,36 @@ module Packages
 
       declined(purchase, hold.failure_code.presence || hold.status)
     end
+
+    # The saved card is asked for the price; and, when that one said no and the student has saved another meanwhile, that one,
+    # once. It is the same payment at Airwallex, which can be paid only once whichever card pays it.
+    def ask_the_card(purchase)
+      card = card_now
+      hold = begin
+        ask(purchase, card)
+      rescue Payments::Unavailable => e
+        # Saving a card ends the old one's permission, which Airwallex refuses with an error in place of a bank's no.
+        raise unless refused?(e) && replaced(card)
+      end
+      return hold if hold && hold.status != "declined"
+
+      new_card = replaced(card)
+      new_card ? ask(purchase, new_card) : hold
+    rescue Payments::Unavailable => e
+      # An error for the new card after the bank's no to the old one: declined, as if there were no new card. Nothing is held,
+      # as Airwallex answered; and it is asked again before the payment is given up (Buy.give_up).
+      raise unless hold && refused?(e)
+
+      hold
+    end
+
+    # Airwallex answered, and won't: not that it can't be reached, is too busy or refuses HiCoach's key.
+    def refused?(error) = error.status.to_i.between?(400, 499) && [ 401, 403, 408, 429 ].exclude?(error.status)
+
+    def ask(purchase, card) = gateway.confirm_hold(purchase.intent_id, customer_id: payer.airwallex_customer_id, consent_id: card.consent_id)
+    # Read afresh: the same question is otherwise answered from the query cache.
+    def card_now = PaymentCard.uncached { payer.usable_card(Credits.today(@now)) }
+    def replaced(card) = card_now.then { _1 unless _1 == card }
 
     # Before the card is asked: a payment for the package the student began by hand and hasn't finished is given up, so
     # it can't be paid as well (Buy.give_up: Airwallex is asked first, and one that went through is finished). No new one
