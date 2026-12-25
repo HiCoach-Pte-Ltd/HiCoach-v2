@@ -103,12 +103,12 @@ module Coach
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents, over_cents: over_cents(charged))
     end
 
-    # Not once the bank has some of it: what is then left to settle isn't known before the dispute is over.
+    # Not once the bank has some of it, or HiCoach refunded some for its enquiry: what is then left to settle isn't known before the dispute is over.
     def over_cents(charged)
       over = charged.left_over_payment
       return if over.nil? || over.settled? || over.card_refund_id || charged.held? || Credits::Settle.gone_back?(@lesson)
 
-      over.still_cents if over.bank_took_cents.zero?
+      over.still_cents if over.gone_cents.zero?
     end
 
     # What is left over of money that came back as credit goes to the card, or staff settle it. All of it is left over when
@@ -158,8 +158,7 @@ module Coach
       end
     end
 
-    # The payer has no card, because it didn't move from the old app or because none was needed until staff made the
-    # lesson longer: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
+    # The payer has no card: it is cancelled at the deadline without one (CardHoldsJob). Not a week that is sent to them as a
     # lesson link then.
     def waits_for_card?
       @lesson.lost_hold.nil? && Payments::CardGrace.waits_for_card?(@lesson) && !Series::WeekAsLink.for?(@lesson)
@@ -196,8 +195,9 @@ module Coach
         more = held.amount_cents > @payment.card_cents
         return Money.new(state: :charging, cents: held.amount_cents, note: more ? :charging_part : :charging, note_cents: @payment.card_cents)
       end
-      # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob).
-      return Money.new(state: :open, note: :charging) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
+      # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob), but none
+      # comes while staff have stopped the cards.
+      return Money.new(state: :open, note: (:charging unless Paused.cards_stopped?)) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
       Money.new(state: :not_charged)
     end

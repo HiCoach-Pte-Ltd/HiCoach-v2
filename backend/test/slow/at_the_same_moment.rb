@@ -7,9 +7,7 @@ require "support/books"
 # and the sums are checked (Books): money moved once, one earning, no credit lost, no time booked twice, nothing left
 # waiting for ever.
 #
-# Three of them fail until what is right is decided: "Ben confirms | the coach changes the place" (an old distance charge for
-# whoever takes a link that somebody else had paid for), and a package that renews, by its job or the hourly one, beside
-# "a new card".
+# Two of them fail until what is right is built: a package that renews, by its job or the hourly one, beside "a new card".
 #
 # With 15 tries of each, the pairs of either_order take about 12 hours and the rest about 6, so its name doesn't end in _test and the normal run leaves it out. Run it by hand:
 #
@@ -462,8 +460,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
       "she cancels a lesson" => -> { Lessons::CancelByStudent.new(ann, friday.call, scope: "this_lesson", now: now).call },
       "the hourly job" => -> { PackageCreditsJob.perform_now },
       "the package renews" => -> { RenewPackageJob.perform_now(bought.id) },
-      "she buys the package by hand" => -> { Packages::Buy.new(PackageLink.find(links.first), ann, now: now).call },
-      "she buys it on another link" => -> { Packages::Buy.new(PackageLink.find(links.last), ann, now: now).call },
+      "she buys the package by hand" => -> { Packages::Buy.new(PackageLink.find(links.first), ann, now: now, **yes_another(hours, @ann)).call },
+      "she buys it on another link" => -> { Packages::Buy.new(PackageLink.find(links.last), ann, now: now, **yes_another(hours, @ann)).call },
       "she turns renewing off" => -> { Packages::AutoRenew.off(PackagePurchase.find(bought.id)) },
       "her bank takes the package back" => -> { Payments::Chargeback.new("dst_ann", now: now).call },
       "the charging job" => -> { CardChargesJob.perform_now },
@@ -681,7 +679,8 @@ class AtTheSameMoment < ActiveSupport::TestCase
            "the holds job", "a new card", "Ann closes her account", "Ann's account is switched off", "Mia's account is switched off" ].freeze
 
   # A new student's link for Thu 7 Jan at 10 am, which leaves the place to whoever takes it: S$80, and S$10 or S$30 more for the
-  # trip. Cat has asked for the same time. bank: Ann's bank has approved her payment for it (:held), or took the money (:taken).
+  # trip. Cat has asked for the same time. bank: Ann's bank has approved her payment for it (:held), or took the money (:taken),
+  # which HiCoach has heard (:heard).
   def a_link(bank: nil)
     @ann, @ben, @cat = %w[Ann Ben Cat].map { student(_1) }
     ask(@cat, "2027-01-07 10:00")
@@ -701,10 +700,11 @@ class AtTheSameMoment < ActiveSupport::TestCase
     if bank
       intent = Payments::Approval.new(Lesson.find(theirs), @ann, now: now).start.fetch(:intent_id)
       @bank.approve(intent)
-      if bank == :taken
+      if bank != :held
         @bank.intent_becomes(intent, "SUCCEEDED")
         @bank.captured << [ intent, 9000 ]
       end
+      Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: now).call if bank == :heard
     end
     # Ann's page asks what her bank said before she can confirm.
     confirms = ->(user) { lambda do
@@ -721,6 +721,13 @@ class AtTheSameMoment < ActiveSupport::TestCase
         there = ActionController::Parameters.new(location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson")
         Lessons::EditDetails.new(mia, Lesson.find(theirs), there, now: now).call
       end,
+      "the coach changes the place, not charging it" => lambda do
+        there = { location_name: "Farrer Park Tennis Centre", place_id: farrer.id, scope: "this_lesson" }
+        edit = ->(**more) { Lessons::EditDetails.new(mia, Lesson.find(theirs), ActionController::Parameters.new(**there, **more), now: now) }
+        seen = edit.().place_charge[:seen]
+        self.class.pause(0.1)
+        edit.(charge_distance: false, shown: { place_charge: seen }).call
+      end,
       "Mia accepts Cat's request" => -> { Requests::AcceptBooking.new(mia, Lesson.find_by!(payer: @cat), now: now).call },
       "Mia goes on holiday" => -> { Holidays::Set.new(mia, starts_on: Date.new(2027, 1, 7), ends_on: Date.new(2027, 1, 7), now: now).call },
       "the holds job" => -> { CardHoldsJob.perform_now },
@@ -731,12 +738,19 @@ class AtTheSameMoment < ActiveSupport::TestCase
   end
 
   CONFIRMS = [ "Ann confirms", "Ben confirms" ].freeze
+  MOVED = [ "the coach changes the place", "the coach changes the place, not charging it" ].freeze
+  ONLY_THE_REASON = "Ann's S$10 for the trip goes back to her card either way; only the reason staff read differs".freeze
   either_order("a link", happens: LINK, with: CONFIRMS, at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link }
   either_order("a link, and Ann's bank has approved", happens: LINK + [ "Airwallex's message" ], with: CONFIRMS + [ "Airwallex's message" ],
                                                       at: "2027-01-05 09:00", ends: "2027-01-07 13:00") { a_link(bank: :held) }
   either_order("a link, and Ann's bank took the money", happens: LINK + [ "Airwallex's message" ], with: CONFIRMS + [ "Airwallex's message" ],
                                                         at: "2027-01-05 09:00", ends: "2027-01-07 13:00",
-                                                        but: { [ "Ben confirms", "Ann picks another place" ] => "Ann's S$10 for the trip goes back to her card either way; only the reason staff read differs" }) { a_link(bank: :taken) }
+                                                        but: { [ "Ben confirms", "Ann picks another place" ] => ONLY_THE_REASON,
+                                                               [ "Ben confirms", "the coach changes the place" ] => ONLY_THE_REASON }) { a_link(bank: :taken) }
+  # Only then does the coach choose whether anyone else pays the new place's distance charge (M242).
+  either_order("a link, and HiCoach knows that Ann's bank took the money", happens: MOVED + CONFIRMS, with: MOVED,
+                                                        at: "2027-01-05 09:00", ends: "2027-01-07 13:00",
+                                                        but: { [ "the coach changes the place", "Ben confirms" ] => ONLY_THE_REASON }) { a_link(bank: :heard) }
 
   # --- a package link two people have open ---------------------------------------------------------------------------
 

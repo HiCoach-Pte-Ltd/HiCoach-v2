@@ -8,6 +8,8 @@ module Student
       REPEAT_LABEL = "Repeat every week".freeze
       # The button for a lesson to pay for: hicoach.app's card page, which the app opens as its own "Your card" (piece A5).
       CARD_BUTTONS = { owes: "Your card" }.freeze
+      # Under the promo code's box: a time is always picked by then, unlike on hicoach.app's page.
+      PROMO_HINT = "What it takes off shows above the button.".freeze
 
       # The booking screen for one coach at one length.
       def self.screen(page)
@@ -69,14 +71,17 @@ module Student
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
       # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
-      # why it can't be used (null with no code, or no time picked). shown_cents is what the card pays as this says it,
-      # which the app sends back with the request; the weekly question has its own, for a yes. card_line and steps are
+      # why it can't be used (null with no code, or no time picked); promo_refusal is that sentence only when it can't.
+      # shown_cents is what the card pays as this says it, which the app sends back with the request; the weekly
+      # question has its own, for a yes. card_line and steps are
       # the screen's for this request: with no card saved, whether one is needed depends on what credit pays.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
         card = { card_line: page.card_line(book), steps: page.steps(book) }
-        return { money_line: money_line, promo_line: book.promo_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
+        promo = book.promo_said
+        card.merge!(promo_line: promo&.line, promo_refusal: promo&.refusal)
+        return { money_line: money_line, **card, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
@@ -84,11 +89,11 @@ module Student
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         on_credit = page.weekly_credit_line(book)
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: money_line, promo_line: book.promo_line, **card, shown_cents: book.shown_cents,
+        { money_line: money_line, **card, shown_cents: book.shown_cents,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
-                     .merge(shown_cents: book.weekly_lesson_cents) unless repeat || custom) }
+                     .merge(shown_cents: book.weekly_lesson_cents, first_time: page.first_time?) unless repeat || custom) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
@@ -189,7 +194,7 @@ module Student
       def self.promo(page)
         return unless page.promo_row?
 
-        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: page.promo_hint, max: page.promo_max }
+        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: PROMO_HINT, max: page.promo_max }
       end
 
       def self.day(day)
@@ -208,7 +213,7 @@ module Student
       # phone app": asked about a weekly lesson), or "Make this a weekly class?" for a group class, which has no
       # price of its own. price: nil then, and when the line about credit names it.
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
-      # cancelled free any more.
+      # cancelled free any more. first_time, beside it: the app's green button is then no_label (question D89).
       def self.weekly(page, runs, noun, price, money_lines, late)
         weeks = Requests::Book.once_a_week(runs)
         { question: weeks.one? ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",

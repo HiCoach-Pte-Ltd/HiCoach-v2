@@ -55,7 +55,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Finished background jobs | 7 days (failed ones 30 days) | Deleted | Housekeeping; enough to look into a failure |
 | Payment and calendar provider messages (webhooks) | 90 days | Deleted | The payment records they create are kept under the money row |
 | Application logs (Cloud Logging) | 30 days (the free default bucket) | Deleted by Google | Debugging |
-| Security log: sign-ins, password changes, admin actions ("Also done by staff" on the panel's Staff page: `staff_actions`) | 1 year | Deleted daily (`ClearOldRecordsJob`) | Looking into incidents (Cyber Essentials / Cyber Trust expectation) |
+| Security log: sign-ins, password changes, admin actions ("Also done by staff" on the panel's Staff page: `staff_actions`; joining a student's two accounts: `account_joins`, waits for Joshua's yes, P49. One that was finished stays as long as the closed account's own record, so that an old sign-in is told where the lessons are) | 1 year | Deleted daily (`ClearOldRecordsJob`) | Looking into incidents (Cyber Essentials / Cyber Trust expectation) |
 | Error reports (Sentry) | 90 days | Deleted by Sentry | Debugging |
 | App analytics (Firebase Analytics) | 2 months at user level (Firebase's shortest setting); aggregate reports are unaffected | Deleted by Google | Not needed per person |
 | Database backups | 14 days (point-in-time recovery inside that) | Overwritten | Disaster recovery; a deleted record is gone from backups within 14 days |
@@ -87,7 +87,8 @@ When someone closes their account (a coach can't while a student still holds pac
 
 1. **At once:** delete the profile picture, showcase video, chat photos and videos, device and calendar
    tokens, sign-in tokens, the password, the WhatsApp number (which stays while HiCoach still has money to give back to the person),
-   the Google and Apple sign-in ids, and a coach's totals of hours read from their own calendar
+   the Google and Apple sign-in ids (not those of an empty account that staff joined to the person's other account: they stay
+   until that one is closed too, so that an old sign-in is told where the lessons are; waits for Joshua's yes, P49), and a coach's totals of hours read from their own calendar
    (Decided, Joshua, Q60); remove the person from search and from other people's lists.
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. The people they had lessons or chats with still see the name there.

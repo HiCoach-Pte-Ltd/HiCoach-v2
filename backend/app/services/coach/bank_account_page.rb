@@ -11,13 +11,16 @@ module Coach
       account && { bank: account.bank, bank_name: account.bank_name, last4: account.last4, line: account.line }
     end
 
-    def initialize(coach_profile)
+    def initialize(coach_profile, now: Time.current)
       @coach = coach_profile
+      @now = now
     end
 
     def call
       {
         bank_account: self.class.account(@coach),
+        # Read before one takes the place of another.
+        replace_line: "Your next payouts go to the new account. The first one can go there on #{Copy.day(CoachBankAccount.pays_from(@now))}.",
         can_save: Payments.on?,
         kept_line: KEPT_LINE,
         banks: Payouts::Banks::ALL.map { { code: _1.code, name: _1.name, digits: _1.digits, digits_line: _1.digits_line } }

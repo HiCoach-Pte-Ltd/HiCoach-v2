@@ -50,7 +50,7 @@ module Web
     # POST /account/children/:id/remove
     def remove
       ::Children.remove(current_user, @child)
-      flash[:notice] = ::Student::ChildrenPage.removed_notice(@child)
+      flash[:notice] = ::Student::ChildrenPage.removed_notice(current_user, @child)
       redirect_to PATH
     rescue Requests::Refused => e
       refused(e)

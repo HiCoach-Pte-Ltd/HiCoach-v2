@@ -5,6 +5,7 @@
     "last4": "4321",
     "line": "DBS / POSB account ending 4321"
   },
+  "replace_line": "Your next payouts go to the new account. The first one can go there on Sun 13 Dec.",
   "can_save": true,
   "kept_line": "Your account number is saved with Airwallex, the payments company that sends your payouts. HiCoach keeps only the last 4 digits.",
   "banks": [

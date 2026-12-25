@@ -71,6 +71,9 @@ module Student
       @favourite = @user.present? && Favourite.exists?(user_id: @user.id, coach_profile_id: @coach.id)
     end
 
+    # Whether nothing was ever booked with this coach, for them or a child of theirs.
+    def first_time? = !HasCoach.booked_with?(@user, @coach)
+
     def heart? = @coach.user_id != @user&.id && (favourite? || Favourites.addable?(@coach, @user))
 
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
@@ -478,18 +481,19 @@ module Student
     # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
     # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
-    # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
+    # hours before." only when something is held at booking; "S$80 is paid by card." when all of it is held later, and
+    # "S$160 is paid by card: S$80 of it is held now, not taken." for some of each (total: what the card pays, now and
+    # later; Wording 1, waits for Joshua); else only the cancelling. credit: credit pays for
     # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
     # free: what it says about cancelling (cancel_line). booked: why the card pays, for someone whose credit is all on
     # lessons they have booked (Agenda#booked_credit_line).
-    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line, booked: booked_credit_line)
+    def money_line(held_cents = nil, credit: false, split: nil, total: nil, free: cancel_line, booked: booked_credit_line)
       return "Paid with your credit. #{free}" if credit
       return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
       return free unless Payments.on?
 
       free = [ free, booked ].compact.join(" ")
-      return free if held_cents&.zero?
-      return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
+      return [ rest_line(total || held_cents, held_cents), free ].compact.join(" ") if held_cents
 
       price = credit_lines.any? ? "What your credit doesn't cover" : "The price"
       "#{price} of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
@@ -514,8 +518,12 @@ module Student
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
       # The line about a late cancellation says it already: "once Daniel accepts, you pay".
       accept = "#{coach_first_name} has to accept first." if late.zero? && book.asked
-      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), accept, (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, total: total_cents(book), free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
+
+    # What the card pays for all the lessons, held now or 6 days before. Not of a weekly request, whose price a lesson is said beside it,
+    # nor of a group class, whose price depends on how many join.
+    def total_cents(book) = (book.shown_cents unless book.weekly? || book.class?)
 
     def other_plans_line(book)
       asked = book.asked if @user

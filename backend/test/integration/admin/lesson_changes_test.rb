@@ -93,6 +93,25 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* without it the lesson is cancelled on /
   end
 
+  test "a time by when the card had to be there asks once, and the next press changes the lesson" do
+    sign_in_staff
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    lesson.update!(reserved_credit_minutes: 0)
+    typed = { scope: "this_lesson", date: "2026-12-12", time: "20:00", minutes: "60", reason: "Agreed" }
+    with_payments do
+      at_sample_time { post admin_lesson_change_path(lesson), params: typed }
+      assert_response :unprocessable_entity
+      assert_select ".admin-flash-error", text: /\ANothing is changed yet\. Lisa Moh has no card that works, .* press 'Change the lesson' again\.\z/
+      assert_select "input[name=time][value='20:00']"
+      assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
+
+      known = css_select("input[name=known]").sole["value"]
+      at_sample_time { post admin_lesson_change_path(lesson), params: { **typed, known: known } }
+    end
+    assert_redirected_to admin_student_path(lisa, anchor: "upcoming")
+    assert_equal t("2026-12-12 20:00"), lesson.reload.starts_at
+  end
+
   test "a refusal says why and keeps what was typed, and nothing changes" do
     sign_in_staff
     at_sample_time do
