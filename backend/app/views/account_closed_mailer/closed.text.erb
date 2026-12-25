@@ -1,7 +1,9 @@
 <%= @hi %>,
 
 Your HiCoach account was closed on <%= @at %>, Singapore time.
-
+<% if @ended_credit %>
+Your unused credit ended with it: <%= @ended_credit %>. Nothing is paid back.
+<% end %>
 If you closed it, there is nothing to do.
 
 If it wasn't you, tell us at once: write to <%= Emails::HELP %>.

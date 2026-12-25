@@ -726,7 +726,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
     @bank.refuse_refund = true
     CardRefundsJob.perform_now
-    assert_equal "#{Copy.money(refund.amount_cents)} for what wasn't used of your 1 h 30 min of tennis credit with Daniel couldn't be sent back to the card you paid with.",
+    assert_equal "#{Copy.money(refund.amount_cents)} for what wasn't used of your 1 h 30 min of tennis credit with Daniel couldn't be sent back to the card you paid with. HiCoach sorts that out.",
                  Notification.find_by!(user: sarah, kind: "refund_failed").body
   end
 

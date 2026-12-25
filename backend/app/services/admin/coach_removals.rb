@@ -57,11 +57,12 @@ module Admin
     end
 
     # A coach who closed their own account and has no student with unused credit: nothing for
-    # removing to do. The coach's page shows no "Remove this coach" card then, and remove refuses.
+    # removing to do. Credit a student gave up by closing their own account waits for nobody, as when the coach
+    # closes (Coach::CloseAccount#owed_back). The coach's page shows no "Remove this coach" card then, and remove refuses.
     def self.nobody_to_remove?(coach, now:)
       return false unless Identity::Access.closed?(coach.user) && coach.removed_at.nil?
 
-      Packages::PayBack.preview(coach, now: now).empty? && Packages::PayBack.left_out(coach, now: now).empty?
+      Packages::PayBack.preview(coach, now: now).all? { _1.batch.given_up_at } && Packages::PayBack.left_out(coach, now: now).empty?
     end
 
     # cents: what the page said goes back to students, so more or less isn't sent unseen.
