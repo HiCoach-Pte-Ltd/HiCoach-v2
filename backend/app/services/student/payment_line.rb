@@ -297,7 +297,7 @@ module Student
     end
 
     # Minutes that come back for 4 weeks only once the payer's bank gives their payment back (Packages::Kept).
-    def kept_with_bank = kept.sum(&:paid_back_minutes)
+    def kept_with_bank = kept.sum { Packages::Kept.bank_minutes(_1) }
     def kept = @subject.credit_batches.select { _1.source == Credits::KEPT_SOURCE }
 
     def minutes_returned
