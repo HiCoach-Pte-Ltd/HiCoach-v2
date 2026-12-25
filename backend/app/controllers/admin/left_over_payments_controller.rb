@@ -23,7 +23,8 @@ module Admin
       redirect_to admin_unpaid_lessons_path, alert: e.message
     end
 
-    # DELETE /left_over_payments/:id/settle: marked by mistake. No money moves. Who did it is kept on the Staff page.
+    # DELETE /left_over_payments/:id/settle: marked by mistake. It can go back to the card by itself after this (PlaceMoneyBack).
+    # Who did it is kept on the Staff page.
     def unsettle
       return redirect_to(admin_unpaid_lessons_path, alert: "Only staff named to approve payouts can mark this.") unless StaffMember.approves_payouts?(current_staff)
 
