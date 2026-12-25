@@ -37,6 +37,13 @@ abstract final class SgFormat {
     (found) => found[0]!.replaceAll(' ', '\u00A0'),
   );
 
+  /// [line] with each time's "am" or "pm" kept beside it: a line never breaks
+  /// after "11:00".
+  static String wholeTimes(String line) => line.replaceAllMapped(
+    RegExp(r'(\d) ([ap]m)\b'),
+    (found) => '${found[1]}\u00A0${found[2]}',
+  );
+
   /// "9:00 am" for a value from [toSingapore].
   static String time(DateTime sg) {
     final h = sg.hour % 12 == 0 ? 12 : sg.hour % 12;

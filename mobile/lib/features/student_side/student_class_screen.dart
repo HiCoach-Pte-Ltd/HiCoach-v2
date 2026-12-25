@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -436,7 +437,10 @@ class _ApprovalBox extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
-            Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            Text(
+              SgFormat.wholeTimes(line),
+              style: HiCoachText.label.copyWith(color: c.amberDeep),
+            ),
             FilledButton(
               onPressed: onTap,
               child: HcWholeWords(button, textAlign: TextAlign.center),

@@ -5,6 +5,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -189,7 +190,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           // What it costs comes first, in the API's order.
           for (final (i, line) in sheet.introLines.indexed)
             Text(
-              line,
+              SgFormat.wholeTimes(line),
               style: (i == 0 ? HiCoachText.bodyStrong : HiCoachText.bodyText)
                   .copyWith(color: c.ink),
             ),
@@ -215,7 +216,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                         spacing: 2,
                         children: [
                           Text(
-                            line.when,
+                            SgFormat.wholeTimes(line.when),
                             style: HiCoachText.labelStrong.copyWith(
                               color: c.ink,
                             ),
@@ -268,7 +269,7 @@ class _Title extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: Text(
-      text,
+      SgFormat.wholeTimes(text),
       style: HiCoachText.title2.copyWith(color: context.colors.ink),
     ),
   );

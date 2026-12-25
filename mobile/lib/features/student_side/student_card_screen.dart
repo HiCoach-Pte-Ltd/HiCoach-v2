@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
@@ -721,7 +722,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
           : [
               if (screen.deadlineLine case final line?)
                 Text(
-                  line,
+                  SgFormat.wholeTimes(line),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
               if (screen.rows.isNotEmpty)
