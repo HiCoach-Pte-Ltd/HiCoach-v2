@@ -62,6 +62,25 @@ class StudentNoShowsTest < ActiveSupport::TestCase
     end
   end
 
+  test "not once HiCoach gave money back for a report Daniel denied, that he didn't show up or that it rained: Chloe was there" do
+    denied = [ NoShowReport.new(lesson: lesson, reported_by: users(:lisa), status: "declined", reported_at: t("2026-12-12 11:12")),
+               StudentWeatherReport.new(lesson: lesson, reported_by: users(:lisa), status: "declined", reported_at: t("2026-12-12 11:12"), stopped_at: t("2026-12-12 11:30")) ]
+    record
+    disagreement = Disagreement.create!(lesson: lesson, side: "student", opened_by: users(:lisa), opened_at: t("2026-12-12 12:30"), reason: "We waited.")
+    denied.each do |report|
+      report.save!
+      { nil => true, "unchanged" => true, "refunded" => false }.each do |outcome, stands|
+        disagreement.update_columns(outcome: outcome)
+        assert_equal [ stands, stands ], [ recorded?, StudentNoShows.recorded.exists?(lesson.id) ], [ report.class, outcome ].inspect
+        lesson.update_columns(student_no_show_at: nil)
+        assert_equal stands, open?, [ report.class, outcome ].inspect
+        lesson.update_columns(student_no_show_at: t("2026-12-12 11:20"))
+      end
+      report.destroy!
+    end
+    assert recorded?, "money back for something else says nothing about who was there"
+  end
+
   # Such a report is about a place, so it names no lesson (ForLessonOrClass).
   test "a report that a coach missed a group class leaves every coach's lessons as they are" do
     record

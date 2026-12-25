@@ -35,7 +35,7 @@ Before you paste:
 | Contact: first name, last name, phone, email | Yours. Apple calls or writes there if something is unclear |
 | Attachment | None |
 
-**Notes** (3,899 characters; the most is 4,000 from memory, not checked)
+**Notes** (3,970 characters; the most is 4,000 from memory, not checked)
 
 ```text
 HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.1 is a full rebuild of the app.
@@ -74,7 +74,7 @@ MESSAGES, REVIEWS AND PROFILES
 A filter stops offensive words in chats, reviews and profiles. In a chat, the three dots at the top right open "Report this chat" and "Block". Unblock is in the same chat. "Report this coach" is at the foot of a coach's page (Home, Book), and each review has its own Report: as the student, rate the coach (Home); then as the coach, open Settings, Reviews. Our staff read the reports. Contact: hello@hicoach.app, also under Help and contact in the app.
 
 CLOSING AN ACCOUNT
-Student: Account, then "Close your account". Coach: Settings, then "Close your account" near the bottom. An account with lessons, credit or money still open can't close until they are used, cancelled or withdrawn, and the screen lists them. The two sample accounts have lessons open. To close one fully, make a new account: sign out, tap "Continue with Apple", tick "I'm 18 or over", tap "Make my account", give a WhatsApp number (any country, starting with + and its code), choose "I'm a student or parent", then Account, "Close your account", type CLOSE and tap "Close my account". It closes at once. The same Apple Account can then start a new, empty one.
+Student: Account, then "Close your account". Coach: Settings, then "Close your account" near the bottom. An account with lessons or money still open can't close until they are finished, cancelled or withdrawn, and the screen lists them. A student's unused credit doesn't stop it: the screen says what they lose. The two sample accounts have lessons open. To close one fully, make a new account: sign out, tap "Continue with Apple", tick "I'm 18 or over", tap "Make my account", give a WhatsApp number (any country, starting with + and its code), choose "I'm a student or parent", then Account, "Close your account", type CLOSE and tap "Close my account". It closes at once. The same Apple Account can then start a new, empty one.
 
 PERMISSIONS
 Notifications are asked for once, on Home. Calendar and photos are asked for only when a person uses a feature that needs them. The app works without all three.

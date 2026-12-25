@@ -47,7 +47,7 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
   # For a second link in one test: the credit from the first would pay for it.
   def start_again = [ Notification, CreditUse, CreditBatch ].each(&:delete_all)
   def credit = CreditBatch.where(payer: sarah, source: "taken_early").sum(:minutes)
-  def assert_told_once = assert_equal([ [ "Lesson not booked", NOT_BOOKED, "/my/packages" ] ], told)
+  def assert_told_once = assert_equal([ [ "Lesson on Thu 17 Dec not booked", NOT_BOOKED, "/my/packages" ] ], told)
 
   test "while the link is open the page says the money is taken already and pays for the lesson, and accepting does that" do
     made = paid_early(link)
@@ -77,7 +77,7 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
 
     travel_to t("2026-12-17 11:00")
     LessonLinks::Expire.new(now: now).call
-    assert_equal [ [ "Lesson not booked", "Your weekly lesson with Daniel, Thursdays at 10:00 am, isn't booked. #{CAME_BACK}", "/my/packages" ] ], told
+    assert_equal [ [ "Weekly lesson not booked", "Your weekly lesson with Daniel, Thursdays at 10:00 am, isn't booked. #{CAME_BACK}", "/my/packages" ] ], told
     assert_includes page(made).intro, CAME_BACK
   end
 

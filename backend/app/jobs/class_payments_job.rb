@@ -28,6 +28,7 @@ class ClassPaymentsJob < ApplicationJob
   include KeepsFailures
 
   queue_as :default
+  limits_concurrency(**ONE_RUN, key: "class payments")
 
   def perform
     return unless Payments.on?

@@ -6,7 +6,8 @@ class AdminNavTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
 
   LINKS = [ "Chats", "Chat log", "Reviews", "Coaches", "Students", "Lessons", "Response times", "Sports", "Banners",
-            "Promo codes", "Fee", "App versions", "Payouts", "Unpaid", "Disputes", "Disagreements", "Close HiCoach", "Timed work", "Staff" ].freeze
+            "Promo codes", "Fee", "App versions", "Payouts", "Unpaid", "Disputes", "Disagreements", "Renewals", "Close HiCoach", "Timed work",
+            "Staff" ].freeze
 
   test "signed in, every admin page link is in the Admin nav, and the current page is marked" do
     sign_in_staff

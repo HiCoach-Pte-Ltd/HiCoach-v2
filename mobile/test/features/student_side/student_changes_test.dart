@@ -14,6 +14,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_sheet.dart';
 import '../../support/small_large.dart';
+import '../../support/find_words.dart';
 
 // Changing a lesson from its page (piece A4): cancel, move, answering the
 // coach's request and taking a request back, on the API's example answers
@@ -188,7 +189,7 @@ void main() {
       expect(_button<FilledButton>('Accept Sun 13 Dec, 9:00 am'), findsOne);
       expect(_button<FilledButton>('Accept Mon 14 Dec, 5:00 pm'), findsOne);
       // A time gone since is said, not offered.
-      expect(find.text('Tue 15 Dec, 7:00 am: No longer free'), findsOneWidget);
+      expect(find.words('Tue 15 Dec, 7:00 am: No longer free'), findsOneWidget);
       expect(
         _button<FilledButton>('Tue 15 Dec, 7:00 am: No longer free'),
         findsNothing,
@@ -216,17 +217,17 @@ void main() {
         ),
       );
       final homeReads = app.requestsTo('GET', _homePath).length;
-      await _tap(t, find.text('Accept Mon 14 Dec, 5:00 pm'));
+      await _tap(t, find.words('Accept Mon 14 Dec, 5:00 pm'));
       expect(_posts(app, 'requests/r1/accept').single.data, {
         'starts_at': '2026-12-14T17:00:00.000+08:00',
       });
       expect(
-        find.text(
+        find.words(
           'The lesson is now Mon 14 Dec, 5:00 pm. Daniel has been told.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Mon 14 Dec, 5:00 pm'), findsOneWidget);
+      expect(find.words('Mon 14 Dec, 5:00 pm'), findsOneWidget);
       expect(find.text('Daniel asks to move this lesson'), findsNothing);
       // Home is read again, so it shows the lesson's new time.
       await _tap(t, find.byTooltip('Back'));
@@ -242,7 +243,7 @@ void main() {
               ? jsonReply(
                   200,
                   _changed(
-                    'The lesson stays at Sat 12 Dec, 11:00 am. Daniel has '
+                    'The lesson stays on Sat 12 Dec, 11:00 am. Daniel has '
                     'been told.',
                   ),
                 )
@@ -251,7 +252,7 @@ void main() {
       );
       await _tap(t, find.text('Decline'));
       expect(_posts(app, 'requests/r1/decline'), hasLength(1));
-      expect(find.textContaining('The lesson stays at'), findsOneWidget);
+      expect(find.textContaining('The lesson stays on'), findsOneWidget);
     });
 
     testPhone('says a refusal there, and can be tried again', (t) async {
@@ -264,7 +265,7 @@ void main() {
               : null,
         ),
       );
-      await _tap(t, find.text('Accept Sun 13 Dec, 9:00 am'));
+      await _tap(t, find.words('Accept Sun 13 Dec, 9:00 am'));
       final message = find.text('test message for time_not_free');
       expect(message, findsOneWidget);
       // Said inside the request, under its buttons.
@@ -272,7 +273,7 @@ void main() {
         t.getTopLeft(message).dy,
         greaterThan(t.getTopLeft(find.text('Decline')).dy),
       );
-      await _tap(t, find.text('Accept Mon 14 Dec, 5:00 pm'));
+      await _tap(t, find.words('Accept Mon 14 Dec, 5:00 pm'));
       expect(_posts(app, 'requests/r1/accept'), hasLength(2));
     });
 
@@ -288,7 +289,7 @@ void main() {
         ),
       );
       app.adapter.hold = gate.future;
-      final accept = find.text('Accept Sun 13 Dec, 9:00 am');
+      final accept = find.words('Accept Sun 13 Dec, 9:00 am');
       await t.tap(accept);
       await t.pump();
       await t.tap(accept, warnIfMissed: false);
@@ -346,7 +347,7 @@ void main() {
               ? jsonReply(
                   200,
                   _changed(
-                    'Your request is taken back. The lesson stays at Sat 19 '
+                    'Your request is taken back. The lesson stays on Sat 19 '
                     'Dec, 11:00 am.',
                   ),
                 )
@@ -438,8 +439,8 @@ void main() {
         app.requestsTo('GET', '$_lessonPath/cancel').single.queryParameters,
         isEmpty,
       );
-      final question = find.text('Cancel Sat 19 Dec, 11:00 am?');
-      final cost = find.text(
+      final question = find.words('Cancel Sat 19 Dec, 11:00 am?');
+      final cost = find.words(
         'Nothing is charged. Your 1 h of credit comes back.',
       );
       expect(question, findsOneWidget);
@@ -489,7 +490,7 @@ void main() {
       );
       await _tap(t, find.text('Cancel lesson'));
       expect(
-        find.text('Nothing is charged. Your 1 h of credit comes back.'),
+        find.words('Nothing is charged. Your 1 h of credit comes back.'),
         findsOneWidget,
       );
       await t.enterText(find.byType(TextField), 'Unwell');
@@ -636,7 +637,7 @@ void main() {
         {'scope': 'all_later'},
       );
       expect(find.text('Cancel every lesson from Sat 19 Dec?'), findsOne);
-      expect(find.text('Sat 26 Dec, 11:00 am'), findsOneWidget);
+      expect(find.words('Sat 26 Dec, 11:00 am'), findsOneWidget);
       expect(find.textContaining('you pay S\$80'), findsOneWidget);
       await _tap(t, find.text('Cancel lessons'));
       expect(_posts(app, 'cancel').single.data, {
@@ -681,7 +682,7 @@ void main() {
       step = 2;
       final lists = app.requestsTo('GET', _homePath).length;
       await _tap(t, send);
-      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
+      expect(find.words('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.text('test message for not_cancellable'), findsNothing);
       await _tap(t, find.byTooltip('Back'));
@@ -740,7 +741,7 @@ void main() {
       );
       await _tap(t, find.text('Cancel lesson'));
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
-      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
+      expect(find.words('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
       expect(find.text('test message for not_cancellable'), findsOneWidget);
     });
 
@@ -756,11 +757,11 @@ void main() {
       await _tap(t, find.text('Cancel lesson'));
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
       expect(find.text('test message for not_cancellable'), findsOneWidget);
-      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsOneWidget);
+      expect(find.words('Cancel Sat 19 Dec, 11:00 am?'), findsOneWidget);
       final button = _button<OutlinedButton>('Cancel lesson');
       expect(t.widget<OutlinedButton>(button).onPressed, isNotNull);
       await _tap(t, find.text('Keep the lesson'));
-      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
+      expect(find.words('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
       expect(_posts(app, 'cancel'), hasLength(1));
     });
 
@@ -813,7 +814,7 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       up = true;
       await _tap(t, find.text('Try again'));
-      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsOneWidget);
+      expect(find.words('Cancel Sat 19 Dec, 11:00 am?'), findsOneWidget);
     });
   });
 
@@ -829,18 +830,18 @@ void main() {
         ),
       );
       await _tap(t, find.text('Move lesson'));
-      expect(find.text('Move Sat 19 Dec, 11:00 am'), findsOneWidget);
+      expect(find.words('Move Sat 19 Dec, 11:00 am'), findsOneWidget);
       expect(find.text('Sun 13 Dec'), findsOneWidget);
       final send = _button<FilledButton>('Ask Daniel');
       // Nothing to send until a time is picked.
       expect(t.widget<FilledButton>(send).onPressed, isNull);
-      await _tap(t, find.text('9:00 am'));
-      await _tap(t, find.text('8:00 am'));
+      await _tap(t, find.words('9:00 am'));
+      await _tap(t, find.words('8:00 am'));
       // Each is picked on its day and under "Suggested".
       expect(find.text('Chosen'), findsNWidgets(4));
       // Tapped again, a time is no longer picked.
-      await _tap(t, find.text('9:00 am'));
-      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
       await t.enterText(find.byType(TextField), 'After school is best.');
       final told = browserHistory(t);
       await _tap(t, send);
@@ -946,7 +947,7 @@ void main() {
       expect(find.text('Last lesson to move'), findsOneWidget);
       // Back, on the screen or the phone's own, goes one step at a time.
       await _tap(t, find.text('Sat 2 Jan'));
-      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
       await _tap(t, find.byTooltip('Back'));
       expect(find.text('Until when?'), findsOneWidget);
       await t.binding.handlePopRoute();
@@ -960,9 +961,9 @@ void main() {
         'until_on': '2027-01-02',
       });
       // One time only: picking another replaces it.
-      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
       expect(find.textContaining('No lesson on Sun 27 Dec'), findsOneWidget);
-      await _tap(t, find.text('10:00 am'));
+      await _tap(t, find.words('10:00 am'));
       expect(find.text('Chosen'), findsOneWidget);
       expect(find.textContaining('No lesson on Sun 27 Dec'), findsNothing);
       await _tap(t, find.text('Ask Daniel'));
@@ -1159,7 +1160,7 @@ void main() {
         ),
       );
       await _tap(t, find.text('Move lesson'));
-      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
       await _tap(t, find.text('Ask Daniel'));
       expect(find.text('You asked to move this lesson'), findsOneWidget);
       expect(find.textContaining('Could not reach HiCoach'), findsNothing);
@@ -1179,7 +1180,7 @@ void main() {
         t.getTopLeft(find.text('Suggested')).dy,
         lessThan(t.getTopLeft(find.text('Sun 13 Dec')).dy),
       );
-      await _tap(t, find.text('Sun 13 Dec, 9:00 am'));
+      await _tap(t, find.words('Sun 13 Dec, 9:00 am'));
       // It is picked on its own day as well.
       expect(find.text('Chosen'), findsNWidgets(2));
       await _tap(t, _button<FilledButton>('Ask Daniel'));
@@ -1198,7 +1199,7 @@ void main() {
       await _tap(t, find.text('Move lesson'));
       final time = t.renderObject<RenderParagraph>(
         find.descendant(
-          of: find.text('Sun 13 Dec, 9:00 am'),
+          of: find.words('Sun 13 Dec, 9:00 am'),
           matching: find.byType(RichText),
         ),
       );
@@ -1266,12 +1267,12 @@ void main() {
         ),
       );
       await _tap(t, find.text('Move lesson'));
-      await _tap(t, find.text('9:00 am'));
-      await _tap(t, find.text('8:00 am'));
+      await _tap(t, find.words('9:00 am'));
+      await _tap(t, find.words('8:00 am'));
       await t.enterText(find.byType(TextField), 'After school is best.');
       await _tap(t, _button<FilledButton>('Ask Daniel'));
       expect(find.text('test message for slot_not_offered'), findsOneWidget);
-      expect(find.text('9:00 am'), findsNothing);
+      expect(find.words('9:00 am'), findsNothing);
       expect(find.text('Chosen'), findsOneWidget);
       await _tap(t, _button<FilledButton>('Ask Daniel'));
       expect(_posts(app, 'move').last.data, {
@@ -1293,11 +1294,11 @@ void main() {
         ),
       );
       await _tap(t, find.text('Move lesson'));
-      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
       await _tap(t, find.text('Ask Daniel'));
       expect(find.text('test message for slot_not_offered'), findsOneWidget);
       expect(app.requestsTo('GET', '$_lessonPath/move'), hasLength(2));
-      expect(find.text('Move Sat 19 Dec, 11:00 am'), findsOneWidget);
+      expect(find.words('Move Sat 19 Dec, 11:00 am'), findsOneWidget);
     });
 
     testPhone(
@@ -1323,12 +1324,12 @@ void main() {
           ),
         );
         await _tap(t, find.text('Move lesson'));
-        await _tap(t, find.text('9:00 am'));
+        await _tap(t, find.words('9:00 am'));
         await _tap(t, find.text('Ask Daniel'));
         final said = find.text('test message for slot_not_offered');
         expect(said.hitTestable(), findsOneWidget);
         // The times are still there while they are read again.
-        expect(find.text('9:00 am'), findsOneWidget);
+        expect(find.words('9:00 am'), findsOneWidget);
         expect(find.bySemanticsLabel('Loading'), findsNothing);
         await t.pump(const Duration(seconds: 1));
         await t.pumpAndSettle();
@@ -1387,11 +1388,11 @@ void main() {
       expect(t.takeException(), isNull);
       // With large text the band fills the screen; the times are below.
       await t.scrollUntilVisible(
-        find.text('9:00 am'),
+        find.words('9:00 am'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.words('9:00 am'));
       expect(t.takeException(), isNull);
     });
   }

@@ -45,6 +45,7 @@ class Sim
     @log = File.open("#{out}/seed-#{SEED}#{ENV['TAG']}.log", "w")
     travel_to @start
     fresh_database
+    RenewalSwitch.create!(reason: "As on a server where staff turned it on", started_at: Time.utc(2026)) # packages renew by themselves
     build_world(coaches: coaches, students: students)
     @by_id = (@coaches.map(&:user) + @students + [ @staff ]).index_by(&:id)
     @coach_by_id = @coaches.index_by(&:id)

@@ -9,6 +9,7 @@ class AccountClosure {
     required this.title,
     required this.does,
     required this.ownEventsLine,
+    required this.credit,
     required this.kept,
     required this.outstanding,
     required this.confirm,
@@ -20,6 +21,10 @@ class AccountClosure {
   /// Beside [does] with Apple Calendar on: the events the person added to its
   /// HiCoach calendar go too. Null when there is nothing to say.
   final String? ownEventsLine;
+
+  /// What becomes of the person's unused credit when they close. Null when they
+  /// have none, or when it stops the closing.
+  final ClosureLines? credit;
   final ClosureLines kept;
 
   /// Null when nothing is outstanding.
@@ -32,10 +37,13 @@ class AccountClosure {
     final outstanding = jsonOptMap(json, 'outstanding');
     final confirm = jsonOptMap(json, 'confirm');
     final ownEvents = jsonOptMap(json, 'own_events');
+    // A server from before this has no such field.
+    final credit = json['credit'] == null ? null : jsonMap(json, 'credit');
     return AccountClosure(
       title: jsonString(json, 'title'),
       does: ClosureLines.fromJson(jsonMap(json, 'does')),
       ownEventsLine: ownEvents == null ? null : jsonString(ownEvents, 'line'),
+      credit: credit == null ? null : ClosureLines.fromJson(credit),
       kept: ClosureLines.fromJson(jsonMap(json, 'kept')),
       outstanding: outstanding == null
           ? null
@@ -108,6 +116,7 @@ class ClosureConfirm {
     required this.label,
     required this.button,
     required this.line,
+    required this.credit,
   });
 
   /// "Type CLOSE to confirm".
@@ -119,9 +128,13 @@ class ClosureConfirm {
   /// "Closing can't be undone."
   final String line;
 
+  /// Sent back with the word: which [AccountClosure.credit] was read.
+  final String? credit;
+
   factory ClosureConfirm.fromJson(Map<String, dynamic> json) => ClosureConfirm(
     label: jsonString(json, 'label'),
     button: jsonString(json, 'button'),
     line: jsonString(json, 'line'),
+    credit: json['credit'] == null ? null : jsonString(json, 'credit'),
   );
 }

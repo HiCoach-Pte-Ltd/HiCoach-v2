@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/student_screens.dart';
 import '../home/large_text_test.dart' show testAt;
+import '../../support/find_words.dart';
 
 final _faults = <(String, ResponseBody Function(RequestOptions), String)>[
   (
@@ -59,14 +60,14 @@ void main() {
     (
       'a note with new times',
       Routes.studentMove('l1'),
-      () => find.text('7:30 am'),
+      () => find.words('7:30 am'),
       'After school please',
       find.text('Ask Daniel'),
     ),
     (
       'a note for a skipped week',
       Routes.studentSkippedWeek('w1'),
-      () => find.text('7:30 am'),
+      () => find.words('7:30 am'),
       'After school please',
       find.text('Ask Daniel'),
     ),

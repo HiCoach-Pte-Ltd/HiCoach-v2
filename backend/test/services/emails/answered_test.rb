@@ -36,12 +36,12 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
 
   test "declined, and no answer in time" do
     mails = emails { Requests::DeclineBooking.new(coach, lessons(:james_wu_request), now: Time.current).call }
-    assert_equal [ "Lesson not booked" ], mails.map(&:subject)
+    assert_equal [ "Lesson on Tue 15 Dec not booked" ], mails.map(&:subject)
     assert_includes words(mails.first), "Daniel couldn't take your lesson on Tue 15 Dec, 6:00 pm. Nothing is charged."
 
     travel_to t("2026-12-15 17:59")
     mails = emails(to: users(:priya)) { Requests::Lapse.new(now: Time.current).call }
-    assert_equal [ "Lesson not booked" ], mails.map(&:subject)
+    assert_equal [ "Lesson on Tue 15 Dec not booked" ], mails.map(&:subject)
     assert_includes words(mails.first), "Daniel didn't answer in time"
   end
 
@@ -115,7 +115,7 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
 
   # Staff's change has an email of its own (Emails::Moved): the others.
   def besides_the_change(mails)
-    change, others = mails.partition { _1.subject == "Lesson changed by HiCoach" }
+    change, others = mails.partition { _1.subject.match?(/\ALesson on .* changed\z/) }
     assert_equal 1, change.size
     others
   end

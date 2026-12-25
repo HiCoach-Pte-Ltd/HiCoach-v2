@@ -599,12 +599,13 @@ module LessonLinks
     end
 
     # "Free to cancel until 24 hours before.", or "This lesson is less than 24 hours away: once you accept, you pay for
-    # it even if you cancel." Nobody cancels one that has started.
+    # it even if you cancel." Then what the coach counts when weather stops it. Nobody cancels one that has started.
     def cancel_sentence
       return if !Payments.on? || @lesson.starts_at <= @now
 
       late = Student::CancelLine.late([ @lesson ], now: @now, confirming: @user)
-      Student::CancelLine.words(@lesson, late, booked: "once you accept", all: !@link.recurring_series)
+      weather = Weather.booking_line(@lesson.weather_step_minutes, @link.recurring_series ? "a lesson" : "the lesson") unless Cancellations::Rules.free?(@lesson)
+      [ Student::CancelLine.words(@lesson, late, booked: "once you accept", all: !@link.recurring_series), weather ].compact.join(" ")
     end
 
     def test_site = (" This test site only takes test cards." if Payments.gateway.env == "sandbox")

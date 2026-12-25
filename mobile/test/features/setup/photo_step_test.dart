@@ -91,6 +91,7 @@ class MediaApp {
     this.video = false,
     ResponseBody Function(RequestOptions)? storageReply,
     ResponseBody Function(RequestOptions)? uploadsReply,
+    bool answersLost = false,
   }) {
     app = TestApp(
       token: 'tok',
@@ -107,7 +108,10 @@ class MediaApp {
             uploadsReply?.call(o) ??
                 jsonReply(201, readExample('coach_media_upload')),
           ('PUT', '/api/v1/coach/media/photo') => _set(photo: true),
-          ('PUT', '/api/v1/coach/media/video') => _set(video: true),
+          ('PUT', '/api/v1/coach/media/video') => switch (_set(video: true)) {
+            _ when answersLost => noAnswer(o),
+            final answer => answer,
+          },
           ('DELETE', '/api/v1/coach/media/photo') => _set(photo: false),
           ('DELETE', '/api/v1/coach/media/video') => _set(video: false),
           ('GET', '/api/v1/coach/setup') => jsonReply(
@@ -323,6 +327,22 @@ void main() {
       await t.pumpAndSettle();
       expect(m.requestsTo('POST', '/api/v1/coach/media/uploads'), hasLength(1));
     });
+  });
+
+  testPhone('a video whose answer was lost shows, so nobody sends it again', (
+    t,
+  ) async {
+    final m = MediaApp(
+      picker: FakeMediaPicker(video: video()),
+      answersLost: true,
+    );
+    await m.open(t);
+    await t.tap(find.text('Add a video'));
+    await t.pumpAndSettle();
+    expect(find.textContaining("answer didn't arrive"), findsOneWidget);
+    expect(find.text('Video added'), findsOneWidget);
+    expect(find.text('Add a video'), findsNothing);
+    expect(m.storagePuts, hasLength(1));
   });
 
   testPhone('an upload that fails says so and attaches nothing', (t) async {

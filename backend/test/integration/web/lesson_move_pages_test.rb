@@ -29,7 +29,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_includes response.body, "Move Sat 19 Dec, 11:00 am"
       assert_includes response.body, "Pick one or more times that suit you. Daniel accepts one of them, or declines."
-      assert_includes response.body, "Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am. Moving a lesson is free."
+      assert_includes response.body, "Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am. Moving a lesson is free."
       assert_includes response.body, %(type="checkbox" name="times[]" value="2026-12-13T09:00:00+08:00")
       assert_includes response.body, %(value="2026-12-16T07:00:00+08:00")
       # Priya's lesson, and Daniel's holiday.
@@ -98,7 +98,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       request = RescheduleRequest.find_by!(lesson: lesson, requested_by: users(:lisa))
       assert_equal [ "waiting", "School concert", 2 ], [ request.status, request.student_note_for_coach, request.times.size ]
-      assert_includes response.body, "Daniel has your request. Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am."
+      assert_includes response.body, "Daniel has your request. Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am."
       assert_includes response.body, "You asked to move this lesson"
       assert_includes response.body, "The times you offered: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am."
       assert_includes response.body, %(action="#{page}/requests/#{request.id}/take_back")
@@ -118,7 +118,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to page
       follow_redirect!
       assert_equal "withdrawn", request.reload.status
-      assert_includes response.body, "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am."
+      assert_includes response.body, "Your request is taken back. The lesson stays on Sat 19 Dec, 11:00 am."
       assert_includes response.body, "Move lesson"
 
       # A second tap: the same answer, and no red box.

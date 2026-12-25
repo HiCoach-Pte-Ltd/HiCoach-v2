@@ -1,6 +1,7 @@
 <div style="max-width: 480px; margin: 0 auto; padding: 24px 20px; font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 16px; line-height: 24px; color: #0B1311;">
   <p style="margin: 0 0 16px;"><%= @hi %>,</p>
   <p style="margin: 0 0 16px;">Your HiCoach account was closed on <%= @at %>, Singapore time.</p>
+  <% if @ended_credit %><p style="margin: 0 0 16px;">Your unused credit ended with it: <%= @ended_credit %>. Nothing is paid back.</p><% end %>
   <p style="margin: 0 0 16px;">If you closed it, there is nothing to do.</p>
   <p style="margin: 0;">If it wasn't you, tell us at once: write to <a href="mailto:<%= Emails::HELP %>" style="color: #0B1311;"><%= Emails::HELP %></a>.</p>
 </div>

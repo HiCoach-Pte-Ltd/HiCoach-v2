@@ -70,7 +70,7 @@ void main() {
       'Day off',
       'Pick a time',
       "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson "
-          'stays at Sat 12 Dec, 11:00 am.',
+          'stays on Sat 12 Dec, 11:00 am.',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -228,7 +228,7 @@ void main() {
     expect(
       find.text(
         "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson "
-        'stays at Sat 12 Dec, 11:00 am.',
+        'stays on Sat 12 Dec, 11:00 am.',
       ),
       findsOneWidget,
     );

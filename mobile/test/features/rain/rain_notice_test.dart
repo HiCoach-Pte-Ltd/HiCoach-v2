@@ -68,7 +68,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text(_rained), findsOneWidget);
     expect(
-      find.text('Before your 9:00 am lesson with Marcus Tan.'),
+      find.text('Before your 9:00 am lesson with Marcus.'),
       findsOneWidget,
     );
     expect(t.state(find.byType(Navigator).first), same(home));

@@ -37,6 +37,17 @@ module Weather
     "Time played rounds up to the next #{step_minutes} minutes."
   end
 
+  # For the student or parent before they book (Decided, Joshua, 25 Dec 2026, M264): only where the coach counts the
+  # whole lesson, nil otherwise. what: "the lesson", "a lesson" or "a class". Stopped before it starts, none of it
+  # counts, also by this rule. A class gives no credit back: less is paid for one that is cut short.
+  def self.booking_line(step_minutes, what)
+    return unless step_minutes == WeatherReport::WHOLE_LESSON
+
+    noun = what.split.last
+    outcome = noun == "class" ? "the price stays the same" : "no credit comes back"
+    "If weather stops #{what} once it has started, the whole #{noun} counts as played, so #{outcome}."
+  end
+
   # Refuses (not_reportable) unless the lesson is confirmed, has not ended and has no report. A
   # student's report the coach hasn't answered counts: the coach answers it instead (spec, "Weather
   # reports, coach no-show and contests"), and so does their report that the coach didn't show up.

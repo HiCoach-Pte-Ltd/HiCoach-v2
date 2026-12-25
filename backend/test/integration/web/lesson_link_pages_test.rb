@@ -736,12 +736,15 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     weekly_link
     at_sample_time do
       sign_in_lisa
+      get path
+      assert_not_includes response.body, "Times are Singapore time." # Said beside "When".
       post "#{path}/confirm"
       second = @link.recurring_series.lessons.order(:starts_at).second
       post "/home/lessons/#{second.id}/cancel", params: { scope: "all_later" }
       get path
       assert_select "h1", text: "This weekly lesson has ended"
       assert_includes response.body, "Still booked: Wed 16 Dec, 8:00 am."
+      assert_select "p[hidden]", text: "Times are Singapore time.", count: 1
       assert_not_includes response.body, "Daniel cancelled this lesson"
       assert_select "a.web-button[href=?]", "/lessons"
 

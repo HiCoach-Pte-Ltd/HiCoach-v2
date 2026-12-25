@@ -56,6 +56,7 @@ class CardHoldsJob < ApplicationJob
   include KeepsFailures
 
   queue_as :default
+  limits_concurrency(**ONE_RUN, key: "card holds")
 
   RUN_NAME = "card_holds".freeze
 

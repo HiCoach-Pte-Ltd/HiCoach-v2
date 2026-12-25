@@ -48,6 +48,19 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
   def coach_got = CoachEarning.where(package_purchase: @purchase).or(CoachEarning.where(lesson_id: mine)).sum(:amount_cents)
   def assert_card_untouched = assert_empty(CardPayment.where(lesson_id: mine))
 
+  # What Payments says of her credit, newest first.
+  def payments
+    [ 2027, 2026 ].flat_map { |year| Student::PaymentHistory.new(sarah, year: year).months.flat_map(&:rows) }.uniq
+                  .filter_map { _1.lines.last[/\A[\d.]+ credits? (expired unused|refunded|used)/] }
+  end
+
+  test "Payments says each of the three hours once: two expired, and the one that came back" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal [ "1 credit refunded", "2 credits expired unused" ], payments
+    travel_to t("2027-01-10 12:00")
+    assert_equal [ "1 credit expired unused", "1 credit refunded", "2 credits expired unused" ], payments
+  end
+
   # All three hours are past their last day: two were never booked, and the third is the lesson's.
   { "2 days" => "2026-12-12 13:00", "1 hour" => "2026-12-14 12:00" }.each do |before, at|
     test "cancelled #{before} before: the hour comes back for 4 weeks, and the coach is paid for it once" do
@@ -129,6 +142,7 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     @lesson.reload.cancellation.destroy!
     @lesson.reload.update!(status: "confirmed")
     assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
+    assert_equal [ "1 credit refunded", "2 credits expired unused" ], payments, "the hour the other lesson has didn't expire"
   end
 
   # Four hours booked with three paid for: Daniel has S$402.16 for three, and S$80 less its fee for the fourth.

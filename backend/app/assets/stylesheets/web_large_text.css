@@ -31,4 +31,6 @@
 .web-toggle > :first-child { flex: 1 1 min-content; }
 .web-toggle > :last-child { margin-left: auto; }
 .web-place-picked { flex-direction: column; align-items: flex-start; }
+/* 26px at twice the size split "Hi Muhammad" before its last letter on a 320px phone. */
+.web-band-title { font-size: 22px; line-height: 1.2; }
 .web h1, .web h2 { hyphens: auto; hyphenate-limit-chars: 12 4 4; overflow-wrap: anywhere; }

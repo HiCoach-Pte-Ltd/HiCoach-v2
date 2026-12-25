@@ -150,8 +150,9 @@ class GroupClassPlace < ApplicationRecord
   # The first on the class's waiting list gets it.
   after_update_commit { GroupClasses::WaitingList.place_opened(group_class) if saved_change_to_status? && status_before_last_save == "confirmed" }
   before_save do
-    self.cancelled_reason = nil unless status == "cancelled"
-    # Joined again: what leaving late cost is gone.
+    # Joined again: why it was lost, and what leaving late cost, are gone. Not while they only try to: a card that is
+    # declined again leaves the place lost to the card (Page#away_line, PlaceLost#times_lost).
+    self.cancelled_reason = nil if status == "confirmed"
     self.late_charge_cents = self.still_counts = nil if status == "confirmed"
     self.monthly = paid_monthly? && !charged_apart? if status == "confirmed"
   end

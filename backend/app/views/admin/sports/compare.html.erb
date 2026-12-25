@@ -11,8 +11,8 @@
   <% end %>
 <% else %>
   <p class="admin-hint">Each of these coaches has two listings, with a rate for each, so the two sports can't be merged yet.
-    For each coach, compare the two and keep one. The other listing is removed, and its lessons, weekly lessons, classes and
-    price changes move to the one you keep. Lessons already booked keep the price they were booked at.</p>
+    For each coach, compare the two and keep one. The other listing is removed, and its lessons, weekly lessons, classes, packages,
+    unused credit and price changes move to the one you keep. Lessons already booked keep the price they were booked at.</p>
 
   <% @rows.each do |coach, sides| %>
     <% totals = sides.map { _1.lessons_to_come + _1.lessons_done } %>

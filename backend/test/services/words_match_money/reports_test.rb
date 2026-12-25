@@ -98,7 +98,7 @@ class ReportsWordsMatchMoneyTest < ActiveSupport::TestCase
   # Each thing a sentence says, when it says it.
   def true_of?(line, taken:, given:, cancelled:)
     charged = if line.match?(/isn't charged|othing is charged/) then false
-    elsif line.match?(/is charged in full|still charged|credit is used/) then true
+    elsif line.match?(/is charged in full|still charged|credit is (?:still )?used/) then true
     end
     back = line[/((?:\d+ h )?(?:\d+ min )?)of credit (?:to book|back)/, 1] || line[/whole (\d+ h) comes back/, 1] || line[/(\d+ min) back/, 1]
     [ charged.nil? || charged == taken.positive?, back.nil? || minutes(back) == given,

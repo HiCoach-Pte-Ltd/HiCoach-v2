@@ -68,10 +68,16 @@ module Payments
     end
     private_class_method :to_settle
 
+    # When a refund that failed can be marked as settled by hand; nil when it can be already. Airwallex may have made one it
+    # never gave us, so nobody should pay the student another way before that. Nothing changes a failed refund before staff
+    # do, so updated_at is when it failed.
+    def self.settle_from(refund, now:)
+      from = refund.updated_at + SHOWS_WITHIN if refund.airwallex_id.nil?
+      from if from && from > now
+    end
+
     def self.ask_once_more!(refund, now)
-      # Nothing changes a failed refund before staff do, so this is when it failed.
-      from = refund.updated_at + SHOWS_WITHIN
-      if from > now
+      if (from = settle_from(refund, now: now))
         raise Admin::Refused, "Airwallex may still have made this refund. It can be marked as settled from #{Copy.time(from)}: HiCoach asks Airwallex again then."
       end
 

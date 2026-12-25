@@ -490,7 +490,8 @@ class _StudentPackageLinkScreenState
     final c = context.colors;
     final blocked = buy.blocked;
     final apiPath = buy.apiPath;
-    final autoRenew = _autoRenew ?? buy.autoRenewChecked;
+    final autoRenew =
+        buy.autoRenewOffered && (_autoRenew ?? buy.autoRenewChecked);
     final quiet = HiCoachText.label.copyWith(color: c.ink2);
     // What the code typed does, then what paying does, as hicoach.app joins
     // them.
@@ -537,29 +538,32 @@ class _StudentPackageLinkScreenState
                   // Its own Material: a ListTile can't draw its ink through
                   // the box's colour. Merged, so the words and the tick are
                   // read as one.
-                  inset(
-                    MergeSemantics(
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: CheckboxListTile(
-                          value: autoRenew,
-                          onChanged: _sending
-                              ? null
-                              : (on) => setState(() => _autoRenew = on == true),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding: EdgeInsets.zero,
-                          activeColor: c.emerald700,
-                          title: HcWholeWords(
-                            buy.autoRenewLabel,
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
+                  if (buy.autoRenewOffered)
+                    inset(
+                      MergeSemantics(
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: CheckboxListTile(
+                            value: autoRenew,
+                            onChanged: _sending
+                                ? null
+                                : (on) =>
+                                      setState(() => _autoRenew = on == true),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            contentPadding: EdgeInsets.zero,
+                            activeColor: c.emerald700,
+                            title: HcWholeWords(
+                              buy.autoRenewLabel,
+                              style: HiCoachText.bodyStrong.copyWith(
+                                color: c.ink,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  inset(Text(buy.autoRenewHint, style: quiet)),
+                  if (buy.autoRenewOffered)
+                    inset(Text(buy.autoRenewHint, style: quiet)),
                   if (buy.promo case final promo?) _promoRow(promo),
                   if (_priceFailed)
                     inset(

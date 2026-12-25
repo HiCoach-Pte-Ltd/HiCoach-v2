@@ -110,7 +110,7 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     body = response.parsed_body
     assert_equal({ "stopped_at" => "2026-12-12T11:20:00+08:00", "reported_by" => "Lisa Moh", "answer_by" => "2026-12-12T13:00:00+08:00",
-                   "line" => "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back.",
+                   "line" => "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back. Your earnings for this lesson don't change.",
                    "answer_by_line" => "Answer by 1:00 pm. If you don't, it is accepted." }, body["student_weather"])
     assert_includes body["actions"], "agree_weather"
     assert_includes body["actions"], "decline_weather"

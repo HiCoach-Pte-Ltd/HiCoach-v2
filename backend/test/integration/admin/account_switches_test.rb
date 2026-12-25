@@ -502,7 +502,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       assert_select "table#not-charged form[action='#{cover_admin_account_switch_path(lisa)}'] input[name=lesson_id][value='#{taught.id}']", count: 1
       assert_select "table#not-charged button", "HiCoach pays Daniel"
       confirm = css_select("table#not-charged form").sole["data-ask"]
-      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80."
+      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80. Daniel Reyes is told. It can't be undone."
 
       post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
       assert_redirected_to admin_student_path(lisa, anchor: "account")

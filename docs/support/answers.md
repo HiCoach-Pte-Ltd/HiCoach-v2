@@ -190,6 +190,8 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 - **They tap:** Home, Your packages, Turn off.
 - **You look first:** "Payments" and "Credit and cards" on their page: when it renewed, and whether the new hours are used.
+- **Take care:** paste this only when "renewed by itself" stands beside the package in "Payments". No package renews until somebody turns **Renewals** on in the panel, and it starts off.
+- **They ask why it didn't renew?** "Packages don't renew automatically at the moment, and nothing was charged. You can buy the same package again on your coach's page."
 - **Waits for Joshua:** giving money back for a renewed package. Don't promise it.
 
 ### 23. My credit is about to end. Can I have more time, or my money back?
@@ -250,11 +252,12 @@ this page only links to it. What to reply once you have looked in the panel is i
 
 ### 30. Please delete my account.
 
-> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson or unused credit, the screen tells you what. Closing can't be undone, so please read the screen before you confirm.
+> You can do this yourself in the app. Students and parents open Account and tap "Close your account". Coaches find it near the bottom of Settings. If something has to be finished first, such as a booked lesson, the screen tells you what. Unused credit ends when you close, and nothing is paid back for it. Closing can't be undone, so please read the screen before you confirm.
 
 - **They tap:** Account, Close your account. A coach: Settings, Close your account.
 - **You look first:** [section 10](../staff-handbook.md#10-someone-asks-us-to-delete-their-account). There is no button for staff.
-- **Waits for Joshua:** somebody who insists although credit is left, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
+- **They have credit left:** it doesn't stop them, and the screen says how much they lose with each coach. If a coach can't be booked now, the screen tells them to write to us before they close. Answer that first.
+- **Waits for Joshua:** somebody who wants money for credit they still have, and what exactly is kept after closing. The screen's own words are the answer; add none of yours.
 
 ## More questions
 

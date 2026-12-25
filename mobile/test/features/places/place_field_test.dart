@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -237,6 +238,80 @@ void main() {
       expect(body['place_id'], 'place-farrer');
       expect(body.containsKey('location_detail'), isFalse);
     });
+
+    testPhone('Tab goes from the box through the last places to the next box, '
+        'and Enter picks one', (t) async {
+      final app = await open(
+        t,
+        linksApp(reply: (o) => placesReply(o, recent: [farrer]) ?? linkMade(o)),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await t.ensureVisible(field('Place'));
+      await t.pumpAndSettle();
+      await t.tap(field('Place'));
+      await t.pumpAndSettle();
+      Future<void> press(LogicalKeyboardKey key) async {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+      }
+
+      bool typingIn(String label) => t
+          .widget<EditableText>(
+            find.descendant(
+              of: field(label),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .hasFocus;
+
+      await press(LogicalKeyboardKey.tab);
+      expect(find.text('Your last places'), findsOneWidget);
+      expect(typingIn('Place'), isFalse);
+      await press(LogicalKeyboardKey.tab);
+      expect(typingIn(courtLine), isTrue);
+      expect(find.text('Your last places'), findsNothing);
+
+      await t.tap(field('Place'));
+      await t.pumpAndSettle();
+      await press(LogicalKeyboardKey.tab);
+      await press(LogicalKeyboardKey.enter);
+      expect(find.byKey(const Key('place-picked')), findsOneWidget);
+      await press(LogicalKeyboardKey.tab);
+      expect(typingIn(courtLine), isTrue);
+      await tapText(t, 'Send lesson link');
+      expect(sentBody(app, 'POST', linksPath)['place_id'], 'place-farrer');
+    });
+
+    testPhone(
+      'the box is the same one to a screen reader while it is typed in: '
+      'in a browser a new one would lose the letters',
+      (t) async {
+        final handle = t.ensureSemantics();
+        await open(t, linksApp(reply: placesReply), Routes.lessonLink);
+        await tapText(t, 'Lisa Moh');
+        await t.ensureVisible(field('Place'));
+        await t.pumpAndSettle();
+        int box() => t
+            .getSemantics(
+              find.descendant(
+                of: field('Place'),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .id;
+        final before = box();
+        await t.tap(field('Place'));
+        await t.pumpAndSettle();
+        expect(box(), before);
+        await typeIn(t, 'Place', 'Kall');
+        await pause(t);
+        expect(find.byKey(const Key('place-suggestion-0')), findsOneWidget);
+        expect(box(), before);
+        handle.dispose();
+      },
+    );
 
     testPhone("says so when place search isn't working, and sends the words "
         'as typed', (t) async {

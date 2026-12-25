@@ -79,8 +79,10 @@ class AirwallexOutageTest < ActiveSupport::TestCase
     end
   end
 
-  test "one run of the payouts at a time" do
-    assert_equal [ 1, :discard ], [ PayoutsJob.concurrency_limit, PayoutsJob.concurrency_on_conflict ]
+  test "one run at a time of each job that asks Airwallex every 5 minutes, and none waits for another job's" do
+    jobs = [ CardChargesJob, CardHoldsJob, ClassPaymentsJob, PayoutsJob ]
+    jobs.each { assert_equal [ 1, :discard, 15.minutes ], [ _1.concurrency_limit, _1.concurrency_on_conflict, _1.concurrency_duration ], _1.name }
+    assert_equal jobs.size, jobs.map { _1.new.concurrency_key }.uniq.size
   end
 
   test "while Airwallex is down a run asks about one refund" do

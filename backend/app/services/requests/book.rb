@@ -60,6 +60,7 @@ module Requests
   # than the coach's minimum notice; for a custom time, any time that isn't CustomTime :free),
   # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
+  # book_weekly_taken (repeat for a time another weekly lesson or class of the coach has in later weeks: weekly_taken),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request; or the child's other parent asked for it for the same child),
   # card_declined, card_still_checked (a second press whose wait for the first's card was stopped: BookingHolds.wait_for),
@@ -198,6 +199,8 @@ module Requests
           raise Refused.new("book_asked_already", Copy.other_parent_asked(other.name, learner.name)) if other
         end
         next waiting if waiting
+        taken = @repeat ? weekly_taken : nil
+        raise Refused.new("book_weekly_taken", Copy.book_weekly_taken(taken.starts_at)) if taken
 
         # Read again under the lock, so the price kept on the lessons is the one compared below.
         coach_sport = coach_sport!
@@ -297,6 +300,13 @@ module Requests
       nil
     end
 
+    # The minutes of the lessons asked for that the card pays, for the line about those packages.
+    def card_minutes
+      planned.sum { Lessons::Payment.new(_1, now: @now).card_minutes }
+    rescue Refused
+      0
+    end
+
     # The same for a weekly request, whose weeks use up all the credit there is: the price of the first package that
     # then renews.
     def weekly_renewal_cents
@@ -323,6 +333,16 @@ module Requests
       [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first, at_once: at_once) ]
     rescue Refused
       [ 0, renewals_for(0) ]
+    end
+
+    # The first lesson asked for that the coach couldn't accept as a weekly one, or nil. The week one of the coach's
+    # weekly lessons left free, cancelled, moved or skipped, is offered like any other start, and can only be booked
+    # once (AcceptSeries: held_by_series, held_by_class). nil while the request would be refused, which has its own words.
+    def weekly_taken
+      lessons = self.class.once_a_week(planned.map { [ _1.starts_at, _1 ] }).map(&:last)
+      (lessons - first_weeks(lessons).map(&:first)).first
+    rescue Refused
+      nil
     end
 
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so

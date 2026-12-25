@@ -520,7 +520,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
 
   test "a package renews as the payment she approved by hand arrives, in either order: it is paid once" do
     2.times do |i|
-      empty_the_database(but: [ Sport, Fee ])
+      empty_the_database(but: [ Sport, Fee, RenewalSwitch ])
       Payments.gateway = @bank = Books::Bank.new
       @mia = coach("Mia Seah", "mia-seah")
       @ann = student("Ann")

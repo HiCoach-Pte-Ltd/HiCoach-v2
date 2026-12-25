@@ -40,7 +40,7 @@ void main() {
       containsAllInOrder([
         'Wed 9 Dec\n10 hours of tennis with Daniel\nPayNow\nS\$705',
         'Tue 8 Dec\nTennis with Daniel\nChloe\n'
-            'Lesson on Tue 8 Dec, 9:00 am\nVisa ending 4242\nS\$80',
+            'Lesson on Tue 8 Dec, 9:00\u00A0am\nVisa ending 4242\nS\$80',
       ]),
     );
     h.dispose();

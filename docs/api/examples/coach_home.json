@@ -95,6 +95,7 @@
     "wallet_cents": 139956,
     "pending_cents": 7612,
     "can_withdraw": true,
+    "failed_line": null,
     "withdraw_by": "2026-12-12T23:59:00+08:00",
     "paid_on": "2026-12-13"
   },

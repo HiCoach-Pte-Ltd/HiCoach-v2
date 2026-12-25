@@ -486,11 +486,12 @@ module Coach
       choices = waivable.waiver_choices
       # Said on the lowest amount, where the coach finds that it goes no lower.
       floor = LessonDetailLines.waiver_taken(waivable.waiver_taken_minutes, payer: payer) if choices.size < waivable.waiver_steps.size
+      shut = LessonDetailLines.waiver_to_shut(@lesson.payer, payer: payer)
       { max_minutes: max,
         of_line: LessonDetailLines.waiver_of(max),
         current_minutes: waivable.waived_minutes,
         options: choices.map do |minutes|
-          LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes, floor: (floor if minutes == choices.first),
+          LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes, floor: (floor if minutes == choices.first), shut: shut,
                                           whole_late_cancellation: waivable.is_a?(Cancellation) && waivable.reason == "student" && minutes == @lesson.duration_minutes,
                                           whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }

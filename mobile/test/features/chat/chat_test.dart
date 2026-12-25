@@ -26,6 +26,7 @@ import '../../support/slow_sheet.dart';
 import '../../support/student_screens.dart' show spoken;
 import '../links/links_test.dart'
     show FakeSharing, checkJson, field, tapText, typeIn;
+import '../../support/find_words.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -424,9 +425,9 @@ void main() {
       'text': 'On my way.',
     });
     expect(find.text('On my way.'), findsOneWidget);
-    expect(find.text('8:45 am'), findsOneWidget);
-    expect(find.text('6:20 pm · Seen'), findsNothing);
-    expect(find.text('6:20 pm'), findsOneWidget);
+    expect(find.words('8:45 am'), findsOneWidget);
+    expect(find.words('6:20 pm · Seen'), findsNothing);
+    expect(find.words('6:20 pm'), findsOneWidget);
     expect(
       t
           .widget<TextField>(find.byKey(const ValueKey('chat-text')))
@@ -796,10 +797,10 @@ void main() {
       'Book a lesson with Daniel',
       'hicoach.app/daniel-reyes',
     ]) {
-      expect(find.text(s), findsOneWidget, reason: s);
+      expect(find.words(s), findsOneWidget, reason: s);
     }
     // The line the chat list shows for a card isn't drawn in the chat.
-    expect(find.text('Lesson: Wed 16 Dec, 8:00 am'), findsNothing);
+    expect(find.words('Lesson: Wed 16 Dec, 8:00 am'), findsNothing);
     expect(find.text('Booking page'), findsNothing);
 
     await t.tap(find.byKey(const ValueKey('chat-card-$_cardLesson')));
@@ -1754,12 +1755,12 @@ void main() {
       },
     );
     await openLisa(t, app);
-    expect(find.text('8:45 am'), findsOneWidget);
+    expect(find.words('8:45 am'), findsOneWidget);
 
     read = true;
     app.live.signal(_lisa);
     await t.pumpAndSettle();
-    expect(find.text('8:45 am · Seen'), findsOneWidget);
+    expect(find.words('8:45 am · Seen'), findsOneWidget);
   });
 
   testPhone('a change that fails to load leaves the chat as it was', (t) async {

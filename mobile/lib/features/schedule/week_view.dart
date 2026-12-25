@@ -225,7 +225,27 @@ class _Grid extends StatelessWidget {
             ),
           ),
           const HcWeekdayHeads(),
-          for (final monday in mondays) _GridWeek(grid: this, monday: monday),
+          LayoutBuilder(
+            builder: (context, box) {
+              // One size for every number, the largest that keeps "22" off
+              // "23" with large text on a small phone, as for a holiday.
+              final scaler = scalerToFit(
+                context,
+                [for (var d = 1; d <= 31; d++) '$d'],
+                drawnStyle(
+                  context,
+                  DefaultTextStyle.of(context).style.merge(_Cell.style),
+                ),
+                box.maxWidth / 7 - HiCoachShape.space8,
+              );
+              return Column(
+                children: [
+                  for (final monday in mondays)
+                    _GridWeek(grid: this, monday: monday, scaler: scaler),
+                ],
+              );
+            },
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               HiCoachShape.space8,
@@ -301,10 +321,17 @@ class _Dot extends StatelessWidget {
 }
 
 class _GridWeek extends StatelessWidget {
-  const _GridWeek({required this.grid, required this.monday});
+  const _GridWeek({
+    required this.grid,
+    required this.monday,
+    required this.scaler,
+  });
 
   final _Grid grid;
   final DateTime monday;
+
+  /// The size of the days' numbers.
+  final TextScaler scaler;
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +360,7 @@ class _GridWeek extends StatelessWidget {
                   .where((g) => sgDay(g.startsAt) == days[k])
                   .length,
               holiday: off,
+              scaler: scaler,
               onTap: () => grid.onPickDay(days[k]),
             ),
           ),
@@ -402,6 +430,7 @@ class _Cell extends StatelessWidget {
     required this.lessons,
     required this.classes,
     required this.holiday,
+    required this.scaler,
     required this.onTap,
   });
 
@@ -412,7 +441,10 @@ class _Cell extends StatelessWidget {
   /// Group classes that day; each has a dot, like a lesson.
   final int classes;
   final bool holiday;
+  final TextScaler scaler;
   final VoidCallback onTap;
+
+  static final style = HiCoachText.label.copyWith(fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
@@ -450,6 +482,8 @@ class _Cell extends StatelessWidget {
                 decoration: isToday
                     ? BoxDecoration(color: c.emerald500, shape: BoxShape.circle)
                     : null,
+                // Clear of a holiday's dashed line beside it.
+                padding: EdgeInsets.symmetric(horizontal: withMonth ? 3 : 0),
                 // Drawn smaller rather than split when a seventh of the
                 // width is too narrow (200% text).
                 child: HcWholeText(
@@ -457,11 +491,16 @@ class _Cell extends StatelessWidget {
                   withMonth
                       ? '1 ${SgFormat.day(day).split(' ').last}'
                       : '${day.day}',
-                  style: (withMonth ? HiCoachText.caption : HiCoachText.label)
-                      .copyWith(
-                        color: holiday && !isToday ? c.grey : c.ink,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  textScaler: withMonth ? null : scaler,
+                  style:
+                      (withMonth
+                              ? HiCoachText.caption.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : style)
+                          .copyWith(
+                            color: holiday && !isToday ? c.grey : c.ink,
+                          ),
                 ),
               ),
               const SizedBox(height: 2),

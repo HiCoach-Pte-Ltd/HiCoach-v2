@@ -260,7 +260,7 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     booked.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
     clinic.update!(starts_at: t("2026-12-18 18:00"), ends_at: t("2026-12-18 19:00"))
 
-    assert_equal [ "Lisa Moh asked for a lesson for Chloe on Wed 16 Dec, 9:00 am." ], list["notifications"].pluck("body")
+    assert_equal [ "Lisa asked for a lesson for Chloe on Wed 16 Dec, 9:00 am." ], list["notifications"].pluck("body")
     assert_equal [ "Daniel accepted Chloe's lesson on Sat 19 Dec, 9:00 am.", "Daniel accepted Chloe's class on Fri 18 Dec, 8:00 am." ].sort,
                  list(as: :lisa)["notifications"].pluck("body").sort
   end

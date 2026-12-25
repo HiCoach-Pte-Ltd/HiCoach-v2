@@ -77,7 +77,7 @@ class RainNoticesTest < ActiveSupport::TestCase
     record("08:13")
     notice = open("08:14").sole
     assert_equal({ id: told.sole.id, title: "Rain near Farrer Park Tennis Centre in the last hour",
-                   line: "Before your 9:00 am lesson with Marcus Tan.", lesson_id: lessons(:marcus_today).id, group_class_id: nil },
+                   line: "Before your 9:00 am lesson with Marcus.", lesson_id: lessons(:marcus_today).id, group_class_id: nil },
                  notice.except(:ask))
     assert_equal "Ask Marcus about the court", notice[:ask][:label]
     assert_empty open("08:14", coach_profiles(:mei))

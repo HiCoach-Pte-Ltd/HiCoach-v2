@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/offline/last_loaded.dart';
@@ -143,7 +144,7 @@ class _Ask extends StatelessWidget {
           ),
           for (final (:line, :button, :route) in items) ...[
             Text(
-              line,
+              SgFormat.wholeTimes(line),
               style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
             ),
             if (route != null)
@@ -185,7 +186,7 @@ class _Band extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(
+                      child: HcWholeWords(
                         firstName == null ? 'Hi' : 'Hi $firstName',
                         style: HiCoachText.title1.copyWith(color: c.paper),
                       ),
@@ -262,7 +263,7 @@ class _Coach extends StatelessWidget {
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
                       for (final line in coach.creditLines)
-                        Text(
+                        HcWholeWords(
                           line,
                           style: HiCoachText.label.copyWith(color: c.grey),
                         ),

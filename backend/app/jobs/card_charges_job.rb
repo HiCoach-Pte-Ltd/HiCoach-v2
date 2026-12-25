@@ -35,6 +35,7 @@ class CardChargesJob < ApplicationJob
   include KeepsFailures
 
   queue_as :default
+  limits_concurrency(**ONE_RUN, key: "card charges")
 
   def perform
     return unless Payments.on?

@@ -36,7 +36,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     told = Notification.where(lesson: booked, kind: "lesson_hold_failed").index_by(&:user)
     assert_equal "You have no card saved, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. " \
                  "Add a card, then book again.", told[sarah].body
-    assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
+    assert_equal "Sarah has no card saved, so the lesson with Sarah on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
     with_payments do
       note = -> { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 11:00")).call.dig(:payment, :note) }

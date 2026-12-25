@@ -91,8 +91,13 @@ module Push
           owed_for_screen ]
       end
 
-      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered").
+      # What lesson_not_paid_yet told of is paid, or HiCoach pays the coach without waiting for it ("covered"), or makes up
+      # what went back by mistake ("made_up": Disagreements::MakeUp).
       def lesson_paid_later
+        if @data["made_up"]
+          return [ "HiCoach has paid you", "Too much was given back for #{owed_for}. HiCoach has paid you #{Copy.money(@data.fetch('amount_cents'))} for it.", owed_for_screen ]
+        end
+
         payer = Copy.first_name(@data.fetch("payer_name")).upcase_first
         return [ "HiCoach has paid you", "#{payer} hasn't paid for #{owed_for} yet. HiCoach has paid you for it.", owed_for_screen ] if @data["covered"]
 
@@ -168,7 +173,7 @@ module Push
 
         extra = @data["surcharge_cents"].to_i
         with = "With the #{Copy.money(extra)} distance charge, " if extra.positive?
-        [ "Your lesson costs less", "#{Copy.first_name(@data.fetch('coach_name'))} lowered the price of #{whose} lesson on #{Copy.day_time(at('starts_at'))} " \
+        [ "Lesson on #{Copy.day(at('starts_at'))} costs less", "#{Copy.first_name(@data.fetch('coach_name'))} lowered the price of #{whose} lesson on #{Copy.day_time(at('starts_at'))} " \
                                     "from #{Copy.money(@data.fetch('old_cents'))} to #{Copy.money(@data.fetch('new_cents'))}. " \
                                     "#{with}#{Copy.money(@data.fetch('card_cents'))} is charged to your card when it ends.", "/my/lessons/#{@lesson.id}" ]
       end
@@ -182,7 +187,10 @@ module Push
       end
 
       # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.
+      # While staff have renewals off (RenewalSwitch), what credit is left and where to buy it again.
       def package_renews_soon
+        return package_runs_out if @data["reason"] == ::Packages::Renew::OFF
+
         stops = case @data["reason"]
         when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
         when "shorter_credit" then "Bought again, its credit would last #{@data.fetch('weeks')} weeks, not #{@data.fetch('weeks_before')}, so you are asked before anything is bought."
@@ -192,6 +200,16 @@ module Push
 
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
                                       "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
+      end
+
+      def package_runs_out
+        left = @data.fetch("minutes_left")
+        what = "#{package_title} with #{package_coach}"
+        said = left.positive? ? "You have #{Copy.duration(left)} of credit left to book from your #{what}." : "All the credit of your #{what} is booked or used."
+        return [ "Your package is nearly used up", "#{said} It doesn't renew automatically.", "/my/packages" ] unless @data["coach_slug"]
+
+        [ "Your package is nearly used up", "#{said} It doesn't renew automatically. #{owed_first || "You can buy it again in #{package_coach}'s packages."}",
+          owed_first ? WebAddress.url(Student::CardPage::WEB_PATH) : "/my/coaches/#{@data['coach_slug']}/packages" ]
       end
 
       def package_renewed
@@ -250,6 +268,13 @@ module Push
           "#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address || "/my/home" ]
       end
 
+      # A payment that became no purchase (Packages::Buy.send_back).
+      def package_money_back
+        cents = Copy.money(@data.fetch("amount_cents"))
+        [ "Your #{cents} is going back", "The #{cents} you paid#{' by PayNow' if @data['paynow']} for #{package_title} with #{package_coach} gave you no credit. " \
+                                         "All of it is going back to the #{paid_back_to}. It can take a few days to show.", "/my/packages" ]
+      end
+
       # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
       # payment they made by hand went through (Packages::Renew.tell_paid).
       def package_renewal_waiting
@@ -299,7 +324,7 @@ module Push
         back = if @data.fetch("amount_cents").positive?
           @data["stands"] ? "#{sum} is due to you#{worth} #{paid_back_waits}" : "#{sum} is going back to the #{paid_back_to}#{worth} It can take a few days to show."
         end
-        [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back,
+        [ "#{coach} is no longer on HiCoach", [ "#{coach} is no longer on HiCoach, so your #{credit} can't be used.", back,
                                                  ("#{@data['promo_code']} doesn't count as used any more." if @data["promo_code"]) ].compact.join(" "),
           "/my/packages" ]
       end

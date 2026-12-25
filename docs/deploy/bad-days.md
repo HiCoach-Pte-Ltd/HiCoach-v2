@@ -40,12 +40,15 @@ and something serious is wrong".
 
 - **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
   day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
-- **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex is
-  back they all happen, once. A package that was renewing is asked about again within the hour.
+  With about 90 lessons or more waiting for a hold, a red line stands on the admin pages too: "Card holds last checked 33 min ago. The check is running now but takes long, usually because Airwallex
+  doesn't answer". There is nothing to do for it. In the first 5 minutes after the jobs stop it can say so as well: `/up/jobs` has the last word.
+- **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex
+  gives no answer at all and many wait, holds and charges are tried again within half an hour. When it is back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
   after, open Payouts and Unpaid. Both should look like any other day.
 - **If it lasts past a deadline.** A lesson whose card should be held by then isn't cancelled: HiCoach tries until 12 hours before it, and
   then asks the coach whether to teach it. A place in a class is given up at 7 pm the night before, or 12 hours before the class.
+  With many waiting, each of these can come half an hour later, or more.
   Everyone is told that HiCoach couldn't reach the bank and that nothing is wrong with the card. It never ends a weekly lesson.
 
 ## The jobs stop
@@ -201,10 +204,14 @@ minutes the old web server runs on the new database, and no jobs run at all. The
 - **What you see.** An "Error report:" email within a minute, then at most one an hour. `/up` can stay green, so open Home, a coach's page and
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
-  back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `f43a50159a` (pull request #1891, 25 Dec 2026), on the test site too. The
+  back a version (`live.md`, "Going back to the version before"). The database stays as it is. **Never run its steps backwards** (`db:rollback`,
+  `db:migrate:down`): that throws away what was written since. Credit that somebody gave up by closing their account, for example, would count as credit again.
+- **The oldest version that may be started again** on a newer database is `3d1bce099d` (pull request #2000, 25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1997, packages renew by themselves although staff have that switched off: the card of whoever had it on is charged;
+  - before #2000, credit that somebody gave up by closing their account counts as open again: its coach can't close, and a coach who has closed isn't
+    paid what is in their wallet, while staff are told to remove them;
   - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;
   - before #1888 and #1892, an hour whose money went back to the card pays for the lesson once more if it is put on again;
   - before #1891, a refund that wasn't sent after all counts as sent: HiCoach bears what the bank takes, and the student reads that the money is
@@ -315,6 +322,11 @@ at least 2 of the 10 places stay free for charges, holds and payouts. When Amazo
 moment waits about 3 and a half minutes. With Amazon, Firebase, Google Calendar and Apple all saying nothing, charges and holds still began within a second. A
 second group of 3 threads for the urgent ones was tried and isn't used: a release at the busiest time would open 188 of the 190 database connections there are for
 HiCoach.
+
+Airwallex silent for hours was run on the same program (25 Dec 2026, 10 times faster than life). With 80 lessons to charge and 60 cards to hold, the runs piled up, took all 10 places,
+and a code waited over 28 minutes. With one run of each at a time a code waits 2 seconds (with twice as many waiting, up to 2 and a half minutes), and when Airwallex is back every lesson is charged once. The week above
+also ended right with Airwallex silent for 6 hours, or the jobs off for 5, from 30 moments each. A web server still answers in a second while 30 people
+a minute book and wait 20 seconds each for Airwallex. At 60 a minute on one server everybody waits, up to half a minute.
 
 Going back to an earlier time was tried on Claude's machine (24 Dec 2026), **not on Google Cloud**: a real PostgreSQL was put back to an exact second, and phones,
 codes and waiting jobs were looked at on it. Then the week above was put back by 1 hour and by 20 hours, at 38 moments each, with a stand-in for Airwallex that

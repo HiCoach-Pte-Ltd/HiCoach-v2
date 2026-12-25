@@ -440,17 +440,19 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_nil missing.call
   end
 
-  test "the booking page says strangers find the coach in Find a coach, only while they do" do
+  test "the booking page says strangers find the coach in Find a coach, only while they do and until the Invite step is done" do
     line = lambda do
-      get "/api/v1/coach/booking_page", headers: auth(:daniel)
+      get "/api/v1/coach/booking_page", headers: auth(:new_coach)
       body["find_coach_line"]
     end
     assert_nil line.call, "nobody can book yet"
-    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
-    put_hours(:daniel, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
+    CoachSport.create!(coach_profile: coach_profiles(:new_coach), sport: sports(:tennis), hourly_rate_cents: 8000)
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
     assert_equal "Students who don't know you yet can find you in Find a coach too. You can turn that off in Settings.", line.call
-    coach_profiles(:daniel).update!(in_find_a_coach: false)
+    coach_profiles(:new_coach).update!(in_find_a_coach: false)
     assert_nil line.call
+    coach_profiles(:new_coach).update!(in_find_a_coach: true, invite_step_done_at: Time.current)
+    assert_nil line.call, "the set-up step is done"
   end
 
   test "the set-up path counts what the coach has saved, and the Invite step when they share their page" do

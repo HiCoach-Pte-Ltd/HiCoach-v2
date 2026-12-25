@@ -137,11 +137,15 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       assert_includes page.call, "S$36 of the month you paid couldn't be sent back to your card."
       get admin_disagreements_path
       assert_select "form[action='#{again}']", count: 1
+      # Settled by hand only half an hour after it failed (Payments::SendRefund.settle_from).
+      assert_select "form[action='#{by_hand}']", count: 0
+      assert_match(/Don't pay Marcus another way before/, response.body)
+      travel 31.minutes
+      get admin_disagreements_path
       assert_select "form[action='#{by_hand}']", count: 1
 
       bank_says("CHARGEBACK", "LOST", "lost")
       assert_includes page.call, "S$36 of the month you paid isn't sent to your card, because your bank gave you S$108 of that payment back."
-      travel 31.minutes
       post by_hand, params: { note: "The bank gave back all of it.", hicoach_paid: "no" }
       assert_equal staff, refund.reload.settled_by
       assert_includes page.call, "S$36 of the month you paid was settled another way."

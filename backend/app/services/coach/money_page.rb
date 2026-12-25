@@ -3,6 +3,7 @@ module Coach
   # period the coach picks (InsightsPeriod). Every amount is what the coach receives, after HiCoach's
   # fee; the app works nothing out.
   class MoneyPage
+    CLASSES_LINE = "Group classes aren't counted here.".freeze
     # Of a coach moved from the old app, whose earnings there v2 doesn't have.
     OLD_APP_LINE = "What you earned in the old app isn't counted here.".freeze
 
@@ -69,15 +70,16 @@ module Coach
 
     # What was lost: the period's total and reasons, the lessons behind them, and the same months as
     # the trend, so each reason can be seen month by month. reasons has every reason with something
-    # lost in those months or the period.
+    # lost in those months or the period. classes_line: for a coach with group classes then, that a class rained
+    # off or cancelled isn't among them (LostLessons); nil for the others.
     def lost
       months = @period.months
-      from = [ @period.from, months.first ].min
-      to = [ @period.to + 1, months.last >> 1 ].max
-      all = LostLessons.new(@coach, range: from.in_time_zone...to.in_time_zone).call
+      range = [ @period.from, months.first ].min.in_time_zone...[ @period.to + 1, months.last >> 1 ].max.in_time_zone
+      all = LostLessons.new(@coach, range: range).call
       here = all.select { @period.range.cover?(_1.starts_at) }
       total = here.sum(&:cents)
       { title: total.zero? ? "Nothing lost #{@period.words}" : "Lost #{@period.words}: #{Copy.money(total)}",
+        classes_line: (CLASSES_LINE if GroupClass.exists?(coach_profile: @coach, starts_at: range)),
         months: lost_months(months, all), reasons: lost_reasons(all, here), lessons: here.map { lost_lesson(_1) } }
     end
 

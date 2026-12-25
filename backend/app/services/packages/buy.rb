@@ -68,7 +68,8 @@ module Packages
     # What tells the student that such a hold was let go (tell_let_go).
     LET_GO_KIND = "package_not_bought".freeze
 
-    # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
+    # auto_renew: the student left "Renew automatically" checked (Renew); never kept while staff have it off, as no page
+    # shows the box then. promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
     # nil from an app build that doesn't send it, and then nothing is compared.
     # have_minutes: how much of the package they were told they still have when they pressed "Buy another"
@@ -78,7 +79,7 @@ module Packages
       @link = link
       @user = user
       @now = now
-      @auto_renew = auto_renew
+      @auto_renew = auto_renew && RenewalSwitch.on?
       @promo = promo_code.to_s.strip.presence
       @shown = shown_cents.to_s.strip.presence
       @have = have_minutes.to_s[/\A\d+\z/]&.to_i
@@ -389,6 +390,21 @@ module Packages
                          "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the #{purchase.paynow? ? "bank account" : "card"}.")
       purchase.card_refunds.create!(amount_cents: purchase.due_cents)
       CardRefundsJob.perform_later
+      tell_sent_back(purchase)
+    end
+
+    # They can have closed the page long ago: a PayNow code is still paid after its try was given up. A notice that can't
+    # be written is reported, and never undoes the refund: nothing looks at a failed try again.
+    def self.tell_sent_back(purchase)
+      return if Identity::Access.refused_now?(purchase.payer)
+
+      PackagePurchase.transaction(requires_new: true) do
+        Notify.record(user: purchase.payer, kind: "package_money_back",
+                      data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
+                              sport_name: purchase.sport.name, amount_cents: purchase.due_cents, paynow: purchase.paynow? || nil }.compact)
+      end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { money_back_not_told: "PackagePurchase #{purchase.id}" })
     end
 
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
@@ -402,6 +418,8 @@ module Packages
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
       refusal ||= paid_the_other_way?(purchase)
+      # Staff turned renewals off since its price was held. Renew.cut_short then tells the student.
+      refusal ||= Renew::NOT_FINISHED if purchase.renewed_from_id && !RenewalSwitch.uncached { RenewalSwitch.on? }
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
       # Switched off since they approved it: no card of a switched-off account is charged. The payer
       # is as the database has them now: settle has just read the purchase again.

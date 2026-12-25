@@ -26,7 +26,7 @@ class RemindersRunTest < ActiveSupport::TestCase
 
       assert_equal [ iphone.id, android.id ].sort, fake.sent.map { _1.first.id }.sort
       assert_equal [ [ "reminder", "3 requests are waiting for your answer",
-                       "The soonest: booking request for James Wu's lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, "requests" ] ],
+                       "The soonest: booking request for James's lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, "requests" ] ],
                    fake.sent.map { words(_1.last) }.uniq
       assert_equal [ lessons(:james_wu_request).answer_by ], fake.sent.map { _1.last.expires_at }.uniq, "until the soonest runs out"
       assert_equal [ [ "reminder", true, "sent" ] ] * 2, PushMessage.where(user: daniel).pluck(:kind, :alarm, :outcome)
@@ -44,7 +44,7 @@ class RemindersRunTest < ActiveSupport::TestCase
     with_push do |fake|
       run_at("2026-12-14 08:00")
 
-      assert_equal [ "2 requests are waiting for your answer", "The soonest: booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm." ],
+      assert_equal [ "2 requests are waiting for your answer", "The soonest: booking request for Priya's lesson on Tue 15 Dec, 6:00 pm." ],
                    fake.sent.sole.last.then { [ _1.title, _1.body ] }
     end
   end
@@ -74,7 +74,7 @@ class RemindersRunTest < ActiveSupport::TestCase
       run_at("2026-12-14 10:20")
 
       assert_equal 2, fake.sent.size
-      assert_equal [ "2 requests are waiting for your answer", "The soonest: booking request for James Wu's lesson on Tue 15 Dec, 6:00 pm." ],
+      assert_equal [ "2 requests are waiting for your answer", "The soonest: booking request for James's lesson on Tue 15 Dec, 6:00 pm." ],
                    fake.sent.last.last.then { [ _1.title, _1.body ] }
     end
   end
@@ -182,7 +182,7 @@ class RemindersRunTest < ActiveSupport::TestCase
       end
 
       assert_equal [ 1, 1, 2, 3, 4 ], sent
-      assert_equal [ "Weather report for Priya Lim's lesson on Mon 14 Dec, 6:00 pm." ], fake.sent.drop(1).map { _1.last.body }.uniq
+      assert_equal [ "Weather report for Priya's lesson on Mon 14 Dec, 6:00 pm." ], fake.sent.drop(1).map { _1.last.body }.uniq
     end
   end
 
@@ -215,7 +215,7 @@ class RemindersRunTest < ActiveSupport::TestCase
     with_push do |fake|
       travel_to(t("2026-12-14 08:02")) { perform_enqueued_jobs(only: ReminderPushJob) }
 
-      assert_equal [ "2 requests are waiting for your answer", "The soonest: booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm." ],
+      assert_equal [ "2 requests are waiting for your answer", "The soonest: booking request for Priya's lesson on Tue 15 Dec, 6:00 pm." ],
                    fake.sent.sole.last.then { [ _1.title, _1.body ] }
     end
   end

@@ -117,6 +117,10 @@
                 <%= sg_time(last.failed_at) %>, to the <%= last.bank_line %>: <span class="admin-text"><%= last.failure_reason %></span>
                 <% if row.bank_account && row.bank_account.recipient_id == last.recipient_id %>
                   <br><strong>The coach hasn't changed their bank account since, so it may fail again.</strong>
+                  <% unless Identity::Access.refused?(coach = withdrawal.coach_profile.user) %>
+                    <br>Ask <%= Copy.first_name(coach.name) %> to change the bank account in Wallet, in the app.
+                    <% if coach.whatsapp_number.present? %><%= link_to "Open WhatsApp", WhatsappNumber.chat_url(coach.whatsapp_number), target: "_blank", rel: "noopener noreferrer" %><% end %>
+                  <% end %>
                 <% end %>
               <% elsif row.problem == "No bank account" %>
                 Waiting for the coach to add a bank account

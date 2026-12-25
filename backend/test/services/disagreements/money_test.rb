@@ -62,6 +62,18 @@ module Disagreements
         assert_equal 8000, lesson.card_payments.sole.card_refunds.sole.amount_cents
         assert_equal "S$40 was paid to Daniel for this already.", refused { make_up("40") }
         assert_equal before + 3612, wallet_cents
+        assert_equal [ [ daniel.user, "HiCoach has paid you", "Too much was given back for the lesson on Tue 15 Dec, 10:00 am. HiCoach has paid you S$40 for it." ] ],
+                     Notification.where(kind: "lesson_paid_later").map { [ _1.user, _1.title, _1.body ] }
+      end
+    end
+
+    test "a notice about it that fails doesn't undo what HiCoach made up" do
+      with_payments do
+        teach
+        disagree
+        decide("refunded-60")
+        Notify.stub(:record, ->(**) { raise "no notices today" }) { make_up("40") }
+        assert_equal 4000, @disagreement.reload.made_up_cents
       end
     end
 
@@ -1379,7 +1391,7 @@ module Disagreements
         fake.refuse_refund = true
         CardRefundsJob.perform_now
         assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
-        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card." ] ]
+        once = [ [ sarah, "Refund didn't go through", "Your lesson on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to your card. HiCoach sorts that out." ] ]
         assert_equal once, told.call
 
         fake.refuse_refund = false
@@ -1430,7 +1442,7 @@ module Disagreements
         Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         notice = Notification.where(kind: "student_refund_failed").sole
-        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah Koh on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
+        assert_equal [ daniel.user, "Refund didn't go through", "The lesson with Sarah on Tue 15 Dec, 10:00 am: S$80 couldn't be sent back to Sarah's card yet. " \
                                                                 "HiCoach sorts that out. Nothing more comes off your wallet for it." ],
                      [ notice.user, notice.title, notice.body ]
         assert_equal before, wallet.call

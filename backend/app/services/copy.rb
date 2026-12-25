@@ -308,6 +308,7 @@ module Copy
     "package_stopped_sent_back" => "This payment was stopped because the package was about to renew by itself. It gave you no credit, and it is going back to you in full.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
+    "package_renew_off" => "Packages don't renew automatically at the moment, so nothing was changed.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_card_changed" => "Your card changed while you were paying, so nothing was bought. Try again to pay with the new one.",
@@ -399,6 +400,12 @@ module Copy
 
   # Children (spec, "Parents and children", 9 Dec 2026).
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  # A weekly request for a time something else weekly of the coach's has in later weeks (book_weekly_taken).
+  def self.book_weekly_taken(starts_at)
+    "This coach already has a weekly lesson or class on #{starts_at.in_time_zone.strftime('%As')} at #{time(starts_at)}, so yours can't repeat every week. " \
+      "Turn off \"Repeat every week\" to book it once, or pick another time."
+  end
+
   # The other parent already asked for that time for the same child (book_asked_already).
   def self.other_parent_asked(parent, child)
     "#{first_name(parent)} already asked for that time for #{child}. It is on Home, under \"Waiting for your coach\"."
@@ -408,6 +415,12 @@ module Copy
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
   # The same for one of two parents (P53).
   def self.child_still_paid_for(name) = "You pay for a lesson or class of #{name}'s that is still to come. Once nothing is left to come, you can remove #{name}."
+
+  # The coach chooses about a student who cancelled a class late, after somebody else took the place.
+  def self.late_place_taken(name, payer)
+    name, payer = first_name(name), first_name(payer)
+    "There's nothing to choose any more: somebody took #{name}'s place, so #{payer} pays nothing for it."
+  end
 
   # A second holiday for a child over the same days (holiday_overlaps).
   def self.child_holiday_overlaps(name) = "#{name} already has a holiday in those dates."
@@ -443,6 +456,14 @@ module Copy
   # a series moved for a period holds a time on another day.
   def self.held_by_series(series)
     "#{series.learner.name}'s weekly lesson holds this time. Move or cancel that week's lesson first."
+  end
+
+  # The same code for something weekly at a time the series has every week: "Grace Lee has a weekly lesson at this time,
+  # Thursdays at 6:00 pm. Another weekly lesson or class can't take it unless you move or cancel Grace's weekly lesson
+  # first." starts_at: one of the series' weeks at the time.
+  def self.held_every_week(series, starts_at)
+    "#{series.learner.name} has a weekly lesson at this time, #{weekday_plural(starts_at.in_time_zone.to_date.cwday)} at #{time(starts_at)}. " \
+      "Another weekly lesson or class can't take it unless you move or cancel #{first_name(series.learner.name)}'s weekly lesson first."
   end
 
   # The refusal for a weekly lesson or class at a time a weekly class has (held_by_class), named by
@@ -909,7 +930,7 @@ module Copy
   # Under "Rain near Farrer Park Tennis Centre in the last hour", on the notice the app shows over any
   # screen: which lesson or class it is about.
   def self.rain_notice_line(event)
-    what = event.is_a?(GroupClass) ? "class, #{event.shown_title}" : "lesson with #{event.learner.name}"
+    what = event.is_a?(GroupClass) ? "class, #{event.shown_title}" : "lesson with #{event.coach_profile.short_name(event.learner.name)}"
     "Before your #{time(event.starts_at)} #{what}."
   end
 

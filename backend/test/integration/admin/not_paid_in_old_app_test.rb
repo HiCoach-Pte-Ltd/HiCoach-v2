@@ -43,6 +43,17 @@ class AdminNotPaidInOldAppTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Lessons links to it once there is one" do
+    sign_in_staff
+    moved("2026-12-08", true)
+    get admin_lessons_path
+    assert_select ".admin-main a", text: "Not paid in the old app", count: 0
+
+    moved("2026-12-09", false)
+    get admin_lessons_path
+    assert_select ".admin-main a[href=?]", admin_lessons_path(view: "not_paid_in_old_app"), text: "Not paid in the old app"
+  end
+
   test "it is for staff only" do
     list
     assert_redirected_to admin_sign_in_path

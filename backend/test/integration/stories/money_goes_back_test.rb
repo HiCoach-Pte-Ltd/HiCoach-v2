@@ -1569,7 +1569,9 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(TAKEN)
       fail_payout
       assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid. It isn't sent again, because it covers a payment a student gets back."
-      assert_equal [ fee_taken - PRICE, [] ], books_agree(t("2026-12-20 12:00")).values_at("available_cents", "withdrawals")
+      wallet = books_agree(t("2026-12-20 12:00"))
+      assert_equal fee_taken - PRICE, wallet["available_cents"]
+      assert_equal [ [ 0, "Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back" ] ], wallet["withdrawals"].map { _1.values_at("amount_cents", "line") }
       assert_raises(Admin::Refused) { send_payouts(t("2026-12-20 13:00")) }
       assert_equal 1, @airwallex.payouts.size
 

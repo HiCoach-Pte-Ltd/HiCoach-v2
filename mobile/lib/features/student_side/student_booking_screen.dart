@@ -12,6 +12,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/layout/wide_layout.dart';
@@ -931,6 +932,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                                       costBefore: _costBefore,
                                     ),
                                   ),
+                                  if (_details?.weatherLine ??
+                                          screen.weatherLine
+                                      case final line?)
+                                    Text(
+                                      line,
+                                      style: HiCoachText.label.copyWith(
+                                        color: context.colors.grey,
+                                      ),
+                                    ),
                                   if (_cardLine(screen) case final line?
                                       when !_cardAdded)
                                     Text(
@@ -1013,7 +1023,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   List<Widget> _shut(BookingScreen screen) => [
     if (screen.stateLine case final line?)
       Text(
-        line,
+        SgFormat.wholeTimes(line),
         style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
       ),
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))
@@ -1410,14 +1420,14 @@ class _Band extends StatelessWidget {
                 HcTold(
                   child: HcPageName(
                     child: HcWholeWords(
-                      title,
+                      SgFormat.wholeTimes(title),
                       style: HiCoachText.title1.copyWith(color: c.paper),
                     ),
                   ),
                 ),
                 if (line case final line?)
                   Text(
-                    line,
+                    SgFormat.wholeTimes(line),
                     style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
                   ),
               ],
@@ -1602,7 +1612,7 @@ class _NextFooter extends StatelessWidget {
               children: [
                 for (final span in spans)
                   Text(
-                    span,
+                    SgFormat.wholeTimes(span),
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
               ],
