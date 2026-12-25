@@ -42,7 +42,7 @@ Q48 (#1737), Q49 (#1530), Q51 (#1528), Q52 (#1625), Q54 (#1554), Q55 (#1632), Q5
 
 **Written, and waiting for your answer:** M232 (#1613), M234 (#1785), M235 (#1695), M236 (#1703), M237 (#1708), M239 (#1725), M239 (second part) (#1853), P49 (#1596), P53
 (#1565), P54 (#1550), Q15 (#1538), Q20 (#1558), Q27 (second part) (#1729), Q58 (#1537), Q72 (#1662), Q72 (#1693), Q74 (#1624), Q78 (#1665), Q79
-(#1658), Q81 (#1681), M241 (#1735), M242 (#1781), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679), M133 (second part) (#1895), M133 (third part) (#1908),
+(#1658), Q81 (#1681), M241 (#1735), M247 (#1877), Q83 (#1730), Q85 (#1718), S107 (#1571), D79 to D82 (#1679), M133 (second part) (#1895), M133 (third part) (#1908),
 M142 (side question) (#1897), M240, both parts (#1891), M244 (second part) (#1889), M246 (#1888), M246 (second part) (#1892), M250 (#1898), M251 (#1890), M255 (#1893),
 Q82 (#1907), Q87 (#1896), Q88 (#1894), Q90 (#1905), D89 (#1899), D95 (#1900), Wording 1 (#1901), Wording 2 (#1902).
 
@@ -51,10 +51,10 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 79 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
+- "All as recommended" now covers the 78 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because they are facts only you know: Q3, Q33 and P41.
 - Only you can do these: Q33, P41, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month).
-- New since the last list: M242, M244, M246 with a second part, M247, M250, M251, M255, M256, M133 (third part), Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
+- New since the last list: M244, M246 with a second part, M247, M250, M251, M255, M256, M133 (third part), Q87 to Q92, D91 to D99, the second question about M114, M142 and Q38, and "First morning".
   M245 is part of M250 and M249 part of M246. M248 is solved by M227 (#1818).
 - Not counted: D100, nine small things that can wait, and older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
 
@@ -104,7 +104,6 @@ them. D14, Live 6 and M123 have nothing left to decide. The four below are still
 | M255 | HiCoach paid the coach for a lesson, the card then paid only half of it, and staff give the whole lesson back. What does the coach keep? | Nothing |
 | M246 | An hour that came back for 4 weeks, and then the coach leaves HiCoach. Money or credit? | Money, in both cases |
 | M246 (second part) | And if the hour only comes back after the coach has left? | Money, as in the first part |
-| M242 | A bank took S$80 early for an open lesson link, and the coach then moves the lesson further away. Somebody else accepts it. Do they pay the distance charge for the new place? | Yes, she reads S$110 and pays it |
 | M234 | Your staff made the coach pay back S$40, and then HiCoach wins a dispute about the same lesson. What does the coach get? | S$36.12: your staff's decision stands |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M244 (second part) | And if rain stopped that class halfway? | Only the time that was played |
@@ -203,6 +202,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | What a lesson says when credit was used or given back | 23 Dec | "it shouldnt say no credits. It should say 1 credit used and the balance left after this transaction. And if a credit was refunded then it should say 1 credit refunded and the balance after" | "1 credit used, 9 left" and "1 credit refunded, 10 left". It replaces his 6 Dec choice of hours and minutes for these lines. Built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Built (#900) |
+| M242, the distance charge for somebody else on a lesson link | 25 Dec | "For an M243, the coach should be able to decide this." (read as M242, as he answered M243 in the next sentence) | The coach decides. A switch in "Edit details", on to begin with (#1781) |
 | M243, a card replaced in the moment its package renews | 25 Dec | "For M243 Yes, take the recommended." | The new card is asked once (#1887) |
 | P57, what a child's other parent reads about the payer's bank | 25 Dec | "For P57 take the recommended." | Only that the payer's card was charged (#1903) |
 | "All as recommended": every question under "Start here" that had a recommendation on 24 Dec, and P26 | 24 Dec | "Yes to p26 and start the test build. All as recommended." | The recommended answer stands for each of the 152 questions that "all as recommended" settled when he was sent the list (`main` at `3e6d1bc`). P26: the sentence about the camera goes in (#1048), and the test build is started. Not answered by this: Q33, Q3, M146, Live 4, Live 5, P38, Q20, Q15, Q45, P53, P54 and P41, which need something of his own; Q58 and S107, which need their own yes; and M232, "keep #1245?", Q71, Q72 and Q73, which were added just after |
@@ -1515,7 +1515,8 @@ All of these are merged, except where it says "not merged yet".
   - She pays S$80, as today. Daniel gets S$76.12 and nothing for the trip.
   Recommended: S$110. Any other link gets the charge for its new place already. The old price is kept only because Sarah had paid it, and Lisa hasn't paid anything. Sarah's S$80 becomes an hour of credit either way.
   Sarah, who paid, keeps S$80 if she accepts it herself. Daniel then gets S$76.12, though the lesson showed him S$105.04 until she accepted.
-  Written (#1781), and it waits for your answer.
+  **Joshua answered on 25 Dec: the coach decides.** Written (#1781). When Daniel picks the new place, "Edit details" asks him with a switch: on, she pays S$110; off, everyone pays S$80. S603 to S605 are what
+  Claude chose about it.
   The other way round, as today: Sarah paid S$110 for a place with a S$30 trip, and Daniel moves the lesson near by. If she accepts, she has still paid S$110. If she declines, the S$30 goes back to her card.
 - **M243. A card replaced in the moment its package renews.** Ann's package renews for S$160. She saves a new card in the same second, so the old card is refused. Today her renewing is switched off, she reads that her
   card was declined, and the new card is never asked. Nothing is charged wrongly.
@@ -3683,6 +3684,12 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S600. The nightly comparison with the bank** (#1879) no longer tells staff about a refund made by hand at Airwallex once they have said on "Disagreements" who pays it. One that nobody has decided about is still told.
 - **S601. The coach's yearly statement and a class that cost less** (#1883). S$60 was taken early, the class cost S$50, and S$10 went back to the student. The statement said that students paid S$60 and HiCoach's fee was S$12.80. Now it says S$50 and S$2.80. What the coach received was right already: S$47.20. No money changes.
 - **S602. The yearly statement and a lesson that HiCoach paid the coach for** (#1885). It counts with what the student owed, whatever the card pays afterwards. A lesson of S$160 of which S$80 came later showed a fee of minus S$73.24. Now it shows S$160, S$6.76 and S$153.24. A class place that nobody has to pay for in the end goes off the statement whole. A package that is used over New Year is rounded to whole cents in each year: less than 1 cent for each package, and the years together are exact.
+- **S603. When the coach is asked about the distance charge on a lesson link** (#1781, your answer to M242). Only when somebody's card was already charged for a link anybody can accept, and only when the new place
+  costs more. The switch starts on, as every other link charges it. An app that is too old to have the switch charges it too.
+- **S604. The words of that switch** (#1781). "Charge S$30 for the distance". On: "Someone's card was already charged for this lesson, so they keep their price of S$80. Anyone else who accepts pays S$110." Off:
+  "Everyone pays S$80, and you get nothing for the trip." It doesn't say whose card it was.
+- **S605. A price that changed while the coach had "Edit details" open** (#1781). Somebody accepts the link before Daniel presses "Save", say. Nothing is saved, he reads that what the place does to the price changed,
+  and the sheet shows how it is now. This holds for every lesson whose place he changes, not only for a link.
 
 ### Seen on 24 Dec, and left for now
 

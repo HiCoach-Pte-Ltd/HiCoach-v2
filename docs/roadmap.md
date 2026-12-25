@@ -496,7 +496,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   126. M133, second part: ask somebody who joined the new app and has no card, 6 days before the lesson? Recommended: yes.
   127. The email test, step V2 in `docs/deploy/joshua-steps.md`: did both emails arrive?
   128. Q86 (privacy): staff switched somebody off, and the account is closed 3 years later: keep the id of their Google or Apple sign-in, only to refuse them? Recommended: yes.
-  129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes.
+  129. M242 (money): a bank took money early for an open lesson link, the coach moves the lesson further away, and somebody else accepts it: do they pay the new distance charge? Recommended: yes. **Answered on 25 Dec 2026: the coach decides, #1781.**
   130. M243: a card is replaced in the moment its package renews: is the new card asked once? Recommended: yes. **Answered on 25 Dec 2026: Yes, once, #1887.**
   131. M244 (money): a student reports that the coach missed the class, nobody pays, and then the coach turns out to have been there: does only that student pay? And with rain, only for the time played? Recommended: yes to both.
   132. M246 (money): an hour came back for 4 weeks, and then the coach leaves: money or credit, when she hasn't used it and when she has? Recommended: money in both cases.
