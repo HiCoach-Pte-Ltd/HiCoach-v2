@@ -276,6 +276,16 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
   answer again, also while HiCoach is closed.
 - A draft of a report on the server. Android may close HiCoach while somebody picks a photo or PDF for it, and the
   words of the report are then lost. They aren't kept on the phone: a report is about money and may name a child.
+- Words to settle after the opening. Each is one thing said in two ways, found when all the texts were read side by side on 25 Dec 2026.
+  None is wrong, and none stops anybody. "Move" and "Reschedule" (D100) and the last day of credit (D107) are asked already.
+  - "1 credit used, 9 left" on a lesson, "9 h of credit" on packages and when booking. Both are Joshua's decisions.
+  - A card hold that ends: "released" for the coach, "let go" for the student.
+  - Credit put aside for a lesson: "reserved" for the coach, "kept for your coming lessons" for the student.
+  - The bank's step: "Approve the payment", "Approve with your bank", "Approve it with your bank".
+  - Dates from one day to another: "Thu 24 – Sun 27 Dec" for a holiday, "21 to 27 Dec" in the coach's calendar.
+  - "No-show report" in a notification's title, "didn't show up" in sentences.
+  - A coach's tag "Group lessons" (from the old app), "Group classes" everywhere else.
+  - "Cancellation window" for the coach, "free to cancel until" for the student.
 
 ## Decisions made for Joshua
 
