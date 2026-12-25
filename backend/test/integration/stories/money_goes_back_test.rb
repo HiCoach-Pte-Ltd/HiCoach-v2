@@ -1016,7 +1016,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       dispute(WON)
       assert_equal fee_taken, in_wallet(t("2026-12-17 13:00"))
       get "/admin/disputes"
-      assert_select "[aria-label='Disputes that are over'] a[href$='/refunds']", count: 1
+      assert_select "[aria-label='Open disputes'] a[href$='/refunds']", count: 1
       assert_equal "S$80 is recorded as refunded for the bank's enquiry.", record_refund
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
     end
@@ -1113,8 +1113,6 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     story do
       taught
       dispute(%w[RFI ACCEPTED])
-      get "/admin/disputes"
-      assert_select "form[action$='/no_refund']", count: 0
       coach.update!(removed_at: Time.current)
       staff_read(t("2027-01-01 09:00"))
       waits = -> { Coach::RemovedPayout.new(coach.reload, now: Time.current).waits_for }

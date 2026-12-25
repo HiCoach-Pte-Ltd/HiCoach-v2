@@ -6,10 +6,12 @@
     <br><span class="admin-muted"><%= why %></span>
   <% else %>
     <br><%= link_to "Record the refund", refunds_admin_dispute_path(dispute) %>
-    <% if dispute.coach_profile.removed_at && dispute.refund_awaited? %>
+    <% if dispute.refund_awaited? && (dispute.coach_profile.removed_at || dispute.refund_recorded_at.nil?) %>
       <% none = "No#{" other" if dispute.refund_recorded_at} refund was made" %>
+      <% then_what = if dispute.coach_profile.removed_at then "#{dispute.coach_profile.user.name}'s last payout then no longer waits, and a refund made later can't come off it."
+         else "Then this doesn't count as waiting any more. A refund made later can still be recorded." end %>
       <%= button_to none, no_refund_admin_dispute_path(dispute), method: :post, class: "admin-link-button",
-                    form: { data: { ask: "Did you look in Airwallex's web app? #{dispute.coach_profile.user.name}'s last payout then no longer waits, and a refund made later can't come off it." } } %>
+                    form: { data: { ask: "Did you look in Airwallex's web app? #{then_what}" } } %>
     <% end %>
   <% end %>
 <% end %>
