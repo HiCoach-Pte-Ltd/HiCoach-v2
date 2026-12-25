@@ -4,6 +4,8 @@ require "test_helper"
 # day (spec, "A student or parent who leaves", point 2). Sarah Koh bought 3 hours of tennis from Daniel for S$240 on Tue 1 Dec 2026, and has nothing booked.
 module Student
   class CloseAccountCreditTest < ActiveJob::TestCase
+    include ActionMailer::TestHelper
+
     def now = t("2026-12-12 08:45")
     def sarah = users(:sarah_koh)
     def daniel = coach_profiles(:daniel)
@@ -53,6 +55,16 @@ module Student
       assert_equal [ purchase.coach_cents - purchase.hour_cents ], expired(purchase)
       assert_equal [ true, purchase.coach_cents ], purchase.reload.then { [ _1.settled?, _1.paid_out_cents ] }
       assert_equal heard, Notification.where(user: sarah).count, "a closed account is told nothing"
+    end
+
+    test "the email that it is closed names the credit that ended" do
+      buy
+      buy(coach: mei)
+      line = "Your unused credit ended with it: 3 h of tennis credit with Daniel Reyes and 3 h of tennis credit with Mei Tan. Nothing is paid back."
+      sent = capture_emails { close; perform_enqueued_jobs }.find { _1.subject == "Your HiCoach account was closed" }
+      [ sent.text_part, sent.html_part ].each do |part|
+        assert_includes CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(part.body.to_s)).squish, "Singapore time. #{line} If you closed it, there is nothing to do."
+      end
     end
 
     test "nobody can book with it, no coach reads it, staff aren't asked to settle it and can't extend it" do
