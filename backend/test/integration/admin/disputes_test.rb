@@ -94,4 +94,48 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "not given"
     assert_not_includes response.body, "(off the coach"
   end
+
+  test "an enquiry HiCoach accepted stands with the open ones and counts until its refund is recorded" do
+    sign_in_approver
+    dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
+    waits = -> do
+      get admin_disputes_path
+      [ css_select("[aria-label='Open disputes'] tbody tr").size, css_select("[aria-label='Disputes that are over'] tbody tr").size, css_select("nav a").map(&:text).grep(/Disputes/) ]
+    end
+    assert_equal [ 1, 0, [ "Disputes (1)" ] ], waits.call
+    assert_select "[aria-label='Open disputes'] a", text: "Record the refund"
+
+    # A part of it recorded is a refund recorded: another one can still be, from below.
+    dispute.update!(refunded_cents: 5000, refund_recorded_by: users(:nina), refund_recorded_at: Time.current)
+    assert_equal [ 0, 1, [ "Disputes" ] ], waits.call
+    assert_select "a", text: "Record the refund"
+
+    # The bank took the money after all and keeps it, so there is nothing to record.
+    dispute.update!(refunded_cents: 0, refund_recorded_by: nil, refund_recorded_at: nil, stage: "CHARGEBACK", status: "LOST", enquiry_accepted: true)
+    assert_equal [ 0, 1, [ "Disputes" ] ], waits.call
+  end
+
+  test "money taken before the lesson: its refund counts once the lesson is charged, when it can be recorded" do
+    sign_in_approver
+    dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
+    dispute.card_payment.update!(taken_early_at: t("2026-12-05 09:00"), status: "held")
+    get admin_disputes_path
+    assert_includes response.body, ">Disputes</a>"
+    CoachEarning.create!(coach_profile: coach_profiles(:daniel), lesson: dispute.lesson, source: "lesson_charge", amount_cents: 7612, earned_at: Time.current)
+    dispute.card_payment.update!(status: "charged")
+    get admin_disputes_path
+    assert_includes response.body, "Disputes (1)"
+  end
+
+  test "staff say that no refund was made for an accepted enquiry, and it no longer counts" do
+    sign_in_approver
+    dispute = disputed(stage: "RFI", status: "ACCEPTED", respond_by: nil)
+    get admin_disputes_path
+    assert_select "form[action=?] button", no_refund_admin_dispute_path(dispute), text: "No refund was made"
+    post no_refund_admin_dispute_path(dispute)
+    assert_equal "Noted. This doesn't count as waiting any more.", flash[:notice]
+    get admin_disputes_path
+    assert_select "[aria-label='Disputes that are over'] a", text: "Record the refund"
+    assert_select "nav a", text: "Disputes"
+  end
 end

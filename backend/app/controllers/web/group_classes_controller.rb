@@ -5,6 +5,7 @@ module Web
   # place in. A full class has a waiting list.
   class GroupClassesController < BaseController
     self.tab = :lessons
+    self.form_comes_back = %w[join wait]
     limit_open_pages
 
     before_action :find_class
@@ -28,6 +29,8 @@ module Web
     # is joined paying for each class.
     def join
       return redirect_to(page_path) unless current_user
+
+      refuse_closed!
       raise Requests::Refused.new("class_not_monthly", Copy.refusal("class_not_monthly")) if params[:pay] == "monthly"
 
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
@@ -63,6 +66,7 @@ module Web
     def wait
       return redirect_to(page_path) unless current_user
 
+      refuse_closed!
       now = Time.current
       joining = GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
                                                                               child_names: child_names,

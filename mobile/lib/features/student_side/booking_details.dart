@@ -9,6 +9,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/refusal.dart' show bringIntoView;
 import '../../core/widgets/segmented_control.dart';
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../places/place_field.dart';
@@ -159,6 +160,7 @@ class BookingDetailsStep extends StatelessWidget {
     required this.onChanged,
     required this.onRequestChanged,
     required this.onPromoTyped,
+    this.promoRefusal,
     this.weekly = true,
   });
 
@@ -180,6 +182,9 @@ class BookingDetailsStep extends StatelessWidget {
   /// The promo code changed: the money line is asked for again once the
   /// typing stops.
   final VoidCallback onPromoTyped;
+
+  /// Why the code typed can't be used ([BookingDetails.promoRefusal]).
+  final String? promoRefusal;
 
   String? _refusalAt(BookingAt at) =>
       refusal?.at == at ? refusal!.message : null;
@@ -476,14 +481,15 @@ class BookingDetailsStep extends StatelessWidget {
       controller: form.promo,
       enabled: enabled,
       onTyped: onPromoTyped,
+      refusal: _refusalAt(BookingAt.promo) ?? promoRefusal,
     ),
   ];
 }
 
 /// The promo code's box, in capitals as typed, with the row's hint under it;
 /// a lesson's and a package's. [refusal] is why the code typed can't be used,
-/// said under the box.
-class PromoCodeField extends StatelessWidget {
+/// said under the box and brought into view over the keyboard.
+class PromoCodeField extends StatefulWidget {
   const PromoCodeField({
     super.key,
     required this.row,
@@ -500,16 +506,40 @@ class PromoCodeField extends StatelessWidget {
   final String? refusal;
 
   @override
+  State<PromoCodeField> createState() => _PromoCodeFieldState();
+}
+
+class _PromoCodeFieldState extends State<PromoCodeField> {
+  final _box = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(PromoCodeField old) {
+    super.didUpdateWidget(old);
+    if (old.refusal != widget.refusal) _show();
+  }
+
+  void _show() {
+    if (widget.refusal != null) bringIntoView(() => _box.currentContext);
+  }
+
+  @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: HiCoachShape.space8,
     children: [
       HcTextField(
-        label: row.label,
-        controller: controller,
-        enabled: enabled,
-        errorText: refusal,
-        maxLength: row.max,
+        key: _box,
+        label: widget.row.label,
+        controller: widget.controller,
+        enabled: widget.enabled,
+        errorText: widget.refusal,
+        maxLength: widget.row.max,
         textCapitalization: TextCapitalization.characters,
         // Capitals as typed: the code is kept that way.
         inputFormatters: [
@@ -517,10 +547,10 @@ class PromoCodeField extends StatelessWidget {
             (_, typed) => typed.copyWith(text: typed.text.toUpperCase()),
           ),
         ],
-        onChanged: (_) => onTyped(),
+        onChanged: (_) => widget.onTyped(),
       ),
       Text(
-        row.hint,
+        widget.row.hint,
         style: HiCoachText.label.copyWith(color: context.colors.grey),
       ),
     ],

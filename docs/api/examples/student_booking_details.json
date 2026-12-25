@@ -1,6 +1,7 @@
 {
   "money_line": "Daniel has to accept first. S$80 is held on your card, not taken. Free to cancel until 24 hours before.",
   "promo_line": null,
+  "promo_refusal": null,
   "card_line": null,
   "steps": ["Pick a time", "Book"],
   "shown_cents": 8000,

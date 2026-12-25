@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,41 +100,44 @@ class _HcTextFieldState extends State<HcTextField>
           ),
         ),
         const SizedBox(height: 6),
-        Semantics(
-          label: widget.label,
-          child: TextField(
-            controller: widget.controller,
-            focusNode: focus,
-            minLines: 1,
-            maxLines: widget.maxLines,
-            enabled: widget.enabled,
-            keyboardType: widget.keyboardType,
-            textInputAction: widget.textInputAction,
-            autofillHints: widget.autofillHints,
-            obscureText: widget.obscureText,
-            autocorrect: false,
-            enableSuggestions: !widget.obscureText,
-            smartDashesType: SmartDashesType.disabled,
-            smartQuotesType: SmartQuotesType.disabled,
-            textCapitalization: widget.textCapitalization,
-            inputFormatters: [
-              ...widget.inputFormatters,
-              if (widget.maxLength != null)
-                LengthLimitingTextInputFormatter(widget.maxLength),
-            ],
-            style: HiCoachText.bodyText.copyWith(color: c.ink),
-            cursorColor: c.emerald700,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            decoration: InputDecoration(
-              isDense: false,
-              errorText: widget.errorText,
-              // A server's sentence is longer than one line on a phone, and
-              // longer still with large text: never cut short.
-              errorMaxLines: 10,
-              errorStyle: HiCoachText.caption.copyWith(
-                color: c.danger,
-                fontWeight: FontWeight.w600,
+        BoxErrorSaid(
+          widget.errorText,
+          child: Semantics(
+            label: widget.label,
+            child: TextField(
+              controller: widget.controller,
+              focusNode: focus,
+              minLines: 1,
+              maxLines: widget.maxLines,
+              enabled: widget.enabled,
+              keyboardType: widget.keyboardType,
+              textInputAction: widget.textInputAction,
+              autofillHints: widget.autofillHints,
+              obscureText: widget.obscureText,
+              autocorrect: false,
+              enableSuggestions: !widget.obscureText,
+              smartDashesType: SmartDashesType.disabled,
+              smartQuotesType: SmartQuotesType.disabled,
+              textCapitalization: widget.textCapitalization,
+              inputFormatters: [
+                ...widget.inputFormatters,
+                if (widget.maxLength != null)
+                  LengthLimitingTextInputFormatter(widget.maxLength),
+              ],
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+              cursorColor: c.emerald700,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              decoration: InputDecoration(
+                isDense: false,
+                errorText: widget.errorText,
+                // A server's sentence is longer than one line on a phone, and
+                // longer still with large text: never cut short.
+                errorMaxLines: 10,
+                errorStyle: HiCoachText.caption.copyWith(
+                  color: c.danger,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -137,4 +145,70 @@ class _HcTextFieldState extends State<HcTextField>
       ],
     );
   }
+}
+
+/// Reads out the error under a box as it appears, where Flutter doesn't. An
+/// [InputDecoration]'s error is a live region only where announcing isn't
+/// supported (Android); elsewhere (an iPhone) only a [Form] announces it, and
+/// the app has none. With several boxes wrong at once, the first is read, as
+/// a Form does.
+class BoxErrorSaid extends StatefulWidget {
+  const BoxErrorSaid(this.error, {super.key, required this.child});
+
+  final String? error;
+  final Widget child;
+
+  @override
+  State<BoxErrorSaid> createState() => _BoxErrorSaidState();
+}
+
+class _BoxErrorSaidState extends State<BoxErrorSaid> {
+  /// Another box's error was read in this frame.
+  static bool _saidNow = false;
+
+  Timer? _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _say();
+  }
+
+  @override
+  void didUpdateWidget(BoxErrorSaid old) {
+    super.didUpdateWidget(old);
+    if (old.error != widget.error) _say();
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  void _say() {
+    _wait?.cancel();
+    final error = widget.error;
+    if (error == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _saidNow || !MediaQuery.supportsAnnounceOf(context)) {
+        return;
+      }
+      _saidNow = true;
+      scheduleMicrotask(() => _saidNow = false);
+      final view = View.of(context);
+      void send() =>
+          SemanticsService.sendAnnouncement(view, error, TextDirection.ltr);
+      // VoiceOver is still reading the button just pressed: Flutter's Form
+      // waits the same second.
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        _wait = Timer(const Duration(seconds: 1), send);
+      } else {
+        send();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
