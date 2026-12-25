@@ -127,6 +127,29 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       Admin::CoachRemovals.remove(coach, reason: "Left Singapore", by: users(:nina), now: Time.current)
       sign_in
       assert_includes said.call, "The 10 h you didn't use can't be booked any more. What goes back to you for it is in Account, under Payments."
+      # The bank takes the whole payment after that: it took none of the credit.
+      dispute = CardDispute.create!(airwallex_id: "dst_2", package_purchase: purchases.sole, amount_cents: 95_500, stage: "CHARGEBACK",
+                                    status: "REQUIRES_RESPONSE", opened_at: Time.current)
+      Packages::Chargeback.settle(purchases.sole, now: Time.current)
+      assert_equal 0, dispute.reload.credit_minutes
+      assert_includes said.call, "The 10 h you didn't use can't be booked any more."
+      assert_not_includes said.call, "your bank took back"
+    end
+  end
+
+  test "credit of a package a promo code made free: nothing goes back for it once the coach is removed, and the page promises nothing" do
+    at_sample_time do
+      PromoCode.create!(code: "FREE10", coach_profile: coach, percent_off: 100, packages: true)
+      sign_in
+      post "#{path}/buy", params: { promo_code: "FREE10" }
+      assert_equal [ "paid", 0 ], [ purchases.sole.status, purchases.sole.price_cents - purchases.sole.promo_off_cents ]
+      StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+      Admin::CoachRemovals.remove(coach, reason: "Left Singapore", by: users(:nina), now: Time.current)
+      assert_empty purchases.sole.card_refunds
+      sign_in
+      get path
+      assert_includes css_select("main").text.squish, "The 10 h you didn't use can't be booked any more."
+      assert_not_includes css_select("main").text, "What goes back to you"
     end
   end
 

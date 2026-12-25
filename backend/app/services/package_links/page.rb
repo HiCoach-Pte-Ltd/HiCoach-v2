@@ -436,14 +436,14 @@ module PackageLinks
     # because the coach was removed (Packages::PayBack; Payments says how far that is), or past its last day. Else nil.
     def gone_line
       batch = purchase.credit_batch or return
-      gone, left = batch.paid_back_minutes, batch.left_minutes
-      if gone.positive? && purchase.card_disputes.any? { Packages::Chargeback.taking?(_1) }
-        "Your #{Copy.duration(gone)} of unused credit can't be booked: your bank took back the payment for the package."
-      elsif gone.positive?
-        "The #{Copy.duration(gone)} you didn't use can't be booked any more. What goes back to you for it is in Account, under Payments."
-      elsif left.positive? && batch.expires_on < Credits.today(@now)
-        "The #{Copy.duration(left)} you didn't use expired on #{Credits.expiry_day(batch.expires_on, @now)}."
-      end
+      bank = purchase.card_disputes.select { Packages::Chargeback.taking?(_1) }.sum(&:credit_minutes)
+      back, left = batch.paid_back_minutes - bank, batch.left_minutes
+      [ ("Your #{Copy.duration(bank)} of unused credit can't be booked: your bank took back the payment for the package." if bank.positive?),
+        ("The #{Copy.duration(back)} you didn't use can't be booked any more." if back.positive?),
+        # Nothing goes back for a package a promo code made free.
+        ("What goes back to you for it is in Account, under Payments." if back.positive? && purchase.card_refunds.any?),
+        ("The #{Copy.duration(left)} you didn't use expired on #{Credits.expiry_day(batch.expires_on, @now)}." if left.positive? && batch.expires_on < Credits.today(@now))
+      ].compact.join(" ").presence
     end
 
     # The credit reserved for lessons still to come, booked or asked for.
