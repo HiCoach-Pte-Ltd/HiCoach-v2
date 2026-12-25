@@ -106,21 +106,44 @@ class DateRangeGrid extends StatelessWidget {
             ],
           ),
           const HcWeekdayHeads(),
-          for (var r = 0; r < rows; r++)
-            Row(
-              children: [
-                for (var col = 0; col < 7; col++)
-                  Expanded(
-                    child: _cell(context, r * 7 + col - lead + 1, length),
-                  ),
-              ],
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              // One size for every number, the largest that keeps "26" off
+              // "27" with large text on a small phone.
+              final scaler = scalerToFit(
+                context,
+                [for (var d = 1; d <= length; d++) '$d'],
+                drawnStyle(
+                  context,
+                  DefaultTextStyle.of(context).style.merge(_Cell.style),
+                ),
+                box.maxWidth / 7 - HiCoachShape.space8,
+              );
+              return Column(
+                children: [
+                  for (var r = 0; r < rows; r++)
+                    Row(
+                      children: [
+                        for (var col = 0; col < 7; col++)
+                          Expanded(
+                            child: _cell(
+                              r * 7 + col - lead + 1,
+                              length,
+                              scaler,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
-  Widget _cell(BuildContext context, int dayOfMonth, int length) {
+  Widget _cell(int dayOfMonth, int length, TextScaler scaler) {
     if (dayOfMonth < 1 || dayOfMonth > length) {
       return const SizedBox(height: 56);
     }
@@ -136,6 +159,7 @@ class DateRangeGrid extends StatelessWidget {
           !day.isBefore(from!) &&
           !day.isAfter(to!),
       reason: unavailable(day),
+      scaler: scaler,
       onTap: () => onPick(day),
     );
   }
@@ -149,6 +173,7 @@ class _Cell extends StatelessWidget {
     required this.isTo,
     required this.inRange,
     required this.reason,
+    required this.scaler,
     required this.onTap,
   });
 
@@ -158,7 +183,10 @@ class _Cell extends StatelessWidget {
   final bool isTo;
   final bool inRange;
   final String? reason;
+  final TextScaler scaler;
   final VoidCallback onTap;
+
+  static final style = HiCoachText.bodyStrong;
 
   String get _label {
     final date = SgFormat.day(day);
@@ -209,7 +237,8 @@ class _Cell extends StatelessWidget {
               child: HcWholeText(
                 '${day.day}',
                 alignment: Alignment.center,
-                style: HiCoachText.bodyStrong.copyWith(
+                textScaler: scaler,
+                style: style.copyWith(
                   color: off ? c.grey2 : (filled ? c.paper : c.ink),
                 ),
               ),

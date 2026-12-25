@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 import '../models/class_card.dart';
 import 'lesson_card.dart' show HcIconLine, HcRainLine;
+import 'one_height.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
 import 'time_block.dart';
@@ -82,8 +83,7 @@ class HcClassCard extends StatelessWidget {
     final c = context.colors;
     final large = HcLayout.largeTextOf(context);
     // Beside the class the time block is as tall as it.
-    Widget oneHeight(Widget card) =>
-        large ? card : IntrinsicHeight(child: card);
+    Widget oneHeight(Widget card) => large ? card : HcOneHeight(child: card);
     final rain = groupClass.rain;
     final (blockFill, timeColor, lengthColor) = next
         ? (c.emerald500, c.ink, c.ink)

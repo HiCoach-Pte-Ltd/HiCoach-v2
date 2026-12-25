@@ -159,7 +159,7 @@ class _Bar extends StatelessWidget {
                     gap: HiCoachShape.space8,
                     label: Text(
                       row.name,
-                      maxLines: large ? null : 1,
+                      maxLines: large ? null : 2,
                       overflow: large ? null : TextOverflow.ellipsis,
                       style: HiCoachText.labelStrong.copyWith(color: c.ink),
                     ),
@@ -242,7 +242,7 @@ class _Pie extends StatelessWidget {
                           Expanded(
                             child: HcWholeWords(
                               row.name,
-                              maxLines: large ? null : 1,
+                              maxLines: large ? null : 2,
                               style: HiCoachText.label.copyWith(color: c.ink),
                             ),
                           ),
