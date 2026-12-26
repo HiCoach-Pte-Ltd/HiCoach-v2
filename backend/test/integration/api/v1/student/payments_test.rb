@@ -444,6 +444,10 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       Payments::ReleaseHold.new(CardPayment.find_by!(intent_id: intent), now: Time.current, set_aside: true).call
       finish(path(lesson), headers, intent)
       assert_equal "payment_let_go", error.first
+      travel 1.minute
+      finish(path(lesson), headers, intent)
+      assert_equal "payment_not_approved", error.first, "no other payment came in the minute the words speak of"
+      travel_to t("2026-12-12 08:45")
       other = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: lisa.payment_cards.first, amount_cents: 8000, status: "starting")
       finish(path(lesson), headers, intent)
       assert_response :conflict

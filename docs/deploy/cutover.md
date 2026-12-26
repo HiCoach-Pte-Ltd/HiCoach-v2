@@ -15,6 +15,8 @@ own machine, then a no-go, then the first two days. Nothing touched v1, Google C
 
 **Walked again on 24 Dec 2026**, with only this page and `live.md` in hand: every command as it is written, a card held and taken back, the
 "Go", then back from there and the whole night a second time, with the same numbers. The times are in "How long each step took".
+**And on 26 Dec 2026**, with the code of that morning: the commands of steps 4 to 9, the jobs on, "If it is a no-go", and all of it a
+second time. Every line they printed is still what this page says, and both checks gave the same numbers.
 
 **Rehearsed once for real, for the commands of steps 6 to 8.** On 21 and 22 Dec 2026 Joshua ran the import, the
 fill forward and the check on a real copy of v1 (the snapshot of 17 Dec), and every number passed ("The
@@ -50,7 +52,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 
 | What | Where it comes from |
 |---|---|
-| **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from | `bash live.sh ready` prints it: "The version that is live." It is also on GitHub: **Actions → Live** → the newest green run → the summary, "Version:" |
+| **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from. **Write the date beside it and keep the paper:** after the opening night nobody goes back further than this version (`bad-days.md`, "A release goes wrong") | `bash live.sh ready` prints it: "The version that is live." It is also on GitHub: **Actions → Live** → the newest green run → the summary, "Version:" |
 | The script `rehearsal.sh`, fetched new **that day**. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Three things that come back in many steps" |
 | `bash rehearsal.sh live setup`, done the day before, and its key with Claude | `live.md`, "The night" |
 | Whoever stops the old app, awake, with a phone number and with their own list of what to press | You. The list is their answer to "Number 1, to send" (`joshua-steps.md`, S) |
@@ -1025,6 +1027,11 @@ twice while the machine was busy with other work. They show that no step is slow
 On 24 Dec 2026, with 60 cards in the list: `cards-lookup` 1 s, `load` 1 s, `empty` 2 s, `staff` 2 s, `dry` 5 s, `write` 5 s, `fill-dry` 3 s, `fill` 3 s,
 `cards-dry` 2 s, `cards-write` 2 s, `check` 2 s, `files-dry` 2 s, `files-write` 2 s, `reviewers` 4 s, jobs off 7 s. The first six emails went out 4 minutes
 after the jobs were on. Back after the "Go": `empty` named two cards with money held, and emptied v2 once it was given both and the number of rows.
+
+On 26 Dec 2026, with 47 cards, the longer of two walks: `cards-lookup` 1 s, `load` 2 s, `empty` 2 s, `staff` 1 s, `dry` 4 s, `write` 4 s, `fill-dry` 4 s,
+`fill` 4 s, `cards-dry` 2 s, `cards-write` 2 s, `check` 2 s, `credit` 2 s, `statements-dry` 2 s, `statements-write` 2 s, `files-dry` 3 s, `files-write` 3 s,
+`reviewers` 3 s. The jobs answered after 3 s, the first emails came within a minute, and the jobs were off again in 2 s. `empty` then named 23 cards
+with money held.
 
 Not walked, because they need the real thing: everything on v1, Google Cloud's own waiting, the stores, a Google sign-in, a real
 card, a payout and a push to a phone. An old password was tried and works.

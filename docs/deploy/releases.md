@@ -62,6 +62,18 @@ has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the ne
 Wait until the run is green before you go to bed: a red one can leave the jobs off, and classes the next day need them (`bad-days.md`, "The jobs stop").
 Is something being charged wrongly right now? Don't wait for a quiet hour: do what `bad-days.md` says, at once.
 
+**Nobody exports the live database, or runs a long search in it, during a release.** A step that changes a table waits until nobody is in the middle of
+using it, and everybody who asks for that table then waits behind it. So a step waits 3 seconds, lets everybody through for 5, and tries again, 10 times
+(`backend/config/initializers/patient_migrations.rb`). Tried on 26 Dec 2026 on Claude's machine: with a search left open for 15 seconds nobody waited longer
+than 3, and the step was done by itself. Without a search, 13 steps on 57,000 made-up lessons took 2.5 seconds in all, and nobody noticed.
+
+**Refused 10 times, the step stops the release**, after a bit more than a minute. The run is red at "Prepare the database", nothing of that step is kept,
+and the version before goes on. The jobs were stopped before it. End the search and press **Live** again, with the jobs `on` ("Red, and the jobs are off", below). Can't you find
+the search? Type the version before, with the jobs `on`: it has no step to wait for. Then ask Claude.
+
+**Google's own backup each night, about 3 am:** Google's page "Cloud SQL backups overview" couldn't be opened from Claude's machine. Extracts of it say that a
+backup takes the whole disk, and later ones only what changed. They don't say whether it makes a table wait **(not checked)**.
+
 The first live release can't meet this: there is no older v2 server there.
 
 ## Each store release
@@ -122,6 +134,11 @@ on Claude's machine and touches nothing outside it.
 Done on 25 Dec 2026 with 1798b35918 and 46d2639f5c: six worlds, 7,781 requests while both answered, every cent right. Step 5 found what the
 worlds didn't: an email with a new argument, and the S$80 above. Not tried: Google's own switch from one to the other, and real Airwallex.
 
+**Going back, and forward again.** Done on 26 Dec 2026 with 57ec7af589 and the oldest version tried on the test site, 3d1bce099d (`bad-days.md`):
+two worlds, a week on the newer, a week on the older and two weeks on the newer again. Each switch was made with money held on cards and payouts asked for or
+on their way, and in one world with packages half paid. Every sum was the same just before and just after a switch, and every cent was right at the
+end. A world shows no fault that was repaired since and that it doesn't press: those come back for as long as the older version runs.
+
 ## Every press of "Live" is a release, also when you only switch the jobs
 
 **For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
@@ -177,7 +194,7 @@ account didn't open. So:
   the commit that app was built from) into the older version's code and runs the test. It lists every key and address
   that app would miss. Nothing listed means that nothing the examples show is missing.
 
-`live.md`, "Going back to the version before", has the steps. The oldest version that is safe is in `bad-days.md`, "A release goes wrong".
+`live.md`, "Going back to the version before", has the steps. How far back you may go is in `bad-days.md`, "A release goes wrong".
 
 ## A fault in the app
 
