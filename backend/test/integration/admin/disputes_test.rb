@@ -22,12 +22,23 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     dispute
   end
 
+  # The end of a table this wide is out of sight on a computer.
+  test "where a dispute stands is beside the day to answer it by" do
+    disputed
+    sign_in_staff
+    travel_to(t("2026-12-12 09:00")) { get admin_disputes_path }
+    table = css_select("[aria-label='Open disputes'] table").first
+    assert_equal [ "What was paid for", "Answer by", "Where it stands" ], table.css("thead th").first(3).map(&:text)
+    assert_includes table.css("tbody tr").first.css("td")[2].text, "Needs HiCoach's answer"
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_disputes_path
     assert_redirected_to admin_sign_in_path
   end
 
   test "the page lists each dispute, the bar counts those needing an answer, and one that is over moves down" do
+    travel_to t("2026-12-15 10:00")
     sign_in_staff
     get admin_disputes_path
     assert_response :ok
@@ -70,6 +81,26 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "one whose day is over no longer asks for an answer, and stays, counted, under those that can still be answered" do
+    missed = disputed
+    asked = CardDispute.create!(missed.attributes.except("id").merge("airwallex_id" => "dst_0", "stage" => "RFI", "respond_by" => t("2026-12-21 10:00")))
+    says = -> { css_select("tbody tr").map { |row| [ row.text[/dst_\d/], row.css("td")[2].text.squish ] } }
+    travel_to t("2026-12-20 10:01")
+    sign_in_staff
+    get admin_disputes_path
+    assert_equal [ [ "dst_0", "The bank is asking for information" ], [ "dst_1", "HiCoach didn't answer in time" ] ], says.call
+    assert_includes response.body, "Disputes (2)"
+
+    travel_to t("2026-12-21 10:01")
+    get admin_disputes_path
+    assert_equal [ [ "dst_1", "HiCoach didn't answer in time" ], [ "dst_0", "HiCoach didn't answer in time" ] ], says.call
+
+    missed.update!(status: "PENDING_DECISION")
+    asked.update!(status: "EXPIRED")
+    get admin_disputes_path
+    assert_equal({ "dst_1" => "The card network is deciding", "dst_0" => "Not answered in time Only staff named to approve payouts can end this enquiry." }, says.call.to_h)
+  end
+
   test "the page says how many are over when it doesn't show them all, and opens them all" do
     sign_in_staff
     first = disputed(status: "WON")
@@ -87,6 +118,7 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
   end
 
   test "the bank only asking for information is worded as that, and takes nothing" do
+    travel_to t("2026-12-15 10:00")
     sign_in_staff
     disputed(stage: "RFI", reason: nil)
     get admin_disputes_path

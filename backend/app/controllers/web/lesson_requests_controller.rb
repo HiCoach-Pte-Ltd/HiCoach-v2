@@ -9,10 +9,11 @@ module Web
     before_action -> { ask_for_number(lesson_path) }
     before_action :find_request
 
-    # POST /home/lessons/:id/requests/:request_id/accept {starts_at}: the time picked, when several are offered.
+    # POST /home/lessons/:id/requests/:request_id/accept {starts_at, shown}: the time picked, when several are offered, and what its button said.
     def accept
       once(done: -> { sent_again.reschedule_answer?(@request, accept: true, starts_at: picked_param) }) do
-        ::Reschedules::Answer.new(@request, by: current_user, accept: true, now: Time.current, starts_at: picked_param).call
+        ::Reschedules::Answer.new(@request, by: current_user, accept: true, now: Time.current, starts_at: picked_param,
+                                                                    shown: text_param(:shown)).call
       end
       flash[:notice] = ::Student::RequestCard.accepted_notice(@request, @lesson.reload)
       redirect_to lesson_path

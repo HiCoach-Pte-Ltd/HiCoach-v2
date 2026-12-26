@@ -37,6 +37,8 @@ ruby test/slow/worlds/run.rb usual 1
 | `failing_database` | `usual`, while the database fails in the jobs | 10 min |
 | `landing` | `usual`, with people and faults the other worlds hardly ever bring together: staff stop the cards for a day and a half while students without a card have lessons (M239), a charge whose answer is lost as the coach is reported missing (M240), lesson links anyone can open and a coach who moves the lesson (M242), a second card in the middle of a payment (M243), disputes of money HiCoach still holds (M250), and "Buy another?" answered twice or late (M257, M258) | 28 min, 4 at once |
 | `landing_classes` | `landing`, with many more group classes | 30 min, 4 at once |
+| `rare_money` | 40 days in which the rare money is certain to come: HiCoach makes up a refund that was too much, for a lesson and for a place in a class, and the bank then takes the payment (M140, M265); a weekly lesson whose hold fails 3 times; a dispute taken and won before HiCoach hears of it; credit with more time that ends unused; accounts closed with credit left (M60); automatic renewal off and on again (M263). Each story has people of its own and is compared to the cent (`rare_money.rb`) | 20 min |
+| `old_screens` | 28 days in which people keep a screen open while the world changes behind it (a lesson moved, a price raised, free cancelling over, another card), and then press. A press must do what the screen said, or nothing (`old_screens.rb`) | 15 min, 4 at once |
 | `real_size` | 58 coaches and 1,500 students with a year behind them (57,000 lessons), then one usual week, with the clock of every job | 65 min |
 
 Two at the same time need two databases: `DATABASE_URL=postgresql:///hicoach_sim_2 ruby ...`. Any setting can be changed
@@ -45,6 +47,8 @@ in front of the line, for example `DAYS=183 COACHES=10 STUDENTS=100 STORM=0` for
 refunds, and more students dispute a payment that HiCoach still holds a part of. Run both with `classes` for a change to disputes or refunds.
 `REFUND_LATE=1` beside `REFUND_FAILS` lets refunds fail days later, gives some payments a second dispute, and has staff settle by hand what didn't
 go back. `CARDS_STOPPED=1` closes HiCoach from 10 am to 10 pm halfway (or for `STOP_HOURS`) and stops every card. `meeting` has the most lessons waiting then.
+
+`CLOSERS=1` has many more students close their account, some with unused credit, which they give up (`GIVEN UP` at the end).
 
 ## What it compares
 
@@ -77,6 +81,10 @@ Each evening, and at the end after 10 quiet days with every Airwallex answer arr
 - `RULES` counts how often the rarer rules were at work. A check that met nothing proves nothing: take another seed.
 - `TAUGHT` says how many lessons were taught, and how those were paid, and warns when hardly any were. `meeting` is
   the world for the charge at a lesson's end.
+- `RARE` (`rare_money`) has a line for each story: what the card paid, what went back, and what the coach has. A story that
+  stopped halfway is a finding.
+- `OLD` (`old_screens`) has a line for each screen and each change: how often the press did what was shown, did nothing, or did
+  something else. Something else is a finding, told once for each kind. `OLD never met` names the pairs this seed didn't reach.
 - `CLOSE` has pairs, Airwallex's sum and HiCoach's: `taken 5767274/5767274`, in cents. The two must be equal.
 - The whole story is in `tmp/worlds/seed-<number>-<world>.log`. Search it for the lesson's or the person's name.
 - A finding can be the check's own mistake. Decide by `docs/requirements.md`, then write the smallest story as a normal test.

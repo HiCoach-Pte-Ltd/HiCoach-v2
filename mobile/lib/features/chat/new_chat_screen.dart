@@ -15,6 +15,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/waiting.dart';
 import '../links/link_models.dart' show noStudentFound;
 import '../students/students_screen.dart' show NoStudentsCard;
 import 'chat_controller.dart';
@@ -110,11 +111,9 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
             ),
           ),
         ] else if (found == null)
-          Padding(
-            padding: const EdgeInsets.all(HiCoachShape.space24),
-            child: Center(
-              child: CircularProgressIndicator(color: c.emerald700),
-            ),
+          const Padding(
+            padding: EdgeInsets.all(HiCoachShape.space24),
+            child: Center(child: HcWaiting()),
           )
         else if (found.isEmpty && _query.isEmpty)
           const NoStudentsCard(
@@ -198,7 +197,7 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
     return HcInnerPage(
       band: HcPageBand(onBack: () => leavePage(context, Routes.messages)),
       fill: error == null
-          ? CircularProgressIndicator(color: c.emerald700)
+          ? const HcWaiting()
           : Padding(
               padding: const EdgeInsets.all(HiCoachShape.margin),
               child: Column(

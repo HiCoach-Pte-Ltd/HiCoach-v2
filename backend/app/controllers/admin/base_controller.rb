@@ -93,7 +93,8 @@ module Admin
 
     # While payments are on and the card holds check hasn't finished a run for HOLDS_LATE_AFTER:
     # "Card holds last checked 2 h ago: lessons may go unheld." (decided by Joshua, 9 Dec 2026). A
-    # lesson can end up unpaid only when that check isn't running. Nil otherwise.
+    # lesson can end up unpaid only when that check isn't running. Nil otherwise. A check that is going now takes this long
+    # when Airwallex gives no answer and many lessons wait: the jobs then run, and the line says so.
     def holds_warning
       return unless Payments.on?
 
@@ -107,7 +108,9 @@ module Admin
       elsif minutes < 48 * 60 then "#{minutes / 60} h"
       else "#{minutes / (24 * 60)} days"
       end
-      "Card holds last checked #{ago} ago: lessons may go unheld."
+      return "Card holds last checked #{ago} ago: lessons may go unheld." unless JobsHealth.slow?(CardHoldsJob)
+
+      "Card holds last checked #{ago} ago. The check is running now but takes long, usually because Airwallex doesn't answer: lessons may go unheld until it does."
     end
 
     # What was cancelled lately because Airwallex couldn't be reached.

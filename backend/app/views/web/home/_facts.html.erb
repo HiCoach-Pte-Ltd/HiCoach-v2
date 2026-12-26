@@ -1,9 +1,11 @@
 <%# A lesson's or weekly request's facts as rows, each with its icon (IconsHelper::FACT_ICONS), then the notes
-    ("From Daniel", "From you"). Locals: rows, notes, and maps_url for the place, or nil. %>
+    ("From Daniel", "From you"). Locals: rows, notes, maps_url for the place, or nil, and
+    singapore_time: true to say "When, Singapore time" to a phone or computer that isn't on it now, in place of the line in
+    web/shared/_singapore_time. %>
 <dl class="web-facts">
   <% rows.each do |label, value| %>
     <div class="web-fact">
-      <dt><%= fact_icon(label) %><%= label %></dt>
+      <dt><%= fact_icon(label) %><% if label == "When" && local_assigns[:singapore_time] %><span><%= label %><script>if (new Date().getTimezoneOffset() !== -480) document.currentScript.before(", Singapore time")</script></span><% else %><%= label %><% end %></dt>
       <dd><% if label == "Place" && maps_url %><a class="web-map" href="<%= maps_url %>"><%= value %><span class="web-sr"> <%= Student::LessonPage::MAPS_LABEL %></span></a><% else %><%= value %><% end %></dd>
     </div>
   <% end %>

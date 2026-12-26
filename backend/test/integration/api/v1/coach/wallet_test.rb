@@ -266,6 +266,20 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil line.("2026-12-15 12:00")
   end
 
+  test "a coach who taught a lesson paid for in the old app reads why it isn't in the wallet, for 30 days" do
+    line = ->(at) { wallet_at(at)["moved_credit_line"] }
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), paid_in_old_app: true)
+    moved = V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: t("2026-12-14 02:00"))
+    assert_nil line.("2026-12-14 08:45"), "not taught yet"
+
+    lesson.update_columns(status: "completed")
+    assert_equal "A lesson paid for in the old app adds nothing to your wallet.", line.("2026-12-15 12:00")
+    assert_nil line.("2027-01-15 12:00")
+
+    moved.update!(created_at: t("2026-12-16 02:00"))
+    assert_nil line.("2026-12-16 12:00"), "taught in the old app"
+  end
+
   test "a coach from the old app reads for 30 days that what they earned there isn't counted here" do
     line = ->(at) { wallet_at(at)["moved_credit_line"] }
     coach = users(:daniel).coach_profile
@@ -314,11 +328,23 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "one that failed and was used up stays in the list, with what took it, and counts for nothing" do
+    before = wallet_at("2026-12-12 08:45")
+    CoachEarning.create!(coach_profile: daniel, amount_cents: -4000, source: "refund", earned_at: t("2026-12-06 13:00"))
+    owed = wallet_at("2026-12-12 08:45")
+    daniel.withdrawals.create!(amount_cents: 0, reduced_cents: 4000, status: "used_up", requested_at: t("2026-12-04 10:00"), paid_on: Date.new(2026, 12, 6))
+    after = wallet_at("2026-12-12 08:45")
+
+    row = after["withdrawals"].find { _1["status"] == "used_up" }
+    assert_equal [ 0, "Couldn't be paid. It isn't sent again: the S$40 covers a payment a student gets back" ], row.values_at("amount_cents", "line")
+    assert_equal before["withdrawals"].size + 1, after["withdrawals"].size
+    assert_equal owed.except("withdrawals"), after.except("withdrawals")
+  end
+
   test "older withdrawals come 20 a page, newest first, each once, and never another coach's" do
     45.times do |i|
       daniel.withdrawals.create!(amount_cents: 1_000 + i, status: "paid", requested_at: t("2026-11-01 10:00") - i.weeks, paid_on: Date.new(2026, 11, 1) - i.weeks)
     end
-    used_up = daniel.withdrawals.create!(amount_cents: 0, status: "used_up", requested_at: t("2026-11-02 10:00"), paid_on: Date.new(2026, 11, 8))
     first = wallet_at("2026-12-12 08:45").values_at("withdrawals", "withdrawals_next_page")
     pages = [ first ]
     while (page = pages.last.last)
@@ -328,7 +354,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
     assert_equal [ 20, 20, 6 ], pages.map { _1.first.size }
     rows = pages.flat_map(&:first)
-    assert_equal daniel.withdrawals.where.not(id: used_up.id).order(requested_at: :desc).pluck(:id), rows.pluck("id")
+    assert_equal daniel.withdrawals.order(requested_at: :desc).pluck(:id), rows.pluck("id")
     assert_equal first.first.first.keys, rows.last.keys
     assert_equal "Paid on Sun 28 Dec 2025", rows.last["line"], "a day of an earlier year says its year"
 

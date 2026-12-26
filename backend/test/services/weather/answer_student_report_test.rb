@@ -30,6 +30,44 @@ module Weather
       assert_equal [ [ users(:lisa), { "stopped_at" => nil, "answered" => true } ] ], told("weather_report_accepted")
     end
 
+    test "the notices say what the card pays and the page keeps saying it until it is charged" do
+      with_payments do
+        lesson.credit_uses.delete_all
+        lesson.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON, reserved_credit_minutes: 0)
+        payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 8000, status: "held", intent_id: "int_rain")
+        travel_to t("2026-12-12 11:20")
+        report(t("2026-12-12 11:20"), now: Time.current)
+        answer(true, now: Time.current)
+        notice = Push::Words.for(Notification.find_by!(kind: "weather_report_accepted", user: users(:lisa))).body
+        stopped = "Weather stopped play at 11:20 am. The whole lesson counts as played."
+        assert_equal "Daniel agreed to the weather report for Chloe's lesson on Sat 12 Dec. #{stopped} S$80 is charged to your card when the lesson ends.", notice
+        page = -> { Student::LessonPage.new(Lesson.find(lesson.id), users(:lisa), now: Time.current) }
+        assert_equal "S$80 is held on your card, not taken. It is charged when the lesson ends.", page.call.intro
+        assert_equal stopped, page.call.weather_line
+
+        travel_to t("2026-12-12 12:00")
+        assert_nil page.call.intro, "from its end the Payment row says it"
+        assert_equal "#{stopped} S$80 is charged to your card.", page.call.weather_line(charge: true), "accepted after the end"
+        payment.update!(status: "charged", charged_cents: 8000)
+        assert_equal "#{stopped} S$80 was charged to your card.", page.call.weather_line(charge: true)
+        payment.update!(status: "released", charged_cents: nil)
+        assert_equal stopped, page.call.weather_line(charge: true), "nothing held or taken, so nothing is said of a charge"
+      end
+    end
+
+    test "with a part of it paid with credit, each part is said, and what comes back after it" do
+      with_payments do
+        travel_to t("2026-12-12 09:20")
+        give_credit(users(:marcus), 30)
+        half = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 09:00"), ends_at: t("2026-12-12 10:00"), reserved_credit_minutes: 30)
+        CardPayment.create!(lesson: half, payer: users(:marcus), payment_card: give_card(users(:marcus)), amount_cents: 4000, status: "held", intent_id: "int_half")
+        Report.new(coach_profiles(:daniel), half, stopped_at: t("2026-12-12 09:20"), now: Time.current).call
+        assert_equal "Daniel reported that weather stopped play at 9:20 am in your lesson on Sat 12 Dec: 30 min played. " \
+                     "30 min of credit is used and S$40 is charged to your card when the lesson ends. 30 min of credit comes back for booked or new lessons with Daniel.",
+                     Push::Words.for(Notification.find_by!(kind: "weather_reported", lesson: half)).body
+      end
+    end
+
     test "agreed before the start, a request to move the lesson has nothing left to move and closes" do
       move = RescheduleRequest.create!(lesson: lesson, requested_by: users(:lisa), scope: "this_lesson",
                                        new_starts_at: t("2026-12-13 14:00"), new_ends_at: t("2026-12-13 15:00"))

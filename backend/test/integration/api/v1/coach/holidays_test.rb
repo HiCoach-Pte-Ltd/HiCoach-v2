@@ -33,7 +33,9 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     without_the_christmas_holiday
     get_preview({ starts_on: "2026-12-24", ends_on: "2026-12-27" })
     assert_response :ok
-    assert_equal with_christmas_lesson_ids(example("coach_holiday_preview.json")), response.parsed_body
+    expected = with_christmas_lesson_ids(example("coach_holiday_preview.json"))
+    assert_equal expected.except("shown"), response.parsed_body.except("shown")
+    assert_equal expected["shown"].size, response.parsed_body["shown"].size
     assert_nil response.parsed_body["done"]
   end
 
@@ -51,7 +53,7 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :created
     body = response.parsed_body
     expected = with_christmas_lesson_ids(example("coach_holiday_preview.json"))
-    assert_equal expected.except("done"), body.except("done")
+    assert_equal expected.except("done", "shown"), body.except("done", "shown")
     assert_equal({ "title" => "2 lessons cancelled",
                    "lines" => [ "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; Lisa has the credit back." ],
                    "told" => "Sarah Chen and Lisa Moh have been told",
@@ -59,7 +61,7 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     assert CoachHoliday.exists?(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-24", ends_on: "2026-12-27")
 
     # Sent again it is set, with nothing more to cancel or tell.
-    assert_same_when_sent_again(at: t("2026-12-12 08:46"), except: %w[set_at lessons students what_happens done])
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"), except: %w[set_at lessons students what_happens shown done])
     assert_equal [ [], [] ], response.parsed_body.values_at("lessons", "students")
     assert_nil response.parsed_body.dig("done", "told")
   end
@@ -192,7 +194,8 @@ class CoachHolidaysApiTest < ActionDispatch::IntegrationTest
     expected = example("coach_holiday_change_preview.json")
     expected["holiday"]["id"] = coach_holidays(:daniel_christmas).id
     expected["back"].each { _1["id"] = Lesson.find_by(starts_at: Time.zone.parse(_1["starts_at"]))&.id }
-    assert_equal expected, response.parsed_body
+    assert_equal expected.except("shown"), response.parsed_body.except("shown")
+    assert_equal expected["shown"].size, response.parsed_body["shown"].size
   end
 
   test "the change preview with dates shows the new days' lessons" do

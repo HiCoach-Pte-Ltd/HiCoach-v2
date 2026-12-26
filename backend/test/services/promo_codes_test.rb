@@ -46,6 +46,7 @@ class PromoCodesTest < ActiveSupport::TestCase
     assert_nil amount.percent_off
     assert_equal 4, amount.weekly_weeks
     assert_equal "S$10.50 off", amount.discount_words
+    assert_equal 8000, make(code: "MOST", kind: "amount", value: "80").amount_off_cents, "S$80 itself is allowed"
     assert_nil make(code: "ALWAYS", weekly: "every").weekly_weeks
     assert_raises(ActiveRecord::StatementInvalid) { amount.update_columns(percent_off: 10) }
   end

@@ -38,7 +38,7 @@
                 <td><%= purchase.title %>, <%= purchase.package? ? (purchase.upfront? ? "paid upfront" : "paid per lesson") : "paid before a cancelled lesson" %></td>
                 <td><%= Copy.money(refund.amount_cents) %></td>
                 <td><span class="admin-text"><%= refund.standing.upcase_first %></span>
-                  <% if (late = Admin::CoachRemovals.too_late_note(refund)) && !Payments::Chargeback.why_no_refund(refund) %><br><%= late %><% end %>
+                  <% if (late = Admin::CoachRemovals.too_late_note(refund, now: now)) && !Payments::Chargeback.why_no_refund(refund) %><br><%= late %><% end %>
                   <% if refund.settled_by_hand? %>
                   <% elsif refund.failed? && (why = Payments::Chargeback.why_no_refund(refund)) %>
                     <br><%= why %>

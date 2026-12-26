@@ -226,6 +226,20 @@ module Packages
       end
     end
 
+    { "the coach's" => -> { daniel.user }, "her" => -> { sarah } }.each do |whose, user|
+      test "while #{whose} account is switched off nothing renews, and nobody is told that it will" do
+        with_payments do |fake|
+          buy(fake)
+          instance_exec(&user).update_columns(switched_off_at: Time.current)
+          book(3, 3, 3)
+          PackageCreditsJob.perform_now
+          book(1)
+          assert_empty fake.captured
+          assert_empty Notification.where(user: sarah).where("kind LIKE 'package_renew%'")
+        end
+      end
+    end
+
     test "Home leads to the payment her bank wants to approve, until the package is bought" do
       with_payments do |fake|
         buy(fake)

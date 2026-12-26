@@ -1,11 +1,13 @@
 {
   "reason": "other",
   "scope": "this_lesson",
+  "starts_at": "2026-12-13T08:00:00+08:00",
   "lessons_count": 1,
   "note_needed": false,
   "outcome": [
     "Priya isn't charged. The S$80 hold on the card is released.",
     "You get 1 penalty point, because the lesson is less than 24 hours away.",
     "The lesson leaves your Google Calendar and Priya's."
-  ]
+  ],
+  "shown": "1797120000-1-0-0-0-0-1-0-0"
 }

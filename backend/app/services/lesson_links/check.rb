@@ -7,6 +7,12 @@ module LessonLinks
   # first must be free, a later week another series holds stops it, and a later week that is taken or
   # on holiday is skipped (said in the warnings).
   #
+  # Those 4 weeks can't show a weekly lesson: its weeks there are lessons already made, and the one that was
+  # cancelled or moved is free. So the time is also looked up past every lesson made (held_every_week).
+  # A weekly lesson that has it for good refuses anything else weekly (held_by_series). One that has it only for
+  # some weeks, because it was moved there for a while, refuses a weekly class, which would take those weeks from
+  # the student; for another weekly lesson they are skipped (Requests::AcceptSeries).
+  #
   # Nothing else weekly can share a weekly class's time (spec, "Weekly classes", 8 Dec 2026), for a
   # weekly lesson and a second weekly class alike. When the class's first date is still ahead, it
   # runs in the weeks before and stops there: ends_on is its last date, and a warning says the dates,
@@ -40,7 +46,7 @@ module LessonLinks
     end
 
     # { refusal: nil or { code:, message: }, warnings: [String], price:, price_line:, price_line_opens:, hourly_rate_cents:,
-    #   usual_hourly_rate_cents:, ends_on: } (price: what the student pays for a lesson, the distance
+    #   usual_hourly_rate_cents:, ends_on:, shown: } (price: what the student pays for a lesson, the distance
     #   charge included, and price_line says whether there is one; price_line_opens is "trips_start" when it
     #   sends the coach there; the rate the price is at, and the
     #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil)
@@ -55,7 +61,17 @@ module LessonLinks
         price_line: [ Copy.surcharge_form_line(@quote, student_picks: @student_picks), least_line ].compact.join(" "),
         price_line_opens: ("trips_start" if @quote.why == :no_start),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
-        ends_on: (ends_on&.iso8601 unless refusal) }
+        ends_on: (ends_on&.iso8601 unless refusal), shown: (shown unless refusal) }
+    end
+
+    # What a lesson costs (a class's form has its own prices), the weeks the warnings name as skipped and the last date:
+    # sent back with the form (Shown).
+    def shown = [ *price_cents, *(weeks - free_weeks).map(&:to_i), *ends_on&.iso8601 ].join("-")
+
+    # Refuses to make a lesson or class at another price, or with other weeks, than the form said.
+    def refuse_other!(sent)
+      other_price = price_cents && sent.to_s.split("-").first != price_cents.to_s
+      Shown.check!(sent&.to_s, shown, other_price ? Copy.refusal("lesson_costs_other") : Copy.other_weeks(@noun))
     end
 
     # Why the time can't be had, {code:, message:}, or nil.
@@ -82,6 +98,8 @@ module LessonLinks
 
     private
 
+    def price_cents = (@form.price_cents + @quote.cents unless @noun == "class")
+
     # The coach is told when the price is under the lowest card payment (spec, "Telling people about the
     # minimum charge").
     def least_line
@@ -94,6 +112,9 @@ module LessonLinks
       ahead = class_ahead
       return { code: "held_by_class", message: Copy.held_by_class(ahead.class_series) } if ahead && !ahead.room?
 
+      held = held_every_week
+      return held if held
+
       weeks.each_with_index do |starts_at, i|
         Requests::TimeCheck.refuse_unless_free!(@coach, starts_at, starts_at + @form.duration_minutes.minutes)
       rescue Requests::Refused => e
@@ -103,6 +124,24 @@ module LessonLinks
         warnings << (e.code == "on_holiday" ? "You're on holiday on #{day}, so that week is skipped." : "#{day} is taken, so that week is skipped.")
       end
       nil
+    end
+
+    # The refusal when one of the coach's weekly lessons holds the time of this weekly lesson or class, or nil.
+    # By the last week looked at every weekly lesson is back in its weekly pattern, or this one has ended.
+    def held_every_week
+      return unless @form.repeats
+
+      holds = Series::Holds.checker(@coach)
+      length = @form.duration_minutes.minutes
+      first_on = @form.starts_at.in_time_zone.to_date
+      last_on = [ [ first_on, holds.settled_on ].compact.max + Series::Clash::SETTLED_MARGIN_DAYS, @until_date, ends_on ].compact.min
+      starts = (first_on..last_on).step(7).map { @form.starts_at + (_1 - first_on).to_i.days }
+      series, week = holds.held(starts.last, starts.last + length) if starts.any?
+      return { code: "held_by_series", message: Copy.held_every_week(series, week.starts_at) } if series
+      return unless @noun == "class"
+
+      series = starts.lazy.filter_map { holds.holder(_1, _1 + length) }.first
+      { code: "held_by_series", message: Copy.held_by_series(series) } if series
     end
 
     # What one of the coach's weekly classes does to this weekly lesson or class (Series::Clash::

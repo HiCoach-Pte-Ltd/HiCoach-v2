@@ -23,6 +23,29 @@ class CoachPriceAdviceApiTest < ActionDispatch::IntegrationTest
                  body.values_at("receive_line", "advice_line", "suggested_cents", "use_label")
   end
 
+  test "the price of a lesson booked already is at that lesson's fee, with no advice to charge more" do
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    advice(rate_cents: 6000, lesson: lesson.id)
+    assert_response :ok
+    assert_equal({ "receive_line" => "For a 1-hour lesson you receive S$56.84 after HiCoach's S$3.16 fee (3.6% + S$1).",
+                   "advice_line" => nil, "suggested_cents" => nil, "use_label" => nil }, body)
+
+    # A price above the lesson's own can't be saved, so nothing is said of it.
+    advice(rate_cents: 8001, lesson: lesson.id)
+    assert_equal "invalid_rate", body.dig("error", "code")
+
+    # The fee went up after it was booked: the lesson keeps its own.
+    Fee.create!(percent_hundredths: 500, flat_cents: 200, package_flat_cents: 100, package_hour_cents: 75, starts_at: t("2026-12-14 00:00"))
+    travel_to t("2026-12-14 09:00")
+    advice(rate_cents: 6000, lesson: lesson.id)
+    assert_match "S$56.84", body["receive_line"]
+    advice(rate_cents: 6000)
+    assert_no_match "S$56.84", body["receive_line"]
+
+    advice(:other_coach, rate_cents: 6000, lesson: lesson.id)
+    assert_response :not_found
+  end
+
   test "a rate outside S$1.04 to S$1,000, or none, is refused" do
     [ { rate_cents: 103 }, { rate_cents: 100_001 }, { rate_cents: "lots" }, {} ].each do |params|
       advice(**params)

@@ -48,9 +48,9 @@ class _Server {
   ResponseBody Function()? busy;
 
   /// Answers `POST /api/v1/calendar/phone/sync` instead of [answers].
-  ResponseBody Function()? sync;
+  FutureOr<ResponseBody> Function()? sync;
 
-  ResponseBody reply(RequestOptions o) {
+  FutureOr<ResponseBody> reply(RequestOptions o) {
     switch ((o.method, o.path)) {
       case ('GET', '/api/v1/me'):
         return jsonReply(200, {'user': userJson()});
@@ -766,6 +766,32 @@ void main() {
         expect(_runs(app), 1);
       });
     }
+
+    testPhone('an answer that comes after signing out puts no lessons on the '
+        'phone', (t) async {
+      final phone = _Phone();
+      final answer = Completer<ResponseBody>();
+      final app = _app(_Server()..sync = () => answer.future, phone);
+      await app.pump(t);
+      expect(_syncs(app), hasLength(1));
+      unawaited(
+        app.container.read(sessionControllerProvider.notifier).signOut(),
+      );
+      // Signing out waits a while for the run, then goes on without it.
+      await t.pump(const Duration(seconds: 10));
+      await t.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+
+      answer.complete(
+        jsonReply(200, {
+          'make_calendar': true,
+          'put': [_put('k1', 14, 9)],
+          'remove': <Object?>[],
+        }),
+      );
+      await t.pumpAndSettle();
+      expect(phone.calendar.hicoach, isNull);
+    });
 
     testPhone("EventKit refusing at signing out: tried again on the next run", (
       t,

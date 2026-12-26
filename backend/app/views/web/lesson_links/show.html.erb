@@ -26,7 +26,8 @@
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
-  <%= render "web/shared/singapore_time" %>
+  <%# Without the facts there is no "When" to say it beside, and the sentences can still name times ("Still booked: ..."). %>
+  <%= render "web/shared/singapore_time" unless @page.details? %>
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
       <p><%= @page.confirmed_line %></p>
@@ -39,7 +40,7 @@
 
   <% if @page.details? %>
     <% notes = @page.note_for_student && state != :other_account ? [ [ @page.note_label, @page.note_for_student ] ] : [] %>
-    <%= render "web/home/facts", rows: @page.rows, notes: notes, maps_url: Places.maps_url(@page.lesson) %>
+    <%= render "web/home/facts", rows: @page.rows, notes: notes, maps_url: Places.maps_url(@page.lesson), singapore_time: true %>
     <% lines = [ *(@page.weeks_off.map(&:line) unless state == :confirmed), @page.ends_line, @page.surcharge_line ].compact %>
     <% if lines.any? %>
       <div class="web-lines web-lines-quiet">
@@ -118,8 +119,10 @@
           <% end %>
           <p class="web-money"><%= @page.payment_line %></p>
           <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
+          <%= hidden_field_tag :shown, @page.shown, id: nil %>
           <%= hidden_field_tag :shown_place, @page.picked_place_name, id: nil if @page.needs_place? %>
           <% if @page.paying_card %>
+            <%= hidden_field_tag :shown_card, @page.paying_card.label, id: nil %>
             <p class="web-hint web-pay-card">Paying with <%= @page.paying_card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
           <% end %>
           <div class="web-box-buttons">
@@ -170,7 +173,7 @@
     </div>
   <% end %>
 
-  <% unless @page.by_coach? %>
+  <% unless @page.by_coach? || (current_user && told_on_phone?) %>
     <%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_link %>
   <% end %>
 </div>

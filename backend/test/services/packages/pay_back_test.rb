@@ -186,7 +186,7 @@ module Packages
       assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
       not_sent = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body, Push::Words.for(_1).address ] } }
       once = [ [ sarah, "Refund didn't go through",
-                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with.", "/my/packages" ] ]
+                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with. HiCoach sorts that out.", "/my/packages" ] ]
       assert_equal once, not_sent.call
 
       @fake.refuse_refund = false
@@ -267,7 +267,7 @@ module Packages
       bank(purchase, "RFI", "REVERSED")
       @fake.refuse_refund = true
       2.times { send_again(refunds(purchase).sole) }
-      assert_equal [ "S$640.59 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with." ],
+      assert_equal [ "S$640.59 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with. HiCoach sorts that out." ],
                    Notification.where(user: sarah, kind: "refund_failed").map(&:body)
       assert_equal [ 1, [] ], [ heard.size, sent ]
     end
@@ -427,6 +427,38 @@ module Packages
       assert_empty sent
     end
 
+    # HiCoach's refund for an accepted enquiry is made at Airwallex, so this one waits for staff, also once the bank took the
+    # money and gave it back. It crashed here, so that nothing was put down and nobody was told.
+    { "accepted" => [ %w[RFI ACCEPTED] ], "accepted, and a dispute after it won" => [ %w[RFI ACCEPTED], %w[CHARGEBACK WON] ] }.each do |what, steps|
+      test "the bank's enquiry #{what}: her credit still goes back as money, which staff settle, and she is told" do
+        purchase = buy
+        %w[2026-12-02 2026-12-03 2026-12-04].each { play("#{_1} 13:00") }
+        travel_to now - 1.hour
+        steps.each { |stage, status| bank(purchase, stage, status) }
+        planned = Admin::CoachRemovals.plan(daniel, now: now).cents
+        remove
+        send_refunds
+        refund = refunds(purchase).sole
+        assert_equal [ planned, "failed", 420, 0 ], [ refund.amount_cents, refund.status, purchase.credit_batch.reload.paid_back_minutes, purchase.credit_batch.left_minutes ]
+        assert_empty [ *taken_off(purchase), *sent ]
+        assert_match(/\AHiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so S\$[\d.]+ can't be sent from here: Sarah could get it twice\./,
+                     Payments::Chargeback.why_no_refund(refund))
+        assert_equal 1, heard.size
+        assert_includes heard.sole, Copy.money(planned)
+
+        later
+        Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow.", hicoach_paid_cents: planned, by: nina, now: Time.current)
+        assert_match(/was settled another way/, heard.last)
+        assert_empty Admin::CoachRemovals.plan(daniel, now: now).rows
+      end
+    end
+
+    test "a refund for her package made before HiCoach accepted the enquiry: staff's page still says what to do with it" do
+      purchase = removed_while_disputed
+      bank(purchase, "RFI", "ACCEPTED")
+      assert_includes Payments::Chargeback.why_no_refund(refunds(purchase).sole), "Check in Airwallex's web app that Sarah got it, or refund it there."
+    end
+
     test "Airwallex made the refund after all when staff come to settle it: she is told that it is going back, not that it was settled" do
       purchase = buy(payout: "upfront")
       remove
@@ -538,7 +570,18 @@ module Packages
       assert_includes heard.sole, "S$915.12 is going back to the bank account you paid from"
       @fake.refuse_refund = true
       send_refunds
-      assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from." ] ], [ heard.size, not_sent ]
+      assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from. HiCoach sorts that out." ] ], [ heard.size, not_sent ]
+    end
+
+    test "a refund that fails once her account is switched off says nothing more to her" do
+      paid_by_paynow(at: "2026-09-14 10:00")
+      remove
+      send_refunds
+      later(3.days)
+      sarah.update_columns(switched_off_at: Time.current)
+      @fake.refund_becomes(CardRefund.sole.airwallex_id, "FAILED", failure_reason: "too late")
+      CardRefundsJob.perform_now
+      assert_equal [ "failed", 1 ], [ CardRefund.sole.status, heard.size ]
     end
 
     test "a card payment of over 90 days ago isn't PayNow: it is going back" do

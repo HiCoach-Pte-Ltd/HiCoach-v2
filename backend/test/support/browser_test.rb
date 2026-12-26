@@ -10,7 +10,7 @@ class BrowserTest < ActionDispatch::SystemTestCase
   PATIENCE = 20
 
   # Between Chrome and the app: hands the pages stand-ins for Airwallex's and Google's scripts, keeps what was asked, and
-  # keeps an answer back or loses it on the way.
+  # keeps an answer back or loses it on the way. empty: every stand-in is an empty script, as some ad blockers give.
   class InBetween
     # Airwallex's form: ready once it is on the page, and says what the test tells it to (BrowserTest#bank_says).
     AIRWALLEX = <<~JS.freeze
@@ -31,6 +31,7 @@ class BrowserTest < ActionDispatch::SystemTestCase
     JS
     # Google's button, which tells the page who pressed it.
     GOOGLE = <<~JS.freeze
+      window.google = {};
       document.querySelectorAll(".g_id_signin").forEach(function (place) {
         var button = document.createElement("button");
         button.type = "button";
@@ -39,18 +40,23 @@ class BrowserTest < ActionDispatch::SystemTestCase
         place.append(button);
       });
     JS
+    # Apple's sign-in, whose second window is closed at once.
+    APPLE = <<~JS.freeze
+      window.AppleID = { auth: { init: function () {}, signIn: function () { window.open("/robots.txt"); return Promise.reject(); } } };
+    JS
     SCRIPTS = { "https://static.airwallex.com/components/sdk/v1/index.js" => [ "/stand-in/airwallex.js", AIRWALLEX ],
-                "https://accounts.google.com/gsi/client" => [ "/stand-in/google.js", GOOGLE ] }.freeze
+                "https://accounts.google.com/gsi/client" => [ "/stand-in/google.js", GOOGLE ],
+                "https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" => [ "/stand-in/apple.js", APPLE ] }.freeze
 
     attr_reader :sent
-    attr_accessor :hold, :lose, :google_blocked
+    attr_accessor :hold, :lose, :google_blocked, :empty
 
     def initialize(app) = @app = app
 
     def start
       @sent = Queue.new
       @kept = Queue.new
-      @hold = @lose = @google_blocked = nil
+      @hold = @lose = @google_blocked = @empty = nil
     end
 
     # Every request that was kept back goes on, and none is kept from now on.
@@ -58,7 +64,7 @@ class BrowserTest < ActionDispatch::SystemTestCase
 
     def call(env)
       _, script = SCRIPTS.values.assoc(env["PATH_INFO"])
-      return [ 200, { "content-type" => "text/javascript" }, [ script ] ] if script
+      return [ 200, { "content-type" => "text/javascript" }, [ @empty ? "" : script ] ] if script
 
       asked = env.values_at("REQUEST_METHOD", "PATH_INFO").join(" ")
       @sent << asked

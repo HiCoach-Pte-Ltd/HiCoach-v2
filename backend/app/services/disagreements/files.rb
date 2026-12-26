@@ -15,7 +15,7 @@ module Disagreements
     READ_LINK = 5.minutes
     # An upload that was never sent with any words is deleted after this long.
     UNSENT_KEPT = 1.day
-    # Upload links one person may have waiting on one lesson: room to try each file again, but no more
+    # Upload links one person may have waiting on one lesson in a day: room to try each file again, but no more
     # (each is a row and a bucket key until it is cleared). Recommended: Claude's choice, 21 Dec 2026.
     UNSENT_MAX = DisagreementFile::MAX_EACH_SIDE * 2
 
@@ -59,7 +59,8 @@ module Disagreements
     # Where to send one file: { id, upload_url, headers, expires_at }.
     def start!(name:, content_type:, byte_size:)
       cant_add! unless Disagreements.writable?(@lesson, side: @side, now: @now) || Disagreements.files_addable?(@lesson, side: @side)
-      refuse("file_count") if left.zero? || uploads.count >= UNSENT_MAX
+      refuse("file_count") if left.zero?
+      refuse("file_count", "file_tries") if uploads.where(created_at: (@now - UNSENT_KEPT)..).count >= UNSENT_MAX
       extension = DisagreementFile::TYPES[content_type.to_s] || refuse("file_type")
       size = Integer(byte_size.to_s, 10, exception: false)
       refuse("file_size") unless size&.between?(1, DisagreementFile::MAX_BYTES)
@@ -134,6 +135,6 @@ module Disagreements
     def cant_add! = raise(Disagreements.refused("cant_add_files", @lesson))
     def store! = @store || refuse("media_unavailable")
 
-    def refuse(code) = raise(Requests::Refused.new(code, Copy.refusal(code)))
+    def refuse(code, words = code) = raise(Requests::Refused.new(code, Copy.refusal(words)))
   end
 end

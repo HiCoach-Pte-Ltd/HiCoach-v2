@@ -40,12 +40,17 @@ and something serious is wrong".
 
 - **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
   day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
-- **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex is
-  back they all happen, once. A package that was renewing is asked about again within the hour.
+  With about 90 lessons or more waiting for a hold, a red line stands on the admin pages too: "Card holds last checked 33 min ago. The check is running now but takes long, usually because Airwallex
+  doesn't answer". There is nothing to do for it. In the first 5 minutes after the jobs stop it can say so as well: `/up/jobs` has the last word.
+- **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex
+  gives no answer at all and many wait, holds and charges are tried again within half an hour. When it is back they all happen, once. A package that was renewing is asked about again within the hour.
+- **Slow, not gone.** Payouts cut off half-way are finished within about an hour, and people read the same sentences more often. The "Error report:" can come more than once a day, because each answer in between counts as
+  "it is back".
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
   after, open Payouts and Unpaid. Both should look like any other day.
 - **If it lasts past a deadline.** A lesson whose card should be held by then isn't cancelled: HiCoach tries until 12 hours before it, and
   then asks the coach whether to teach it. A place in a class is given up at 7 pm the night before, or 12 hours before the class.
+  With many waiting, each of these can come half an hour later, or more.
   Everyone is told that HiCoach couldn't reach the bank and that nothing is wrong with the card. It never ends a weekly lesson.
 
 ## The jobs stop
@@ -201,10 +206,14 @@ minutes the old web server runs on the new database, and no jobs run at all. The
 - **What you see.** An "Error report:" email within a minute, then at most one an hour. `/up` can stay green, so open Home, a coach's page and
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
-  back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `f43a50159a` (pull request #1891, 25 Dec 2026), on the test site too. The
+  back a version (`live.md`, "Going back to the version before"). The database stays as it is. **Never run its steps backwards** (`db:rollback`,
+  `db:migrate:down`): that throws away what was written since. Credit that somebody gave up by closing their account, for example, would count as credit again.
+- **The oldest version that may be started again** on a newer database is `3d1bce099d` (pull request #2000, 25 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
   write, or brings back a fault that is repaired, and money can go wrong:
+  - before #1997, packages renew by themselves although staff have that switched off: the card of whoever had it on is charged;
+  - before #2000, credit that somebody gave up by closing their account counts as open again: its coach can't close, and a coach who has closed isn't
+    paid what is in their wallet, while staff are told to remove them;
   - before #1613, a student pays for the part of a lesson that staff had let go: "Pay now" takes S$80 where S$40 is owed;
   - before #1888 and #1892, an hour whose money went back to the card pays for the lesson once more if it is put on again;
   - before #1891, a refund that wasn't sent after all counts as sent: HiCoach bears what the bank takes, and the student reads that the money is
@@ -259,7 +268,7 @@ You do nothing for these, unless it lasts a day. Where the table says that you h
 
 | Down | What people notice | What HiCoach does |
 |---|---|---|
-| Email | A code for a password doesn't come | Tries an email for about 11 hours, about every hour, so it comes late and once. A code is tried for a quarter of an hour; after that the person asks for another. You hear after a quarter of an hour |
+| Email | A code for a password doesn't come | Tries an email for about a day (25 hours at least), about every hour, so it comes late and once. A code is tried for a quarter of an hour; after that the person asks for another. You hear after a quarter of an hour |
 | Sign-in with Google or Apple | "Google sign-in isn't available right now. Try again in a minute." Whoever is signed in stays signed in, and an email and password still work | Works again within seconds of Google or Apple answering. You hear after 10 minutes. **You can't sign in to the admin panel while Google is down** |
 | Push (Firebase) | Phones stay quiet. The notices are in the app | Tries each 4 times, then leaves it: it doesn't come later. You hear at the first one given up. What a student could lose a lesson over is emailed after 5 minutes |
 | Google Calendar | A lesson shows late in the coach's calendar, or a busy hour is missed. One slow calendar holds up the others for a minute at most | Tries every 15 minutes. You hear after an hour. **A coach can be booked over something in their own calendar meanwhile** |
@@ -270,8 +279,8 @@ You do nothing for these, unless it lasts a day. Where the table says that you h
 **"Many password tries from one connection."** Nothing is down, and signing in goes on. A phone network that many people share can set it off, most of all in
 the first week. Do nothing the first time. If it comes day after day, tell Claude.
 
-**"No email goes out: Amazon refuses HiCoach's mail password."** This one doesn't pass by itself. You get it at the first refused email. The emails wait about 11
-hours for the right password, then go by themselves, within about an hour. Put it in within that time. In Cloud Shell, paste this and then the password, which
+**"No email goes out: Amazon refuses HiCoach's mail password."** This one doesn't pass by itself. You get it at the first refused email. The emails wait about a
+day for the right password, then go by themselves, within about an hour. Put it in within that time. In Cloud Shell, paste this and then the password, which
 doesn't show as you paste **(the paste is not tried yet)**:
 
 ```sh
@@ -324,7 +333,15 @@ a minute book and wait 20 seconds each for Airwallex. At 60 a minute on one serv
 Going back to an earlier time was tried on Claude's machine (24 Dec 2026), **not on Google Cloud**: a real PostgreSQL was put back to an exact second, and phones,
 codes and waiting jobs were looked at on it. Then the week above was put back by 1 hour and by 20 hours, at 38 moments each, with a stand-in for Airwallex that
 remembered everything. In the order above, all 76 ended with each card charged once, nothing left held and no payout sent twice. With step 7 left out,
-13 of the 38 that went back 20 hours ended wrong (`backend/test/slow/set_back.rb`). Not tried: steps 2, 4 and 5 at Google and GitHub, the names of Airwallex's buttons, and whether
+13 of the 38 that went back 20 hours ended wrong (`backend/test/slow/set_back.rb`). Not tried: steps 2, 4 and 5 at Google and GitHub (how to try them once: `not-seen-yet.md`), the names of Airwallex's buttons, and whether
 its list shows a payment within minutes.
+
+The services failed one after the other in one made-up fortnight (26 Dec 2026, 8 coaches, 70 students, 6 runs): Airwallex gone for 3 hours in the
+middle of Sunday's payouts, then a day of 20 seconds an answer with one in four lost, then a day in which 4 in 10 requests arrived twice and its messages came late and in the wrong
+order; email gone for 24 hours; Firebase gone for an evening; the database failing in a busy hour; the jobs off for 5 hours. Every sum was equal at the end, and
+nobody was charged, refunded or paid twice. The payouts were finished within 65 minutes of Airwallex answering again, slow as it was. After the
+database and the jobs, all had caught up in about 10 minutes. The emails were the one fault: about 50 each time never went, because HiCoach gave up after 11 hours. It tries
+for a day now: in the last 3 runs none was lost, and all had gone about an hour after email was back. Somebody whose card is missing can then get two days' reminders in one morning. An email that
+isn't true any more by the time it leaves isn't sent: a request already answered, a lesson that is over, yesterday morning's list to you.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.

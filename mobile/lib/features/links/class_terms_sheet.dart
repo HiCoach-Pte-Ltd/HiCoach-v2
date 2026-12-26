@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
@@ -54,9 +56,22 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
     final planned? when planned.isAfter(widget.terms.earliestOn) => planned,
     _ => widget.terms.earliestOn,
   };
+
+  /// The place as it was read, and whether the coach picked a day: only what
+  /// they changed is sent, so an old screen can't undo another phone's change. Once an
+  /// answer was lost the change may be saved, so all of it is sent.
+  late final Map<String, dynamic> _placeWas;
+  bool _dayPicked = false;
+  bool _answerLost = false;
   Set<int> _badRates = const {};
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _placeWas = _place.toJson();
+  }
 
   @override
   void dispose() {
@@ -76,7 +91,10 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
       last: widget.terms.earliestOn.add(const Duration(days: 365)),
     );
     if (picked == null || !mounted) return;
-    setState(() => _startsOn = picked);
+    setState(() {
+      _startsOn = picked;
+      _dayPicked = true;
+    });
   }
 
   Future<void> _save() async {
@@ -98,6 +116,11 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
       _saving = missing == null;
     });
     if (missing != null) return;
+    final rates = [
+      for (final MapEntry(key: size, value: rate) in cents.entries)
+        if (_answerLost || rate != widget.terms.rates[size])
+          {'students': size, 'hourly_rate_cents': rate},
+    ];
     final messenger = ScaffoldMessenger.of(context);
     final provider = groupClassProvider(widget.id);
     final it = ref.read(provider.notifier);
@@ -106,18 +129,28 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
         context,
         provider,
         () => it.changeTerms({
-          'rates': [
-            for (final e in cents.entries)
-              {'students': e.key, 'hourly_rate_cents': e.value},
-          ],
+          'rates': rates,
           ..._place.toJson(),
           'starts_on': sgDateIso(_startsOn),
+          if (!_answerLost)
+            'changed': [
+              if (rates.isNotEmpty) 'rates',
+              if (!mapEquals(_place.toJson(), _placeWas)) 'place',
+              if (_dayPicked) 'starts_on',
+            ],
         }),
       );
       if (mounted) closeLessonSheet<void>(context);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
-      setState(() => _error = refusalMessage(e));
+      setState(() {
+        _answerLost |= answerLost(e);
+        _error = refusalMessage(e);
+      });
+      // The class may have started or been cancelled meanwhile.
+      if (e is ApiError && const {404, 409}.contains(e.status)) {
+        ref.invalidate(provider);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

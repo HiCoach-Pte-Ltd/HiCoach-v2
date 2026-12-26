@@ -50,7 +50,18 @@ module Coach
         requests: { count: declined_requests.size, line: HolidayLines.requests(declined_requests.map { learner_of(_1).name }) },
         students: student_rows.map { { name: name(_1), line: line(_1) } },
         what_happens: what_happens,
+        shown: shown,
         done: nil }
+    end
+
+    # What setting it does, to compare and never to show (Shown): each lesson, week and class cancelled, when it is,
+    # whether it gives a penalty point and the credit that goes back, and each request declined.
+    def shown = Digest::SHA256.hexdigest(facts.to_json)
+
+    def facts
+      [ items.map { [ _1.lesson&.id || _1.series.id, _1.starts_at.to_i, _1.decision&.penalty_reason, _1.payment&.freed&.back&.minutes,
+                      *(Payments::TakenEarly.mark([ _1.lesson ]) if _1.lesson) ] },
+        classes.map { [ _1.id, _1.starts_at.to_i, late_classes.include?(_1) ] }, declined_requests.map(&:id) ]
     end
 
     # What is planned, in order; each needs call (or validate!) to have run first.

@@ -53,6 +53,15 @@ module Student
       assert_equal "Paid in the old app", price.call
     end
 
+    test "a lesson that finished in the old app and has no word of its payment never says that nothing was charged" do
+      lesson.update_columns(status: "completed")
+      payment = -> { LessonPage.new(lesson.reload, users(:lisa), now: now + 10.days).rows.to_h["Payment"] }
+      moved = V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: lesson.ends_at + 1.day)
+      assert_equal "Handled in the old app", payment.call
+      moved.update!(created_at: lesson.starts_at - 1.day)
+      assert_not_equal "Handled in the old app", payment.call, "taught here"
+    end
+
     test "a lesson cancelled in the old app says who cancelled and when, and nothing of a charge, which v2 doesn't know" do
       V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now + 1.day)
       payment = -> { LessonPage.new(lesson.reload, users(:lisa), now: now + 10.days).rows.to_h["Payment"] }
@@ -213,6 +222,18 @@ module Student
           assert_equal "#{free} S$80 is held on your card, not taken. S$40 is charged when the lesson ends and the rest goes back to your card.", intro.call
           booked.update!(reserved_credit_minutes: 0, ends_at: t("2026-12-22 16:30"))
           assert_equal free, intro.call, "longer now: the hold for it is still to come"
+
+          # Nothing is charged while a report that the coach didn't show up waits, also once the lesson ended.
+          booked.update!(ends_at: t("2026-12-22 16:00"))
+          travel_to t("2026-12-22 15:30")
+          assert_includes intro.call, "S$80 is held on your card, not taken. It is charged when the lesson ends."
+          NoShows::Report.new(users(:lisa), booked, now: Time.current).call
+          assert_includes intro.call, "S$80 is held on your card, not taken."
+          assert_not_includes intro.call, "charged when the lesson ends"
+          travel_to t("2026-12-22 16:10")
+          CardChargesJob.perform_now
+          assert_equal "confirmed", booked.reload.status
+          assert_not_includes intro.call.to_s, "charged when the lesson ends"
         end
       end
     end
@@ -321,7 +342,7 @@ module Student
           hold.update!(settled_at: booked.cancellation.cancelled_at - 1.minute)
           assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged.", intro.(lisa)
           hold.update!(status: "held", settled_at: nil, charged_cents: 8000)
-          assert_equal "You cancelled this lesson on Wed 16 Dec. Nothing is charged.", intro.(lisa)
+          assert_equal "You cancelled this lesson on Wed 16 Dec. HiCoach is still checking the payment.", intro.(lisa)
         end
       end
     end

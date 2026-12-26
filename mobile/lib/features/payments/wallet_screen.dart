@@ -19,6 +19,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/waiting.dart';
 import 'wallet_controller.dart';
 import 'wallet_frame.dart';
 import 'wallet_models.dart';
@@ -45,7 +46,7 @@ class WalletScreen extends ConsumerWidget {
     } else if (state.hasError && !signedOut) {
       body = _Failed(onRetry: () => ref.invalidate(walletProvider));
     } else {
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = const Center(child: HcWaiting());
     }
 
     final list = RefreshIndicator(
@@ -316,10 +317,17 @@ class _BalanceState extends ConsumerState<_Balance> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      await ref.read(walletProvider.notifier).withdraw();
+      final made = await ref.read(walletProvider.notifier).withdraw();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Withdrawal made.')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${SgFormat.signedMoney(made.amountCents)} withdrawn. '
+              '${made.line}.',
+            ),
+          ),
+        );
     } on ApiError catch (e) {
       messenger
         ..hideCurrentSnackBar()

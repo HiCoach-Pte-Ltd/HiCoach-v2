@@ -4,6 +4,9 @@
   Rename a sport, or merge it into the right one: its coaches, lessons, weekly lessons, classes,
   packages, unused credit and price changes all move.</p>
 
+<% if @sports.empty? %>
+  <p class="admin-empty">No sports yet. One is listed here once a coach adds it.</p>
+<% else %>
 <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Sports">
 <table class="admin-table">
   <thead><tr><th>Sport</th><th>Coaches</th><th>Rename</th><th>Merge into</th></tr></thead>
@@ -35,3 +38,4 @@
   </tbody>
 </table>
 </div>
+<% end %>

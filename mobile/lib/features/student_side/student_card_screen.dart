@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
@@ -148,6 +149,9 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     // As the screen said when the button was pressed: it can be read again
     // under Airwallex's.
     final shown = ref.read(cardScreenProvider).value?.shownCents;
+    final messenger = ScaffoldMessenger.of(context);
+    String? paid;
+    String? notPaid;
     if (_unanswered == null) {
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
@@ -161,17 +165,27 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     if (_unanswered case final intent?) {
       if (mounted) setState(() => _saving = true);
       try {
-        await control.save(intent, shownCents: shown);
+        (:paid, :notPaid) = await control.save(intent, shownCents: shown);
         _unanswered = null;
       } on ApiError catch (e) {
         if (_turnedDown(e)) _unanswered = null;
         rethrow;
       }
     }
-    if (!mounted || !stillOpen(this) || !widget.closes) return;
-    if (ref.read(cardScreenProvider).value?.owed == null) {
+    final said = paid ?? notPaid;
+    if (said != null && saidOnceClosed(this, messenger, said)) return;
+    if (!mounted || !stillOpen(this)) return;
+    if (widget.closes && ref.read(cardScreenProvider).value?.owed == null) {
+      if (paid != null) sayNotice(messenger, paid);
       leaveSaved(context, Routes.studentAccount, true);
+      return;
     }
+    setState(() {
+      _notice = paid;
+      if (notPaid case final message?) {
+        _refusal = (at: _At.add, message: message);
+      }
+    });
   });
 
   Future<void> _refresh() async {
@@ -361,7 +375,7 @@ class _OwedBox extends StatelessWidget {
             ),
             for (final line in owed.lines) ...[
               Text(
-                line.line,
+                SgFormat.wholeTimes(line.line),
                 style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
               ),
               if (line.approve case final approve?)
@@ -423,7 +437,7 @@ class _LastFailed extends StatelessWidget {
                 ),
               ),
               Text(
-                failed.line,
+                SgFormat.wholeTimes(failed.line),
                 style: HiCoachText.bodyText.copyWith(color: c.ink),
               ),
               OutlinedButton(
@@ -453,7 +467,10 @@ class _Asking extends StatelessWidget {
       spacing: HiCoachShape.space12,
       children: [
         BookingSteps(steps: asking.steps, at: 1),
-        Text(asking.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        Text(
+          SgFormat.wholeTimes(asking.line),
+          style: HiCoachText.bodyText.copyWith(color: c.ink),
+        ),
         HcList(
           children: [
             Padding(
@@ -727,7 +744,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
           : [
               if (screen.deadlineLine case final line?)
                 Text(
-                  line,
+                  SgFormat.wholeTimes(line),
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
               if (screen.rows.isNotEmpty)
@@ -735,9 +752,15 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
                   children: [for (final row in screen.rows) StudentFact(row)],
                 ),
               if (screen.nothingLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (screen.moneyLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (_refusal case final refusal?) StudentRefusal(refusal),
               // The browser build can't open Airwallex's screen: the payment
               // is approved on hicoach.app.

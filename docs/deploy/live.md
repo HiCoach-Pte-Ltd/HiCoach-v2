@@ -273,7 +273,10 @@ To look inside: **Cloud SQL → hicoach-restore-test → Cloud SQL Studio**, dat
 bash live.sh restore-done
 ```
 
-**That is the undo.** Forgotten, the copy costs about US$1.80 a day and holds everybody's details. `bash live.sh check` shows a red line while it is there.
+**Once, before anybody uses the live server:** between the two pastes, let HiCoach look at the copy and come back. It is the only try of "The data is gone or wrong" (`bad-days.md`) on
+Google. The steps: [not-seen-yet.md](not-seen-yet.md#going-back-an-hour-tried-once-in-row-17-45-minutes).
+
+**`restore-done` is the undo.** Forgotten, the copy costs about US$1.80 a day and holds everybody's details. `bash live.sh check` shows a red line while it is there.
 
 ### Google Calendar and Apple's key (each can wait)
 
@@ -543,6 +546,61 @@ sign-in page. Claude makes the pull request and **you say yes before it is merge
 
 **On the way back there is nothing to put back.** A no-go comes before this step, so the link still opens the test site as it does today. After the release there is no way back to the old app
 (`cutover.md`), so the link stays. To undo a slip, undo that pull request: the link is then the test site's again.
+
+## When a crowd comes: the opening
+
+**What to do.** An hour before the message that HiCoach is open goes out, have three servers ready in place of one. In Cloud Shell (`https://shell.cloud.google.com`):
+
+```sh
+gcloud run services update hicoach-live-web --project hicoach-live --region asia-southeast1 --min 3
+```
+
+**What you should see:** "Done." It makes no new version, and nobody notices it. Then send the message to 200 people at a time, with 5 minutes between two groups: even if all 200
+opened it within half a minute, three servers were enough, and that rush was over in under a minute.
+
+**The next morning, back to one:**
+
+```sh
+gcloud run services update hicoach-live-web --project hicoach-live --region asia-southeast1 --min default
+```
+
+"default" takes the three away, and the one server that each release asks for stays. By Google's help a release in between doesn't change the three.
+
+**What it costs.** The two extra servers for one night: under US$1. **Forgotten: about US$26 a month.** Nothing breaks.
+
+The command comes from Google's own help in Cloud Shell. It hasn't been tried on the live server: do it once, there and back, after the first release (step 4).
+
+**Why three.** Tried on 26 Dec 2026 on Claude's machine with servers of the live size, made-up people and a stand-in for Airwallex that takes half a second. 200 people opened Find a coach, its styles and
+a coach's page, while 12 joined the same class, 10 booked the same hour and 8 paid what they owe. Google's own machines weren't tried.
+
+| 200 people come | Servers | Find a coach: the slowest | A join, a booking or a payment: the slowest |
+|---|---|---|---|
+| Within half a minute | 1, and more once Google adds them | 4 seconds | 9 seconds |
+| **Within half a minute** | **3 ready** | **0.7 seconds, with 500 coaches** | **4 seconds** |
+| Within two minutes | 1 | 4 seconds | 9 seconds |
+| In the same second | 3 ready | 3 seconds | 10 seconds |
+
+A payment waits for Airwallex, so it takes some seconds with any number of servers. In every case nothing failed: 5 joined the class of 5, and each of the 8 paid once.
+
+**Why Google doesn't do it by itself in time.** It adds a server when the servers it has are about 60% busy, counted over a minute, and the new one needs some seconds to start (10 in this
+try, a guess). A crowd that a message brings has come and gone by then. Google's words, read through a search and not on the page itself: it looks at the processor "over a 1-minute period", and a
+request that finds no room waits "for up to 3.5 times average startup time of container instances of this service, or 10 seconds, whichever is greater", then fails with a 429
+([adding servers](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), [waiting](https://docs.cloud.google.com/run/docs/container-contract)).
+
+**Two things that were tried and left as they are:**
+
+- **Fewer requests for each server** (`--concurrency` 40 or 25 in place of 80), so that a second one comes sooner. It came at about the same moment and nobody waited less. And an open chat takes one of
+  those places for as long as it is open: with 40 chats on the only server, a limit of 40 kept everybody else out until the next server was there, and half of the visitors waited 12 seconds for Find a coach in place of 2.
+  Four servers have room for 320 open chats and pages at 80, for 100 at 25.
+- **Thruster**, Rails' own small front door, which hands out style and script files without the app. It is in the image. With one server those files came in at most 0.3 seconds in place of 2.5; the pages
+  themselves were no quicker. With three servers ready it made no difference, so it isn't worth a new part before the opening. If it is wanted later, it
+  needs `--args=./bin/thrust,./bin/rails,server --port 8080` and four things more:
+  - `HTTP_PORT=8080`, the port Google asks at.
+  - `--startup-probe=httpGet.path=/up,httpGet.port=8080,periodSeconds=2,failureThreshold=60` (not tried on Google). Thruster answers with an error until Rails is up, and without this check Google would send people by then.
+  - `HTTP_WRITE_TIMEOUT=0`. Otherwise it cuts every answer that takes over 30 seconds.
+  - `LOG_REQUESTS=0`. Otherwise it writes whole addresses in the log, with the codes that HiCoach keeps out of it.
+
+  Live chats, a visitor's own address, the 2 MB limit and a payment under way when a server stops all worked with it.
 
 ## Making everybody update the app
 

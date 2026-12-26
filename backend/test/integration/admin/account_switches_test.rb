@@ -36,6 +36,11 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     post admin_account_switch_path(lisa), params: { reason: "Asked to be shut out" }
     get admin_student_path(lisa)
     assert_equal 2, page.scan("Nobody is told: tell them by email.").size
+    # Apple Calendar was on: they are told that it is off once the account is on again, so staff read that.
+    AccountSwitch.where(user: lisa).update_all(apple_calendar_was_on: true)
+    get admin_student_path(lisa)
+    assert_equal 1, page.scan("Nobody is told: tell them by email.").size
+    assert_includes page, "Cancelled lessons stay cancelled. HiCoach tells them only that Apple Calendar is off: tell them by email."
   end
 
   test "a lost phone: Lisa is signed out in the app and in her browser, nothing of hers is cancelled, and she signs in again" do
@@ -502,7 +507,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       assert_select "table#not-charged form[action='#{cover_admin_account_switch_path(lisa)}'] input[name=lesson_id][value='#{taught.id}']", count: 1
       assert_select "table#not-charged button", "HiCoach pays Daniel"
       confirm = css_select("table#not-charged form").sole["data-ask"]
-      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80."
+      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80. Daniel Reyes is told. It can't be undone."
 
       post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
       assert_redirected_to admin_student_path(lisa, anchor: "account")

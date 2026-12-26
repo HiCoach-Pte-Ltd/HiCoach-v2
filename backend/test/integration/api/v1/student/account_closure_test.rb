@@ -36,6 +36,38 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     assert_equal "CLOSE", response.parsed_body.dig("confirm", "word")
   end
 
+  test "an app that shows what becomes of unused credit closes with it; one from before it is refused, in the words it always had" do
+    give_credit(sarah, 180)
+    give_credit(sarah, 60, coach_profile: coach_profiles(:mei))
+    coach_profiles(:mei).user.update!(switched_off_at: Time.current)
+    headers = auth(:sarah_koh)
+    get PATH, headers: headers
+    assert_equal %w[my_credit], response.parsed_body.dig("outstanding", "items").pluck("code")
+    assert_not response.parsed_body.key?("credit")
+    post PATH, params: { confirm: "CLOSE" }, headers: headers, as: :json
+    assert_equal "close_outstanding", error["code"]
+
+    get PATH, params: { ends_credit: 1 }, headers: headers
+    screen = response.parsed_body
+    assert_matches_example "student_account_closure_credit.json", screen
+    assert_nil screen["outstanding"]
+    assert_equal [ "You lose 3 h of tennis credit with Daniel Reyes. Nothing is paid back.",
+                   "You lose 1 h of tennis credit with Mei Tan. Nothing is paid back. Mei can't be booked now. To ask about this credit, write to hello@hicoach.app before you close." ],
+                 screen.dig("credit", "lines")
+
+    give_credit(sarah, 30, source: "waiver")
+    seen = screen.dig("confirm", "credit")
+    post PATH, params: { confirm: "CLOSE", credit: seen }, headers: headers, as: :json
+    assert_equal [ 409, "close_credit_changed", "Your unused credit has changed. Read what becomes of it, then type CLOSE again." ],
+                 [ response.status, *error.values_at("code", "message") ]
+    assert_nil sarah.reload.closed_at
+
+    get PATH, params: { ends_credit: 1 }, headers: headers
+    post PATH, params: { confirm: "CLOSE", credit: response.parsed_body.dig("confirm", "credit") }, headers: headers, as: :json
+    assert_response :ok
+    assert sarah.reload.closed_at
+  end
+
   test "POST with something outstanding is refused with 409 and closes nothing" do
     headers = auth(:lisa)
     post PATH, params: { confirm: "CLOSE" }, headers: headers, as: :json

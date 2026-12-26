@@ -362,6 +362,7 @@ void main() {
       'starts_on': '2026-12-19',
       'ends_on': '2027-01-09',
       'learner_ids': [_chloe],
+      'shown': _example('holiday_preview')['shown'],
     });
     expect(
       find.text(
@@ -374,6 +375,42 @@ void main() {
     // Drawn from the answer, with no second read, and the form is empty.
     expect(app.requestsTo('GET', _path), hasLength(1));
     expect(find.text('Tap a day'), findsNWidgets(2));
+  });
+
+  testPhone('a review closed by a tap above it sets nothing', (t) async {
+    final app = await _onHolidays(t, _app(screen: () => _none));
+    await _pickDays(t, 'Sat 19 Dec', 'Sat 26 Dec');
+    await _tap(t, _see);
+    expect(_sheet, findsOneWidget);
+    await t.tapAt(const Offset(195, 20));
+    await t.pumpAndSettle();
+    expect(_sheet, findsNothing);
+    expect(app.requestsTo('POST', _path), isEmpty);
+  });
+
+  testPhone('dates the other parent changed meanwhile are refused, and the '
+      'list shows the new ones', (t) async {
+    const changed = 'This holiday has other dates by now.';
+    var other = false;
+    await _onHolidays(
+      t,
+      _app(
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          other = true;
+          return _refused(409, 'holiday_changed', changed);
+        },
+        screen: () => other
+            ? _screenWith([
+                {..._holiday, 'dates': 'Sat 19 – Sat 26 Dec'},
+              ])
+            : _screen,
+      ),
+    );
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    await _tap(t, _inSheet(find.text('Remove holiday')));
+    expect(find.text(changed), findsOneWidget);
+    expect(_inCard(find.textContaining('Sat 19 – Sat 26 Dec')), findsOneWidget);
   });
 
   testPhone('set again after a lost answer: sent as confirmed, without a new '
@@ -420,6 +457,70 @@ void main() {
     expect(sent.last, sent.first);
     expect(find.textContaining('Sat 19 Dec – Sat 9 Jan, is set.'), findsOne);
     expect(find.text('Tap a day'), findsNWidgets(2));
+  });
+
+  testPhone('what it does has changed: asked again with the reason, and one '
+      'more press sets it', (t) async {
+    const said = 'test message for shown_changed';
+    const late = 'Cancelled. S\$80 is charged.';
+    var changed = false;
+    final app = await _onHolidays(
+      t,
+      _app(
+        screen: () => _none,
+        reply: (o) {
+          if (o.path == '$_path/preview' && changed) {
+            return jsonReply(200, {
+              ..._example('holiday_preview'),
+              'lines': [
+                {'title': 'Sat 19 Dec', 'detail': late, 'charged': true},
+              ],
+              'shown': 'now',
+            });
+          }
+          if (o.method == 'POST' && o.path == _path && !changed) {
+            changed = true;
+            return errorReply(409, 'shown_changed');
+          }
+          return null;
+        },
+      ),
+    );
+    await _pickDays(t, 'Sat 19 Dec', 'Sun 20 Dec');
+    await _tap(t, _see);
+    await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Set holiday')));
+    expect(_inSheet(find.text(said)), findsOneWidget);
+    expect(_inSheet(find.text(late)), findsOneWidget);
+
+    await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Set holiday')));
+    expect(_sheet, findsNothing);
+    expect(
+      [for (final o in app.requestsTo('POST', _path)) (o.data as Map)['shown']],
+      [_example('holiday_preview')['shown'], 'now'],
+    );
+    expect(find.textContaining('is set.'), findsOneWidget);
+  });
+
+  testPhone('new dates: what they do has changed, so it is asked again', (
+    t,
+  ) async {
+    var sent = 0;
+    await _onHolidays(
+      t,
+      _app(
+        reply: (o) => o.method == 'PATCH' && sent++ == 0
+            ? errorReply(409, 'shown_changed')
+            : null,
+      ),
+    );
+    await _tap(t, _inCard(find.text('Change dates')));
+    await _pickDays(t, 'Sat 19 Dec, first day of the holiday', 'Sat 26 Dec');
+    await _tap(t, _see);
+    await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Change dates')));
+    expect(_inSheet(find.text('test message for shown_changed')), findsOne);
+    await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Change dates')));
+    expect(sent, 2);
+    expect(find.textContaining('The holiday is now'), findsOneWidget);
   });
 
   testPhone('a long holiday shows the server\'s warning, and a late lesson '
@@ -631,6 +732,7 @@ void main() {
       'ends_on': '2026-12-26',
       'seen_starts_on': '2026-12-19',
       'seen_ends_on': '2027-01-09',
+      'shown': _example('holiday_change_preview')['shown'],
     });
     expect(_at(app), Routes.studentHolidays);
     expect(
@@ -726,6 +828,7 @@ void main() {
     expect(app.requestsTo('DELETE', '$_path/$_id').single.data, {
       'seen_starts_on': '2026-12-19',
       'seen_ends_on': '2027-01-09',
+      'shown': _example('holiday_change_preview')['shown'],
     });
     expect(
       find.text(

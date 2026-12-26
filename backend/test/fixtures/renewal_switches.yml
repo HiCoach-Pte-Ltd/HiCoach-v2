@@ -1,0 +1,5 @@
+# Packages renew by themselves in the tests, as on a server where staff turned it on. A test of it off starts with
+# RenewalSwitch.delete_all.
+standing:
+  reason: Airwallex agreed in writing
+  started_at: 2026-01-01 00:00:00

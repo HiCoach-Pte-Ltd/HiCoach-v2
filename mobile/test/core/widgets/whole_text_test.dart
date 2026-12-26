@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/widgets/whole_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,22 @@ void main() {
     expect(size, lessThan(32));
     expect(t.getSize(find.byType(Text)).width, lessThanOrEqualTo(200));
   });
+
+  testWidgets(
+    'a name with a hyphen goes on to the next line after it, and only '
+    'its longest part has to fit',
+    (t) async {
+      final part = await drawn(t, 'Featherstonehaugh');
+      expect(await drawn(t, 'Montgomery-Featherstonehaugh'), part);
+      final lines = t
+          .renderObject<RenderParagraph>(find.byType(RichText))
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 11, extentOffset: 28),
+          );
+      expect({for (final box in lines) box.top}, hasLength(1));
+      expect(await drawn(t, 'Al-Amin'), 32);
+    },
+  );
 
   testWidgets('more letters in a row than any word has go on to the next '
       'line, and nothing is shrunk for it', (t) async {

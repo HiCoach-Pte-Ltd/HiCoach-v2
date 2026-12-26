@@ -58,6 +58,45 @@ module StudentHolidays
       assert_equal 1, Notification.count
     end
 
+    def body(user = lisa) = Push::Words.new(told.find_by!(user: user)).message.body
+
+    test "the notice says nothing is charged, as Daniel's own holiday does, to both parents" do
+      tom
+      set
+      [ lisa, tom ].each { assert_equal "Daniel set a holiday for Chloe, Sat 19 Dec – Sat 9 Jan. Cancelled Sat 19 Dec, Sat 2 Jan, and Sat 9 Jan. Nothing is charged.", body(_1) }
+    end
+
+    test "with a late cancellation in it, the notice doesn't say so, waived or not" do
+      set(from: "2026-12-12", to: "2026-12-19")
+      assert_match(/The lesson on Sat 12 Dec is a late cancellation, so it is charged\.\z/, body)
+      assert_no_match(/Nothing is charged/, body)
+    end
+
+    test "a waived one comes back as credit, so nor does that" do
+      set(from: "2026-12-12", to: "2026-12-19", waive: true)
+      assert_match(/comes back as credit for booked or new lessons with Daniel\.\z/, body)
+      assert_no_match(/Nothing is charged/, body)
+    end
+
+    test "a holiday that cancels nothing says nothing about money" do
+      set(from: "2026-12-20", to: "2026-12-21")
+      assert_equal "Daniel set a holiday, Sun 20 – Mon 21 Dec.", body
+    end
+
+    test "a class place in a month that is paid for isn't called free" do
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"),
+                                       location_name: "Bishan", capacity: 4, min_students: 1, rates: { "1" => 6000, "2" => 6000, "3" => 6000, "4" => 6000 })
+      place = group_class.places.create!(learner: chloe, payer: lisa, status: "confirmed")
+      { false => /Nothing is charged\.\z/, true => /Cancelled Tue 22 Dec\.\z/ }.each do |monthly, words|
+        place.reload.update_columns(status: "confirmed", monthly: monthly)
+        holiday = set(from: "2026-12-22", to: "2026-12-22")
+        assert_match words, body
+        assert_equal !monthly, body.include?("Nothing is charged")
+        told.delete_all
+        holiday.destroy!
+      end
+    end
+
     test "both of Chloe's parents are told" do
       tom
       set

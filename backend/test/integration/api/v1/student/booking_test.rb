@@ -473,7 +473,14 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000, "3" => 5000 })
     assert_equal "A group class needs a place, so your friends know where to go.", ask.dig("place", "class_hint")
 
+    assert_nil ask["weather_line"]
+    assert_nil ask("/details", params: { times: [ WEDNESDAY ] }).fetch("weather_line")
+    daniel.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+    assert_equal "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back.", ask["weather_line"]
+    assert_equal "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back.", ask("/details", params: { times: [ WEDNESDAY ] })["weather_line"]
+
     details = ask("/details", params: { times: [ WEDNESDAY ], class_size: "3" })
+    assert_equal "If weather stops a class once it has started, the whole class counts as played, so the price stays the same.", details["weather_line"]
     assert_equal({ "question" => "Make this a weekly class?",
                    "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", "Each class is free to cancel until 24 hours before." ],
                    "yes_label" => "Repeat every week", "no_label" => "Just this class", "shown_cents" => 8000, "first_time" => false }, details["weekly"])
@@ -497,6 +504,22 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     send_it({ times: [ SUNDAY ] }, headers: headers)
     assert_response :ok
     assert_equal false, first_time.call
+  end
+
+  test "no weekly question for the week another weekly lesson left free, and Repeat every week says why it can't" do
+    assert_equal "Make this a weekly lesson?", ask("/details", params: { times: [ WEDNESDAY ] }).dig("weekly", "question")
+
+    RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), status: "active",
+                            weekday: 3, start_minute: 420, duration_minutes: 60, starts_on: Date.new(2026, 12, 9), rate_cents: 8000,
+                            lessons_created_until: Date.new(2026, 12, 16))
+    details = ask("/details", params: { times: [ WEDNESDAY ] })
+    assert_nil details.fetch("weekly")
+    assert_equal "Wed 16 Dec, 7:00 am", details["title"], "it can still be booked once"
+
+    answer = send_it(times: [ WEDNESDAY ], repeat: true)
+    assert_refused :conflict, "book_weekly_taken"
+    assert_equal "This coach already has a weekly lesson or class on Wednesdays at 7:00 am, so yours can't repeat every week. " \
+                 "Turn off \"Repeat every week\" to book it once, or pick another time.", answer.dig("error", "message")
   end
 
   test "the details step: the money line, the heading, and the weekly question while Repeat every week is off" do
@@ -637,25 +660,22 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                             start_minute: 19 * 60, duration_minutes: 60, starts_on: "2027-02-04", status: "active", rate_cents: 8000)
   end
 
-  test "a weekly time the coach can't accept is left out of the count, and the other one is still counted" do
-    with_payments do |airwallex|
+  test "a weekly time the coach can't accept is left out of the count, and stops the request" do
+    with_payments do
       give_card(lisa)
       small_package_with_an_hour_left
       thursdays_from_february
-      airwallex.captured.clear
       both = [ WEDNESDAY, "2026-12-17T19:00:00+08:00" ]
-      lines = ask("/details", params: { times: both, length: "120" }).dig("weekly", "lines").join(" ")
-      assert_includes lines, "Booking the first 4 weekly lessons renews it 4 times: 4 x S$160 is then taken from your card."
-      assert_includes ask("/details", params: { times: both.reverse, length: "120" }).dig("weekly", "lines").join(" "), "4 x S$160"
+      [ both, both.reverse ].each do |times|
+        details = ask("/details", params: { times: times, length: "120", repeat: "true" })
+        assert_includes details["money_line"], "Booking the first 4 weekly lessons renews it 4 times: 4 x S$160 is then taken from your card."
+        assert_nil ask("/details", params: { times: times, length: "120" }).fetch("weekly")
+      end
 
-      wednesdays, thursdays = send_it(times: both, length: 120, repeat: true)["weekly_request_ids"].map { RecurringSeries.find(_1) }.sort_by(&:weekday)
-      perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/series/#{wednesdays.id}/accept", headers: auth(:daniel) }
-      assert_response :ok
-      post "/api/v1/coach/series/#{thursdays.id}/accept", headers: auth(:daniel)
-      assert_equal "held_by_series", response.parsed_body.dig("error", "code")
-      travel_to(Time.zone.iso8601(WEDNESDAY) - 1.hour)
-      perform_enqueued_jobs(only: RenewPackageJob) { Series::Extend.new(wednesdays.reload, now: Time.current).call }
-      assert_equal [ 16_000 ] * 4, airwallex.captured.map(&:last)
+      answer = assert_no_difference("RecurringSeries.count") { send_it(times: both, length: 120, repeat: true) }
+      assert_refused :conflict, "book_weekly_taken"
+      assert_includes answer.dig("error", "message"), "on Thursdays at 7:00 pm"
+      assert_equal 1, send_it(times: [ WEDNESDAY ], length: 120, repeat: true)["weekly_request_ids"].size
     end
   end
 

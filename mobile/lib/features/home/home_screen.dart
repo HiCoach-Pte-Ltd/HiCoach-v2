@@ -393,7 +393,7 @@ class _HomeBody extends StatelessWidget {
                 nextLesson: s.nextLesson,
                 nextClass: s.nextClass,
                 now: now,
-                toBook: s.setup.toBook,
+                setup: s.setup,
               ),
               if (neverEarned) ...[
                 const SizedBox(height: HiCoachShape.space20),
@@ -461,7 +461,7 @@ class _WideHome extends StatelessWidget {
             nextLesson: s.nextLesson,
             nextClass: s.nextClass,
             now: now,
-            toBook: s.setup.toBook,
+            setup: s.setup,
           ),
           if (s.students != null) ...[
             const SizedBox(height: HiCoachShape.space24),
@@ -493,7 +493,7 @@ class _WideHome extends StatelessWidget {
                     nextLesson: s.nextLesson,
                     nextClass: s.nextClass,
                     now: now,
-                    toBook: s.setup.toBook,
+                    setup: s.setup,
                   ),
                   if (s.earnedCents == null) ...[
                     const SizedBox(height: HiCoachShape.space24),
@@ -1159,7 +1159,7 @@ class _Today extends ConsumerWidget {
     required this.nextLesson,
     required this.nextClass,
     required this.now,
-    required this.toBook,
+    required this.setup,
   });
 
   final List<LessonCard> lessons;
@@ -1170,9 +1170,9 @@ class _Today extends ConsumerWidget {
   final ClassCard? nextClass;
   final DateTime now;
 
-  /// What is missing before students can book: weekly hours, a rate or a
-  /// sport. Null once they can.
-  final ToBook? toBook;
+  /// [SetupProgress.toBook] is what is missing before students can book:
+  /// weekly hours, a rate or a sport. Null once they can.
+  final SetupProgress setup;
 
   /// Whether [day], from [SgFormat.toSingapore], is the day after [now].
   bool _isTomorrow(DateTime day) {
@@ -1199,6 +1199,14 @@ class _Today extends ConsumerWidget {
     // under "Today" (Joshua, 12 Dec 2026): "Tomorrow" with its date in small
     // type beside it, else the date ("Mon 14 Dec").
     final showsLater = items.isEmpty && later != null;
+    final toBook = setup.toBook;
+    // The set-up card above already asks for the same step.
+    if (items.isEmpty &&
+        !showsLater &&
+        toBook != null &&
+        toBook.step == setup.nextAfter(ref.watch(skippedStepsProvider))?.key) {
+      return const SizedBox.shrink();
+    }
     final laterDay = showsLater ? SgFormat.toSingapore(later) : null;
     final tomorrow = laterDay != null && _isTomorrow(laterDay);
     final heading = switch (laterDay) {
@@ -1257,7 +1265,7 @@ class _Today extends ConsumerWidget {
                 null => null,
               },
             ),
-        ] else if (toBook case final toBook? when items.isEmpty)
+        ] else if (toBook != null && items.isEmpty)
           HcEmptyStateCard(
             title: toBook.title,
             text: '',
@@ -1456,8 +1464,9 @@ class _MoneyBand extends StatelessWidget {
           if (summary.failedLine case final line?)
             _WalletPrompt(line, button: 'Check'),
           // Only with something to withdraw; the Wallet tab says when
-          // pending money becomes available.
-          if (summary.canWithdraw)
+          // pending money becomes available. Not while the bank account above
+          // has to be put right first.
+          if (summary.canWithdraw && summary.failedLine == null)
             _WalletPrompt(_withdrawLine, button: 'Withdraw'),
         ],
       ),
@@ -1507,8 +1516,9 @@ class _WalletPrompt extends StatelessWidget {
           onPressed: () => context.go(Routes.wallet),
           style: TextButton.styleFrom(
             foregroundColor: c.emerald400,
-            padding: const EdgeInsets.symmetric(
-              horizontal: HiCoachShape.space12,
+            // Under the line, it starts where the line does.
+            padding: EdgeInsets.symmetric(
+              horizontal: large ? 0 : HiCoachShape.space12,
               vertical: 10,
             ),
             minimumSize: const Size(44, 44),

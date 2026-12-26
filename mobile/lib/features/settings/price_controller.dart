@@ -29,7 +29,7 @@ Future<PricePreview> fetchPricePreview(
 
 /// Sets a new rate for the coach's sport [sportId] ([appliesTo] is
 /// `new_bookings`, `all_series` or `some_series` with [seriesIds]; a rise
-/// starts on [startsOn]). Answers what changed, in sentences. The sports and
+/// starts on [startsOn]; [shown] is the preview's). Answers what changed, in sentences. The sports and
 /// the planned rises are read again. Throws ApiError when refused. It takes
 /// the [container], not a page's ref: the coach may leave before the answer.
 Future<List<String>> changeRate(
@@ -39,6 +39,7 @@ Future<List<String>> changeRate(
   required String appliesTo,
   List<String> seriesIds = const [],
   DateTime? startsOn,
+  String? shown,
 }) async {
   final json = await container
       .read(apiClientProvider)
@@ -49,6 +50,7 @@ Future<List<String>> changeRate(
           'applies_to': appliesTo,
           if (appliesTo == 'some_series') 'series_ids': seriesIds,
           if (startsOn != null) 'starts_on': isoDate(startsOn),
+          'shown': ?shown,
         },
       );
   final lines = jsonStrings(json, 'lines');

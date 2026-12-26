@@ -33,15 +33,26 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
   /// Cancels the class: [scope] is one of its `cancelChoices` ("this_class",
   /// or "all_later" for a week of a weekly class), [reason] one of that
   /// choice's reasons (none when nobody is in the classes) and [detail] one of
-  /// that reason's whys, or null. The screen then shows the class as
-  /// cancelled; answers the API's sentence saying who was told and any penalty
-  /// point ("Class cancelled. Marcus Tan has been told.").
-  Future<String> cancel(String scope, {String? reason, String? detail}) async {
+  /// that reason's whys, or null, and [shown] what the reason came with. The
+  /// screen then shows the class as cancelled; answers the API's sentence
+  /// saying who was told and any penalty point ("Class cancelled. Marcus Tan
+  /// has been told.").
+  Future<String> cancel(
+    String scope, {
+    String? reason,
+    String? detail,
+    String? shown,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
         .post(
           '/api/v1/coach/group_classes/$id/cancel',
-          body: {'scope': scope, 'reason': ?reason, 'detail': ?detail},
+          body: {
+            'scope': scope,
+            'reason': ?reason,
+            'detail': ?detail,
+            'shown': ?shown,
+          },
         );
     final said = jsonString(json, 'said');
     show(json);
@@ -50,11 +61,14 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
 
   /// Says whether a student who cancelled late still counts towards the class
   /// size, which sets what the others pay.
-  Future<void> answerLateCancel(String placeId, {required bool counts}) async {
+  Future<void> answerLateCancel(
+    LateCancel cancel, {
+    required bool counts,
+  }) async {
     final json = await sendLateCancelChoice(
       ref.read(apiClientProvider),
       classId: id,
-      placeId: placeId,
+      cancel: cancel,
       counts: counts,
     );
     show(json);

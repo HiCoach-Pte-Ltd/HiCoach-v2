@@ -26,7 +26,7 @@ module Api
           ::GoogleCalendar::BusyNow.read(current_user, now: Time.current)
           form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
           until_date = ::GroupClasses::Form.ends_on(params, form)
-          check = ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on)
+          check = ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on, :shown)
           render json: { **check, too_few_check: ::GroupClasses::Details.first_check(form, now: Time.current) }
         end
 
@@ -61,7 +61,7 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(edited) }
         end
 
-        # PATCH /api/v1/coach/group_classes/:id/terms {rates, location_name, place_id, location_detail, starts_on}: a weekly
+        # PATCH /api/v1/coach/group_classes/:id/terms {rates, location_name, place_id, location_detail, starts_on, changed}: a weekly
         # class's price and place from now on (GroupClasses::ChangeTerms). Answers the class as it is now.
         def terms
           changed = ::GroupClasses::ChangeTerms.new(group_class, params, now: Time.current).call
@@ -87,27 +87,29 @@ module Api
         # POST /api/v1/coach/group_classes/:id/cancel {scope, reason, detail}: scope "this_class" (the
         # default), or "all_later" for a weekly class: this class and every later one. reason is one
         # the class's cancel_choices offer for that scope ("weather" or "other"; none for a class
-        # nobody is in), and detail, optional, one of that reason's details. Answers the class as it
-        # is now, who was told, and the sentence that says so, with any penalty point.
+        # nobody is in), and detail, optional, one of that reason's details. shown is the one that reason
+        # came with. Answers the class as it is now, who was told, and the sentence that says so, with
+        # any penalty point.
         def cancel
           asked = { scope: params[:scope], reason: text_param(:reason), detail: text_param(:detail), note: text_param(:note) }
           cancelled = nil
           result = once(done: -> { cancelled = sent_again.class_cancelled(group_class, **asked) }) do
-            ::GroupClasses::Cancel.new(coach_profile, group_class, **asked, now: Time.current).call
+            ::GroupClasses::Cancel.new(coach_profile, group_class, **asked, shown: text_param(:shown), now: Time.current).call
           end || cancelled
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }
         end
 
-        # POST /api/v1/coach/group_classes/:id/late_cancels/:place_id {counts}: whether a student who
-        # cancelled late still counts towards the class size. counts is true or false. Answers the
-        # class as it is now.
+        # POST /api/v1/coach/group_classes/:id/late_cancels/:place_id {counts, shown}: whether a student who
+        # cancelled late still counts towards the class size. counts is true or false. shown is the
+        # question's own. Answers the class as it is now.
         def late_cancel
           counts = params[:counts]
           raise ActionController::ParameterMissing.new(:counts) unless [ true, false ].include?(counts)
 
           once(done: -> { sent_again.late_cancel?(group_class, params[:place_id], counts: counts) }) do
-            ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current).call
+            ::GroupClasses::AnswerLateCancel.new(group_class, params[:place_id], counts: counts, now: Time.current,
+                                                                                   shown: text_param(:shown)).call
           end
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end

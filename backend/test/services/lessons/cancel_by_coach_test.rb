@@ -203,6 +203,13 @@ module Lessons
       assert_equal "lapsed", waiting.reload.status
     end
 
+    test "a link accepted since the coach asked to take it back: nothing is cancelled, and the coach reads why" do
+      r = assert_raises(::Requests::Refused) { CancelByCoach.new(coach_profiles(:daniel), lessons(:priya_next_sunday), reason: nil, scope: "this_lesson", now: t("2026-12-12 07:00")).call }
+      assert_equal [ "invalid_reason", "This lesson was accepted, so it's booked now and nothing is cancelled. To cancel it, choose Cancel again and say why." ],
+                   [ r.code, r.message ]
+      assert_equal "confirmed", lessons(:priya_next_sunday).reload.status
+    end
+
     test "a lesson link the student hasn't accepted is withdrawn: no reason, no charge, no penalty point" do
       link = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), status: "waiting_for_student")
       cancel(link, nil)

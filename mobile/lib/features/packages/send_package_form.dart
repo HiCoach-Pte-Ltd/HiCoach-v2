@@ -319,7 +319,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
           onChanged: _onQuery,
         ),
       if (students.isLoading)
-        const LinearProgressIndicator()
+        const LinearProgressIndicator(semanticsLabel: 'Loading')
       else if (students.hasError)
         Row(
           children: [

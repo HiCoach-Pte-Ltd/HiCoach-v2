@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_error.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import 'student_models.dart';
@@ -136,7 +137,7 @@ class StudentWeatherTimes extends StatelessWidget {
     children: [
       for (final choice in screen.choices)
         HcRadioRow(
-          label: choice.label,
+          label: SgFormat.wholeTimes(choice.label),
           selected: choice.value == picked,
           onTap: onPick == null ? null : () => onPick!(choice.value),
         ),

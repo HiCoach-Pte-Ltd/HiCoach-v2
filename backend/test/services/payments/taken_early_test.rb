@@ -70,6 +70,33 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CardRefund.count
   end
 
+  # Each screen was read before the bank took the money, and said that nothing is charged.
+  test "a cancel or a day off pressed on a screen from before the money was taken does nothing until the screen says so" do
+    day = { starts_on: lesson.starts_at.to_date, ends_on: lesson.starts_at.to_date, now: Time.current }
+    cancel = { scope: "this_lesson", now: Time.current }
+    own = { learners: [ learners(:sarah_koh) ], **day }
+    screens = {
+      student: [ -> { Student::CancelPage.new(Lesson.find(lesson.id), **cancel).shown_cost },
+                 ->(sent) { Lessons::CancelByStudent.new(sarah, Lesson.find(lesson.id), **cancel, shown_cost: sent).call } ],
+      coach: [ -> { Coach::CancellationPreview.new(daniel, Lesson.find(lesson.id), reason: "other", **cancel).call[:shown] },
+               ->(sent) { Lessons::CancelByCoach.new(daniel, Lesson.find(lesson.id), reason: "other", **cancel, shown: sent).call } ],
+      coach_away: [ -> { Coach::HolidayPreview.new(daniel, **day).call[:shown] }, ->(sent) { Holidays::Set.new(daniel, **day, shown: sent).call } ],
+      student_away: [ -> { StudentHolidays::Plan.new(sarah, **own).shown }, ->(sent) { StudentHolidays::Set.new(sarah, **own, shown: sent).call } ]
+    }
+    old = screens.transform_values { |read, _| read.call }
+    taken
+
+    screens.each do |screen, (read, press)|
+      assert_raises(Requests::Refused, screen.to_s) { press.(old[screen]) }
+      assert_equal [ "confirmed", [] ], [ lesson.reload.status, batches ], screen
+      ActiveRecord::Base.transaction do
+        press.(read.call)
+        assert_equal "cancelled", lesson.reload.status, screen
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   test "what is left over still pays for the lesson when it gets longer again, until it goes back to the card" do
     payment = taken
     left = LeftOverPayment.record(payment, 2000, LeftOverPayment::CHANGED)
@@ -451,6 +478,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_not_includes body, "Nothing is charged"
   end
 
+  test "and so does the notice of a holiday the coach sets for her" do
+    taken
+    StudentHolidays::Set.new(daniel.user, learners: [ lesson.learner ], coach: daniel, now: Time.current,
+                                          starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 17)).call
+    assert_equal [ 60 ], batches.map(&:second)
+    assert_match(/Cancelled Thu 17 Dec\. The S\$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel\.\z/,
+                 Notification.find_by!(user: sarah, kind: "student_holiday_set").body)
+  end
+
   test "a holiday changed to cover the lesson says what became of its money, once" do
     taken
     first = Date.new(2026, 12, 16)
@@ -726,7 +762,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
     @bank.refuse_refund = true
     CardRefundsJob.perform_now
-    assert_equal "#{Copy.money(refund.amount_cents)} for what wasn't used of your 1 h 30 min of tennis credit with Daniel couldn't be sent back to the card you paid with.",
+    assert_equal "#{Copy.money(refund.amount_cents)} for what wasn't used of your 1 h 30 min of tennis credit with Daniel couldn't be sent back to the card you paid with. HiCoach sorts that out.",
                  Notification.find_by!(user: sarah, kind: "refund_failed").body
   end
 
@@ -1090,6 +1126,38 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     lesson.reload.update!(status: "declined")
     assert_equal [ 60 ], batches.map(&:second)
     assert_equal "Daniel couldn't take this time. The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", page.intro
+  end
+
+  test "taking the request back on a page from before the money was taken does nothing until the page says what becomes of it" do
+    lesson.update!(status: "waiting_for_coach")
+    press = ->(shown) { Requests::TakeBack.new(sarah, Lesson.find(lesson.id), now: Time.current, shown: shown).call }
+    old = Requests::TakeBack.shown(Lesson.find(lesson.id))
+    taken
+
+    refused = assert_raises(Requests::Refused) { press.(old) }
+    assert_equal "What happens to the money for this lesson has changed, so your request isn't taken back yet. Check it and press again.", refused.message
+    assert_equal [ "waiting_for_coach", [] ], [ lesson.reload.status, batches ]
+
+    press.(Requests::TakeBack.shown(Lesson.find(lesson.id)))
+    assert_equal [ "cancelled", [ 60 ] ], [ lesson.reload.status, batches.map(&:second) ]
+  end
+
+  test "days off that take the request back say what becomes of the money, and a review from before it was taken changes nothing" do
+    lesson.update!(status: "waiting_for_coach")
+    day = lesson.starts_at.in_time_zone.to_date
+    plan = -> { StudentHolidays::Plan.new(User.find(sarah.id), learners: [ learners(:sarah_koh) ], starts_on: day, ends_on: day, now: Time.current) }
+    said = -> { Student::HolidayReview.new(plan.call, sarah, now: Time.current).lines.map(&:detail) }
+    set = ->(shown) { StudentHolidays::Set.new(sarah, learners: [ learners(:sarah_koh) ], starts_on: day, ends_on: day, now: Time.current, shown: shown).call }
+    old = plan.call.shown
+    assert_equal [ "The request is taken back. Nothing is charged." ], said.call
+    taken
+
+    assert_equal "shown_changed", assert_raises(Requests::Refused) { set.(old) }.code
+    assert_equal [ "waiting_for_coach", [] ], [ lesson.reload.status, batches ]
+    assert_equal [ "The request is taken back. The S$80 already taken from the card comes back as 1 h of credit." ], said.call
+
+    set.(plan.call.shown)
+    assert_equal [ "cancelled", [ 60 ] ], [ lesson.reload.status, batches.map(&:second) ]
   end
 
   test "credit beside money taken early is reserved, for the coach too, until the lesson is over" do

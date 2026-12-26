@@ -51,6 +51,28 @@ class AdminBookingStopsTest < ActionDispatch::IntegrationTest
     assert_equal "Lisa Moh isn't stopped from booking.", flash[:alert]
   end
 
+  test "somebody switched off can't move or cancel, so the page doesn't say they can; a stop outlasts it" do
+    sign_in_staff
+    keeps = "They can still move or cancel them."
+    get admin_student_path(lisa)
+    assert_includes page, keeps
+
+    lisa.update!(switched_off_at: Time.current)
+    get admin_student_path(lisa)
+    assert_not_includes page, keeps
+    assert_select "#booking .admin-hint", /The account is switched off, so Lisa Moh can't sign in, book, move or cancel anything/
+    post admin_student_booking_stop_path(lisa), params: { reason: "Card disputes" }
+    delete admin_student_booking_stop_path(lisa)
+    assert_equal "The stop is lifted. Lisa Moh still can't book: the account is switched off.", flash[:notice]
+
+    post admin_student_booking_stop_path(lisa), params: { reason: "Card disputes" }
+    lisa.update!(switched_off_at: nil)
+    assert BookingStop.stopped?(lisa)
+    lisa.update!(closed_at: Time.current)
+    delete admin_student_booking_stop_path(lisa)
+    assert_equal "The stop is lifted. Lisa Moh still can't book: the account is closed.", flash[:notice]
+  end
+
   test "a stop needs a reason, and only a student can be stopped" do
     sign_in_staff
     post admin_student_booking_stop_path(lisa), params: { reason: "  " }

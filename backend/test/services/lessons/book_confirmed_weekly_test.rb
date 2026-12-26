@@ -405,8 +405,8 @@ module Lessons
       assert_equal [ lisa, first, series, "student" ], [ notice.user, notice.lesson, notice.recurring_series, notice.side ]
       message = Push::Words.new(notice).message
       assert_equal [ "Chloe's weekly lesson is booked",
-                     "Daniel booked Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec. It is paid with your credit, " \
-                     "and by card once the credit runs out. Free to cancel until Tue 15 Dec, 8:00 am.",
+                     "Daniel booked Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec. Free to cancel until Tue 15 Dec, 8:00 am. " \
+                     "It is paid with your credit, and by card once the credit runs out.",
                      "/my/lessons/#{first.id}" ], [ message.title, message.body, message.address ]
       assert_equal "Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec, is booked. Lisa has been told and can cancel free until Tue 15 Dec, 8:00 am.",
                    BookConfirmed.booked_line(first)

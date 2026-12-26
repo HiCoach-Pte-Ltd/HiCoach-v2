@@ -39,7 +39,7 @@ module Admin
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
       @all_withdrawals = params[:withdrawals] == "all"
       @wallet = Coach::Wallet.new(@coach, now: @now).call(every_withdrawal: @all_withdrawals)
-      @withdrawals_count = @coach.withdrawals.where.not(status: "used_up").count
+      @withdrawals_count = @coach.withdrawals.count
       @earnings_count = @coach.coach_earnings.count
       @other_sports = Sport.order(Arel.sql("lower(name)"))
       reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, { reports: { reporter: :coach_profile } }, moderations: :staff).order(updated_at: :desc, id: :desc)

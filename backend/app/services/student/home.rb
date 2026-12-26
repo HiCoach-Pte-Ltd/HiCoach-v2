@@ -62,8 +62,8 @@ module Student
     # renews by itself now. now_cents: what turning it on takes from the card at once, because that buys the next
     # package (Packages::Renew#price_now_cents); else nil. now_line says it before it is turned on (Recommended: Claude's
     # choice, 16 Dec 2026).
-    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents, :now_line) do
-      def initialize(now_cents: nil, now_line: nil, **rest) = super
+    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents, :now_line, :shown) do
+      def initialize(now_cents: nil, now_line: nil, shown: nil, **rest) = super
 
       # "Turn on and pay S$955" when it is paid now.
       def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
@@ -78,6 +78,8 @@ module Student
     NOT_RENEWED_KINDS = { "package_renewal_stopped" => "See the package", "package_renewal_declined" => "Buy it again",
                           "package_renewal_needs_approval" => "Approve the payment", Packages::Buy::LET_GO_KIND => "Buy it again",
                           Packages::Renew::WAITING_KIND => nil }.freeze
+    # Also this one, when it says that a package that was to renew stopped, as staff have renewals off (Packages::Renew#stays_off).
+    STOPPED_KIND = "package_renews_soon".freeze
 
     def initialize(user, now:)
       @user = user
@@ -205,6 +207,8 @@ module Student
     # bought again since (Recommended: Claude's choice, 22 Dec 2026).
     def not_renewed(coach)
       not_renewed_notices.select { |_, purchase| purchase.coach_profile_id == coach.id }.map do |notice, purchase|
+        next renewals_off(purchase) if notice.kind == STOPPED_KIND
+
         link = links_to_buy_again[link_code(notice)]
         link = nil if link && link.package_id != purchase.package_id
         open = link && PackageLinks::Page.open?(link)
@@ -215,7 +219,23 @@ module Student
       end
     end
 
+    # The same sentence for the app's "Your packages", for each of their packages with this coach that was to renew and
+    # stopped, as staff have renewals off.
+    def stopped_lines(coach)
+      not_renewed_notices.filter_map { |notice, purchase| renewals_off(purchase).line if notice.kind == STOPPED_KIND && purchase.coach_profile_id == coach.id }
+    end
+
     private
+
+    # As its notice says it, without the credit left, which the card says as it is now.
+    def renewals_off(purchase)
+      coach = purchase.coach_profile
+      line = "Your #{Copy.package_title(purchase.hours, purchase.sport.name)} doesn't renew automatically."
+      return NotRenewed.new(line: line, button: nil, path: nil) unless PackageLinks::Offered.new(coach, @user, now: @now).sells?(purchase.package)
+      return NotRenewed.new(line: "#{line} #{CardPage.owed_before_buying(@user)}", button: to_pay[:button], path: "/#{CardPage::WEB_PATH}") if to_pay
+
+      NotRenewed.new(line: "#{line} You can buy it again in #{Copy.first_name(coach.user.name)}'s packages.", button: "See #{Copy.first_name(coach.user.name)}'s packages", path: "/#{coach.slug}/packages")
+    end
 
     def can_renew(coach)
       purchases = still_to_renew.fetch(coach.id, [])
@@ -246,7 +266,8 @@ module Student
     # [the notice, the purchase that didn't renew], the oldest first.
     def not_renewed_notices
       @not_renewed_notices ||= begin
-        notices = Notification.where(user_id: @user.id, kind: NOT_RENEWED_KINDS.keys, created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).includes(:user).to_a
+        notices = Notification.where(user_id: @user.id, kind: [ *NOT_RENEWED_KINDS.keys, STOPPED_KIND ], created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).includes(:user)
+                              .select { _1.kind != STOPPED_KIND || (_1.data["stopped"] && !RenewalSwitch.on?) }
         bought = PackagePurchase.where(status: %w[paid failed], payer_id: @user.id, id: notices.map { _1.data["purchase_id"] })
                                 .includes(:package, coach_profile: :user).index_by(&:id)
         found = notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
@@ -294,9 +315,10 @@ module Student
         now_cents = Packages::Renew.new(purchase, now: @now).price_now_cents
         if now_cents
           now_line = Packages::AutoRenew.buying_line(purchase, "Turning this on buys the next package now: #{Copy.money(now_cents)} from your card.", now: @now)
+          shown = Packages::RenewsAgain.call(purchase.package, @user, now: @now).shown
         end
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true,
-                    now_cents: now_cents, now_line: now_line)
+                    now_cents: now_cents, now_line: now_line, shown: shown)
       else
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
                     path: "/account/card", post: false)

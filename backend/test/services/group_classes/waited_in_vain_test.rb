@@ -36,6 +36,30 @@ class GroupClasses::WaitedInVainTest < ActiveSupport::TestCase
     assert_empty GroupClassWait.waiting
   end
 
+  { "a lesson the coach accepts there" => lambda {
+      lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"), status: "waiting_for_coach")
+      Requests::AcceptBooking.new(coach_profiles(:daniel), lesson, now: Time.current).call
+    },
+    "joining, which finds the time taken" => lambda {
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
+      assert_equal :taken, join(GroupClass.find_by!(title: "Clinic"), :alex).status
+    } }.each do |what, take|
+    test "whoever waited for a class that everybody left is told too when its time is taken by #{what}" do
+      group_class = full(repeats: false)
+      wait(group_class, :nina)
+      GroupClasses::JoinWaitingList.new(group_class, users(:lisa), way: "automatic", now: Time.current, myself: true).call
+      %i[marcus priya].each { leave(group_class, _1, "this_class") }
+      instance_exec(&take)
+      assert_equal "taken", group_class.reload.status
+
+      run_at("2026-12-16 07:58")
+      assert_empty Notification.where(kind: %w[class_wait_passed class_place_open])
+      2.times { run_at("2026-12-16 08:08") }
+      %i[nina lisa].each { |user| assert_equal "You didn't get a place in Clinic on Wed 16 Dec, 8:00 am.", words(told(user, "class_wait_passed").sole)[1] }
+      assert_empty GroupClassWait.waiting
+    end
+  end
+
   test "nobody is told who had a place offered, left the list, or whose class was cancelled or is long past" do
     offered = full
     wait(offered, :nina)

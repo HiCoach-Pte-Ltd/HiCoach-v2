@@ -10,6 +10,9 @@ module Credits
     def self.used(minutes, left: nil, whose: nil) = line(minutes, "used", left, whose)
     def self.refunded(minutes, left: nil, whose: nil) = line(minutes, "refunded", left, whose)
 
+    # Not booked by its last day: "2 credits expired unused".
+    def self.expired(minutes) = line(minutes, "expired unused", nil, nil)
+
     def self.line(minutes, verb, left, whose)
       [ "#{amount(minutes, whose)} #{verb}", ("#{number(left) || Copy.duration(left)} left" if left && !whose) ].compact.join(", ")
     end

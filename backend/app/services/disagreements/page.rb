@@ -219,7 +219,7 @@ module Disagreements
       [ *money_back.map { |cents, refunds, to|
           goes, comes = sent_back?(refunds) ? %w[went came] : %w[goes comes]
           from = @disagreement.hicoach_pays? ? ". HiCoach pays it, so nothing #{comes} off your wallet." : " and #{comes} off your wallet."
-          "#{Copy.money(cents)} #{not_sent(refunds, "#{payer_name}'s") || "#{goes} back to #{payer_name}'s #{to}#{from}"}"
+          bank_gave_it_back(cents, refunds) || "#{Copy.money(cents)} #{not_sent(refunds, "#{payer_name}'s") || "#{goes} back to #{payer_name}'s #{to}#{from}"}"
         },
         already_back,
         cover_for_coach,
@@ -252,14 +252,12 @@ module Disagreements
     # The refund that wasn't sent because the payer's bank gave back all they paid, in the words of a package's
     # (Push::Words::Money); nil for any other, and for the other parent. cents, refunds: as money_back has them.
     def bank_gave_it_back(cents, refunds)
-      return unless for_payer? && refunds.all?(&:card_payment_id)
+      return unless (@side == "coach" || for_payer?) && refunds.any? && refunds.all?(&:bank_gave_all?)
 
-      payment = @lesson.card_payments.find(&:charged_cents) or return
-      bank = payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
-      failed = refunds.select(&:failed?)
-      return if failed.empty? || failed.size < refunds.size || failed.any? { _1.settled_by_hand? || _1.back_by_hand? } || bank < payment.charged_cents
+      bank = Copy.money(refunds.first.card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents))
+      return "Your bank gave you back the #{bank} you paid, so the #{Copy.money(cents)} isn't sent as well." unless @side == "coach"
 
-      "Your bank gave you back the #{Copy.money(bank)} you paid, so the #{Copy.money(cents)} isn't sent as well."
+      "#{payer_name}'s bank gave back the #{bank}, so the #{Copy.money(cents)} isn't sent as well.#{" It is off your wallet already." unless @disagreement.hicoach_pays?}"
     end
 
     def for_payer? = payer.id == @viewer.id

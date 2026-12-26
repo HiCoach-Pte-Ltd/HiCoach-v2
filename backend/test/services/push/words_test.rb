@@ -227,14 +227,14 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "booking_accepted", lesson: lesson))
     assert_equal [ "Your lesson is booked", "Daniel accepted your lesson on Sat 12 Dec, 9:00 am.", "/my/lessons/#{today.id}", false ],
                  said(words(marcus, "booking_accepted", lesson: today))
-    assert_equal [ "Lesson not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Nothing is charged. Pick another time on Daniel's booking page.", book.("19T09"), false ],
+    assert_equal [ "Lesson on Sat 19 Dec not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Nothing is charged. Pick another time on Daniel's booking page.", book.("19T09"), false ],
                  said(words(marcus, "booking_declined", lesson: asked))
     assert_equal [ "This time has been taken", "Sun 20 Dec, 10:00 am with Daniel was taken first, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.",
                    "/my/lessons/#{lesson.id}", false ], said(words(lisa, "time_taken", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" }))
     assert_equal [ "This time has been taken", "Wed 16 Dec, 7:00 pm with Daniel was taken before it was confirmed. Nothing is charged. " \
                                                "Pick a new time on Daniel's booking page.", book.("16T19"), false ],
                  said(words(sarah, "time_taken", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
-    assert_equal [ "Lesson not booked", "Daniel didn't answer in time, so your lesson on Sat 19 Dec, 9:00 am isn't booked. Nothing is charged. " \
+    assert_equal [ "Lesson on Sat 19 Dec not booked", "Daniel didn't answer in time, so your lesson on Sat 19 Dec, 9:00 am isn't booked. Nothing is charged. " \
                                         "Pick another time on Daniel's booking page.", book.("19T09"), false ],
                  said(words(marcus, "request_expired", lesson: asked, data: { starts_at: "2026-12-19T09:00:00+08:00" }))
     assert_equal [ "Weekly lessons not booked", "Daniel didn't answer in time, so your weekly lessons from Wed 16 Dec aren't booked. " \
@@ -279,9 +279,9 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "reschedule_accepted", lesson: lesson, data: asked))
     assert_equal [ "Lesson moved to Sun 20 Dec", "Daniel accepted the new time for the lesson with Chloe: Sun 20 Dec, 10:00 am.", coach_side, false ],
                  said(words(daniel, "reschedule_accepted", lesson: lesson, data: asked))
-    assert_equal [ "Lesson not moved", "Daniel declined the new time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
+    assert_equal [ "Lesson stays on Sat 19 Dec", "Daniel declined the new time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
                  said(words(lisa, "reschedule_declined", lesson: lesson, data: asked))
-    assert_equal [ "Lesson not moved", "Lisa declined the new time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
+    assert_equal [ "Lesson stays on Sat 19 Dec", "Lisa declined the new time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
                  said(words(daniel, "reschedule_declined", lesson: lesson, data: asked))
     # A student of their own: the one who answered isn't named twice.
     own = create_confirmed(learner: :marcus, starts_at: t("2026-12-21 09:00"), ends_at: t("2026-12-21 10:00"))
@@ -291,11 +291,11 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "reschedule_accepted", lesson: own, data: asked).then { said(_1)[1] }
     assert_equal "Marcus declined the new time, so the lesson stays on Mon 21 Dec, 9:00 am.",
                  words(daniel, "reschedule_declined", lesson: own, data: asked).then { said(_1)[1] }
-    assert_equal [ "Lesson not moved", "Daniel didn't answer in time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
+    assert_equal [ "Lesson stays on Sat 19 Dec", "Daniel didn't answer in time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
                  said(words(lisa, "reschedule_lapsed", lesson: lesson, data: asked))
-    assert_equal [ "Lesson not moved", "Lisa didn't answer in time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
+    assert_equal [ "Lesson stays on Sat 19 Dec", "Lisa didn't answer in time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
                  said(words(daniel, "reschedule_lapsed", lesson: lesson, data: asked))
-    assert_equal [ "Lesson not moved", "Daniel can't move Chloe's lesson to Sun 20 Dec, 10:00 am any more, so it stays on Sat 19 Dec, 9:00 am.", family, false ],
+    assert_equal [ "Lesson stays on Sat 19 Dec", "Daniel can't move Chloe's lesson to Sun 20 Dec, 10:00 am any more, so it stays on Sat 19 Dec, 9:00 am.", family, false ],
                  said(words(lisa, "reschedule_withdrawn", lesson: lesson, data: asked))
 
     changed = ->(change, more = {}) do
@@ -434,7 +434,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     moved = { scope: "this_lesson", lessons: [], skipped_dates: [], starts_at: "2026-12-12T10:00:00+08:00", ends_at: "2026-12-12T11:30:00+08:00",
               location_name: "Kallang Tennis Centre", was_starts_at: "2026-12-12T09:00:00+08:00", was_ends_at: "2026-12-12T10:00:00+08:00",
               was_location_name: "Farrer Park Tennis Centre" }
-    assert_equal [ "Lesson changed by HiCoach", "HiCoach changed your lesson on Sat 12 Dec, 9:00 am: it is now on Sat 12 Dec, 10:00 am, 1 h 30 min long, " \
+    assert_equal [ "Lesson on Sat 12 Dec changed", "HiCoach changed your lesson on Sat 12 Dec, 9:00 am: it is now on Sat 12 Dec, 10:00 am, 1 h 30 min long, " \
                                                 "and at Kallang Tennis Centre.", "/my/lessons/#{today.id}", false ],
                  said(words(marcus, "lesson_changed_by_hicoach", lesson: today, data: moved))
     assert_equal "HiCoach changed the lesson with Marcus on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre. The later lessons change with it.",
@@ -463,7 +463,7 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     place = { starts_at: "2026-12-12T09:00:00+08:00", lessons: 1, coach_name: "Daniel Reyes", location_name: "Kallang Tennis Centre",
               location_detail: "Court 3", was_location_name: "Farrer Park Tennis Centre" }
-    assert_equal [ "Lesson place changed", "Daniel changed the place of your lesson on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre · Court 3.",
+    assert_equal [ "Place changed for Sat 12 Dec", "Daniel changed the place of your lesson on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre · Court 3.",
                    "/my/lessons/#{today.id}", false ], said(words(marcus, "lesson_place_changed", lesson: today, data: place))
     where = ->(**changes) { words(marcus, "lesson_place_changed", lesson: today, data: place.merge(changes)).body }
     assert_equal "Daniel set the place of your lesson on Sat 12 Dec, 9:00 am and 2 later lessons: they are now at Kallang Tennis Centre · Court 3.",
@@ -663,6 +663,9 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(not_bought.("https://hicoach.app/p/K7QM4-XP2RD"))
     assert_equal [ "The payment for your 10 hours of tennis with Daniel didn't go through, and nothing was charged.", "/my/home" ],
                  [ not_bought.(nil).body, not_bought.(nil).address ]
+    assert_equal [ "Your S$300 is going back", "The S$300 you paid for 10 hours of tennis with Daniel gave you no credit. All of it is going back to the card you paid with. " \
+                                               "It can take a few days to show.", "/my/packages", false ],
+                 said(words(lisa, "package_money_back", data: package.merge(amount_cents: 30_000)))
     waiting = package.merge(reason: "waiting")
     assert_equal [ "Your package with Daniel hasn't renewed yet", "A payment for your 10 hours of tennis with Daniel is still being checked with the bank. " \
                                                                   "Until we know what became of it, nothing more is taken for this package. We tell you then.", "/my/packages", false ],
@@ -768,6 +771,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "booking_requested", lesson: one))
     assert_equal "Marcus asked for a lesson at one of 2 times, the first on Sat 19 Dec, 9:00 am.",
                  words(daniel, "booking_requested", lesson: several).body
+    declined, expired = %w[booking_declined request_expired].map { words(marcus, _1, lesson: several, data: { starts_at: "2026-12-19T09:00:00+08:00" }) }
+    assert_equal [ "Lesson not booked" ] * 2, [ declined, expired ].map(&:title)
+    assert_match(/\ADaniel couldn't take your lesson at either of the 2 times asked for\. Nothing is charged\./, declined.body)
+    assert_match(/\ADaniel didn't answer in time, so your lesson isn't booked at either of the 2 times asked for\. Nothing is charged\./, expired.body)
     assert_equal "Marcus asked for a lesson on Sat 19 Dec, 9:00 am instead of the skipped Sat 12 Dec lesson.",
                  words(daniel, "booking_requested", lesson: one, data: { skipped_date: "2026-12-12" }).body
   end
@@ -813,7 +820,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     one.update!(class_rates: rates, location_name: "Kallang Tennis Centre")
     assert_equal "Marcus asked for a group class of up to 3 on Sat 19 Dec, 9:00 am.", words(daniel, "booking_requested", lesson: one).body
     declined = words(users(:marcus), "booking_declined", lesson: one)
-    assert_equal [ "Class not booked", "Daniel couldn't take your class on Sat 19 Dec, 9:00 am. Nothing is charged. Pick another time on Daniel's booking page." ],
+    assert_equal [ "Class on Sat 19 Dec not booked", "Daniel couldn't take your class on Sat 19 Dec, 9:00 am. Nothing is charged. Pick another time on Daniel's booking page." ],
                  [ declined.title, declined.body ]
     assert_match(/so your class on Sat 19 Dec, 9:00 am isn't booked\./,
                  words(users(:marcus), "request_expired", lesson: one, data: { starts_at: "2026-12-19T09:00:00+08:00" }).body)
@@ -1089,6 +1096,10 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Not paid for yet", "Lisa's payment for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am didn't go through. " \
                                        "Lisa can't book again until it's paid, and you're paid once the money arrives.", "/wallet", false ],
                  said(words(daniel, "lesson_not_paid_yet", data: data))
+    # No card was tried, so none was declined: the lesson's page says the same.
+    assert_equal "Lisa had no card to charge for Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. " \
+                 "Lisa can't book again until it's paid, and you're paid once the money arrives.",
+                 words(daniel, "lesson_not_paid_yet", data: data.merge(no_card: true)).body
 
     # Somebody who hasn't given a name yet.
     no_name = data.merge(learner_name: "New student", payer_name: "New student")

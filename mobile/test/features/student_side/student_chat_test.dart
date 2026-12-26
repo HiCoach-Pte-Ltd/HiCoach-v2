@@ -687,6 +687,19 @@ void main() {
       );
     });
 
+    testPhone('the question to block closed by a tap above it blocks nobody', (
+      t,
+    ) async {
+      final app = _app();
+      await _openDaniel(t, app);
+      await _menu(t, 'menu-block');
+      expect(find.text('Block Daniel?'), findsOneWidget);
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.text('Block Daniel?'), findsNothing);
+      expect(_sent(app, 'POST', '$_daniel/block'), isEmpty);
+    });
+
     testPhone('with no number: the line, and a button to add it, after which '
         'the chat can be written in', (t) async {
       var added = false;

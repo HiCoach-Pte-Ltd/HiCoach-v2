@@ -179,6 +179,16 @@ class SwitchedOffTest < ActiveJob::TestCase
     assert_equal [ "confirmed", "withdrawn" ], [ started.reload.status, move.reload.status ]
   end
 
+  test "a coach whose account is off too isn't told that a student left the class" do
+    group_class = make_class
+    join(group_class, :sarah_koh)
+    only_mark_off(daniel)
+    switch_off(sarah)
+    run_jobs
+    assert_equal "cancelled", group_class.places.find_by!(learner: learners(:sarah_koh)).status
+    assert_empty told(daniel, "class_left")
+  end
+
   test "a place in a group class is given up free: its hold is let go and the others are charged as usual" do
     # Neither has a lesson booked that would be held for as well.
     [ sarah, users(:james_wu) ].each { give_card(_1) }

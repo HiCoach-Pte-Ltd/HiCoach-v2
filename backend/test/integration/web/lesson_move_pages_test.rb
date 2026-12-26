@@ -29,7 +29,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_includes response.body, "Move Sat 19 Dec, 11:00 am"
       assert_includes response.body, "Pick one or more times that suit you. Daniel accepts one of them, or declines."
-      assert_includes response.body, "Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am. Moving a lesson is free."
+      assert_includes response.body, "Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am. Moving a lesson is free."
       assert_includes response.body, %(type="checkbox" name="times[]" value="2026-12-13T09:00:00+08:00")
       assert_includes response.body, %(value="2026-12-16T07:00:00+08:00")
       # Priya's lesson, and Daniel's holiday.
@@ -98,7 +98,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       request = RescheduleRequest.find_by!(lesson: lesson, requested_by: users(:lisa))
       assert_equal [ "waiting", "School concert", 2 ], [ request.status, request.student_note_for_coach, request.times.size ]
-      assert_includes response.body, "Daniel has your request. Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am."
+      assert_includes response.body, "Daniel has your request. Until Daniel accepts, the lesson stays on Sat 19 Dec, 11:00 am."
       assert_includes response.body, "You asked to move this lesson"
       assert_includes response.body, "The times you offered: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am."
       assert_includes response.body, %(action="#{page}/requests/#{request.id}/take_back")
@@ -106,6 +106,22 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
 
       get "#{page}/move"
       assert_redirected_to page
+    end
+  end
+
+  test "the lesson was moved since the page was opened: nothing is asked, and the page opens again with the new day" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "this_lesson" }
+      shown = css_select("input[name=shown]").sole["value"]
+      lesson.update!(starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
+      post "#{page}/move", params: { times: [ "2026-12-21T09:00:00+08:00" ], scope: "this_lesson", note: "School concert", shown: shown }
+      assert_redirected_to "#{page}/move?scope=this_lesson"
+      follow_redirect!
+      assert_includes response.body, "This lesson was moved to Sun 20 Dec, 9:00 am, so your request isn&#39;t sent yet. Check it and press again."
+      assert_includes response.body, "Move Sun 20 Dec, 9:00 am"
+      assert_includes response.body, "School concert"
+      assert_not RescheduleRequest.exists?(lesson: lesson)
     end
   end
 
@@ -118,7 +134,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to page
       follow_redirect!
       assert_equal "withdrawn", request.reload.status
-      assert_includes response.body, "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am."
+      assert_includes response.body, "Your request is taken back. The lesson stays on Sat 19 Dec, 11:00 am."
       assert_includes response.body, "Move lesson"
 
       # A second tap: the same answer, and no red box.

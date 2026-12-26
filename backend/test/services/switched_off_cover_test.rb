@@ -49,6 +49,37 @@ class SwitchedOffCoverTest < ActiveJob::TestCase
       assert_empty fake.captured, "nothing is taken from the card while the account is off"
       assert_equal [ "held" ], lesson.card_payments.pluck(:status)
       assert_equal told, Notification.where(user: lisa).count
+      assert_equal [ PAID ], coach_told
+    end
+  end
+
+  PAID = [ "HiCoach has paid you", "Lisa hasn't paid for Chloe's lesson on Sat 12 Dec, 7:00 am yet. HiCoach has paid you for it." ].freeze
+  def coach_told = Notification.where(user: coach.user, kind: %w[lesson_not_paid_yet lesson_paid_later]).order(:created_at).map { [ _1.title, _1.body ] }
+
+  test "Daniel is told once that HiCoach has paid him: not again when it is pressed again, nor when Lisa's card pays later" do
+    give_card(lisa)
+    with_payments do |fake|
+      lesson = taught_while_off
+      charge = cover(lesson)
+      assert_raises(Admin::Refused) { cover(lesson) }
+      assert_raises(Admin::Refused) { Payments::Unpaid.cover(charge, by: nina, now: Time.current) }
+      switch_on(lisa)
+      travel 10.minutes
+      run_jobs
+      assert charge.reload.paid?
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal [ PAID ], coach_told
+    end
+  end
+
+  test "a notice for Daniel that fails undoes nothing, and he isn't told late when Lisa's debt is marked paid" do
+    give_card(lisa)
+    with_payments do
+      lesson = taught_while_off
+      charge = Notify.stub(:record, ->(**) { raise "no notices today" }) { cover(lesson) }
+      assert_equal [ true, [ [ "lesson_charge", 7612 ] ] ], [ charge.reload.covered?, earnings(lesson) ]
+      Payments::Unpaid.mark_paid(charge, to: "hicoach", by: nina, now: Time.current)
+      assert_empty coach_told
     end
   end
 

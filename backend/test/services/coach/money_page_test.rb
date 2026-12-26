@@ -40,7 +40,7 @@ module Coach
       assert_equal [ [ "0", "hours taught" ], [ "0", "lessons given" ] ], page[:figures].map(&:values)
       assert_empty page[:trend][:points]
       assert_nil page[:average]
-      assert_equal [ "Nothing lost this month", [], [] ], page[:lost].values_at(:title, :reasons, :lessons)
+      assert_equal [ "Nothing lost this month", nil, [], [] ], page[:lost].values_at(:title, :classes_line, :reasons, :lessons)
       assert_equal [ [], [], [] ], page[:top_students].values.map { _1[:rows] }
       assert_nil page[:next_month]
     end
@@ -57,6 +57,8 @@ module Coach
 
       group_class.("2026-12-01 09:00", %i[chloe priya], weather_stopped_at: t("2026-12-01 09:20"), weather_played_minutes: 30)
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
+      # The half hour weather took isn't in "Nothing lost", which says so.
+      assert_equal [ "Nothing lost this month", "Group classes aren't counted here." ], money[:lost].values_at(:title, :classes_line)
 
       missed.(group_class.("2026-12-02 09:00", %i[chloe priya]).first)
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call

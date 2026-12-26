@@ -108,6 +108,14 @@ class CardRefund < ApplicationRecord
     disputes.any? { !_1.over? } && disputes.none? { _1.money_taken? || _1.accepted_enquiry? || _1.refunded_cents.positive? }
   end
 
+  # Not sent because the payer's bank has all they paid for the lesson or the class place, so none of it is still theirs. Only
+  # for the payer and the coach: the child's other parent reads nothing about their bank.
+  def bank_gave_all?
+    return false unless failed? && !settled_by_hand? && !back_by_hand? && card_payment&.charged_cents
+
+    card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents) >= card_payment.charged_cents
+  end
+
   # Held for the bank (Payments::SendRefund::DISPUTED), which has finished and left the money the student's: staff can send it now.
   def due_after_bank?
     failed? && !settled_by_hand? && failure_reason == Payments::SendRefund::DISPUTED && Payments::Chargeback.why_no_refund(self).nil?

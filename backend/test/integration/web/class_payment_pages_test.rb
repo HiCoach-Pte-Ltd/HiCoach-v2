@@ -358,11 +358,11 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Your place is booked"
         assert_includes shown, "December is paid for. From 1 January you pay for each class."
-        assert_includes shown, "Just this class is Wed 16 Dec. It isn't refunded. If you cancel the entire series, your place is kept " \
+        assert_includes shown, "Just this class is Wed 16 Dec, 8:00 am. It isn't refunded. If you cancel the entire series, your place is kept " \
                                "until Thu 31 Dec, which is paid for, and you aren't charged again."
         [ "Pay monthly", "paying monthly", "on the 1st" ].each { assert_not_includes shown, _1 }
 
-        post "#{path}/leave", params: { learner_id: learner.id, scope: "every_week" }
+        post "#{path}/leave", params: { learner_id: learner.id, scope: "every_week", class_id: @class.id }
         follow_redirect!
         assert_includes shown, "The entire series is cancelled."
         assert_equal 1, shown.scan("Daniel has been told.").size
@@ -540,6 +540,10 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get path
         assert_includes shown, "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
+        assert_not_includes shown, "If weather stops"
+        @class.update!(weather_step_minutes: WeatherReport::WHOLE_LESSON)
+        get path
+        assert_includes shown, "If weather stops the class once it has started, the whole class counts as played, so the price stays the same."
         post "#{path}/join", params: { myself: "1" }
         get path
         assert_includes shown, "You aren't charged for cancelling. Daniel is told."

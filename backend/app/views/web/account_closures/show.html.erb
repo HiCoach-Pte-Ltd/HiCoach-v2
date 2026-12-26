@@ -33,12 +33,13 @@
     </section>
   <% end %>
 
-  <% [ [ :does, "close-does" ], [ :kept, "close-kept" ] ].each do |part, id| %>
+  <% [ [ :credit, "close-credit" ], [ :does, "close-does" ], [ :kept, "close-kept" ] ].each do |part, id| %>
+    <% next unless @screen[part] %>
     <section class="web-section" aria-labelledby="<%= id %>">
       <h2 class="web-section-label" id="<%= id %>"><%= @screen[part][:title] %></h2>
       <div class="web-lines">
         <% @screen[part][:lines].each do |line| %>
-          <p><%= line %></p>
+          <p><%= break_addresses(line) %></p>
         <% end %>
         <%# A browser can't look into the iPhone's calendar, so with Apple Calendar on it always says so. %>
         <% if part == :does && (own = @screen[:own_events]) %>
@@ -49,17 +50,20 @@
   <% end %>
 
   <% if (confirm = @screen[:confirm]) %>
+    <%# The browser's own translation leaves the word to type as it is: translated, nobody can type it. %>
+    <% word = ->(text) { h(text).sub(confirm[:word], tag.span(confirm[:word], translate: "no")).html_safe } %>
     <%= form_with url: Web::AccountClosuresController::PATH, method: :post, class: "web-box" do %>
       <p class="web-box-lead"><%= confirm[:line] %></p>
       <% error = flash[:close_word_error] %>
       <div class="web-field">
-        <label class="web-label" for="close-word"><%= confirm[:label] %></label>
+        <label class="web-label" for="close-word"><%= word.(confirm[:label]) %></label>
         <input id="close-word" type="text" name="confirm" required autocomplete="off" autocapitalize="characters" spellcheck="false"
                maxlength="20"<%# The field is under every section: autofocus brings the page to its error. %><%= %( autofocus aria-describedby="close-word-error" aria-invalid="true").html_safe if error %>>
         <% if error %>
-          <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+          <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= word.(error) %></span></p>
         <% end %>
       </div>
+      <%= hidden_field_tag :credit, confirm[:credit], id: nil if confirm[:credit] %>
       <button type="submit" class="web-button web-button-danger"><%= confirm[:button] %></button>
     <% end %>
   <% end %>

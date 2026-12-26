@@ -183,62 +183,74 @@
       {
         "date": "2026-12-12",
         "label": "Sat 12 Dec",
-        "penalty_line": "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away."
+        "penalty_line": "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away.",
+        "shown": "1797044400-1"
       },
       {
         "date": "2026-12-19",
         "label": "Sat 19 Dec",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1797649200-0"
       },
       {
         "date": "2027-01-02",
         "label": "Sat 2 Jan",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1798858800-0"
       },
       {
         "date": "2027-01-09",
         "label": "Sat 9 Jan",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1799463600-0"
       },
       {
         "date": "2027-01-16",
         "label": "Sat 16 Jan",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1800068400-0"
       },
       {
         "date": "2027-01-23",
         "label": "Sat 23 Jan",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1800673200-0"
       },
       {
         "date": "2027-01-30",
         "label": "Sat 30 Jan",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1801278000-0"
       },
       {
         "date": "2027-02-06",
         "label": "Sat 6 Feb",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1801882800-0"
       },
       {
         "date": "2027-02-13",
         "label": "Sat 13 Feb",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1802487600-0"
       },
       {
         "date": "2027-02-20",
         "label": "Sat 20 Feb",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1803092400-0"
       },
       {
         "date": "2027-02-27",
         "label": "Sat 27 Feb",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1803697200-0"
       },
       {
         "date": "2027-03-06",
         "label": "Sat 6 Mar",
-        "penalty_line": null
+        "penalty_line": null,
+        "shown": "1804302000-0"
       }
     ]
   },

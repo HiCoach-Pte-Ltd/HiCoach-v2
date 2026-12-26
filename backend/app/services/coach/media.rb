@@ -17,22 +17,55 @@ module Coach
 
     # While links can't be signed, one page a minute tries: a page shows many photos, and would wait for each.
     LINKS_DOWN = "media-links-down".freeze
+    # How many links are signed side by side.
+    AT_ONCE = 20
 
     # A link that shows the file, or nil when the store can't sign one now.
     def self.link(key)
       store = MediaStore.current
       return unless key && store
 
-      Rails.cache.fetch([ "media-link", key ], expires_in: READ_LINK_REUSED) do
+      Rails.cache.fetch(link_name(key), expires_in: READ_LINK_REUSED) do
         return if Rails.cache.exist?(LINKS_DOWN)
 
         store.read_url(key, expires_in: READ_LINK).tap { Outage.over("pictures") }
       end
     rescue MediaStore::Unavailable => e
+      links_down(e)
+    end
+
+    # For a page with many photos, before it asks link for each: the links not kept yet are signed side by side, as
+    # Google is asked once for every one. Only the store is used in the threads, never the database.
+    def self.ready(keys)
+      store = MediaStore.current
+      names = keys.compact.uniq.to_h { [ link_name(_1), _1 ] }
+      return unless store && names.any?
+
+      missing = names.except(*Rails.cache.read_multi(*names.keys).keys)
+      return if missing.empty? || Rails.cache.exist?(LINKS_DOWN)
+
+      signed = missing.each_slice(AT_ONCE).flat_map do |slice|
+        slice.map { |name, key| [ name, Thread.new { signed_or_error(store, key) } ] }.map { |name, thread| [ name, thread.value ] }
+      end
+      failed, links = signed.partition { |_, link| link.is_a?(MediaStore::Unavailable) }
+      Rails.cache.write_multi(links.to_h, expires_in: READ_LINK_REUSED)
+      failed.any? ? links_down(failed.first.last) : Outage.over("pictures")
+    end
+
+    def self.signed_or_error(store, key)
+      store.read_url(key, expires_in: READ_LINK)
+    rescue MediaStore::Unavailable => e
+      e
+    end
+
+    def self.link_name(key) = [ "media-link", key ]
+
+    def self.links_down(error)
       Rails.cache.write(LINKS_DOWN, true, expires_in: 1.minute)
-      Outage.failed("pictures", e, after: 10.minutes, what_it_means: "Coaches' photos don't show: Google's storage doesn't answer")
+      Outage.failed("pictures", error, after: 10.minutes, what_it_means: "Coaches' photos don't show: Google's storage doesn't answer")
       nil
     end
+    private_class_method :link_name, :links_down, :signed_or_error
 
     def initialize(coach_profile, store: MediaStore.current)
       @coach = coach_profile

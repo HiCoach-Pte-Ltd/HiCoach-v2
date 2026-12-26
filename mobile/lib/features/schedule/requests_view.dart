@@ -372,7 +372,7 @@ class _RequestCard extends StatelessWidget {
         // of them before the buttons.
         explicitChildNodes: true,
         header: !onLesson,
-        button: request.kind != CoachRequestKind.series && !onLesson,
+        button: open != null,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
             ? '$_ariaKind, $named'

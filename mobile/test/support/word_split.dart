@@ -28,3 +28,20 @@ List<String> brokenWords(WidgetTester t) => [
   for (final split in splitWords(t))
     if (!RegExp(r'^"[^"]*(\w-\w|@|/)').hasMatch(split)) split,
 ];
+
+/// Every line of text on screen that breaks between a time and its "am" or
+/// "pm", or a length and its "h" or "min".
+List<String> splitTimes(WidgetTester t) {
+  final found = <String>{};
+  for (final object in t.allRenderObjects) {
+    if (object is! RenderParagraph || !object.attached) continue;
+    final text = object.text.toPlainText(includeSemanticsLabels: false);
+    for (final match in RegExp(r'\d ([ap]m|h|min)\b').allMatches(text)) {
+      final boxes = object.getBoxesForSelection(
+        TextSelection(baseOffset: match.start, extentOffset: match.end),
+      );
+      if ({for (final b in boxes) b.top.round()}.length > 1) found.add(text);
+    }
+  }
+  return found.toList();
+}

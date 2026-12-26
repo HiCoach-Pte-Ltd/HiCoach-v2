@@ -12,8 +12,9 @@ module Coach
       @now = now
     end
 
-    # {reason:, scope:, lessons_count:, note_needed:, outcome: [String]}. reason is nil for a lesson link
-    # being withdrawn; note_needed is always false: since 9 Dec 2026 no reason needs a typed note.
+    # {reason:, scope:, starts_at:, lessons_count:, note_needed:, outcome: [String], shown:}. reason is nil for a lesson
+    # link being withdrawn; note_needed is always false: since 9 Dec 2026 no reason needs a typed note. shown goes back
+    # with the press (Lessons::CancelByCoach).
     def call
       Lessons::CancelByCoach.check!(@lesson, scope: @scope, now: @now)
       kind = Lessons::CancelByCoach.kind_for(@lesson, @reason, scope: @scope, now: @now)
@@ -22,8 +23,10 @@ module Coach
         [ lesson, Cancellations::Rules.decide(lesson: lesson, kind: kind, now: @now), Lessons::Payment.new(lesson, now: @now) ]
       end
 
-      { reason: (@reason unless Lessons::CancelByCoach.withdraw?(@lesson)), scope: @scope, lessons_count: lessons.size,
-        note_needed: false, outcome: outcome(cancellations) }
+      { reason: (@reason unless Lessons::CancelByCoach.withdraw?(@lesson)), scope: @scope,
+        starts_at: @lesson.starts_at.in_time_zone.iso8601, lessons_count: lessons.size,
+        note_needed: false, outcome: outcome(cancellations),
+        shown: Lessons::CancelByCoach.shown(@lesson, lessons, kind: kind, now: @now) }
     end
 
     private

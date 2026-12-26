@@ -35,6 +35,14 @@ class StaffWorkTest < ActiveSupport::TestCase
     assert_no_emails { morning }
   end
 
+  test "a morning's list that waited for the mail server until the next day isn't sent: that day has its own" do
+    disagreement(:priya_done, "We stopped early")
+    StaffWorkJob.perform_now
+    travel 1.day
+    assert_no_emails { perform_enqueued_jobs }
+    assert_emails(1) { morning }
+  end
+
   test "a bank's dispute is told once it has a day to answer by, and again when the bank asks again at its next stage" do
     asked = dispute("dst_1", stage: "RFI", respond_by: nil)
     assert_no_emails { soon }

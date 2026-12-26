@@ -10,7 +10,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/student_screens.dart';
+import '../../support/word_split.dart';
+import '../home/large_text_test.dart' show testAt;
 import '../links/links_test.dart' show FakeSharing;
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 // "Your packages" in the app, on the API's example answer
 // (docs/api/examples/student_packages.json). Sat 12 Dec 2026: Lisa bought
@@ -61,6 +65,7 @@ Map<String, dynamic> get _usedUp => _with({
   'button': 'Turn on and pay S\$955',
   'renew_now_line': _buysNow,
   'shown_cents': 95500,
+  'shown': 'soon95500',
 });
 
 Map<String, dynamic> get _noCard => _with({
@@ -236,6 +241,32 @@ void main() {
     );
   });
 
+  for (final (name, route) in [
+    ('packages', Routes.studentPackages),
+    ('home', Routes.studentHome),
+  ]) {
+    testAt(
+      "$name: what a coach's card says keeps its words whole",
+      const Size(320, 6000),
+      2,
+      (t) async {
+        await t.runAsync(loadAppFonts);
+        const line =
+            "Your 10 hours of tennis won't renew automatically: automatic "
+            'renewal is off for everyone.';
+        final json = _example(name);
+        ((json['coaches'] as List).first as Map)['credit_lines'] = [line];
+        final app = studentAppWith(
+          (o) =>
+              o.path == '/api/v1/student/$name' ? jsonReply(200, json) : null,
+        );
+        await openStudent(t, app, route);
+        expect(find.text(line), findsOneWidget);
+        expect(brokenWords(t), isEmpty);
+      },
+    );
+  }
+
   testPhone('with none, the way on opens its screen, one button for each '
       'coach', (t) async {
     var next = [
@@ -379,7 +410,10 @@ void main() {
     await t.tap(sure);
     await t.tap(sure, warnIfMissed: false);
     await t.pumpAndSettle();
-    expect(app.requestsTo('POST', _on).single.data, {'shown_cents': 95500});
+    expect(app.requestsTo('POST', _on).single.data, {
+      'shown_cents': 95500,
+      'shown': 'soon95500',
+    });
     expect(
       find.text('Your 10 hours of tennis renews automatically.'),
       findsWidgets,

@@ -153,6 +153,21 @@ void main() {
     expect(_at(app), Routes.studentClass(_id));
   });
 
+  testWidgets('sent from one week of the class, that page asks no more', (
+    t,
+  ) async {
+    final app = await _onClass(t, _open);
+    app.container
+        .read(routerProvider)
+        .push(Routes.studentClassLink(_id, week: '2026-12-16'));
+    await t.pumpAndSettle();
+    await _tap(t, _button);
+    await t.enterText(find.byType(TextField), _words);
+    await _tap(t, 'Send');
+    expect(find.text('You wrote'), findsOneWidget);
+    expect(find.text(_button), findsNothing);
+  });
+
   testWidgets("the family's side is asked for under the coach's words", (
     t,
   ) async {

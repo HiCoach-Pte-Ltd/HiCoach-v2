@@ -3,7 +3,7 @@
     is open the rest of the box is put away (web.css, .web-paynow-open), so one way to pay is on the page at a time.
     Without JavaScript only the card shows. Locals: page (PackageLinks::Page). The "Renew automatically" box is
     read when the button is pressed; without one on the page (no saved card) it goes as off. %>
-<div class="web-paynow" id="paynow" data-path="<%= page.path %>" data-shown-cents="<%= page.shown_cents %>" data-latest-purchase="<%= page.latest_purchase %>"<%= " data-have-minutes=#{page.have_minutes}" if @asking %> hidden>
+<div class="web-paynow" id="paynow" data-path="<%= page.path %>" data-shown-cents="<%= page.shown_cents %>" data-shown="<%= page.shown %>" data-latest-purchase="<%= page.latest_purchase %>"<%= " data-have-minutes=#{page.have_minutes}" if @asking %> hidden>
   <p class="web-box-lead" id="paynow-step" hidden><%= PackageLinks::Page::PAYNOW_STEP %></p>
   <p class="web-error" id="paynow-error" role="alert" hidden></p>
   <div id="paynow-form" class="web-card-form" hidden></div>
@@ -20,7 +20,7 @@
     var notNow = document.getElementById("paynow-not-now");
     var path = root.getAttribute("data-path"), label = button.textContent;
     var sorry = "<%= script_text Copy.refusal("paynow_unavailable") %>";
-    var form = null, asking = false, unchecked = null; // the paid code HiCoach hasn't been able to check
+    var form = null, wait = null, opened = 0, asking = false, unchecked = null; // the paid code HiCoach hasn't been able to check
     root.hidden = false;
     hicoachKeepFocus(button, box);
 
@@ -32,22 +32,12 @@
       if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
     }
 
-    function loadForm() {
-      return new Promise(function (resolve, reject) {
-        if (window.AirwallexComponentsSDK) { resolve(); return; }
-        var script = document.createElement("script");
-        script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
-        script.onload = resolve;
-        script.onerror = function () { reject(new Error(sorry)); };
-        document.head.appendChild(script);
-      });
-    }
-
     // Airwallex's form says the money came; HiCoach checks with Airwallex before believing it. When HiCoach can't be
     // reached or can't ask Airwallex just now, the button sends the same check again.
     function paid(intent) {
       if (asking) return;
       asking = true;
+      clearTimeout(wait);
       unchecked = null;
       say("");
       hicoachSend(path + "/pay", { intent_id: intent }, sorry, path)
@@ -81,44 +71,62 @@
     button.addEventListener("click", function () {
       if (unchecked) { paid(unchecked); return; }
       var renew = root.parentNode.querySelector('input[type="checkbox"][name="auto_renew"]');
-      var setup = null;
+      var setup = null, mine = ++opened;
+      function current() { return mine === opened; }
+      function stop() { return new Promise(function () {}); }
       busy(true);
       say("");
+      // Nothing may ever answer (a weak signal, an ad blocker): the button comes back. A code that appears after all is used.
+      clearTimeout(wait);
+      wait = setTimeout(function () { busy(false); say("<%= script_text Payments::PageBand::SLOW %>"); }, 15000);
       hicoachSend(path + "/paynow", { auto_renew: renew && renew.checked ? "1" : "0", shown_cents: root.getAttribute("data-shown-cents"),
+                                      shown: root.getAttribute("data-shown"),
                                       have_minutes: root.getAttribute("data-have-minutes"),
                                       latest_purchase: root.getAttribute("data-latest-purchase") }, sorry, path)
         .then(function (j) {
           // The last code turned out paid: the page opens again as bought.
-          if (j.done) { window.location.assign(path); return new Promise(function () {}); }
+          if (j.done) { window.location.assign(path); return stop(); }
           setup = j;
-          return loadForm();
+          return hicoachAirwallex();
         })
         .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
         .then(function () {
+          if (!current()) return stop();
           return window.AirwallexComponentsSDK.createElement("dropIn", {
             intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency, customer_id: setup.customer_id,
             methods: ["pay_now"]
           });
         })
         .then(function (made) {
+          if (!current()) return;
           if (form && form.destroy) form.destroy();
           form = made;
           root.parentNode.classList.add("web-paynow-open");
           box.hidden = step.hidden = notNow.hidden = false;
           form.mount("paynow-form"); // before the listeners: Airwallex's form only tells those added after it
           form.on("ready", function () {
+            if (!current()) return;
+            clearTimeout(wait);
+            say("");
             button.hidden = true;
             // The whole code clear of the tabs at the foot of a phone: it is what they take a screenshot of.
             root.scrollIntoView({ block: "start" });
           });
           form.on("success", function () { paid(setup.intent_id); });
           form.on("error", function (event) {
+            if (!current()) return;
+            clearTimeout(wait);
             var detail = event && event.detail;
             say((detail && detail.error && detail.error.message) || sorry);
             again();
           });
         })
-        .catch(function (e) { busy(false); say((e && e.message) || sorry); });
+        .catch(function (e) {
+          if (!current()) return;
+          clearTimeout(wait);
+          busy(false);
+          say((e && e.message) || sorry);
+        });
     });
   })();
 </script>

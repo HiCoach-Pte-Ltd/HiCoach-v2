@@ -94,7 +94,7 @@ module Coach
 
     test "the sentences the picker shows come with it" do
       result = options_for(:chloe_today, from: Date.new(2026, 12, 13))
-      assert_equal "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays at Sat 12 Dec, 11:00 am.", result[:pending_line]
+      assert_equal "Lisa gets the new time to accept. Until Lisa accepts, Chloe's lesson stays on Sat 12 Dec, 11:00 am.", result[:pending_line]
       sunday = result[:days].first
       assert_equal "Your Sunday hours: 7:00 am – 11:00 am", sunday[:hours_line]
       assert_equal [ [ "Send Sun 13 Dec, 7:00 am to Lisa", nil ], [ nil, "Priya Lim" ], [ "Send Sun 13 Dec, 9:00 am to Lisa", nil ], [ nil, "Alex Tan" ] ],
@@ -116,7 +116,7 @@ module Coach
     end
 
     test "a one-off lesson paid by its learner reads with the learner's first name" do
-      assert_equal "Priya gets the new time to accept. Until Priya accepts, the lesson stays at Sun 13 Dec, 8:00 am.",
+      assert_equal "Priya gets the new time to accept. Until Priya accepts, the lesson stays on Sun 13 Dec, 8:00 am.",
                    options_for(:priya_next_sunday)[:pending_line]
     end
 

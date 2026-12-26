@@ -10,6 +10,7 @@ module PackageLinks
   # Every sentence is written here; the view shows it as given.
   class Page
     AUTO_RENEW_LABEL = "Renew automatically".freeze
+    RENEWAL_OFF_LINE = "Packages don't renew automatically at the moment. This one won't, ticked or not.".freeze
     OWES_LINE = "#{Copy::OWES} Pay it before you buy a package.".freeze
     CARD_LINE = "Packages are paid by card. Nothing is taken when you add your card.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
@@ -195,17 +196,18 @@ module PackageLinks
     # asking: the page asks first and says what they have itself (have_line).
     def renews_too_line(asking: false)
       [ already_have_line || (Copy.package_left(left, now: @now) if have_some? && !asking),
-        ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again}" if renews_again) ].compact.join(" ").presence || in_place_line
+        ("With \"#{AUTO_RENEW_LABEL}\" on, #{renews_again.words}" if renews_again.words) ].compact.join(" ").presence || in_place_line
     end
 
     # "Renew automatically" starts ticked (Joshua, 11 Dec 2026), but not when their booked lessons use all of the package:
     # it would renew in the same minute, for money the button doesn't name (M241).
-    def auto_renew_starts_on? = renews_again.nil?
+    def auto_renew_starts_on? = offers_renewal? && renews_again.words.nil?
+
+    # Whether the box is there: not while staff have renewals off (RenewalSwitch).
+    def offers_renewal? = @offers_renewal ||= RenewalSwitch.on?
 
     private def renews_again
-      return @renews_again if defined?(@renews_again)
-
-      @renews_again = (Packages::RenewsAgain.words(@package, @user, now: @now) if @user && state == :open)
+      @renews_again ||= state == :open && offers_renewal? ? Packages::RenewsAgain.call(@package, @user, now: @now) : Packages::RenewsAgain::NOTHING
     end
 
     # Credit of this package they haven't booked or asked for: they are asked before they pay for another
@@ -268,6 +270,8 @@ module PackageLinks
 
     # "Paying with Visa ending 4242", beside the card page's "Change".
     def paying_with = "Paying with #{card.label}"
+    # Sent back with the press, so that no other card pays (Shown.check_card!).
+    def shown_card = card.label
 
     # Under "Renew automatically" (Packages::Renew, which buys nothing once the price has gone up or the credit lasts shorter). A promo code comes off this purchase only, so the hint
     # says what a renewal costs before the student pays.
@@ -318,6 +322,8 @@ module PackageLinks
     # sentences beside it. The page and the app send it back with the press, and a press whose figure is no
     # longer the price is refused, not charged at a price nobody was shown (Packages::Buy).
     def shown_cents = quote.due_cents
+    # The same of how long the credit lasts, which "Use it by" says, and of what renewing takes (Packages::Buy.shown).
+    def shown = Packages::Buy.shown(@package, renews_again)
 
     # Under the button.
     def payment_line
@@ -344,7 +350,7 @@ module PackageLinks
 
     # A renewal is charged to the saved card, however this purchase is paid.
     def paynow_renewal_line
-      return unless paynow?
+      return unless paynow? && offers_renewal?
 
       card ? "A renewal is charged to #{card.label}." : "Paid by PayNow, this package won't renew by itself: that needs a saved card."
     end
@@ -376,7 +382,8 @@ module PackageLinks
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants you to approve this payment. #{Copy.money(quote.due_cents)} is taken from your card once you have."
+      price = quote.code ? Copy.promo_price(quote.due_cents, quote.off_cents, quote.code.code) : Copy.money(quote.due_cents)
+      "Your bank wants you to approve this payment. #{price} is taken from your card once you have."
     end
 
     private
@@ -416,14 +423,29 @@ module PackageLinks
     def credit_line
       balance = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: purchase.sport_id, now: @now)
       kept = Copy.duration(kept_minutes) if kept_minutes.positive?
-      unless balance.none?
-        part = "#{Copy.duration(balance.expiring_minutes)} of it" if balance.expiring_minutes < balance.minutes
-        return [ "You now have #{Copy.duration(balance.minutes)} of #{sport_name.downcase} credit.",
-                 "#{part || 'It'} expires on #{Credits.expiry_day(balance.expires_on, @now)}.",
-                 ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ")
+      if balance.none?
+        kept_line = "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." if kept
+        return [ kept_line, gone_line ].compact.join(" ").presence || "All of its credit has been used."
       end
 
-      kept ? "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." : "All of its credit has been used."
+      part = "#{Copy.duration(balance.expiring_minutes)} of it" if balance.expiring_minutes < balance.minutes
+      [ "You now have #{Copy.duration(balance.minutes)} of #{sport_name.downcase} credit.",
+        "#{part || 'It'} expires on #{Credits.expiry_day(balance.expires_on, @now)}.",
+        ("Another #{kept} is kept for your coming lessons." if kept), gone_line ].compact.join(" ")
+    end
+
+    # Why credit of this purchase that no lesson used is gone: taken back by the bank (Packages::Chargeback), paid back
+    # because the coach was removed (Packages::PayBack; Payments says how far that is), or past its last day. Else nil.
+    def gone_line
+      batch = purchase.credit_batch or return
+      bank = purchase.card_disputes.select { Packages::Chargeback.taking?(_1) }.sum(&:credit_minutes)
+      back, left = batch.paid_back_minutes - bank, batch.left_minutes
+      [ ("Your #{Copy.duration(bank)} of unused credit can't be booked: your bank took back the payment for the package." if bank.positive?),
+        ("The #{Copy.duration(back)} you didn't use can't be booked any more." if back.positive?),
+        # Nothing goes back for a package a promo code made free.
+        ("What goes back to you for it is in Account, under Payments." if back.positive? && purchase.card_refunds.any?),
+        ("The #{Copy.duration(left)} you didn't use expired on #{Credits.expiry_day(batch.expires_on, @now)}." if left.positive? && batch.expires_on < Credits.today(@now))
+      ].compact.join(" ").presence
     end
 
     # The credit reserved for lessons still to come, booked or asked for.

@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/browser_history.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/find_words.dart';
 
 // "My coach didn't show up" (piece A10, 2): the lesson's tile opens the
 // report screen, and the lesson's take-back button takes a report back, on
@@ -203,7 +204,7 @@ void main() {
       'Yes, report it',
       'Back to the lesson',
     ]) {
-      expect(find.text(words), findsOneWidget, reason: words);
+      expect(find.words(words), findsOneWidget, reason: words);
     }
     await _tap(t, find.text('Back to the lesson'));
     expect(_path(app), Routes.studentLesson(_id));

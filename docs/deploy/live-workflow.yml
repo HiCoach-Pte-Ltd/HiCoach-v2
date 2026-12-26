@@ -225,6 +225,9 @@ jobs:
             --set-secrets "$SECRETS,REVIEW_COACH_PASSWORD=live-review-coach-password:latest,REVIEW_STUDENT_PASSWORD=live-review-student-password:latest" \
             --execute-now --wait --quiet
 
+      # --concurrency: how many requests Google gives one server at a time. An open chat is one of them for as long as it is open.
+      # 80 is Google's own number too, written here because 40 and 25 were tried: no faster, and 40 open chats shut everybody
+      # else out ("When a crowd comes" in docs/deploy/live.md).
       - name: The web server
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -233,7 +236,7 @@ jobs:
             --image "$IMAGE:$VERSION" --args=./bin/rails,server \
             --service-account "$RUN_ACCOUNT" --set-cloudsql-instances "$CLOUD_SQL" \
             --allow-unauthenticated --ingress internal-and-cloud-load-balancing \
-            --min-instances 1 --max-instances 4 --memory 1Gi --cpu 1 --timeout 3600 --cpu-throttling --cpu-boost \
+            --concurrency 80 --min-instances 1 --max-instances 4 --memory 1Gi --cpu 1 --timeout 3600 --cpu-throttling --cpu-boost \
             --set-env-vars "$SETTINGS" --set-secrets "$SECRETS" --quiet
           # After someone sent visitors to an older revision by hand, a release would otherwise get none.
           gcloud run services update-traffic "$WEB" --project "$PROJECT" --region "$REGION" --to-latest --quiet

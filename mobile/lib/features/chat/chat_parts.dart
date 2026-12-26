@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
@@ -562,7 +563,7 @@ class ChatCardView extends StatelessWidget {
                 ),
                 for (final line in card.lines)
                   HcWholeWords(
-                    line,
+                    SgFormat.wholeTimes(line),
                     style: HiCoachText.label.copyWith(color: c.grey),
                   ),
                 if (card.statusLine case final status?)
@@ -715,8 +716,11 @@ class ChatComposer extends StatelessWidget {
                   key: const ValueKey('chat-add'),
                   tooltip:
                       'Send a lesson, your booking page, a photo or a video',
-                  onPressed: add,
-                  icon: Icon(Symbols.add_circle_rounded, color: c.ink),
+                  onPressed: sending ? null : add,
+                  icon: Icon(
+                    Symbols.add_circle_rounded,
+                    color: sending ? c.grey : c.ink,
+                  ),
                 ),
               Expanded(
                 // The box's name for a screen reader once something is typed:

@@ -36,6 +36,7 @@ module Coach
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
     # On the page of a lesson paid with credit moved from the old app too (LessonDetails).
     MOVED_CREDIT = "Credit from the old app adds nothing to your wallet.".freeze
+    PAID_THERE = "A lesson paid for in the old app adds nothing to your wallet.".freeze
     MOVED_CREDIT_SAID_FOR = 30.days
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
     BANK_CHECK = "couldn't be paid: check your bank account".freeze
@@ -132,6 +133,8 @@ module Coach
       case withdrawal.status
       when "paid" then "Paid on #{Copy.past_day(withdrawal.paid_on, @now)}"
       when "sending" then "On its way to your #{sent_to(withdrawal)}"
+      when "used_up"
+        "Couldn't be paid. It isn't sent again: the #{Copy.money(withdrawal.reduced_cents)} covers #{withdrawal.reduced_for}"
       when "failed"
         return BANK_FAILED unless new_account?(withdrawal)
         return "Couldn't be paid. It is on hold while HiCoach checks it" if withdrawal.held?
@@ -148,10 +151,10 @@ module Coach
     private
 
     # What of the old app isn't here: for 30 days after the move, what they earned there; and a lesson they taught
-    # lately on its credit, as only package credit pays the coach (Credits::Settle).
+    # lately on its credit, as only package credit pays the coach (Credits::Settle), or that was paid for there.
     def moved_credit_line
       moved_on = @coach.moved_on
-      lines = [ (MoneyPage::OLD_APP_LINE if moved_on && @now.to_date < moved_on + MOVED_CREDIT_SAID_FOR), (MOVED_CREDIT if taught_on_moved_credit?) ]
+      lines = [ (MoneyPage::OLD_APP_LINE if moved_on && @now.to_date < moved_on + MOVED_CREDIT_SAID_FOR), (MOVED_CREDIT if taught_on_moved_credit?), (PAID_THERE if taught_paid_there?) ]
       lines.compact.join(" ").presence
     end
 
@@ -159,6 +162,10 @@ module Coach
       CreditUse.where(status: "used").joins(:credit_batch, :lesson)
                .exists?(credit_batches: { source: "moved" },
                         lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
+    end
+
+    def taught_paid_there?
+      Lesson.paid_there_taught_here.exists?(coach_profile_id: @coach.id, status: "completed", reserved_credit_minutes: 0, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now)
     end
 
     # Pending until HiCoach decides, so with no day to name.
@@ -315,14 +322,14 @@ module Coach
       !account.nil? && !last.nil? && account.recipient_id != last.recipient_id
     end
 
-    # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
-    def listed_withdrawals = @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc)
+    # One that failed and that a payment which went back then used up is among them, with nothing left (S$0) and what took it.
+    def listed_withdrawals = @coach.withdrawals.order(requested_at: :desc, id: :desc)
 
     def withdrawal_row(withdrawal)
       { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
         requested_at: withdrawal.requested_at.in_time_zone.iso8601,
         paid_on: (withdrawal.to_send? ? withdrawal.pay_on(account) : withdrawal.paid_on).iso8601,
-        line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
+        line: "#{standing(withdrawal)}#{reduced(withdrawal) unless withdrawal.used_up?}#{twice(withdrawal)}" }
     end
 
     # ", less S$80 for a payment a student gets back" for a withdrawal a chargeback or a refund came off.

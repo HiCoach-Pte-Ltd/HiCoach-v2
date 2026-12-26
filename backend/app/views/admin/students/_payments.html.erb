@@ -12,7 +12,7 @@
       <tbody>
         <% shown.each do |row| %>
           <tr>
-            <td><%= sg_time(row.at) %></td>
+            <td class="admin-when"><%= sg_time(row.at) %></td>
             <td class="admin-words"><%= render "admin/students/payment_for", record: row.record %></td>
             <td><%= Copy.money(row.cents) %></td>
             <td class="admin-words"><%= row.what %>

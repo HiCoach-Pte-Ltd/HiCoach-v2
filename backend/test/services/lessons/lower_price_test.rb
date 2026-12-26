@@ -72,7 +72,7 @@ class LessonsLowerPriceTest < ActiveSupport::TestCase
     lower(6000)
     notice = notices.sole
     assert_equal sarah, notice.user
-    assert_equal [ "Your lesson costs less",
+    assert_equal [ "Lesson on Tue 15 Dec costs less",
                    "Daniel lowered the price of your lesson on Tue 15 Dec, 10:00 am from S$80 to S$60. S$60 is charged to your card when it ends." ],
                  [ notice.title, notice.body ]
   end

@@ -20,7 +20,7 @@ module Push
         else "#{whose.upcase_first} lesson on #{day} is cancelled"
         end
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
-        more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
+        more = [ ("The #{later == 1 ? 'later lesson is' : "#{later} later lessons are"} cancelled too." if later.positive?),
                  (credit_gone(cancelled_together - [ @lesson ]) if later.positive?),
                  *(cancelled_together - [ @lesson ]).select(&:old_app_money_back?)
                                                     .map { Copy.old_app_money_back("#{whose.upcase_first} lesson on #{Copy.day(_1.starts_at)}") },
@@ -56,7 +56,9 @@ module Push
         end
         body = "HiCoach cancelled #{what} #{when_line}. Nothing is charged."
         body = Payments::TakenEarly.in_place(body, @data["line"]) if @data["line"]
-        gone = credit_gone(weekly ? switched_off_with : [ @lesson ].compact) unless coach?
+        off = weekly ? switched_off_with : [ @lesson ].compact
+        off.each { body = Payments::TakenEarly.checked(body, _1) }
+        gone = credit_gone(off) unless coach?
         [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", [ body, gone ].compact.join(" "), address ]
       end
 
@@ -64,7 +66,7 @@ module Push
       def credit_gone(lessons) = Credits.gone_line(lessons, now: Time.current)
 
       def switched_off_with
-        series&.lessons.to_a.select { _1.payer_id == user.id && _1.cancellation&.reason == SwitchedOff::REASON }
+        series&.lessons.to_a.select { (coach? || _1.payer_id == user.id) && _1.cancellation&.reason == SwitchedOff::REASON }
       end
 
       # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late
@@ -80,6 +82,7 @@ module Push
         money = if all_later then all_later_money
         elsif Array(@data["lessons"]).any? { _1["charged"] } then late_and_paid([ @lesson ])
         elsif @lesson.old_app_money_back? then Copy.old_app_money_back_to(payer)
+        elsif Payments::TakenEarly.unsure?(@lesson) then CardPayment::STILL_CHECKING
         else "#{payer} isn't charged."
         end
         [ all_later ? "Lessons cancelled" : "Lesson cancelled", "#{who} cancelled #{what}. #{money}", "/lessons/#{@lesson.id}" ]
@@ -93,7 +96,13 @@ module Push
         others = lessons.size - charged - back.size
         [ (late_and_paid(cancelled_together.select { _1.cancellation.charged? }) if charged.positive?),
           (Copy.old_app_money_back_for(payer, back) if back.any?),
-          (if charged.zero? && others.positive? then back.any? ? "#{Copy.others_not_charged(payer, others)}." : "#{payer} isn't charged." end) ].compact.join(" ")
+          (not_charged_words(back, others) if charged.zero? && others.positive?) ].compact.join(" ")
+      end
+
+      def not_charged_words(back, others)
+        return CardPayment::STILL_CHECKING if cancelled_together.any? { Payments::TakenEarly.unsure?(_1) }
+
+        back.any? ? "#{Copy.others_not_charged(payer, others)}." : "#{payer} isn't charged."
       end
 
       # "Counts as Lisa's late cancellation. You're paid for it once Lisa's payment goes through.": what it means for
@@ -141,7 +150,7 @@ module Push
       end
 
       # The coach reported that weather stopped play: the lesson page's "Weather stopped play at 9:20 am: 30
-      # min played. 30 min of credit comes back for booked or new lessons with Daniel."
+      # min played. S$80 is charged to your card when the lesson ends. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
         waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
@@ -149,6 +158,7 @@ module Push
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
+            Student::LessonPage.new(@lesson, user, now: Time.current).stopped_charge,
             ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?),
             ("#{Copy.credits(waiting).upcase_first} comes#{' too' if back.positive?}#{Credits::AfterPayment.once_paid(@lesson, now: Time.current)}." if waiting.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
@@ -163,7 +173,7 @@ module Push
         else "#{coach_first} didn't answer the weather report for #{lesson} in time, so it is accepted."
         end
         page = Student::LessonPage.new(@lesson, user, now: Time.current)
-        [ "Weather report accepted", [ said, page.weather_line || page.intro ].compact.join(" "), "/my/lessons/#{@lesson.id}" ]
+        [ "Weather report accepted", [ said, page.weather_line(charge: true) || page.intro ].compact.join(" "), "/my/lessons/#{@lesson.id}" ]
       end
 
       def weather_report_declined
@@ -287,7 +297,14 @@ module Push
 
       # A refund that failed: of a lesson or a place in a class HiCoach decided about, or of a month of a weekly class
       # (Classes) or a package (Money).
+      # Whoever paid has nothing to do then, and reads so (staff find it on Disagreements). Not where the line says already
+      # what comes of the money: the bank has it, or HiCoach checks first.
       def refund_failed
+        title, said, screen = refund_not_sent
+        [ title, (said.include?("couldn't be sent back") ? "#{said} HiCoach sorts that out." : said), screen ] if said
+      end
+
+      def refund_not_sent
         about = @lesson || class_place
         return decided_refund_failed(about) if about
 
@@ -356,7 +373,7 @@ module Push
                  new_distance_charge,
                  ("Skipped: #{skipped.join(', ')}." if skipped.any?),
                  ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
-        [ "Lesson changed by HiCoach", line, lesson_screen ]
+        [ "Lesson on #{Copy.day(was)} changed", line, lesson_screen ]
       end
 
       # Another length costs something else: whoever pays reads how, of this lesson. "S$160 is charged to your card when it ends."
@@ -386,7 +403,7 @@ module Push
         else
           "#{coach} #{@data['was_location_name'] ? 'changed' : 'set'} the place of #{which}: #{count > 1 ? 'they are' : 'it is'} now at #{changed_place}."
         end
-        [ "Lesson place changed", line, "/my/lessons/#{@lesson.id}" ]
+        [ "Place changed #{count > 1 ? 'from' : 'for'} #{Copy.day(at('starts_at'))}", line, "/my/lessons/#{@lesson.id}" ]
       end
 
       # " and 2 later lessons", for a notice about more than one; else nil.

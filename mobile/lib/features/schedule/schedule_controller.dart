@@ -219,7 +219,13 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       }
       return AnswerResult.done(said);
     } on ApiError catch (e) {
-      if (ref.mounted) ref.invalidateSelf();
+      if (ref.mounted) {
+        ref
+          ..invalidateSelf()
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
+          ..invalidate(lessonDetailsProvider(lessonId));
+      }
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
@@ -252,7 +258,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           : await sendLateCancelChoice(
               api,
               classId: classId,
-              placeId: request.id,
+              cancel: request.groupClass!.cancel!,
               counts: yes,
             );
       if (ref.mounted) {
@@ -272,7 +278,13 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         report != null ? classNoShowSaid(report.kind, agree: yes) : 'Saved.',
       );
     } on ApiError catch (e) {
-      if (ref.mounted) ref.invalidateSelf();
+      if (ref.mounted) {
+        ref
+          ..invalidateSelf()
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
+          ..invalidate(groupClassProvider(classId));
+      }
       return AnswerResult.failed(e.message);
     }
   }

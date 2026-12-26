@@ -402,6 +402,22 @@ void main() {
     expect(find.text('James Wu, Sarah Koh and 2 more'), findsOneWidget);
   });
 
+  testPhone("a parent's request names the child it is for", (t) async {
+    final requests =
+        deepCopy(readExample('coach_requests')) as Map<String, dynamic>;
+    final first = (requests['requests'] as List<Object?>).first as Map;
+    (first['lesson'] as Map)
+      ..['learner_name'] = 'Chloe'
+      ..['payer_name'] = 'Lisa Moh';
+    requests['requests'] = [first];
+    await appWith(home(), requests: requests).pump(t);
+    final row = find.byKey(const ValueKey('home-requests-row'));
+    expect(
+      find.descendant(of: row, matching: find.text('Chloe')),
+      findsOneWidget,
+    );
+  });
+
   testPhone('one request says who is waiting', (t) async {
     final requests =
         deepCopy(readExample('coach_requests')) as Map<String, dynamic>;
@@ -682,8 +698,8 @@ void main() {
     const line = 'S\$228.36 couldn\'t be paid: check your bank account.';
     await appWith(
       home({
-        'money.wallet_cents': 0,
-        'money.can_withdraw': false,
+        // Other money could be withdrawn, but to the same account.
+        'money.can_withdraw': true,
         'money.failed_line': line,
       }),
     ).pump(t);
@@ -694,6 +710,16 @@ void main() {
     await t.tap(check);
     await t.pumpAndSettle();
     expect(find.text('Balance'), findsOneWidget); // the Wallet tab
+  });
+
+  testPhone('with large text, Withdraw starts where its line does', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await appWith(home()).pump(t);
+    expect(
+      t.getTopLeft(find.text('Withdraw')).dx,
+      t.getTopLeft(find.textContaining('Withdraw by')).dx,
+    );
   });
 
   testPhone('the Invite pill has a 44px tap target', (t) async {
@@ -1358,6 +1384,14 @@ void main() {
       expect(find.text('Skip'), findsOneWidget);
     });
 
+    testPhone('See all steps stands in line with the card\'s title', (t) async {
+      await appWith(dayOne()).pump(t);
+      expect(
+        t.getTopLeft(find.text('See all steps')).dx,
+        t.getTopLeft(find.text('Get set up')).dx,
+      );
+    });
+
     testPhone('a skipped step is not offered again; See all steps has it', (
       t,
     ) async {
@@ -1408,8 +1442,8 @@ void main() {
       expect(find.text('Photo and showcase video'), findsOneWidget);
     });
 
-    testPhone('with hours but no rate, Today asks for the rate: students '
-        "can't book yet", (t) async {
+    testPhone('with hours but no rate, Home asks for the rate once: Today '
+        'asks only after Skip in the set-up', (t) async {
       final summary = dayOne();
       summary['setup'] = {
         ...summary['setup'] as Map<String, dynamic>,
@@ -1421,7 +1455,17 @@ void main() {
         },
       };
       await appWith(summary).pump(t);
+      expect(find.text('Rate and packages'), findsOneWidget);
+      expect(find.text('Set your rate so students can book'), findsNothing);
+      expect(find.text('Today'), findsNothing);
+      expect(find.text('Fill your week'), findsNothing);
+      await t.tap(find.text('Rate and packages'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Rate and packages'), findsNothing);
       expect(find.text('Set your rate so students can book'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
       expect(find.text('Fill your week'), findsNothing);
       await t.tap(find.text('Set your rate'));
       await t.pumpAndSettle();

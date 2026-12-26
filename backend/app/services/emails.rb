@@ -33,7 +33,7 @@ module Emails
   def self.watched
     yield
   rescue LOGIN_REFUSED => e
-    Outage.failed("email_login", e, what_it_means: "No email goes out: Amazon refuses HiCoach's mail password. Emails wait about 11 hours for the right one; " \
+    Outage.failed("email_login", e, what_it_means: "No email goes out: Amazon refuses HiCoach's mail password. Emails wait about a day for the right one; " \
                                                    "a code for a password has to be asked for again")
     raise
   rescue *UNREACHABLE => e

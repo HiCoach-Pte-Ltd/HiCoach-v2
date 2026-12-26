@@ -100,16 +100,17 @@ module PromoCodes
         assert late.cancellation.charged?
         assert_equal [ [ "promo_code", 7612 ] ], earnings(late)
 
+        # Before the weather below gives Sarah an hour of credit, which would pay for this one.
+        free = lesson(promo_code: all, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
+        Cancellation.create!(lesson: free, reason: "student", inside_window: false, cancelled_by: sarah, cancelled_at: booked_at)
+        free.update!(status: "cancelled")
+        assert_empty earnings(free)
+
         # Weather is charged as a late cancellation is, and the student gets the hour back as credit (rule 11).
         rained = lesson(promo_code: all, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"))
         Cancellation.create!(lesson: rained, reason: "weather", inside_window: true, cancelled_by: daniel.user, cancelled_at: booked_at)
         rained.update!(status: "cancelled")
         assert_equal [ [ "promo_code", 7612 ] ], earnings(rained)
-
-        free = lesson(promo_code: all, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
-        Cancellation.create!(lesson: free, reason: "student", inside_window: false, cancelled_by: sarah, cancelled_at: booked_at)
-        free.update!(status: "cancelled")
-        assert_empty earnings(free)
       end
     end
 

@@ -271,6 +271,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
   }
 
   Future<void> _pick(PlaceSuggestion suggestion) async {
+    if (_picking) return; // Enter twice, before the row turns off
     _timer?.cancel();
     setState(() {
       _picking = true;
@@ -350,69 +351,80 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space8,
         children: [
+          // The list is part of the box: Tab goes from the box into it, and it
+          // stays while a place in it has the focus. Out of the screen reader's
+          // tree: with the list inside, it made the box a new one there at the
+          // first letter, and a browser then lost what was typed.
           Focus(
             canRequestFocus: false,
             skipTraversal: true,
+            includeSemantics: false,
             onFocusChange: (focused) {
               setState(() => _focused = focused);
               if (focused) _loadRecent();
             },
-            child: HcTextField(
-              label: widget.label,
-              controller: _place.text,
-              enabled: widget.enabled,
-              maxLength: 120,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: _typed,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space8,
+              children: [
+                HcTextField(
+                  label: widget.label,
+                  controller: _place.text,
+                  enabled: widget.enabled,
+                  maxLength: 120,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: _typed,
+                ),
+                if (picked)
+                  _Picked(address: _place.address)
+                else if (_suggestions.isNotEmpty)
+                  _Choices(
+                    heading: 'Pick the place',
+                    credit: _credit,
+                    busy: _picking,
+                    rows: [
+                      for (final (i, s) in _suggestions.indexed)
+                        _ChoiceRow(
+                          key: Key('place-suggestion-$i'),
+                          icon: Symbols.location_on_rounded,
+                          name: s.name,
+                          address: s.address,
+                          onTap: _picking ? null : () => _pick(s),
+                        ),
+                    ],
+                  )
+                else if (showRecent)
+                  _Choices(
+                    heading: 'Your last places',
+                    credit: null,
+                    busy: false,
+                    rows: [
+                      for (final (i, r) in _recent.indexed)
+                        _ChoiceRow(
+                          key: Key('place-recent-$i'),
+                          icon: Symbols.history_rounded,
+                          name: r.name,
+                          address: r.address,
+                          onTap: () => _pickRecent(r),
+                        ),
+                    ],
+                  )
+                else if (_nothingFor != null && _nothingFor == typed)
+                  Text(
+                    'No place found for that. Check the spelling, or try the postal '
+                    'code.',
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
+                if (_note != null)
+                  Text(
+                    _note!,
+                    style: HiCoachText.caption.copyWith(
+                      color: _searchDown ? c.ink2 : c.danger,
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (picked)
-            _Picked(address: _place.address)
-          else if (_suggestions.isNotEmpty)
-            _Choices(
-              heading: 'Pick the place',
-              credit: _credit,
-              busy: _picking,
-              rows: [
-                for (final (i, s) in _suggestions.indexed)
-                  _ChoiceRow(
-                    key: Key('place-suggestion-$i'),
-                    icon: Symbols.location_on_rounded,
-                    name: s.name,
-                    address: s.address,
-                    onTap: _picking ? null : () => _pick(s),
-                  ),
-              ],
-            )
-          else if (showRecent)
-            _Choices(
-              heading: 'Your last places',
-              credit: null,
-              busy: false,
-              rows: [
-                for (final (i, r) in _recent.indexed)
-                  _ChoiceRow(
-                    key: Key('place-recent-$i'),
-                    icon: Symbols.history_rounded,
-                    name: r.name,
-                    address: r.address,
-                    onTap: () => _pickRecent(r),
-                  ),
-              ],
-            )
-          else if (_nothingFor != null && _nothingFor == typed)
-            Text(
-              'No place found for that. Check the spelling, or try the postal '
-              'code.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
-          if (_note != null)
-            Text(
-              _note!,
-              style: HiCoachText.caption.copyWith(
-                color: _searchDown ? c.ink2 : c.danger,
-              ),
-            ),
           if (widget.withDetail)
             HcTextField(
               label: 'Court or meeting point (optional)',

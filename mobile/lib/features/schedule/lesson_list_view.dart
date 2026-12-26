@@ -116,7 +116,12 @@ class LessonListView extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space8),
             child: state.loadingMore
-                ? Center(child: CircularProgressIndicator(color: c.emerald700))
+                ? Center(
+                    child: CircularProgressIndicator(
+                      color: c.emerald700,
+                      semanticsLabel: 'Loading',
+                    ),
+                  )
                 : OutlinedButton(
                     onPressed: onMore,
                     child: Text(

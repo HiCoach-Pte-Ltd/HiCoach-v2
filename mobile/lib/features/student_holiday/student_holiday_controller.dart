@@ -64,6 +64,9 @@ class StudentHolidayDraft {
 
   bool get datesPicked => from != null && to != null;
 
+  /// What a review is about: which holiday, whose, and the dates.
+  Object get asks => (mode, learnerId, holidayId, from, to);
+
   StudentHolidayDraft copyWith({
     DateTime? from,
     DateTime? to,
@@ -188,13 +191,13 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ),
       };
       final review = _parse(json);
-      // Dates picked since are a newer review's to show.
-      if (state?.from == draft.from && state?.to == draft.to) {
+      // Dates picked since, or another holiday, are a newer review's to show.
+      if (state?.asks == draft.asks) {
         state = state!.copyWith(review: AsyncData(review));
       }
       return review;
     } on ApiError catch (e, s) {
-      if (state?.from == draft.from && state?.to == draft.to) {
+      if (state?.asks == draft.asks) {
         state = state!.copyWith(review: AsyncError(e, s));
       }
       rethrow;
@@ -218,11 +221,17 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
         ? {'starts_on': isoDate(draft.from!), 'ends_on': isoDate(draft.to!)}
         : <String, String>{};
     final path = '/api/v1/coach/student_holidays/${draft.holidayId}';
-    final seen = draft.review?.value?.seen ?? const <String, String>{};
+    final review = draft.review?.value;
+    final seen = {...?review?.seen, 'shown': ?review?.shown};
     final json = switch (draft.mode) {
       StudentHolidayMode.set => await api.post(
         '/api/v1/coach/student_holidays',
-        body: {'learner_id': draft.learnerId, ...dates, 'waive': draft.waive},
+        body: {
+          'learner_id': draft.learnerId,
+          ...dates,
+          'waive': draft.waive,
+          ...seen,
+        },
       ),
       StudentHolidayMode.change => await api.patch(
         path,

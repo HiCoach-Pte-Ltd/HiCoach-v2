@@ -2,7 +2,7 @@ module Api
   module V1
     module Coach
       # The coach skips future weeks of a series: dates, a list of the weeks' usual dates, or date for
-      # one. Another coach's series, or an id that is no series, is not found.
+      # one, with what was shown for each. Another coach's series, or an id that is no series, is not found.
       class SkippedWeeksController < CoachController
         def create
           series = RecurringSeries.find_by(id: params[:series_id], coach_profile: coach_profile)
@@ -10,7 +10,7 @@ module Api
 
           skipped = nil
           answer = once(done: -> { skipped = sent_again.skipped_weeks(series, dates) }) do
-            ::Coach::SeriesWeekSkip.new(coach_profile, series, dates: dates, now: Time.current).call
+            ::Coach::SeriesWeekSkip.new(coach_profile, series, dates: dates, shown: shown, now: Time.current).call
           end
           render json: answer || skipped, status: :created
         rescue ::Requests::Refused => e
@@ -18,6 +18,11 @@ module Api
         end
 
         private
+
+        # Each date's "shown", in the order of dates; nil from an older app.
+        def shown
+          params[:shown] if params[:shown].is_a?(Array) && params[:shown].all?(String)
+        end
 
         def dates
           return params.require(:date) unless params.key?(:dates)

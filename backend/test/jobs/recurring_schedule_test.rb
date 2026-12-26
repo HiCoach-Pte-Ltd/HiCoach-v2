@@ -2,7 +2,7 @@ require "test_helper"
 require "fugit"
 
 # The timer that starts the jobs (Solid Queue's scheduler) takes one database connection for each
-# job due in the same minute, from the 5 it has (max_connections in config/database.yml). On the
+# job due in the same minute (max_connections in config/database.yml). With the 5 it had then, on the
 # test site up to 9 were due together; a job that waited more than 5 seconds for a connection lost
 # that run (292 times from 9 to 10 Dec 2026). So config/recurring.yml keeps the jobs apart.
 class RecurringScheduleTest < ActiveSupport::TestCase

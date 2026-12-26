@@ -177,6 +177,23 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the place changed since the page was opened: nothing is booked, and the page says so with the new place" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+      get path
+      shown = -> { css_select("#link-confirm input[name=shown]").first["value"] }
+      old = shown.call
+      @link.lesson.update!(location_name: "Bishan Sports Hall")
+      post "#{path}/confirm", params: { shown: old }
+      follow_redirect!
+      assert_select ".web-error", text: "The place or who books the court has changed, so this lesson isn't booked yet. Check it and press again."
+      assert_includes response.body, "Bishan Sports Hall"
+      assert_equal "waiting_for_student", @link.lesson.reload.status
+      post "#{path}/confirm", params: { shown: shown.call }
+      assert_equal "confirmed", @link.lesson.reload.status
+    end
+  end
+
   test "someone with a lesson that isn't paid for can't confirm until it is paid" do
     give_card(users(:lisa))
     old = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed",
@@ -736,12 +753,15 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     weekly_link
     at_sample_time do
       sign_in_lisa
+      get path
+      assert_not_includes response.body, "Times are Singapore time." # Said beside "When".
       post "#{path}/confirm"
       second = @link.recurring_series.lessons.order(:starts_at).second
       post "/home/lessons/#{second.id}/cancel", params: { scope: "all_later" }
       get path
       assert_select "h1", text: "This weekly lesson has ended"
       assert_includes response.body, "Still booked: Wed 16 Dec, 8:00 am."
+      assert_select "p[hidden]", text: "Times are Singapore time.", count: 1
       assert_not_includes response.body, "Daniel cancelled this lesson"
       assert_select "a.web-button[href=?]", "/lessons"
 
@@ -855,7 +875,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   # remember a lesson on either phone, so Google Play's link names nobody. Android always opens a lesson link in the
   # browser, so only iPhones are told to tap it again.
   test "the page offers the app, and tells iPhones to tap the link again once it is installed" do
-    at_sample_time { get path }
+    at_sample_time { get path, headers: { "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile" } }
     assert_select "section.web-app-offer" do
       assert_select "a[href=?]", "https://apps.apple.com/sg/app/hicoach/id6743620828", text: "App Store"
       assert_select "a[href=?]", "https://play.google.com/store/apps/details?id=com.app.hiCoach", text: "Google Play"

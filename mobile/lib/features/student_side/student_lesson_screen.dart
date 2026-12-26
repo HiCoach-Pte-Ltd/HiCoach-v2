@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
@@ -226,7 +227,10 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   onTap: _approve,
                 ),
               for (final line in lesson.lines)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                Text(
+                  SgFormat.wholeTimes(line),
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
               if (lesson.otherTimes case (:final label, :final address)?)
                 FilledButton(
                   onPressed: () => context.push(address),
@@ -275,10 +279,10 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   request,
                   sending: _sending,
                   refusal: refusalAt(_At.coachRequest),
-                  onAccept: (startsAt) => _send(
+                  onAccept: (startsAt, shown) => _send(
                     'requests/${request.id}/accept',
                     _At.coachRequest,
-                    body: {'starts_at': startsAt},
+                    body: {'starts_at': startsAt, 'shown': ?shown},
                     button: startsAt,
                   ),
                   onDecline: () => _send(
@@ -370,7 +374,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                     OutlinedButton(
                       onPressed: _sending != null
                           ? null
-                          : () => _send('take_back', _At.takeBack),
+                          : () => _send(
+                              'take_back',
+                              _At.takeBack,
+                              body: {'shown': ?lesson.takeBackShown},
+                            ),
                       child: _words(label, sending: _sending == 'take_back'),
                     ),
                     ?refusalAt(_At.takeBack),
@@ -461,7 +469,7 @@ class _CoachRequestBox extends StatelessWidget {
   /// page's buttons. Null when nothing is.
   final String? sending;
   final Widget? refusal;
-  final ValueChanged<String> onAccept;
+  final void Function(String startsAt, String? shown) onAccept;
   final VoidCallback onDecline;
 
   @override
@@ -471,7 +479,9 @@ class _CoachRequestBox extends StatelessWidget {
       for (final choice in request.choices)
         if (choice.free)
           FilledButton(
-            onPressed: sending != null ? null : () => onAccept(choice.startsAt),
+            onPressed: sending != null
+                ? null
+                : () => onAccept(choice.startsAt, choice.shown),
             child: _words(choice.label, sending: sending == choice.startsAt),
           ),
     ];
@@ -664,7 +674,7 @@ class StudentPageBand extends StatelessWidget {
               liveRegion: told,
               child: HcPageName(
                 child: HcWholeWords(
-                  heading,
+                  SgFormat.wholeTimes(heading),
                   style: HiCoachText.title1.copyWith(color: c.paper),
                 ),
               ),
@@ -673,7 +683,7 @@ class StudentPageBand extends StatelessWidget {
           if (about case final about?) ...[
             const SizedBox(height: HiCoachShape.space4),
             Text(
-              about,
+              SgFormat.wholeTimes(about),
               style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
             ),
           ],
@@ -722,7 +732,10 @@ class _Alert extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
-            Text(text, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            Text(
+              SgFormat.wholeTimes(text),
+              style: HiCoachText.label.copyWith(color: c.amberDeep),
+            ),
             if (button != null)
               primary
                   ? FilledButton(onPressed: () => onTap(button), child: label)
@@ -787,7 +800,12 @@ class StudentFact extends ConsumerWidget {
                     Row(
                       children: [
                         if (url != null) pin,
-                        Expanded(child: Text(fact.value, style: words)),
+                        Expanded(
+                          child: Text(
+                            SgFormat.wholeTimes(fact.value),
+                            style: words,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -809,7 +827,7 @@ class StudentFact extends ConsumerWidget {
                                 alignment: PlaceholderAlignment.middle,
                                 child: pin,
                               ),
-                            TextSpan(text: fact.value),
+                            TextSpan(text: SgFormat.wholeTimes(fact.value)),
                           ],
                         ),
                         textAlign: TextAlign.end,

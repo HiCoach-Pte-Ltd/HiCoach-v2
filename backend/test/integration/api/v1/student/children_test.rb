@@ -80,6 +80,30 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
                    "full_line" => nil, "invite" => nil }, screen_child("Chloe"))
   end
 
+  test "a parent from the old app reads why lessons to come are in their own name, until none is left" do
+    intro = -> { get(CHILDREN, headers: auth(:lisa)) && body["intro"] }
+    plain = "Add each child you book lessons for. A coach sees the child's name and the age they reach this year."
+    moved = "#{plain} Lessons moved from the old HiCoach app stay in your name, also when they're for a child."
+    came = ->(table, id) { V1Import.create!(v1_table: table, v1_id: SecureRandom.uuid, v2_table: table, v2_id: id) }
+    own = Learner.create!(user: lisa, name: "Lisa Moh")
+    lesson = lessons(:chloe_jan_2).tap { _1.update_columns(learner_id: own.id, recurring_series_id: nil, starts_at: 9.days.from_now, ends_at: 9.days.from_now + 1.hour) }
+    assert_equal plain, intro.call, "booked here"
+
+    came.("lessons", lesson.id)
+    assert_equal moved, intro.call
+    lesson.update_columns(learner_id: chloe.id)
+    assert_equal plain, intro.call, "a child's own"
+    lesson.update_columns(learner_id: own.id, starts_at: 2.hours.ago, ends_at: 1.hour.ago)
+    assert_equal plain, intro.call, "over"
+
+    # A week v2 made of a weekly lesson that came over.
+    series = recurring_series(:chloe_saturdays)
+    Lesson.where(id: lesson.id).update_all(recurring_series_id: series.id, starts_at: 20.days.from_now, ends_at: 20.days.from_now + 1.hour)
+    V1Import.where(v2_id: lesson.id).delete_all
+    came.("recurring_series", series.id)
+    assert_equal moved, intro.call
+  end
+
   test "the example: Tom joined as Chloe's parent, and Ethan has a link open" do
     tom_joins
     ethan = Children.add(lisa, name: "Ethan", birth_year: 2019, now: Time.current)

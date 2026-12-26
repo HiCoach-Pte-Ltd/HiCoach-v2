@@ -51,10 +51,13 @@
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
         <p class="admin-note"><%= why %></p>
-      <% elsif (late = Admin::CoachRemovals.too_late_note(refund)) %>
+      <% elsif (late = Admin::CoachRemovals.too_late_note(refund, now: @now)) %>
         <p class="admin-note"><%= late %></p>
       <% elsif refund.due_after_bank? %>
         <p class="admin-note"><strong>The bank has finished, and the <%= Copy.money(refund.amount_cents) %> is still <%= Copy.first_name(refund.paid.payer.name) %>'s. Send it now.</strong></p>
+      <% end %>
+      <% if (from = Payments::SendRefund.settle_from(refund, now: @now)) && !late && Payments::Chargeback.can_settle?(refund) %>
+        <p class="admin-note">Don't pay <%= Copy.first_name(refund.paid.payer.name) %> another way before <%= Copy.time(from) %>: until then this refund may still have gone through.</p>
       <% end %>
       <% if !why && @approver && (month || purchase || left || place || subject.disagreement) %>
         <% payer = refund.paid.payer %>
@@ -64,10 +67,10 @@
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        elsif place then place_refund_again_admin_disagreements_path(refund.id)
                                        elsif left then refund_again_admin_left_over_payment_path(left)
-                                       else refund_again_admin_disagreement_path(subject.disagreement)
+                                       else refund_again_admin_disagreement_path(subject.disagreement, refund_id: refund.id)
                                        end, class: "admin-button", form: { data: { ask: ask } } %>
       <% end %>
-      <% if @approver && Payments::Chargeback.can_settle?(refund) %>
+      <% if @approver && !from && Payments::Chargeback.can_settle?(refund) %>
         <details>
           <summary>Settled another way?</summary>
           <% name = refund.paid.payer.name %>
@@ -224,7 +227,7 @@
               <details<%= " open" if typed.present? %>>
                 <summary>Too much went back?</summary>
                 <%= form_with url: make_up_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? This is final. The student keeps what went back." } do %>
+                              data: { ask: "Pay S${amount} of HiCoach's money into #{lesson.coach_profile.user.name}'s wallet? #{'They are told. ' unless Identity::Access.refused?(lesson.coach_profile.user)}This is final. The student keeps what went back." } do %>
                   <label class="admin-field">
                     <span class="admin-label">How much too much, in S$? <%= Copy.money(off) %> came off the coach's wallet.</span>
                     <input name="amount" value="<%= typed[:amount] %>" inputmode="decimal" required>

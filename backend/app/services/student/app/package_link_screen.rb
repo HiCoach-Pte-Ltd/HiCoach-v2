@@ -51,18 +51,27 @@ module Student
 
       def open? = @page.state == :open
 
-      # api_path: POST it with {auto_renew, promo_code, shown_cents, latest_purchase}; nil while blocked says what comes first.
+      # api_path: POST it with {auto_renew, promo_code, shown_cents, shown, latest_purchase}; nil while blocked says what comes first.
       # shown_cents is the price the button and the lines here were written with, in cents: the app sends it back
-      # as it got it, and a press whose figure is no longer the price is refused. paying_with and card_url (its
+      # as it got it, and a press whose figure is no longer the price is refused. shown is the same for how long
+      # the credit lasts, and shown_card for the card. It, paying_with and card_url (its
       # "Change") only while the saved card pays something.
       def buy
         blocked = self.blocked
         card = @page.charges? && !blocked
-        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents, latest_purchase: @page.latest_purchase,
-          auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint(told: PackageLinks::Page::TOLD_IN_APP), checked: @page.auto_renew_starts_on? },
+        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents, shown: @page.shown, latest_purchase: @page.latest_purchase,
+          auto_renew: auto_renew,
           promo: (promo unless blocked),
-          payment_line: [ *([ @page.bought_lately_line, @page.renews_too_line ] unless blocked), @page.payment_line ].compact.join(" "), paying_with: (@page.paying_with if card), card_url: (card_url if card),
+          payment_line: [ *([ @page.bought_lately_line, @page.renews_too_line ] unless blocked), @page.payment_line ].compact.join(" "), paying_with: (@page.paying_with if card), shown_card: (@page.shown_card if card), card_url: (card_url if card),
           button: @page.buy_button }
+      end
+
+      # offered: false while staff have renewals off (RenewalSwitch): the app shows no box. An app from before it was sent
+      # still shows one, so it starts unticked and says why ticking it changes nothing.
+      def auto_renew
+        offered = @page.offers_renewal?
+        { label: PackageLinks::Page::AUTO_RENEW_LABEL, checked: @page.auto_renew_starts_on?, offered: offered,
+          hint: offered ? @page.auto_renew_hint(told: PackageLinks::Page::TOLD_IN_APP) : PackageLinks::Page::RENEWAL_OFF_LINE }
       end
 
       # The "Promo code" row, in hicoach.app's words; nil unless a code can be typed here. The screen is read

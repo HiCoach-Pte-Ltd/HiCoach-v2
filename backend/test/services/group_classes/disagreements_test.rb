@@ -851,6 +851,9 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
                    [ entry.amount_cents, entry.group_class_place, entry.lesson, Coach::Wallet.new(coach, now: now).title(entry) ]
       assert_equal [ 5000 ], CardRefund.pluck(:amount_cents)
       assert_equal "S$25 was paid to Daniel for this already.", refused { make_up("25") }
+      notice = Notification.where(kind: "lesson_paid_later").sole
+      assert_equal [ coach.user, "HiCoach has paid you" ], [ notice.user, notice.title ]
+      assert_match(/\AToo much was given back for Chloe's place in .+ on .+\. HiCoach has paid you S\$25 for it\.\z/, notice.body)
     end
   end
 
@@ -1541,7 +1544,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       place.paid_month_share.class_month.card_refunds.create!(amount_cents: 3600)
       airwallex.refuse_refund = true
       travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
-      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card." ] ] ],
+      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card. HiCoach sorts that out." ] ] ],
                    [ CardRefund.pluck(:status), told("refund_failed") ]
     end
   end
@@ -1646,6 +1649,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
         SwitchedOff.cover(place, by: staff, now: Time.current)
         assert_equal before + 4720, wallet_cents
         assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
+        assert_match(/\ALisa hasn't paid for Chloe's place in .+ yet\. HiCoach has paid you for it\.\z/,
+                     Notification.where(user: coach.user, kind: "lesson_paid_later").sole.body)
         assert_equal "HiCoach looked into it and decided the class went ahead. HiCoach has paid you for it.", page("coach").line
       end
     end

@@ -16,7 +16,8 @@ module Lessons
   # (series_cancelled_by_student).
   #
   # The page and the app send back what they said it costs (shown_cost). When that has changed since, because the
-  # free time ran out while the page was open, nothing is cancelled and the page says what it costs now.
+  # free time ran out while the page was open, nothing is cancelled and the page says what it costs now. The same for
+  # a lesson that was moved since, or another list of lessons than the page had: it asked to cancel other days.
   #
   # Sent again by the same person (a double tap, or a lost answer), it answers as the first time and changes nothing.
   #
@@ -55,11 +56,15 @@ module Lessons
 
     # What cancelling these lessons now costs, to compare and never to show: how many are charged, and the minutes
     # of credit and the cents they take. Credit past its last day doesn't come back from a free one, so it counts.
+    # Then the credit that comes back, with money taken early that becomes credit, and when each of them is: a page
+    # from before 26 Dec 2026 sends neither (refuse_other!).
     def self.cost(lessons, now:)
       charged, free = lessons.partition { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: now).charged }
       payments = charged.map { Payment.new(_1, now: now) }
-      credit_minutes = payments.sum(&:credit_minutes) + free.sum { Credits.freed_by_cancelling(_1, now: now).expired_minutes }
-      [ charged.size, credit_minutes, payments.sum(&:no_trip_card_cents) ].join("-")
+      freed = free.map { Credits.freed_by_cancelling(_1, now: now) }
+      credit_minutes = payments.sum(&:credit_minutes) + freed.sum(&:expired_minutes)
+      [ charged.size, credit_minutes, payments.sum(&:no_trip_card_cents),
+        "#{freed.sum { _1.back.minutes }}#{Payments::TakenEarly.mark(free)}", *lessons.map { _1.starts_at.to_i } ].join("-")
     end
 
     # user: the login that pays for the lesson, or another parent of the child it is for (Family).
@@ -89,9 +94,7 @@ module Lessons
         BlockedWords.check!(@note, code: "reason_needed")
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
-        if @shown_cost && @shown_cost != self.class.cost(lessons, now: @now)
-          raise ::Requests::Refused.new("cancel_cost_changed", Copy.refusal("cancel_cost_changed"))
-        end
+        refuse_other!(self.class.cost(lessons, now: @now)) if @shown_cost
 
         cost_line = cost_line(lessons)
         decisions = lessons.map { cancel(_1) }
@@ -102,6 +105,18 @@ module Lessons
     end
 
     private
+
+    def refuse_other!(now)
+      sent, now = [ @shown_cost, now ].map { _1.split("-") }
+      now = now.first(3) if sent.size == 3
+      return if sent == now
+
+      message = if sent[4] != now[4] then Copy.moved_since(@lesson.starts_at)
+      elsif sent.drop(5) != now.drop(5) then Copy.refusal("cancel_lessons_changed")
+      else Copy.refusal("cancel_cost_changed")
+      end
+      raise ::Requests::Refused.new("cancel_cost_changed", message)
+    end
 
     # What the same person's same cancellation cancelled before, or nil.
     def cancelled_already
@@ -123,13 +138,16 @@ module Lessons
       decision
     end
 
-    # What a late cancellation takes from the one who pays, in the cancel page's words, for telling them when someone
-    # else cancels. nil when nothing is charged. Two lessons late at once keep the general sentence.
+    # What it costs the one who pays, in the cancel page's words, for telling them when someone else cancels: what the
+    # late lesson takes, or that nothing is charged. nil with two lessons late at once: they keep the general sentence.
     def cost_line(lessons)
       return if @lesson.payer.nil? || @lesson.payer_id == @user.id
 
       late = lessons.select { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: @now).charged }
-      ::Student::CancelPage.new(late.first, scope: "this_lesson", now: @now, user: @lesson.payer).told_line if late.one?
+      page = ->(lesson, scope = "this_lesson") { ::Student::CancelPage.new(lesson, scope: scope, now: @now, user: @lesson.payer) }
+      return page.(late.first || lessons.first).told_line if late.one? || lessons.one?
+
+      page.(@lesson, @scope).told_free_line if late.empty?
     end
 
     def notify(lessons, decisions, cost_line)

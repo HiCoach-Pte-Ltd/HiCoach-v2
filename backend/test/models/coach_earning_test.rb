@@ -90,6 +90,10 @@ class CoachEarningTest < ActiveSupport::TestCase
     Packages::Buy.grant(purchase, charged_cents: 95_500, now: t("2026-12-03 10:00"))
     assert_equal Date.new(2026, 12, 31), purchase.credit_batch.expires_on
     assert_equal [ :december, "2026-12-31" ], [ month_of(earned("package_credit_expired", at: "2027-01-01 00:10", package_purchase: purchase)), row_day ]
+    { "2027-01-01 00:00" => :december, "2027-01-02 00:00" => :january }.each do |at, month|
+      CoachEarning.where(coach_profile: coach).delete_all
+      assert_equal month, month_of(earned("package_credit_expired", at: at, package_purchase: purchase)), at
+    end
     # A booked lesson held it over its last day, and was cancelled on 3 January.
     CoachEarning.where(coach_profile: coach).delete_all
     assert_equal [ :january, "2027-01-03" ], [ month_of(earned("package_credit_expired", at: "2027-01-03 09:00", package_purchase: purchase)), row_day ]

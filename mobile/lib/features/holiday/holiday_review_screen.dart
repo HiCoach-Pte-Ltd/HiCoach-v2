@@ -18,6 +18,7 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/waiting.dart';
 import '../schedule/week_view.dart' show dayRange;
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -92,7 +93,6 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final draft = ref.watch(holidayControllerProvider);
     final preview = draft.preview;
     final value = preview?.value;
@@ -112,7 +112,7 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
             : preview == null
             ? _NoDates(onPick: () => context.go(Routes.holiday))
             : preview.isLoading
-            ? CircularProgressIndicator(color: c.emerald700)
+            ? const HcWaiting()
             : _Failed(
                 error: preview.error,
                 onRetry: () => ref

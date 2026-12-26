@@ -136,7 +136,7 @@ class WebPressedAgainPagesTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       as_lisa do
         post "/g/#{group_class.display_code}/join", params: { child_names: [ "Chloe" ] }
-        assert_says("The place is cancelled.") do
+        assert_says("The place is cancelled.", except: " already") do
           post "/g/#{group_class.display_code}/leave", params: { learner_id: chloe.id, scope: "this_class" }
         end
         assert_equal [ [ "cancelled", 4000 ] ], group_class.places.pluck(:status, :late_charge_cents)

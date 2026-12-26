@@ -202,11 +202,17 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     entry = weather_reports.sole
     assert_equal [ report.id, lessons(:chloe_today).id, "Chloe", "Lisa Moh" ],
                  [ entry[:id], *entry[:lesson].values_at(:id, :learner_name, :payer_name) ]
-    assert_equal "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back.", entry[:line]
+    assert_equal "Lisa reported that weather stopped play at 11:20 am: 30 min played. If you agree, Lisa gets 30 min of credit back. Your earnings for this lesson don't change.", entry[:line]
     assert_equal [ "2026-12-12T13:00:00+08:00", "Answer by 1:00 pm. If you don't, it is accepted." ], entry.values_at(:answer_by, :answer_by_line)
     assert_equal 5, Coach::Requests.waiting_count(coach)
     assert_equal 4, requests.size, "the other requests stay as they were"
     assert_equal [], weather_reports(for_coach: coach_profiles(:mei))
+  end
+
+  test "a report from before the start says, once the lesson is on, that agreeing doesn't change the earnings" do
+    lisa_reports_weather(stopped_at: nil, at: t("2026-12-12 10:30"))
+    assert_equal "Lisa asked before the lesson to cancel it for the weather. If you agree, none of it counts as played, and Lisa gets 1 h of credit back. " \
+                 "Your earnings for this lesson don't change.", weather_reports.sole[:line]
   end
 
   test "an answer due after midnight, or on another day than the report, says the day" do

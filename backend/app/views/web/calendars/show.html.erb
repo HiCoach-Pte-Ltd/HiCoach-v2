@@ -51,7 +51,9 @@
       <% if @page.access_lost? %>
         <div class="web-alert"><p role="alert"><%= @page.lost_line %></p></div>
       <% end %>
-      <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post, class: "web-box" do %>
+      <%# Google's page doesn't open inside another app. %>
+      <div class="web-inside-only web-box"><%= render "web/shared/outside", line: "Google Calendar can't be connected inside another app, such as Instagram." %></div>
+      <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post, class: "web-box web-own-browser" do %>
         <h2 class="web-box-title"><%= @page.status_line %></h2>
         <button type="submit" class="web-button"><%= @page.connect_label %></button>
       <% end %>

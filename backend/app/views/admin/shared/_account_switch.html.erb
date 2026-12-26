@@ -25,8 +25,8 @@
         They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
     <% end %>
     <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>
-      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no unused credit, no
-        lessons to come and nothing owed. Requests and links still waiting were cancelled free, and packages don't renew by
+      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no lessons to
+        come and nothing owed. What became of unused credit is under "Credit and cards". Requests and links still waiting were cancelled free, and packages don't renew by
         themselves. Their coaches can still read their chats and nobody can write in them. Reviews they wrote <%= off ? "stay hidden." : "stay, without their name." %>
         Children's profiles stay with the records of their lessons. The Google or Apple sign-in, password and calendar connection were
         deleted, and the payment records stay.
@@ -61,8 +61,9 @@
     <%= render "admin/shared/not_charged", user: user %>
     <p class="admin-hint">Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended
       and packages don't go back to renewing by themselves.</p>
+    <% told = Admin::AccountSwitches.calendar_was_on?(user) ? "HiCoach tells them only that Apple Calendar is off" : "Nobody is told" %>
     <%= button_to "Switch on again", admin_account_switch_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
+                  form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. #{told}: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
   <% else %>

@@ -14,7 +14,8 @@ Before you paste:
   both sign-ins, booking as far as the card, the screens for moving and cancelling, reporting and blocking in a chat, answering a request,
   the wallet, and making and closing a new account with a stand-in for Apple's sign-in. On 24 Dec 2026 Claude followed
   every step again, in order, on a fresh database at phone size, with an American WhatsApp number: also a booking to the end without a card,
-  holidays as far as the list of lessons, reporting a review, and making both sign-ins new again. The one screen that stops a reviewer
+  holidays as far as the list of lessons, reporting a review, and making both sign-ins new again. On 26 Dec 2026 Claude followed them once more on that
+  day's app: "Repeat every week" asks for a card, so the notes say to tap "Just this lesson". The one screen that stops a reviewer
   abroad is the card. Not tried: a real phone or tablet, adding a card, and connecting a calendar (on Android its row shows only once the Google
   Calendar keys are on the live server).
 - The WhatsApp numbers in the samples are made up, so "Send a photo or video on WhatsApp" in a chat opens WhatsApp with nobody there.
@@ -35,7 +36,7 @@ Before you paste:
 | Contact: first name, last name, phone, email | Yours. Apple calls or writes there if something is unclear |
 | Attachment | None |
 
-**Notes** (3,899 characters; the most is 4,000 from memory, not checked)
+**Notes** (3,964 characters; the most is 4,000 from memory, not checked)
 
 ```text
 HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.1 is a full rebuild of the app.
@@ -49,7 +50,7 @@ WHAT IS NEW IN 2.0.1
 Student side:
 - Home shows the next lesson and, further down, "Your coach". Tap Book there to see the coach's open times.
 - Lessons: open a lesson to ask to move it or to cancel it. The cost of a late cancellation is shown first.
-- Account, then Find a coach: by sport and area, with group classes. It can be empty until coaches join, as our sample coach isn't listed. Use "Your coach" on Home.
+- Account, then Find a coach: by sport and area, with group classes. It can be empty until coaches join, as our sample coach isn't listed.
 - Messages: a chat with the coach, with Book at the top.
 - Account: card, children, holidays, calendar, notifications, help, terms and privacy policy.
 Coach side (requests open first: answer one, or close them with the X):
@@ -64,7 +65,7 @@ PAYMENTS
 Every lesson, group class and package is coaching in person, on a court, outside the app (guideline 3.1.3(e)), so in-app purchase isn't used. Nothing is taught online and no digital content is sold. "Credit" is hours of lessons in person, already paid for, with one coach. Only cards issued in Singapore are taken, so a card from another country is refused: our rule, not a fault.
 
 A BOOKING TO THE END, WITHOUT A CARD
-Signed in as the student: Home, "Waiting for you", tap a lesson the coach has sent, then Accept. It is booked, paid with sample credit. They are in the chat too. A booking the student starts needs no card while credit covers it. As the coach: tap Accept on a request, and the student's lesson is booked.
+As the student: Home, "Waiting for you", tap a lesson the coach has sent, then Accept. It is booked, paid with sample credit. A booking the student starts needs no card while credit covers it: if asked, tap "Just this lesson", as a weekly one needs a card. As the coach: tap Accept on a request, and the student's lesson is booked.
 
 WHY AN ACCOUNT AND A WHATSAPP NUMBER ARE NEEDED
 Lessons, payments and messages belong to an account.
@@ -74,7 +75,7 @@ MESSAGES, REVIEWS AND PROFILES
 A filter stops offensive words in chats, reviews and profiles. In a chat, the three dots at the top right open "Report this chat" and "Block". Unblock is in the same chat. "Report this coach" is at the foot of a coach's page (Home, Book), and each review has its own Report: as the student, rate the coach (Home); then as the coach, open Settings, Reviews. Our staff read the reports. Contact: hello@hicoach.app, also under Help and contact in the app.
 
 CLOSING AN ACCOUNT
-Student: Account, then "Close your account". Coach: Settings, then "Close your account" near the bottom. An account with lessons, credit or money still open can't close until they are used, cancelled or withdrawn, and the screen lists them. The two sample accounts have lessons open. To close one fully, make a new account: sign out, tap "Continue with Apple", tick "I'm 18 or over", tap "Make my account", give a WhatsApp number (any country, starting with + and its code), choose "I'm a student or parent", then Account, "Close your account", type CLOSE and tap "Close my account". It closes at once. The same Apple Account can then start a new, empty one.
+Student: Account, then "Close your account". Coach: Settings, then "Close your account" near the bottom. An account with lessons or money still open can't close until they are finished, cancelled or withdrawn, and the screen lists them. Unused credit doesn't stop the student, but does stop their coach. The two sample accounts have lessons open. To close one fully, make a new account: sign out, tap "Continue with Apple", tick "I'm 18 or over", tap "Make my account", give a WhatsApp number (any country, starting with + and its code), choose "I'm a student or parent", then Account, "Close your account", type CLOSE and tap "Close my account". It closes at once. The same Apple Account can then start a new, empty one.
 
 PERMISSIONS
 Notifications are asked for once, on Home. Calendar and photos are asked for only when a person uses a feature that needs them. The app works without all three.

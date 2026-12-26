@@ -59,7 +59,7 @@ module Student
 
     private
 
-    def rows = @rows ||= [ *card, *packages, *class_months, *direct, *credit_used, *credit_back ].sort_by { [ _1.at, _1.title, _1.cents ] }.reverse
+    def rows = @rows ||= [ *card, *packages, *class_months, *direct, *credit_used, *credit_back, *credit_expired ].sort_by { [ _1.at, _1.title, _1.cents ] }.reverse
 
     # A lesson and a place in a class, with what their words read.
     LESSON = [ :sport, :learner, { coach_profile: :user } ].freeze
@@ -128,7 +128,7 @@ module Student
       refunds = paid.card_refunds.filter_map do |refund|
         # What HiCoach refunded instead for the bank's enquiry has its own row.
         cents = refund.without_enquiry_cents
-        next if cents.zero?
+        next if cents.zero? || refund.bank_gave_all?
 
         said = if refund.settled_by_hand? then "#{Copy.money(cents)} was settled another way"
         elsif refund.failed? && refund.waits_for_bank? then "#{Copy.money(cents)} #{CardRefund.not_sent([ refund ])}"
@@ -190,6 +190,38 @@ module Student
         row(batch.added_at, about, [ about[:when], Credits::Said.refunded(batch.minutes) ], 0, nil, "Refund: ")
       end
     end
+
+    # Credit nobody booked by its last day: S$0, on that day, or it would be gone from Home without a word.
+    def credit_expired
+      gone = CreditBatch.where(payer: @user, expires_on: ...Date.current).not_used_up
+                        .includes(:sport, :credit_uses, coach_profile: :user, package_purchase: :sport).to_a
+      without_came_back(gone).filter_map do |batch, minutes|
+        next unless minutes.positive?
+
+        at = batch.expires_on.end_of_day
+        row(at, { title: "#{batch.sport.name} credit with #{coach(batch)}" },
+            [ "#{Credits::Said.expired(minutes)}, #{from(batch, at)}" ], 0, nil)
+      end
+    end
+
+    # What is left of each, less the hours that came back after its last day because the coach cancelled their lesson
+    # (Credits::KEPT_SOURCE): those are credit of their own, with a row and a last day of their own. Not by the lesson's own
+    # use of the credit, which is gone once that lesson is on again.
+    def without_came_back(gone)
+      left = gone.index_with(&:left_minutes)
+      CreditBatch.where(payer: @user, source: Credits::KEPT_SOURCE).order(:added_at).each do |kept|
+        minutes = kept.minutes
+        before = gone.select { _1.expires_on < Credits.today(kept.added_at) && same_credit(_1) == same_credit(kept) }
+        before.sort_by(&:expires_on).reverse_each do |batch|
+          taken = [ minutes, left[batch] ].min
+          left[batch] -= taken
+          minutes -= taken
+        end
+      end
+      left
+    end
+
+    def same_credit(batch) = [ Packages::Kept.purchase_id(batch), batch.coach_profile_id, batch.sport_id ]
 
     def subject(subject)
       event = ForLessonOrClass.occasion(subject)

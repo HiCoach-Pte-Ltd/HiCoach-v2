@@ -304,7 +304,7 @@ module Emails
     def unpaid
       waiting = Credits::AfterPayment.waiting_minutes(@lesson, now: Time.current)
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} isn't paid for yet",
-                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                  lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time} isn't paid yet.",
                            "You can't book another lesson until it's paid.",
                            ("Once it's paid, you get #{Copy.credits(waiting)} for the weather, for booked or new lessons with #{coach}." if waiting.positive?) ].compact,
                   button: "Pay now", url: WebAddress.url("account/card"))
@@ -364,18 +364,19 @@ module Emails
                   button: button, url: WebAddress.url("account/card"))
     end
 
-    # Why there is no card to hold.
+    # Why there is no card to hold. Somebody from the old app may have had one there, which HiCoach doesn't keep: the words
+    # are true for them either way (CardPage::OLD_CARD).
     def no_card
       return "Your saved card can't be used any more" if @data["card_ended"]
 
       here = !@notification.user.moved_from_v1? || @data["lessons"].to_a.any? { _1["longer"] }
-      here ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
+      here ? "You have no card saved" : "You have no card saved in the new HiCoach app"
     end
 
     # Payments::MadeLonger. What was changed is in the notice before this one (lesson_changed_by_hicoach).
     def longer
       "Since HiCoach changed #{whose} lesson with #{coach} on #{day_time}, #{Copy.money(@data.fetch('amount_cents'))} of it " \
-        "isn't paid for yet, and you have no card saved."
+        "isn't paid yet, and you have no card saved."
     end
 
     def lesson_needs_card(lesson, ask)

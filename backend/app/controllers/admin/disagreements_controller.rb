@@ -81,15 +81,15 @@ module Admin
       show_again(e.message, field: e.field)
     end
 
-    # POST /disagreements/:id/refund_again {refund_id}: a refund that didn't go through; refund_id for one of a package. One sent or settled since the page was
-    # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
+    # POST /disagreements/:id/refund_again {refund_id}: a refund that didn't go through, of the lesson or class or of a package.
+    # Only the one that was pressed, never another that waits too. One sent or settled since the page was opened is found
+    # as well, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
       disagreement = Disagreement.find(params[:id])
-      refunds = if params[:refund_id] then disagreement.card_refunds.where(id: params[:refund_id])
+      raise Refused, "This page was out of date, so nothing is sent. Check the amount and press again." if params[:refund_id].blank?
+
       # Not a distance charge's, or what a class didn't cost: those have a row of their own.
-      else CardRefund.where(id: disagreement.refunds.map(&:id))
-      end
-      refund = refunds.waiting_for_staff.first || refunds.failed.first || refunds.first!
+      refund = CardRefund.where(id: disagreement.refunds.map(&:id)).or(CardRefund.where(disagreement: disagreement)).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the #{refund.goes_to} again."
     rescue Refused => e

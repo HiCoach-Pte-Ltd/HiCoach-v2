@@ -25,7 +25,7 @@
       <h2 class="web-section-label" id="<%= id %>"><%= words[part][:title] %></h2>
       <div class="web-lines">
         <% words[part][:lines].each do |line| %>
-          <p><%= line %></p>
+          <p><%= break_addresses(line) %></p>
         <% end %>
       </div>
     </section>

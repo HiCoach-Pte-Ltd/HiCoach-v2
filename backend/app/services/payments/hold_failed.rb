@@ -12,6 +12,7 @@ module Payments
   # (AnswerLostHold); the coach isn't told of that. Nil when HiCoach cancels it.
   # out_of_reach: Airwallex couldn't be reached to hold the money (OutOfReach). It is kept with each cancellation
   # (Cancellation::OUT_OF_REACH), so nobody is told it was the card, and it never counts as one of the 3 that end a series.
+  # Nor does one the coach calls off when Airwallex answered only after that, and the bank wants an approval (LostHold).
   # Kept the same way: the payer hadn't approved the payment with their bank in time (NOT_APPROVED), unless unsure:
   # Airwallex couldn't say whether they had. Both then read that HiCoach is still checking the payment, not that nothing
   # was charged. When staff had stopped the cards at the end of their time, nobody could approve it (APPROVAL_SHUT):
@@ -71,7 +72,8 @@ module Payments
     def series_over?
       return false unless series&.status == "active"
 
-      Cancellation.joins(:lesson).where(reason: "failed_hold", detail: [ nil, *Cancellation::UNAPPROVED ], lessons: { recurring_series_id: series.id }).count >= SERIES_LIMIT
+      Cancellation.joins(:lesson).where(reason: "failed_hold", detail: [ nil, *Cancellation::UNAPPROVED ], lessons: { recurring_series_id: series.id })
+                  .where.not(lesson_id: LostHold.called_off_unreached.select(:lesson_id)).count >= SERIES_LIMIT
     end
 
     # The series holds no more time and creates no more weeks; its open lessons still to come go too.

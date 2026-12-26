@@ -416,6 +416,24 @@ void main() {
       expect(find.text('Clear drills.'), findsNothing);
     });
 
+    testPhone('the question closed by a tap above it deletes nothing', (
+      t,
+    ) async {
+      final app = _app(
+        reply: (o) => o.method == 'GET' && o.path == _review
+            ? jsonReply(200, _written())
+            : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentReview('daniel-reyes'));
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Delete review'));
+      expect(find.text('Delete your review?'), findsOneWidget);
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.text('Delete your review?'), findsNothing);
+      expect(app.requestsTo('DELETE', _review), isEmpty);
+    });
+
     testPhone('deleting once the coach is switched off goes back with the '
         'notice', (t) async {
       final app = _app(

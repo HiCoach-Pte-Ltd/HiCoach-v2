@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart' show slow;
 import '../../support/slow_sheet.dart';
 import '../links/links_test.dart' show FakeSharing;
 
@@ -443,6 +444,28 @@ void main() {
     expect(t.widget<SwitchListTile>(tile).value, isTrue);
   });
 
+  for (final key in ['tag-kid_friendly', 'setting-in_find_a_coach']) {
+    testPhone('$key that is refused shows why and stays on', (t) async {
+      final app = settingsApp(
+        replies: {
+          ('PATCH', '/api/v1/coach/settings'): (_) =>
+              errorReply(422, 'invalid_setting'),
+        },
+      );
+      await openSettings(t, app);
+      final tile = find.byKey(ValueKey(key));
+      await scrollTo(t, tile);
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      expect(find.text('test message for invalid_setting'), findsOneWidget);
+      expect(switch (t.widget(tile)) {
+        CheckboxListTile(:final value) => value,
+        SwitchListTile(:final value) => value,
+        _ => null,
+      }, isTrue);
+    });
+  }
+
   testPhone('ticking a tag sends every tag ticked', (t) async {
     final app = settingsApp(
       replies: {
@@ -838,6 +861,58 @@ void main() {
     expect(find.text('Distance charge saved.'), findsOneWidget);
   });
 
+  group('charging the distance when no trip happens', () {
+    final tile = find.byKey(const ValueKey('surcharge-no-trip'));
+
+    testPhone('is turned off', (t) async {
+      final app = settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) => jsonReply(
+            200,
+            settingsWith(settings: {'surcharge_when_no_trip': true}),
+          ),
+          ('PATCH', '/api/v1/coach/settings'): (_) =>
+              jsonReply(200, settingsWith()),
+        },
+      );
+      await openSettings(t, app);
+      await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(tile).value, isTrue);
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'surcharge_when_no_trip': false});
+    });
+
+    testPhone('put back after a lost answer is sent, as the first press may '
+        'have been saved', (t) async {
+      var lost = true;
+      final app = settingsApp(
+        replies: {
+          ('PATCH', '/api/v1/coach/settings'): (o) =>
+              lost ? noAnswer(o) : jsonReply(200, settingsWith()),
+        },
+      );
+      await openSettings(t, app);
+      await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+      await t.pumpAndSettle();
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), {'surcharge_when_no_trip': true});
+
+      lost = false;
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(patchSent(app), containsPair('surcharge_when_no_trip', false));
+    });
+  });
+
   testPhone('a refusal of the distance surcharges goes once what it was about '
       'is changed', (t) async {
     await openSettings(t, settingsApp());
@@ -951,16 +1026,60 @@ void main() {
 
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
+    // Not the distances: another phone may have changed them since.
     expect(patchSent(app), {
-      'surcharge_tiers': [
-        {'km': 5, 'dollars': 30},
-        {'km': 10, 'dollars': 40},
-      ],
       'trips_start_from': 'Kallang Tennis Centre',
       'trips_start_place_id': 'place-1',
-      'surcharge_when_no_trip': false,
     });
     expect(find.text('Distance charge saved.'), findsOneWidget);
+  });
+
+  testPhone('another place of the same name is sent as the new start', (
+    t,
+  ) async {
+    final app = settingsApp(
+      replies: {
+        ('GET', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith(
+            settings: {
+              'trips_start_from': 'Kallang Tennis Centre',
+              'trips_start_place_id': 'place-old',
+            },
+          ),
+        ),
+        ('POST', '/api/v1/places/search'): (_) =>
+            jsonReply(200, readExample('places')),
+        ('POST', '/api/v1/places'): (_) => jsonReply(200, {
+          'place': {
+            'id': 'place-1',
+            'address': 'Kallang Tennis Centre, 52 Stadium Rd, Singapore',
+          },
+        }),
+        ('PATCH', '/api/v1/coach/settings'): (_) =>
+            jsonReply(200, settingsWith()),
+      },
+    );
+    await openSettings(t, app);
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('surcharge-start')),
+        matching: find.byType(TextField),
+      ),
+      'kall',
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('place-suggestion-0')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(patchSent(app), {
+      'trips_start_from': 'Kallang Tennis Centre',
+      'trips_start_place_id': 'place-1',
+    });
   });
 
   testPhone('a picked start shows its address, and other words lose the '
@@ -978,9 +1097,9 @@ void main() {
           ),
         ),
         ('PATCH', '/api/v1/coach/settings'): (o) =>
-            (o.data as Map).containsKey('trips_start_place_id')
-            ? jsonReply(200, settingsWith())
-            : errorReply(422, 'place_pick'),
+            (o.data as Map)['trips_start_from'] == 'My home'
+            ? errorReply(422, 'place_pick')
+            : jsonReply(200, settingsWith()),
       },
     );
     await openSettings(t, app);
@@ -1008,7 +1127,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
-    expect(patchSent(app)!['trips_start_place_id'], 'place-1');
+    expect(patchSent(app), isEmpty, reason: 'as it was, so nothing changed');
     expect(find.text('Distance charge saved.'), findsOneWidget);
   });
 
@@ -1092,6 +1211,27 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', path), isEmpty);
       expect(find.text(label), findsOneWidget);
+    });
+
+    testPhone('pressed again while it is on its way, it asks nothing', (
+      t,
+    ) async {
+      final app = settingsApp(
+        replies: {
+          ('DELETE', path): (_) => jsonReply(200, {'notice': notice}),
+        },
+      );
+      await ask(t, app);
+      final answer = slow(app);
+      await t.tap(find.byKey(const ValueKey('calendar-sheet-confirm')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Signing out…'));
+      await t.pumpAndSettle();
+      expect(find.text('Sign out on all phones?'), findsNothing);
+      answer();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', path), hasLength(1));
+      expect(find.text('Continue with Google'), findsOneWidget);
     });
 
     testPhone('when it fails it says so, and nobody is signed out', (t) async {
