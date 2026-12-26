@@ -3891,6 +3891,7 @@ A lesson sent to one of a child's two parents (Recommended: Claude's choice, 23 
 Where the rules above are silent (Recommended: Claude's choice, 12 Dec 2026):
 
 - Who may decline: whoever may accept the link. For a new student's link nobody has claimed yet, that is anyone signed in who opens it, as for accepting.
+- Decline does what the question said, or nothing (Recommended: Claude's choice, 26 Dec 2026). When the card's money was taken early for this lesson after the question was read ("Nothing is charged"), nothing is declined: "What happens to the money for this lesson has changed, so it isn't declined yet. Check it and press again." The question then says what comes back as credit, and one more press declines. The same for "Take back request" on a booking the coach hasn't answered.
 - The question is a page of its own on hicoach.app, as cancelling a lesson is: "Decline this lesson?" (or "Decline this weekly lesson?"), which lesson it is, "You can't undo this. Nothing is charged, and Daniel is told.", then "Decline" and "Keep it". Signed out, it asks to sign in first and then comes back to the question.
 - A lesson accepted through a link and cancelled since: the link's page has "See the lesson" for the login that accepted it. The lesson's page has the reason and what became of the money. Recommended: Claude's choice, 23 Dec 2026.
   - While it is booked, and once it is over, hicoach.app's page has "See the lesson" too: for a weekly lesson, the next one. Recommended: Claude's choice, 24 Dec 2026.

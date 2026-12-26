@@ -416,6 +416,7 @@ void main() {
           lesson: _lesson({
             'status': 'Waiting for Daniel',
             'buttons': {..._noButtons, 'take_back': 'Take back request'},
+            'take_back_shown': '8000',
           }),
           reply: (o) => o.path == '$_lessonPath/take_back'
               ? jsonReply(
@@ -435,7 +436,7 @@ void main() {
       );
       expect(find.text('Move lesson'), findsNothing);
       await _tap(t, find.text('Take back request'));
-      expect(_posts(app, 'take_back'), hasLength(1));
+      expect(_posts(app, 'take_back').single.data, {'shown': '8000'});
       expect(find.text('Your request is taken back.'), findsOneWidget);
       expect(find.text('Take back request'), findsNothing);
     });

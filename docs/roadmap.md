@@ -513,6 +513,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   171. P63 (privacy): finished background jobs are kept 1 day, and `docs/data-retention.md` says 7. Recommended: the document says 1 day.
   172. Q97: on the night, stop the old app at 11 pm instead of 1 am? Recommended: yes, 11 pm to 5 am. The announcement and `docs/deploy/cutover.md` change after the answer.
   173. Q98: who opens the old app again if whoever runs it can't be reached that night? Recommended: a second person with the access, or that person beside Joshua. Without one of the two, don't begin.
+  174. M277 (money): a student cancels free, approves at the bank only afterwards, and the bank takes the money. Recommended: credit with that coach, as today, and a notice in the app at once. Nothing changes before the answer.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
