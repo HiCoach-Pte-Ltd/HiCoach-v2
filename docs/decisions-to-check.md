@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D131, and the rest of D132, are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D131 and D133 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -128,7 +128,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | M277 | A student cancels free and approves at the bank only afterwards, and the bank takes the money. What becomes of it? | Credit with that coach, and a notice in the app at once |
 | M278 | A package bought by hand waits for the bank, and meanwhile the card is declined for a lesson that is over. Do the new hours pay for that lesson? | No, as today: the student pays by card |
 | M279 | A lesson from the old app starts within 48 hours of the move, its money was held, and the bank then lets go of it. May the coach still call the lesson off? | Yes, as today: the coach decides |
-| D132, the rest | Is the picture of a coach's ID deleted as soon as staff have checked it? | Yes |
+| D133 | Is the picture of a coach's ID deleted as soon as staff have checked it? | Yes |
 | M244 | A student reports that the coach missed the class, and the next day your staff find that he was there. Who pays? | Only the one who reported it |
 | M238 | Your staff pressed "Settled" on money taken by a fault. May that money still pay for something later? | No, settled is finished |
 | Q20 | You said yes to the page with each month's figures. Has your bookkeeper looked at the list of figures? | None: ask your bookkeeper |
@@ -1191,7 +1191,8 @@ Still open, and on the page where you tap:
   In already, words only (S773, #2284): Sarah read "Daniel can call the lesson off" and "It goes ahead" on one page. Now she reads only the first, which is what happens today.
 - **D132. The ID check and a coach's first payout.** Today your staff look at a coach's ID only for the Verified Coach mark (Q83), and approve a first payout like any other. Airwallex looks at how payouts are checked.
   Recommended: the first payout waits for the same short video call. **Payouts** says that it waits, and the coach reads what to do. Nobody sends or stores a picture of an ID. It would hold for coaches from the old app too, so the calls would start in the weeks before the night. Other way: as today. **Answered on 26 Dec 2026: "Yes, check ID first".** Being built (S777). How (Joshua, 26 Dec 2026: "yeah i want the staff checking the ICA online ourselves better"): the coach sends a picture of their ID in the app, and staff check it themselves, with ICA's online check too, before the first payout. No video call for it.
-  Still open: is the picture deleted as soon as staff have checked it? Recommended: yes, so that HiCoach keeps no pictures of IDs. Other way: it is kept, and you say for how long.
+  Before the first real ID is sent, two things: a lawyer or Airwallex says whether HiCoach may ask for a copy of an NRIC to check a payout, and the privacy policy has a sentence about these pictures.
+- **D133. The picture of a coach's ID, after the check.** Is it deleted as soon as staff have checked it? Recommended: yes, so that HiCoach keeps no pictures of IDs. Other way: it is kept, and you say for how long.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -4098,6 +4099,11 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S775. A notice tapped before sign-up is finished stays unread** (#2291; Claude's choice, 26 Dec 2026). Somebody from the old app who is still asked for a name, a WhatsApp number or a parent can't open it yet. Before, nothing opened and it still counted as read. Also: "Skip weeks" says within 5 seconds why nothing was skipped, not after half a minute, and after an answer the app can't read, the coach's pages are read again.
 - **S776. The coach's pages show what really happened after an answer the app can't read** (#2301). A coach moves, changes or cancels a lesson, waives a late charge, reports a no-show or stops for weather, and the answer can't be read. HiCoach may have done it all the same. Now Home, Schedule and Requests are read again too, not only the lesson. Nothing is sent twice.
 - **S778. A new password that is refused says so beside its box** (#2307; Claude's choice, 26 Dec 2026), on hicoach.app's "Set a new password". The code from the email stays in its box and still works. Before, a password that was too long emptied it.
+- **S779. What is switched off in the app can be read** (#2308). While a coach's form is being sent, the words in its dropdowns and on "Change" were very pale; now they are the brand's grey, and a screen reader hears that a dropdown is off. The promo code's button says "Saving…" (Claude's choice, 26 Dec 2026). "Sign in with email" no longer vanishes while Google or Apple is signing in. Four matters of taste, not changed. Recommended: leave all four.
+  1. On a very small phone with text at 200%, the button gets shorter while it says "Sending…", so the line under it moves up.
+  2. The switches with two to four choices are a bit paler than other words while they are off.
+  3. Words typed in a box stay dark while the box is off. The brand's table says grey.
+  4. With text at 200%, a date on two lines is centred in its box. On one line it is at the left.
 
 ### Seen on 24 Dec, and left for now
 
