@@ -42,7 +42,11 @@ class EarlyWeeklyLessonTest < ActiveSupport::TestCase
     assert_equal "Chloe's lessons stay on Saturdays at 7:00 am until Lisa answers.",
                  details(:chloe_dec_19)[:reschedule][:lines].find { _1.include?("stay on") }.to_s[/\A.*?answers\./]
 
+    # Marcus had asked for the last of those Sundays.
+    asked = Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), status: "waiting_for_coach",
+                           starts_at: t("2027-01-03 07:00"), ends_at: t("2027-01-03 08:00"), created_via: "student_booking", rate_cents: 8000, **coach.booked_settings)
     Reschedules::Answer.new(request, by: lisa, accept: true, now: now).call
+    assert_equal "declined", asked.reload.status
     period = SeriesPeriod.sole
     assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2), 24 * 60 ], [ period.from_on, period.until_on, period.offset_minutes ]
     assert_equal [ t("2026-12-20 07:00"), t("2027-01-03 07:00") ], [ lesson(:chloe_dec_19).starts_at, lesson(:chloe_jan_2).starts_at ]

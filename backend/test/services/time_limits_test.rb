@@ -149,7 +149,11 @@ class TimeLimitsTest < ActiveSupport::TestCase
     assert_equal t("2027-01-08 07:00"), Coach::NextFreeTime.call(coach, length_minutes: 60, now: now)
     assert_equal 1.hour, Coach::OpenHours.new(coach, taught: Coach::TaughtTime.new(coach, now: now), now: now).ahead(Date.new(2027, 1, 8)).open
 
-    free_only_on.(Date.new(2027, 1, 14), Date.new(2027, 1, 8))
+    free_only_on.(Date.new(2027, 1, 9), Date.new(2027, 1, 8))
+    boxing_day = SkippedWeeks.for_user(lisa, now: now).find { _1.starts_at == t("2026-12-26 11:00") }
+    assert_equal [ "Sat 9 Jan" ], Student::SkippedWeekPage.new(boxing_day, lisa, now: now).days.map(&:label)
+
+    free_only_on.(Date.new(2027, 1, 14), Date.new(2027, 1, 9))
     assert_equal [ "Thu 14 Jan" ], Student::MovePage.new(lessons(:chloe_dec_19), lisa, now: now).days.map(&:label)
   end
 
