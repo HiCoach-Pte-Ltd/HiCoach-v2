@@ -11,6 +11,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/student_screens_follow_test.dart' show awayAndBack;
 import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -210,6 +211,11 @@ Future<void> _askToDecline(WidgetTester t) async {
 Future<void> _confirmDecline(WidgetTester t) async {
   await t.tap(_decline.last);
   await t.pump();
+}
+
+Future<void> _pull(WidgetTester t) async {
+  await t.fling(find.text('From Daniel'), const Offset(0, 900), 1500);
+  await t.pumpAndSettle();
 }
 
 /// The page with Lisa's card screen behind it: a declined Accept, or with
@@ -507,6 +513,212 @@ void main() {
       await pause(t);
       await tapText(t, 'Kallang Tennis Centre');
       expect(find.text(line), findsNothing);
+    });
+
+    testPhone('a place typed and not picked: it is not sent, what stops it is '
+        'said, and the words stay', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              placesReply(o) ??
+              switch ((o.method, o.path)) {
+                ('GET', _path) => jsonReply(200, _asking(search: true)),
+                ('POST', '$_path/accept') => errorReply(422, 'place_pick'),
+                _ => null,
+              },
+        ),
+      );
+      await typeIn(t, 'Where would you like the lesson?', 'Bishan');
+      await pause(t);
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(_sent(app), isNot(contains('location_name')));
+      expect(find.text('test message for place_pick'), findsOneWidget);
+      expect(find.text('Bishan'), findsOneWidget);
+    });
+
+    for (final (search, stage) in [
+      (true, 'while the search works'),
+      (false, 'before the search stopped working'),
+    ]) {
+      testPhone('a place picked $stage stays: its name and address, and Accept '
+          'books it', (t) async {
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) => switch ((o.method, o.path)) {
+              ('GET', _path) => jsonReply(
+                200,
+                _asking(search: search, picked: true),
+              ),
+              ('POST', '$_path/accept') => jsonReply(200, {
+                'notice': _accepted,
+                'lesson_link': _booked,
+              }),
+              _ => null,
+            },
+          ),
+        );
+        expect(find.text('Kallang Tennis Centre'), findsOneWidget);
+        expect(find.text('52 Stadium Rd, Singapore'), findsOneWidget);
+        await t.ensureVisible(_accept);
+        await t.tap(_accept);
+        await t.pumpAndSettle();
+        expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
+        expect(_sent(app)['shown_place'], 'Kallang Tennis Centre');
+        expect(_sent(app), isNot(contains('location_name')));
+      });
+    }
+
+    testPhone('the name the coach gave is in the box, and is sent', (t) async {
+      final page = _asking();
+      final accept = page['accept'] as Map<String, dynamic>;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) => jsonReply(200, {
+              ...page,
+              'accept': {
+                ...accept,
+                'name': {...accept['name'] as Map, 'value': 'Chloe Tan'},
+              },
+            }),
+            ('POST', '$_path/accept') => jsonReply(200, {
+              'notice': _accepted,
+              'lesson_link': _booked,
+            }),
+            _ => null,
+          },
+        ),
+      );
+      expect(find.widgetWithText(TextField, 'Chloe Tan'), findsOneWidget);
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(_sent(app)['learner_name'], 'Chloe Tan');
+    });
+
+    testPhone('while Accept is on its way the boxes wait, and what was refused '
+        'before is gone', (t) async {
+      final gate = Completer<void>();
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) => jsonReply(200, _asking()),
+            ('POST', '$_path/accept') => errorReply(422, 'child_birth_year'),
+            _ => null,
+          },
+        ),
+      );
+      final refused = find.text('test message for child_birth_year');
+      TextField name() => t.widget<TextField>(find.byType(TextField).first);
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(refused, findsOneWidget);
+      expect(name().enabled, isTrue);
+      app.adapter.hold = gate.future;
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pump();
+      expect(refused, findsNothing);
+      expect(name().enabled, isFalse);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(refused, findsOneWidget);
+      expect(name().enabled, isTrue);
+    });
+
+    testPhone(
+      'a link that is gone when Accept is pressed: back to Lessons, which '
+      'says so',
+      (t) async {
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) => o.method == 'POST' && o.path == '$_path/accept'
+                ? errorReply(404, 'not_found')
+                : null,
+          ),
+        );
+        await t.tap(_accept);
+        await t.pumpAndSettle();
+        expect(_at(app), Routes.studentLessons);
+        expect(find.text('test message for not_found'), findsOneWidget);
+      },
+    );
+
+    testPhone('once accepted, the lesson is read again on coming back to the '
+        'app', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/accept'
+              ? jsonReply(200, {'notice': _accepted, 'lesson_link': _booked})
+              : null,
+        ),
+      );
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      final read = app.requestsTo('GET', _path).length;
+      await awayAndBack(t);
+      expect(app.requestsTo('GET', _path).length, read + 1);
+    });
+
+    testPhone('pulled down, the lesson is read again and what was refused '
+        'before is gone', (t) async {
+      var page = _link();
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) => jsonReply(200, page),
+            ('POST', '$_path/accept') => errorReply(422, 'busy'),
+            _ => null,
+          },
+        ),
+      );
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text('test message for busy'), findsOneWidget);
+      page = _link({'when': 'Thu 17 Dec, 9:00 am'});
+      await _pull(t);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(find.words('Thu 17 Dec, 9:00 am'), findsOneWidget);
+      expect(find.text('test message for busy'), findsNothing);
+    });
+
+    testPhone('what the card pays is said while something else stops Accept', (
+      t,
+    ) async {
+      const line = 'S\$80 is held on your card when you accept.';
+      await _open(
+        t,
+        _app(
+          reply: (o) => o.path == _path
+              ? jsonReply(
+                  200,
+                  _link({
+                    'payment_line': line,
+                    'accept': {
+                      ..._acceptNone,
+                      'blocked': {
+                        'line': _cardLine,
+                        'button': 'Add a card',
+                        'web_url': _cardUrl,
+                      },
+                    },
+                  }),
+                )
+              : null,
+        ),
+      );
+      expect(find.text(line), findsOneWidget);
     });
 
     testPhone('another place typed over the picked one and not picked: Accept '
@@ -897,7 +1109,31 @@ void main() {
     expect(find.text('Decline this lesson?'), findsNothing);
     expect(app.requestsTo('POST', '$_path/decline'), isEmpty);
     expect(find.text('Accept this lesson?'), findsOneWidget);
+    // And it can be asked again.
+    await _askToDecline(t);
+    expect(find.text('Decline this lesson?'), findsOneWidget);
   });
+
+  testPhone(
+    'a link that is gone when Decline is pressed: back to Lessons, which '
+    'says so',
+    (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/decline'
+              ? errorReply(404, 'not_found')
+              : null,
+        ),
+      );
+      await _askToDecline(t);
+      await _confirmDecline(t);
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(_at(app), Routes.studentLessons);
+      expect(find.text('test message for not_found'), findsOneWidget);
+    },
+  );
 
   testPhone('declining sends once, says so, and goes back to a Home read '
       'again', (t) async {

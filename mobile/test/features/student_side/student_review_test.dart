@@ -713,6 +713,20 @@ void main() {
       expect(find.text(coachLine), findsOneWidget);
     });
 
+    testPhone('a coach already reported says so, with no button to report '
+        'them again', (t) async {
+      final screen = _example('booking');
+      ((screen['report'] as Map)['profile'] as Map)['reported_line'] =
+          coachLine;
+      final app = _app(
+        reply: (o) => o.path == _booking ? jsonReply(200, screen) : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentBook('daniel-reyes'));
+      expect(find.text(coachLine), findsOneWidget);
+      expect(button('Report this coach'), findsNothing);
+    });
+
     testPhone("no Report on one's own review or profile, nor from an older "
         'server; one already reported says so', (t) async {
       final screen = _example('booking');
