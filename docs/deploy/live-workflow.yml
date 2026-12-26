@@ -228,7 +228,7 @@ jobs:
 
       # A refused step (config/initializers/patient_migrations.rb) leaves the old web server running, so its jobs may run too: no
       # newer server has written anything they don't know. Only after this step: once the new web server may have started, it could have.
-      - name: The old jobs start again, when the database wasn't prepared
+      - name: The old jobs start again, when the database step stopped
         if: failure() && steps.prepare.outcome == 'failure' && env.JOBS_WERE_ON == '1'
         run: |
           image=$(jq -r --arg name "$WORKER" '[.[] | select(tostring | contains($name)) | .. | objects | .image? // empty][0] // empty' pools.json)
@@ -240,7 +240,7 @@ jobs:
           for _ in $(seq 1 30); do
             if curl -fsS -m 20 https://api.hicoach.app/up/jobs; then
               echo "JOBS_BACK=1" >> "$GITHUB_ENV"
-              echo "**The database wasn't prepared, so nothing was released.** The version before goes on, and its jobs are on again." >> "$GITHUB_STEP_SUMMARY"
+              echo "**The database step stopped, so nothing was released.** The version before goes on, and its jobs are on again. Look at https://api.hicoach.app/up/jobs once more after 5 minutes." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10

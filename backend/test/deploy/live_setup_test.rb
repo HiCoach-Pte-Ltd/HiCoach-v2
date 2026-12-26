@@ -473,7 +473,7 @@ class LiveSetupTest < ActiveSupport::TestCase
 
   # Otherwise nothing is charged and nobody is reminded until somebody reads the red run.
   test "when the database can't be prepared, the old jobs start again with the version they ran" do
-    again = "The old jobs start again, when the database wasn't prepared"
+    again = "The old jobs start again, when the database step stopped"
     steps = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"]
     # Right after the database and before the new web server: later, a newer server may have written what the old jobs don't know.
     assert_equal [ "Prepare the database", again, "The web server" ], steps.pluck("name").each_cons(3).find { _1[1] == again }
