@@ -348,9 +348,9 @@ void main() {
       };
 
   // The other buttons that are off while it is sent. A question that closed
-  // leaves the one that asked it. "Save" has a spinner for its words then.
+  // leaves the one that asked it.
   const off = {
-    'a bank account': ['Save'],
+    'a bank account': ['Saving…'],
     'class rates removed': ['Remove these rates'],
     'a promo code stopped': ['Stop code'],
     'a photo removed': ['Remove photo', 'Change photo'],
@@ -402,9 +402,7 @@ void main() {
           // the same question again.
           for (final words in off[name] ?? const <String>[]) {
             final buttons = find.ancestor(
-              of: words == 'Save'
-                  ? find.byType(CircularProgressIndicator)
-                  : find.text(words),
+              of: find.text(words),
               matching: find.bySubtype<ButtonStyleButton>(),
             );
             expect(buttons, findsWidgets, reason: words);
