@@ -519,6 +519,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   177. M279 (money): a lesson from the old app within 48 hours of the move loses its hold. Does the coach decide (11 Dec), or does it always go ahead (M116)? Recommended: the coach decides, as today.
   178. D133 (privacy): is the picture of a coach's ID deleted as soon as staff have checked it? Recommended: yes. **Answered on 26 Dec 2026: "yes delete"**, unless Airwallex or a lawyer says that copies must be kept.
   179. D134: does a coach get a notice when staff ask for a new picture of the ID? **Answered on 26 Dec 2026: "yes send a notice"**, in the app and on the phone, no email.
+  180. D135: may somebody on the staff who is also a coach check their own ID? Recommended: no, somebody else does.
+  181. D136 (privacy): how long may pictures of an ID wait that nobody has checked? Recommended: 90 days, longer only while a payout waits for the check.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
