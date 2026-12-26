@@ -637,7 +637,8 @@ module Packages
       tries = theirs_to_buy? ? earlier_tries : earlier_tries.where(package_link: @link)
       paid = false
       tries.each do |purchase|
-        purchase.update!(auto_renew: @auto_renew)
+        # Off when renewing would now take something else than their page said: this one may turn out paid already.
+        purchase.update!(auto_renew: @auto_renew && !renews_otherwise?)
         weeks = @link.package.expiry_weeks.to_s
         pressed = @shown if !paid && !renews_otherwise? && [ weeks, @shown_weeks || weeks ].all?(purchase.expiry_weeks.to_s)
         # Through another link, the use of its promo code comes back at once, for this link (PromoCodes::Uses::WAITS).
