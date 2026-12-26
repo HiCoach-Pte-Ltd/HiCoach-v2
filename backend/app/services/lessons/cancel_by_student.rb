@@ -56,14 +56,15 @@ module Lessons
 
     # What cancelling these lessons now costs, to compare and never to show: how many are charged, and the minutes
     # of credit and the cents they take. Credit past its last day doesn't come back from a free one, so it counts.
-    # Then the credit that comes back, and when each of them is: a page from before 26 Dec 2026 sends neither
-    # (refuse_other!).
+    # Then the credit that comes back, with money taken early that becomes credit, and when each of them is: a page
+    # from before 26 Dec 2026 sends neither (refuse_other!).
     def self.cost(lessons, now:)
       charged, free = lessons.partition { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: now).charged }
       payments = charged.map { Payment.new(_1, now: now) }
       freed = free.map { Credits.freed_by_cancelling(_1, now: now) }
       credit_minutes = payments.sum(&:credit_minutes) + freed.sum(&:expired_minutes)
-      [ charged.size, credit_minutes, payments.sum(&:no_trip_card_cents), freed.sum { _1.back.minutes }, *lessons.map { _1.starts_at.to_i } ].join("-")
+      [ charged.size, credit_minutes, payments.sum(&:no_trip_card_cents),
+        "#{freed.sum { _1.back.minutes }}#{Payments::TakenEarly.mark(free)}", *lessons.map { _1.starts_at.to_i } ].join("-")
     end
 
     # user: the login that pays for the lesson, or another parent of the child it is for (Family).

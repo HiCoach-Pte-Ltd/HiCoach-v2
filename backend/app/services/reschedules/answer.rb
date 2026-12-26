@@ -21,11 +21,14 @@ module Reschedules
     attr_reader :declined_names
 
     # What accepting this time would do now, to compare and never to show (Shown): whether the card says that cancelling
-    # there is paid for, and the weeks a change to the weekly lesson leaves out or moves.
-    def self.shown(request, starts_at, now:)
+    # there is paid for, whether it says the login's card must be put right first, and the weeks a change to the weekly
+    # lesson leaves out or moves.
+    def self.shown(request, starts_at, user, now:)
       ApplySeriesChange.look_again(request, now: now) unless request.scope == "this_lesson"
       weeks = request.reschedule_request_weeks.sort_by(&:usual_starts_at).map { "#{_1.usual_starts_at.to_i}#{_1.choice}" }
-      [ Student::LateNewTime.late?(request.lesson, starts_at, now: now) ? "late" : "free", *weeks ].join("-")
+      late = Student::LateNewTime.late?(request.lesson, starts_at, now: now) ? "late" : "free"
+      card = "card" if Student::CardFirst.line(request.lesson, user, request.times.select { _1.starts_at == starts_at }, accepts: "", now: now)
+      [ "#{late}#{card}", *weeks ].join("-")
     end
 
     # starts_at: the time picked, for a request that offers several; optional for one that offers one. shown: the
@@ -125,7 +128,9 @@ module Reschedules
     end
 
     def check_shown
-      now = self.class.shown(@request, @request.new_starts_at, now: @now)
+      now = self.class.shown(@request, @request.new_starts_at, @by, now: @now)
+      said, says = [ @shown, now ].map { _1.split("-").first.to_s.end_with?("card") }
+      Shown.check!(@shown, now, Copy.refusal("new_time_card")) if says && !said
       Shown.check!(@shown, now, Copy.refusal("new_time_late")) if now.start_with?("late") && !@shown.start_with?("late")
       Shown.check!(@shown.split("-").drop(1), now.split("-").drop(1), Copy.other_weeks("lesson"))
     end

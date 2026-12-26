@@ -9,11 +9,12 @@ module OldScreens
   MEETS = {
     cancel: %i[time moved gone parent cheaper phone same], cancel_all: %i[night moved gone same],
     coach_cancel: %i[time moved gone phone same], coach_cancel_mine: %i[time moved same], coach_cancel_all: %i[night moved same],
-    skip_week: %i[time moved phone same], move: %i[time gone away same],
+    skip_week: %i[time moved phone same], move: %i[time gone away same], accept_move: %i[time gone phone same], accept_weekly_move: %i[away same],
     holiday: %i[time more moved gone phone same], holiday_off: %i[phone same],
     coach_holiday: %i[time more moved gone phone same], coach_holiday_off: %i[phone same], coach_student_holiday: %i[time more moved same],
     class_join: %i[dearer place window gone away card same], class_wait: %i[dearer place same], class_leave: %i[time gone phone same], coach_class_cancel: %i[time joined phone same],
-    late_choice: %i[joined phone same], class_terms: %i[dearer same], new_lesson: %i[away same],
+    late_choice: %i[joined phone same], class_terms: %i[dearer same], new_lesson: %i[away dearer same],
+    price_sheet: %i[began raised dearer same], package_form: %i[dearer same],
     link: %i[place court window gone away card phone same], package: %i[shorter dearer removed card phone same],
     book: %i[window dearer taken away card phone same], accept_booking: %i[gone phone same], withdraw: %i[phone same]
   }.freeze
@@ -36,6 +37,8 @@ module OldScreens
     try(:open_timed)
     try(:open_screen)
   end
+
+  def on_a_screen?(id) = @open_screens.any? { _1.about.id == id }
 
   def do_open_timed = open_next(@next_timed)
   def do_open_screen = open_next(@next_screens)
@@ -78,12 +81,12 @@ module OldScreens
     was, is = plain(s.said), plain(now_says.to_a)
     is = [ "refused: #{fresh.code}" ] unless now_says
     if did.empty?
-      return "nothing done#{" (#{answer.code})" unless answer.ok?}" unless was == is && answer.code == "shown_changed"
+      return "nothing done#{" (#{answer.code})" unless answer.ok?}" unless s.said == now_says && answer.code == "shown_changed"
 
       told_once(s, "same", "is still right (#{was.first(3)}), and the press was refused")
       return "refused, and nothing had changed"
     end
-    if (broken = broken_promise(was, did)) && was == is
+    if (broken = broken_promise(was, did)) && (was == is || s.kind == :price_sheet)
       told_once(s, "words", "said #{was.first(4)}, and the press did #{broken}")
       return "did something else, although a screen opened now says the same"
     end
@@ -111,8 +114,13 @@ module OldScreens
   def less?(s, was, is)
     return true if %i[holiday coach_holiday coach_student_holiday].include?(s.kind) && (is - was).all?(/\ANothing is booked|\ANo lessons|start(s)? again/)
     return true if s.kind == :cancel_all && (is - was).empty?
-    # A lesson of their own at the same time is gone.
-    return true if s.kind == :class_join && is == was.map { _1.sub(/ This class overlaps with .*/, "") }
+    # A weekly lesson that began since (broken_promise looks whether it kept its price), or that ended.
+    return true if s.kind == :price_sheet && [ was - is, is - was ].map { |lines| lines.map { _1[/.+? S\$/] } }.reduce(:&).empty?
+    # A lesson of their own at the same time is gone, or the class on a day they are away.
+    return true if s.kind == :class_join && [ was, is ].map { |lines| lines.map { _1.sub(/\.? (This class overlaps with|(You're|\S+ is) away on) .*/, "").chomp(".") } }.uniq.one?
+    # A place opened, so joining the waiting list gives it at once (GroupClasses::JoinWaitingList): when, where and price
+    # are as shown. The page has no waiting list then, so only those are read (screen_class_join).
+    return true if s.kind == :class_wait && (is - was).empty?
 
     more = [ was - is, is - was ]
     s.kind == :package && more.all? { |x| x.size == 1 && x.first.start_with?("Use it by") } && more.map { Date.parse(_1.first[/: (.+)/, 1]) }.then { |old, new| new >= old }
@@ -122,6 +130,9 @@ module OldScreens
   def broken_promise(said, did)
     return if %i[class_leave late_choice withdraw].include?(@screen.kind)
     return did.grep(/\Aclass_price/).first if @screen.kind == :class_terms
+    return did.grep(/\Aweek_price/).find { |x| @screen.answer.body["series"].none? { x.include?(_1["id"]) } } if @screen.kind == :price_sheet
+
+    return (did.grep(/\Aweek skipped/).first if said.grep(/\ANo lesson/).none?) if @screen.kind == :accept_weekly_move
 
     charged = said.any? { _1.gsub(/(Nothing is|Nobody is|nobody is|isn't|aren't) charged/, "").match?(/charged|you pay|You pay|credit/) }
 
@@ -149,6 +160,7 @@ module OldScreens
       credit: CreditBatch.pluck(:id, :expires_on).to_h, place: GroupClassPlace.pluck(:id, :status, :group_class_id).to_h { [ _1, [ _2, _3 ] ] },
       in_line: GroupClassWait.pluck(:id, :status).to_h, holiday: CoachHoliday.pluck(:id, :starts_on).to_h, student_holiday: StudentHoliday.pluck(:id, :starts_on).to_h,
       class: GroupClass.pluck(:id, :status).to_h, class_price: GroupClassSeries.pluck(:id, :rates, :next_rates).to_h { [ _1, [ _2.to_json, _3.to_json ] ] },
+      week_price: RecurringSeries.pluck(:id, :rate_cents, :next_rate_cents).to_h { |id, *cents| [ id, [ id, *cents ] ] }, offer: Package.pluck(:id, :price_cents).to_h,
       others_pay: GroupClassPlace.where.not(still_counts: nil).pluck(:id, :still_counts).to_h, week: SeriesWeek.pluck(:id, :status).to_h, asked_to_move: RescheduleRequest.pluck(:id, :status).to_h, withdrawal: Withdrawal.pluck(:id, :amount_cents).to_h,
       charged_late: Cancellation.where(inside_window: true, waived_at: nil).pluck(:lesson_id, :reason).to_h }
   end
@@ -218,14 +230,39 @@ module OldScreens
     date = (l.series_usual_starts_at || l.starts_at).in_time_zone.to_date.iso8601
     week = ->(b) { b.dig("series", "skip_choices").to_a.find { _1["date"] == date } }
     { who: coach_user(coach_of(l)), about: l, over: day_before(l), read: -> { call(:get, coach_user(coach_of(l)), "coach/lessons/#{l.id}") },
-      says: ->(b) { week[b]&.values_at("label", "penalty_line")&.compact },
+      says: ->(b) { week[b]&.then { |w| [ w["label"], w["penalty_line"], on_its_day(l) ].compact } }, # it names the day, and the lesson can have moved within it
       press: ->(b) { call(:post, coach_user(coach_of(l)), "coach/series/#{l.recurring_series_id}/skipped_weeks", { dates: [ date ], shown: (week[b]["shown"] && [ week[b]["shown"] ]) }.compact, note: "OLD") } }
+  end
+
+  # The coach asks for another time, and the student or parent says yes later. time: by then the new time can't be cancelled free.
+  def screen_accept_move(change)
+    l = lesson_for(:same) or return
+    window = coach_of(l).cancellation_window_hours.hours
+    from, days = change == :time ? [ window + 30.minutes, 2 ] : [ 80.hours, 10 ]
+    at = Array.new(12) { free_time(coach_of(l), l.duration_minutes, from: from, days: days) }.compact.find { change != :time || soon.cover?(_1 - window) } or return
+    accept_move(l, at, "this_lesson", about: l, over: at - window)
+  end
+
+  # The weekly lesson goes to the next day. away: the coach takes the second of the new days off.
+  def screen_accept_weekly_move(_change)
+    l = lesson_for(:same, weekly) or return
+    at = l.starts_at + 1.day
+    accept_move(l, at, "all_later", about: Asked.new(l.id, coach_of(l), at + 1.week, at + 1.week + l.duration_minutes.minutes, l.payer_id))
+  end
+
+  def accept_move(l, at, scope, about:, over: nil)
+    return unless call(:post, coach_user(coach_of(l)), "coach/lessons/#{l.id}/reschedule_requests", { starts_at: iso(at), scope: scope }).ok?
+
+    drain
+    s = payer_of(l)
+    { who: s, about: about, over: over, read: -> { call(:get, s, "student/lessons/#{l.id}") }, says: ->(b) { b["coach_request"]&.then { [ _1["title"], *_1["lines"], *_1["choices"].pluck("label") ] } },
+      press: ->(b) { b["coach_request"].then { |q| call(:post, s, "student/lessons/#{l.id}/requests/#{q['id']}/accept", { starts_at: q["choices"].first["starts_at"] }.merge(shown(q["choices"].first)), note: "OLD") } } }
   end
 
   def screen_move(change)
     l = lesson_for(change) or return
     at = free_time(coach_of(l), l.duration_minutes, from: 60.hours, days: 12) or return
-    { who: payer_of(l), about: l, over: free_until(l), read: -> { call(:get, payer_of(l), "student/lessons/#{l.id}/move") }, says: ->(b) { [ b["title"] ] },
+    { who: payer_of(l), about: l, over: free_until(l), read: -> { call(:get, payer_of(l), "student/lessons/#{l.id}/move") }, says: ->(b) { [ on_its_day(l) ] if b["title"] }, # of a weekly lesson it first asks what to move
       press: ->(b) { call(:post, payer_of(l), "student/lessons/#{l.id}/move", { times: [ iso(at) ], scope: "this_lesson" }.merge(shown(b)), note: "OLD") } }
   end
 
@@ -279,7 +316,8 @@ module OldScreens
   # --- classes ---
 
   CLASS_ROWS = [ "When", "Next class", "Length", "Place", "Price" ].freeze
-  def class_says(b, step) = [ *b["rows"].select { CLASS_ROWS.include?(_1["label"]) }.map { "#{_1['label']}: #{_1['value']}" }, *b["notes"].flat_map { _1["lines"] }, *b.dig(step, "lines") ]
+  def class_rows(b) = b["rows"].select { CLASS_ROWS.include?(_1["label"]) }.map { "#{_1['label']}: #{_1['value']}" }
+  def class_says(b, step) = [ *class_rows(b), *b["notes"].flat_map { _1["lines"] }, *b.dig(step, "lines") ]
 
   def class_for(change, full:)
     rel = open_classes.where("starts_at > ?", now + 80.hours).where(coach_profile: live_coaches)
@@ -291,7 +329,7 @@ module OldScreens
     c = class_for(change, full: step == "wait") or return
     s = pick(live_students.select { |x| card?(x) && c.places.where(payer: x).none? }) or return
     # Its code is of the week that comes; this is about the class it shows.
-    { who: s, about: c, read: -> { call(:get, s, "student/group_classes/#{c.shared_code}") }, says: ->(b) { class_says(b, step) if b[step] && !b.dig(step, "blocked") },
+    { who: s, about: c, read: -> { call(:get, s, "student/group_classes/#{c.shared_code}") }, says: ->(b) { b[step] || step == "join" ? (class_says(b, step) if b[step] && !b.dig(step, "blocked")) : (class_rows(b) if b["join"]) },
       press: ->(b) { call(:post, s, "student/group_classes/#{c.shared_code}/#{step}", group_params(s).merge({ one_week_class: b.dig(step, "one_week_class"), way: ("automatic" if step == "wait") }.compact).merge(shown(b)).merge(shown(b[step])), note: "OLD") } }
   end
   def screen_class_wait(change) = screen_class_join(change, step: "wait")
@@ -367,14 +405,35 @@ module OldScreens
       press: ->(b) { call(:post, s, "#{path}/accept", { learner_name: s.name }.merge(shown(b)).merge(shown(b["accept"])), note: "OLD") } }
   end
 
+  def dearest_sport(coach) = coach.coach_sports.reload.order(:hourly_rate_cents).last
+
+  # "Change your rate", for all weekly lessons.
+  def screen_price_sheet(_change)
+    coach = pick(live_coaches) or return
+    sport, u = dearest_sport(coach), coach_user(coach)
+    path, rate = "coach/sports/#{sport.id}", { hourly_rate_cents: sport.hourly_rate_cents + 1000 }
+    { who: u, about: Asked.new(sport.id, coach, nil, nil, nil), read: -> { call(:get, u, "#{path}/price_change", rate) },
+      says: ->(b) { b["series"].map { |x| x.values_at("student", "when", "rate_label", "line", "planned_line").compact.join(" ") }.presence },
+      press: ->(b) { call(:put, u, path, rate.merge(applies_to: "all_series", starts_on: b["rises_from_on"]).merge(shown(b)), note: "OLD") } }
+  end
+
+  # A new package with a percentage off the rate.
+  def screen_package_form(_change)
+    coach = pick(live_coaches) or return
+    u, form = coach_user(coach), { sport_id: dearest_sport(coach).sport_id, hours: 5, discount_percent: 10, expiry_weeks: 26, payout: "per_lesson" }
+    { who: u, about: Asked.new(coach.id, coach, nil, nil, nil), read: -> { call(:get, u, "coach/packages/preview", form) }, says: ->(b) { [ b["price_line"] ] if b["price_line"] },
+      press: ->(b) { call(:post, u, "coach/packages", form.merge(shown(b)), note: "OLD") } }
+  end
+
   # A weekly lesson link that the coach is about to send. away: a holiday in its second week.
   def screen_new_lesson(_change)
     s, coach = pair
     return unless s && (p = new_lesson_params(coach, s, repeats: true, from: 80.hours))
 
+    p[:sport_id] = dearest_sport(coach).sport_id
     u, second = coach_user(coach), Time.zone.parse(p[:starts_at]) + 1.week
     { who: u, about: Asked.new(second.to_i, coach, second, second + 1.hour, s.id), read: -> { call(:get, u, "coach/lesson_links/check", p) },
-      says: ->(b) { [ b["price_line"], "S$#{b['price']}", *b["warnings"], b["ends_on"]&.then { "The last is on #{_1}" } ].compact if b["refusal"].nil? },
+      says: ->(b) { [ b["price_line"], b["price"].to_s, *b["warnings"], b["ends_on"]&.then { "The last is on #{_1}" } ].compact if b["refusal"].nil? },
       press: ->(b) { call(:post, u, "coach/lesson_links", p.merge(shown(b)), note: "OLD") } }
   end
 
@@ -483,9 +542,24 @@ module OldScreens
       call(:patch, coach_user(coach_of(x)), "coach/group_classes/#{x.id}/terms", { rates: rates }, note: "BEHIND").ok?
     when Package then call(:patch, coach_user(coach_of(x)), "coach/packages/#{x.id}", { price_cents: x.price_cents + 90 }, note: "BEHIND").ok?
     else
-      sport = x.coach.coach_sports.order(:hourly_rate_cents).last
+      sport = dearest_sport(x.coach)
       call(:put, coach_user(x.coach), "coach/sports/#{sport.id}", { hourly_rate_cents: sport.hourly_rate_cents + 500, applies_to: "new_bookings" }, note: "BEHIND").ok?
     end
+  end
+
+  # The same sheet, for another rate, from another phone.
+  def behind_raised(x) = call(:put, coach_user(x.coach), "coach/sports/#{x.id}", { hourly_rate_cents: dearest_sport(x.coach).hourly_rate_cents + 1700, applies_to: "all_series" }, note: "BEHIND").ok?
+
+  # Another weekly lesson of this coach begins.
+  def behind_began(x)
+    s = pick(live_students.select { favourite_coach(_1) == x.coach && card?(_1) }) or return
+    p = new_lesson_params(x.coach, s, repeats: true, from: 80.hours) or return
+    had = LessonLink.ids
+    return unless call(:post, coach_user(x.coach), "coach/lesson_links", p.merge(sport_id: dearest_sport(x.coach).sport_id), note: "BEHIND").ok?
+
+    drain
+    link = LessonLink.where.not(id: had).first or return
+    call(:post, s, "student/lesson_links/#{link.display_code}/accept", { learner_name: s.name }, note: "BEHIND").ok?
   end
 
   def behind_shorter(pack) = call(:patch, coach_user(coach_of(pack)), "coach/packages/#{pack.id}", { expiry_weeks: 4 }, note: "BEHIND").ok?
