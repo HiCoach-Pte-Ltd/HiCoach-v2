@@ -444,8 +444,17 @@ Codemagic's and Google's were compared with extracts of their help pages.
 **The next build (from 1 January, when Codemagic's minutes start again)**
 
 Everything for it is ready. It is **2.0.1**, and its number comes by itself: 29, unless a store has had a higher one. You press one button (step 2 below), or say "start the test build" to Claude. It needs the same
-names in Codemagic's settings as build 28. One check is new: a wrong `APPLE_REDIRECT_URI` now stops the build in its first minutes and prints the right address ("The step that checks the settings" below). Then steps 4 and 5, where it says 2.0.1 and 29 in place of 2.0.0 and 28, and the 15 lines in
+names in Codemagic's settings as build 28. One check is new: a wrong `APPLE_REDIRECT_URI` now stops the build in its first minutes and prints the right address ("The step that checks the settings" below). Then steps 4 and 5, where it says 2.0.1 and 29 in place of 2.0.0 and 28, and N1 to N15 in
 [two-phones.md](two-phones.md#the-next-build-201-what-is-new-and-only-a-phone-can-show).
+
+**Before you press the button, look at two values (2 minutes),** because a wrong one costs minutes of the month. In Codemagic: **Teams → Global variables and secrets**, group `hicoach_app_config`. `APPLE_REDIRECT_URI` must be
+exactly this, with nothing before or after it:
+
+```text
+https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/api/v1/sessions/apple/callback
+```
+
+`API_BASE_URL` must be the same address up to `.run.app`. If Codemagic hides a value, type it in again from here.
 
 **What Claude checked on 26 Dec 2026,** on a fresh copy of `main` (`34220899d2`), with Codemagic's own steps and made-up settings:
 
@@ -463,33 +472,33 @@ like `<en-SG>` above and below, and the words go between them. The names of thes
 HiCoach 2.0.1, for the test site: made-up people, no real money. Never type a real card.
 
 Please try, in this order:
-1. Update without deleting the app first. You should still be signed in.
-2. A booking request on a locked phone: the notice, and on Android the alarm.
-3. iPhone: an all-day event marked Busy in Apple Calendar closes that day for students.
-4. Continue with Google or Apple as somebody new: HiCoach asks if you are 18 or over.
-5. Sign out: HiCoach's notices leave the phone's list.
-6. Buy the same package twice: HiCoach asks first.
-7. Android with the largest text: no word is broken in two.
-8. The phone's time zone set to London: lessons keep their Singapore times, and the page says so.
-9. Change a coach's weekly hours without saving, close the app, and open it again: the change is still there.
+N1. Update without deleting the app first. You should still be signed in.
+N2. A booking request on a locked phone: the notice, and on Android the alarm.
+N3. iPhone: an all-day event marked Busy in Apple Calendar closes that day for students.
+N4. Continue with Google or Apple as somebody new: HiCoach asks if you are 18 or over.
+N5. Sign out: HiCoach's notices leave the phone's list.
+N6. Buy the same package twice: HiCoach asks first.
+N7. Android with the largest text: no word is broken in two.
+N10. The phone's time zone set to London: lessons keep their Singapore times, and the page says so.
+N11. Change a coach's weekly hours without saving, close the app, and open it again: the change is still there.
 
-Tell us the number, what you saw, and which phone. A picture helps.
+Tell us the number with its N, what you saw, and which phone. A picture helps.
 ```
 
 For Google, which takes 500 characters:
 
 ```text
 For the test site: made-up people, no real money. Never type a real card.
-Please try:
-- update without deleting the app: still signed in
-- a booking request on a locked phone: the alarm shows
-- Google sign-in as somebody new: asks if you are 18 or over
-- sign out: HiCoach's notices are gone
-- the same package twice: HiCoach asks first
-- largest text: no broken words
-- time zone London: times stay Singapore's
-- weekly hours changed, app closed: still there
-Tell us what you saw, and which phone.
+Try:
+N1 update without deleting the app: still signed in
+N2 a request on a locked phone: the alarm shows
+N4 Google sign-in as somebody new: asks if you are 18
+N5 sign out: HiCoach's notices are gone
+N6 the same package twice: HiCoach asks first
+N7 largest text: no broken words
+N10 time zone London: times stay Singapore's
+N11 weekly hours changed, app closed: still there
+Tell us the number, what you saw, which phone.
 ```
 
 **Claude, once this build is made:** raise the version name in `mobile/pubspec.yaml` to 2.0.2, for the store (`releases.md`, rule 7), and write the build's commit at the top of A.
