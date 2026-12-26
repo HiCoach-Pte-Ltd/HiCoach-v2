@@ -33,6 +33,7 @@ class LateCancel {
     required this.question,
     required this.answerByLine,
     required this.choices,
+    this.shown,
   });
 
   /// The place given up: it answers the question, with the class's id.
@@ -49,6 +50,10 @@ class LateCancel {
   final String? answerByLine;
   final List<LateCancelChoice> choices;
 
+  /// What the choices say, to send back with the answer: when the others would
+  /// pay something else by now, nothing is saved.
+  final String? shown;
+
   factory LateCancel.fromJson(Map<String, dynamic> json) => LateCancel(
     id: jsonString(json, 'id'),
     learnerName: jsonString(json, 'learner_name'),
@@ -56,19 +61,20 @@ class LateCancel {
     question: jsonOptString(json, 'question'),
     answerByLine: jsonOptString(json, 'answer_by_line'),
     choices: jsonList(json, 'choices', LateCancelChoice.fromJson),
+    shown: json['shown'] as String?,
   );
 }
 
-/// Sends the coach's choice; answers the class as it now is
+/// Sends the coach's choice about [cancel]; answers the class as it now is
 /// (`{"group_class": ...}`).
 Future<Map<String, dynamic>> sendLateCancelChoice(
   ApiClient api, {
   required String classId,
-  required String placeId,
+  required LateCancel cancel,
   required bool counts,
 }) => api.post(
-  '/api/v1/coach/group_classes/$classId/late_cancels/$placeId',
-  body: {'counts': counts},
+  '/api/v1/coach/group_classes/$classId/late_cancels/${cancel.id}',
+  body: {'counts': counts, 'shown': ?cancel.shown},
 );
 
 /// The question, one button for each answer, and until when. Neither answer

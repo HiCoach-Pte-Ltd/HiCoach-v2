@@ -252,7 +252,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           : await sendLateCancelChoice(
               api,
               classId: classId,
-              placeId: request.id,
+              cancel: request.groupClass!.cancel!,
               counts: yes,
             );
       if (ref.mounted) {

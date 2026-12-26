@@ -39,7 +39,7 @@ class WebClassJoinAsShownPagesTest < ActionDispatch::IntegrationTest
     old = form("join")
     change(rates: rates(9000), location_name: "Bishan Sports Hall")
     press(old, children: [ "Chloe" ])
-    assert_equal [ "Something about this class has changed, so nobody has joined yet. Check it and press again." ], alerts
+    assert_equal [ "Something about this class has changed, so no place is booked yet. Check it and press again." ], alerts
     assert_includes css_select("main").text.squish,
                     "From Wed 30 Dec each student pays S$90. Until then each student pays S$60. From Wed 30 Dec the class is at Bishan Sports Hall."
     assert_equal [ "Chloe" ], css_select("form[action$='/join'] input[checked]").map { _1["value"] }
@@ -73,7 +73,7 @@ class WebClassJoinAsShownPagesTest < ActionDispatch::IntegrationTest
     change(rates: rates(5000))
     GroupClassWait::WAYS.each do |way|
       press(old, way: way, myself: "1")
-      assert_equal [ "Something about this class has changed, so nobody was put on the waiting list. Check it and press again." ], alerts
+      assert_equal [ "Something about this class has changed, so nobody is added to the waiting list yet. Check it and press again." ], alerts
     end
     assert_empty GroupClassWait.all
 

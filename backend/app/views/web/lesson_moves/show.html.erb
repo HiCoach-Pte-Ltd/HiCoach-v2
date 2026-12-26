@@ -48,6 +48,7 @@
     <% end %>
     <%= form_with url: @move.move_path, method: :post, class: "web-sheet", data: { keep_text: current_user.id } do %>
       <%= hidden_field_tag :scope, @move.scope, id: nil %>
+      <%= hidden_field_tag :shown, @move.shown, id: nil %>
       <% if @move.until_on %>
         <%= hidden_field_tag :until_on, @move.until_on.iso8601, id: nil %>
       <% end %>

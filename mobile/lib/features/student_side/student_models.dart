@@ -1310,6 +1310,7 @@ class MoveSheet {
       coachSlug = j.containsKey('coach_slug')
           ? jsonString(j, 'coach_slug')
           : null,
+      shown = j['shown'] as String?,
       scopeChoices = jsonList(
         j,
         'scope_choices',
@@ -1345,6 +1346,10 @@ class MoveSheet {
 
   /// `YYYY-MM-DD`, once picked.
   final String? untilOn;
+
+  /// When the lesson is, sent back as it came: when it was moved since, nothing
+  /// is asked ([shownChanged]). Null from an older server.
+  final String? shown;
 
   /// "Move Sat 19 Dec, 11:00 am", or the question being asked.
   final String title;

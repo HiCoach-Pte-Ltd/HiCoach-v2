@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import 'coach_holidays.dart';
 import 'holiday_change_controller.dart';
@@ -42,7 +43,6 @@ class HolidaysScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final holidays = ref.watch(coachHolidaysProvider);
     // Kept while Change dates or Remove is open from here.
     ref.watch(holidayChangeControllerProvider);
@@ -64,13 +64,9 @@ class HolidaysScreen extends ConsumerWidget {
                       : "Couldn't load your holidays.",
                   onRetry: () => ref.invalidate(coachHolidaysProvider),
                 )
-              : Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: HiCoachShape.space24,
-                  ),
-                  child: Center(
-                    child: CircularProgressIndicator(color: c.emerald700),
-                  ),
+              : const Padding(
+                  padding: EdgeInsets.symmetric(vertical: HiCoachShape.space24),
+                  child: Center(child: HcWaiting()),
                 )
         else if (list.isEmpty)
           HcEmptyStateCard(

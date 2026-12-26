@@ -711,6 +711,10 @@ void main() {
     await _tap(t, find.text('Take Ethan off the waiting list'));
     expect(find.text('test message for class_not_in_line'), findsOneWidget);
     expect(app.requestsTo('GET', _path), hasLength(2));
+    // Home is as old: read again on the way back.
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _homePath), hasLength(2));
   });
 
   group('Joining', () {
@@ -1098,7 +1102,7 @@ void main() {
 
     group('the coach changed the class while the page was open', () {
       const changed =
-          'Something about this class has changed, so nobody has joined yet. '
+          'Something about this class has changed, so no place is booked yet. '
           'Check it and press again.';
       Map<String, dynamic> dearer(Map<String, dynamic>? join) => _class({
         'rows': [

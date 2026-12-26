@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
@@ -352,6 +353,11 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
   /// has a map position to measure distances from.
   late final PlaceFieldController _start;
   late String _startWas;
+
+  /// The settings as the sheet was filled from them: only what the coach
+  /// changed is sent, so an old screen can't undo another phone's change.
+  /// Null once an answer was lost: the change may be saved, so all of it is sent.
+  CoachSettings? _opened;
   bool _whenNoTrip = false;
   bool _sending = false;
   String? _error;
@@ -359,7 +365,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
   @override
   void initState() {
     super.initState();
-    final s = ref.read(settingsProvider).value;
+    final s = _opened = ref.read(settingsProvider).value;
     _start = PlaceFieldController(
       name: s?.tripsStartFrom ?? '',
       placeId: s?.tripsStartPlaceId,
@@ -442,12 +448,21 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final was = _opened;
+    String labels(List<SurchargeTier> tiers) =>
+        tiers.map((t) => t.label).join(', ');
     try {
       await ref.read(settingsProvider.notifier).change({
-        'surcharge_tiers': [for (final t in tiers) t.toBody()],
-        'trips_start_from': _start.name,
-        'trips_start_place_id': ?_start.placeId,
-        'surcharge_when_no_trip': _whenNoTrip,
+        if (was == null || labels(tiers) != labels(was.surchargeTiers))
+          'surcharge_tiers': [for (final t in tiers) t.toBody()],
+        if (was == null ||
+            _start.name != (was.tripsStartFrom ?? '') ||
+            _start.placeId != was.tripsStartPlaceId) ...{
+          'trips_start_from': _start.name,
+          'trips_start_place_id': ?_start.placeId,
+        },
+        if (_whenNoTrip != was?.surchargeWhenNoTrip)
+          'surcharge_when_no_trip': _whenNoTrip,
       });
       if (mounted) closeLessonSheet<void>(context);
       messenger.showSnackBar(
@@ -455,7 +470,10 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
-      setState(() => _error = refusalMessage(e));
+      setState(() {
+        if (answerLost(e)) _opened = null;
+        _error = refusalMessage(e);
+      });
     } finally {
       if (mounted) setState(() => _sending = false);
     }

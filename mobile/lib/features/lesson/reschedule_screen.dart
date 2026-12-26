@@ -19,6 +19,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/waiting.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'lesson_controller.dart';
@@ -232,7 +233,6 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     // Cancelled or started since: the lesson's page is as old.
     ref.listen(rescheduleOptionsProvider(_query), (_, next) {
       if (refused(next.error)) {
@@ -264,7 +264,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
               onRetry: () => ref.invalidate(rescheduleOptionsProvider(_query)),
               onLeave: _leave,
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       footer: options == null
           ? null
           : _Footer(
@@ -422,7 +422,6 @@ class _Picker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final lesson = options.lesson;
     final days = options.days;
     final shown = days.isEmpty ? null : _shown;
@@ -474,11 +473,9 @@ class _Picker extends ConsumerWidget {
             onPage: onPage,
           ),
           if (loading)
-            Padding(
-              padding: const EdgeInsets.all(HiCoachShape.space24),
-              child: Center(
-                child: CircularProgressIndicator(color: c.emerald700),
-              ),
+            const Padding(
+              padding: EdgeInsets.all(HiCoachShape.space24),
+              child: Center(child: HcWaiting()),
             )
           else if (error != null)
             _Failed(error: error!, onRetry: onRetry, onLeave: onLeave)
