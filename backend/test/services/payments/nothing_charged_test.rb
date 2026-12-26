@@ -1,8 +1,8 @@
 require "test_helper"
 
 # "Nothing is charged." is said only once that is known (S753). A lesson or class place is called off on Sat 12 Dec
-# while HiCoach has asked for the money and has no answer: everyone reads that HiCoach is still checking the payment. A
-# payment that only waits for the bank's approval is never taken after that, so nothing is charged.
+# while HiCoach has asked for the money and has no answer: everyone reads that HiCoach is still checking the payment. So
+# do they once Sarah has opened the bank's approval page. A hold nobody opened that page for can't be taken: nothing is charged.
 class PaymentsNothingChargedTest < ActiveSupport::TestCase
   CHECKING = "HiCoach is still checking the payment.".freeze
 
@@ -73,7 +73,7 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
     end
   end
 
-  test "a payment that only waits for the bank's approval: nothing is charged, in the notice, on her page and for the coach" do
+  test "a hold nobody opened the bank's page for: nothing is charged, in the notice, on her page and for the coach" do
     with_payments do
       lesson = booked
       waiting(lesson)
@@ -82,6 +82,25 @@ class PaymentsNothingChargedTest < ActiveSupport::TestCase
       assert_match(/Nothing is charged\.\z/, told(sarah, "student_holiday_set"))
       assert_match(/Nothing is charged\./, page(lesson))
       assert_match(/isn't charged/, coach_reads(lesson))
+    end
+  end
+
+  test "she opened the bank's page and then cancels: still checking, for her and the coach, until it is let go" do
+    give_card(sarah)
+    with_payments do
+      lesson = booked
+      gone = place
+      Payments::Approval.new(lesson, sarah, now: Time.current).start
+      Payments::ClassApproval.new(gone, sarah, now: Time.current).start
+      assert_equal [ "needs_action" ] * 2, [ lesson, gone ].map { _1.reload.card_payments.sole.status }
+      gone.update!(status: "cancelled", cancelled_at: Time.current)
+      assert CardPayment.maybe_taken?(gone)
+
+      Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: Time.current).call
+      [ page(lesson), told(daniel.user, "lesson_cancelled_by_student") ].each { assert_checking _1 }
+      travel 10.minutes
+      CardHoldsJob.perform_now
+      assert_match(/Nothing is charged\./, page(lesson))
     end
   end
 
