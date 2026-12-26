@@ -62,6 +62,11 @@ has just begun to keep. Tried on 25 Dec 2026: with S$40 of S$80 let go on the ne
 Wait until the run is green before you go to bed: a red one can leave the jobs off, and classes the next day need them (`bad-days.md`, "The jobs stop").
 Is something being charged wrongly right now? Don't wait for a quiet hour: do what `bad-days.md` says, at once.
 
+**Nobody exports the live database, or runs a long search in it, during a release.** (Whether Google's daily backup makes a release wait isn't checked.) The step that prepares the database then waits, and everybody
+who opens a lesson waits behind it. Tried on 26 Dec 2026 on Claude's machine, on made-up data (57,000 lessons, 35,000 payments), with 12 people using
+the older server without a pause: the 13 newest database steps (24 to 26 Dec) took 2.5 seconds in all, and nobody got an error or waited longer than usual.
+With one search left open for 12 seconds, pages took up to 10. A server gives up on a page after 30.
+
 The first live release can't meet this: there is no older v2 server there.
 
 ## Each store release
@@ -121,6 +126,11 @@ on Claude's machine and touches nothing outside it.
 
 Done on 25 Dec 2026 with 1798b35918 and 46d2639f5c: six worlds, 7,781 requests while both answered, every cent right. Step 5 found what the
 worlds didn't: an email with a new argument, and the S$80 above. Not tried: Google's own switch from one to the other, and real Airwallex.
+
+**Going back, and forward again.** Done on 26 Dec 2026 with 57ec7af589 and the oldest version that may be started again, 3d1bce099d (`bad-days.md`):
+two worlds, a week on the newer, a week on the older and two weeks on the newer again. Each switch was made with money held on cards and payouts asked for or
+on their way, and in one world with packages half paid. Every sum was the same just before and just after a switch, and every cent was right at the
+end. A world shows no fault that was repaired since and that it doesn't press: those come back for as long as the older version runs.
 
 ## Every press of "Live" is a release, also when you only switch the jobs
 
