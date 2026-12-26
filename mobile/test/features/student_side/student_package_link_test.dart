@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/read_aloud.dart';
+import '../../support/slow_answer.dart';
 import '../home/large_text_test.dart' show testAt;
 import '../links/links_test.dart' show FakeSharing, field, typeIn;
 import '../places/place_field_test.dart' show pause;
@@ -160,6 +161,11 @@ Future<void> _tap(WidgetTester t, Finder finder) async {
   await t.ensureVisible(finder);
   await t.pumpAndSettle();
   await t.tap(finder);
+  await t.pumpAndSettle();
+}
+
+Future<void> _pullDown(WidgetTester t) async {
+  await t.drag(find.byType(Scrollable).first, const Offset(0, 400));
   await t.pumpAndSettle();
 }
 
@@ -383,7 +389,11 @@ void main() {
         } else {
           expect(_at(app), Routes.studentCard);
           expect(sharing.opened, isEmpty);
+          app.container.read(routerProvider).pop();
+          await t.pumpAndSettle();
         }
+        // Fixed there or not, the page starts afresh.
+        expect(find.text(message), findsNothing);
       });
     }
 
@@ -537,7 +547,58 @@ void main() {
       expect(find.text(message), findsOneWidget);
       expect(find.text(openOnTheWebsite), findsNothing);
       expect(_pay, findsOneWidget);
+      await _pullDown(t);
+      expect(find.text(message), findsNothing);
     });
+
+    for (final (name, answer, said) in [
+      (
+        'bought is told',
+        () => jsonReply(200, {'notice': _notice, 'package_link': _bought}),
+        _notice,
+      ),
+      (
+        'refused is told',
+        () => errorReply(409, 'refused'),
+        'test message for refused',
+      ),
+      (
+        'bought with the answer lost is read again and told',
+        () => errorReply(500, 'server_error'),
+        _notice,
+      ),
+      (
+        'with credit of it left, nothing is asked over the next page',
+        () => jsonReply(409, _example('package_have_some')),
+        ((_example('package_have_some')['error'] as Map)['message']) as String,
+      ),
+    ]) {
+      testPhone('left before the answer: $name', (t) async {
+        var paid = false;
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) {
+              if (o.path == _buyPath) {
+                paid = true;
+                return answer();
+              }
+              return paid ? _page(_bought)(o) : null;
+            },
+          ),
+        );
+        await answeredAfter(
+          t,
+          app,
+          _pay,
+          () => goTo(t, app, Routes.studentAccount),
+        );
+        expect(app.requestsTo('POST', _buyPath), hasLength(1));
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(_at(app), Routes.studentAccount);
+      });
+    }
 
     testPhone('too many tries says the sentence, and can be sent again', (
       t,
@@ -825,6 +886,106 @@ void main() {
       expect(canPay(t, r'Pay S$915'), isTrue);
     });
 
+    testPhone('a code typed bit by bit is asked about once', (t) async {
+      final app = await _open(t, _app(reply: priced));
+      await typeCode(t, 'su');
+      await t.pump(const Duration(milliseconds: 300));
+      await typeIn(t, 'Promo code', 'sum');
+      await t.pump(const Duration(milliseconds: 300));
+      await typeIn(t, 'Promo code', 'summer');
+      await pause(t);
+      expect(
+        [
+          for (final asked in app.requestsTo('GET', _path))
+            asked.queryParameters['promo_code'],
+        ],
+        [null, 'SUMMER'],
+      );
+    });
+
+    testPhone('a code typed over before its price came: the price shown and '
+        'Pay wait for the newer one', (t) async {
+      final app = await _open(t, _app(reply: priced));
+      final answers = {'SUMMER': Completer<void>(), 'FREE': Completer<void>()};
+      final reply = app.adapter.reply;
+      app.adapter.reply = (o) async {
+        await answers[o.queryParameters['promo_code']]?.future;
+        return reply(o);
+      };
+      await typeCode(t, 'summer');
+      await pause(t);
+      await typeIn(t, 'Promo code', 'free');
+      await pause(t);
+      answers['SUMMER']!.complete();
+      await t.pumpAndSettle();
+      expect(find.text('$off $taken'), findsNothing);
+      expect(canPay(t, r'Pay S$955'), isFalse);
+      answers['FREE']!.complete();
+      await t.pumpAndSettle();
+      expect(canPay(t, 'Get this package'), isTrue);
+    });
+
+    testPhone("a link that is no longer Lisa's by the time a code is typed "
+        "says it isn't found", (t) async {
+      var gone = false;
+      await _open(
+        t,
+        _app(
+          reply: (o) => gone && o.path == _path
+              ? errorReply(404, 'not_found')
+              : priced(o),
+        ),
+      );
+      gone = true;
+      await typeCode(t, 'summer');
+      await pause(t);
+      await t.pumpAndSettle();
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(find.text("Couldn't load the price."), findsNothing);
+    });
+
+    testPhone('the box waits while Pay is on its way', (t) async {
+      final app = await _open(t, _app(reply: priced));
+      await typeCode(t, 'summer');
+      await pause(t);
+      final pay = find.widgetWithText(FilledButton, r'Pay S$915');
+      await t.ensureVisible(pay);
+      final answer = slow(app);
+      await t.tap(pay);
+      await t.pump();
+      expect(t.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      answer();
+      await t.pumpAndSettle();
+    });
+
+    testPhone('Pay refused over the code when the coach has none running any '
+        'more: the sentence is still said', (t) async {
+      var ended = false;
+      await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path == _buyPath) {
+              ended = true;
+              return _refusal(422, 'promo_code', used);
+            }
+            return ended
+                ? _page(
+                    _link({
+                      'buy': {..._buy, 'promo': null},
+                    }),
+                  )(o)
+                : priced(o);
+          },
+        ),
+      );
+      await typeCode(t, 'summer');
+      await pause(t);
+      await _tap(t, find.widgetWithText(FilledButton, r'Pay S$915'));
+      expect(find.text('Promo code'), findsNothing);
+      expect(find.text(used), findsOneWidget);
+    });
+
     testPhone('a code taken out again is asked about without it, and the '
         'price goes back', (t) async {
       final app = await _open(t, _app(reply: priced));
@@ -963,6 +1124,16 @@ void main() {
       expect(find.text('$off $taken'), findsOneWidget);
       expect(canPay(t, r'Pay S$915'), isTrue);
       expect(app.requestsTo('POST', _buyPath), isEmpty);
+
+      // Pulling the page down asks again too.
+      fail = true;
+      await typeIn(t, 'Promo code', 'free');
+      await pause(t);
+      expect(find.text("Couldn't load the price."), findsOneWidget);
+      fail = false;
+      await _pullDown(t);
+      expect(find.text("Couldn't load the price."), findsNothing);
+      expect(canPay(t, 'Get this package'), isTrue);
     });
 
     testPhone('the row is a named 48px button that says whether it is open, '
@@ -1156,6 +1327,13 @@ void main() {
     for (final tap in [_pay, find.widgetWithText(TextButton, 'Change')]) {
       expect(t.getSize(tap).height, greaterThanOrEqualTo(44));
     }
+    expect(find.bySemanticsLabel('Change your card'), findsOneWidget);
+    // Read out by itself when a code changes it.
+    final price = find.textContaining('is taken from your card now');
+    expect(
+      t.getSemantics(price),
+      isSemantics(label: t.widget<Text>(price).data, isLiveRegion: true),
+    );
     handle.dispose();
   });
 
@@ -1235,6 +1413,11 @@ void main() {
       await _tap(t, find.widgetWithText(TextButton, 'Not now'));
       expect(another, findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(2));
+      // It goes on following what changes elsewhere.
+      app.container.invalidate(changedElsewhereProvider);
+      await t.pumpAndSettle();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path), hasLength(3));
       await _tap(t, _pay);
       expect(another, findsOneWidget);
       expect(app.requestsTo('POST', _buyPath), hasLength(2));
@@ -1439,7 +1622,17 @@ void main() {
       );
       expect(t.widget<FilledButton>(opening).onPressed, isNull);
       await t.tap(opening, warnIfMissed: false);
+      // Nor can it be put aside or pulled away while the bank is asked.
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      await _pullDown(t);
+      expect(opening, findsOneWidget);
+      // Airwallex is done, and the server checks the payment.
+      final answer = slow(app);
       form.hold!.complete();
+      await t.pump();
+      await t.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      answer();
       await t.pumpAndSettle();
       expect(form.sessions, hasLength(1));
       expect(app.requestsTo('POST', '$_path/setup'), hasLength(1));
@@ -1479,7 +1672,7 @@ void main() {
     testPhone('the bank saying no is said in the step, to try again', (
       t,
     ) async {
-      await _open(
+      final app = await _open(
         t,
         _app(
           form: FakeCardForm(),
@@ -1491,9 +1684,76 @@ void main() {
       );
       await _tap(t, _pay);
       await _tap(t, approve);
-      expect(find.text("It wasn't approved."), findsOneWidget);
+      final said = find.text("It wasn't approved.");
+      expect(said, findsOneWidget);
       expect(approve, findsOneWidget);
       expect(_pay, findsNothing);
+      // The bank was asked, so how the package stands is read again.
+      expect(app.requestsTo('GET', _path), hasLength(2));
+
+      // Trying again, or starting over, it isn't said until the bank says it
+      // again.
+      await t.ensureVisible(approve);
+      final answer = slow(app);
+      await t.tap(approve);
+      await t.pump();
+      expect(said, findsNothing);
+      answer();
+      await t.pumpAndSettle();
+      expect(said, findsOneWidget);
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      await _tap(t, _pay);
+      expect(approve, findsOneWidget);
+      expect(said, findsNothing);
+    });
+
+    testPhone('a screen reader is told what the bank wants as its step comes', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await _open(t, _app(form: FakeCardForm(), reply: bank()));
+      await _tap(t, _pay);
+      expect(
+        t.getSemantics(find.text(line)),
+        isSemantics(label: line, isLiveRegion: true),
+      );
+      semantics.dispose();
+    });
+
+    testPhone("left while Airwallex's screen was open: bought with the answer "
+        'lost, or not approved, is told', (t) async {
+      for (final (paid, answer, said) in [
+        (true, () => errorReply(500, 'server_error'), _notice),
+        (
+          false,
+          () => _refusal(409, 'payment_not_approved', "It wasn't approved."),
+          "It wasn't approved.",
+        ),
+      ]) {
+        var asked = false;
+        final form = FakeCardForm()..hold = Completer<void>();
+        final app = await _open(
+          t,
+          _app(
+            form: form,
+            reply: bank(
+              pay: () {
+                asked = true;
+                return answer();
+              },
+              page: () => jsonReply(200, asked && paid ? _bought : _link()),
+            ),
+          ),
+        );
+        await _tap(t, _pay);
+        await _tap(t, approve);
+        app.container.read(routerProvider).go(Routes.studentHome);
+        await t.pumpAndSettle();
+        form.hold!.complete();
+        await t.pumpAndSettle();
+        expect(find.widgetWithText(SnackBar, said), findsOneWidget);
+        expect(_at(app), Routes.studentHome);
+      }
     });
 
     testPhone('Airwallex\'s screen failing says its sentence, or the '
@@ -1748,14 +2008,18 @@ void main() {
         },
       ),
     );
-    final home = app.requestsTo('GET', _packagesPath).length;
+    final packages = app.requestsTo('GET', _packagesPath).length;
+    final home = app.requestsTo('GET', _homePath).length;
     await _tap(t, _pay);
     expect(find.text('Your package is bought'), findsOneWidget);
     expect(_pay, findsNothing);
     expect(find.textContaining('Could not reach HiCoach'), findsNothing);
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
-    expect(app.requestsTo('GET', _packagesPath).length, greaterThan(home));
+    expect(app.requestsTo('GET', _packagesPath).length, greaterThan(packages));
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _homePath).length, greaterThan(home));
   });
 
   testPhone('Pay with no connection at all says so, and can be pressed again', (
