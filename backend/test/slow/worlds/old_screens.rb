@@ -97,10 +97,13 @@ module OldScreens
   # What comes back when nobody is charged, a hold or credit, costs nobody anything. A hold made today instead of next week is the same money.
   BACK = /(S\$[\d,.]+ hold on the card is released|[\d.]+ (h|min)( \d+ min)? of credit goes back to [^.;]+ credits|nothing is taken from the card)/i
   LET_GO = /[ ;]+(the )?#{BACK}\.?| Your S\$[\d,.]+ held on your card is let go\.| The S\$[\d,.]+ held on your card is let go\.| Your [^.]+ of credit comes back[^.]*\./i
+  # Within 6 days of the first lesson its price is held at once, as "6 days before it" said.
+  HELD_NOW = /S\$[\d,.]+ for the first lesson is held on your card when you accept\. Each later/
   HELD = /\A(Nothing is taken now\. )?We hold (S\$[\d,.]+) on your card for each student .*/
   def plain(said)
     said.grep_v(/\AYou add a card next/).map { _1.gsub(LET_GO, "").chomp(".").sub(HELD, 'At most \2 for each student').sub("is held on your card, not taken", "is paid by card")
                                                        .sub(/\AYou're on holiday on (.*), so that week/, '\1 is taken, so that week')
+                                                       .sub("on lessons you've booked or asked for", "on lessons you've booked").sub(HELD_NOW, "Each")
                                                        .sub(/Nobody has joined yet|Its (\d+ )?students? (is|are) told, and nobody is charged/, "nobody pays") }
   end
 
