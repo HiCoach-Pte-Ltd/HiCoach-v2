@@ -4077,6 +4077,12 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
   Not tried: Google Cloud, Airwallex, the old app, the stores and a phone.
 - **S766. Two false sentences about money the bank took early** (#2238). After the coach cancelled, the student's notice said "Nothing is charged." although the S$80 had become 1 h of credit; now it says what became of it. A request paid by credit, with only the distance on the card, said "it comes back as 0 min of credit"; now it says "The S$40 distance charge in it goes back to the card." No amount was wrong.
 - **S767. "Waive the late charges", pressed afterwards** (#2244). A coach sends a student's holiday again with the same dates and that switch now on. HiCoach waived nothing and answered as if it had. It still waives nothing, but now says so, and where the coach can do it: "The holiday has these dates already, and the late charges weren't waived. You can waive a late lesson on its own page."
+- **S769. A coach's new rate is locked while HiCoach checks it** (#2268, money). Daniel types S$90, presses Continue and quickly changes it to S$95. The box said S$95 and S$90 was saved. Now the box waits for the answer, and can be changed after it.
+- **S770. A press on a slow line does what the screen says, for students** (money first). No amount is worked out differently.
+  - A place that adds S$20 is tapped, and Book now at once. The S$20 arrived behind the question "Make this a weekly lesson?" and was booked unseen. Now nothing is booked and the page shows the new price first (#2265).
+  - Your card, opened before a weekly lesson is booked, names its price: "S$90 a lesson." For a group class, or a weekly lesson with a promo code, it can't be sure to name it. There the booking goes with the price from before, and if that has changed, nothing is booked and the page says so (#2269; Claude's choice, 26 Dec 2026).
+  - "My condo" typed over a picked place still booked the picked place, with its S$20. Now only the picked place's own words do (#2261).
+  - Words only: an older answer no longer brings back "S$80 to pay" after it was paid, or "Accept this lesson?" after it was booked (#2260, #2270). A lesson link shows the place that Accept books, a time that was taken meanwhile is said, and a typed note isn't lost without a question (#2264). A refused join is no longer read aloud as "Your place is booked" (#2266).
 
 ### Seen on 24 Dec, and left for now
 
