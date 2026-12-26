@@ -745,25 +745,27 @@ void main() {
     expect(_at(app), Routes.studentHome);
   });
 
-  testPhone("a refused leave of the line says the server's sentence", (
-    t,
-  ) async {
-    final app = await _open(
-      t,
-      _app(
-        reply: (o) => o.method == 'POST' && o.path == '$_path/stop_waiting'
-            ? errorReply(409, 'class_not_in_line')
-            : null,
-      ),
-    );
-    await _tap(t, find.text('Take Ethan off the waiting list'));
-    expect(find.text('test message for class_not_in_line'), findsOneWidget);
-    expect(app.requestsTo('GET', _path), hasLength(2));
-    // Home is as old: read again on the way back.
-    app.container.read(routerProvider).pop();
-    await t.pumpAndSettle();
-    expect(app.requestsTo('GET', _homePath), hasLength(2));
-  });
+  // The second is an answer lost: it may have been done all the same.
+  for (final status in [409, 500]) {
+    testPhone("a refused leave of the line says the server's sentence "
+        '($status)', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/stop_waiting'
+              ? errorReply(status, 'class_not_in_line')
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Take Ethan off the waiting list'));
+      expect(find.text('test message for class_not_in_line'), findsOneWidget);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      // Home is as old: read again on the way back.
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _homePath), hasLength(2));
+    });
+  }
 
   group('Joining', () {
     const joinPath = '$_path/join';
