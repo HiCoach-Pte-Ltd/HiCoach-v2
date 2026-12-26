@@ -521,6 +521,9 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   179. D134: does a coach get a notice when staff ask for a new picture of the ID? **Answered on 26 Dec 2026: "yes send a notice"**, in the app and on the phone, no email.
   180. D135: may somebody on the staff who is also a coach check their own ID? Recommended: no, somebody else does. **Answered on 26 Dec 2026: they may**, as built.
   181. D136 (privacy): how long may pictures of an ID wait that nobody has checked? Recommended: 90 days, longer only while a payout waits for the check. **Answered on 26 Dec 2026: "no deletion happens after checking"**, read as: no limit, deleted after the check, as built.
+  182. Text 17 (legal): the words about the ID check in the privacy policy, the terms, the website and the announcement. Joshua reads them on his page, after Airwallex or a lawyer has replied.
+  183. P64 (privacy): an NRIC shows somebody's race. Is "race or ethnicity" ticked in both stores' privacy forms? Recommended: yes.
+  184. D137 (privacy): how long does the note stay that a coach's ID was checked? Recommended: 7 years, like the payouts.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
