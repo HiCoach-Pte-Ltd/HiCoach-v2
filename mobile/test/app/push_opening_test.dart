@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show Size;
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
@@ -92,53 +91,10 @@ final _bookingRequest = _notice('/schedule?show=requests');
 /// The test site's own address, where its student pages are before cutover.
 const _testSite = 'staging.example.run.app';
 
-/// Every address the server writes in a notice, read from its own files, with
-/// an example of each part that is filled in: a lesson's or class's id, a
-/// coach's address or a link's code. The student website's pages come from
-/// the urgent emails, whose page the push opens too.
-Set<String> _serverAddresses() {
-  const services = '../backend/app/services';
-  final files = [
-    for (final folder in ['push', 'reminders'])
-      ...Directory('$services/$folder').listSync(recursive: true),
-    File('$services/notice_list.rb'),
-    for (final file in Directory('$services/emails').listSync())
-      if (file.path.contains('/urgent')) file,
-  ].whereType<File>();
-  final words = RegExp(r'"((?:#\{[^}]*\}|[^"#\n])*)"');
-  return {
-    for (final file in files)
-      for (final line in file.readAsLinesSync())
-        if (!line.trimLeft().startsWith('#'))
-          for (final match in words.allMatches(line))
-            if (_filledIn(match[1]!) case final String address) address,
-  };
-}
-
-String? _filledIn(String written) {
-  final page = RegExp('^(account|home|/?g)/').hasMatch(written);
-  if (!page && !RegExp(r'^(/|#\{ADDRESS\})[a-z?]').hasMatch(written)) {
-    return null;
-  }
-  final address = written.replaceAllMapped(
-    RegExp(r'#\{([^}]*)\}'),
-    (part) => switch (part[1]!) {
-      'ADDRESS' => '/briefing',
-      'date.iso8601' => '2026-12-14',
-      final ruby when ruby.contains('strftime') => '2026-12',
-      final ruby when ruby.contains('wanted_query') => _wanted,
-      final ruby when ruby.contains('slug') => _coachSlug,
-      final ruby when ruby.contains('code') || ruby.contains("'/p/'") => _code,
-      _ => _lesson,
-    },
-  );
-  return page
-      ? 'https://hicoach.app/${address.replaceFirst(RegExp('^/'), '')}'
-      : address;
-}
-
-/// Where each of those addresses leads: the screen and its own address, or
-/// the browser (null). One the server starts to send has to be added here.
+/// Where each address the server writes in a notice leads: the screen and its
+/// own address, or the browser (null). The addresses are listed in
+/// docs/api/examples/notice_addresses.json, which a test of the server's keeps
+/// up to date (test/services/push/addresses_test.rb).
 final _screens = <String, (Type, String)?>{
   // The coach's.
   '/briefing': (BriefingScreen, Routes.briefing),
@@ -987,10 +943,10 @@ void main() {
   group('every address the server puts in a notice', () {
     test('is one the app knows', () {
       expect(
-        _serverAddresses(),
-        unorderedEquals(_screens.keys),
+        _screens.keys,
+        unorderedEquals(readExample('notice_addresses')! as List),
         reason:
-            'The server changed an address: put it in _screens above, '
+            'An address was added or changed: put it in _screens above, '
             'with the screen it opens.',
       );
     });

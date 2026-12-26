@@ -7,6 +7,7 @@ module Web
     self.tab = :lessons
     self.form_comes_back = %w[join wait]
     limit_open_pages
+    helper_method :signed_in_path
 
     before_action :find_class
     before_action :find_shown_class, only: %i[leave wait wait_way stop_waiting], if: :current_user
@@ -119,15 +120,16 @@ module Web
     # The children typed in, whose birth years are sent in the same order, then those ticked.
     def child_names = Array(params[:child_names]) + Array(params[:children])
 
-    # Who a refused form was for, so the page shows it as it was sent: most of all that the login wasn't
-    # ticked, or sending it again would book them a place too. Cut to what the form has room for: it is
-    # kept in the session's cookie.
+    # Who a refused form was for, and which way to wait was picked, so the page shows it as it was sent: most
+    # of all that the login wasn't ticked, or sending it again would book them a place too. Cut to what the
+    # form has room for: it is kept in the session's cookie.
     def keep_who
       names, years = [ params[:child_names], params[:child_birth_years] ].map do |sent|
         Array(sent).first(GroupClasses::Page::CHILD_FIELDS).map { _1.to_s.first(GroupClasses::Join::NAME_MAX) }
       end
       ticked = Children.acting_for(current_user).map(&:name) & Array(params[:children])
-      flash[:who_sent] = { "myself" => params[:myself].present?, "children" => ticked, "names" => names, "years" => years }
+      flash[:who_sent] = { "myself" => params[:myself].present?, "children" => ticked, "names" => names, "years" => years,
+                           "way" => params[:way].presence_in(GroupClassWait::WAYS) }.compact
     end
 
     # What cancelling late costs is on the class's page itself (Page#late_lines), and so is until when someone who leaves a
@@ -199,6 +201,10 @@ module Web
     rescue ArgumentError
       nil
     end
+
+    # Where signing in comes back to: this class, in the week asked for. Not with what else the address had (a shared
+    # link's own marks), which safe_return_path can refuse.
+    def signed_in_path = [ request.path, params.permit(:week).to_query.presence ].compact.join("?")
 
     def page_path = @week ? GroupClasses::Page.week_path(@week) : "/g/#{@group_class.shared_code}"
   end

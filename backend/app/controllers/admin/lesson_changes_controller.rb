@@ -3,8 +3,14 @@ module Admin
   class LessonChangesController < BaseController
     helper_method :student_page
 
-    # GET /lessons/:lesson_id/change
+    # GET /lessons/:lesson_id/change/new
     def new = show_form
+
+    # GET /lessons/:lesson_id/change: where a refused form stands, asked for again.
+    def form_page
+      flash.keep
+      redirect_to new_admin_lesson_change_path(params[:lesson_id])
+    end
 
     # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason, seen, known}
     def create

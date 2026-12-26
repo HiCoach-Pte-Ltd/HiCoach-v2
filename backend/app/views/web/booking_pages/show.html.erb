@@ -371,7 +371,7 @@
     <% end %>
     <% if state == :signed_out %>
       <%= render "policy", page: @page %>
-      <%= render "web/shared/sign_in_pop", heading: @page.sign_in_label, return_to: "#{@page.path}?length=#{@page.length}" %>
+      <%= render "web/shared/sign_in_pop", heading: @page.sign_in_label, return_to: @page.lengths.find(&:current).path %>
     <% end %>
     <% unless @custom %>
       <%= render "starts_script" %>

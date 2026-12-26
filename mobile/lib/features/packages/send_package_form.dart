@@ -266,10 +266,12 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
                     key: ValueKey('send-package-${p.id}'),
                     label: '${p.title} · ${SgFormat.money(p.priceCents)}',
                     selected: picked?.id == p.id,
-                    onTap: () => setState(() {
-                      _packageId = p.id;
-                      _error = null;
-                    }),
+                    onTap: _sending
+                        ? null
+                        : () => setState(() {
+                            _packageId = p.id;
+                            _error = null;
+                          }),
                   ),
               ],
             ),
@@ -345,11 +347,13 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             key: const ValueKey('send-student-new'),
             label: 'New student',
             selected: _newStudent,
-            onTap: () => setState(() {
-              _chosen = null;
-              _newStudent = true;
-              _error = null;
-            }),
+            onTap: _sending
+                ? null
+                : () => setState(() {
+                    _chosen = null;
+                    _newStudent = true;
+                    _error = null;
+                  }),
           ),
         ],
       ),
@@ -366,10 +370,12 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
     key: ValueKey('send-student-${s.learnerId}'),
     label: s.line == null ? s.name : '${s.name} · ${s.line}',
     selected: selected,
-    onTap: () => setState(() {
-      _chosen = s;
-      _newStudent = false;
-      _error = null;
-    }),
+    onTap: _sending
+        ? null
+        : () => setState(() {
+            _chosen = s;
+            _newStudent = false;
+            _error = null;
+          }),
   );
 }

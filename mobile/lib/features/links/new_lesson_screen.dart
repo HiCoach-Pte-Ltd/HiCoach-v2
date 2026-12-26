@@ -164,6 +164,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   AsyncValue<LinkCheck>? _check;
   int _checkSeq = 0;
   bool _sending = false;
+
+  /// The group class is being sent, which can be from behind this form.
+  bool _classSending = false;
   String? _error;
 
   /// "Lesson" (both false), "Group class" or "Package".
@@ -749,6 +752,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 child: GroupClassForm(
                   sportId: _sportId,
                   sportChoice: _sportChoice,
+                  onSending: (on) => setState(() => _classSending = on),
                 ),
               ),
           ],
@@ -761,14 +765,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// asked about.
   ConfirmOffer? get _offer => _chosen == null ? null : _check?.value?.confirm;
 
-  /// Which sport it is for, on both forms. Nothing for a coach of one.
+  /// Which sport it is for, on both forms: off while either is being sent.
+  /// Nothing for a coach of one.
   Widget? get _sportChoice => _sportId == null
       ? null
       : LinkDropdown<String>(
           label: 'Sport',
           value: _sportId!,
           items: {for (final s in _sports) s.sportId: s.name},
-          onChanged: _pickSport,
+          onChanged: _sending || _classSending ? null : _pickSport,
         );
 
   Widget _lessonForm(BuildContext context) {
@@ -868,14 +873,16 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 : chosen?.name,
             selected: true,
             trailing: TextButton(
-              onPressed: () {
-                setState(() {
-                  _chosen = null;
-                  _newStudent = false;
-                  _forChild = false;
-                });
-                _studentChanged();
-              },
+              onPressed: _sending
+                  ? null
+                  : () {
+                      setState(() {
+                        _chosen = null;
+                        _newStudent = false;
+                        _forChild = false;
+                      });
+                      _studentChanged();
+                    },
               child: const HcWholeWords(
                 'Change',
                 semanticsLabel: 'Change student',
@@ -886,7 +893,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _forChild,
-              onChanged: (v) => setState(() => _forChild = v),
+              onChanged: _sending ? null : (v) => setState(() => _forChild = v),
               title: Text(
                 'For a child',
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -1009,7 +1016,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         label: 'Date',
         value: SgFormat.day(_date),
         icon: Symbols.calendar_today_rounded,
-        onTap: _pickDate,
+        onTap: _sending ? null : _pickDate,
       ),
       HcSideBySide(
         children: [
@@ -1017,7 +1024,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             label: 'Start',
             value: _start,
             items: {for (final m in linkStartMinutes) m: clock(m)},
-            onChanged: (v) => _setTime(() => _start = v),
+            onChanged: _sending ? null : (v) => _setTime(() => _start = v),
           ),
           LinkDropdown<int>(
             label: 'Length',
@@ -1026,7 +1033,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               for (final m in linkLengths)
                 m: SgFormat.length(Duration(minutes: m)),
             },
-            onChanged: (v) => _setTime(() => _length = v),
+            onChanged: _sending ? null : (v) => _setTime(() => _length = v),
           ),
         ],
       ),
@@ -1037,7 +1044,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: _repeats,
-        onChanged: (v) => _setTime(() => _repeats = v, picksTime: false),
+        onChanged: _sending
+            ? null
+            : (v) => _setTime(() => _repeats = v, picksTime: false),
         title: Text(
           'Repeats',
           style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -1061,9 +1070,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         style: HiCoachText.label.copyWith(color: c.ink),
       ),
       HcSegmentedControl(
-        segments: const [
-          HcSegment('You enter it'),
-          HcSegment('Leave it to the student'),
+        segments: [
+          HcSegment('You enter it', enabled: !_sending),
+          HcSegment('Leave it to the student', enabled: !_sending),
         ],
         selectedIndex: _studentChoosesPlace ? 1 : 0,
         onChanged: (i) =>
@@ -1077,8 +1086,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       ),
       HcSegmentedControl(
         segments: [
-          const HcSegment('You'),
-          HcSegment(_chosen == null ? 'The student' : sentenceCase(_who)),
+          HcSegment('You', enabled: !_sending),
+          HcSegment(
+            _chosen == null ? 'The student' : sentenceCase(_who),
+            enabled: !_sending,
+          ),
         ],
         selectedIndex: _courtBooker == 'coach' ? 0 : 1,
         onChanged: (i) =>
