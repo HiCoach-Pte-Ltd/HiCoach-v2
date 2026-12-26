@@ -19,6 +19,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/waiting.dart';
 import 'wallet_controller.dart';
 import 'wallet_frame.dart';
 import 'wallet_models.dart';
@@ -45,7 +46,7 @@ class WalletScreen extends ConsumerWidget {
     } else if (state.hasError && !signedOut) {
       body = _Failed(onRetry: () => ref.invalidate(walletProvider));
     } else {
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = const Center(child: HcWaiting());
     }
 
     final list = RefreshIndicator(

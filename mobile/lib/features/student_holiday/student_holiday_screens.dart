@@ -19,6 +19,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/waiting.dart';
 import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
@@ -179,9 +180,9 @@ class _Students extends ConsumerWidget {
     final c = context.colors;
     final students = ref.watch(_studentsProvider(query));
     return students.when(
-      loading: () => Padding(
-        padding: const EdgeInsets.all(HiCoachShape.space16),
-        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+      loading: () => const Padding(
+        padding: EdgeInsets.all(HiCoachShape.space16),
+        child: Center(child: HcWaiting()),
       ),
       error: (e, _) => _Problem(
         text: e is ApiError ? e.message : "Couldn't load your students.",
@@ -481,7 +482,7 @@ class _StudentHolidayReviewScreenState
               : value.introLines.join('\n'),
           enabled: !_sending,
         ),
-        fill: loading ? CircularProgressIndicator(color: c.emerald700) : null,
+        fill: loading ? const HcWaiting() : null,
         footer: value == null
             ? null
             : draft.mode == StudentHolidayMode.set && value.lines.isNotEmpty

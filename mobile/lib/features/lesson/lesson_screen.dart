@@ -25,6 +25,7 @@ import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/singapore_time_line.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/told.dart';
+import '../../core/widgets/waiting.dart';
 import '../../core/widgets/whole_text.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
@@ -72,7 +73,6 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final lesson = ref.watch(lessonDetailsProvider(id));
     final details = lesson.value;
     final link = details?.link;
@@ -112,7 +112,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                 wayOn: Routes.schedule,
               ),
             )
-          : CircularProgressIndicator(color: c.emerald700),
+          : const HcWaiting(),
       children: [if (details != null) _Body(details: details)],
     );
   }
@@ -653,10 +653,9 @@ class _AnswerBookingState extends ConsumerState<_AnswerBooking> {
     if (found.isNotEmpty) {
       return RequestCardList(requests: found, onLesson: true);
     }
-    if (!_askedAgain || requests.isLoading) {
-      return Center(
-        child: CircularProgressIndicator(color: context.colors.emerald700),
-      );
+    // Still loading once it failed: it is tried again by itself.
+    if (!_askedAgain || (requests.isLoading && !requests.hasError)) {
+      return const Center(child: HcWaiting());
     }
     if (!requests.hasError || _isSignOut(requests.error)) {
       return const SizedBox.shrink();

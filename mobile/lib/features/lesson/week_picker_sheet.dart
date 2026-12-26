@@ -13,6 +13,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/waiting.dart';
 import 'reschedule_options.dart';
 import 'series_scope_sheet.dart';
 
@@ -56,7 +57,6 @@ class _WeekSheetState extends ConsumerState<_WeekSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final page = ref.watch(weekOptionsProvider(widget.query));
     final options = page.value;
     return SafeArea(
@@ -84,11 +84,9 @@ class _WeekSheetState extends ConsumerState<_WeekSheet> {
                     ref.invalidate(weekOptionsProvider(widget.query)),
               )
             else
-              Padding(
-                padding: const EdgeInsets.all(HiCoachShape.space24),
-                child: Center(
-                  child: CircularProgressIndicator(color: c.emerald700),
-                ),
+              const Padding(
+                padding: EdgeInsets.all(HiCoachShape.space24),
+                child: Center(child: HcWaiting()),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

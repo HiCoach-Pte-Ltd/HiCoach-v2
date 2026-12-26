@@ -283,12 +283,12 @@ void main() {
       await t.tap(_bell);
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
-      expect(find.bySemanticsLabel('Loading notifications'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
 
       answer.complete();
       app.adapter.hold = null;
       await t.pumpAndSettle();
-      expect(find.bySemanticsLabel('Loading notifications'), findsNothing);
+      expect(find.bySemanticsLabel('Loading'), findsNothing);
       expect(_dots, findsNWidgets(3));
     });
 

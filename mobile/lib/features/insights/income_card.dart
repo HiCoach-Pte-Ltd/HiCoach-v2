@@ -159,7 +159,10 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
           Padding(
             padding: const EdgeInsets.all(HiCoachShape.space16),
             child: Center(
-              child: CircularProgressIndicator(color: c.emerald700),
+              child: CircularProgressIndicator(
+                color: c.emerald700,
+                semanticsLabel: 'Loading',
+              ),
             ),
           ),
         ],
