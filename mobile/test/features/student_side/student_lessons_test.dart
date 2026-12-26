@@ -1021,6 +1021,52 @@ void main() {
       expect(find.textContaining('hicoach.app'), findsNothing);
     });
 
+    testPhone('a lost hold beside another alert has its button, and is gone '
+        'once it is fixed', (t) async {
+      const lost =
+          "We can't hold the payment for this lesson any more. Daniel is "
+          'still teaching it. Fix it now, or your card is tried again when '
+          'the lesson ends.';
+      const card =
+          'This lesson is cancelled if there is no card for it by Mon 14 Dec, '
+          '10:00 am.';
+      var fixed = false;
+      final app = _app(
+        reply: (o) => switch (o.path) {
+          '$_lessonsPath/pay' => jsonReply(200, {
+            ..._example('lesson'),
+            'alerts': [
+              if (!fixed) ...[lost, card],
+            ],
+            'approve': fixed
+                ? null
+                : {
+                    'label': 'Fix the payment',
+                    'api_path': '/api/v1/student/payments/lessons/pay',
+                  },
+          }),
+          '/api/v1/student/payments/lessons/pay' => jsonReply(
+            200,
+            _example('payment'),
+          ),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('pay'));
+      expect(find.text(lost), findsOneWidget);
+      expect(find.text(SgFormat.wholeTimes(card)), findsOneWidget);
+      await t.tap(find.text('Fix the payment'));
+      await t.pumpAndSettle();
+      expect(_path(app), '/my/payments/lessons/pay');
+      fixed = true;
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLesson('pay'));
+      expect(find.text(lost), findsNothing);
+      expect(find.text('Fix the payment'), findsNothing);
+    });
+
     testPhone('a lesson still owed for has the button to "Your card"', (
       t,
     ) async {
