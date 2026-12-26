@@ -3960,13 +3960,20 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S701. The other parent cancels a lesson for free** (#2107). The notice to the parent who pays adds "Nothing is charged. The S$60 held on your card is let go." With credit it says that the credit comes back.
 - **S702. A weekly lesson with a promo code, for a student with credit** (#2106) adds "Your credit pays first, and WEEKS3 only comes off what your card pays."
 - **S703. "Send it again" on Disagreements sends only the refund it stands beside** (#2109). When a lesson had two failed refunds, the button could send the other one, and pressing it twice sent both. No sum changes.
+- **S704. A press on an old screen: a coach cancels** (#2127). If the cost, the day, the penalty point or the number of lessons has changed since the coach opened the sheet, nothing is cancelled. The sheet shows how it is now, and one more press does it. Before, a student could be charged S$80 although the sheet said that she wasn't.
+  S710 to S713 follow the same rule. What anything costs doesn't change. An older version of the app works as it did.
 - **S709. A removed coach, after HiCoach accepted the bank's question about a package** (#2112). The money for the unused credit, S$143.36 in the example, is now put down for the student, and staff settle it by hand. Before, it never was, and nobody was told. How the sum is worked out doesn't change.
+- **S710. The same for a holiday** (#2135), a student's or the coach's own: "What this changes for your lessons is different now, so nothing is done yet. Check it and press again."
+- **S711. The same for joining a weekly class** (#2136), its waiting list and "Join automatically", when the price, the place or the time has changed. For somebody who waits already, your rule stays (M222).
+- **S712. The same for buying a package and booking a lesson** (#2137). It now also compares how long the credit lasts, until when cancelling is free, what counts when weather stops a lesson, and the distance charge. Before, only the price was compared.
+- **S713. The same for a student who cancels a lesson that was moved, and for a lesson link** (#2138) whose place has changed or where the student now has to book the court.
 - **S716. Airwallex's messages about payouts** (#2115) are now also read where Airwallex's own page says the details are. HiCoach may have missed every one of them. It asks Airwallex every 5 minutes as well, until 3 days after a payout was paid, so this matters for one that comes back later. Not checked with the real Airwallex.
 - **S715. A suggested place picked with Enter twice** (#2114) is asked of Google once.
 - **S717. A failed payout keeps the bank's reason** (#2119), like "90701: Account closed", also when Airwallex cancels the transfer afterwards without a reason. Before, staff could read only "Cancelled at Airwallex".
 - **S718. A helper's first week, walked with only the staff texts** (#2118). Put right: what "Close HiCoach" says about saving a card, a wrong or new WhatsApp number (it had no answer), "Ask the coach: was this class held?" in the morning list, the first line of a failed refund, and who refunds in Stripe (you do). No rule changes.
 - **S719. A dispute whose last day is over** (#2121) says "HiCoach didn't answer in time", not "Needs HiCoach's answer". It stays in the list, below the ones that can still be answered.
 - **S720. Stats and Earnings for a coach with years of lessons** (#2123) go through less. With 3 years of made-up lessons, Stats for all time took 351 milliseconds, not 527. The figures are the same.
+- **S721. Photos in Find a coach** (#2124). HiCoach asks Google for the links of a page's 20 photos together. If Google takes 80 milliseconds for each, the first visitor waits 0.3 seconds, not 1.9. Google's real time wasn't measured.
 
 ### Seen on 24 Dec, and left for now
 
