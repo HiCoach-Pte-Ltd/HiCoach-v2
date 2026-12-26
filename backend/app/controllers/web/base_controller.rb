@@ -181,6 +181,7 @@ module Web
     def ask_for_number(page)
       return unless ask_first
 
+      flash.keep(:notice) # what the page would have said is still to be read there, after the answer
       # A form sent before answering goes back to the page, which then asks.
       if request.post?
         redirect_to page
