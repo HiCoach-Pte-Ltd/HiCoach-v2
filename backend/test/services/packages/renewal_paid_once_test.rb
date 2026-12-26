@@ -318,7 +318,6 @@ module Packages
       end
     end
 
-    # A renewal given up, whose money turns out to have been taken after she bought the package by hand.
     test "a renewal is still held on her card when a payment by hand is paid: the hold is let go, not taken as well" do
       with_payments do |fake|
         first = first_package(fake)
@@ -346,6 +345,7 @@ module Packages
       end
     end
 
+    # A renewal given up, whose money turns out to have been taken after she bought the package by hand.
     test "a given up renewal turns out paid after she bought by hand: its money goes back once" do
       with_payments do |fake|
         first = first_package(fake)
