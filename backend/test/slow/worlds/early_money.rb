@@ -207,7 +207,7 @@ module EarlyMoney
     @late << m if m.change == :late && took.positive?
     right = took.zero? ? said != "that credit" && became == "nothing was taken" : (minutes || all_back) && (said.start_with?("that ") || %i[turn_down coach_days_off].include?(m.kind) || %i[unheard late].include?(m.change))
     wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: the screen said #{m.said.inspect}; #{took} cents taken, #{became}, #{minutes.inspect} min") unless right
-    wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: nobody told #{m.payer.name} that #{took} cents are credit now") if minutes && !told && m.change != :late
+    wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: nobody told #{m.payer.name} that #{took} cents are credit now") if minutes && !told && m.change != :late && !@gone[m.payer.id] # a switched-off account gets no notice
     denied(m)&.then { |words| wrong!("EARLY MONEY #{m.kind}, #{m.change}, #{m.lesson_id}: #{took} cents were taken, and the notice says #{words.inspect}") } if took.positive?
   end
 
