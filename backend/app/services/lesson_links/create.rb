@@ -30,6 +30,7 @@ module LessonLinks
         check = Check.new(@form, quote: @quote, student_picks: student_picks)
         refusal = check.call[:refusal]
         raise Requests::Refused.new(refusal[:code], refusal[:message]) if refusal
+        check.refuse_other_weeks!(@params[:shown])
 
         learner = @form.student.learner || Learner.create!(name: NEW_STUDENT)
         payer = @form.student.payer

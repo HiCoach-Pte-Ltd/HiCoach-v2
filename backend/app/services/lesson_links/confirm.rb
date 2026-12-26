@@ -160,7 +160,7 @@ module LessonLinks
 
     def check_lesson(shown)
       same_place = @shown_lesson.split("-").first == shown.split("-").first
-      Shown.check!(@shown_lesson, shown, Copy.refusal(same_place ? "link_other_weeks" : "link_does_other"))
+      Shown.check!(@shown_lesson, shown, same_place ? Copy.other_weeks("lesson") : Copy.refusal("link_does_other"))
     end
 
     def refuse_other_price(cents)

@@ -648,6 +648,32 @@ void main() {
       expect((body['listed'], body['prerequisite']), (true, 'Can serve'));
     });
 
+    testPhone('the weeks left out go back as shown, and when they have changed '
+        'the form shows the new ones', (t) async {
+      var weeks = 0;
+      final app = await openClassForm(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method == 'POST') return errorReply(409, 'shown_changed');
+            if (o.path != '$classesPath/check') return null;
+            weeks++;
+            return jsonReply(200, {
+              'refusal': null,
+              'warnings': ['Week $weeks is skipped.'],
+              'shown': 'weeks $weeks',
+            });
+          },
+        ),
+      );
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      final had = weeks;
+      await tapText(t, 'Create class link');
+      expect(sentBody(app, 'POST', classesPath)['shown'], 'weeks $had');
+      expect(find.text('test message for shown_changed'), findsOneWidget);
+      expect(find.text('Week ${had + 1} is skipped.'), findsOneWidget);
+    });
+
     testPhone('a first class needs a place and a rate for every size', (
       t,
     ) async {

@@ -49,7 +49,7 @@ module LessonLinks
     #   usual_hourly_rate_cents:, ends_on: } (price: what the student pays for a lesson, the distance
     #   charge included, and price_line says whether there is one; price_line_opens is "trips_start" when it
     #   sends the coach there; the rate the price is at, and the
-    #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil)
+    #   coach's rate for the sport; ends_on: the last date when it stops for a weekly class, else nil), and shown.
     def call
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
@@ -61,8 +61,14 @@ module LessonLinks
         price_line: [ Copy.surcharge_form_line(@quote, student_picks: @student_picks), least_line ].compact.join(" "),
         price_line_opens: ("trips_start" if @quote.why == :no_start),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
-        ends_on: (ends_on&.iso8601 unless refusal) }
+        ends_on: (ends_on&.iso8601 unless refusal), shown: (shown unless refusal) }
     end
+
+    # The weeks the warnings name as skipped and the last date: sent back with the form (Shown).
+    def shown = [ *(weeks - free_weeks).map(&:to_i), *ends_on&.iso8601 ].join("-")
+
+    # Refuses to make a weekly lesson or class with other weeks than the form said.
+    def refuse_other_weeks!(sent) = Shown.check!(sent, shown, Copy.other_weeks(@noun))
 
     # Why the time can't be had, {code:, message:}, or nil.
     def refusal = refusal_or_skipped_weeks([])

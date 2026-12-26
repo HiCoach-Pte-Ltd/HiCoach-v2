@@ -26,7 +26,7 @@ module Api
           ::GoogleCalendar::BusyNow.read(current_user, now: Time.current)
           form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
           until_date = ::GroupClasses::Form.ends_on(params, form)
-          check = ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on)
+          check = ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on, :shown)
           render json: { **check, too_few_check: ::GroupClasses::Details.first_check(form, now: Time.current) }
         end
 

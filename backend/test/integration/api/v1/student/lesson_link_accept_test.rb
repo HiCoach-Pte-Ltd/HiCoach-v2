@@ -177,7 +177,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
 
   test "a weekly lesson: a week the page left out isn't booked unseen, nor one fewer than it said" do
     @link = make_link(repeats: true, starts_at: "2026-12-17T08:00:00+08:00")
-    changed = "The weeks of these lessons have changed, so nothing is booked yet. Check them and press again."
+    changed = "The weeks of this weekly lesson have changed, so nothing is done yet. Check them and press again."
     accept = ->(shown) { post path("accept"), params: { shown: shown }, headers: auth(:lisa) }
     refused = lambda do |shown|
       accept.(shown)

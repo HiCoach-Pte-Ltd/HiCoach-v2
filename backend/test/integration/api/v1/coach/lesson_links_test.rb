@@ -82,7 +82,7 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No distance charge.", "price_line_opens" => nil,
-                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil, "confirm" => nil },
+                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil, "shown" => "", "confirm" => nil },
                  response.parsed_body)
 
     at_sample_time do
