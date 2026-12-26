@@ -23,7 +23,7 @@ module Web
       once(done: -> { sent_again.weather?(@place, stopped_at: stopped_at) }) do
         ::Weather::StudentReport.new(current_user, @place, stopped_at: stopped_at, now: Time.current).call
       end
-      flash[:notice] = ::Student::ClassWeatherPage.done_notice(@place)
+      flash[:notice] = ::Student::ClassWeatherPage.done_notice(@place, phone: told_on_phone?)
       redirect_to class_path
     rescue Requests::Refused => e
       flash[:error] = e.message

@@ -41,16 +41,16 @@ module Web
       redirect_to return_path if @page.writable? || @page.files_form.nil?
     end
 
-    # PUT /home/lessons/:id/disagree/files {file_ids}
+    # PUT /home/lessons/:id/disagree/files {file_ids}. Refused, the files that arrived stay in the form.
     def add_files
       once(done: -> { sent_again.files_added?(@lesson, params[:file_ids]) }) { uploads.add!(params[:file_ids]) }
       flash[:notice] = page.files_added_line
       redirect_to return_path
     rescue Requests::Refused => e
-      back_with(e.message)
+      keep_files(e.message)
     rescue MediaStore::Unavailable => e
       Rails.error.report(e, handled: true)
-      back_with(Copy.refusal("media_unavailable"))
+      keep_files(Copy.refusal("media_unavailable"))
     end
 
     # POST /home/lessons/:id/disagree/files {name, content_type, byte_size}, from the page's script:
@@ -88,10 +88,21 @@ module Web
       return back_with(message) unless @page.writable?
 
       @text = text_param(:text).to_s
-      @kept = uploads.uploads.where(id: Array(params[:file_ids]).map(&:to_s)).order(:created_at)
+      @kept = arrived
       @error = message
       render :show, status: :unprocessable_entity
     end
+
+    def keep_files(message)
+      @page = page
+      return back_with(message) if @page.writable? || @page.files_form.nil?
+
+      @kept = arrived
+      @error = message
+      render :files, status: :unprocessable_entity
+    end
+
+    def arrived = uploads.uploads.where(id: Array(params[:file_ids]).map(&:to_s)).order(:created_at)
 
     def back_with(message)
       flash[:error] = message
