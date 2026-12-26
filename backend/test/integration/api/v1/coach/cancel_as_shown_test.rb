@@ -47,6 +47,31 @@ class CoachCancelAsShownTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the student's card is gone, so the money would be owed: nothing is cancelled until the sheet says so" do
+    with_payments do
+      card = give_card(users(:priya))
+      old = sheet(at: "2026-12-12 08:30", reason: "student_asked")
+      assert_match(/is charged S\$80/, old["outcome"].first)
+      card.update!(status: "disabled")
+      cancel(old["shown"], at: "2026-12-12 08:31", reason: "student_asked")
+      assert_refused(CHANGED)
+      new = sheet(at: "2026-12-12 08:32", reason: "student_asked")
+      assert_match(/owes S\$80/, new["outcome"].first)
+      cancel(new["shown"], at: "2026-12-12 08:33", reason: "student_asked")
+      assert_response :ok
+    end
+  end
+
+  test "less credit goes back than the sheet said: nothing is cancelled" do
+    chloes = lessons(:chloe_dec_19)
+    old = sheet(of: chloes, at: "2026-12-12 08:45", reason: "other")
+    assert_match(/1 h of credit goes back/, old["outcome"].first)
+    chloes.update!(reserved_credit_minutes: 30)
+    press("lessons/#{chloes.id}/cancellation", at: "2026-12-12 08:50", reason: "other", scope: "this_lesson", shown: old["shown"])
+    assert_refused(CHANGED)
+    assert_equal "confirmed", chloes.reload.status
+  end
+
   test "a penalty point nobody was shown isn't given" do
     old = sheet(at: "2026-12-12 07:30", reason: "other")
     cancel(old["shown"], at: "2026-12-12 08:30", reason: "other")
@@ -98,6 +123,20 @@ class CoachCancelAsShownTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal 1, body["points"]
     assert_same_when_sent_again(at: t("2026-12-15 08:33"))
+  end
+
+  test "all future classes: one more week made since is not cancelled unseen" do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    press("group_classes", at: "2026-12-12 08:45", starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true,
+          location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1, title: "Clinic", rates: [ 1, 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 4000 } })
+    first = GroupClass.find(body.dig("group_class", "id"))
+    first.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    all_later = read("group_classes/#{first.id}", at: "2026-12-12 08:46").dig("group_class", "cancel_choices").find { _1["scope"] == "all_later" }
+    old = all_later["reasons"].find { _1["reason"] == "other" }["shown"]
+    travel_to(t("2026-12-20 08:45")) { GroupClasses::ExtendWeekly.new(first.group_class_series, now: Time.current).call }
+    press("group_classes/#{first.id}/cancel", at: "2026-12-12 08:47", scope: "all_later", reason: "other", shown: old)
+    assert_refused(CHANGED)
+    assert_equal "open", first.reload.status
   end
 
   test "skipped weeks: a point or another day since, and none of the weeks is skipped" do

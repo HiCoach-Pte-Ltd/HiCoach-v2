@@ -243,7 +243,7 @@ void main() {
         'reason': 'student_asked',
         'scope': 'this_lesson',
         'detail': 'unwell',
-        'shown': '1797120000-1-0-0-0-0-1',
+        'shown': '1797120000-1-0-0-0-0-1-0-0',
       },
     );
   });
@@ -404,7 +404,7 @@ void main() {
       'reason': 'other',
       'scope': 'this_lesson',
       'detail': 'unwell',
-      'shown': '1797120000-1-0-0-0-0-1',
+      'shown': '1797120000-1-0-0-0-0-1-0-0',
     });
     expect(find.text('Why are you cancelling?'), findsNothing);
     expect(find.text('Cancelled'), findsWidgets);

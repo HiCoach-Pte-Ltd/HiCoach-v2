@@ -109,6 +109,22 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the lesson was moved since the page was opened: nothing is asked, and the page opens again with the new day" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "this_lesson" }
+      shown = css_select("input[name=shown]").sole["value"]
+      lesson.update!(starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
+      post "#{page}/move", params: { times: [ "2026-12-21T09:00:00+08:00" ], scope: "this_lesson", note: "School concert", shown: shown }
+      assert_redirected_to "#{page}/move?scope=this_lesson"
+      follow_redirect!
+      assert_includes response.body, "This lesson was moved to Sun 20 Dec, 9:00 am, so your request isn&#39;t sent yet. Check it and press again."
+      assert_includes response.body, "Move Sun 20 Dec, 9:00 am"
+      assert_includes response.body, "School concert"
+      assert_not RescheduleRequest.exists?(lesson: lesson)
+    end
+  end
+
   test "taking the request back" do
     at_sample_time do
       sign_in_as_lisa

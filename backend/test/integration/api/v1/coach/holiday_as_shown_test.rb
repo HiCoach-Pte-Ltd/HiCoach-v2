@@ -57,6 +57,14 @@ class CoachHolidayAsShownTest < ActionDispatch::IntegrationTest
     assert_equal "cancelled", lesson.reload.status
   end
 
+  test "less credit goes back than the review said: nothing is done" do
+    lesson = lesson_on_wednesday
+    lesson.update!(reserved_credit_minutes: 60)
+    old = review(**DAY)
+    lesson.update!(reserved_credit_minutes: 30)
+    assert_nothing_done { set(old) }
+  end
+
   test "nothing changed: hours later the old review still sets it, and sent again it is still set" do
     lesson_on_wednesday
     old = review(**DAY)
