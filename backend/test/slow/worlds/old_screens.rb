@@ -100,6 +100,7 @@ module OldScreens
   HELD = /\A(Nothing is taken now\. )?We hold (S\$[\d,.]+) on your card for each student .*/
   def plain(said)
     said.grep_v(/\AYou add a card next/).map { _1.gsub(LET_GO, "").chomp(".").sub(HELD, 'At most \2 for each student').sub("is held on your card, not taken", "is paid by card")
+                                                       .sub(/\AYou're on holiday on (.*), so that week/, '\1 is taken, so that week')
                                                        .sub(/Nobody has joined yet|Its (\d+ )?students? (is|are) told, and nobody is charged/, "nobody pays") }
   end
 
