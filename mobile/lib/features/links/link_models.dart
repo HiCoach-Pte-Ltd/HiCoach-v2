@@ -154,8 +154,8 @@ class LinkCheck {
   /// null when it says nothing.
   final ConfirmOffer? confirm;
 
-  /// The price, to send back with the lesson ([shownChanged]). Null from an
-  /// older server.
+  /// The price and the weeks left out, to send back with the lesson
+  /// ([shownChanged]). Null from an older server.
   final String? shown;
 
   factory LinkCheck.fromJson(Map<String, dynamic> j) {

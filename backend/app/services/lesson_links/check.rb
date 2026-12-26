@@ -61,11 +61,18 @@ module LessonLinks
         price_line: [ Copy.surcharge_form_line(@quote, student_picks: @student_picks), least_line ].compact.join(" "),
         price_line_opens: ("trips_start" if @quote.why == :no_start),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
-        ends_on: (ends_on&.iso8601 unless refusal), shown: self.class.shown(@form, @quote) }
+        ends_on: (ends_on&.iso8601 unless refusal), shown: (shown unless refusal) }
     end
 
-    # What a lesson costs, as the form showed it (Shown): sent back with the lesson.
-    def self.shown(form, quote) = (form.price_cents + quote.cents).to_s
+    # What a lesson costs (a class's form has its own prices), the weeks the warnings name as skipped and the last date:
+    # sent back with the form (Shown).
+    def shown = [ *price_cents, *(weeks - free_weeks).map(&:to_i), *ends_on&.iso8601 ].join("-")
+
+    # Refuses to make a lesson or class at another price, or with other weeks, than the form said.
+    def refuse_other!(sent)
+      other_price = price_cents && sent.to_s.split("-").first != price_cents.to_s
+      Shown.check!(sent&.to_s, shown, other_price ? Copy.refusal("lesson_costs_other") : Copy.other_weeks(@noun))
+    end
 
     # Why the time can't be had, {code:, message:}, or nil.
     def refusal = refusal_or_skipped_weeks([])
@@ -90,6 +97,8 @@ module LessonLinks
     end
 
     private
+
+    def price_cents = (@form.price_cents + @quote.cents unless @noun == "class")
 
     # The coach is told when the price is under the lowest card payment (spec, "Telling people about the
     # minimum charge").

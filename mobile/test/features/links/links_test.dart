@@ -770,6 +770,51 @@ void main() {
         expect(find.text(offerJson['heading']! as String), findsOneWidget);
       });
 
+      for (final (button, path) in [
+        ('Send lesson link', '/api/v1/coach/lesson_links'),
+        ('Book as confirmed', '/api/v1/coach/lessons'),
+      ]) {
+        testPhone('$button: the weeks left out go back as shown, and when they '
+            'have changed the form shows the new ones', (t) async {
+          var weeks = 0;
+          final app = await open(
+            t,
+            linksApp(
+              reply: (o) {
+                if (o.path == path) return errorReply(409, 'shown_changed');
+                if (!o.path.endsWith('/check')) return null;
+                weeks++;
+                return jsonReply(200, {
+                  ...checkJson(),
+                  'warnings': ['Week $weeks is skipped.'],
+                  'shown': 'weeks $weeks',
+                  'confirm': offerJson,
+                });
+              },
+            ),
+            Routes.lessonLink,
+          );
+          await tapText(t, 'Lisa Moh');
+          await typeIn(t, 'Place', 'Condo court');
+          final had = weeks;
+          await tapText(t, button);
+          if (button == 'Book as confirmed') {
+            await t.tap(find.widgetWithText(FilledButton, button));
+            await t.pumpAndSettle();
+          }
+          expect(sentBody(app, 'POST', path)['shown'], 'weeks $had');
+          expect(find.text('test message for shown_changed'), findsOneWidget);
+          expect(find.text('Week ${had + 1} is skipped.'), findsOneWidget);
+          await tapText(t, button);
+          if (button == 'Book as confirmed') {
+            await t.tap(find.widgetWithText(FilledButton, button));
+            await t.pumpAndSettle();
+          }
+          final again = app.requestsTo('POST', path).last;
+          expect((again.data as Map)['shown'], 'weeks ${had + 1}');
+        });
+      }
+
       testPhone('a weekly lesson is offered in the words the check sends for '
           'it, and booked as weekly', (t) async {
         const weekly = {

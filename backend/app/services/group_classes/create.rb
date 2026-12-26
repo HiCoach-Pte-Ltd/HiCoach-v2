@@ -22,6 +22,7 @@ module GroupClasses
         check = LessonLinks::Check.new(form.time, until_date: form.ends_on, noun: "class")
         refusal = check.call[:refusal]
         raise Requests::Refused.new(refusal[:code], refusal[:message]) if refusal
+        check.refuse_other!(@params[:shown])
         next weekly(form, [ form.ends_on, check.ends_on ].compact.min) if form.repeats
 
         GroupClass.create!(coach_profile: @coach, sport: form.sport, starts_at: form.starts_at, ends_at: form.ends_at, **shared(form))

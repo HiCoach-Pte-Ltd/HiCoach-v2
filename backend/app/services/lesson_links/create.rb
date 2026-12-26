@@ -9,7 +9,8 @@ module LessonLinks
   # student, or only typed, gives none.
   # Whoever pays is told at once (lesson_link_sent); nobody is for a new student, who isn't known yet.
   # tell: false when something else tells them (Chat::LessonCard's message).
-  # Refused as Check refuses, and with shown_changed when the price isn't the one the form showed (shown, Check's). The time isn't held: other students can still book it until the student
+  # Refused as Check refuses, and with shown_changed at another price or with other weeks than the form showed (Check's
+  # shown). The time isn't held: other students can still book it until the student
   # confirms (design Link-share).
   class Create
     NEW_STUDENT = "New student".freeze
@@ -30,8 +31,8 @@ module LessonLinks
         check = Check.new(@form, quote: @quote, student_picks: student_picks)
         refusal = check.call[:refusal]
         raise Requests::Refused.new(refusal[:code], refusal[:message]) if refusal
+        check.refuse_other!(@params[:shown])
 
-        Shown.check!(@params[:shown]&.to_s, Check.shown(@form, @quote), Copy.refusal("lesson_costs_other"))
         learner = @form.student.learner || Learner.create!(name: NEW_STUDENT)
         payer = @form.student.payer
         record = @form.repeats ? make_series(learner, payer, check) : make_lesson(learner, payer, @form.starts_at)

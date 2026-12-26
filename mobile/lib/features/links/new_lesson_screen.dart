@@ -527,7 +527,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     };
   }
 
-  /// The price on the form, to send back with the lesson. Nothing while it is
+  /// The price and weeks on the form, to send back with the lesson. Nothing while it is
   /// asked for again, or still that of the rate or place before.
   Map<String, String> get _shown {
     final check = _check?.value;
@@ -541,7 +541,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     };
   }
 
-  /// Another price since: the form shows it under the refusal, and one more
+  /// Another price or other weeks since: the form shows it under the refusal, and one more
   /// press sends the lesson.
   void _refused(ScaffoldMessengerState messenger, ApiError e) {
     if (mounted && e.code == shownChanged) _runCheck();

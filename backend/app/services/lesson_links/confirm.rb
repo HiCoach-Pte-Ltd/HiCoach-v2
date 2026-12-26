@@ -154,8 +154,13 @@ module LessonLinks
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
-      Shown.check!(@shown_lesson, page.shown, Copy.refusal("link_does_other"))
+      check_lesson(page.shown) if @shown_lesson
       refuse_other_price(page.shown_cents)
+    end
+
+    def check_lesson(shown)
+      same_place = @shown_lesson.split("-").first == shown.split("-").first
+      Shown.check!(@shown_lesson, shown, same_place ? Copy.other_weeks("lesson") : Copy.refusal("link_does_other"))
     end
 
     def refuse_other_price(cents)
