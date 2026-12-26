@@ -36,7 +36,7 @@
 </section>
 
 <% unless @approver %>
-  <p class="admin-hint">Only staff who approve payouts can turn it on or off.</p>
+  <p class="admin-hint">Only staff who approve payouts can turn it on or off.<%= ask_an_approver %></p>
 <% end %>
 
 <% if @past.any? %>

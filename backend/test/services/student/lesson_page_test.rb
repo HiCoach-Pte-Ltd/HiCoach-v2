@@ -222,6 +222,18 @@ module Student
           assert_equal "#{free} S$80 is held on your card, not taken. S$40 is charged when the lesson ends and the rest goes back to your card.", intro.call
           booked.update!(reserved_credit_minutes: 0, ends_at: t("2026-12-22 16:30"))
           assert_equal free, intro.call, "longer now: the hold for it is still to come"
+
+          # Nothing is charged while a report that the coach didn't show up waits, also once the lesson ended.
+          booked.update!(ends_at: t("2026-12-22 16:00"))
+          travel_to t("2026-12-22 15:30")
+          assert_includes intro.call, "S$80 is held on your card, not taken. It is charged when the lesson ends."
+          NoShows::Report.new(users(:lisa), booked, now: Time.current).call
+          assert_includes intro.call, "S$80 is held on your card, not taken."
+          assert_not_includes intro.call, "charged when the lesson ends"
+          travel_to t("2026-12-22 16:10")
+          CardChargesJob.perform_now
+          assert_equal "confirmed", booked.reload.status
+          assert_not_includes intro.call.to_s, "charged when the lesson ends"
         end
       end
     end

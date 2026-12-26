@@ -107,7 +107,8 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_not Pause.exists?
   end
 
-  test "staff who don't approve payouts read the page and can neither close nor open" do
+  test "staff who don't approve payouts read the page and whom to ask, and can neither close nor open" do
+    StaffMember.create!(email: "joan@hicoach.app", approves_payouts: true)
     sign_in_staff
     post "/admin/pauses", params: { reason: "A fault" }
     assert_select "[data-refused]", "Only staff who approve payouts can close or open HiCoach."
@@ -118,5 +119,6 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert Paused.on?
     get "/admin/pauses"
     assert_select "form[action^='/admin/pauses']", count: 0
+    assert_select ".admin-hint", /Only staff who approve payouts can close or open HiCoach\. Ask .*joan@hicoach\.app/
   end
 end
