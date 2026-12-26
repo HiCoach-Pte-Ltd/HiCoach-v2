@@ -503,6 +503,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   164. M273 (money): may staff accept a bank's question about a package and give part back at Airwallex? Recommended: no, always answer the bank. Not built.
   165. M274 (money): a coach says after the move that the old app still owes them. Recommended: Joshua looks in Stripe and pays by bank transfer. Nothing to build.
   166. P61: is the company registered for GST, and what do staff say when somebody asks for a tax invoice? No recommendation: only Joshua knows.
+  167. P62 (privacy): delete how many travel distances were looked up for each account once the month is over, and name it in the two privacy documents? Recommended: yes. Not built.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
