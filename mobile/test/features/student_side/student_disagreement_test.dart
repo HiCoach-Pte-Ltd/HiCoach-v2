@@ -751,6 +751,26 @@ void main() {
       },
     );
 
+    testPhone('one of two files that never arrived is said too', (t) async {
+      final a = await _open(
+        t,
+        _App(
+          lesson: _writtenLesson,
+          screen: _withFile('upload-1'),
+          picker: FakePicker(pdf: pdf()),
+          reply: (o) => o.method == 'PUT' && o.path == _filesPath
+              ? _refusal(409, 'media_missing', _noUpload)
+              : null,
+        ),
+        label: 'Add photos or PDFs',
+      );
+      await _tap(t, find.text('Add a PDF'));
+      await _tap(t, find.text('Add a PDF'));
+      await _tap(t, _send);
+      expect(find.text(_noUpload), findsOneWidget);
+      expect(a.route, Routes.studentDisagreement(_id));
+    });
+
     testPhone('opening it when nothing can be sent says so, with the way '
         'back', (t) async {
       var refused = false;
@@ -825,6 +845,9 @@ void main() {
         );
         expect(find.text(_lisaWords), findsOneWidget);
         expect(a.route, Routes.studentDisagreement(_id));
+        // It is no longer about the files that are there now.
+        await _tap(t, find.text('Remove'));
+        expect(find.text(said), findsNothing);
       });
     }
 

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/widgets/lesson_action_bar.dart';
+import 'package:material_ui/material_ui.dart' show BottomSheet;
 
 import '../../support/fake_api.dart';
 import '../../support/word_split.dart';
@@ -80,6 +81,10 @@ void main() {
       },
     );
     expect(find.text('Times you offered'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('^Times offered: .*, waiting for Lisa')),
+      findsOneWidget,
+    );
     expect(find.textContaining('Sun 13 Dec, 9:00 to 10:00 am'), findsWidgets);
     expect(find.textContaining('Wed 16 Dec, 7:00 to 8:00 am'), findsWidgets);
   });
@@ -197,6 +202,23 @@ void main() {
     );
     expect(find.text("Sat 5 Dec · Lisa doesn't see this"), findsOneWidget);
     expect(find.text('Sat 5 Dec · Lisa sees this'), findsNothing);
+  });
+
+  testPhone("a child's lesson: the note typed in Edit details is for the "
+      'parent, who sees it', (t) async {
+    await pumpLesson(t);
+    await t.ensureVisible(find.text('Edit details'));
+    await t.tap(find.text('Edit details'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('This lesson only'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Note for Lisa'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testPhone('only the actions the API allows are shown', (t) async {
@@ -439,6 +461,10 @@ void main() {
     );
     expect(find.text('Request sent to Lisa'), findsNothing);
     expect(find.text('New time Lisa asked for'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('^New time .*, waiting for your answer')),
+      findsOneWidget,
+    );
     // The coach has to answer: the box is amber, and the booked time is
     // struck through above the time Lisa asked for.
     expect(proposalFill(t), HiCoachColors.brand.amberSoft);
@@ -785,6 +811,9 @@ void main() {
         answerReply: answered,
       );
       expect(find.text('Pick the time that suits you.'), findsOneWidget);
+      // Lisa's times, not Daniel's own, also for a screen reader.
+      expect(find.text('Times Lisa offered'), findsOneWidget);
+      expect(find.bySemanticsLabel('Times Lisa offered'), findsOneWidget);
       await tapText(t, 'Accept new time');
       expect(
         app.requestsTo('POST', '/api/v1/coach/reschedule_requests/r1/accept'),

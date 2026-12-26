@@ -339,7 +339,9 @@ void main() {
     expect(app.requestsTo('POST', '$lessonPath/lost_hold/agree'), hasLength(1));
     expect(alarm, findsNothing);
     expect(
-      find.textContaining('The lesson stays on.'),
+      find.text(
+        "The lesson stays on. Lisa Moh's card is tried again when it ends.",
+      ),
       findsAtLeastNWidgets(1),
     );
   });
@@ -356,6 +358,13 @@ void main() {
     expect(
       app.requestsTo('POST', '$lessonPath/lost_hold/decline'),
       hasLength(1),
+    );
+    expect(
+      find.text(
+        "Lesson called off. Lisa Moh is told, and isn't charged. You get no "
+        'penalty point.',
+      ),
+      findsOneWidget,
     );
     expect(section, findsNothing);
     expect(find.textContaining('Lesson called off.'), findsOneWidget);

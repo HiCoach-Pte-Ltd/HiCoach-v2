@@ -168,6 +168,25 @@ void main() {
     expect(find.text(_button), findsNothing);
   });
 
+  testWidgets('a file on the class opens at the address the API gives', (
+    t,
+  ) async {
+    const file = '$_path/files/file-1';
+    final page = _said(label: 'Daniel wrote');
+    final said = (page['disagreements'] as List).single as Map<String, dynamic>;
+    ((said['messages'] as List).single as Map<String, dynamic>)['files'] = [
+      {'id': 'file-1', 'label': 'Photo 1', 'api_path': file},
+    ];
+    final app = await _onClass(
+      t,
+      page,
+      reply: (o) => o.path == file ? errorReply(409, 'file_checked') : null,
+    );
+    await _tap(t, 'Photo 1');
+    expect(app.requestsTo('GET', file), hasLength(1));
+    expect(find.text('test message for file_checked'), findsOneWidget);
+  });
+
   testWidgets("the family's side is asked for under the coach's words", (
     t,
   ) async {

@@ -325,6 +325,30 @@ void main() {
     semantics.dispose();
   });
 
+  testPhone('a picked time that is no longer offered is not sent again', (
+    t,
+  ) async {
+    var refused = false;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) {
+          if (o.path != _weather) return null;
+          if (o.method == 'POST') {
+            refused = true;
+            return errorReply(422, 'invalid_time');
+          }
+          return refused ? jsonReply(200, _longScreen) : null;
+        },
+      ),
+    );
+    await _tap(t, find.words('11:20 am · 30 min back'));
+    await _tap(t, _report);
+    expect(find.words('11:20 am · 30 min back'), findsNothing);
+    await _tap(t, _report);
+    expect(_posts(app), hasLength(1));
+  });
+
   testPhone(
     'a report refused as no longer possible (a retry after a lost answer) '
     'simply shows the lesson as it now stands, with the sentence to read',
