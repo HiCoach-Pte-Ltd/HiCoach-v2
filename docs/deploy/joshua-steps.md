@@ -925,6 +925,7 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
 6. **Not before 30 days after the night:** the old app's servers at Amazon are shut down. They cost money until then. Whoever runs v1 does it. Ask Claude first what has to be
    kept: a copy of the old records stays for some years (`docs/data-retention.md`). Keep the old Stripe account open (Q).
 7. **The old app's passwords and keys are changed**, as the plan says (`docs/requirements.md`, "Cutover plan", 4). Ask Claude for the list first: some of them are still in use.
+   It includes two things for whoever runs the old app: take the old upload key file out of the old app's repository, and change the old admin panel's passwords.
 
 ### J. Airwallex: five emails (15 minutes)
 
