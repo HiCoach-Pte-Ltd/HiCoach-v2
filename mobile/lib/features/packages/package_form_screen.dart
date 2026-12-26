@@ -280,6 +280,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
+      // Changed or deleted on another phone; the fields stay as typed.
+      if (e is ApiError && const {404, 409}.contains(e.status)) {
+        ref.invalidate(packagesProvider);
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

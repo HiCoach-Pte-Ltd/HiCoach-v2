@@ -53,7 +53,8 @@ module Lessons
       reason = reason.to_s
       return KINDS.fetch(reason) if reasons_for(lesson, scope: scope, now: now).include?(reason)
 
-      message = if reason != "weather" then "invalid_reason"
+      message = if reason.empty? then "link_accepted"
+      elsif reason != "weather" then "invalid_reason"
       elsif scope == "all_later" then "weather_all_later"
       else "weather_too_early"
       end

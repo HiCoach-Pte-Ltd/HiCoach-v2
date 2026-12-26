@@ -867,6 +867,52 @@ void main() {
     expect(find.textContaining('renew'), findsNothing);
   });
 
+  testPhone('a package deleted on another phone says so once pressed', (
+    t,
+  ) async {
+    var gone = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          gone ? packagesWith({'packages': <Object?>[]}) : packagesWith({}),
+        ),
+        ('PATCH', '/api/v1/coach/packages/$_package'): (_) =>
+            errorReply(404, 'not_found'),
+      },
+    );
+    await openSaved(t, app);
+    gone = true;
+    await tapKey(t, 'package-pause');
+    expect(
+      find.text("This package isn't on your list any more."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a link bought through meanwhile shows that after the refusal', (
+    t,
+  ) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) =>
+            jsonReply(200, packagesWith({'links': _links})),
+        ('DELETE', '/api/v1/coach/package_links/$_waitingLink'): (_) =>
+            errorReply(409, 'package_link_used'),
+      },
+    );
+    await openPackages(t, app);
+    final reads = app.requestsTo('GET', '/api/v1/coach/packages').length;
+    await tapKey(t, 'package-link-$_waitingLink');
+    await tapText(t, 'Cancel this link');
+    await tapText(t, 'Cancel link');
+    expect(find.text('test message for package_link_used'), findsOneWidget);
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/packages'),
+      hasLength(reads + 1),
+    );
+  });
+
   testPhone('deleting a package asks first', (t) async {
     final app = packagesApp();
     await openSaved(t, app);

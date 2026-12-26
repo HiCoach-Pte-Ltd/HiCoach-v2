@@ -446,6 +446,27 @@ void main() {
     expect(find.text('test message for invalid_rate'), findsNothing);
   });
 
+  testPhone('a rise called off on another phone leaves the list', (t) async {
+    var off = false;
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/price_changes'): (_) => off
+            ? jsonReply(200, {'price_changes': <Object?>[]})
+            : jsonReply(200, readExample('coach_price_changes')),
+        ('DELETE', '/api/v1/coach/price_changes/$_rise'): (_) =>
+            errorReply(409, 'not_planned'),
+      },
+    );
+    await openRates(t, app);
+    off = true;
+    await t.tap(find.text('Call off'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Call it off'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for not_planned'), findsOneWidget);
+    expect(find.text('Planned rises'), findsNothing);
+  });
+
   testPhone('a planned rise can be called off', (t) async {
     final app = ratesApp();
     await openRates(t, app);

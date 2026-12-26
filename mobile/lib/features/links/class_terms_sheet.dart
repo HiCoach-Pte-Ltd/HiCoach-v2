@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
@@ -118,6 +119,10 @@ class _ClassTermsSheetState extends ConsumerState<_ClassTermsSheet> {
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
+      // The class may have started or been cancelled meanwhile.
+      if (e is ApiError && const {404, 409}.contains(e.status)) {
+        ref.invalidate(provider);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
