@@ -32,7 +32,7 @@ that HiCoach still holds (#1948). The three repairs of sums are M259 to M261, an
 
 - **P54 (#1550) and Q20 (#1558) wait.** You said yes to both that day, and each still needs something first. P54: which proof staff ask for, whether one person is enough, and how long the record is kept. Q20: your bookkeeper looks at
   the figures.
-- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, Text 16, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118 and D122 to D131 are still open, like everything else under "Still yours to answer".
+- M244's first part, M238, M262, M267, M268, M269, M270 to M279, P61, P62, P63, P64, Text 16, Text 17, Q86, Q94, Q95, Q96, Q97, Q98, D69, D110 to D118, D122 to D131 and D137 are still open, like everything else under "Still yours to answer".
 
 A yes doesn't skip the checks. Each change goes in only after a second reading, once every test is green.
 
@@ -79,7 +79,7 @@ An answered question that isn't in the first list has nothing to build, isn't bu
 **The easiest way to answer the rest: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-- "All as recommended" now covers the 70 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, and what is left of P53, P54 and Q15.
+- "All as recommended" now covers the 72 below that have a recommendation, and nothing else. On the page it also covers the words of texts 1 to 14. These have none, because only you know them: Q3, Q33, P41, P61, Q20, Q95, Q58's sentence, Text 16, Text 17, and what is left of P53, P54 and Q15.
 - Only you can do these: Q33, P41, P61, the email test, Q3, Live 4, Live 5, Q75, Q76, Q71 and "First morning".
 - These need a few words of yours as well: P53 and P54 (which proof staff ask for, who may do it and how long the note is kept), Live 5, Q45 and "First morning" (names), and Q15 (what HiCoach may pay for students in a month, and
   for one student).
@@ -152,9 +152,11 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | P61 | Is your company registered for GST? Somebody asks for a tax invoice, and nothing here says it | None: only you know |
 | P62 | Shall HiCoach delete, after each month, how many travel distances it looked up for each account? | Yes, and the two privacy documents name it |
 | P63 | The list of what HiCoach keeps says that finished background jobs stay 7 days. In truth it is 1 day. Correct the list? | Yes, it says 1 day |
+| P64 | An NRIC shows somebody's race. Tick "race or ethnicity" in both app stores' privacy forms? | Yes, tick it |
 | P53 (details) | Which proof do staff ask for before they remove a parent, who of them may do it, and how long are the note about it and the reason they type kept? Shall staff cancel the lessons which that parent booked? How long is a child's profile kept after the last parent's account has closed? Until then staff ask you each time | None: only you can say |
 | Q58 (Text 15 on the page) | hicoach.app's privacy page still says that all-day events don't count. In HiCoach one that is marked Busy now does. May the page say so? The words are under Q58 | None: read the sentence first |
 | Text 16 | The terms don't say yet that an amount a bank takes back comes off the coach's wallet. Shall they? The words are on the page | None: read the sentence first |
+| Text 17 | The words about the ID check in the privacy policy, the terms, the website and the announcement. They are on the page | None: after Airwallex or a lawyer has replied |
 | Q84 | How long does HiCoach keep two small records? | As I suggest for both |
 | Q86 | When staff switched somebody off and the account is closed 3 years later, does HiCoach keep the id of their Google or Apple sign-in, only to refuse them? | Yes, keep it for this only |
 | Q77 | A coach is ill and cancels the day. Keep the penalty points? | Staff take them off |
@@ -191,6 +193,7 @@ them. D14, Live 6 and M123 have nothing left to decide, nor have S107 and Q15 si
 | D129 | Five small words and places on pages that are loading or didn't load: change them? | Yes, all five |
 | D130 | Five ideas for less to read on a coach's page and a class's page: which ones? | Yes, 1 to 4 |
 | D131 | The old app's two picture banners: leave them behind? | Yes, leave them |
+| D137 | How long does the note stay that a coach's ID was checked? | 7 years, like the payouts |
 | D69 | Shall Payments say how much was for each child? | Yes, under the month's total |
 
 **Matters of taste.** Write only the numbers you want changed.
@@ -1197,6 +1200,7 @@ Still open, and on the page where you tap:
 - **D134. Staff ask a coach for a new picture of the ID.** Does the coach get a notice, or read it only when they open the app? **Answered on 26 Dec 2026: "yes send a notice".** In the app and on the phone, no email. It is in (#2305).
 - **D135. Staff who are also coaches.** Priya works for HiCoach and coaches too. As it is built, she can press "The ID is fine" for her own ID. Recommended: no, somebody else on the staff does it, so that nobody clears their own first payout. Other way: as built. **Answered on 26 Dec 2026: "no."**, to "Shall somebody else have to check the ID when a staff member is also a coach?" It stays as built: they may check their own.
 - **D136. Pictures of an ID that nobody checks.** They are deleted once staff have checked them (D133). As it is built, pictures that nobody looks at wait without a limit. Recommended: they are deleted after 90 days, but not while a payout waits for the check. The coach can send new ones. Other way: no limit. **Answered on 26 Dec 2026: "no deletion happens after checking".** Read as: no 90 days; the pictures are deleted once they are checked (D133), and wait without a limit until then, as built. If you meant that they are kept after the check, say so: that would change D133.
+- **D137 (privacy). The note that an ID was checked.** The picture is deleted after the check. What stays is who on your staff checked it, when, which kind of card it was and their short note, never the number. Today nothing ever deletes that. Recommended: it goes after 7 years, like the payouts, so that HiCoach can show for that long that it checked. Other way: it stays, or another time that you name. Not built.
 - **M264. The coach's weather rule, before booking.** Each coach sets what happens when weather stops a lesson. Usually the time played rounds up to the next 15 minutes and the rest comes back as credit. With "Whole lesson", a lesson
   that has started counts as played in full, and nothing comes back. A student reads that only when it happens. **Answered on 25 Dec 2026: only when the coach chose "Whole lesson". It is in (#1995).** No rule and no sum changes.
   - Only when the coach chose "Whole lesson": "If weather stops a lesson once it has started, the whole lesson counts as played, so no credit comes back."
@@ -2163,6 +2167,7 @@ Still open, and on the page where you tap:
   after "When the person last used HiCoach": "and how many travel distances were looked up for them this month". Other way: keep it until the account closes, and name it all the same. Not built, and neither document is changed.
 - **P63 (privacy). Finished background jobs.** A background job is work HiCoach does by itself, like sending an email. `docs/data-retention.md` says that finished ones are kept 7 days. In truth they go after 1 day, which is the standard setting of the part that runs them. Failed ones stay 30 days, as written.
   Recommended: the document says 1 day. HiCoach then keeps less than it said, and nothing in the app changes. Other way: keep them 7 days, as written, which is a small change of the setting. The document is yours, so nothing is changed.
+- **P64 (privacy). Race, in the app stores' forms.** Both stores ask which kinds of details an app takes in, and "race or ethnicity" is one of them. HiCoach never asks for it, but an NRIC shows it, and coaches now send a picture of theirs (D132). Recommended: tick it in both forms, because the picture holds it, even if nobody writes it down. Other way: leave it, because HiCoach doesn't use it. You fill in the forms.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -2410,6 +2415,7 @@ Still open, and on the page where you tap:
   Recommended: the rule. HiCoach wouldn't enforce it: it goes into the handbook for your staff.
   Answered on 24 Dec: yes, the rule. It is in the staff handbook (#1652). The panel itself still takes any day up to a year.
 - **Text 16 (legal). What a bank takes back from a coach.** The terms don't say yet that an amount a bank takes back comes off the coach's wallet, though the spec says that coaches agree to it there. The proposed words are on the page. Nothing in the terms is changed.
+- **Text 17 (legal). The ID check in your own texts.** Four texts need a sentence about it: the privacy policy, the terms, the website and the announcement. The proposed words are on the page. Answer it after Airwallex or a lawyer has replied (D132). Nothing in the four texts is changed.
 - **Q58. All-day events in a coach's calendar.** Daniel writes "Family trip" over the whole of Saturday and marks it "Busy". On the iPhone HiCoach takes no notice of all-day events,
   so students can still book that Saturday. From Google it does, and the day is closed. The spec has the iPhone's rule only.
   - "Busy" blocks the day on both: nobody books Daniel on his trip. A birthday that is marked "Busy" closes a day too. The iPhone's part is in the
