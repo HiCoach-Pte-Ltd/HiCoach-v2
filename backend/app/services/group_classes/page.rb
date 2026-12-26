@@ -1131,10 +1131,10 @@ module GroupClasses
       lines.join(" ")
     end
 
-    # The learners whose last place in this class went because the card couldn't be held for it.
+    # The learners whose last place in this class went because the card couldn't be held for it, whatever stopped it.
     def lost_to_card
       places = GroupClassPlace.where(group_class: @group_class, id: Family.places(@user).select(:id)).where.not(cancelled_at: nil)
-      places.group_by(&:learner_id).select { |_, mine| mine.max_by(&:cancelled_at).cancelled_reason == "card" }.keys
+      places.group_by(&:learner_id).select { |_, mine| GroupClassPlace::LOST.include?(mine.max_by(&:cancelled_at).cancelled_reason) }.keys
     end
 
     # "Chloe", alone, takes "is", "has" and "keeps"; "You" and several people don't.
