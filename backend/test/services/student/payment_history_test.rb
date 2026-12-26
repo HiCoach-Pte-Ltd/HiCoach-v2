@@ -119,6 +119,15 @@ module Student
       assert_empty rows(users(:james_wu)), "each login sees its own"
     end
 
+    test "an hour that came back is taken off credit already past its last day, not off credit that ends that day" do
+      used = lesson("2026-12-14 09:00", status: "cancelled")
+      give_credit(lisa, 60, expires_on: "2026-12-10")
+      give_credit(lisa, 30, expires_on: "2026-12-12")
+      give_credit(lisa, 60, source: Credits::KEPT_SOURCE, lesson: used, added_at: t("2026-12-12 09:00"), expires_on: "2027-01-09")
+      expired = rows.select { _1.lines.last.include?("expired") }
+      assert_equal [ [ "Sat 12 Dec", "0.5 credits expired unused" ] ], expired.map { [ _1.day, _1.lines.last[/\A.*unused/] ] }
+    end
+
     test "a refund counts once it hasn't failed, and money a bank took back comes off" do
       paid = charge(lesson("2026-12-08 09:00"), 8000, "2026-12-08 10:00")
       refund(paid, 1000, "2026-12-09 09:00", status: "sent")

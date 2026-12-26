@@ -93,6 +93,16 @@ module Packages
       end
     end
 
+    test "Home doesn't say it of a coach whose account is switched off: their packages can't be bought" do
+      with_payments do |fake|
+        held(fake)
+        hourly(25)
+        assert_equal 1, told.count
+        daniel.user.update_columns(switched_off_at: Time.current)
+        assert_not_includes on_home.coaches.map(&:name), "Daniel Reyes"
+      end
+    end
+
     test "Airwallex takes it on the first try after a day: the credit is given, and nothing is let go" do
       with_payments do |fake|
         mended = held(fake)

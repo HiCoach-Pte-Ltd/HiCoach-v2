@@ -13,7 +13,7 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
     get "/admin/app_versions"
     form = css_select("form[action='/admin/app_versions/ios']").sole
     assert_equal "Change the oldest version allowed for iPhones to {version}?\n\niPhones signed in now: 3\nWith {version} or newer: [newer]\n" \
-                 "Stopped until they update: [older]\n\nPress OK only if {version} is in the App Store for everyone.", form["data-ask"]
+                 "Stopped until they update: [older]\n\nPress Save only if {version} is in the App Store for everyone.", form["data-ask"]
     assert_equal({ "2.1.0" => 1, "2.0.0" => 2 }, JSON.parse(form["data-phones"]))
     assert_includes css_select("form[action='/admin/app_versions/android']").sole["data-ask"], "is in Google Play for everyone."
     assert_equal "Let iPhones on every version use HiCoach?", form["data-ask-empty"]

@@ -402,6 +402,22 @@ void main() {
     expect(find.text('James Wu, Sarah Koh and 2 more'), findsOneWidget);
   });
 
+  testPhone("a parent's request names the child it is for", (t) async {
+    final requests =
+        deepCopy(readExample('coach_requests')) as Map<String, dynamic>;
+    final first = (requests['requests'] as List<Object?>).first as Map;
+    (first['lesson'] as Map)
+      ..['learner_name'] = 'Chloe'
+      ..['payer_name'] = 'Lisa Moh';
+    requests['requests'] = [first];
+    await appWith(home(), requests: requests).pump(t);
+    final row = find.byKey(const ValueKey('home-requests-row'));
+    expect(
+      find.descendant(of: row, matching: find.text('Chloe')),
+      findsOneWidget,
+    );
+  });
+
   testPhone('one request says who is waiting', (t) async {
     final requests =
         deepCopy(readExample('coach_requests')) as Map<String, dynamic>;

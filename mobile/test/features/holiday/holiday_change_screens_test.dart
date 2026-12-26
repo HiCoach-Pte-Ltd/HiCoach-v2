@@ -682,6 +682,53 @@ void main() {
     expect(find.text('Holiday dates changed'), findsNothing);
   });
 
+  testPhone('before new dates are saved, the review says what each lesson and '
+      'class they cancel costs, and the requests they decline', (t) async {
+    const warning = 'This holiday is 3 months long. Is that right?';
+    const declined = '1 waiting request is declined: Priya Lim, Tue 29 Dec.';
+    const outcome =
+        'Cancelled. Its 2 students are told, and nobody is charged.';
+    final body = longerPreview()
+      ..['warning'] = warning
+      ..['requests'] = {'count': 1, 'line': declined}
+      ..['classes'] = [
+        {
+          'id': 'k1',
+          'title': "Beginners' clinic",
+          'starts_at': '2026-12-30T08:00:00+08:00',
+          'ends_at': '2026-12-30T09:30:00+08:00',
+          'location_name': 'Kallang Tennis Centre',
+          'capacity': 4,
+          'joined': 2,
+          'joined_line': '2 of 4 joined',
+          'weekly': true,
+          'outcome': outcome,
+        },
+      ];
+    final app = changeApp(previewReply: (_) => jsonReply(200, body));
+    await openHoliday(t, app);
+    await t.tap(find.text('Change dates'));
+    await t.pumpAndSettle();
+    for (final day in ['Thu 24 Dec', 'Thu 31 Dec']) {
+      await t.tap(find.bySemanticsLabel(RegExp('^$day')));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('Save new dates'), findsOneWidget);
+    for (final words in [
+      warning,
+      'Sarah Chen · Thu 31 Dec, 6:00 pm',
+      "Sarah isn't charged. Nothing is taken from the card.",
+      "Beginners' clinic · Wed 30 Dec",
+      outcome,
+      declined,
+    ]) {
+      expect(find.text(words), findsOneWidget, reason: words);
+    }
+    expect(app.requestsTo('PATCH', christmasPath), isEmpty);
+  });
+
   testPhone("the browser's Back from new dates that are saved goes to "
       'Schedule', (t) async {
     final app = changeApp(previewReply: (_) => jsonReply(200, longerPreview()));

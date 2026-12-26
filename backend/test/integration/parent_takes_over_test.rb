@@ -413,6 +413,7 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     phone = auth(:lisa)
     assert_nil code_to(phone: phone)
     answer_in_the_app("12345678", phone)
+    assert_response :success, "nothing to do, not a wrong code"
     assert_nil response.parsed_body["notice"]
     assert_equal [ "Lisa Moh", lisa.id ], [ lisa.reload.name, child.reload.user_id ]
     assert lisa.valid_password?("correct-horse")

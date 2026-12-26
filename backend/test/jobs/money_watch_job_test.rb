@@ -191,6 +191,19 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson whose payer's account is switched off isn't told of" do
+    travel_to t("2026-12-14 09:00")
+    give_card(users(:sarah_koh))
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    users(:sarah_koh).update_columns(switched_off_at: Time.current)
+    with_payments do
+      travel_to t("2026-12-14 12:00")
+      assert_no_error_reported { MoneyWatchJob.perform_now }
+      users(:sarah_koh).update_columns(switched_off_at: nil)
+      assert_error_reported(MoneyWatchJob::LessonNotHeld) { MoneyWatchJob.perform_now }
+    end
+  end
+
   test "with payments off there is nothing to ask" do
     assert_no_error_reported { MoneyWatchJob.perform_now }
     assert_enqueued_jobs 0

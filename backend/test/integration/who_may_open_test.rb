@@ -99,6 +99,24 @@ class WhoMayOpenTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a form of a link, a class or the account, sent signed out, goes back to its page and changes nothing" do
+    travel_to(t("2026-12-12 08:45")) do
+      week = chloes_records.fetch("classes").group_class
+      link = LessonLink.create!(coach_profile: coach_profiles(:daniel), lesson: lessons(:chloe_dec_19), for_child: false, place_chosen_by: "coach")
+      forms = %w[join leave wait wait_way stop_waiting].map { "/g/#{week.shared_code}/#{_1}" } + %w[place confirm decline].map { "/l/#{link.display_code}/#{_1}" }
+      forms.each do |form|
+        post form, params: { learner_id: learners(:chloe).id, way: "tell", scope: "this_class" }
+        assert_redirected_to form[%r{\A/./[^/]+}], form
+        assert_empty flash.to_h.keys.grep(/error/), "#{form}: they sign in there first"
+      end
+      { "name" => { name: "Nobody", change: "1" }, "parent" => { code: "12345678", name: "May Moh" }, "parent/code" => { email: "may.moh@example.sg" } }.each do |form, sent|
+        post "/account/#{form}", params: sent
+        assert_response :redirect, form
+      end
+      assert_equal [ 0, "confirmed" ], [ GroupClassWait.count, week.places.sole.status ]
+    end
+  end
+
   test "Rails' own upload and file addresses, which HiCoach has no use for, are not there" do
     post "/rails/active_storage/direct_uploads", params: { blob: { filename: "a.png", byte_size: 1, checksum: "x", content_type: "image/png" } }, as: :json
     assert_response :not_found

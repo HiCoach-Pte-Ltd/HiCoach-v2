@@ -8,6 +8,8 @@ module Web
 
     limit_open_pages
 
+    before_action -> { flash.keep(:notice) }, only: %i[whatsapp_number name]
+
     # POST /account/whatsapp_number {whatsapp_number, return_to}
     def whatsapp_number
       back = return_path_or_home

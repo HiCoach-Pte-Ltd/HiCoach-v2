@@ -459,10 +459,13 @@ void main() {
       t,
       cancelReply: (_) => errorReply(409, 'not_cancellable'),
     );
+    final readAgain = await holdPages(t, app);
     await typeReason(t);
     await t.tap(find.text('Cancel lesson'));
     await t.pumpAndSettle();
     expect(find.text('test message for not_cancellable'), findsOneWidget);
+    // Cancelled already, say: it leaves Home and Schedule too.
+    expect(readAgain(), containsAll(['home', 'schedule']));
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$priyaId').length, 2);
   });
 
