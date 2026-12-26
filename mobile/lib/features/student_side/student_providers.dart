@@ -1054,6 +1054,7 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
         'starts_on': review.startsOn,
         'ends_on': review.endsOn,
         'learner_ids': review.learnerIds,
+        'shown': ?review.shown,
       },
     ),
   );
@@ -1065,12 +1066,17 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
         'starts_on': review.startsOn,
         'ends_on': review.endsOn,
         ...review.seen,
+        'shown': ?review.shown,
       },
     ),
   );
 
-  Future<String> remove(String id, MyHolidayReview review) =>
-      _change((api) => api.delete('$holidaysPath/$id', body: review.seen));
+  Future<String> remove(String id, MyHolidayReview review) => _change(
+    (api) => api.delete(
+      '$holidaysPath/$id',
+      body: {...review.seen, 'shown': ?review.shown},
+    ),
+  );
 
   Future<MyHolidayReview> _review(
     String path,

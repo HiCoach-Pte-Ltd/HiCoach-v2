@@ -38,6 +38,7 @@ const setHoliday = {
 Map<String, dynamic> preview() => {
   'learner_id': 'L1',
   'learner_name': 'Chloe',
+  'shown': 'as set',
   'starts_on': '2026-12-19',
   'ends_on': '2026-12-20',
   'title': "Chloe's holiday, Sat 19 – Sun 20 Dec",
@@ -78,6 +79,7 @@ Map<String, dynamic> removePreview() => {
   'resume_lines': <String>[],
   'waive': null,
   'told_line': 'Lisa is told.',
+  'shown': 'as removed',
   'button': 'Remove holiday',
   'keep_label': 'Keep the holiday as it is',
   'starts_on': null,
@@ -290,6 +292,7 @@ void main() {
       'starts_on': '2026-12-19',
       'ends_on': '2026-12-20',
       'waive': true,
+      'shown': 'as set',
     });
     expect(find.text('Holiday set'), findsOneWidget);
     expect(
@@ -378,7 +381,11 @@ void main() {
     await t.pumpAndSettle();
     expect(
       app.requestsTo('DELETE', '/api/v1/coach/student_holidays/H1').single.data,
-      {'seen_starts_on': '2026-12-19', 'seen_ends_on': '2027-01-09'},
+      {
+        'seen_starts_on': '2026-12-19',
+        'seen_ends_on': '2027-01-09',
+        'shown': 'as removed',
+      },
     );
     expect(find.text('Holiday removed'), findsOneWidget);
   });
