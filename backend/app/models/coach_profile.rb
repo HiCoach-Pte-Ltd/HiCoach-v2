@@ -117,6 +117,9 @@ class CoachProfile < ApplicationRecord
   def verified? = verified_at.present?
   def id_checked? = id_checked_at.present?
 
+  # Whether both were checked. Not for a coach with the old app's mark whose ID alone was ticked since (Payouts::IdFirst).
+  def both_checked? = verified? && id_checked? && verifications.max_by(&:created_at)&.action != "id_checked"
+
   # The penalty points that count now (PenaltyPoint.count_now).
   def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)
 

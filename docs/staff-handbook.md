@@ -153,6 +153,7 @@ that question before you press its button; Cancel does nothing.
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
 | Couldn't be paid. It isn't sent again: the S$76.12 covers a payment a student gets back | Nothing to send: what came off the wallet took all of it. Payouts, under "Lately", says why the bank refused it. If that was the bank account, ask them to correct it in Settings before they withdraw again. |
+| Waits until HiCoach has checked your ID | Their first payout needs the ID check. Agree a short video call: see [section 11](#11-a-coach-wants-to-be-verified). |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
 | Paid on Sun 20 Dec | Ask the coach to look at the bank account named near the top of their page. If the money isn't there after a few days, give Joshua the "Airwallex's id" from Payouts. |
 
@@ -174,6 +175,9 @@ isn't paid for yet, and again when they are paid for it.
 1. Open **Payouts** and read "To send now". Each row is one coach, the amount and the bank account. "None yet" under
    "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
    Settings, "Bank account", and it goes with the next list.
+   "Waits: ID not checked yet" means that this is the coach's first payout, and nobody has checked their ID. It isn't sent,
+   and isn't in the number beside Payouts. Write to the coach, agree a short video call and tick "ID" on their page
+   ([section 11](#11-a-coach-wants-to-be-verified)). It then goes with the next list. No pictures of the ID.
    "Waits: new bank account" means that the coach changed their account less than 3 full days before this Sunday. It isn't
    sent today, and goes with the list of the Sunday the row names: you don't have to do anything for that. It still counts in
    the number beside Payouts. If the coach says that they didn't change it, press "Hold back" with that as the reason, and
@@ -572,6 +576,9 @@ before that day, the unused hours of a paid package go back to the person's card
 - **ID checked:** you saw an official ID with their photo, and the face is theirs.
 - **Verified Coach:** you saw the ID and a coaching certificate.
 
+**A coach's first payout waits for the ID** (since 26 Dec 2026), also for a coach who was verified in the old app. The ID is enough
+for it: no certificate. Such a coach writes "I'd like to get my ID checked", and the call is the same.
+
 Until they are verified, the app shows coaches "Get the Verified Coach mark" in their settings and beside "Paid upfront" on a
 package. It opens a WhatsApp chat with HiCoach's number, with the first message written: "Hi HiCoach, I'd like to get the
 Verified Coach mark. My name on HiCoach is Daniel Reyes." Agree a time for a short video call. The app asks them not to send
@@ -588,7 +595,8 @@ packages that are paid upfront.
 **Undo:** "Take away the badge", with a reason.
 
 **Not settled, ask Joshua:** what to do with a copy of an ID that somebody sends you anyway (Q15), and whether coaches who
-were "verified" in the old app must be checked again. They keep the mark until he decides.
+were "verified" in the old app must be checked again. They keep the mark until he decides. Their first payout needs the ID all the
+same: tick "ID", and the mark stays.
 
 ## 12. An account must be switched off
 

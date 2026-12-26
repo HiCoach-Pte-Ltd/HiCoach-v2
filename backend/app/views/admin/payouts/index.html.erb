@@ -128,7 +128,7 @@
               <% elsif row.ready? %>
                 Ready
               <% end %>
-              <% if row.waits_for %><% if withdrawal.status == "failed" && last %><br><% end %><%= row.waits_for %><% end %>
+              <% if row.waits_for || row.id_waits %><% if withdrawal.status == "failed" && last %><br><% end %><%= render "waits", row: row %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
@@ -226,7 +226,7 @@
             <td><%= Copy.money(withdrawal.amount_cents) %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
             <td><%= Copy.day(withdrawal.pay_on(row.bank_account)) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %>
-              <% if row.waits_for %><br><%= row.waits_for %><% end %></td>
+              <% if row.waits_for || row.id_waits %><br><%= render "waits", row: row %><% end %></td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>

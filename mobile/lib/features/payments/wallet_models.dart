@@ -188,6 +188,7 @@ class WithdrawOffer {
     required this.amountCents,
     required this.paidOn,
     required this.line,
+    this.paidLine,
   });
 
   /// 0 when there is nothing to take.
@@ -199,12 +200,20 @@ class WithdrawOffer {
   /// "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec."
   final String line;
 
+  /// "To be paid on Sun 13 Dec.", or when a first payout waits for the coach's
+  /// ID "To be paid on a Sunday, once HiCoach has checked your ID."; null from
+  /// a server from before it.
+  final String? paidLine;
+
   factory WithdrawOffer.fromJson(Map<String, dynamic> json) {
     jsonInstant(json, 'withdraw_by');
     return WithdrawOffer(
       amountCents: jsonInt(json, 'amount_cents'),
       paidOn: jsonDate(json, 'paid_on'),
       line: jsonString(json, 'line'),
+      paidLine: json.containsKey('paid_line')
+          ? jsonOptString(json, 'paid_line')
+          : null,
     );
   }
 }

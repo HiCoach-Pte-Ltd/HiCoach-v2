@@ -105,7 +105,7 @@ module Explore
                sports: row.sports.map { { key: Sports.key(_1.sport), name: _1.sport.name, rate_cents: _1.hourly_rate_cents } },
                sport_lines: sport_lines(row.sports),
                tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if tags_of(coach).include?(key) },
-               badge: Coach::Badge.for(coach), distance_km: km, distance_line: km && Areas.distance_line(km, @area), rating: rating)
+               badge: Coach::Badge.for(coach, line: false), distance_km: km, distance_line: km && Areas.distance_line(km, @area), rating: rating)
     end
 
     def sport_lines(sports)

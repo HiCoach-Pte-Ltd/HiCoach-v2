@@ -4,6 +4,7 @@ require "test_helper"
 # (spec, "Charging and credits", "Cancelling and rescheduling", "Payouts and earnings", "Packages"). Sarah and
 # Mei, S$80 an hour. The time given is always the second itself.
 class ExactMinutesTest < ActiveSupport::TestCase
+  include IdsChecked
   setup do
     give_card(sarah, expiry_month: 12, expiry_year: 2026)
     mei.bank_accounts.create!(recipient_id: "ben_mei", bank: "ocbc", last4: "5678")

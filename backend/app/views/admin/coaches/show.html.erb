@@ -92,10 +92,16 @@
 
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Badge</h2>
-  <% if @coach.verified? && @coach.id_checked? %>
+  <% if Payouts::IdFirst.waits?(@coach) %>
+    <p class="admin-note" id="first-payout">The first payout waits until the ID is ticked here. The ID is enough: no certificate is needed for it.</p>
+  <% end %>
+  <% if @coach.both_checked? %>
     <p>Verified since <%= sg_time(@coach.verified_at) %>. Students see "Verified Coach".</p>
   <% else %>
-    <% if @coach.verified? %>
+    <% if @coach.verified? && @coach.id_checked? %>
+      <p>Verified since <%= sg_time(@coach.verified_at) %>. The ID was checked on <%= sg_time(@coach.id_checked_at) %>, and there is no record of a
+        coaching certificate. Check it and tick it, or take the badge away.</p>
+    <% elsif @coach.verified? %>
       <p>Verified since <%= sg_time(@coach.verified_at) %>, with no record that an ID and a coaching certificate were both checked.
         Check both and tick them, or take the badge away.</p>
     <% elsif @coach.id_checked? %>

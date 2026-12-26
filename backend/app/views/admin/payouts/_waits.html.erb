@@ -1,0 +1,3 @@
+<%# What keeps a payout back, each on its own line (Payouts::List::Row). %>
+<% badge = link_to("Tick the ID on the coach's page", admin_coach_path(row.withdrawal.coach_profile, anchor: "badge")) if row.id_waits %>
+<%= safe_join([ (safe_join([ Payouts::IdFirst::WAITS, ". ", badge ]) if row.id_waits), row.waits_for ].compact, tag.br) %>

@@ -40,8 +40,8 @@ module StaffWork
     send_email("HiCoach: work is waiting", lines, day: now.to_date) if lines.any?
   end
 
-  # Without those to a bank account that was just changed: nobody can approve one before its Sunday.
-  def self.to_approve(now) = Payouts::List.new(now: now).due.count { !_1.bank_account&.waits?(now) }
+  # Without those to a bank account that was just changed, or that wait for the coach's ID: nobody can approve one before.
+  def self.to_approve(now) = Payouts::List.new(now: now).due.count { !_1.bank_account&.waits?(now) && !_1.id_waits }
 
   # The numbers beside "Disputes", "Disagreements" and "Unpaid" in the menu. Each counts what its page asks staff to do, and
   # so does the morning's email.

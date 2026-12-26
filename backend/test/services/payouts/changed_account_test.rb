@@ -4,6 +4,7 @@ require "test_helper"
 # Sunday with 3 whole days before it. Daniel has S$1,399.56 to withdraw and a DBS account ending 4321; he changes it to
 # a UOB account ending 7890. In December 2026 the 10th is a Thursday, and the Sundays are the 13th, 20th and 27th.
 class PayoutsChangedAccountTest < ActiveSupport::TestCase
+  include IdsChecked
   include ActiveJob::TestHelper
 
   def daniel = coach_profiles(:daniel)

@@ -218,6 +218,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 > Money from a lesson is in your wallet as Pending, and you can withdraw it 48 hours after the lesson ends. Open Wallet and tap Withdraw by Saturday 11:59 pm, and it is paid on Sunday. The first time, add your bank account, which must be in Singapore. We only pay out what you ask for, so please don't forget to tap Withdraw.
 
 - **They tap:** Wallet, Withdraw. The bank account is also in Settings, Bank account.
+- **Their first payout?** Add: "Before your first payout we check your ID on a short video call. Which days and times suit you? Please don't send us pictures of your ID." Not when "Badge" on their page says that the ID is checked.
 - **You look first:** "Earnings" on their page on **Coaches**: Available, Pending, Withdrawals. Then [section 1](../staff-handbook.md#1-a-coach-says-they-werent-paid).
 
 ### 26. Why did I earn less than my price, or nothing?

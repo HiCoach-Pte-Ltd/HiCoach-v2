@@ -63,7 +63,7 @@ module World
   def make_coach(i)
     name = "Coach#{i} #{FIRST[i % 26]}"
     user = User.create!(email: "coach#{i}@example.sg", name: name, roles: %w[coach], password: "sim-password-1", password_confirmation: "sim-password-1")
-    c = CoachProfile.create!(user: user, slug: "coach-#{i}", cancellation_window_hours: [ 24, 12, 48, 24, 6 ][i % 5], weather_step_minutes: [ 15, 20, 30, 60, 0 ][i % 5],
+    c = CoachProfile.create!(user: user, slug: "coach-#{i}", id_checked_at: Time.current, cancellation_window_hours: [ 24, 12, 48, 24, 6 ][i % 5], weather_step_minutes: [ 15, 20, 30, 60, 0 ][i % 5],
                              surcharge_when_no_trip: i.odd?)
     c.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 }, { "km" => 10, "cents" => 4000 } ], trips_start_from: "1 Home Rd", trips_start_place: @home) if i % 3 == 0
     CoachSport.create!(coach_profile: c, sport: @tennis, hourly_rate_cents: RATES[i % 10])

@@ -3,6 +3,7 @@ require "test_helper"
 # The Wallet tab: available and pending money, and withdrawing. Daniel's sample money: S$6,510.24
 # earned, S$5,034.56 withdrawn, and James Wong's late cancellation this morning still pending.
 class CoachWalletApiTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   def daniel = coach_profiles(:daniel)
 
   def wallet_at(text, as: :daniel)
@@ -18,7 +19,7 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_equal [ { "amount_cents" => 7612, "available_on" => "2026-12-14", "line" => "S$76.12 available from Mon 14 Dec" } ],
                  body["pending"]
     assert_equal({ "amount_cents" => 139_956, "withdraw_by" => "2026-12-12T23:59:00+08:00", "paid_on" => "2026-12-13",
-                   "line" => "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec." }, body["withdraw"])
+                   "paid_line" => "To be paid on Sun 13 Dec.", "line" => "Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec." }, body["withdraw"])
     assert_nil body["on_the_way"]
     assert_equal [ 503_456, "paid", "2026-12-06", "Paid on Sun 6 Dec" ],
                  body["withdrawals"].first.values_at("amount_cents", "status", "paid_on", "line")

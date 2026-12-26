@@ -4,6 +4,7 @@ require "minitest/mock"
 # Airwallex's messages to HiCoach (spec, "Airwallex's messages to HiCoach"): only a signed message
 # is read, and what it says is then asked of Airwallex itself.
 class AirwallexWebhookTest < ActionDispatch::IntegrationTest
+  include IdsChecked
   SECRET = "whsec_for_tests".freeze
 
   def sarah = users(:sarah_koh)

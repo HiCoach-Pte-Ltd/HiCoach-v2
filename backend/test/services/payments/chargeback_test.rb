@@ -4,6 +4,7 @@ require "test_helper"
 # app", 9 Dec 2026): the dispute is recorded, and while the bank has the money it is off the coach's
 # wallet.
 class PaymentsChargebackTest < ActiveSupport::TestCase
+  include IdsChecked
   # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now". Daniel's wallet then has
   # S$1,399.56 available; the lesson below adds S$76.12, so S$1,475.68.
   def now = t("2026-12-12 08:45")

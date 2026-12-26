@@ -3,6 +3,7 @@ require "test_helper"
 # Each job that holds, charges, pays out or pays back goes on when a record fails, and keeps what it couldn't do for the
 # panel's Timed work page (KeepsFailures, Admin::TimedWork). Sat 12 Dec 2026, 8:45 am is the sample world's "now".
 class KeepsFailuresTest < ActiveJob::TestCase
+  include IdsChecked
   def now = t("2026-12-12 08:45")
   def daniel = coach_profiles(:daniel)
   def sarah = users(:sarah_koh)

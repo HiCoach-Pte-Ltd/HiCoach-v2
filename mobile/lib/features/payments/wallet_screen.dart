@@ -296,8 +296,8 @@ class _BalanceState extends ConsumerState<_Balance> {
         title: HcDialogWords('Withdraw $amount?'),
         content: HcDialogWords(
           [
-            'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
-                "withdrawal can't be taken back.",
+            '${w.withdraw.paidLine ?? 'To be paid on ${SgFormat.day(w.withdraw.paidOn)}.'} '
+                "A withdrawal can't be taken back.",
             ?w.notice,
           ].join('\n\n'),
         ),
