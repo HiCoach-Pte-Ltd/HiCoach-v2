@@ -2292,6 +2292,7 @@ Still open, and on the page where you tap:
   Recommended: yes to all three. What coaches wrote about their experience is Q24.
 - **Q47. No Google and no Apple account.** A new person can only start with one of the two. Somebody with neither can't make an account. Recommended: a
   code sent to their email, after the launch if it isn't small.
+  It would also let somebody new sign up inside Instagram and similar apps, where Google and Apple can't (26 Dec, #2156).
 - **Q71. Apple's own logo.** In the app "Continue with Apple" has no logo yet, and the one on hicoach.app is a drawn copy. Apple wants its own picture there. Its address is closed to
   Claude. The first test build can go without it. It should be in before Apple's review.
   - Open the address: write "allow Apple's logo" in the chat. Claude shows you a card with one address, devimages-cdn.apple.com. Press the button that allows it.
@@ -3993,6 +3994,7 @@ The next ones (S200 to S494) come from 23 and 24 Dec 2026, when many agents work
 - **S731. Pages that load say so** (#2125, #2126, #2131). The coach's pages say "Loading" to a screen reader, and after 5 seconds why it takes long. If signing in with Google or Apple gets no answer, hicoach.app gives up after 30 seconds.
 - **S732. Pressed twice on a slow signal** (#2140). In "Your booking page", Done on the keyboard could add the same student twice, and in a chat "My booking page" could be sent twice. Now each happens once.
 - **S733. Lessons paid for in the old app** (#2153). When the old app gave the money back, or still has to, the coach and the student read "Handled in the old app", not that nothing was charged. A lesson paid there and taught here says that it "adds nothing to your wallet".
+- **S734. A coach's link opened inside Instagram** (#2156), Facebook, TikTok, Telegram, LINE or WeChat. Google and Apple can't sign anybody in there. In place of their buttons the page now says how to open it in Safari or Chrome, with "Copy link". Email and password still work there. Not tried in any of these apps on a phone: `docs/deploy/not-seen-yet.md` has 3 minutes for that.
 
 ### Seen on 24 Dec, and left for now
 
